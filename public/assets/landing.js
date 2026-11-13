@@ -247,6 +247,44 @@
   railDrift.start();
 
   // ---------------------------------------------------------------------
+  // Testimonials: a single large card at a time. Both arrows step through
+  // the list, the status line and dots follow, and arrow keys work while
+  // focus is inside the slider.
+  // ---------------------------------------------------------------------
+  root.querySelectorAll("[data-quotes]").forEach(function (slider) {
+    var slides = Array.prototype.slice.call(slider.querySelectorAll("[data-quote]"));
+    if (slides.length < 2) return;
+
+    var prev = slider.querySelector("[data-quote-prev]");
+    var next = slider.querySelector("[data-quote-next]");
+    var status = slider.querySelector(".lp-quotes__status");
+    var dots = Array.prototype.slice.call(slider.querySelectorAll("[data-quote-dots] span"));
+    var index = 0;
+
+    function show(target) {
+      index = (target + slides.length) % slides.length;
+      slides.forEach(function (slide, i) { slide.hidden = i !== index; });
+      dots.forEach(function (dot, i) { dot.classList.toggle("is-active", i === index); });
+      // Keep the numbers in Persian digits, like the rest of the page; this
+      // script only has to map 0-9, the labels never reach 10 here.
+      var fa = function (n) { return String(n).replace(/[0-9]/g, function (d) { return "۰۱۲۳۴۵۶۷۸۹"[+d]; }); };
+      if (status) status.textContent = fa(index + 1) + " / " + fa(slides.length);
+    }
+
+    // In RTL the arrow on the right is "previous"; keep the glyphs matching
+    // the direction the reader expects.
+    if (prev) prev.addEventListener("click", function () { show(index - 1); });
+    if (next) next.addEventListener("click", function () { show(index + 1); });
+
+    slider.addEventListener("keydown", function (event) {
+      if (event.key === "ArrowLeft") { event.preventDefault(); show(index + 1); }
+      if (event.key === "ArrowRight") { event.preventDefault(); show(index - 1); }
+    });
+
+    show(0);
+  });
+
+  // ---------------------------------------------------------------------
   // Scroll reveal. Content is visible by default (no JS = fully readable);
   // we only hide-then-reveal when the feature is actually supported.
   // ---------------------------------------------------------------------

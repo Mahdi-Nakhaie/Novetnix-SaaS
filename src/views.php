@@ -17,7 +17,7 @@ function head_page(string $title,string $description='',bool $panel=false,bool $
         if ($me && trim($me['name'])!=='') echo '<script src="/assets/free-course.js?v=2" defer></script>';
     }
     if ($path==='' || $path==='landing' || $path==='articles' || str_starts_with($path,'articles/')) echo '<link rel="stylesheet" href="/assets/articles.css?v=3">';
-    if ($path==='landing') echo '<link rel="stylesheet" href="/assets/landing.css?v=5"><script src="/assets/three.min.js?v=1" defer></script><script src="/assets/three-scene.js?v=1" defer></script><script src="/assets/landing.js?v=3" defer></script>';
+    if ($path==='landing') echo '<link rel="stylesheet" href="/assets/landing.css?v=6"><script src="/assets/three.min.js?v=1" defer></script><script src="/assets/three-scene.js?v=1" defer></script><script src="/assets/landing.js?v=4" defer></script>';
     $darychehAssets=($path==='dashboard/darycheh' || str_starts_with($path,'dashboard/darycheh/')) ? '<link rel="stylesheet" href="/assets/darycheh.css?v=1"><script src="/assets/darycheh.js?v=1" defer></script>' : '';
     if (!$panel) echo '<link rel="stylesheet" href="/assets/header.css?v=10">';
     $adminPanel=$panel && ($me['role'] ?? '')==='admin';
@@ -774,7 +774,7 @@ function page_landing(): void {
     echo '</div></div></section>';
 
     // 6 — Articles: the home page's own cards, same markup and look
-    echo '<section class="lp__section" aria-labelledby="lp-articles-title"><div class="lp__container"><div class="lp__head lp__head--split"><div><span class="lp__eyebrow">مقاله‌های آموزشی</span><h2 class="lp__title" id="lp-articles-title">از کجا شروع می‌کنی؟</h2><p class="lp__lede">راهنماهای فارسی با پیش‌نیاز، مثال قابل اجرا و پروژهٔ مرتبط؛ مطالعهٔ مقاله‌ها رایگان است.</p></div>';
+    echo '<section class="lp__section" aria-labelledby="lp-articles-title"><div class="lp__container"><div class="lp__head lp__head--split"><div><span class="lp__eyebrow">مقاله‌های آموزشی</span><h2 class="lp__title" id="lp-articles-title">از کجا شروع می‌کنی؟</h2><p class="lp__lede">راهنماهای فارسی با پیش‌نیاز، مثال قابل اجرا و پروژهٔ مرتبط.</p></div>';
     linkto('articles','همهٔ مقاله‌ها ←','lp__btn lp__btn--ghost lp__btn--sm');
     echo '</div><div class="lp-home-cards"><div class="article-grid">'.implode('',array_map(static fn(array $a): string=>article_card_markup($a),array_slice(articles(),0,3))).'</div></div></div></section>';
 
@@ -784,22 +784,20 @@ function page_landing(): void {
     $covers=[0=>['house-price-regression','House price regression prediction project'],1=>['multiclass-flower-classification','Multiclass flower classification project'],2=>['diabetes-risk-classification','Diabetes risk classification project']];
     echo '</div><div class="lp-home-cards"><div class="project-grid">'.implode('',array_map(static fn(int $i): string=>project_card_markup($i,PROJECTS[$i],$covers[$i]??null),array_slice(array_keys(PROJECTS),0,3))).'</div></div></div></section>';
 
-    // 8 — Testimonials: the same brand rail, with the quote sitting above the words
+    // 8 — Testimonials: one large card at a time, quote above the words,
+    // arrows on both sides stepping through the voices.
     $voices=[
-        ['سارا محمدی','دانشجوی مهندسی کامپیوتر','از ترم دوم دنبال جایی بودم که فقط ویدیو نباشد. اینجا اولین بار کدم را اجرا کردم و خروجی گرفتم؛ همان لحظه فهمیدم چقدر چیز یاد نگرفته بودم.','س',['۳ پروژهٔ تکمیل‌شده','مسیر: مقدماتی پایتون']],
-        ['امیر رضایی','تحلیل‌گر داده','قبلاً برای هر تمرین باید محیط پایتون را روی لپ‌تاپم درست می‌کردم و نصف وقتم می‌رفت. حالا مستقیم می‌نویسم و اجرا می‌کنم؛ پروژه‌های تحلیل داده را همین‌جا تمام کردم.','ا',['۸ پروژهٔ تکمیل‌شده','مسیر: داده و پانداس']],
-        ['نگار کریمی','دانش‌آموز دبیرستان','آزمون پایان هر جلسه باعث شد واقعاً بفهمم، نه اینکه فقط جلو بروم. وقتی جلسهٔ بعد باز شد، مطمئن بودم جلسهٔ قبل را بلدم.','ن',['۵ جلسهٔ پیاپی','مسیر: پایتون از صفر']],
+        ['سارا محمدی','از ترم دوم دنبال جایی بودم که فقط ویدیو نباشد. اینجا اولین بار کدم را اجرا کردم و خروجی گرفتم؛ همان لحظه فهمیدم چقدر چیز یاد نگرفته بودم.'],
+        ['امیر رضایی','قبلاً برای هر تمرین باید محیط پایتون را روی لپ‌تاپم درست می‌کردم و نصف وقتم می‌رفت. حالا مستقیم می‌نویسم و اجرا می‌کنم؛ پروژه‌های تحلیل داده را همین‌جا تمام کردم.'],
+        ['نگار کریمی','آزمون پایان هر جلسه باعث شد واقعاً بفهمم، نه اینکه فقط جلو بروم. وقتی جلسهٔ بعد باز شد، مطمئن بودم جلسهٔ قبل را بلدم.'],
     ];
-    $voiceMarkup=static function(array $items): string {
-        $html='';
-        foreach ($items as [$name,$role,$quote,$initial,$facts]) {
-            $html.='<li class="lp-disc lp-disc--voice"><span class="lp-disc__badge lp-disc__badge--quote" aria-hidden="true">”</span><figure class="lp-disc__voice"><blockquote><p>'.h($quote).'</p></blockquote><figcaption><span class="lp-disc__avatar" aria-hidden="true">'.h($initial).'</span><span class="lp-disc__who"><strong>'.h($name).'</strong><small>'.h($role).'</small></span></figcaption><ul class="lp-disc__facts">';
-            foreach ($facts as $fact) $html.='<li>'.h($fact).'</li>';
-            $html.='</ul></figure></li>';
-        }
-        return $html;
-    };
-    echo '<section class="lp__section" aria-labelledby="lp-voices-title"><div class="lp__container"><div class="lp__head lp__head--center"><span class="lp__eyebrow">تجربهٔ یادگیرندگان</span><h2 class="lp__title" id="lp-voices-title">مسیرشان را چطور شروع کردند</h2><p class="lp__lede">سه روایت از کسانی که از صفر شروع کردند و امروز پروژه می‌سازند. کارت‌ها را ورق بزن یا بگذار خودشان جلو بروند.</p></div></div><div class="lp-rail" data-rail><div class="lp-rail__viewport" tabindex="0" aria-label="تجربهٔ یادگیرندگان؛ با فلش‌های صفحه‌کلید جابه‌جا می‌شود"><ul class="lp-rail__track">'.$voiceMarkup($voices).'</ul></div><div class="lp-rail__controls"><button type="button" class="lp-rail__btn" data-rail-prev aria-label="نظر قبلی">‹</button><button type="button" class="lp-rail__btn" data-rail-toggle aria-pressed="false" aria-label="توقف جابه‌جایی خودکار"><span aria-hidden="true">❙❙</span></button><button type="button" class="lp-rail__btn" data-rail-next aria-label="نظر بعدی">›</button></div></div></section>';
+    echo '<section class="lp__section" aria-labelledby="lp-voices-title"><div class="lp__container"><div class="lp__head lp__head--center"><span class="lp__eyebrow">تجربهٔ یادگیرندگان</span><h2 class="lp__title" id="lp-voices-title">مسیرشان را چطور شروع کردند</h2></div></div><div class="lp-quotes" data-quotes role="region" aria-roledescription="اسلایدر نظرات" aria-label="تجربهٔ یادگیرندگان"><div class="lp-quotes__frame">';
+    foreach ($voices as $index=>[$name,$quote]) {
+        echo '<figure class="lp-quote" data-quote data-index="'.fa((string)($index+1)).'" role="group" aria-roledescription="نظر" aria-label="نظر '.fa((string)($index+1)).' از '.fa((string)count($voices)).'"'.($index?' hidden':'').'><span class="lp-quote__mark" aria-hidden="true"></span><blockquote class="lp-quote__text"><p>'.h($quote).'</p></blockquote><figcaption class="lp-quote__who"><strong>'.h($name).'</strong></figcaption></figure>';
+    }
+    echo '</div><div class="lp-quotes__nav"><button type="button" class="lp-quotes__btn" data-quote-prev aria-label="نظر قبلی">‹</button><p class="lp-quotes__status" aria-live="polite">'.fa('1').' / '.fa((string)count($voices)).'</p><button type="button" class="lp-quotes__btn" data-quote-next aria-label="نظر بعدی">›</button></div><div class="lp-quotes__dots" data-quote-dots aria-hidden="true">';
+    foreach ($voices as $index=>$voice) echo '<span'.($index===0?' class="is-active"':'').'></span>';
+    echo '</div></div></section>';
 
     // 9 — Pricing (real PLANS data)
     echo '<section class="lp__section" id="lp-plans" aria-labelledby="lp-plans-title"><div class="lp__container"><div class="lp__head lp__head--center"><span class="lp__eyebrow">پلن‌ها</span><h2 class="lp__title" id="lp-plans-title">برای هر هدف، یک مسیر رشد</h2><p class="lp__lede">برنزی، نقره‌ای، طلایی و تیتانیومی؛ هر پلن منابع اجرا، سقف پروژه و امکانات بیشتری را باز می‌کند.</p></div><div class="lp-pricing__grid">';

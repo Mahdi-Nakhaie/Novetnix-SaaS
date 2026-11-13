@@ -953,8 +953,6 @@
   border-color: var(--brand-line);
 }
 
-.lp-disc--voice { padding-block-start: 3.4rem; }
-
 /* The disc pops out of the line and reads as a node on the path. */
 .lp-disc__badge {
   position: absolute;
@@ -1045,201 +1043,165 @@
   background: var(--brand-soft);
 }
 
-/* Testimonial card: quote above the words, person and proof below. */
-.lp-disc__badge--quote {
-  background: var(--brand);
-  border-color: var(--lp-surface);
-  color: #fff;
-  font-family: Georgia, "Times New Roman", serif;
-  font-size: 2.1rem;
-  line-height: 1;
-  padding-block-start: 0.5rem;
+/* ==========================================================================
+   8. Testimonials — one large card, geometric quotation mark, side arrows
+   ========================================================================== */
+.lp-quotes {
+  position: relative;
+  max-width: 860px;
+  margin-inline: auto;
+  padding-inline: clamp(0rem, 6vw, 4.5rem);
 }
 
-.lp-disc__voice {
+.lp-quotes__frame {
+  position: relative;
+  min-block-size: 15rem;
+}
+
+.lp-quote {
+  position: relative;
   display: flex;
   flex-direction: column;
-  gap: 1.1rem;
+  gap: 1.6rem;
   margin: 0;
-  flex: 1;
+  padding: clamp(2.4rem, 5vw, 3.6rem) clamp(1.6rem, 4vw, 3.4rem) clamp(1.6rem, 4vw, 2.6rem);
+  border: 1px solid var(--lp-border);
+  border-radius: 26px;
+  background: var(--lp-surface);
+  box-shadow: 0 26px 60px -46px rgba(40, 18, 62, 0.5);
 }
 
-.lp-disc__voice blockquote { margin: 0; flex: 1; }
+.lp-quote[hidden] { display: none; }
 
-.lp-disc__voice blockquote p {
+/* The quotation mark is drawn, not typed: two clean chevron-shaped strokes
+   tucked into the top corner, so it reads as a shape rather than a glyph. */
+.lp-quote__mark {
+  position: absolute;
+  inset-block-start: clamp(1.4rem, 3vw, 2rem);
+  inset-inline-start: clamp(1.6rem, 4vw, 3rem);
+  width: clamp(2.6rem, 5vw, 3.6rem);
+  height: clamp(2.6rem, 5vw, 3.6rem);
+  pointer-events: none;
+}
+
+.lp-quote__mark::before,
+.lp-quote__mark::after {
+  content: "";
+  position: absolute;
+  inset-block-start: 0;
+  width: 22%;
+  height: 46%;
+  background: var(--brand);
+  border-radius: 3px;
+  transform: skewX(-16deg);
+}
+
+.lp-quote__mark::before {
+  inset-inline-start: 8%;
+  box-shadow: 0 0 0 1px var(--brand);
+}
+
+.lp-quote__mark::after {
+  inset-inline-start: 44%;
+  opacity: 0.45;
+}
+
+.lp-quote__text {
   margin: 0;
-  font-size: 1.02rem;
-  line-height: 2;
-  color: var(--ink-2);
+  padding-block-start: clamp(1.6rem, 3vw, 2.2rem);
+}
+
+.lp-quote__text p {
+  margin: 0;
+  font-size: clamp(1.18rem, 1.9vw, 1.5rem);
+  line-height: 1.95;
+  font-weight: 600;
+  color: var(--ink);
+  letter-spacing: -0.005em;
   text-wrap: pretty;
 }
 
-.lp-disc__voice figcaption {
+.lp-quote__who {
   display: flex;
   align-items: center;
   gap: 0.7rem;
-}
-
-.lp-disc__avatar {
-  display: grid;
-  place-items: center;
-  width: 2.7rem;
-  height: 2.7rem;
-  flex: none;
-  border-radius: 50%;
-  background: linear-gradient(150deg, var(--brand), var(--brand-2));
-  color: #fff;
-  font-size: 1rem;
-  font-weight: 800;
-}
-
-.lp-disc__who {
-  display: flex;
-  flex-direction: column;
-  gap: 0.1rem;
-  min-width: 0;
-}
-
-.lp-disc__who strong { font-size: 0.95rem; color: var(--ink); }
-.lp-disc__who small { font-size: 0.8rem; color: var(--muted); }
-
-.lp-disc__facts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem;
-  margin: 0;
-  padding: 0.9rem 0 0;
-  list-style: none;
+  padding-block-start: 1.2rem;
   border-block-start: 1px solid var(--lp-border);
 }
 
-.lp-disc__facts li {
-  font-size: 0.78rem;
-  font-weight: 700;
+.lp-quote__who strong {
+  font-size: 1rem;
   color: var(--brand-2);
-  background: var(--brand-soft);
-  border: 1px solid var(--brand-line);
-  border-radius: 999px;
-  padding: 0.2rem 0.65rem;
+  font-weight: 800;
 }
 
-/* ==========================================================================
-   5. Workflow / steps (code → run → ship)
-   ========================================================================== */
-.lp-steps {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 1.5rem;
-  counter-reset: lp-step;
+/* Person's name reads like a signature: a short rule then the name. */
+.lp-quote__who::before {
+  content: "";
+  width: 2.2rem;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--gold);
 }
 
-.lp-step {
-  position: relative;
-  padding: 1.75rem 1.5rem 1.5rem;
-  border-radius: var(--lp-radius);
-  border: 1px solid var(--lp-border);
-  background: var(--lp-surface);
+.lp-quotes__nav {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  margin-block-start: 1.6rem;
 }
 
-.lp-step__num {
-  position: absolute;
-  inset-block-start: -1rem;
-  inset-inline-start: 1.5rem;
-  width: 2rem;
-  height: 2rem;
+.lp-quotes__btn {
   display: grid;
   place-items: center;
+  width: 48px;
+  height: 48px;
   border-radius: 50%;
-  background: var(--brand);
-  color: #fff;
+  border: 1px solid var(--lp-border-strong);
+  background: var(--lp-surface);
+  color: var(--ink-2);
+  font-size: 1.35rem;
+  line-height: 1;
+  cursor: pointer;
+  transition: border-color var(--lp-duration) var(--lp-ease),
+    color var(--lp-duration) var(--lp-ease),
+    background-color var(--lp-duration) var(--lp-ease);
+}
+
+.lp-quotes__btn:hover {
+  border-color: var(--brand);
+  color: var(--brand);
+  background: var(--brand-soft);
+}
+
+.lp-quotes__status {
+  margin: 0;
+  min-width: 3.6rem;
+  text-align: center;
   font-size: 0.85rem;
   font-weight: 800;
-  box-shadow: 0 8px 18px -8px rgba(106, 13, 173, 0.6);
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
 }
 
-.lp-step h3 {
-  margin: 0.4rem 0 0.5rem;
-  font-size: 1.05rem;
-}
+/* On wide screens the arrows sit beside the card, at its vertical middle. */
+.lp-quotes__dots { display: flex; justify-content: center; gap: 0.45rem; margin-block-start: 1.4rem; }
+.lp-quotes__dots span { width: 7px; height: 7px; border-radius: 50%; background: var(--lp-border-strong); transition: background-color var(--lp-duration) var(--lp-ease), width var(--lp-duration) var(--lp-ease); }
+.lp-quotes__dots span.is-active { width: 22px; border-radius: 999px; background: var(--brand); }
 
-.lp-step p {
-  margin: 0;
-  font-size: 0.9rem;
-  line-height: 1.9;
-  color: var(--ink-2);
-}
-
-/* ==========================================================================
-   6. Articles & projects (mirrors the home page, scoped to .lp)
-   ========================================================================== */
-.lp__head--split {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 1.5rem;
-  max-width: none;
-  text-align: start;
-}
-
-.lp__head--split .lp__lede {
-  max-width: 52ch;
-}
-
-/* The home page's own article and project cards are reused verbatim, so the
-   landing only needs to scope their grid and lift the type a little. */
-.lp-home-cards .article-grid,
-.lp-home-cards .project-grid {
-  gap: 1.4rem;
-}
-
-.lp-home-cards .article-card,
-.lp-home-cards .project-card {
-  border-color: var(--lp-border);
-  box-shadow: var(--shadow-sm);
-  transition: transform var(--lp-duration) var(--lp-ease),
-    box-shadow var(--lp-duration) var(--lp-ease),
-    border-color var(--lp-duration) var(--lp-ease);
-}
-
-.lp-home-cards .article-card:hover,
-.lp-home-cards .project-card:hover {
-  transform: translateY(-4px);
-  box-shadow: var(--shadow);
-  border-color: var(--brand-line);
-}
-
-.lp-home-cards .article-card h2 {
-  font-size: 1.24rem;
-  line-height: 1.75;
-  margin: 1.1rem 0 0.7rem;
-}
-
-.lp-home-cards .article-card p {
-  font-size: 0.95rem;
-  line-height: 2;
-}
-
-.lp-home-cards .article-card .meta-row,
-.lp-home-cards .project-info .meta-row {
-  font-size: 0.84rem;
-}
-
-.lp-home-cards .project-info h3 {
-  font-size: 1.12rem;
-  line-height: 1.65;
-}
-
-.lp-home-cards .project-info p {
-  font-size: 0.93rem;
-  line-height: 1.95;
-}
-
-.lp-home-cards .project-bottom span {
-  font-size: 0.84rem;
-}
-
-.lp-home-cards .project-bottom a {
-  font-size: 0.9rem;
+@media (min-width: 900px) {
+  .lp-quotes__nav {
+    position: absolute;
+    inset-inline: 0;
+    inset-block-start: 50%;
+    transform: translateY(-50%);
+    justify-content: space-between;
+    pointer-events: none;
+    margin: 0;
+  }
+  .lp-quotes__nav > * { pointer-events: auto; }
+  .lp-quotes__status { display: none; }
 }
 
 /* ==========================================================================
@@ -1606,6 +1568,9 @@
 }
 
 @media (max-width: 640px) {
+  .lp-quote { border-radius: 20px; }
+  .lp-quote__text p { font-size: 1.05rem; line-height: 2; }
+  .lp-quotes__btn { width: 44px; height: 44px; }
   .lp__section { padding-block: clamp(2.5rem, 8vw, 3.5rem); }
   .lp-hero { padding-block: 2.5rem 3rem; }
   .lp-hero__actions { flex-direction: column; align-items: stretch; }
@@ -1630,8 +1595,7 @@
   .lp-rail__viewport::-webkit-scrollbar-track { margin-inline: 1rem; }
   .lp-disc { padding: 2.9rem 1.25rem 1.35rem; }
   .lp-disc__title { font-size: 1.06rem; }
-  .lp-disc__desc,
-  .lp-disc__voice blockquote p { font-size: 0.94rem; }
+  .lp-disc__desc { font-size: 0.94rem; }
   .lp-home-cards .article-grid,
   .lp-home-cards .project-grid { grid-template-columns: minmax(0, 1fr); }
   .lp__head--split { flex-direction: column; align-items: stretch; }
