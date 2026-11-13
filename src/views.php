@@ -17,7 +17,7 @@ function head_page(string $title,string $description='',bool $panel=false,bool $
         if ($me && trim($me['name'])!=='') echo '<script src="/assets/free-course.js?v=2" defer></script>';
     }
     if ($path==='' || $path==='articles' || str_starts_with($path,'articles/')) echo '<link rel="stylesheet" href="/assets/articles.css?v=4">';
-    if ($path==='') echo '<link rel="stylesheet" href="/assets/landing.css?v=12"><script src="/assets/three.min.js?v=1" defer></script><script src="/assets/three-scene.js?v=1" defer></script><script src="/assets/landing.js?v=7" defer></script>';
+    if ($path==='') echo '<link rel="stylesheet" href="/assets/landing.css?v=13"><script src="/assets/three.min.js?v=1" defer></script><script src="/assets/three-scene.js?v=1" defer></script><script src="/assets/landing.js?v=7" defer></script>';
     $darychehAssets=($path==='dashboard/darycheh' || str_starts_with($path,'dashboard/darycheh/')) ? '<link rel="stylesheet" href="/assets/darycheh.css?v=1"><script src="/assets/darycheh.js?v=1" defer></script>' : '';
     if (!$panel) echo '<link rel="stylesheet" href="/assets/header.css?v=10">';
     $adminPanel=$panel && ($me['role'] ?? '')==='admin';
@@ -752,7 +752,7 @@ function page_landing(): void {
         foreach ($lines as $line) $html.='<span class="lp-codebadges__badge" dir="ltr">'.h($line).'</span>';
         return $html.'</div>';
     };
-    echo '<section class="lp__section lp__section--tinted"><div class="lp__container"><div class="lp__head lp__head--center"><span class="lp__eyebrow">چرا Noventix</span>'.$floatLayer().'<h2 class="lp__title">کاملاً متفاوت با مسیری که تا حالا رفته‌اید</h2><p class="lp__lede">ما کارهای دشوار محیط توسعه را از سر راهتان برداشته‌ایم تا فقط روی یادگیری و ساختن تمرکز کنید.</p></div>'.$codeBadges(['import pandas as pd','for row in rows:','model.fit(X, y)']).'<div class="lp-diff">';
+    echo '<section class="lp__section lp__section--tinted"><div class="lp__container"><div class="lp__head lp__head--center"><span class="lp__eyebrow">چرا Noventix</span><h2 class="lp__title">کاملاً متفاوت با مسیری که تا حالا رفته‌اید</h2><p class="lp__lede">ما کارهای دشوار محیط توسعه را از سر راهتان برداشته‌ایم تا فقط روی یادگیری و ساختن تمرکز کنید.</p></div><div class="lp-diff">';
 
     echo '<div class="lp-diff__row"><div class="lp-diff__body"><span class="lp-diff__kicker" aria-hidden="true">۱ / محیط آماده</span><h3>میزکار کد، بدون نصب و بدون تنظیمات</h3><p>در مرورگر کد بنویس، فایل و پوشه بساز و امن اجرا کن. لازم نیست برای اولین تمرین، محیط توسعه راه بیندازی؛ منابع همان لحظه در اختیار توست.</p></div><div class="lp-diff__visual"><div class="lp-mini"><div class="lp-mini__status"><span class="lp-mini__status-dot" aria-hidden="true"></span><span>محیط اجرا آماده است</span><span class="lp-mini__status-meta">READY</span></div><div class="lp-quota"><div class="lp-quota__cell"><strong>۵ ثانیه</strong><span>زمان اجرای هر پروژه</span></div><div class="lp-quota__cell"><strong>۱۲۸ MB</strong><span>حافظهٔ اجرا</span></div><div class="lp-quota__cell"><strong>Python 3</strong><span>نسخهٔ پیش‌فرض</span></div><div class="lp-quota__cell"><strong>ذخیرهٔ خودکار</strong><span>بدون از دست رفتن کار</span></div></div></div></div></div>';
 
@@ -830,7 +830,7 @@ function page_landing(): void {
     echo '</div></div></section>';
 
     // 9 — Pricing (real PLANS data)
-    echo '<section class="lp__section" id="lp-plans" aria-labelledby="lp-plans-title">'.$floatLayer().'<div class="lp__container"><div class="lp__head lp__head--center"><span class="lp__eyebrow">پلن‌ها</span><h2 class="lp__title" id="lp-plans-title">برای هر هدف، یک مسیر رشد</h2><p class="lp__lede">برنزی، نقره‌ای، طلایی و تیتانیومی؛ هر پلن منابع اجرا، سقف پروژه و امکانات بیشتری را باز می‌کند.</p></div>'.$codeBadges(['pip install pandas','df.head()','train_test_split(X, y)']).'<div class="lp-pricing__grid">';
+    echo '<section class="lp__section" id="lp-plans" aria-labelledby="lp-plans-title">'.$floatLayer().'<div class="lp__container"><div class="lp__head lp__head--center"><span class="lp__eyebrow">پلن‌ها</span><h2 class="lp__title" id="lp-plans-title">برای هر هدف، یک مسیر رشد</h2><p class="lp__lede">برنزی، نقره‌ای، طلایی و تیتانیومی؛ هر پلن منابع اجرا، سقف پروژه و امکانات بیشتری را باز می‌کند.</p></div><div class="lp-pricing__grid">';
     foreach ($planOrder as $id) {
         $p=PLANS[$id];
         $featured=$id==='gold';
