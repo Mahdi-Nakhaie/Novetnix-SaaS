@@ -11,7 +11,7 @@
   // visible by default, so a missing observer or reduced motion simply shows
   // the finished page.
   var targets = root.querySelectorAll(
-    ".ab-title, .ab-lede, .ab-belief, .ab-gap li, .ab-principles li, .ab-flow__step, .ab-values li, .ab-metric, .ab-founder__portrait, .ab-founder__body"
+    ".ab-hero__copy > *, .ab-head, .ab-belief, .ab-story__pull, .ab-story__body > p, .ab-gap li, .ab-principles li, .ab-flow__step, .ab-values li, .ab-vision__inner > *, .ab-metric, .ab-founder__portrait, .ab-founder__body"
   );
   if (!targets.length) return;
 

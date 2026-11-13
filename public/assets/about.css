@@ -6,6 +6,7 @@
 .ab {
   --ab-max: 1120px;
   --ab-ease: cubic-bezier(0.22, 0.75, 0.25, 1);
+  --ab-gap: clamp(1.1rem, 2.2vw, 1.6rem);
 }
 
 .ab-wrap {
@@ -15,25 +16,34 @@
   width: 100%;
 }
 
-.ab-section { padding-block: clamp(3rem, 7vw, 5.5rem); }
+.ab-section { padding-block: clamp(3.4rem, 8vw, 6rem); }
 
 .ab-section--tint {
   background: #faf8fe;
   border-block: 1px solid var(--line);
 }
 
+/* Section heads share one rhythm so no title ever sits on top of its copy. */
+.ab-head { margin-block-end: clamp(2rem, 4vw, 3rem); }
+
+.ab-head--center {
+  text-align: center;
+  max-width: 46rem;
+  margin-inline: auto;
+}
+
 .ab-eyebrow {
   display: inline-flex;
   align-items: center;
   gap: 0.45rem;
-  padding: 0.3rem 0.85rem;
+  padding: 0.34rem 0.9rem;
   border: 1px solid var(--brand-line);
   border-radius: 999px;
   background: var(--brand-soft);
   color: var(--brand);
-  font-size: 0.78rem;
+  font-size: 0.8rem;
   font-weight: 800;
-  margin-block-end: 1rem;
+  margin-block-end: 1.15rem;
 }
 
 .ab-eyebrow::before {
@@ -46,20 +56,44 @@
 }
 
 .ab-title {
-  font-size: clamp(1.55rem, 3.2vw, 2.35rem);
-  line-height: 1.5;
+  font-size: clamp(1.6rem, 3.3vw, 2.4rem);
+  line-height: 1.55;
   letter-spacing: -0.015em;
-  margin: 0 0 0.9rem;
+  margin: 0 0 1.1rem;
   text-wrap: balance;
 }
+
+.ab-title--light { color: #fff; }
 
 .ab-lede {
   margin: 0;
   color: var(--ink-2);
-  font-size: clamp(0.98rem, 1.4vw, 1.08rem);
-  line-height: 2;
-  max-width: 62ch;
+  font-size: clamp(1.02rem, 1.5vw, 1.14rem);
+  line-height: 2.15;
+  max-width: 60ch;
   text-wrap: pretty;
+}
+
+.ab-head--center .ab-lede { margin-inline: auto; }
+
+/* A shared card surface: soft border, quiet shadow, generous inner spacing.
+   Used for principles, values, process steps and metrics so the page reads as
+   one system rather than a set of unrelated blocks. */
+.ab-card {
+  position: relative;
+  padding: clamp(1.35rem, 2.6vw, 1.9rem);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  background: #fff;
+  box-shadow: var(--shadow-sm);
+  transition: transform 0.3s var(--ab-ease), box-shadow 0.3s var(--ab-ease),
+    border-color 0.3s var(--ab-ease);
+}
+
+.ab-card:hover {
+  transform: translateY(-3px);
+  border-color: var(--brand-line);
+  box-shadow: var(--shadow);
 }
 
 /* ==========================================================================
@@ -69,7 +103,7 @@
   position: relative;
   isolation: isolate;
   overflow: hidden;
-  padding-block: clamp(3rem, 7vw, 5.5rem);
+  padding-block: clamp(3.2rem, 7vw, 5.8rem);
   border-bottom: 1px solid var(--brand-line);
   background:
     radial-gradient(ellipse 55% 60% at 88% 6%, rgba(106, 13, 173, 0.08), transparent 62%),
@@ -80,15 +114,15 @@
 .ab-hero__grid {
   display: grid;
   grid-template-columns: minmax(0, 1.12fr) minmax(0, 0.88fr);
-  gap: clamp(2rem, 5vw, 4rem);
+  gap: clamp(2.4rem, 5vw, 4.5rem);
   align-items: center;
 }
 
 .ab-hero__title {
-  font-size: clamp(1.85rem, 4.2vw, 3.05rem);
-  line-height: 1.5;
+  font-size: clamp(1.9rem, 4.2vw, 3.1rem);
+  line-height: 1.55;
   letter-spacing: -0.02em;
-  margin: 0 0 1.1rem;
+  margin: 0 0 1.4rem;
   text-wrap: balance;
 }
 
@@ -98,18 +132,50 @@
 }
 
 .ab-hero__lede {
-  margin: 0 0 1.8rem;
+  margin: 0 0 1.9rem;
   color: var(--ink-2);
-  font-size: clamp(1rem, 1.5vw, 1.12rem);
-  line-height: 2;
+  font-size: clamp(1.04rem, 1.6vw, 1.18rem);
+  line-height: 2.15;
   max-width: 52ch;
   text-wrap: pretty;
+}
+
+/* Three quiet proof points beside the headline, so the opening paragraph is
+   not a wall of text. */
+.ab-hero__points {
+  list-style: none;
+  margin: 0 0 2rem;
+  padding: 0;
+  display: grid;
+  gap: 0.7rem;
+}
+
+.ab-hero__points li {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  color: var(--ink-2);
+  font-size: 0.98rem;
+  line-height: 1.8;
+}
+
+.ab-hero__points span {
+  display: grid;
+  place-items: center;
+  width: 1.6rem;
+  height: 1.6rem;
+  flex: none;
+  border-radius: 50%;
+  border: 1px solid var(--brand-line);
+  background: var(--brand-soft);
+  color: var(--brand);
+  font-size: 0.7rem;
 }
 
 .ab-hero__actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.75rem;
+  gap: 0.8rem;
 }
 
 .ab-btn {
@@ -117,12 +183,12 @@
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
-  min-height: 48px;
-  padding: 0.7rem 1.5rem;
+  min-height: 50px;
+  padding: 0.75rem 1.6rem;
   border: 1.5px solid transparent;
   border-radius: var(--r-sm);
   font-weight: 800;
-  font-size: 0.95rem;
+  font-size: 0.98rem;
   text-decoration: none;
   transition: transform 0.25s var(--ab-ease), background-color 0.25s var(--ab-ease),
     border-color 0.25s var(--ab-ease), color 0.25s var(--ab-ease);
@@ -206,53 +272,79 @@
 .ab-story {
   display: grid;
   grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
-  gap: clamp(2rem, 6vw, 5rem);
+  gap: clamp(2.2rem, 6vw, 5rem);
   align-items: start;
 }
 
+.ab-story__intro .ab-lede { max-width: 40ch; }
+
 .ab-story__body p {
   color: var(--ink-2);
-  line-height: 2.05;
-  margin: 0 0 1rem;
+  font-size: clamp(1rem, 1.4vw, 1.08rem);
+  line-height: 2.15;
+  margin: 0 0 1.4rem;
 }
 
 .ab-story__body p:last-child { margin-block-end: 0; }
 
-/* The gap: three moments where learning usually stops. A narrative list, not
-   invented milestones. */
+/* The observation that motivates the whole page, pulled out as a statement
+   rather than buried in a paragraph. */
+.ab-story__pull {
+  margin: 0 0 1.6rem;
+  padding: clamp(1.4rem, 3vw, 2rem);
+  border: 1px solid var(--brand-line);
+  border-inline-start: 3px solid var(--brand);
+  border-radius: var(--r-md);
+  background: linear-gradient(180deg, #fff, #fbf8fe);
+  box-shadow: var(--shadow-sm);
+}
+
+.ab-story__pull blockquote {
+  margin: 0;
+  font-size: clamp(1.02rem, 1.6vw, 1.16rem);
+  font-weight: 700;
+  line-height: 2.1;
+  color: var(--ink);
+}
+
+/* The three places learning usually stops, as cards under the story. */
 .ab-gap {
   list-style: none;
-  margin: 2rem 0 0;
+  margin: clamp(2rem, 4vw, 2.8rem) 0 0;
   padding: 0;
-  border-top: 1px solid var(--line);
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--ab-gap);
 }
 
 .ab-gap li {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: 1rem;
-  padding-block: 1.15rem;
-  border-bottom: 1px solid var(--line);
+  gap: 0.6rem;
+  padding: clamp(1.3rem, 2.4vw, 1.7rem);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  background: #fff;
+  box-shadow: var(--shadow-sm);
 }
 
 .ab-gap__num {
   font-family: ui-monospace, "SF Mono", monospace;
-  font-size: 0.8rem;
+  font-size: 0.82rem;
   font-weight: 800;
   color: var(--gold);
-  padding-block-start: 0.2rem;
 }
 
 .ab-gap h3 {
-  margin: 0 0 0.25rem;
-  font-size: 1rem;
+  margin: 0;
+  font-size: 1.05rem;
+  line-height: 1.7;
 }
 
 .ab-gap p {
   margin: 0;
   color: var(--ink-2);
-  font-size: 0.94rem;
-  line-height: 1.95;
+  font-size: 0.96rem;
+  line-height: 2;
 }
 
 /* ==========================================================================
@@ -261,24 +353,32 @@
 .ab-mission {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: clamp(2rem, 5vw, 4rem);
+  gap: clamp(2.2rem, 5vw, 4rem);
   align-items: center;
+}
+
+.ab-mission__panel {
+  padding: clamp(1.6rem, 3.4vw, 2.4rem);
+  border: 1px solid var(--brand-line);
+  border-radius: var(--r-xl);
+  background: #fff;
+  box-shadow: var(--shadow);
 }
 
 .ab-mission__statement {
   position: relative;
-  margin: 0;
-  padding-inline-start: 1.6rem;
-  font-size: clamp(1.2rem, 2.4vw, 1.6rem);
+  margin: 0 0 1.6rem;
+  padding-inline-start: 1.5rem;
+  font-size: clamp(1.15rem, 2.2vw, 1.5rem);
   font-weight: 800;
-  line-height: 1.85;
+  line-height: 1.95;
   color: var(--ink);
 }
 
 .ab-mission__statement::before {
   content: "";
   position: absolute;
-  inset-block: 0.35rem;
+  inset-block: 0.4rem;
   inset-inline-start: 0;
   width: 3px;
   border-radius: 3px;
@@ -299,14 +399,15 @@
   gap: 0.85rem;
   align-items: start;
   color: var(--ink-2);
-  line-height: 1.95;
+  font-size: 0.98rem;
+  line-height: 2;
 }
 
 .ab-mission__list li::before {
   content: "";
   width: 7px;
   height: 7px;
-  margin-block-start: 0.7rem;
+  margin-block-start: 0.75rem;
   border-radius: 50%;
   background: var(--brand);
   flex: none;
@@ -316,29 +417,22 @@
    04 — Educational philosophy
    ========================================================================== */
 .ab-belief {
-  margin: 0 auto clamp(2.5rem, 5vw, 3.5rem);
-  max-width: 46rem;
+  margin: 0 auto clamp(2.6rem, 5vw, 3.6rem);
+  max-width: 44rem;
+  padding: clamp(1.6rem, 3.4vw, 2.4rem);
+  border: 1px solid var(--brand-line);
+  border-radius: var(--r-xl);
+  background:
+    radial-gradient(ellipse 60% 80% at 50% 0%, rgba(106, 13, 173, 0.06), transparent 70%),
+    #fff;
+  box-shadow: var(--shadow);
   text-align: center;
-  font-size: clamp(1.15rem, 2.3vw, 1.55rem);
+  font-size: clamp(1.12rem, 2.2vw, 1.5rem);
   font-weight: 800;
-  line-height: 1.95;
+  line-height: 2.05;
   color: var(--ink);
   text-wrap: balance;
 }
-
-.ab-belief::before,
-.ab-belief::after {
-  content: "";
-  display: block;
-  width: 3rem;
-  height: 1px;
-  margin-inline: auto;
-  background: var(--gold);
-  opacity: 0.6;
-}
-
-.ab-belief::before { margin-block-end: 1.6rem; }
-.ab-belief::after { margin-block-start: 1.6rem; }
 
 .ab-principles {
   list-style: none;
@@ -346,35 +440,42 @@
   padding: 0;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0 clamp(2rem, 5vw, 4rem);
+  gap: var(--ab-gap);
 }
 
 .ab-principles li {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   gap: 1rem;
-  padding-block: 1.35rem;
-  border-top: 1px solid var(--line);
+  align-items: start;
 }
 
 .ab-principles__num {
+  display: grid;
+  place-items: center;
+  width: 2.2rem;
+  height: 2.2rem;
+  flex: none;
+  border-radius: 50%;
+  border: 1px solid var(--brand-line);
+  background: var(--brand-soft);
+  color: var(--brand);
   font-family: ui-monospace, "SF Mono", monospace;
   font-size: 0.78rem;
   font-weight: 800;
-  color: var(--brand);
-  padding-block-start: 0.25rem;
 }
 
 .ab-principles h3 {
-  margin: 0 0 0.3rem;
-  font-size: 1.02rem;
+  margin: 0 0 0.5rem;
+  font-size: 1.08rem;
+  line-height: 1.7;
 }
 
 .ab-principles p {
   margin: 0;
   color: var(--ink-2);
-  font-size: 0.94rem;
-  line-height: 1.95;
+  font-size: 0.98rem;
+  line-height: 2.05;
 }
 
 /* ==========================================================================
@@ -384,59 +485,49 @@
   position: relative;
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 1.25rem;
+  gap: var(--ab-gap);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-/* The rail that ties the five stages into one path. */
-.ab-flow::before {
-  content: "";
-  position: absolute;
-  inset-block-start: 1.15rem;
-  inset-inline: 1.15rem;
-  height: 1px;
-  background: linear-gradient(90deg, var(--brand-line), var(--gold));
-  opacity: 0.7;
-}
-
 .ab-flow__step {
-  position: relative;
-  padding-block-start: 3.1rem;
+  display: grid;
+  gap: 0.55rem;
+  align-content: start;
 }
 
 .ab-flow__num {
-  position: absolute;
-  inset-block-start: 0;
-  inset-inline-start: 0;
   display: grid;
   place-items: center;
-  width: 2.3rem;
-  height: 2.3rem;
+  width: 2.4rem;
+  height: 2.4rem;
   border-radius: 50%;
   border: 1px solid var(--brand-line);
-  background: #fff;
+  background: var(--brand-soft);
   color: var(--brand);
   font-weight: 800;
-  font-size: 0.9rem;
+  font-size: 0.92rem;
+  margin-block-end: 0.35rem;
 }
 
 .ab-flow__step:last-child .ab-flow__num {
   border-color: var(--gold);
+  background: var(--gold-soft);
   color: var(--gold);
 }
 
 .ab-flow h3 {
-  margin: 0 0 0.35rem;
-  font-size: 1.02rem;
+  margin: 0;
+  font-size: 1.06rem;
+  line-height: 1.7;
 }
 
 .ab-flow p {
   margin: 0;
   color: var(--ink-2);
-  font-size: 0.92rem;
-  line-height: 1.9;
+  font-size: 0.95rem;
+  line-height: 2;
 }
 
 /* ==========================================================================
@@ -448,20 +539,16 @@
   padding: 0;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0 clamp(1.5rem, 4vw, 3rem);
-}
-
-.ab-values li {
-  padding-block: 1.3rem;
-  border-top: 1px solid var(--line);
+  gap: var(--ab-gap);
 }
 
 .ab-values h3 {
   display: flex;
   align-items: baseline;
   gap: 0.6rem;
-  margin: 0 0 0.3rem;
-  font-size: 1.02rem;
+  margin: 0 0 0.55rem;
+  font-size: 1.06rem;
+  line-height: 1.7;
 }
 
 .ab-values h3::before {
@@ -476,8 +563,8 @@
 .ab-values p {
   margin: 0;
   color: var(--ink-2);
-  font-size: 0.92rem;
-  line-height: 1.9;
+  font-size: 0.96rem;
+  line-height: 2;
 }
 
 /* ==========================================================================
@@ -489,7 +576,7 @@
   overflow: hidden;
   background: var(--dark);
   color: #fff;
-  padding-block: clamp(3rem, 7vw, 5rem);
+  padding-block: clamp(3.4rem, 7vw, 5.4rem);
 }
 
 .ab-vision::before {
@@ -503,19 +590,55 @@
   pointer-events: none;
 }
 
+.ab-vision__inner {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.75fr);
+  gap: clamp(2rem, 5vw, 4rem);
+  align-items: center;
+}
+
 .ab-vision .ab-eyebrow {
   background: rgba(255, 255, 255, 0.1);
   border-color: rgba(255, 255, 255, 0.22);
   color: #fff;
 }
 
-.ab-vision .ab-title { color: #fff; }
-
 .ab-vision p {
   margin: 0;
-  max-width: 62ch;
-  color: rgba(255, 255, 255, 0.76);
-  line-height: 2.05;
+  max-width: 60ch;
+  color: rgba(255, 255, 255, 0.78);
+  font-size: clamp(1rem, 1.4vw, 1.08rem);
+  line-height: 2.15;
+}
+
+.ab-vision__marks {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.8rem;
+}
+
+.ab-vision__marks li {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  padding: 0.85rem 1.1rem;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: var(--r-md);
+  background: rgba(255, 255, 255, 0.05);
+  color: rgba(255, 255, 255, 0.9);
+  font-size: 0.95rem;
+  line-height: 1.8;
+}
+
+.ab-vision__marks li::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--gold);
+  flex: none;
 }
 
 /* ==========================================================================
@@ -524,7 +647,7 @@
 .ab-founder {
   display: grid;
   grid-template-columns: minmax(0, 0.72fr) minmax(0, 1.28fr);
-  gap: clamp(2rem, 5vw, 4rem);
+  gap: clamp(2.2rem, 5vw, 4rem);
   align-items: center;
 }
 
@@ -555,29 +678,33 @@
 .ab-founder__role {
   display: block;
   color: var(--gold);
-  font-size: 0.82rem;
+  font-size: 0.85rem;
   font-weight: 800;
   letter-spacing: 0.02em;
-  margin-block-end: 0.4rem;
+  margin-block-end: 0.6rem;
 }
 
 .ab-founder__name {
-  margin: 0 0 1rem;
-  font-size: clamp(1.4rem, 2.6vw, 1.9rem);
+  margin: 0 0 1.3rem;
+  font-size: clamp(1.4rem, 2.6vw, 1.95rem);
+  line-height: 1.6;
 }
 
 .ab-founder__body p {
   color: var(--ink-2);
-  line-height: 2.05;
-  margin: 0 0 1rem;
+  font-size: clamp(1rem, 1.4vw, 1.06rem);
+  line-height: 2.15;
+  margin: 0 0 1.3rem;
 }
 
 .ab-founder__quote {
-  margin: 1.5rem 0 0;
-  padding-inline-start: 1.2rem;
+  margin: 1.7rem 0 0;
+  padding: 1.2rem 1.4rem;
   border-inline-start: 3px solid var(--gold);
+  border-radius: var(--r-md);
+  background: var(--gold-soft);
   font-weight: 700;
-  line-height: 1.95;
+  line-height: 2.05;
   color: var(--ink);
 }
 
@@ -587,20 +714,35 @@
 .ab-metrics {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: clamp(1rem, 3vw, 2rem);
+  gap: var(--ab-gap);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
 .ab-metric {
-  padding-block-start: 1rem;
-  border-top: 2px solid var(--brand);
+  display: grid;
+  gap: 0.35rem;
+  padding: clamp(1.3rem, 2.6vw, 1.8rem);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  background: #fff;
+  box-shadow: var(--shadow-sm);
+  text-align: center;
+  justify-items: center;
+}
+
+.ab-metric__icon {
+  width: 1.9rem;
+  height: 1.9rem;
+  color: var(--brand);
+  opacity: 0.75;
+  margin-block-end: 0.3rem;
 }
 
 .ab-metric b {
   display: block;
-  font-size: clamp(1.5rem, 3vw, 2.1rem);
+  font-size: clamp(1.6rem, 3vw, 2.2rem);
   font-weight: 800;
   color: var(--brand);
   line-height: 1.3;
@@ -609,15 +751,16 @@
 .ab-metric span {
   display: block;
   color: var(--ink-2);
-  font-size: 0.9rem;
-  line-height: 1.8;
+  font-size: 0.94rem;
+  line-height: 1.85;
 }
 
 .ab-metrics__note {
-  margin: 1.6rem 0 0;
+  margin: 1.8rem 0 0;
   color: var(--muted);
-  font-size: 0.86rem;
-  line-height: 1.9;
+  font-size: 0.9rem;
+  line-height: 2;
+  text-align: center;
 }
 
 /* ==========================================================================
@@ -625,28 +768,29 @@
    ========================================================================== */
 .ab-close {
   text-align: center;
-  padding-block: clamp(3rem, 7vw, 5rem);
+  padding-block: clamp(3.4rem, 7vw, 5.4rem);
 }
 
 .ab-close__title {
-  margin: 0 auto 0.9rem;
-  max-width: 34ch;
-  font-size: clamp(1.5rem, 3.2vw, 2.3rem);
-  line-height: 1.55;
+  margin: 0 auto 1.1rem;
+  max-width: 32ch;
+  font-size: clamp(1.55rem, 3.2vw, 2.35rem);
+  line-height: 1.6;
   text-wrap: balance;
 }
 
 .ab-close p {
-  margin: 0 auto 1.8rem;
-  max-width: 52ch;
+  margin: 0 auto 2rem;
+  max-width: 50ch;
   color: var(--ink-2);
-  line-height: 2;
+  font-size: clamp(1rem, 1.4vw, 1.08rem);
+  line-height: 2.1;
 }
 
 .ab-close__actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.75rem;
+  gap: 0.8rem;
   justify-content: center;
 }
 
@@ -674,7 +818,8 @@
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
   }
-  .ab-btn:hover { transform: none; }
+  .ab-btn:hover,
+  .ab-card:hover { transform: none; }
 }
 
 /* ==========================================================================
@@ -684,39 +829,59 @@
   .ab-hero__grid,
   .ab-story,
   .ab-mission,
-  .ab-founder {
+  .ab-founder,
+  .ab-vision__inner {
     grid-template-columns: minmax(0, 1fr);
   }
   .ab-hero__visual { order: -1; }
   .ab-figure { max-width: 17rem; }
+  .ab-gap { grid-template-columns: minmax(0, 1fr); }
   .ab-principles { grid-template-columns: minmax(0, 1fr); }
   .ab-values { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .ab-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   /* The process turns into a vertical path so it stays readable. */
   .ab-flow {
     grid-template-columns: minmax(0, 1fr);
-    gap: 0;
+    gap: 0.9rem;
   }
-  .ab-flow::before {
-    inset-block: 1.15rem;
-    inset-inline: auto;
-    inset-inline-start: 1.15rem;
-    width: 1px;
-    height: auto;
-    background: linear-gradient(180deg, var(--brand-line), var(--gold));
-  }
-  .ab-flow__step {
-    padding-block: 0 1.6rem;
-    padding-inline-start: 3.4rem;
-  }
-  .ab-flow__step:last-child { padding-block-end: 0; }
 }
 
 @media (max-width: 640px) {
+  /* On phones the story reads better centred: every block is a single column,
+     so a centred measure keeps the eye on one axis. */
+  .ab-hero__copy,
+  .ab-head,
+  .ab-story__intro,
+  .ab-mission__intro,
+  .ab-close {
+    text-align: center;
+  }
+  .ab-hero__lede,
+  .ab-story__intro .ab-lede,
+  .ab-mission__intro .ab-lede,
+  .ab-close p {
+    margin-inline: auto;
+  }
+  .ab-hero__points { justify-items: center; }
+  .ab-hero__points li { justify-content: center; }
   .ab-hero__actions { flex-direction: column; align-items: stretch; }
   .ab-hero__actions .ab-btn { width: 100%; }
+  .ab-story__pull { text-align: start; }
+  .ab-gap li,
+  .ab-card { text-align: center; }
+  .ab-gap li { justify-items: center; }
+  .ab-principles li {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+    text-align: center;
+  }
+  .ab-flow__step { justify-items: center; text-align: center; }
   .ab-values { grid-template-columns: minmax(0, 1fr); }
+  .ab-values h3 { justify-content: center; }
   .ab-metrics { grid-template-columns: minmax(0, 1fr); }
+  .ab-vision__marks li { justify-content: center; text-align: center; }
+  .ab-founder__body { text-align: center; }
+  .ab-founder__quote { text-align: start; }
   .ab-close__actions { flex-direction: column; align-items: stretch; }
   .ab-close__actions .ab-btn { width: 100%; }
   .ab-founder__portrait { max-width: 20rem; margin-inline: auto; }
