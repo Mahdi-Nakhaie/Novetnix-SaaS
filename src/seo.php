@@ -57,7 +57,8 @@ function seo_head(string $title,string $description,bool $panel,bool $indexable)
             ]];
         }
         global $seoNonce;
-        if (!empty($seoNonce)) echo '<script type="application/ld+json" nonce="'.h($seoNonce).'">'.json_encode($data,JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE|JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT).'</script>';
+        $nonceAttr=!empty($seoNonce) ? ' nonce="'.h($seoNonce).'"' : '';
+        echo '<script type="application/ld+json"'.$nonceAttr.'>'.json_encode($data,JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE|JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT).'</script>';
     }
 }
 function seo_routes(): array {
