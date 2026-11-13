@@ -16,6 +16,10 @@
   width: 100%;
 }
 
+/* The five-step path needs a little more room than the reading column so the
+   cards keep a usable width on one line. */
+.ab-wrap--wide { max-width: 1240px; }
+
 .ab-section { padding-block: clamp(3.4rem, 8vw, 6rem); }
 
 .ab-section--tint {
@@ -138,38 +142,6 @@
   line-height: 2.15;
   max-width: 52ch;
   text-wrap: pretty;
-}
-
-/* Three quiet proof points beside the headline, so the opening paragraph is
-   not a wall of text. */
-.ab-hero__points {
-  list-style: none;
-  margin: 0 0 2rem;
-  padding: 0;
-  display: grid;
-  gap: 0.7rem;
-}
-
-.ab-hero__points li {
-  display: flex;
-  align-items: center;
-  gap: 0.65rem;
-  color: var(--ink-2);
-  font-size: 0.98rem;
-  line-height: 1.8;
-}
-
-.ab-hero__points span {
-  display: grid;
-  place-items: center;
-  width: 1.6rem;
-  height: 1.6rem;
-  flex: none;
-  border-radius: 50%;
-  border: 1px solid var(--brand-line);
-  background: var(--brand-soft);
-  color: var(--brand);
-  font-size: 0.7rem;
 }
 
 .ab-hero__actions {
@@ -385,19 +357,27 @@
   background: linear-gradient(180deg, var(--brand), var(--gold));
 }
 
+.ab-mission__note {
+  margin: 1.2rem 0 0;
+  color: var(--ink-2);
+  font-size: clamp(0.98rem, 1.4vw, 1.05rem);
+  line-height: 2.1;
+  max-width: 46ch;
+}
+
 .ab-mission__list {
   list-style: none;
   margin: 0;
   padding: 0;
   display: grid;
-  gap: 1.1rem;
+  gap: 1.2rem;
 }
 
 .ab-mission__list li {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: 0.85rem;
-  align-items: start;
+  gap: 0.3rem;
+  padding-inline-start: 1.1rem;
+  position: relative;
   color: var(--ink-2);
   font-size: 0.98rem;
   line-height: 2;
@@ -405,12 +385,19 @@
 
 .ab-mission__list li::before {
   content: "";
+  position: absolute;
+  inset-block-start: 0.85rem;
+  inset-inline-start: 0;
   width: 7px;
   height: 7px;
-  margin-block-start: 0.75rem;
   border-radius: 50%;
   background: var(--brand);
-  flex: none;
+}
+
+.ab-mission__list strong {
+  display: block;
+  color: var(--ink);
+  font-size: 1rem;
 }
 
 /* ==========================================================================
@@ -481,11 +468,14 @@
 /* ==========================================================================
    05 — Learning methodology
    ========================================================================== */
+/* Five stages share one row. The grid is allowed to run slightly wider than
+   the text column so each card keeps a comfortable measure instead of being
+   squeezed into a narrow strip. */
 .ab-flow {
   position: relative;
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: var(--ab-gap);
+  gap: clamp(0.7rem, 1.4vw, 1.1rem);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -493,22 +483,24 @@
 
 .ab-flow__step {
   display: grid;
-  gap: 0.55rem;
+  gap: 0.5rem;
   align-content: start;
+  padding: clamp(1.1rem, 2vw, 1.5rem);
+  min-width: 0;
 }
 
 .ab-flow__num {
   display: grid;
   place-items: center;
-  width: 2.4rem;
-  height: 2.4rem;
+  width: 2.3rem;
+  height: 2.3rem;
   border-radius: 50%;
   border: 1px solid var(--brand-line);
   background: var(--brand-soft);
   color: var(--brand);
   font-weight: 800;
-  font-size: 0.92rem;
-  margin-block-end: 0.35rem;
+  font-size: 0.9rem;
+  margin-block-end: 0.3rem;
 }
 
 .ab-flow__step:last-child .ab-flow__num {
@@ -519,15 +511,15 @@
 
 .ab-flow h3 {
   margin: 0;
-  font-size: 1.06rem;
+  font-size: 1.02rem;
   line-height: 1.7;
 }
 
 .ab-flow p {
   margin: 0;
   color: var(--ink-2);
-  font-size: 0.95rem;
-  line-height: 2;
+  font-size: 0.92rem;
+  line-height: 1.95;
 }
 
 /* ==========================================================================
@@ -746,6 +738,8 @@
   font-weight: 800;
   color: var(--brand);
   line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+  min-height: 1.3em;
 }
 
 .ab-metric span {
@@ -753,14 +747,6 @@
   color: var(--ink-2);
   font-size: 0.94rem;
   line-height: 1.85;
-}
-
-.ab-metrics__note {
-  margin: 1.8rem 0 0;
-  color: var(--muted);
-  font-size: 0.9rem;
-  line-height: 2;
-  text-align: center;
 }
 
 /* ==========================================================================
@@ -781,10 +767,11 @@
 
 .ab-close p {
   margin: 0 auto 2rem;
-  max-width: 50ch;
+  max-width: 44ch;
   color: var(--ink-2);
   font-size: clamp(1rem, 1.4vw, 1.08rem);
   line-height: 2.1;
+  text-wrap: balance;
 }
 
 .ab-close__actions {
@@ -859,11 +846,10 @@
   .ab-hero__lede,
   .ab-story__intro .ab-lede,
   .ab-mission__intro .ab-lede,
+  .ab-mission__note,
   .ab-close p {
     margin-inline: auto;
   }
-  .ab-hero__points { justify-items: center; }
-  .ab-hero__points li { justify-content: center; }
   .ab-hero__actions { flex-direction: column; align-items: stretch; }
   .ab-hero__actions .ab-btn { width: 100%; }
   .ab-story__pull { text-align: start; }
