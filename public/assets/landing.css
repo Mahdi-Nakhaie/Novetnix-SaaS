@@ -70,15 +70,15 @@
   inset: 0;
   z-index: -1;
   pointer-events: none;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='420' height='260' viewBox='0 0 420 260'%3E%3Cg fill='none' stroke='%236A0DAD' stroke-opacity='.10' stroke-width='1.4' stroke-linecap='round'%3E%3Cpath d='M18 34h96M18 58h150M18 82h64M18 106h120M18 130h88'/%3E%3Cpath d='M236 40h120M236 64h72M236 88h140M236 112h96'/%3E%3Cpath d='M40 176h110M40 200h70M40 224h150'/%3E%3Cpath d='M250 180h130M250 204h84M250 228h110'/%3E%3C/g%3E%3Cg fill='%23B8860B' fill-opacity='.10'%3E%3Crect x='18' y='30' width='26' height='4' rx='2'/%3E%3Crect x='236' y='36' width='34' height='4' rx='2'/%3E%3Crect x='40' y='172' width='30' height='4' rx='2'/%3E%3Crect x='250' y='176' width='22' height='4' rx='2'/%3E%3C/g%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='420' height='260' viewBox='0 0 420 260'%3E%3Cg fill='none' stroke='%236A0DAD' stroke-opacity='.10' stroke-width='1.4' stroke-linecap='round'%3E%3Cpath d='M18 34h96M18 58h150'/%3E%3Cpath d='M236 40h120M236 64h72'/%3E%3Cpath d='M40 176h110'/%3E%3Cpath d='M250 180h130'/%3E%3C/g%3E%3Cg fill='%23B8860B' fill-opacity='.10'%3E%3Crect x='18' y='30' width='26' height='4' rx='2'/%3E%3Crect x='250' y='176' width='22' height='4' rx='2'/%3E%3C/g%3E%3C/svg%3E");
   background-repeat: repeat;
   background-size: 420px 260px;
-  opacity: 0.55;
+  opacity: 0.3;
   -webkit-mask-image: linear-gradient(180deg, transparent, #000 18%, #000 82%, transparent);
   mask-image: linear-gradient(180deg, transparent, #000 18%, #000 82%, transparent);
 }
 
-.lp__section--tinted::after { opacity: 0.4; }
+.lp__section--tinted::after { opacity: 0.22; }
 
 /* Dotted-grid texture for tinted bands: subtle depth without a flat grey slab. */
 .lp__section--tinted {
@@ -309,19 +309,20 @@
 .lp-float__chip {
   position: absolute;
   padding: 0.5rem 0.75rem;
-  border: 1px solid rgba(106, 13, 173, 0.1);
+  border: 1px solid rgba(106, 13, 173, 0.07);
   border-radius: 10px;
-  background: rgba(255, 255, 255, 0.5);
-  box-shadow: 0 10px 24px -18px rgba(40, 18, 62, 0.5);
+  background: rgba(255, 255, 255, 0.34);
+  box-shadow: 0 10px 24px -18px rgba(40, 18, 62, 0.3);
   white-space: pre;
   animation: lp-drift 26s ease-in-out infinite;
 }
 
-.lp-float__chip:nth-child(1) { inset-block-start: 8%; inset-inline-start: 4%; animation-duration: 24s; }
-.lp-float__chip:nth-child(2) { inset-block-start: 62%; inset-inline-start: 9%; animation-duration: 31s; animation-delay: -6s; color: rgba(184, 134, 11, 0.2); border-color: rgba(184, 134, 11, 0.12); }
-.lp-float__chip:nth-child(3) { inset-block-start: 26%; inset-inline-end: 6%; animation-duration: 28s; animation-delay: -12s; }
-.lp-float__chip:nth-child(4) { inset-block-start: 78%; inset-inline-end: 16%; animation-duration: 34s; animation-delay: -3s; color: rgba(106, 13, 173, 0.13); }
-.lp-float__chip:nth-child(5) { inset-block-start: 45%; inset-inline-start: 2%; animation-duration: 30s; animation-delay: -18s; }
+/* Only three chips per section, kept to the outer margins so they never sit
+   behind a heading or a paragraph. */
+.lp-float__chip:nth-child(1) { inset-block-start: 6%; inset-inline-start: 1.5%; animation-duration: 24s; }
+.lp-float__chip:nth-child(2) { inset-block-start: 70%; inset-inline-end: 2%; animation-duration: 31s; animation-delay: -6s; color: rgba(184, 134, 11, 0.14); border-color: rgba(184, 134, 11, 0.08); }
+.lp-float__chip:nth-child(3) { inset-block-start: 34%; inset-inline-start: 0.5%; animation-duration: 28s; animation-delay: -12s; }
+.lp-float__chip:nth-child(n+4) { display: none; }
 
 @keyframes lp-drift {
   0%, 100% { transform: translate3d(0, 0, 0) rotate(-1deg); }
@@ -1315,6 +1316,7 @@
 }
 
 .lp-course {
+  position: relative;
   display: grid;
   grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
   border-radius: calc(var(--lp-radius) + 4px);
@@ -1326,6 +1328,21 @@
     box-shadow var(--lp-duration) var(--lp-ease),
     border-color var(--lp-duration) var(--lp-ease);
 }
+
+/* The whole card is the link; the visible button stays on top of it. */
+.lp-course__link {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: inherit;
+}
+
+.lp-course__link:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: -3px;
+}
+
+.lp-course__links { position: relative; z-index: 2; }
 
 .lp-course:hover {
   transform: translateY(-4px);
@@ -1836,6 +1853,19 @@
 }
 
 @media (max-width: 640px) {
+  /* Course card stacks: cover on top, copy centred, price and action last. */
+  .lp-course { grid-template-columns: minmax(0, 1fr); }
+  .lp-course__cover { min-block-size: 11rem; }
+  .lp-course__body { text-align: center; align-items: center; gap: 0.8rem; }
+  .lp-course__facts { justify-content: center; }
+  .lp-course__foot {
+    flex-direction: column;
+    align-items: center;
+    gap: 0.9rem;
+    width: 100%;
+  }
+  .lp-course__links { width: 100%; }
+  .lp-course__links .lp__btn { width: 100%; }
   .lp-quote { border-radius: 20px; }
   .lp-quote__text p { font-size: 1.05rem; line-height: 2; }
   .lp-quotes__btn { width: 44px; height: 44px; }
