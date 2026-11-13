@@ -17,7 +17,7 @@ function head_page(string $title,string $description='',bool $panel=false,bool $
         if ($me && trim($me['name'])!=='') echo '<script src="/assets/free-course.js?v=2" defer></script>';
     }
     if ($path==='' || $path==='landing' || $path==='articles' || str_starts_with($path,'articles/')) echo '<link rel="stylesheet" href="/assets/articles.css?v=4">';
-    if ($path==='landing') echo '<link rel="stylesheet" href="/assets/landing.css?v=8"><script src="/assets/three.min.js?v=1" defer></script><script src="/assets/three-scene.js?v=1" defer></script><script src="/assets/landing.js?v=6" defer></script>';
+    if ($path==='landing') echo '<link rel="stylesheet" href="/assets/landing.css?v=9"><script src="/assets/three.min.js?v=1" defer></script><script src="/assets/three-scene.js?v=1" defer></script><script src="/assets/landing.js?v=6" defer></script>';
     $darychehAssets=($path==='dashboard/darycheh' || str_starts_with($path,'dashboard/darycheh/')) ? '<link rel="stylesheet" href="/assets/darycheh.css?v=1"><script src="/assets/darycheh.js?v=1" defer></script>' : '';
     if (!$panel) echo '<link rel="stylesheet" href="/assets/header.css?v=10">';
     $adminPanel=$panel && ($me['role'] ?? '')==='admin';
@@ -787,15 +787,15 @@ function page_landing(): void {
     }
 
     // 6 — Articles: the home page's own cards, same markup and look
-    echo '<section class="lp__section lp__section--home-cards" aria-labelledby="lp-articles-title"><div class="lp__container"><div class="lp__head lp__head--split"><div class="lp__head-copy"><span class="lp__eyebrow">مقاله‌های آموزشی</span><h2 class="lp__title" id="lp-articles-title">از کجا شروع می‌کنی؟</h2></div>';
+    echo '<section class="lp__section lp__section--home-cards" aria-labelledby="lp-articles-title"><div class="lp__container"><div class="lp__head lp__head--split"><div class="lp__head-copy"><span class="lp__eyebrow">مقاله‌های آموزشی</span><div class="lp__head-row"><h2 class="lp__title" id="lp-articles-title">از کجا شروع می‌کنی؟</h2>';
     linkto('articles','همهٔ مقاله‌ها ←','lp__btn lp__btn--ghost lp__btn--sm');
-    echo '</div><div class="lp-home-cards"><div class="article-grid">'.implode('',array_map(static fn(array $a): string=>article_card_markup($a),array_slice(articles(),0,3))).'</div></div></div></section>';
+    echo '</div></div></div><div class="lp-home-cards"><div class="article-grid">'.implode('',array_map(static fn(array $a): string=>article_card_markup($a),array_slice(articles(),0,3))).'</div></div></div></section>';
 
     // 7 — Projects: the home page's own cards, same markup and look
-    echo '<section class="lp__section lp__section--tinted lp__section--home-cards" aria-labelledby="lp-projects-title"><div class="lp__container"><div class="lp__head lp__head--split"><div class="lp__head-copy"><span class="lp__eyebrow">یادگیری در عمل</span><h2 class="lp__title" id="lp-projects-title">پروژه‌هایی برای دنیای واقعی</h2></div>';
+    echo '<section class="lp__section lp__section--tinted lp__section--home-cards" aria-labelledby="lp-projects-title"><div class="lp__container"><div class="lp__head lp__head--split"><div class="lp__head-copy"><span class="lp__eyebrow">یادگیری در عمل</span><div class="lp__head-row"><h2 class="lp__title" id="lp-projects-title">پروژه‌هایی برای دنیای واقعی</h2>';
     linkto('projects','همهٔ پروژه‌ها ←','lp__btn lp__btn--ghost lp__btn--sm');
     $covers=[0=>['house-price-regression','House price regression prediction project'],1=>['multiclass-flower-classification','Multiclass flower classification project'],2=>['diabetes-risk-classification','Diabetes risk classification project']];
-    echo '</div><div class="lp-home-cards"><div class="project-grid">'.implode('',array_map(static fn(int $i): string=>project_card_markup($i,PROJECTS[$i],$covers[$i]??null),array_slice(array_keys(PROJECTS),0,3))).'</div></div></div></section>';
+    echo '</div></div></div><div class="lp-home-cards"><div class="project-grid">'.implode('',array_map(static fn(int $i): string=>project_card_markup($i,PROJECTS[$i],$covers[$i]??null),array_slice(array_keys(PROJECTS),0,3))).'</div></div></div></section>';
 
     // 8 — Testimonials: one large card at a time, quote above the words,
     // arrows on both sides stepping through the voices.
