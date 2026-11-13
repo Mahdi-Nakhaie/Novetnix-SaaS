@@ -329,6 +329,41 @@
   66% { transform: translate3d(-8px, 9px, 0) rotate(-0.5deg); }
 }
 
+/* Code lines turned into small badges — the same fragments as the hero's
+   floating chips, but laid out in a tidy, centred row under a section head. */
+.lp-codebadges {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.55rem;
+  margin-block: -0.6rem 2rem;
+}
+
+.lp-codebadges__badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.4rem 0.8rem;
+  border-radius: 10px;
+  border: 1px solid var(--brand-line);
+  background: rgba(255, 255, 255, 0.78);
+  box-shadow: 0 8px 18px -16px rgba(40, 18, 62, 0.55);
+  font-size: 0.78rem;
+  line-height: 1.6;
+  color: var(--brand-2);
+  white-space: pre;
+  font-family: ui-monospace, "SF Mono", "Cascadia Code", "Liberation Mono", monospace;
+}
+
+.lp-codebadges__badge::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--gold);
+  flex: none;
+}
+
 .lp-hero__grid {
   display: grid;
   grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
@@ -374,7 +409,10 @@
 .lp-hero__proof {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.6rem 1.2rem;
+  align-items: center;
+  gap: 0.6rem 0.75rem;
+  margin: 0;
+  padding: 0;
   font-size: 0.85rem;
   font-weight: 700;
   color: var(--lp-text-muted);
@@ -385,6 +423,10 @@
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
+  padding: 0.3rem 0.7rem;
+  border: 1px solid var(--lp-border);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.72);
 }
 
 .lp-hero__proof li::before {
@@ -664,18 +706,11 @@
   animation: lp-marquee 42s linear infinite;
 }
 
-.lp-marquee:hover .lp-marquee__track,
-.lp-marquee:focus-within .lp-marquee__track {
-  animation-play-state: paused;
-}
-
-/* The feature loop is the page's centrepiece: it keeps moving, but slows to
-   a crawl under the pointer so a card can be read without it sliding away. */
+/* Both loops keep running under the pointer: hovering must never stop the
+   cards, only the platform's own motion preference can. */
 .lp-marquee--features:hover .lp-marquee__track,
 .lp-marquee--features:focus-within .lp-marquee__track {
   animation-play-state: running;
-  animation-duration: 240s;
-  animation-delay: 0s;
 }
 
 .lp-marquee__group {
@@ -1431,20 +1466,22 @@
 /* ==========================================================================
    8. Pricing cards
    ========================================================================== */
+/* Pricing band is wider than the page column so four cards breathe while
+   still sharing a single row; the gap shrinks as the cards grow. */
+#lp-plans > .lp__container { max-width: 1360px; }
+
 .lp-pricing__grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 1.25rem;
+  gap: 1rem;
   align-items: stretch;
-  max-width: 1260px;
-  margin-inline: auto;
 }
 
 .lp-plan {
   display: flex;
   flex-direction: column;
   gap: 1.3rem;
-  padding: 2.4rem 1.85rem 2rem;
+  padding: 2.4rem 1.55rem 2rem;
   border-radius: 20px;
   border: 1px solid var(--lp-border);
   background: var(--lp-surface);
