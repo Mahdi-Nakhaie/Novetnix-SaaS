@@ -603,6 +603,15 @@
   animation-play-state: paused;
 }
 
+/* The feature loop is the page's centrepiece: it keeps moving, but slows to
+   a crawl under the pointer so a card can be read without it sliding away. */
+.lp-marquee--features:hover .lp-marquee__track,
+.lp-marquee--features:focus-within .lp-marquee__track {
+  animation-play-state: running;
+  animation-duration: 240s;
+  animation-delay: 0s;
+}
+
 .lp-marquee__group {
   display: flex;
   align-items: center;
@@ -860,59 +869,33 @@
 .lp-timeline__item--run::before { background: #c98a0f; box-shadow: 0 0 0 4px rgba(201,138,15,.15); }
 
 /* ==========================================================================
-   4. Brand rail — the same disc strip as the trust marquee, paged by buttons
+   4. Feature loop — cards ride a continuous rail, looping without a seam
    ========================================================================== */
-.lp-rail {
-  --disc: 304px;
-  position: relative;
-}
-
-.lp-rail__viewport {
-  position: relative;
-  overflow-x: auto;
-  overflow-y: hidden;
-  scroll-snap-type: x proximity;
-  /* Bleed to the window edges: cards run past the container like the trust strip. */
+.lp-marquee--features {
+  /* Full-bleed: the loop runs edge to edge, like the trust strip. */
   margin-inline: calc(50% - 50vw);
-  padding-inline: max(1rem, calc((100vw - var(--lp-container)) / 2 + 2rem));
-  padding-block: 0.4rem 1.1rem;
-  scrollbar-width: thin;
-  scrollbar-color: var(--brand-line) transparent;
-  overscroll-behavior-x: contain;
+  padding-block: 0.5rem 1.4rem;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent);
 }
 
-.lp-rail__viewport:focus-visible {
-  outline: 3px solid var(--brand);
-  outline-offset: 4px;
-  border-radius: var(--lp-radius-sm);
+.lp-marquee--features .lp-marquee__track {
+  align-items: stretch;
+  /* Slow enough to read, fast enough to feel alive. */
+  animation: lp-marquee 64s linear infinite;
 }
 
-.lp-rail__viewport::-webkit-scrollbar { height: 8px; }
-.lp-rail__viewport::-webkit-scrollbar-track {
-  background: rgba(40, 18, 62, 0.06);
-  border-radius: 999px;
-  /* Keep the track inside the container, not the full-bleed track. */
-  margin-inline: max(1rem, calc((100vw - var(--lp-container)) / 2));
-}
-.lp-rail__viewport::-webkit-scrollbar-thumb {
-  background: var(--brand-line);
-  border-radius: 999px;
-}
-
-.lp-rail__track {
-  display: flex;
+.lp-marquee--features .lp-marquee__group {
+  align-items: stretch;
   gap: 1.25rem;
-  width: max-content;
-  margin: 0;
-  padding: 0;
-  list-style: none;
+  padding: 0 0.625rem;
   /* Room above for the disc to hang over the rail line. */
   padding-block-start: 2.5rem;
   position: relative;
 }
 
-/* The rail: one continuous line the discs hang from, fading at both ends. */
-.lp-rail__track::before {
+/* The rail: one continuous line the discs hang from. */
+.lp-marquee--features .lp-marquee__group::before {
   content: "";
   position: absolute;
   inset-inline: 0.5rem;
@@ -921,20 +904,17 @@
   background-image: linear-gradient(90deg, var(--brand-line) 58%, transparent 0);
   background-size: 16px 2px;
   background-repeat: repeat-x;
-  -webkit-mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent);
-  mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent);
   pointer-events: none;
 }
 
-/* One card in the strip. Shared by features and testimonials. */
+/* One card in the loop. */
 .lp-disc {
   --drift: 0;
   position: relative;
   display: flex;
   flex-direction: column;
   gap: 0.6rem;
-  flex: 0 0 var(--disc);
-  scroll-snap-align: start;
+  flex: 0 0 clamp(258px, 78vw, 310px);
   padding: 3.1rem 1.6rem 1.6rem;
   border-radius: var(--lp-radius);
   border: 1px solid var(--lp-border);
@@ -995,52 +975,6 @@
   line-height: 1.95;
   color: var(--ink-2);
   text-wrap: pretty;
-}
-
-.lp-rail__controls {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.6rem;
-  margin-block-start: 1.1rem;
-}
-
-.lp-rail__btn {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
-  border: 1px solid var(--lp-border-strong);
-  background: var(--lp-surface);
-  color: var(--ink-2);
-  font-size: 1.2rem;
-  line-height: 1;
-  cursor: pointer;
-  transition: border-color var(--lp-duration) var(--lp-ease),
-    color var(--lp-duration) var(--lp-ease),
-    background-color var(--lp-duration) var(--lp-ease);
-}
-
-.lp-rail__btn:hover:not(:disabled) {
-  border-color: var(--brand);
-  color: var(--brand);
-  background: var(--brand-soft);
-}
-
-.lp-rail__btn:disabled { opacity: 0.4; cursor: default; }
-
-.lp-rail__btn[data-rail-toggle] {
-  width: auto;
-  padding-inline: 1rem;
-  border-radius: 999px;
-  font-size: 0.85rem;
-}
-
-.lp-rail__btn[aria-pressed="true"] {
-  border-color: var(--brand);
-  color: var(--brand);
-  background: var(--brand-soft);
 }
 
 /* ==========================================================================
@@ -1590,9 +1524,6 @@
   .lp-cta__actions .lp__btn { width: 100%; }
   .lp-trust__text { font-size: 0.8rem; }
   .lp-trust__disc { width: 2.3rem; height: 2.3rem; font-size: 0.85rem; }
-  .lp-rail { --disc: min(82vw, 300px); }
-  .lp-rail__viewport { padding-inline: 1rem; }
-  .lp-rail__viewport::-webkit-scrollbar-track { margin-inline: 1rem; }
   .lp-disc { padding: 2.9rem 1.25rem 1.35rem; }
   .lp-disc__title { font-size: 1.06rem; }
   .lp-disc__desc { font-size: 0.94rem; }
@@ -1626,7 +1557,6 @@
 
 /* Scroll reveal: only active once landing.js confirms support, so the page
    stays fully readable when JavaScript is unavailable. */
-.lp--motion .lp-disc,
 .lp--motion .lp-step,
 .lp--motion .lp-plan,
 .lp--motion .lp-faq__item,
@@ -1661,13 +1591,14 @@
   }
   .lp-code { transform: none; }
   .lp-code:hover { transform: none; }
-  .lp-disc,
   .lp-plan,
   .lp-home-cards .article-card:hover,
   .lp-home-cards .project-card:hover,
   .lp__btn:hover { transform: none; }
-  .lp-rail__viewport { scroll-behavior: auto; }
   .lp-marquee__track { animation: none; }
+  /* The feature loop becomes a plain, scrollable row instead of moving. */
+  .lp-marquee--features { overflow-x: auto; }
+  .lp-marquee--features .lp-marquee__group[aria-hidden="true"] { display: none; }
   .lp-float { display: none; }
   .lp-code__caret { display: none; }
 }
@@ -1695,6 +1626,7 @@
   .lp-hero::before,
   .lp-cta::before { display: none; }
   .lp-code { box-shadow: none; border: 1px solid #ccc; }
-  .lp-disc, .lp-plan { box-shadow: none; break-inside: avoid; }
+  .lp-plan { box-shadow: none; break-inside: avoid; }
+  .lp-marquee--features .lp-marquee__track { animation: none; }
   .lp-faq__item[open] { break-inside: avoid; }
 }

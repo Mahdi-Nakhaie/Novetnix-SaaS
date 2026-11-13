@@ -17,7 +17,7 @@ function head_page(string $title,string $description='',bool $panel=false,bool $
         if ($me && trim($me['name'])!=='') echo '<script src="/assets/free-course.js?v=2" defer></script>';
     }
     if ($path==='' || $path==='landing' || $path==='articles' || str_starts_with($path,'articles/')) echo '<link rel="stylesheet" href="/assets/articles.css?v=3">';
-    if ($path==='landing') echo '<link rel="stylesheet" href="/assets/landing.css?v=6"><script src="/assets/three.min.js?v=1" defer></script><script src="/assets/three-scene.js?v=1" defer></script><script src="/assets/landing.js?v=4" defer></script>';
+    if ($path==='landing') echo '<link rel="stylesheet" href="/assets/landing.css?v=7"><script src="/assets/three.min.js?v=1" defer></script><script src="/assets/three-scene.js?v=1" defer></script><script src="/assets/landing.js?v=5" defer></script>';
     $darychehAssets=($path==='dashboard/darycheh' || str_starts_with($path,'dashboard/darycheh/')) ? '<link rel="stylesheet" href="/assets/darycheh.css?v=1"><script src="/assets/darycheh.js?v=1" defer></script>' : '';
     if (!$panel) echo '<link rel="stylesheet" href="/assets/header.css?v=10">';
     $adminPanel=$panel && ($me['role'] ?? '')==='admin';
@@ -746,8 +746,8 @@ function page_landing(): void {
 
     echo '</div></div></section>';
 
-    // 4 — Feature rail: the same disc-and-rail strip as the trust marquee,
-    // but paged by buttons (auto drift pauses on hover/focus).
+    // 4 — Feature loop: the cards ride a continuous rail that never stops,
+    // duplicating the set so the loop has no seam. Hovering pauses it.
     $features=[
         ['میزکار کد آنلاین','◇','ادیتور، مدیریت فایل و اجرای امن پایتون در مرورگر؛ بدون نصب چیزی.'],
         ['آزمون پایان جلسه','✦','تعمیق یادگیری با آزمون هدفمند؛ عبور از هر جلسه، پیش‌نیاز جلسهٔ بعد.'],
@@ -761,7 +761,7 @@ function page_landing(): void {
         foreach ($items as $index=>[$label,$mark,$desc]) $html.='<li class="lp-disc"><span class="lp-disc__step" aria-hidden="true">'.fa(str_pad((string)($index+1),2,'0',STR_PAD_LEFT)).'</span><span class="lp-disc__badge" aria-hidden="true">'.h($mark).'</span><strong class="lp-disc__title">'.h($label).'</strong><span class="lp-disc__desc">'.h($desc).'</span></li>';
         return $html;
     };
-    echo '<section class="lp__section lp__section--tinted" aria-labelledby="lp-features-title"><div class="lp__container"><div class="lp__head lp__head--center"><span class="lp__eyebrow">امکانات پلتفرم</span><h2 class="lp__title" id="lp-features-title">هر آنچه برای یادگیری و ساختن لازم داری</h2><p class="lp__lede">ابزارهای آموزش، تمرین و اجرا در یک محیط یکپارچه، بدون پراکندگی. مسیر خودش جلو می‌رود؛ برای توقف یا جابه‌جایی، روی آن بمان یا از دکمه‌ها استفاده کن.</p></div></div><div class="lp-rail" data-rail><div class="lp-rail__viewport" tabindex="0" aria-label="امکانات پلتفرم؛ با فلش‌های صفحه‌کلید جابه‌جا می‌شود"><ul class="lp-rail__track">'.$featureMarkup($features).'</ul></div><div class="lp-rail__controls"><button type="button" class="lp-rail__btn" data-rail-prev aria-label="امکانات قبلی">‹</button><button type="button" class="lp-rail__btn" data-rail-toggle aria-pressed="false" aria-label="توقف جابه‌جایی خودکار"><span aria-hidden="true">❙❙</span></button><button type="button" class="lp-rail__btn" data-rail-next aria-label="امکانات بعدی">›</button></div></div></section>';
+    echo '<section class="lp__section lp__section--tinted" aria-labelledby="lp-features-title"><div class="lp__container"><div class="lp__head lp__head--center"><span class="lp__eyebrow">امکانات پلتفرم</span><h2 class="lp__title" id="lp-features-title">هر آنچه برای یادگیری و ساختن لازم داری</h2><p class="lp__lede">ابزارهای آموزش، تمرین و اجرا در یک محیط یکپارچه، بدون پراکندگی. مسیر خودش جلو می‌رود؛ برای خواندن هر کارت، روی آن بمان.</p></div></div><div class="lp-marquee lp-marquee--features" aria-label="امکانات پلتفرم"><div class="lp-marquee__track"><ul class="lp-marquee__group">'.$featureMarkup($features).'</ul><ul class="lp-marquee__group" aria-hidden="true">'.$featureMarkup($features).'</ul></div></div></section>';
 
     // 5 — Workflow steps
     echo '<section class="lp__section lp__section--tinted" aria-labelledby="lp-flow-title"><div class="lp__container"><div class="lp__head lp__head--center"><span class="lp__eyebrow">شروع در سه قدم</span><h2 class="lp__title" id="lp-flow-title">از ثبت‌نام تا اولین اجرا</h2><p class="lp__lede">نیازی به دانش پیش‌زمینه از زیرساخت نداری؛ مسیر روشن است.</p></div><div class="lp-steps">';
