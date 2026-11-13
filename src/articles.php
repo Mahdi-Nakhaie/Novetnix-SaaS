@@ -34,9 +34,7 @@ function article_blocks(string $body): array {
 }
 function article_cards(int $limit=12): void {
     echo '<div class="article-grid">';
-    foreach (array_slice(articles(),0,$limit) as $article) {
-        echo '<article class="article-card"><div class="meta-row"><span class="pill">'.h($article['category']).'</span><span>'.fa($article['reading_minutes']).' دقیقه مطالعه</span></div><h2><a href="'.h(url('articles/'.$article['slug'])).'">'.h($article['title']).'</a></h2><p>'.h($article['description']).'</p><a class="inline-link" href="'.h(url('articles/'.$article['slug'])).'" aria-label="'.h('مطالعهٔ '.$article['title']).'">مطالعهٔ مقاله ←</a></article>';
-    }
+    foreach (array_slice(articles(),0,$limit) as $article) echo article_card_markup($article);
     echo '</div>';
 }
 function page_articles(): void {

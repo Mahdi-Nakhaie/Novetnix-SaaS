@@ -16,8 +16,8 @@ function head_page(string $title,string $description='',bool $panel=false,bool $
         echo '<link rel="stylesheet" href="/assets/free-course.css?v=3">';
         if ($me && trim($me['name'])!=='') echo '<script src="/assets/free-course.js?v=2" defer></script>';
     }
-    if ($path==='' || $path==='articles' || str_starts_with($path,'articles/')) echo '<link rel="stylesheet" href="/assets/articles.css?v=3">';
-    if ($path==='landing') echo '<link rel="stylesheet" href="/assets/landing.css?v=4"><script src="/assets/three.min.js?v=1" defer></script><script src="/assets/three-scene.js?v=1" defer></script><script src="/assets/landing.js?v=2" defer></script>';
+    if ($path==='' || $path==='landing' || $path==='articles' || str_starts_with($path,'articles/')) echo '<link rel="stylesheet" href="/assets/articles.css?v=3">';
+    if ($path==='landing') echo '<link rel="stylesheet" href="/assets/landing.css?v=5"><script src="/assets/three.min.js?v=1" defer></script><script src="/assets/three-scene.js?v=1" defer></script><script src="/assets/landing.js?v=3" defer></script>';
     $darychehAssets=($path==='dashboard/darycheh' || str_starts_with($path,'dashboard/darycheh/')) ? '<link rel="stylesheet" href="/assets/darycheh.css?v=1"><script src="/assets/darycheh.js?v=1" defer></script>' : '';
     if (!$panel) echo '<link rel="stylesheet" href="/assets/header.css?v=10">';
     $adminPanel=$panel && ($me['role'] ?? '')==='admin';
@@ -189,9 +189,19 @@ function community_post_controls(array $post,?array $viewer,string $returnTo): v
     echo '</div>';
 }
 
+// Cover images per project index, shared by the full project grid and any
+// compact card list that reuses the same card look (e.g. the landing page).
+function project_card_markup(int $i,array $p,?array $image,string $extraClass=''): string {
+    $figure='<div class="project-visual visual-'.($i%4).($i===8?' project-nine':'').($image ? ' has-project-image' : '').'">'.($image ? '<picture>'.($i<12 ? '<source srcset="/assets/'.h($image[0]).'.webp" type="image/webp">' : '').'<img src="/assets/'.h($image[0]).'.jpg" alt="'.h($image[1]).'" width="1536" height="1024" loading="lazy" decoding="async"></picture>' : '').'<span class="visual-number">'.fa(str_pad((string)($i+1),2,'0',STR_PAD_LEFT)).'</span>'.($image ? '' : '<span class="visual-glyph">'.(['{ }','◈','◇','⌘'][$i%4]).'</span>').'<span class="visual-label">'.h(strtoupper($p['topic'])).'</span></div>';
+    return '<article class="project-card'.($extraClass?' '.$extraClass:'').'">'.$figure.'<div class="project-info"><div class="meta-row"><span class="pill">'.h($p['topic']).'</span><span>'.h($p['level']).'</span></div><h3>'.h($p['title']).'</h3><p>'.h($p['description']).'</p><div class="project-bottom"><span dir="ltr">'.h($p['skills']).'</span><a href="'.h(url('project/'.$i)).'" aria-label="مشاهده پروژه '.h($p['title']).'">مشاهده پروژه ←</a></div></div></article>';
+}
+// Article cards for any list of article entries, with the home page's card look.
+function article_card_markup(array $article,string $extraClass=''): string {
+    return '<article class="article-card'.($extraClass?' '.$extraClass:'').'"><div class="meta-row"><span class="pill">'.h($article['category']).'</span><span>'.fa($article['reading_minutes']).' دقیقه مطالعه</span></div><h2><a href="'.h(url('articles/'.$article['slug'])).'">'.h($article['title']).'</a></h2><p>'.h($article['description']).'</p><a class="inline-link" href="'.h(url('articles/'.$article['slug'])).'" aria-label="'.h('مطالعهٔ '.$article['title']).'">مطالعهٔ مقاله ←</a></article>';
+}
 function project_cards(int $limit=99): void {
     $covers=[0=>['house-price-regression','House price regression prediction project'],1=>['multiclass-flower-classification','Multiclass flower classification project'],2=>['diabetes-risk-classification','Diabetes risk classification project'],3=>['sentiment-analysis','Sentiment analysis project'],4=>['flight-delay-prediction','Flight delay prediction project'],5=>['weather-temperature-forecast','Weather temperature forecasting project'],6=>['housing-price-prediction','Housing price prediction project'],7=>['iris-flower-classification','Iris flower classification project'],8=>['project-nine-neural-network','Flight delay analysis project'],9=>['flight-delay-analysis','Flight delay analysis project'],10=>['sentiment-classification','Sentiment classification project'],11=>['machine-learning-pipeline','Machine learning pipeline project'],12=>['python-welcome-card','کارت خوشامدگویی شخصی در پایتون'],13=>['python-shopping-receipt','محاسبهٔ مبلغ خرید در پایتون'],14=>['python-temperature-converter','تبدیل دمای سانتی‌گراد و فارنهایت'],15=>['python-grade-conditions','بررسی شرط قبولی نمره'],16=>['python-even-numbers','جداسازی و جمع اعداد زوج'],17=>['python-measurement-summary','خلاصه‌سازی فهرست اندازه‌گیری‌ها'],18=>['python-word-count','شمارش فراوانی واژه‌های متن'],19=>['python-book-search','جست‌وجو در عنوان کتاب‌ها'],20=>['python-inventory','تجمیع موجودی کالاها در پایتون'],21=>['python-cart-discount','سبد خرید با تخفیف'],22=>['python-boolean-rules','بررسی قواعد رشتهٔ آزمایشی'],23=>['python-unique-participants','فهرست یکتای شرکت‌کنندگان'],24=>['python-class-report','کارنامهٔ خلاصهٔ کلاس'],25=>['python-unicode-id','پاک‌ساز شناسهٔ عددی ساختگی'],26=>['python-csv-sales','گزارش فروش از متن CSV'],27=>['python-json-settings','بارگذاری تنظیمات برنامه'],28=>['python-file-extensions','فهرست‌ساز پسوند فایل‌ها'],29=>['python-safe-number','مبدل امن متن به عدد صحیح'],30=>['python-deadline-days','شمارندهٔ روز تا موعد'],31=>['python-study-statistics','گزارش مقاوم زمان مطالعه'],32=>['python-decimal-invoice','فاکتور دقیق با اعشار ده‌دهی'],33=>['python-prime-testing','تشخیص عدد اول با آزمون مرزی'],34=>['python-numpy-report','گزارش عددی با آرایهٔ NumPy'],35=>['python-pandas-expenses','گزارش دسته‌های هزینه با Pandas']];
-    echo '<div class="project-grid">'; foreach (array_slice(PROJECTS,0,$limit,true) as $i=>$p) { $image=$covers[$i] ?? null; echo '<article class="project-card"><div class="project-visual visual-'.($i%4).($i===8?' project-nine':'').($image ? ' has-project-image' : '').'">'.($image ? '<picture>'.($i<12 ? '<source srcset="/assets/'.h($image[0]).'.webp" type="image/webp">' : '').'<img src="/assets/'.h($image[0]).'.jpg" alt="'.h($image[1]).'" width="1536" height="1024" loading="lazy" decoding="async"></picture>' : '').'<span class="visual-number">'.fa(str_pad((string)($i+1),2,'0',STR_PAD_LEFT)).'</span>'.($image ? '' : '<span class="visual-glyph">'.(['{ }','◈','◇','⌘'][$i%4]).'</span>').'<span class="visual-label">'.h(strtoupper($p['topic'])).'</span></div><div class="project-info"><div class="meta-row"><span class="pill">'.h($p['topic']).'</span><span>'.h($p['level']).'</span></div><h3>'.h($p['title']).'</h3><p>'.h($p['description']).'</p><div class="project-bottom"><span dir="ltr">'.h($p['skills']).'</span><a href="'.h(url('project/'.$i)).'" aria-label="مشاهده پروژه '.h($p['title']).'">مشاهده پروژه ←</a></div></div></article>'; } echo '</div>';
+    echo '<div class="project-grid">'; foreach (array_slice(PROJECTS,0,$limit,true) as $i=>$p) { echo project_card_markup($i,$p,$covers[$i] ?? null); } echo '</div>';
 }
 function course_cards(array $courses): void {
     if (!$courses) { echo '<div class="empty-state"><h2>هنوز دوره‌ای منتشر نشده است.</h2><p>به‌زودی مسیرهای یادگیری جدید در این بخش قرار می‌گیرند.</p></div>'; return; }
@@ -707,7 +717,7 @@ function page_landing(): void {
     echo '<section class="lp-hero" aria-labelledby="lp-hero-title"><div class="lp-float" aria-hidden="true"><span class="lp-float__chip">import pandas as pd</span><span class="lp-float__chip">model.fit(X, y)</span><span class="lp-float__chip">for row in rows:</span><span class="lp-float__chip">accuracy = 0.94</span><span class="lp-float__chip">return result</span></div><div class="lp__container"><div class="lp-hero__grid"><div class="lp-hero__copy"><span class="lp__eyebrow"><span class="dot" aria-hidden="true"></span> پلتفرم یادگیری و اجرای هوش مصنوعی</span><h1 class="lp-hero__title" id="lp-hero-title">در کمتر از ۵ دقیقه،<br><em>ایده‌ات را به پروژه تبدیل کن</em></h1><p class="lp-hero__lede">Noventix محیطی آماده برای نوشتن، اجرا و ارائه پروژه‌های پایتون و هوش مصنوعی است؛ بدون درگیری با پیچیدگی راه‌اندازی محیط. کد بنویس، اجرا کن و مهارتت را با پروژه‌های واقعی بساز.</p><div class="lp-hero__actions">';
     linkto('register','شروع رایگان ←','lp__btn lp__btn--primary');
     linkto('course/'.FREE_COURSE_SLUG,'دیدن دوره‌ها','lp__btn lp__btn--ghost');
-    echo '</div><ul class="lp-hero__proof"><li>میزکار کد آنلاین</li><li>مسیر پروژه‌محور</li><li>یادگیری به زبان فارسی</li></ul></div><div class="lp-hero__visual"><div class="lp-scene" aria-hidden="true"><canvas class="lp-scene__canvas" data-three-scene></canvas><span class="lp-scene__glow"></span></div><div class="lp-code" aria-label="نمونه اجرای کد پایتون در Noventix"><div class="lp-code__bar"><span class="lp-code__dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="lp-code__file"><span class="lp-code__lang" dir="ltr">PYTHON</span><span dir="ltr">first_project.py</span></span><button type="button" class="lp-code__copy" data-copy-code aria-label="کپی کد نمونه">کپی</button></div><div class="lp-code__scroll"><pre class="lp-code__body" dir="ltr" tabindex="0" aria-label="کد نمونه محاسبه میانگین نمرات"><code><span class="lp-code__line"><span class="tk-cm"># اولین پروژه: میانگین امتیازها</span></span>
+    echo '</div><ul class="lp-hero__proof"><li>میزکار کد آنلاین</li><li>مسیر پروژه‌محور</li><li>یادگیری به زبان فارسی</li></ul></div><div class="lp-hero__visual"><div class="lp-scene" aria-hidden="true"><canvas class="lp-scene__canvas" data-three-scene></canvas><span class="lp-scene__glow"></span></div><div class="lp-code" aria-label="نمونه اجرای کد پایتون در Noventix"><div class="lp-code__bar"><span class="lp-code__dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="lp-code__file"><span class="lp-code__lang" dir="ltr">PYTHON</span><span dir="ltr">first_project.py</span></span><button type="button" class="lp-code__copy" data-copy-code aria-label="کپی کد نمونه">کپی</button></div><div class="lp-code__scroll"><pre class="lp-code__body" dir="ltr" tabindex="0" data-type-code aria-label="کد نمونه محاسبه میانگین نمرات"><code><span class="lp-code__line"><span class="tk-cm"># اولین پروژه: میانگین امتیازها</span></span>
 <span class="lp-code__line"><span class="tk-kw">def</span> <span class="tk-fn">analyze</span>(scores):</span>
 <span class="lp-code__line">    total = <span class="tk-fn">sum</span>(scores)</span>
 <span class="lp-code__line">    <span class="tk-kw">return</span> total / <span class="tk-fn">len</span>(scores)</span>
@@ -736,20 +746,22 @@ function page_landing(): void {
 
     echo '</div></div></section>';
 
-    // 4 — Feature rail (horizontal scroll track)
-    echo '<section class="lp__section" aria-labelledby="lp-features-title"><div class="lp__container"><div class="lp__head lp__head--center"><span class="lp__eyebrow">امکانات پلتفرم</span><h2 class="lp__title" id="lp-features-title">هر آنچه برای یادگیری و ساختن لازم داری</h2><p class="lp__lede">ابزارهای آموزش، تمرین و اجرا در یک محیط یکپارچه، بدون پراکندگی. برای دیدن همه، مسیر را افقی بکش.</p></div></div><div class="lp-rail" data-rail><div class="lp-rail__viewport"><div class="lp-rail__track">';
+    // 4 — Feature rail: the same disc-and-rail strip as the trust marquee,
+    // but paged by buttons (auto drift pauses on hover/focus).
     $features=[
-        ['میزکار کد آنلاین','◇','ادیتور، مدیریت فایل و اجرای امن پایتون در مرورگر؛ بدون نصب چیزی.',''],
-        ['آزمون پایان جلسه','✦','تعمیق یادگیری با آزمون هدفمند؛ عبور از هر جلسه، پیش‌نیاز جلسهٔ بعد.','gold'],
-        ['مسیر پروژه‌محور','◈','از تمرین‌های مقدماتی تا تحلیل داده و یادگیری ماشین، روی مسئله‌های واقعی.',''],
-        ['انجمن یادگیرندگان','⌘','پرسش، هم‌اندیشی و راه‌حل‌های بهتر در کنار بقیهٔ اعضای جامعه.',''],
-        ['واژه‌نامهٔ تخصصی','◇','اصطلاحات هوش مصنوعی، یادگیری ماشین و علم داده با تعریف روشن.','gold'],
-        ['پروفایل مهارتی','✦','پیشرفت واقعی بر اساس پروژه‌های تأییدشده، نه فقط کلیک ویدیو.',''],
+        ['میزکار کد آنلاین','◇','ادیتور، مدیریت فایل و اجرای امن پایتون در مرورگر؛ بدون نصب چیزی.'],
+        ['آزمون پایان جلسه','✦','تعمیق یادگیری با آزمون هدفمند؛ عبور از هر جلسه، پیش‌نیاز جلسهٔ بعد.'],
+        ['مسیر پروژه‌محور','◈','از تمرین‌های مقدماتی تا تحلیل داده و یادگیری ماشین، روی مسئله‌های واقعی.'],
+        ['انجمن یادگیرندگان','⌘','پرسش، هم‌اندیشی و راه‌حل‌های بهتر در کنار بقیهٔ اعضای جامعه.'],
+        ['واژه‌نامهٔ تخصصی','◆','اصطلاحات هوش مصنوعی، یادگیری ماشین و علم داده با تعریف روشن.'],
+        ['پروفایل مهارتی','✳','پیشرفت واقعی بر اساس پروژه‌های تأییدشده، نه فقط کلیک ویدیو.'],
     ];
-    foreach ($features as $index=>[$title,$mark,$desc,$variant]) {
-        echo '<article class="lp-feature"><span class="lp-feature__step" aria-hidden="true">'.fa(str_pad((string)($index+1),2,'0',STR_PAD_LEFT)).'</span><span class="lp-feature__icon'.($variant?' lp-feature__icon--'.$variant:'').'" aria-hidden="true">'.h($mark).'</span><h3>'.h($title).'</h3><p>'.h($desc).'</p></article>';
-    }
-    echo '</div></div><div class="lp-rail__controls"><button type="button" class="lp-rail__btn" data-rail-prev aria-label="امکانات قبلی">‹</button><button type="button" class="lp-rail__btn" data-rail-next aria-label="امکانات بعدی">›</button></div></div></section>';
+    $featureMarkup=static function(array $items): string {
+        $html='';
+        foreach ($items as $index=>[$label,$mark,$desc]) $html.='<li class="lp-disc"><span class="lp-disc__step" aria-hidden="true">'.fa(str_pad((string)($index+1),2,'0',STR_PAD_LEFT)).'</span><span class="lp-disc__badge" aria-hidden="true">'.h($mark).'</span><strong class="lp-disc__title">'.h($label).'</strong><span class="lp-disc__desc">'.h($desc).'</span></li>';
+        return $html;
+    };
+    echo '<section class="lp__section lp__section--tinted" aria-labelledby="lp-features-title"><div class="lp__container"><div class="lp__head lp__head--center"><span class="lp__eyebrow">امکانات پلتفرم</span><h2 class="lp__title" id="lp-features-title">هر آنچه برای یادگیری و ساختن لازم داری</h2><p class="lp__lede">ابزارهای آموزش، تمرین و اجرا در یک محیط یکپارچه، بدون پراکندگی. مسیر خودش جلو می‌رود؛ برای توقف یا جابه‌جایی، روی آن بمان یا از دکمه‌ها استفاده کن.</p></div></div><div class="lp-rail" data-rail><div class="lp-rail__viewport" tabindex="0" aria-label="امکانات پلتفرم؛ با فلش‌های صفحه‌کلید جابه‌جا می‌شود"><ul class="lp-rail__track">'.$featureMarkup($features).'</ul></div><div class="lp-rail__controls"><button type="button" class="lp-rail__btn" data-rail-prev aria-label="امکانات قبلی">‹</button><button type="button" class="lp-rail__btn" data-rail-toggle aria-pressed="false" aria-label="توقف جابه‌جایی خودکار"><span aria-hidden="true">❙❙</span></button><button type="button" class="lp-rail__btn" data-rail-next aria-label="امکانات بعدی">›</button></div></div></section>';
 
     // 5 — Workflow steps
     echo '<section class="lp__section lp__section--tinted" aria-labelledby="lp-flow-title"><div class="lp__container"><div class="lp__head lp__head--center"><span class="lp__eyebrow">شروع در سه قدم</span><h2 class="lp__title" id="lp-flow-title">از ثبت‌نام تا اولین اجرا</h2><p class="lp__lede">نیازی به دانش پیش‌زمینه از زیرساخت نداری؛ مسیر روشن است.</p></div><div class="lp-steps">';
@@ -761,29 +773,35 @@ function page_landing(): void {
     foreach ($steps as [$num,$title,$desc]) echo '<article class="lp-step"><span class="lp-step__num" aria-hidden="true">'.h($num).'</span><h3>'.h($title).'</h3><p>'.h($desc).'</p></article>';
     echo '</div></div></section>';
 
-    // 6 — Articles (reuses the real catalogue, same as the home page)
+    // 6 — Articles: the home page's own cards, same markup and look
     echo '<section class="lp__section" aria-labelledby="lp-articles-title"><div class="lp__container"><div class="lp__head lp__head--split"><div><span class="lp__eyebrow">مقاله‌های آموزشی</span><h2 class="lp__title" id="lp-articles-title">از کجا شروع می‌کنی؟</h2><p class="lp__lede">راهنماهای فارسی با پیش‌نیاز، مثال قابل اجرا و پروژهٔ مرتبط؛ مطالعهٔ مقاله‌ها رایگان است.</p></div>';
     linkto('articles','همهٔ مقاله‌ها ←','lp__btn lp__btn--ghost lp__btn--sm');
-    echo '</div><div class="lp-read-grid">';
-    foreach (array_slice(articles(),0,3) as $article) {
-        echo '<article class="lp-read"><div class="lp-read__meta"><span class="lp-read__tag">'.h($article['category']).'</span><span>'.fa($article['reading_minutes']).' دقیقه مطالعه</span></div><h3><a href="'.h(url('articles/'.$article['slug'])).'">'.h($article['title']).'</a></h3><p>'.h($article['description']).'</p><a class="lp-read__link" href="'.h(url('articles/'.$article['slug'])).'" aria-label="'.h('مطالعهٔ '.$article['title']).'">مطالعهٔ مقاله ←</a></article>';
-    }
-    echo '</div></div></section>';
+    echo '</div><div class="lp-home-cards"><div class="article-grid">'.implode('',array_map(static fn(array $a): string=>article_card_markup($a),array_slice(articles(),0,3))).'</div></div></div></section>';
 
-    // 7 — Projects (real catalogue, same cards as the home page)
+    // 7 — Projects: the home page's own cards, same markup and look
     echo '<section class="lp__section lp__section--tinted" aria-labelledby="lp-projects-title"><div class="lp__container"><div class="lp__head lp__head--split"><div><span class="lp__eyebrow">یادگیری در عمل</span><h2 class="lp__title" id="lp-projects-title">پروژه‌هایی برای دنیای واقعی</h2><p class="lp__lede">از تمرین‌های مقدماتی پایتون تا تحلیل داده و یادگیری ماشین؛ '.fa(count(PROJECTS)).' پروژه با پیش‌نیاز، ورودی، خروجی و ارزیابی واقعی.</p></div>';
     linkto('projects','همهٔ پروژه‌ها ←','lp__btn lp__btn--ghost lp__btn--sm');
-    echo '</div><div class="lp-project-grid">';
-    $covers=[['house-price-regression','House price regression prediction project'],['multiclass-flower-classification','Multiclass flower classification project'],['flight-delay-prediction','Flight delay prediction project']];
-    $projectIndex=0;
-    foreach (array_slice(PROJECTS,0,3,true) as $i=>$project) {
-        $image=$covers[$projectIndex] ?? null;
-        echo '<article class="lp-project"><a class="lp-project__media" href="'.h(url('project/'.$i)).'" tabindex="-1" aria-hidden="true">'.($image?'<img src="/assets/'.h($image[0]).'.webp" alt="" width="1536" height="1024" loading="lazy" decoding="async">':'').'</a><div class="lp-project__body"><div class="lp-project__meta"><span class="lp-read__tag">'.h($project['topic']).'</span><span>'.h($project['level']).'</span></div><h3><a href="'.h(url('project/'.$i)).'">'.h($project['title']).'</a></h3><p>'.h($project['description']).'</p><a class="lp-read__link" href="'.h(url('project/'.$i)).'" aria-label="'.h('مشاهدهٔ پروژهٔ '.$project['title']).'">مشاهدهٔ پروژه ←</a></div></article>';
-        $projectIndex++;
-    }
-    echo '</div></div></section>';
+    $covers=[0=>['house-price-regression','House price regression prediction project'],1=>['multiclass-flower-classification','Multiclass flower classification project'],2=>['diabetes-risk-classification','Diabetes risk classification project']];
+    echo '</div><div class="lp-home-cards"><div class="project-grid">'.implode('',array_map(static fn(int $i): string=>project_card_markup($i,PROJECTS[$i],$covers[$i]??null),array_slice(array_keys(PROJECTS),0,3))).'</div></div></div></section>';
 
-    // 8 — Pricing (real PLANS data)
+    // 8 — Testimonials: the same brand rail, with the quote sitting above the words
+    $voices=[
+        ['سارا محمدی','دانشجوی مهندسی کامپیوتر','از ترم دوم دنبال جایی بودم که فقط ویدیو نباشد. اینجا اولین بار کدم را اجرا کردم و خروجی گرفتم؛ همان لحظه فهمیدم چقدر چیز یاد نگرفته بودم.','س',['۳ پروژهٔ تکمیل‌شده','مسیر: مقدماتی پایتون']],
+        ['امیر رضایی','تحلیل‌گر داده','قبلاً برای هر تمرین باید محیط پایتون را روی لپ‌تاپم درست می‌کردم و نصف وقتم می‌رفت. حالا مستقیم می‌نویسم و اجرا می‌کنم؛ پروژه‌های تحلیل داده را همین‌جا تمام کردم.','ا',['۸ پروژهٔ تکمیل‌شده','مسیر: داده و پانداس']],
+        ['نگار کریمی','دانش‌آموز دبیرستان','آزمون پایان هر جلسه باعث شد واقعاً بفهمم، نه اینکه فقط جلو بروم. وقتی جلسهٔ بعد باز شد، مطمئن بودم جلسهٔ قبل را بلدم.','ن',['۵ جلسهٔ پیاپی','مسیر: پایتون از صفر']],
+    ];
+    $voiceMarkup=static function(array $items): string {
+        $html='';
+        foreach ($items as [$name,$role,$quote,$initial,$facts]) {
+            $html.='<li class="lp-disc lp-disc--voice"><span class="lp-disc__badge lp-disc__badge--quote" aria-hidden="true">”</span><figure class="lp-disc__voice"><blockquote><p>'.h($quote).'</p></blockquote><figcaption><span class="lp-disc__avatar" aria-hidden="true">'.h($initial).'</span><span class="lp-disc__who"><strong>'.h($name).'</strong><small>'.h($role).'</small></span></figcaption><ul class="lp-disc__facts">';
+            foreach ($facts as $fact) $html.='<li>'.h($fact).'</li>';
+            $html.='</ul></figure></li>';
+        }
+        return $html;
+    };
+    echo '<section class="lp__section" aria-labelledby="lp-voices-title"><div class="lp__container"><div class="lp__head lp__head--center"><span class="lp__eyebrow">تجربهٔ یادگیرندگان</span><h2 class="lp__title" id="lp-voices-title">مسیرشان را چطور شروع کردند</h2><p class="lp__lede">سه روایت از کسانی که از صفر شروع کردند و امروز پروژه می‌سازند. کارت‌ها را ورق بزن یا بگذار خودشان جلو بروند.</p></div></div><div class="lp-rail" data-rail><div class="lp-rail__viewport" tabindex="0" aria-label="تجربهٔ یادگیرندگان؛ با فلش‌های صفحه‌کلید جابه‌جا می‌شود"><ul class="lp-rail__track">'.$voiceMarkup($voices).'</ul></div><div class="lp-rail__controls"><button type="button" class="lp-rail__btn" data-rail-prev aria-label="نظر قبلی">‹</button><button type="button" class="lp-rail__btn" data-rail-toggle aria-pressed="false" aria-label="توقف جابه‌جایی خودکار"><span aria-hidden="true">❙❙</span></button><button type="button" class="lp-rail__btn" data-rail-next aria-label="نظر بعدی">›</button></div></div></section>';
+
+    // 9 — Pricing (real PLANS data)
     echo '<section class="lp__section" id="lp-plans" aria-labelledby="lp-plans-title"><div class="lp__container"><div class="lp__head lp__head--center"><span class="lp__eyebrow">پلن‌ها</span><h2 class="lp__title" id="lp-plans-title">برای هر هدف، یک مسیر رشد</h2><p class="lp__lede">برنزی، نقره‌ای، طلایی و تیتانیومی؛ هر پلن منابع اجرا، سقف پروژه و امکانات بیشتری را باز می‌کند.</p></div><div class="lp-pricing__grid">';
     foreach ($planOrder as $id) {
         $p=PLANS[$id];

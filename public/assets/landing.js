@@ -42,56 +42,73 @@
   // ---------------------------------------------------------------------
   // Hero: type the code out over time, once, when the block is on screen.
   // The full code is in the DOM from the start, so no-JS and reduced-motion
-  // users simply see finished code.
+  // users simply see finished code. Lines keep their highlighted markup:
+  // each line is clipped to the characters typed so far, the caret rides
+  // along at the edge, so syntax colors never flicker back to plain text.
   // ---------------------------------------------------------------------
   function typeCode() {
-    var lines = root.querySelectorAll(".lp-code__line");
-    if (!lines.length || motion.matches) return;
+    var body = root.querySelector("[data-type-code]");
+    if (!body || motion.matches) return;
 
-    var full = [];
+    var lines = body.querySelectorAll(".lp-code__line");
+    if (!lines.length) return;
+
+    var lengths = [];
     lines.forEach(function (line) {
-      full.push(line.innerHTML);
-      line.innerHTML = "";
+      lengths.push((line.textContent || "").length);
+      line.style.clipPath = "inset(-6px 100% -6px -6px)";
+      // Keep the layout width, so the block never resizes while typing.
+      line.style.setProperty("--lp-ch", "0");
     });
-
-    root.querySelector(".lp-code").classList.add("is-typing");
-
-    var lineIndex = 0;
-    var charIndex = 0;
-    var textOf = full.map(function (html) {
-      var probe = document.createElement("div");
-      probe.innerHTML = html;
-      return probe.textContent || "";
-    });
+    body.classList.add("is-typing");
 
     var caret = document.createElement("span");
     caret.className = "lp-code__caret";
     caret.setAttribute("aria-hidden", "true");
+    lines[0].appendChild(caret);
+
+    var lineIndex = 0;
+    var charIndex = 0;
+    var speed = 14; // ms per character
+    var current = lines[0];
+
+    function paint() {
+      // 1ch in a monospace body is one character; inset() clips from the left.
+      current.style.clipPath = "inset(-6px " + (100 - charIndex / Math.max(lengths[lineIndex], 1) * 100) + "% -6px -6px)";
+    }
 
     function step() {
       if (lineIndex >= lines.length) {
         caret.remove();
-        root.querySelector(".lp-code").classList.remove("is-typing");
+        body.classList.remove("is-typing");
         return;
       }
-      var line = lines[lineIndex];
-      var target = textOf[lineIndex];
-      charIndex += 1;
-      line.textContent = target.slice(0, charIndex);
-      if (!caret.parentNode) line.appendChild(caret);
-      if (charIndex >= target.length) {
-        // Restore the highlighted markup once the line is complete.
-        line.innerHTML = full[lineIndex];
-        if (!caret.parentNode) line.appendChild(caret);
+      var target = lengths[lineIndex];
+      if (target === 0) {
+        // Empty line: drop the clip and move on quickly.
+        current.style.clipPath = "none";
         lineIndex += 1;
-        charIndex = 0;
+        if (lines[lineIndex]) { current = lines[lineIndex]; current.appendChild(caret); }
         window.setTimeout(step, 120);
         return;
       }
-      window.setTimeout(step, 18);
+      charIndex += 1;
+      paint();
+      if (charIndex >= target) {
+        current.style.clipPath = "none";
+        lineIndex += 1;
+        charIndex = 0;
+        if (lines[lineIndex]) {
+          current = lines[lineIndex];
+          current.appendChild(caret);
+        }
+        window.setTimeout(step, 140);
+        return;
+      }
+      window.setTimeout(step, speed);
     }
 
-    window.setTimeout(step, 420);
+    window.setTimeout(function () { charIndex = 0; step(); }, 380);
   }
 
   var codeBlock = root.querySelector(".lp-code");
@@ -105,17 +122,64 @@
   }
 
   // ---------------------------------------------------------------------
-  // Feature rail: arrow buttons scroll the track by one card.
+  // Brand rails (features, testimonials): arrows page by one card, and the
+  // track drifts on its own. Drift pauses on hover, focus, off-screen and
+  // prefers-reduced-motion; the toggle button stops it for good.
   // ---------------------------------------------------------------------
+  var railDrift = (function () {
+    var rate = 34; // px per second
+    var active = [];
+    var last = 0;
+
+    function tick(now) {
+      var dt = last ? Math.min((now - last) / 1000, 0.05) : 0;
+      last = now;
+      active.forEach(function (rail) {
+        if (!rail.running()) return;
+        var viewport = rail.viewport;
+        var max = viewport.scrollWidth - viewport.clientWidth;
+        if (max < 4) return;
+        // RTL scrollLeft runs negative; step one pixel per frame so we can
+        // wrap at the ends instead of bouncing.
+        var dir = viewport.dir === "rtl" || getComputedStyle(viewport).direction === "rtl" ? -1 : 1;
+        var next = viewport.scrollLeft + dir * rate * dt;
+        var atEnd = dir < 0 ? Math.abs(next) >= max - 1 : next >= max - 1;
+        if (atEnd) next = dir < 0 ? -1 : 1;
+        viewport.scrollLeft = next;
+      });
+      window.requestAnimationFrame(tick);
+    }
+
+    return {
+      add: function (rail) {
+        rail.hovering = false;
+        rail.focused = false;
+        rail.visible = false;
+        rail.paused = false;
+        rail.running = function () {
+          return rail.visible && !rail.hovering && !rail.focused && !rail.paused;
+        };
+        active.push(rail);
+      },
+      start: function () {
+        if (motion.matches || !active.length) return;
+        window.requestAnimationFrame(tick);
+      }
+    };
+  })();
+
   root.querySelectorAll("[data-rail]").forEach(function (rail) {
     var viewport = rail.querySelector(".lp-rail__viewport");
     if (!viewport) return;
+
     var step = function () {
-      var card = viewport.querySelector(".lp-feature");
-      return card ? card.getBoundingClientRect().width + 18 : viewport.clientWidth * 0.8;
+      var card = viewport.querySelector(".lp-disc");
+      return card ? card.getBoundingClientRect().width + 20 : viewport.clientWidth * 0.8;
     };
     var prev = rail.querySelector("[data-rail-prev]");
     var next = rail.querySelector("[data-rail-next]");
+    var toggle = rail.querySelector("[data-rail-toggle]");
+
     // In RTL, scrollLeft is negative, so the visual directions are mirrored.
     if (prev) prev.addEventListener("click", function () { viewport.scrollBy({ left: step(), behavior: "smooth" }); });
     if (next) next.addEventListener("click", function () { viewport.scrollBy({ left: -step(), behavior: "smooth" }); });
@@ -129,7 +193,58 @@
     viewport.addEventListener("scroll", sync, { passive: true });
     window.addEventListener("resize", sync, { passive: true });
     sync();
+
+    // Keyboard paging, so the rail is usable without a mouse or touch.
+    viewport.addEventListener("keydown", function (event) {
+      if (event.key === "ArrowRight" || event.key === "ArrowDown") {
+        event.preventDefault();
+        viewport.scrollBy({ left: -step(), behavior: "smooth" });
+      } else if (event.key === "ArrowLeft" || event.key === "ArrowUp") {
+        event.preventDefault();
+        viewport.scrollBy({ left: step(), behavior: "smooth" });
+      }
+    });
+
+    if (motion.matches) {
+      if (toggle) toggle.hidden = true;
+      return;
+    }
+
+    var entry = { viewport: viewport, running: null, hovering: false, focused: false, visible: false, paused: false };
+    railDrift.add(entry);
+
+    viewport.addEventListener("pointerenter", function () { entry.hovering = true; });
+    viewport.addEventListener("pointerleave", function () { entry.hovering = false; });
+    viewport.addEventListener("focusin", function () { entry.focused = true; });
+    viewport.addEventListener("focusout", function (event) {
+      if (!viewport.contains(event.relatedTarget)) entry.focused = false;
+    });
+    // A manual swipe means the reader is steering; let them.
+    viewport.addEventListener("pointerdown", function () { entry.hovering = true; });
+    viewport.addEventListener("pointerup", function (event) {
+      if (!viewport.contains(event.relatedTarget)) entry.hovering = false;
+    });
+
+    if (toggle) {
+      toggle.addEventListener("click", function () {
+        entry.paused = !entry.paused;
+        toggle.setAttribute("aria-pressed", entry.paused ? "true" : "false");
+        toggle.setAttribute("aria-label", entry.paused ? "شروع جابه‌جایی خودکار" : "توقف جابه‌جایی خودکار");
+        toggle.querySelector("[aria-hidden]").textContent = entry.paused ? "▶" : "❙❙";
+      });
+    }
+
+    if ("IntersectionObserver" in window) {
+      var visibility = new IntersectionObserver(function (entries) {
+        entry.visible = entries[0].isIntersecting;
+      }, { threshold: 0.2 });
+      visibility.observe(viewport);
+    } else {
+      entry.visible = true;
+    }
   });
+
+  railDrift.start();
 
   // ---------------------------------------------------------------------
   // Scroll reveal. Content is visible by default (no JS = fully readable);
@@ -138,7 +253,7 @@
   if (motion.matches || !("IntersectionObserver" in window)) return;
 
   var targets = root.querySelectorAll(
-    ".lp-feature, .lp-step, .lp-plan, .lp-faq__item, .lp-diff__row, .lp-trust__item, .lp-read, .lp-project, .lp__head"
+    ".lp-disc, .lp-step, .lp-plan, .lp-faq__item, .lp-diff__row, .lp-trust__item, .lp__head"
   );
   if (!targets.length) return;
 
