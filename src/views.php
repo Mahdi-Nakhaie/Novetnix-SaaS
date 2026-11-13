@@ -16,8 +16,8 @@ function head_page(string $title,string $description='',bool $panel=false,bool $
         echo '<link rel="stylesheet" href="/assets/free-course.css?v=3">';
         if ($me && trim($me['name'])!=='') echo '<script src="/assets/free-course.js?v=2" defer></script>';
     }
-    if ($path==='' || $path==='landing' || $path==='articles' || str_starts_with($path,'articles/')) echo '<link rel="stylesheet" href="/assets/articles.css?v=3">';
-    if ($path==='landing') echo '<link rel="stylesheet" href="/assets/landing.css?v=7"><script src="/assets/three.min.js?v=1" defer></script><script src="/assets/three-scene.js?v=1" defer></script><script src="/assets/landing.js?v=5" defer></script>';
+    if ($path==='' || $path==='landing' || $path==='articles' || str_starts_with($path,'articles/')) echo '<link rel="stylesheet" href="/assets/articles.css?v=4">';
+    if ($path==='landing') echo '<link rel="stylesheet" href="/assets/landing.css?v=8"><script src="/assets/three.min.js?v=1" defer></script><script src="/assets/three-scene.js?v=1" defer></script><script src="/assets/landing.js?v=6" defer></script>';
     $darychehAssets=($path==='dashboard/darycheh' || str_starts_with($path,'dashboard/darycheh/')) ? '<link rel="stylesheet" href="/assets/darycheh.css?v=1"><script src="/assets/darycheh.js?v=1" defer></script>' : '';
     if (!$panel) echo '<link rel="stylesheet" href="/assets/header.css?v=10">';
     $adminPanel=$panel && ($me['role'] ?? '')==='admin';
@@ -734,7 +734,6 @@ function page_landing(): void {
         return $html;
     };
     echo '<section class="lp-trust" aria-label="چه چیزهایی همین حالا در دسترس است"><div class="lp__container"><p class="lp-trust__label">همین حالا در Noventix در دسترس</p></div><div class="lp-marquee lp-marquee--trust"><div class="lp-marquee__track"><ul class="lp-marquee__group">'.$trustMarkup($trustItems).'</ul><ul class="lp-marquee__group" aria-hidden="true">'.$trustMarkup($trustItems).'</ul></div></div></section>';
-
     // 3 — Differentiators
     echo '<section class="lp__section lp__section--tinted"><div class="lp__container"><div class="lp__head lp__head--center"><span class="lp__eyebrow">چرا Noventix</span><h2 class="lp__title">کاملاً متفاوت با مسیری که تا حالا رفته‌اید</h2><p class="lp__lede">ما کارهای دشوار محیط توسعه را از سر راهتان برداشته‌ایم تا فقط روی یادگیری و ساختن تمرکز کنید.</p></div><div class="lp-diff">';
 
@@ -764,22 +763,36 @@ function page_landing(): void {
     echo '<section class="lp__section lp__section--tinted" aria-labelledby="lp-features-title"><div class="lp__container"><div class="lp__head lp__head--center"><span class="lp__eyebrow">امکانات پلتفرم</span><h2 class="lp__title" id="lp-features-title">هر آنچه برای یادگیری و ساختن لازم داری</h2><p class="lp__lede">ابزارهای آموزش، تمرین و اجرا در یک محیط یکپارچه، بدون پراکندگی. مسیر خودش جلو می‌رود؛ برای خواندن هر کارت، روی آن بمان.</p></div></div><div class="lp-marquee lp-marquee--features" aria-label="امکانات پلتفرم"><div class="lp-marquee__track"><ul class="lp-marquee__group">'.$featureMarkup($features).'</ul><ul class="lp-marquee__group" aria-hidden="true">'.$featureMarkup($features).'</ul></div></div></section>';
 
     // 5 — Workflow steps
-    echo '<section class="lp__section lp__section--tinted" aria-labelledby="lp-flow-title"><div class="lp__container"><div class="lp__head lp__head--center"><span class="lp__eyebrow">شروع در سه قدم</span><h2 class="lp__title" id="lp-flow-title">از ثبت‌نام تا اولین اجرا</h2><p class="lp__lede">نیازی به دانش پیش‌زمینه از زیرساخت نداری؛ مسیر روشن است.</p></div><div class="lp-steps">';
+    echo '<section class="lp__section lp__section--tinted" aria-labelledby="lp-flow-title"><div class="lp__container"><div class="lp__head lp__head--center"><span class="lp__eyebrow">شروع در سه قدم</span><h2 class="lp__title" id="lp-flow-title">از ثبت‌نام تا اولین اجرا</h2><p class="lp__lede">نیازی به دانش پیش‌زمینه از زیرساخت نداری؛ مسیر روشن است.</p></div><ol class="lp-steps">';
     $steps=[
-        ['۱','حساب بساز','با شماره و رمز، حساب رایگانت را بساز و وارد شوید. برای شروع کامل، دورهٔ مقدماتی و پروژه‌های عمومی در دسترس‌اند.'],
+        ['۱','حساب بساز','با شماره و رمز، حساب رایگانت را بساز و وارد شو. برای شروع کامل، دورهٔ مقدماتی و پروژه‌های عمومی در دسترس‌اند.'],
         ['۲','میزکار را انتخاب کن','پروژه‌ات را از فهرست انتخاب کن یا از صفر بساز. فایل‌ها، پوشه و کد در میزکار خصوصی تو ذخیره می‌شوند.'],
         ['۳','اجرا کن و پیشرفت بگیر','کد را اجرا کن، نتیجه را ببین و با آزمون جلسه‌ها جلو برو. هر قدم یک پروژه و یک مهارت قابل ارائه.'],
     ];
-    foreach ($steps as [$num,$title,$desc]) echo '<article class="lp-step"><span class="lp-step__num" aria-hidden="true">'.h($num).'</span><h3>'.h($title).'</h3><p>'.h($desc).'</p></article>';
-    echo '</div></div></section>';
+    foreach ($steps as [$num,$title,$desc]) echo '<li class="lp-step"><span class="lp-step__num" aria-hidden="true">'.h($num).'</span><h3>'.h($title).'</h3><p>'.h($desc).'</p></li>';
+    echo '</ol></div></section>';
+
+    // 5b — Most popular courses: the flagship course as a real product card
+    $foundation=null;
+    foreach ($courses as $course) if ($course['slug']===FREE_COURSE_SLUG) { $foundation=$course; break; }
+    if ($foundation!==null) {
+        $price=course_product_price($foundation);
+        $lessonCount=count(AI_FOUNDATIONS_LESSONS);
+        $minutes=array_sum(array_map(static fn(array $lesson): int=>(int)$lesson[2],AI_FOUNDATIONS_LESSONS));
+        $cartKey='course:'.$foundation['slug'];
+        echo '<section class="lp__section lp__section--popular" aria-labelledby="lp-popular-title"><div class="lp__container"><div class="lp__head lp__head--center"><span class="lp__eyebrow">محبوب‌ترین دوره‌ها</span><h2 class="lp__title" id="lp-popular-title">پرفروش‌ترین مسیر این ماه</h2></div><div class="lp-popular">';
+        echo '<article class="lp-course"><div class="lp-course__cover" aria-hidden="true"><span class="lp-course__badge">محبوب‌ترین</span><span class="lp-course__glyph">{ }</span><span class="lp-course__cover-meta" dir="ltr">AI · PYTHON</span></div><div class="lp-course__body"><div class="lp-course__kicker">دورهٔ ورود به دنیای هوش مصنوعی از صفر</div><h3 class="lp-course__title">'.h($foundation['title']).'</h3><p class="lp-course__desc">'.h($foundation['description']).'</p><ul class="lp-course__facts"><li><strong>'.fa((string)$lessonCount).'</strong><span>جلسه</span></li><li><strong>'.fa((string)$minutes).'</strong><span>دقیقه ویدیو</span></li><li><strong>از صفر</strong><span>سطح</span></li></ul><div class="lp-course__foot"><div class="lp-course__price">'.money($price).'<small> پرداخت یک‌باره</small></div><div class="lp-course__links">';
+        linkto('course/'.$foundation['slug'],'مشاهدهٔ دوره ←','lp__btn lp__btn--primary lp__btn--sm');
+        echo '</div></div></div></article></div></div></section>';
+    }
 
     // 6 — Articles: the home page's own cards, same markup and look
-    echo '<section class="lp__section" aria-labelledby="lp-articles-title"><div class="lp__container"><div class="lp__head lp__head--split"><div><span class="lp__eyebrow">مقاله‌های آموزشی</span><h2 class="lp__title" id="lp-articles-title">از کجا شروع می‌کنی؟</h2><p class="lp__lede">راهنماهای فارسی با پیش‌نیاز، مثال قابل اجرا و پروژهٔ مرتبط.</p></div>';
+    echo '<section class="lp__section lp__section--home-cards" aria-labelledby="lp-articles-title"><div class="lp__container"><div class="lp__head lp__head--split"><div class="lp__head-copy"><span class="lp__eyebrow">مقاله‌های آموزشی</span><h2 class="lp__title" id="lp-articles-title">از کجا شروع می‌کنی؟</h2></div>';
     linkto('articles','همهٔ مقاله‌ها ←','lp__btn lp__btn--ghost lp__btn--sm');
     echo '</div><div class="lp-home-cards"><div class="article-grid">'.implode('',array_map(static fn(array $a): string=>article_card_markup($a),array_slice(articles(),0,3))).'</div></div></div></section>';
 
     // 7 — Projects: the home page's own cards, same markup and look
-    echo '<section class="lp__section lp__section--tinted" aria-labelledby="lp-projects-title"><div class="lp__container"><div class="lp__head lp__head--split"><div><span class="lp__eyebrow">یادگیری در عمل</span><h2 class="lp__title" id="lp-projects-title">پروژه‌هایی برای دنیای واقعی</h2><p class="lp__lede">از تمرین‌های مقدماتی پایتون تا تحلیل داده و یادگیری ماشین؛ '.fa(count(PROJECTS)).' پروژه با پیش‌نیاز، ورودی، خروجی و ارزیابی واقعی.</p></div>';
+    echo '<section class="lp__section lp__section--tinted lp__section--home-cards" aria-labelledby="lp-projects-title"><div class="lp__container"><div class="lp__head lp__head--split"><div class="lp__head-copy"><span class="lp__eyebrow">یادگیری در عمل</span><h2 class="lp__title" id="lp-projects-title">پروژه‌هایی برای دنیای واقعی</h2></div>';
     linkto('projects','همهٔ پروژه‌ها ←','lp__btn lp__btn--ghost lp__btn--sm');
     $covers=[0=>['house-price-regression','House price regression prediction project'],1=>['multiclass-flower-classification','Multiclass flower classification project'],2=>['diabetes-risk-classification','Diabetes risk classification project']];
     echo '</div><div class="lp-home-cards"><div class="project-grid">'.implode('',array_map(static fn(int $i): string=>project_card_markup($i,PROJECTS[$i],$covers[$i]??null),array_slice(array_keys(PROJECTS),0,3))).'</div></div></div></section>';

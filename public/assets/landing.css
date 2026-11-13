@@ -22,6 +22,22 @@
   background: var(--lp-surface);
   color: var(--lp-text);
   overflow-x: clip;
+  /* One face for the whole page: the code editor is the only exception and
+     sets monospace itself. */
+  font-family: Estedad, Vazirmatn, system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+/* The code editor, the file tabs inside it and the small technical readouts
+   are the only places allowed to break out of the page face. */
+.lp-code,
+.lp-code code,
+.lp-code__bar,
+.lp-code__copy,
+.lp-code__body,
+.lp-code__out,
+.lp-float,
+.lp-float__chip {
+  font-family: ui-monospace, "SF Mono", "Cascadia Code", "Liberation Mono", monospace;
 }
 
 /* ==========================================================================
@@ -37,8 +53,32 @@
 .lp__section {
   position: relative;
   isolation: isolate;
-  padding-block: clamp(3rem, 7vw, 5.5rem);
+  padding-block: clamp(3.4rem, 7.5vw, 6rem);
 }
+
+/* The home-card sections carry the site's own article/project grids, which
+   are wider than the landing's default column; give them the full width. */
+.lp__section--home-cards > .lp__container {
+  max-width: 1240px;
+}
+
+/* Every section carries the same faint code lines as the hero, so the page
+   reads as one continuous editor. Decorative only, never announced. */
+.lp__section::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='420' height='260' viewBox='0 0 420 260'%3E%3Cg fill='none' stroke='%236A0DAD' stroke-opacity='.10' stroke-width='1.4' stroke-linecap='round'%3E%3Cpath d='M18 34h96M18 58h150M18 82h64M18 106h120M18 130h88'/%3E%3Cpath d='M236 40h120M236 64h72M236 88h140M236 112h96'/%3E%3Cpath d='M40 176h110M40 200h70M40 224h150'/%3E%3Cpath d='M250 180h130M250 204h84M250 228h110'/%3E%3C/g%3E%3Cg fill='%23B8860B' fill-opacity='.10'%3E%3Crect x='18' y='30' width='26' height='4' rx='2'/%3E%3Crect x='236' y='36' width='34' height='4' rx='2'/%3E%3Crect x='40' y='172' width='30' height='4' rx='2'/%3E%3Crect x='250' y='176' width='22' height='4' rx='2'/%3E%3C/g%3E%3C/svg%3E");
+  background-repeat: repeat;
+  background-size: 420px 260px;
+  opacity: 0.55;
+  -webkit-mask-image: linear-gradient(180deg, transparent, #000 18%, #000 82%, transparent);
+  mask-image: linear-gradient(180deg, transparent, #000 18%, #000 82%, transparent);
+}
+
+.lp__section--tinted::after { opacity: 0.4; }
 
 /* Dotted-grid texture for tinted bands: subtle depth without a flat grey slab. */
 .lp__section--tinted {
@@ -80,6 +120,23 @@
   margin-inline: auto;
   text-align: center;
 }
+
+/* Split head (articles, projects): the copy and its "see all" button share
+   one baseline, pinned to the two ends of the content column. */
+.lp__head--split {
+  max-width: none;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem 1.5rem;
+  flex-wrap: wrap;
+}
+
+.lp__head--split .lp__head-copy { min-width: 0; }
+
+.lp__head--split .lp__title { margin: 0; }
+
+.lp__head--split .lp__btn { flex: none; margin-block-end: 0.2rem; }
 
 .lp__eyebrow {
   display: inline-flex;
@@ -305,6 +362,9 @@
   gap: 0.75rem;
   margin-block-end: 1.5rem;
 }
+
+.lp-hero__actions .lp__btn--primary { min-width: 13.5rem; }
+.lp-hero__actions .lp__btn--ghost { min-width: 11rem; }
 
 .lp-hero__proof {
   display: flex;
@@ -578,10 +638,11 @@
 
 .lp-trust__label {
   text-align: center;
-  font-size: 0.82rem;
-  font-weight: 700;
+  font-size: 1.05rem;
+  font-weight: 800;
+  letter-spacing: 0.01em;
   color: var(--ink-2);
-  margin: 0 0 1.1rem;
+  margin: 0 0 1.5rem;
 }
 
 .lp-marquee {
@@ -639,14 +700,14 @@
 .lp-trust__disc {
   display: grid;
   place-items: center;
-  width: 2.6rem;
-  height: 2.6rem;
+  width: 3.2rem;
+  height: 3.2rem;
   flex: none;
   border-radius: 50%;
   border: 1px solid var(--brand-line);
   background: linear-gradient(160deg, #fff, var(--brand-soft));
   color: var(--brand);
-  font-size: 0.95rem;
+  font-size: 1.15rem;
   box-shadow: 0 6px 14px -8px rgba(106, 13, 173, 0.5);
 }
 
@@ -663,7 +724,7 @@
 }
 
 .lp-trust__text {
-  font-size: 0.86rem;
+  font-size: 1.06rem;
   font-weight: 700;
   color: var(--ink-2);
 }
@@ -963,7 +1024,7 @@
 }
 
 .lp-disc__title {
-  font-size: 1.12rem;
+  font-size: 1.18rem;
   line-height: 1.6;
   font-weight: 800;
   color: var(--ink);
@@ -971,8 +1032,73 @@
 }
 
 .lp-disc__desc {
-  font-size: 0.98rem;
-  line-height: 1.95;
+  font-size: 1rem;
+  line-height: 2;
+  color: var(--ink-2);
+  text-wrap: pretty;
+}
+
+/* ==========================================================================
+   5. Workflow / steps — one card per step, numbered disc on the edge
+   ========================================================================== */
+.lp-steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1.5rem;
+  align-items: stretch;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lp-step {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+  padding: 2.5rem 1.7rem 1.8rem;
+  border-radius: var(--lp-radius);
+  border: 1px solid var(--lp-border);
+  background: var(--lp-surface);
+  box-shadow: var(--shadow-sm);
+  transition: transform var(--lp-duration) var(--lp-ease),
+    box-shadow var(--lp-duration) var(--lp-ease),
+    border-color var(--lp-duration) var(--lp-ease);
+}
+
+.lp-step:hover {
+  transform: translateY(-4px);
+  box-shadow: var(--shadow);
+  border-color: var(--brand-line);
+}
+
+.lp-step__num {
+  position: absolute;
+  inset-block-start: -1.05rem;
+  inset-inline-start: 1.5rem;
+  width: 2.3rem;
+  height: 2.3rem;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--brand);
+  color: #fff;
+  font-size: 0.9rem;
+  font-weight: 800;
+  box-shadow: 0 10px 20px -10px rgba(106, 13, 173, 0.65);
+}
+
+.lp-step h3 {
+  margin: 0;
+  font-size: 1.18rem;
+  line-height: 1.6;
+  text-wrap: balance;
+}
+
+.lp-step p {
+  margin: 0;
+  font-size: 1rem;
+  line-height: 2;
   color: var(--ink-2);
   text-wrap: pretty;
 }
@@ -1139,21 +1265,182 @@
 }
 
 /* ==========================================================================
+   7b. Most popular course — one real product card
+   ========================================================================== */
+.lp-popular {
+  max-width: 900px;
+  margin-inline: auto;
+}
+
+.lp-course {
+  display: grid;
+  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+  border-radius: calc(var(--lp-radius) + 4px);
+  border: 1px solid var(--lp-border);
+  background: var(--lp-surface);
+  box-shadow: 0 30px 60px -46px rgba(40, 18, 62, 0.55);
+  overflow: hidden;
+  transition: transform var(--lp-duration) var(--lp-ease),
+    box-shadow var(--lp-duration) var(--lp-ease),
+    border-color var(--lp-duration) var(--lp-ease);
+}
+
+.lp-course:hover {
+  transform: translateY(-4px);
+  box-shadow: var(--shadow);
+  border-color: var(--brand-line);
+}
+
+.lp-course__cover {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-block-size: 15rem;
+  padding: 1.5rem;
+  background:
+    radial-gradient(ellipse at 30% 20%, rgba(255, 255, 255, 0.16), transparent 60%),
+    linear-gradient(150deg, #2b1a4d, #5a12a0 70%, #7a1fc0);
+  color: #fff;
+  overflow: hidden;
+}
+
+.lp-course__cover::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: linear-gradient(90deg, rgba(255, 255, 255, 0.08) 1px, transparent 1px),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.08) 1px, transparent 1px);
+  background-size: 28px 28px;
+  -webkit-mask-image: radial-gradient(ellipse at center, #000, transparent 75%);
+  mask-image: radial-gradient(ellipse at center, #000, transparent 75%);
+}
+
+.lp-course__badge {
+  position: absolute;
+  inset-block-start: 1rem;
+  inset-inline-start: 1rem;
+  z-index: 1;
+  font-size: 0.75rem;
+  font-weight: 800;
+  padding: 0.25rem 0.7rem;
+  border-radius: 999px;
+  background: var(--gold);
+  color: #fff;
+  box-shadow: 0 8px 18px -10px rgba(0, 0, 0, 0.6);
+}
+
+.lp-course__glyph {
+  position: relative;
+  font-family: ui-monospace, "SF Mono", monospace;
+  font-size: clamp(3rem, 7vw, 4.6rem);
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: rgba(255, 255, 255, 0.9);
+  text-shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
+}
+
+.lp-course__cover-meta {
+  position: absolute;
+  inset-block-end: 1rem;
+  inset-inline-start: 1rem;
+  font-family: ui-monospace, "SF Mono", monospace;
+  font-size: 0.72rem;
+  letter-spacing: 0.14em;
+  color: rgba(255, 255, 255, 0.6);
+}
+
+.lp-course__body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  padding: clamp(1.6rem, 3.5vw, 2.4rem);
+}
+
+.lp-course__kicker {
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: var(--brand);
+}
+
+.lp-course__title {
+  margin: 0;
+  font-size: clamp(1.3rem, 2.4vw, 1.7rem);
+  line-height: 1.55;
+  color: var(--ink);
+  text-wrap: balance;
+}
+
+.lp-course__desc {
+  margin: 0;
+  font-size: 1rem;
+  line-height: 2;
+  color: var(--ink-2);
+  text-wrap: pretty;
+}
+
+.lp-course__facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lp-course__facts li {
+  display: flex;
+  align-items: baseline;
+  gap: 0.35rem;
+  padding: 0.4rem 0.8rem;
+  border-radius: 999px;
+  border: 1px solid var(--lp-border);
+  background: var(--lp-surface-raised);
+}
+
+.lp-course__facts strong { font-size: 0.95rem; color: var(--ink); }
+.lp-course__facts span { font-size: 0.8rem; color: var(--muted); }
+
+.lp-course__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 1rem;
+  margin-block-start: auto;
+  padding-block-start: 1.1rem;
+  border-block-start: 1px solid var(--lp-border);
+}
+
+.lp-course__price {
+  font-size: 1.3rem;
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.lp-course__price small {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+/* ==========================================================================
    8. Pricing cards
    ========================================================================== */
 .lp-pricing__grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 1.1rem;
+  gap: 1.25rem;
   align-items: stretch;
+  max-width: 1260px;
+  margin-inline: auto;
 }
 
 .lp-plan {
   display: flex;
   flex-direction: column;
-  gap: 0.85rem;
-  padding: 1.5rem 1.25rem;
-  border-radius: var(--lp-radius);
+  gap: 1.3rem;
+  padding: 2.4rem 1.85rem 2rem;
+  border-radius: 20px;
   border: 1px solid var(--lp-border);
   background: var(--lp-surface);
   box-shadow: var(--shadow-sm);
@@ -1190,9 +1477,9 @@
 .lp-plan__tag {
   display: inline-block;
   align-self: flex-start;
-  font-size: 0.72rem;
+  font-size: 0.85rem;
   font-weight: 800;
-  padding: 0.18rem 0.6rem;
+  padding: 0.22rem 0.7rem;
   border-radius: 999px;
   background: var(--brand-soft);
   color: var(--brand-2);
@@ -1205,29 +1492,31 @@
 
 .lp-plan__name {
   margin: 0;
-  font-size: 1.15rem;
+  font-size: 1.45rem;
+  line-height: 1.5;
   color: var(--ink);
 }
 
 .lp-plan__price {
-  font-size: 1.55rem;
+  font-size: 2.05rem;
   font-weight: 800;
   color: var(--ink);
   line-height: 1.4;
 }
 
 .lp-plan__price small {
-  font-size: 0.75rem;
+  font-size: 0.9rem;
   font-weight: 600;
   color: var(--muted);
 }
 
 .lp-plan__desc {
   margin: 0;
-  font-size: 0.85rem;
-  line-height: 1.85;
+  font-size: 1rem;
+  line-height: 2.05;
   color: var(--ink-2);
-  min-height: 3.4em;
+  min-height: 4em;
+  text-wrap: pretty;
 }
 
 .lp-plan__list {
@@ -1235,15 +1524,15 @@
   margin: 0;
   padding: 0;
   display: grid;
-  gap: 0.5rem;
+  gap: 0.9rem;
   flex: 1;
 }
 
 .lp-plan__list li {
   position: relative;
-  padding-inline-start: 1.35rem;
-  font-size: 0.83rem;
-  line-height: 1.7;
+  padding-inline-start: 1.6rem;
+  font-size: 0.98rem;
+  line-height: 1.95;
   color: var(--ink-2);
 }
 
@@ -1253,13 +1542,14 @@
   inset-inline-start: 0;
   color: var(--brand);
   font-weight: 800;
-  font-size: 0.8rem;
+  font-size: 0.9rem;
 }
 
 .lp-plan--featured .lp-plan__list li::before { color: var(--gold); }
 
 .lp-plan__cta {
   margin-block-start: auto;
+  padding-block-start: 0.4rem;
 }
 
 .lp-plan__cta form,
@@ -1323,8 +1613,8 @@
    ========================================================================== */
 .lp-faq {
   display: grid;
-  gap: 0.85rem;
-  max-width: 820px;
+  gap: 1.1rem;
+  max-width: 900px;
   margin-inline: auto;
 }
 
@@ -1352,10 +1642,10 @@
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
-  padding: 1.15rem 1.3rem;
+  padding: 1.55rem 1.8rem;
   font-weight: 700;
-  font-size: 0.97rem;
-  line-height: 1.7;
+  font-size: 1.15rem;
+  line-height: 1.8;
   cursor: pointer;
   list-style: none;
   transition: background-color var(--lp-duration) var(--lp-ease);
@@ -1394,9 +1684,9 @@
 }
 
 .lp-faq__body {
-  padding: 0 1.3rem 1.3rem;
-  font-size: 0.92rem;
-  line-height: 1.95;
+  padding: 0.15rem 1.8rem 1.75rem;
+  font-size: 1.05rem;
+  line-height: 2.1;
   color: var(--ink-2);
   animation: lp-faq-open 240ms var(--lp-ease);
 }
@@ -1406,7 +1696,7 @@
   to { opacity: 1; transform: none; }
 }
 
-.lp-faq__body p { margin: 0 0 0.6rem; }
+.lp-faq__body p { margin: 0 0 0.8rem; }
 .lp-faq__body p:last-child { margin: 0; }
 
 /* ==========================================================================
@@ -1518,18 +1808,20 @@
   .lp-compare__row {
     min-width: 520px;
   }
-  .lp-faq__item summary { padding: 0.95rem 1rem; font-size: 0.9rem; }
-  .lp-faq__body { padding: 0 1rem 1rem; }
+  .lp-faq__item summary { padding: 1.1rem 1.15rem; font-size: 1rem; }
+  .lp-faq__body { padding: 0.1rem 1.15rem 1.2rem; font-size: 0.98rem; }
   .lp-cta { padding: 2rem 1.5rem; }
   .lp-cta__actions .lp__btn { width: 100%; }
-  .lp-trust__text { font-size: 0.8rem; }
-  .lp-trust__disc { width: 2.3rem; height: 2.3rem; font-size: 0.85rem; }
+  .lp-trust__text { font-size: 0.95rem; }
+  .lp-trust__disc { width: 2.6rem; height: 2.6rem; font-size: 0.95rem; }
   .lp-disc { padding: 2.9rem 1.25rem 1.35rem; }
-  .lp-disc__title { font-size: 1.06rem; }
-  .lp-disc__desc { font-size: 0.94rem; }
+  .lp-disc__title { font-size: 1.1rem; }
+  .lp-disc__desc { font-size: 0.96rem; }
   .lp-home-cards .article-grid,
   .lp-home-cards .project-grid { grid-template-columns: minmax(0, 1fr); }
-  .lp__head--split { flex-direction: column; align-items: stretch; }
+  .lp__head--split { flex-direction: column; align-items: flex-start; }
+  .lp__head--split .lp__btn { margin-block-end: 0; }
+  .lp-steps { grid-template-columns: minmax(0, 1fr); }
 }
 
 @media (max-width: 380px) {
@@ -1556,14 +1848,13 @@
 .lp-hero__visual { animation-delay: 80ms; }
 
 /* Scroll reveal: only active once landing.js confirms support, so the page
-   stays fully readable when JavaScript is unavailable. */
+   stays fully readable when JavaScript is unavailable. Cards that ride a
+   moving rail are never listed here — a reveal translate would fight the
+   rail's transform and leave the card waiting off-position. */
 .lp--motion .lp-step,
 .lp--motion .lp-plan,
 .lp--motion .lp-faq__item,
 .lp--motion .lp-diff__row,
-.lp--motion .lp-trust__item,
-.lp--motion .article-card,
-.lp--motion .project-card,
 .lp--motion .lp__head {
   opacity: 0;
   transform: translateY(14px);

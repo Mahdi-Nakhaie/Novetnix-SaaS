@@ -45,6 +45,8 @@
   // users simply see finished code. Lines keep their highlighted markup:
   // each line is clipped to the characters typed so far, the caret rides
   // along at the edge, so syntax colors never flicker back to plain text.
+  // The first line is clipped right away (not after the observer fires) so
+  // the block never flashes full code and then blanks out.
   // ---------------------------------------------------------------------
   function typeCode() {
     var body = root.querySelector("[data-type-code]");
@@ -57,8 +59,6 @@
     lines.forEach(function (line) {
       lengths.push((line.textContent || "").length);
       line.style.clipPath = "inset(-6px 100% -6px -6px)";
-      // Keep the layout width, so the block never resizes while typing.
-      line.style.setProperty("--lp-ch", "0");
     });
     body.classList.add("is-typing");
 
@@ -112,10 +112,14 @@
   }
 
   var codeBlock = root.querySelector(".lp-code");
-  if (codeBlock && "IntersectionObserver" in window) {
+  if (codeBlock && !motion.matches && "IntersectionObserver" in window) {
     var codeObserver = new IntersectionObserver(function (entries) {
       if (!entries[0].isIntersecting) return;
       codeObserver.disconnect();
+      // Hide the first line only now that the block is in view; the rest
+      // stay visible, so the editor is never blank while the page loads.
+      var firstLine = codeBlock.querySelector(".lp-code__line");
+      if (firstLine) firstLine.style.clipPath = "inset(-6px 100% -6px -6px)";
       typeCode();
     }, { threshold: 0.35 });
     codeObserver.observe(codeBlock);
@@ -166,7 +170,7 @@
   if (motion.matches || !("IntersectionObserver" in window)) return;
 
   var targets = root.querySelectorAll(
-    ".lp-disc, .lp-step, .lp-plan, .lp-faq__item, .lp-diff__row, .lp-trust__item, .lp__head"
+    ".lp-step, .lp-plan, .lp-faq__item, .lp-diff__row, .lp__head"
   );
   if (!targets.length) return;
 
