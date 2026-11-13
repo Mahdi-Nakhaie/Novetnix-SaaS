@@ -1835,13 +1835,16 @@
     grid-template-columns: minmax(0, 1fr);
     gap: 2.5rem;
   }
-  .lp-hero__visual { order: -1; }
+  .lp-hero__visual { order: 0; }
   .lp-code {
     transform: none;
     max-width: 560px;
     margin-inline: auto;
   }
-  .lp-hero__copy { text-align: start; }
+  .lp-hero__copy { text-align: center; }
+  .lp-hero__lede { margin-inline: auto; }
+  .lp-hero__actions { justify-content: center; }
+  .lp-hero__proof { justify-content: center; }
   .lp-diff__row {
     grid-template-columns: minmax(0, 1fr);
     gap: 1.5rem;
@@ -1895,6 +1898,15 @@
   .lp-home-cards .article-grid,
   .lp-home-cards .project-grid { grid-template-columns: minmax(0, 1fr); }
   .lp__head-row { align-items: flex-start; }
+  /* Articles and projects heads centre on phones: title, then the full-width
+     "see all" button under it. */
+  .lp__head--split { text-align: center; }
+  .lp__head--split .lp__head-row {
+    flex-direction: column;
+    align-items: center;
+    gap: 0.9rem;
+  }
+  .lp__head--split .lp__head-row .lp__btn { width: 100%; justify-content: center; }
   /* Hero badges share one line on phones: no wrapping, tighter pills. */
   .lp-hero__proof {
     flex-wrap: nowrap;
@@ -1905,8 +1917,23 @@
     gap: 0.25rem;
     padding: 0.25rem 0.5rem;
     min-width: 0;
+    white-space: nowrap;
   }
   .lp-hero__proof li::before { font-size: 0.6rem; }
+  /* The step code badges stay on one line too. */
+  .lp-codebadges {
+    flex-wrap: nowrap;
+    gap: 0.35rem;
+    font-size: 0.7rem;
+  }
+  .lp-codebadges__badge {
+    padding: 0.3rem 0.5rem;
+    font-size: 0.68rem;
+    white-space: nowrap;
+  }
+  /* Decorative code chips behind the sections would sit under the copy on a
+     narrow screen; drop them so nothing shows through the text. */
+  .lp-float { display: none; }
   /* Steps stack as cards: the number sits above the title, then the copy. */
   .lp-steps { grid-template-columns: minmax(0, 1fr); gap: 1.1rem; }
   .lp-step {
