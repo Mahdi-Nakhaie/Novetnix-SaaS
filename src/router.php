@@ -52,7 +52,7 @@ function route(): void {
     if ($path==='projects') { head_page('پروژه‌ها','پروژه‌های واقعی پایتون، علم داده و هوش مصنوعی برای تبدیل دانش به مهارت.',false,true); notice(); page_projects(); foot_page(); return; }
     if (str_starts_with($path,'project/')) { page_project(substr($path,8)); return; }
     if ($path==='pricing') { head_page('قیمت‌گذاری','پلن‌های یادگیری Noventix؛ مقایسهٔ امکانات، سهمیه و شرایط خرید.'); notice(); page_pricing(); foot_page(); return; }
-    if ($path==='about') { head_page('درباره ما','داستان، رویکرد آموزشی و اصول تجربه یادگیری در Noventix.'); notice(); page_about(); foot_page(); return; }
+    if ($path==='about') { head_page('درباره ما','فلسفهٔ آموزشی Noventix: تبدیل تلاش یادگیری به پیشرفت واقعی؛ داستان، مأموریت، روش یادگیری و ارزش‌های ما.',false,true); notice(); page_about(); foot_page(); return; }
     if ($path==='contact') { head_page('تماس با ما','راه‌های ارتباط با تیم Noventix و شبکه‌های اجتماعی.'); notice(); page_contact(); foot_page(); return; }
     if ($path==='community') { page_community(); return; }
     if ($path==='help') { head_page('مرکز راهنما','راهنمای شروع حساب، مسیر یادگیری، میزکار کد، انجمن و پشتیبانی Noventix.'); notice(); page_help(); foot_page(); return; }
@@ -234,7 +234,81 @@ function page_pricing(): void {
     echo '</div></div><div class="pricing-start"><div><h2>پلن مناسب مسیرت را انتخاب کن</h2><p>هر پلن دسترسی به دوره‌ها، پروژه‌ها و امکانات میزکار را باز می‌کند؛ با یک پلن شروع کن و مسیرت را هدفمند ادامه بده.</p></div>'; linkto('register','ساخت حساب و شروع ←','btn btn-primary'); echo '</div></section></main>';
 }
 function page_about(): void {
-    echo '<main><header class="about-hero"><div class="container about-hero-grid"><div><span class="eyebrow">درباره Noventix</span><h1>یادگیری را به توانایی ساختن تبدیل می‌کنیم.</h1><p class="lead">Noventix برای کسانی ساخته شده که نمی‌خواهند فقط ویدیو ببینند؛ می‌خواهند مسئله را بفهمند، کد بنویسند و نتیجه‌ای قابل ارائه بسازند.</p><div class="hero-actions">'; linkto('projects','دیدن پروژه‌ها ←','btn btn-primary'); linkto('courses','مسیرهای یادگیری','btn btn-outline'); echo '</div></div><div class="about-hero-card"><span class="about-card-mark">N</span><strong>از مفهوم تا اجرا</strong><p>محتوای فارسی، تمرین واقعی، میزکار کد و بازخورد مرحله‌به‌مرحله در یک مسیر واحد.</p><div class="about-mini-stats"><span><b>۳۴۵+</b> اصطلاح آموزشی</span><span><b>۱۲</b> پروژه داده‌محور</span></div></div></div></header><section class="section container"><div class="about-intro"><div><span class="eyebrow">چرا ساخته شد؟</span><h2>فاصلهٔ بین دانستن و ساختن</h2></div><div><p>خیلی از مسیرهای آموزشی با توضیح تمام می‌شوند؛ درست جایی که یادگیرنده باید تصمیم بگیرد، خطا کند و راه‌حل خودش را بسازد. Noventix این فاصله را با پروژه، تمرین و بازخورد پر می‌کند.</p><p>ما تلاش می‌کنیم هر مفهوم یک خروجی روشن داشته باشد: یک برنامه، یک تحلیل، یک مدل یا مهارتی که بتوانی در پروژهٔ بعدی دوباره از آن استفاده کنی.</p></div></div></section><section class="section about-values-section"><div class="container"><div class="section-header"><span class="eyebrow">روش ما</span><h2>چه چیزی تجربهٔ Noventix را متفاوت می‌کند؟</h2><p>مسیر یادگیری باید روشن، قابل اندازه‌گیری و نزدیک به دنیای واقعی باشد.</p></div><div class="features-grid about-values"><article class="feature"><span class="feature-n">۰۱ · مسیر روشن</span><h3>از هدف شروع می‌کنیم</h3><p>پیش‌نیاز، خروجی و قدم بعدی هر درس و پروژه از ابتدا مشخص است تا در مسیر گم نشوی.</p></article><article class="feature"><span class="feature-n">۰۲ · تمرین واقعی</span><h3>با ساختن یاد می‌گیریم</h3><p>به‌جای تمرین‌های بی‌هدف، با داده، کد و مسئله‌ای کار می‌کنی که نتیجهٔ آن قابل بررسی است.</p></article><article class="feature"><span class="feature-n">۰۳ · بازخورد معتبر</span><h3>پیشرفتت قابل مشاهده است</h3><p>ارزیابی پروژه‌ها و پیشرفت درس‌ها کمک می‌کند بدانی چه چیزی را یاد گرفته‌ای و کجا باید بهتر شوی.</p></article><article class="feature"><span class="feature-n">۰۴ · صداقت</span><h3>بدون وعدهٔ غیرواقعی</h3><p>دربارهٔ سطح محتوا، محدودیت ابزارها و نتیجه‌ای که می‌توانی انتظار داشته باشی شفاف صحبت می‌کنیم.</p></article></div></div></section><section class="section container"><div class="about-process"><div class="section-header"><span class="eyebrow">چرخهٔ یادگیری</span><h2>از اولین سؤال تا پروژهٔ قابل ارائه</h2></div><div class="about-process-grid"><div><span>۱</span><h3>یاد بگیر</h3><p>مفهوم را با توضیح کوتاه و مثال کاربردی می‌فهمی.</p></div><div><span>۲</span><h3>امتحان کن</h3><p>در تمرین و میزکار کد، ایده را به اجرا تبدیل می‌کنی.</p></div><div><span>۳</span><h3>ارزیابی کن</h3><p>خروجی را با معیار روشن بررسی و اصلاح می‌کنی.</p></div><div><span>۴</span><h3>به اشتراک بگذار</h3><p>در انجمن تجربه‌ات را مطرح می‌کنی و از مسیر دیگران یاد می‌گیری.</p></div></div></div></section><section class="section container"><div class="cta-panel about-cta"><span class="eyebrow">قدم بعدی</span><h2>یادگیری را با یک پروژه شروع کن</h2><p>مسیر مناسب خودت را انتخاب کن و اولین خروجی واقعی‌ات را بساز.</p>'; linkto('projects','شروع از پروژه‌ها ←','btn btn-light'); echo '</div></section></main>';
+    // Only numbers the platform can actually prove: published courses, the
+    // project catalogue, published glossary terms and verified members.
+    $courseCount=count(published_courses());
+    $projectCount=count(PROJECTS);
+    $termCount=(int)q("SELECT COUNT(*) FROM glossary_terms WHERE publication_status='published'")->fetchColumn();
+    $memberCount=(int)q('SELECT COUNT(*) FROM users WHERE '.member_phone_condition())->fetchColumn();
+
+    echo '<main class="ab">';
+
+    // 01 — Hero. The official slogan is the headline, verbatim.
+    echo '<header class="ab-hero"><div class="ab-wrap"><div class="ab-hero__grid"><div class="ab-hero__copy"><span class="ab-eyebrow">دربارهٔ Noventix</span><h1 class="ab-hero__title">ما دنبال پیشرفتیم،<br><em>نه فقط بیهوده تلاش کردن.</em></h1><p class="ab-hero__lede">Noventix برای کسانی ساخته شده که نمی‌خواهند وقتشان صرف تماشا و مرور شود. اینجا یادگیری تا جایی پیش می‌رود که بتوانی مسئله را خودت حل کنی، پروژه بسازی و نتیجه‌اش را نشان بدهی.</p><div class="ab-hero__actions">';
+    linkto('course/'.FREE_COURSE_SLUG,'دیدن دوره‌ها ←','ab-btn ab-btn--primary');
+    linkto('projects','دیدن پروژه‌ها','ab-btn ab-btn--ghost');
+    echo '</div></div><div class="ab-hero__visual"><svg class="ab-figure" viewBox="0 0 240 200" aria-hidden="true" focusable="false"><path class="ab-figure__drift" d="M24 168C70 150 96 120 70 96 44 72 20 96 40 120 60 144 110 150 130 120"/><path class="ab-figure__path" stroke="#6A0DAD" d="M24 168V150H62V122H100V94H138V66H176V38H210"/><circle class="ab-figure__node ab-figure__node--start" cx="24" cy="168" r="4"/><circle class="ab-figure__node" cx="62" cy="150" r="3.4"/><circle class="ab-figure__node" cx="100" cy="122" r="3.4"/><circle class="ab-figure__node" cx="138" cy="94" r="3.4"/><circle class="ab-figure__node" cx="176" cy="66" r="3.4"/><circle class="ab-figure__goal-ring" cx="210" cy="38" r="11"/><circle class="ab-figure__goal" cx="210" cy="38" r="5"/></svg></div></div></div></header>';
+
+    // 02 — Our story: the gap between learning and building.
+    echo '<section class="ab-section"><div class="ab-wrap"><div class="ab-story"><div><span class="ab-eyebrow">داستان ما</span><h2 class="ab-title">فاصلهٔ بین یادگیری و ساختن</h2><p class="ab-lede">Noventix از یک مشاهدهٔ ساده شروع شد: خیلی‌ها آموزش می‌بینند، اما وقتی باید از صفر چیزی بسازند، نمی‌دانند از کجا شروع کنند.</p></div><div class="ab-story__body"><p>مسیرهای آموزشی معمولاً با توضیح تمام می‌شوند؛ درست همان‌جا که یادگیرنده باید تصمیم بگیرد، خطا کند و راه‌حل خودش را بسازد. نتیجه این است که دانش هست، اما توانایی اجرا نیست.</p><p>ما این فاصله را با تمرین، پروژه و بازخورد پر می‌کنیم. هر مفهوم باید یک خروجی روشن داشته باشد: یک برنامه، یک تحلیل، یک مدل یا مهارتی که در پروژهٔ بعدی هم به کار بیاید.</p><ol class="ab-gap"><li><span class="ab-gap__num">۰۱</span><div><h3>تماشا بدون تمرین</h3><p>ویدیو تمام می‌شود و یادگیرنده هیچ کدی ننوشته است؛ آنچه فهمیده، در حافظه می‌ماند نه در مهارت.</p></div></li><li><span class="ab-gap__num">۰۲</span><div><h3>تمرین بدون مسئله</h3><p>تمرین‌های تکراری و بی‌زمینه، توانایی حل مسئلهٔ تازه را نمی‌سازند.</p></div></li><li><span class="ab-gap__num">۰۳</span><div><h3>پیشرفت بدون سنجش</h3><p>وقتی خروجی سنجیده نشود، معلوم نیست کدام بخش را واقعاً یاد گرفته‌ای و کدام را نه.</p></div></li></ol></div></div></div></section>';
+
+    // 03 — Mission.
+    echo '<section class="ab-section ab-section--tint"><div class="ab-wrap"><div class="ab-mission"><div><span class="ab-eyebrow">مأموریت ما</span><h2 class="ab-title">از فهمیدن تا توانستن</h2><p class="ab-lede">مأموریت Noventix این است که تلاش یادگیری را به پیشرفت قابل اندازه‌گیری تبدیل کند؛ نه فقط گذراندن محتوا.</p></div><div><p class="ab-mission__statement">کمک به یادگیرنده برای عبور از فهم نظری و رسیدن به مهارت عملی، با مسیر ساخت‌یافته و اجرای واقعی.</p><ul class="ab-mission__list"><li>هر درس با یک هدف روشن و خروجی مشخص تعریف می‌شود.</li><li>هر مفهوم روی یک مسئلهٔ واقعی پیاده می‌شود، نه روی مثال بی‌ربط.</li><li>پیشرفت با آزمون و پروژه سنجیده می‌شود، نه با تعداد ویدیوی دیده‌شده.</li></ul></div></div></div></section>';
+
+    // 04 — Educational philosophy, built around the core belief.
+    $principles=[
+        ['درک، جای حفظ کردن','مفهوم را باید بتوانی توضیح بدهی و در موقعیت تازه به کار ببری؛ حفظ کردن تعریف، مهارت نیست.'],
+        ['اجرا، جای مصرف','دیدن و خواندن شروع کار است. ارزش واقعی وقتی ساخته می‌شود که کد را بنویسی و اجرا کنی.'],
+        ['یادگیری با پروژهٔ معنادار','هر پروژه یک مسئلهٔ مشخص دارد و نتیجه‌اش قابل بررسی است؛ نه تمرین بی‌هدف.'],
+        ['استقلال در حل مسئله','هدف نهایی این است که بدون راهنمای قدم‌به‌قدم، خودت مسئله را بشکافی و راه‌حل بسازی.'],
+        ['بهبود مستمر و آزمایش','خروجی اول همیشه بهترین نیست؛ ارزیابی، اصلاح و آزمایش دوباره بخشی از مسیر است.'],
+    ];
+    echo '<section class="ab-section"><div class="ab-wrap"><div style="text-align:center"><span class="ab-eyebrow">فلسفهٔ آموزشی</span></div><p class="ab-belief">هر تلاشی ارزشمند نیست، تلاشی ارزشمند است که تو را جلوتر ببرد، چون هدف فقط حرکت کردن نیست، جلو رفتن است!</p><ol class="ab-principles">';
+    foreach ($principles as $i=>[$title,$text]) echo '<li><span class="ab-principles__num">'.fa(str_pad((string)($i+1),2,'0',STR_PAD_LEFT)).'</span><div><h3>'.h($title).'</h3><p>'.h($text).'</p></div></li>';
+    echo '</ol></div></section>';
+
+    // 05 — Learning methodology: five stages, one path.
+    $stages=[
+        ['بفهم','مفاهیم پایه را می‌فهمی و می‌دانی هر ابزار برای چه کاری ساخته شده است.'],
+        ['کاوش کن','با ابزارها و کتابخانه‌های مرتبط کار می‌کنی تا گزینه‌های واقعی را بشناسی.'],
+        ['تحلیل کن','مسئله را به بخش‌های کوچک می‌شکنی و مشخص می‌کنی دقیقاً چه چیزی باید حل شود.'],
+        ['بساز','راه‌حل را پیاده می‌کنی و پروژه‌ای می‌سازی که خروجی‌اش قابل بررسی است.'],
+        ['بهتر کن','نتیجه را ارزیابی، اصلاح و بهینه می‌کنی تا توانایی مستقل‌ات شکل بگیرد.'],
+    ];
+    echo '<section class="ab-section ab-section--tint"><div class="ab-wrap"><div style="text-align:center;margin-block-end:clamp(2rem,4vw,3rem)"><span class="ab-eyebrow">روش یادگیری</span><h2 class="ab-title">مسیر یادگیری، مرحله به مرحله</h2><p class="ab-lede" style="margin-inline:auto">هر مرحله یک خروجی مشخص دارد و مرحلهٔ بعد روی آن ساخته می‌شود.</p></div><ol class="ab-flow">';
+    foreach ($stages as $i=>[$title,$text]) echo '<li class="ab-flow__step"><span class="ab-flow__num" aria-hidden="true">'.fa((string)($i+1)).'</span><h3>'.h($title).'</h3><p>'.h($text).'</p></li>';
+    echo '</ol></div></section>';
+
+    // 06 — Core values.
+    $values=[
+        ['کیفیت، نه کمیت','یک درس دقیق و کاربردی بهتر از ده محتوای سطحی است.'],
+        ['کنجکاوی فکری','سؤال درست، شروع هر یادگیری واقعی است.'],
+        ['نوآوری کاربردی','تکنولوژی وقتی ارزش دارد که مسئله‌ای واقعی را حل کند.'],
+        ['شفافیت و صداقت','دربارهٔ سطح محتوا، محدودیت ابزارها و نتیجهٔ قابل انتظار روشن حرف می‌زنیم.'],
+        ['رشد مستمر','مسیر یادگیری پایان ندارد؛ هر پروژه یک قدم بعدی است.'],
+        ['مسئولیت در آموزش','وعدهٔ غیرواقعی نمی‌دهیم و پیشرفت را با معیار واقعی می‌سنجیم.'],
+    ];
+    echo '<section class="ab-section"><div class="ab-wrap"><div style="margin-block-end:clamp(1.6rem,3vw,2.4rem)"><span class="ab-eyebrow">ارزش‌های ما</span><h2 class="ab-title">اصولی که تصمیم‌های ما را می‌سازند</h2></div><ul class="ab-values">';
+    foreach ($values as [$title,$text]) echo '<li><h3>'.h($title).'</h3><p>'.h($text).'</p></li>';
+    echo '</ul></div></section>';
+
+    // 07 — Vision.
+    echo '<section class="ab-vision"><div class="ab-wrap"><span class="ab-eyebrow">چشم‌انداز</span><h2 class="ab-title">یک اکوسیستم آموزشی ساخت‌یافته</h2><p>هدف بلندمدت Noventix ساختن مسیری است که در آن یادگیرنده بتواند از مفاهیم پایهٔ برنامه‌نویسی تا هوش مصنوعی و تکنولوژی‌های تازه را پیوسته دنبال کند و در هر مرحله چیزی بسازد که به آن تسلط داشته باشد. این مسیر بر پایهٔ تمرین واقعی، ارزیابی روشن و محتوای فارسی بنا شده است.</p></div></section>';
+
+    // 08 — Founder. The portrait is the approved asset supplied for this page;
+    // the name is intentionally left to the role until it is confirmed.
+    echo '<section class="ab-section"><div class="ab-wrap"><div class="ab-founder"><div class="ab-founder__portrait"><img src="/assets/founder-portrait.webp" alt="پرترهٔ بنیان‌گذار Noventix" width="1080" height="1440" loading="lazy" decoding="async"></div><div class="ab-founder__body"><span class="ab-eyebrow">بنیان‌گذار</span><span class="ab-founder__role">بنیان‌گذار و سرپرست آموزش Noventix</span><h2 class="ab-founder__name">از یک مسئلهٔ شخصی تا یک مسیر آموزشی</h2><p>Noventix از تجربهٔ خود من شکل گرفت: زمان زیادی صرف دیدن آموزش شد، اما وقتی باید چیزی از صفر ساخته می‌شد، مسیر روشن نبود. آن فاصله بین دانستن و ساختن، دلیل اصلی ساخت این پلتفرم است.</p><p>هدف این است که یادگیرنده در پایان هر بخش، چیزی در دست داشته باشد که بتواند نشانش بدهد و روی آن بسازد؛ نه فقط فهرستی از ویدیوهای دیده‌شده.</p><p class="ab-founder__quote">«Noventix را ساختم تا کسی که امروز جای من ایستاده، مسیر روشن‌تری برای رسیدن به توانایی واقعی داشته باشد.»</p></div></div></div></section>';
+
+    // 09 — Progress and credibility, from real platform data only.
+    echo '<section class="ab-section ab-section--tint"><div class="ab-wrap"><div style="margin-block-end:clamp(1.6rem,3vw,2.4rem)"><span class="ab-eyebrow">وضعیت فعلی</span><h2 class="ab-title">آنچه همین حالا در Noventix هست</h2></div><ul class="ab-metrics"><li class="ab-metric"><b>'.fa($courseCount).'</b><span>دورهٔ منتشرشده</span></li><li class="ab-metric"><b>'.fa($projectCount).'</b><span>پروژهٔ آموزشی</span></li><li class="ab-metric"><b>'.fa($termCount).'</b><span>اصطلاح در واژه‌نامه</span></li><li class="ab-metric"><b>'.fa($memberCount).'</b><span>عضو تأییدشده</span></li></ul><p class="ab-metrics__note">این اعداد از خود پلتفرم خوانده می‌شوند و به‌روزرسانی می‌شوند؛ هیچ آمار یا نظری خارج از داده‌های واقعی در این صفحه نمایش داده نمی‌شود.</p></div></section>';
+
+    // 10 — Closing.
+    echo '<section class="ab-close"><div class="ab-wrap"><h2 class="ab-close__title">مسیر پیشرفت، از یک قدم واقعی آغاز می‌شود.</h2><p>یک دوره انتخاب کن، اولین پروژه را بساز و پیشرفتت را با خروجی واقعی بسنج.</p><div class="ab-close__actions">';
+    linkto('course/'.FREE_COURSE_SLUG,'شروع یادگیری ←','ab-btn ab-btn--primary');
+    linkto('pricing','مشاهدهٔ پلن‌ها','ab-btn ab-btn--ghost');
+    echo '</div></div></section>';
+
+    echo '</main>';
 }
 function page_contact(): void {
     echo '<main><section class="contact-hero"><div class="container"><span class="eyebrow">راه‌های ارتباطی Noventix</span><h1>از اینجا با ما در ارتباط باشید</h1><p>برای پیگیری سؤال‌ها و پیشنهادها، راه ارتباطی مناسب خود را انتخاب کنید.</p><div class="contact-quick-links">'; linkto('dashboard/support','مرکز پشتیبانی ←','btn btn-primary'); linkto('community','پرسش در انجمن ←','btn btn-outline'); echo '</div></div></section><section class="section container"><div class="contact-layout contact-page-layout"><div class="panel-card contact-form-card"><span class="eyebrow">پیام مستقیم</span><h2>برای ما پیام بفرستید</h2><p class="muted">درخواست خود را با جزئیات بنویسید تا تیم ما بتواند آن را بررسی کند.</p>'; form_start('contact/send','stack-form'); echo '<label>نام و نام خانوادگی<input name="name" autocomplete="name" required minlength="2" maxlength="100"></label><label>ایمیل برای پاسخ<input type="email" dir="ltr" name="email" autocomplete="email" required maxlength="255" placeholder="you@example.com"></label><label>متن پیام<textarea name="message" required minlength="10" maxlength="3000" rows="6" placeholder="موضوع درخواست و جزئیات آن را بنویسید"></textarea></label><button class="btn btn-primary">ثبت پیام</button></form></div><div class="contact-side"><div class="contact-info-card"><span class="eyebrow">راهنمای ارتباط</span><h2>کدام مسیر مناسب شماست؟</h2><p>برای مشکلات حساب یا خدمات، از مرکز پشتیبانی استفاده کنید؛ برای گفت‌وگوی آموزشی و تجربه‌ها به انجمن سر بزنید.</p>'; linkto('dashboard/support','رفتن به پشتیبانی ←','inline-link'); echo '</div><div class="contact-social"><h2>ما را دنبال کنید</h2><p>آموزش‌ها و تازه‌های Noventix را در شبکه‌های اجتماعی دنبال کنید.</p><div class="social-column"><a href="https://instagram.com/noventix.ir" target="_blank" rel="noopener noreferrer"><strong>Instagram</strong><span dir="ltr">noventix.ir ↗</span></a><a href="https://t.me/noventix_ir" target="_blank" rel="noopener noreferrer"><strong>Telegram</strong><span dir="ltr">noventix_ir@ ↗</span></a><a href="https://rubika.ir/noventix_ir" target="_blank" rel="noopener noreferrer"><strong>Rubika</strong><span dir="ltr">noventix_ir@ ↗</span></a><a href="https://ble.ir/noventix_ir" target="_blank" rel="noopener noreferrer"><strong>Bale</strong><span dir="ltr">noventix_ir@ ↗</span></a><a href="https://www.aparat.com/noventix.ir" target="_blank" rel="noopener noreferrer"><strong>Aparat</strong><span dir="ltr">noventix.ir ↗</span></a></div></div></div></div></section></main>';
