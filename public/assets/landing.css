@@ -291,8 +291,8 @@
   pointer-events: none;
 }
 
-/* Floating code fragments behind the hero — decorative only, never read by
-   assistive tech and hidden from reduced-motion users. */
+/* Floating code fragments behind every section — decorative only, never read
+   by assistive tech and hidden from reduced-motion users. */
 .lp-float {
   position: absolute;
   inset: 0;
@@ -678,6 +678,8 @@
    2. Trust marquee — circular badges travelling along a track
    ========================================================================== */
 .lp-trust {
+  position: relative;
+  isolation: isolate;
   padding-block: clamp(1.75rem, 3.5vw, 2.75rem);
   border-block-end: 1px solid var(--lp-border);
   overflow: hidden;
