@@ -17,7 +17,7 @@ function head_page(string $title,string $description='',bool $panel=false,bool $
         if ($me && trim($me['name'])!=='') echo '<script src="/assets/free-course.js?v=2" defer></script>';
     }
     if ($path==='' || $path==='articles' || str_starts_with($path,'articles/')) echo '<link rel="stylesheet" href="/assets/articles.css?v=4">';
-    if ($path==='') echo '<link rel="stylesheet" href="/assets/landing.css?v=16"><script src="/assets/three.min.js?v=1" defer></script><script src="/assets/three-scene.js?v=1" defer></script><script src="/assets/landing.js?v=7" defer></script>';
+    if ($path==='') echo '<link rel="stylesheet" href="/assets/landing.css?v=17"><script src="/assets/three.min.js?v=1" defer></script><script src="/assets/three-scene.js?v=1" defer></script><script src="/assets/landing.js?v=7" defer></script>';
     if ($path==='about') echo '<link rel="stylesheet" href="/assets/about.css?v=3"><script src="/assets/about.js?v=3" defer></script>';
     if ($path==='contact') echo '<link rel="stylesheet" href="/assets/contact.css?v=1"><script src="/assets/contact.js?v=1" defer></script>';
     $darychehAssets=($path==='dashboard/darycheh' || str_starts_with($path,'dashboard/darycheh/')) ? '<link rel="stylesheet" href="/assets/darycheh.css?v=1"><script src="/assets/darycheh.js?v=1" defer></script>' : '';
@@ -762,7 +762,20 @@ function page_landing(): void {
 
     echo '<div class="lp-diff__row"><div class="lp-diff__body"><span class="lp-diff__kicker" aria-hidden="true">۳ / تمرین واقعی</span><h3>از فهمیدن تا ساختن، با پروژه</h3><p>هر مفهوم روی یک مسئلهٔ واقعی پیاده می‌شود: از تمرین‌های مقدماتی پایتون تا تحلیل داده و یادگیری ماشین. نتیجه‌اش نمونه‌کاری است که می‌توانی ارائه کنی.</p></div><div class="lp-diff__visual"><div class="lp-mini"><div class="lp-mini__status"><span class="lp-mini__status-dot" aria-hidden="true"></span><span>پیشرفت مسیر یادگیری</span><span class="lp-mini__status-meta">LIVE</span></div><div class="lp-meter"><div class="lp-meter__row"><span class="lp-meter__label">مقدماتی</span><span class="lp-meter__track"><span class="lp-meter__fill" style="width:100%"></span></span><span class="lp-meter__val">۱۰۰٪</span></div><div class="lp-meter__row"><span class="lp-meter__label">داده</span><span class="lp-meter__track"><span class="lp-meter__fill" style="width:68%"></span></span><span class="lp-meter__val">۶۸٪</span></div><div class="lp-meter__row"><span class="lp-meter__label">یادگیری ماشین</span><span class="lp-meter__track"><span class="lp-meter__fill lp-meter__fill--gold" style="width:34%"></span></span><span class="lp-meter__val">۳۴٪</span></div></div></div></div></div>';
 
-    echo '</div></div></section>';
+    echo '</div><div class="lp-ask">';
+    echo '<div class="lp-ask__head"><span class="lp__eyebrow">ارتباط با ما</span><h3 class="lp-ask__title">چطور می‌توانیم کمکت کنیم؟</h3><p class="lp-ask__lede">موضوع درخواستت را انتخاب کن و پیامت را برای تیم پشتیبانی بفرست؛ اگر وارد حساب شده‌ای، نام و شماره‌ات از قبل پر می‌شود.</p></div>';
+    echo '<div class="lp-ask__grid"><div class="lp-ask__form">';
+    echo '<form action="'.h(url('contact/send')).'" method="post" class="lp-ask__fields" data-lp-ask novalidate><input type="hidden" name="csrf" value="'.h(csrf()).'">';
+    echo '<div class="lp-ask__field"><label for="lp-ask-name">نام و نام خانوادگی</label><input id="lp-ask-name" name="name" autocomplete="name" required minlength="2" maxlength="100" value="'.h($me ? trim((string)$me['name']) : '').'" placeholder="مثلاً سارا محمدی"></div>';
+    echo '<div class="lp-ask__field"><label for="lp-ask-phone">شمارهٔ موبایل</label><input id="lp-ask-phone" name="phone" type="tel" dir="ltr" inputmode="tel" autocomplete="tel" required maxlength="15" value="'.h($me ? (string)$me['phone'] : '').'" placeholder="09123456789"></div>';
+    echo '<div class="lp-ask__field"><label for="lp-ask-category">دستهٔ درخواست</label><select id="lp-ask-category" name="category" required><option value="">یک گزینه انتخاب کن</option>';
+    foreach (CONTACT_CATEGORIES as $category) echo '<option value="'.h($category).'">'.h($category).'</option>';
+    echo '</select></div>';
+    echo '<div class="lp-ask__field"><label for="lp-ask-subject">موضوع</label><input id="lp-ask-subject" name="subject" required minlength="3" maxlength="180" placeholder="در یک خط بگو موضوع چیست"></div>';
+    echo '<div class="lp-ask__field lp-ask__field--full"><label for="lp-ask-message">متن پیام</label><textarea id="lp-ask-message" name="message" required minlength="10" maxlength="3000" rows="4" placeholder="زمینه و سؤال یا مشکل اصلی را بنویس"></textarea></div>';
+    echo '<button class="lp__btn lp__btn--primary lp-ask__submit" type="submit">ارسال پیام به پشتیبانی</button></form>';
+    echo '<p class="lp-ask__note">فیلدهای الزامی با مرورگر بررسی می‌شوند و سرور هم دوباره آن‌ها را اعتبارسنجی می‌کند. برای پیام طولانی‌تر، <a href="'.h(url('contact')).'">صفحهٔ تماس</a> را باز کن.</p>';
+    echo '</div><aside class="lp-ask__side"><div class="lp-ask__card"><span class="lp-ask__card-icon" aria-hidden="true">◇</span><h4>پاسخ سریع‌تر می‌خواهی؟</h4><p>پرسش‌های آموزشی را در انجمن بپرس؛ همان‌جا هم‌مسیرهایت و تیم ما پاسخ می‌دهند.</p><a class="lp__btn lp__btn--ghost lp__btn--sm" href="'.h(url('community')).'">رفتن به انجمن</a></div><div class="lp-ask__card lp-ask__card--gold"><span class="lp-ask__card-icon" aria-hidden="true">✦</span><h4>مشکل حساب یا پرداخت داری؟</h4><p>درخواستت را از مرکز پشتیبانی پنل ثبت کن تا با سابقهٔ حسابت بررسی شود.</p><a class="lp__btn lp__btn--ghost lp__btn--sm" href="'.h(url('dashboard/support')).'">مرکز پشتیبانی</a></div></aside></div></div></div></section>';
 
     // 4 — Feature loop: the cards ride a continuous rail that never stops,
     // duplicating the set so the loop has no seam. Hovering pauses it.
