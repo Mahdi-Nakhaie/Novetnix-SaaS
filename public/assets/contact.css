@@ -1,0 +1,661 @@
+/* NOVENTIX — Contact page.
+   Scoped under .ct so the rest of the site keeps its existing styles. The page
+   is a communication hub: an opening, the real channels, a support form, the
+   social accounts, an FAQ and a closing invitation. */
+
+.ct {
+  --ct-max: 1120px;
+  --ct-narrow: 820px;
+  --ct-ease: cubic-bezier(0.22, 0.75, 0.25, 1);
+  --ct-gap: clamp(1rem, 2.2vw, 1.5rem);
+}
+
+.ct-wrap {
+  max-width: var(--ct-max);
+  margin-inline: auto;
+  padding-inline: clamp(1rem, 4vw, 2rem);
+  width: 100%;
+}
+
+.ct-wrap--narrow { max-width: var(--ct-narrow); }
+
+.ct-section { padding-block: clamp(3.2rem, 7vw, 5.4rem); }
+
+.ct-section--tint {
+  background: #faf8fe;
+  border-block: 1px solid var(--line);
+}
+
+.ct-head { margin-block-end: clamp(1.8rem, 3.6vw, 2.8rem); }
+
+.ct-head--center {
+  text-align: center;
+  max-width: 46rem;
+  margin-inline: auto;
+}
+
+.ct-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.32rem 0.9rem;
+  border: 1px solid var(--brand-line);
+  border-radius: 999px;
+  background: var(--brand-soft);
+  color: var(--brand);
+  font-size: 0.79rem;
+  font-weight: 800;
+  margin-block-end: 1.1rem;
+}
+
+.ct-eyebrow::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--gold);
+  flex: none;
+}
+
+.ct-title {
+  font-size: clamp(1.5rem, 3.1vw, 2.2rem);
+  line-height: 1.55;
+  letter-spacing: -0.015em;
+  margin: 0 0 0.9rem;
+  text-wrap: balance;
+}
+
+.ct-lede {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: clamp(1rem, 1.4vw, 1.08rem);
+  line-height: 2.1;
+  max-width: 58ch;
+  text-wrap: pretty;
+}
+
+.ct-head--center .ct-lede { margin-inline: auto; }
+
+/* Buttons ---------------------------------------------------------------- */
+.ct-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 50px;
+  padding: 0.75rem 1.6rem;
+  border: 1.5px solid transparent;
+  border-radius: var(--r-sm);
+  font: inherit;
+  font-weight: 800;
+  font-size: 0.98rem;
+  text-align: center;
+  cursor: pointer;
+  text-decoration: none;
+  transition: transform 0.25s var(--ct-ease), background-color 0.25s var(--ct-ease),
+    border-color 0.25s var(--ct-ease), color 0.25s var(--ct-ease);
+}
+
+.ct-btn:hover { transform: translateY(-2px); }
+.ct-btn:active { transform: translateY(0); }
+
+.ct-btn--primary {
+  background: var(--brand);
+  color: #fff;
+  box-shadow: 0 12px 26px -14px rgba(106, 13, 173, 0.8);
+}
+
+.ct-btn--primary:hover { background: var(--brand-2); }
+
+.ct-btn--ghost {
+  border-color: var(--line-2);
+  color: var(--ink);
+}
+
+.ct-btn--ghost:hover {
+  border-color: var(--brand);
+  background: var(--brand-soft);
+  color: var(--brand-2);
+}
+
+.ct-btn--gold {
+  background: var(--gold);
+  color: #fff;
+  box-shadow: 0 12px 26px -14px rgba(184, 134, 11, 0.8);
+}
+
+.ct-btn--gold:hover { background: #9c7209; }
+
+.ct-btn--block { width: 100%; }
+
+.ct-btn[disabled] { opacity: 0.72; cursor: progress; transform: none; }
+
+/* ==========================================================================
+   01 — Hero
+   ========================================================================== */
+.ct-hero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  padding-block: clamp(3rem, 7vw, 5.4rem);
+  border-bottom: 1px solid var(--brand-line);
+  background:
+    radial-gradient(ellipse 55% 60% at 88% 6%, rgba(106, 13, 173, 0.08), transparent 62%),
+    radial-gradient(ellipse 45% 50% at 6% 96%, rgba(184, 134, 11, 0.06), transparent 65%),
+    #fff;
+}
+
+.ct-hero__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+  gap: clamp(2.2rem, 5vw, 4rem);
+  align-items: center;
+}
+
+.ct-hero__title {
+  font-size: clamp(1.8rem, 4vw, 2.9rem);
+  line-height: 1.6;
+  letter-spacing: -0.02em;
+  margin: 0 0 1.3rem;
+  text-wrap: balance;
+}
+
+.ct-hero__lede {
+  margin: 0 0 1.9rem;
+  color: var(--ink-2);
+  font-size: clamp(1.02rem, 1.5vw, 1.14rem);
+  line-height: 2.15;
+  max-width: 50ch;
+  text-wrap: pretty;
+}
+
+.ct-hero__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.8rem;
+}
+
+/* A quiet geometric centrepiece: a message plate with a signal arcing out of
+   it. Decorative only. */
+.ct-figure {
+  display: block;
+  width: 100%;
+  max-width: 19rem;
+  margin-inline: auto;
+  overflow: visible;
+}
+
+.ct-figure__plate {
+  fill: #fff;
+  stroke: var(--brand-line);
+  stroke-width: 1.6;
+}
+
+.ct-figure__lines {
+  stroke: var(--brand);
+  stroke-opacity: 0.28;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.ct-figure__dot { fill: var(--brand); }
+
+.ct-figure__dot--gold { fill: var(--gold); }
+
+.ct-figure__ring {
+  fill: none;
+  stroke: var(--brand);
+  stroke-opacity: 0.22;
+  stroke-width: 1.4;
+}
+
+.ct-figure__arc {
+  fill: none;
+  stroke: var(--gold);
+  stroke-opacity: 0.55;
+  stroke-width: 1.6;
+  stroke-dasharray: 4 6;
+}
+
+/* ==========================================================================
+   02 — Contact channels
+   ========================================================================== */
+.ct-channels {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--ct-gap);
+}
+
+.ct-channel { display: flex; }
+
+.ct-channel__link {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 0.9rem;
+  width: 100%;
+  padding: clamp(1.2rem, 2.4vw, 1.6rem);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  background: #fff;
+  box-shadow: var(--shadow-sm);
+  text-decoration: none;
+  color: inherit;
+  transition: transform 0.3s var(--ct-ease), border-color 0.3s var(--ct-ease),
+    box-shadow 0.3s var(--ct-ease);
+}
+
+.ct-channel__link:hover {
+  transform: translateY(-3px);
+  border-color: var(--brand-line);
+  box-shadow: var(--shadow);
+}
+
+.ct-channel__icon,
+.ct-social__icon {
+  display: grid;
+  place-items: center;
+  width: 2.9rem;
+  height: 2.9rem;
+  flex: none;
+  border-radius: var(--r-md);
+  border: 1px solid var(--brand-line);
+  background: var(--brand-soft);
+  color: var(--brand);
+}
+
+.ct-channel__body,
+.ct-social__body {
+  display: grid;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.ct-channel__body strong,
+.ct-social__body strong {
+  font-size: 1.02rem;
+  line-height: 1.7;
+}
+
+.ct-channel__handle,
+.ct-social__handle {
+  font-family: ui-monospace, "SF Mono", monospace;
+  font-size: 0.8rem;
+  color: var(--brand);
+  overflow-wrap: anywhere;
+}
+
+.ct-channel__desc,
+.ct-social__desc {
+  color: var(--ink-2);
+  font-size: 0.92rem;
+  line-height: 1.95;
+}
+
+.ct-channel__go {
+  color: var(--brand);
+  font-size: 1.3rem;
+  line-height: 1;
+  align-self: center;
+  transition: transform 0.25s var(--ct-ease);
+}
+
+.ct-channel__link:hover .ct-channel__go { transform: translateX(-3px); }
+
+/* ==========================================================================
+   03 — Support centre
+   ========================================================================== */
+.ct-support {
+  display: grid;
+  grid-template-columns: minmax(0, 0.82fr) minmax(0, 1.18fr);
+  gap: clamp(2rem, 4.5vw, 3.4rem);
+  align-items: start;
+}
+
+.ct-support__notes {
+  list-style: none;
+  margin: 1.8rem 0 0;
+  padding: 0;
+  display: grid;
+  gap: 1rem;
+}
+
+.ct-support__notes li {
+  display: grid;
+  gap: 0.25rem;
+  padding-inline-start: 1.1rem;
+  position: relative;
+  color: var(--ink-2);
+  font-size: 0.95rem;
+  line-height: 1.95;
+}
+
+.ct-support__notes li::before {
+  content: "";
+  position: absolute;
+  inset-block-start: 0.8rem;
+  inset-inline-start: 0;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--gold);
+}
+
+.ct-support__notes strong {
+  display: block;
+  color: var(--ink);
+  font-size: 0.98rem;
+}
+
+.ct-support__who {
+  margin: 1.6rem 0 0;
+  padding: 0.9rem 1.1rem;
+  border: 1px solid var(--brand-line);
+  border-radius: var(--r-md);
+  background: var(--brand-soft);
+  color: var(--ink-2);
+  font-size: 0.92rem;
+  line-height: 1.95;
+}
+
+.ct-support__who strong { color: var(--brand-2); }
+
+.ct-form-card {
+  padding: clamp(1.4rem, 3vw, 2.2rem);
+  border: 1px solid var(--line);
+  border-radius: var(--r-xl);
+  background: #fff;
+  box-shadow: var(--shadow);
+}
+
+.ct-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.15rem 1.1rem;
+}
+
+.ct-field { display: grid; gap: 0.45rem; min-width: 0; }
+
+.ct-field--full { grid-column: 1 / -1; }
+
+.ct-field label {
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.ct-req { color: #c02f45; }
+
+.ct-opt { color: var(--muted); font-weight: 600; font-size: 0.85rem; }
+
+.ct-field input,
+.ct-field select,
+.ct-field textarea {
+  width: 100%;
+  min-width: 0;
+  min-height: 48px;
+  padding: 0.7rem 0.9rem;
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-sm);
+  background: #fff;
+  font: inherit;
+  font-size: 0.95rem;
+  line-height: 1.8;
+  color: var(--ink);
+  transition: border-color 0.2s var(--ct-ease), box-shadow 0.2s var(--ct-ease);
+}
+
+.ct-field textarea { min-height: 9rem; resize: vertical; }
+
+.ct-field select {
+  appearance: none;
+  background-image: linear-gradient(45deg, transparent 50%, var(--brand) 50%),
+    linear-gradient(135deg, var(--brand) 50%, transparent 50%);
+  background-position: left 1rem center, left 1.35rem center;
+  background-size: 5px 5px, 5px 5px;
+  background-repeat: no-repeat;
+  padding-inline-start: 2.2rem;
+}
+
+.ct-field input:focus-visible,
+.ct-field select:focus-visible,
+.ct-field textarea:focus-visible {
+  outline: none;
+  border-color: var(--brand);
+  box-shadow: 0 0 0 3px rgba(106, 13, 173, 0.16);
+}
+
+.ct-field input::placeholder,
+.ct-field textarea::placeholder { color: #9aa4ae; }
+
+/* Invalid state is only applied after the field has been touched, so an empty
+   form does not open covered in red. */
+.ct-field.is-invalid input,
+.ct-field.is-invalid select,
+.ct-field.is-invalid textarea {
+  border-color: #c02f45;
+  box-shadow: 0 0 0 3px rgba(192, 47, 69, 0.12);
+}
+
+.ct-field__meta {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.8rem;
+  flex-wrap: wrap;
+}
+
+.ct-field__err {
+  display: block;
+  color: #c02f45;
+  font-size: 0.84rem;
+  line-height: 1.8;
+  min-height: 0;
+}
+
+.ct-field__err:empty { display: none; }
+
+.ct-field__count {
+  font-size: 0.8rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.ct-form__note {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.86rem;
+  line-height: 1.9;
+}
+
+.ct-form .ct-btn { grid-column: 1 / -1; }
+
+/* ==========================================================================
+   04 — Social hub
+   ========================================================================== */
+.ct-socials {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--ct-gap);
+}
+
+.ct-social { display: flex; }
+
+.ct-social__link {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.9rem;
+  width: 100%;
+  padding: clamp(1.2rem, 2.4vw, 1.6rem);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  background: #fff;
+  box-shadow: var(--shadow-sm);
+  text-decoration: none;
+  color: inherit;
+  transition: transform 0.3s var(--ct-ease), border-color 0.3s var(--ct-ease),
+    box-shadow 0.3s var(--ct-ease), background-color 0.3s var(--ct-ease);
+}
+
+.ct-social__link:hover {
+  transform: translateY(-3px);
+  border-color: var(--brand-line);
+  background: linear-gradient(180deg, #fff, #fbf8fe);
+  box-shadow: var(--shadow);
+}
+
+.ct-social__link:hover .ct-social__icon {
+  background: var(--brand);
+  border-color: var(--brand);
+  color: #fff;
+}
+
+.ct-social__icon { transition: background-color 0.25s var(--ct-ease), color 0.25s var(--ct-ease), border-color 0.25s var(--ct-ease); }
+
+/* A pair of accounts share a row; the last one fills it. */
+.ct-socials > .ct-social:nth-child(4),
+.ct-socials > .ct-social:nth-child(5) { grid-column: span 1; }
+
+/* ==========================================================================
+   05 — FAQ
+   ========================================================================== */
+.ct-faq {
+  display: grid;
+  gap: 0.7rem;
+}
+
+.ct-faq__item {
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: #fff;
+  box-shadow: var(--shadow-sm);
+  overflow: hidden;
+}
+
+.ct-faq__item summary {
+  cursor: pointer;
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  min-height: 56px;
+  padding: 1.05rem 1.3rem;
+  font-weight: 700;
+  font-size: 1rem;
+  line-height: 1.8;
+}
+
+.ct-faq__item summary::-webkit-details-marker { display: none; }
+
+.ct-faq__item summary::after {
+  content: "+";
+  flex: none;
+  color: var(--brand);
+  font-size: 1.3rem;
+  line-height: 1;
+  transition: transform 0.25s var(--ct-ease);
+}
+
+.ct-faq__item[open] summary::after { transform: rotate(45deg); }
+
+.ct-faq__body { padding: 0 1.3rem 1.2rem; }
+
+.ct-faq__body p {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: 0.97rem;
+  line-height: 2.05;
+}
+
+.ct-faq__item[open] { border-color: var(--brand-line); }
+
+/* ==========================================================================
+   06 — Closing
+   ========================================================================== */
+.ct-close {
+  text-align: center;
+  padding-block: clamp(3.2rem, 7vw, 5rem);
+}
+
+.ct-close__title {
+  margin: 0 auto 0.9rem;
+  max-width: 28ch;
+  font-size: clamp(1.5rem, 3.1vw, 2.2rem);
+  line-height: 1.6;
+  text-wrap: balance;
+}
+
+.ct-close p {
+  margin: 0 auto 1.8rem;
+  max-width: 46ch;
+  color: var(--ink-2);
+  font-size: clamp(1rem, 1.4vw, 1.08rem);
+  line-height: 2.1;
+}
+
+/* ==========================================================================
+   Motion
+   ========================================================================== */
+.ct--motion [data-ct-reveal] {
+  opacity: 0;
+  transform: translateY(14px);
+  transition:
+    opacity 560ms var(--ct-ease) var(--ct-delay, 0ms),
+    transform 560ms var(--ct-ease) var(--ct-delay, 0ms);
+}
+
+.ct--motion [data-ct-reveal].is-visible {
+  opacity: 1;
+  transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ct *,
+  .ct *::before,
+  .ct *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+  .ct-btn:hover,
+  .ct-channel__link:hover,
+  .ct-social__link:hover { transform: none; }
+}
+
+/* ==========================================================================
+   Responsive
+   ========================================================================== */
+@media (max-width: 960px) {
+  .ct-hero__grid,
+  .ct-support { grid-template-columns: minmax(0, 1fr); }
+  .ct-hero__visual { order: -1; }
+  .ct-figure { max-width: 15rem; }
+  .ct-channels { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ct-socials { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 640px) {
+  .ct-hero__copy,
+  .ct-head,
+  .ct-close { text-align: center; }
+  .ct-hero__lede,
+  .ct-lede,
+  .ct-close p { margin-inline: auto; }
+  .ct-hero__actions { flex-direction: column; align-items: stretch; }
+  .ct-hero__actions .ct-btn { width: 100%; }
+  .ct-channels,
+  .ct-socials { grid-template-columns: minmax(0, 1fr); }
+  /* One column of fields on phones; the native control stays full width. */
+  .ct-form { grid-template-columns: minmax(0, 1fr); }
+  .ct-form__note { grid-column: auto; }
+  .ct-form .ct-btn { grid-column: auto; }
+  .ct-support__notes li { text-align: start; }
+  .ct-close .ct-btn { width: 100%; }
+}

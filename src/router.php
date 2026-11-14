@@ -329,7 +329,96 @@ function page_about(): void {
     echo '</main>';
 }
 function page_contact(): void {
-    echo '<main><section class="contact-hero"><div class="container"><span class="eyebrow">راه‌های ارتباطی Noventix</span><h1>از اینجا با ما در ارتباط باشید</h1><p>برای پیگیری سؤال‌ها و پیشنهادها، راه ارتباطی مناسب خود را انتخاب کنید.</p><div class="contact-quick-links">'; linkto('dashboard/support','مرکز پشتیبانی ←','btn btn-primary'); linkto('community','پرسش در انجمن ←','btn btn-outline'); echo '</div></div></section><section class="section container"><div class="contact-layout contact-page-layout"><div class="panel-card contact-form-card"><span class="eyebrow">پیام مستقیم</span><h2>برای ما پیام بفرستید</h2><p class="muted">درخواست خود را با جزئیات بنویسید تا تیم ما بتواند آن را بررسی کند.</p>'; form_start('contact/send','stack-form'); echo '<label>نام و نام خانوادگی<input name="name" autocomplete="name" required minlength="2" maxlength="100"></label><label>ایمیل برای پاسخ<input type="email" dir="ltr" name="email" autocomplete="email" required maxlength="255" placeholder="you@example.com"></label><label>متن پیام<textarea name="message" required minlength="10" maxlength="3000" rows="6" placeholder="موضوع درخواست و جزئیات آن را بنویسید"></textarea></label><button class="btn btn-primary">ثبت پیام</button></form></div><div class="contact-side"><div class="contact-info-card"><span class="eyebrow">راهنمای ارتباط</span><h2>کدام مسیر مناسب شماست؟</h2><p>برای مشکلات حساب یا خدمات، از مرکز پشتیبانی استفاده کنید؛ برای گفت‌وگوی آموزشی و تجربه‌ها به انجمن سر بزنید.</p>'; linkto('dashboard/support','رفتن به پشتیبانی ←','inline-link'); echo '</div><div class="contact-social"><h2>ما را دنبال کنید</h2><p>آموزش‌ها و تازه‌های Noventix را در شبکه‌های اجتماعی دنبال کنید.</p><div class="social-column"><a href="https://instagram.com/noventix.ir" target="_blank" rel="noopener noreferrer"><strong>Instagram</strong><span dir="ltr">noventix.ir ↗</span></a><a href="https://t.me/noventix_ir" target="_blank" rel="noopener noreferrer"><strong>Telegram</strong><span dir="ltr">noventix_ir@ ↗</span></a><a href="https://rubika.ir/noventix_ir" target="_blank" rel="noopener noreferrer"><strong>Rubika</strong><span dir="ltr">noventix_ir@ ↗</span></a><a href="https://ble.ir/noventix_ir" target="_blank" rel="noopener noreferrer"><strong>Bale</strong><span dir="ltr">noventix_ir@ ↗</span></a><a href="https://www.aparat.com/noventix.ir" target="_blank" rel="noopener noreferrer"><strong>Aparat</strong><span dir="ltr">noventix.ir ↗</span></a></div></div></div></div></section></main>';
+    global $me;
+
+    // Only channels with a real destination are listed. The email card appears
+    // only when an official address is configured, so no link is ever invented.
+    $supportEmail=trim((string)config_value('CONTACT_EMAIL',''));
+    $channels=[];
+    if ($supportEmail!=='' && filter_var($supportEmail,FILTER_VALIDATE_EMAIL)) $channels[]=['mail','ایمیل پشتیبانی','mailto:'.$supportEmail,$supportEmail,'پیام خود را با جزئیات بفرستید تا بررسی شود.',false];
+    $channels[]=['screen','مرکز پشتیبانی','dashboard/support','پشتیبانی','ثبت درخواست و پیگیری پاسخ‌ها از پنل حساب.',true];
+    $channels[]=['community','انجمن یادگیرندگان','community','انجمن','پرسش آموزشی و گفت‌وگو با بقیهٔ یادگیرندگان.',true];
+
+    $socials=[
+        ['instagram','Instagram','@noventix.ir','https://instagram.com/noventix.ir','آموزش‌های کوتاه، نکته‌های کاربردی و تازه‌های پلتفرم.'],
+        ['bale','Bale','@noventix_ir','https://ble.ir/noventix_ir','کانال رسمی ما در بله برای اطلاع‌رسانی و ارتباط سریع.'],
+        ['telegram','Telegram','@noventix_ir','https://t.me/noventix_ir','خبرهای دوره‌ها و مطالب تخصصی در تلگرام.'],
+        ['rubika','Rubika','@noventix_ir','https://rubika.ir/noventix_ir','پیگیری تازه‌ها برای کاربران روبیکا.'],
+        ['aparat','Aparat','noventix.ir','https://www.aparat.com/noventix.ir','ویدیوهای آموزشی و بخش‌هایی از دوره‌ها.'],
+    ];
+    $socialIcons=[
+        'instagram'=>'<rect x="4" y="4" width="16" height="16" rx="5"/><circle cx="12" cy="12" r="3.6"/><circle cx="17" cy="7" r="1" fill="currentColor" stroke="none"/>',
+        'bale'=>'<rect x="3.5" y="5" width="17" height="14" rx="4"/><path d="M8 11.5l2.6 2.6 5.4-5.4"/>',
+        'telegram'=>'<path d="M4 11.6l15.2-6.2c.7-.3 1.3.3 1.1 1l-2.6 12c-.2.8-1 1-1.6.5l-3.6-2.8-1.9 1.9c-.3.3-.7.3-1 0l.4-3.3 7-6.3-8.8 5.5-3.8-1.4c-.8-.3-.8-1.1-.4-1.4z" fill="currentColor" stroke="none"/>',
+        'rubika'=>'<path d="M12 3.5l7.5 4.3v8.4L12 20.5 4.5 16.2V7.8z"/><path d="M12 8.2l3 4.6h-6z"/>',
+        'aparat'=>'<circle cx="12" cy="12" r="8.2"/><path d="M10.2 8.8l5 3.2-5 3.2z"/>',
+    ];
+
+    echo '<main class="ct">';
+
+    // 01 — Hero
+    echo '<header class="ct-hero"><div class="ct-wrap"><div class="ct-hero__grid"><div class="ct-hero__copy"><span class="ct-eyebrow">تماس با ما</span><h1 class="ct-hero__title">ما اینجاییم تا مسیر ارتباط را برایت ساده‌تر کنیم.</h1><p class="ct-hero__lede">اگر سؤالی داری، به راهنمایی نیاز داری یا می‌خواهی با تیم نوونتیکس در ارتباط باشی، خوشحال می‌شویم صدایت را بشنویم.</p><div class="ct-hero__actions"><a class="ct-btn ct-btn--primary" href="#contact-support">ارسال پیام به پشتیبانی</a><a class="ct-btn ct-btn--ghost" href="'.h(url('community')).'">گفت‌وگو در انجمن</a></div></div><div class="ct-hero__visual" aria-hidden="true"><svg class="ct-figure" viewBox="0 0 220 180" focusable="false"><rect class="ct-figure__plate" x="16" y="34" width="150" height="104" rx="12"/><path class="ct-figure__lines" d="M38 62h84M38 84h104M38 106h64"/><circle class="ct-figure__dot" cx="176" cy="46" r="9"/><circle class="ct-figure__ring" cx="176" cy="46" r="19"/><path class="ct-figure__arc" d="M166 116c14-6 24-18 28-32"/><circle class="ct-figure__dot ct-figure__dot--gold" cx="166" cy="116" r="5"/></svg></div></div></div></header>';
+
+    // 02 — Contact channels
+    echo '<section class="ct-section"><div class="ct-wrap"><div class="ct-head"><span class="ct-eyebrow">کانال‌های ارتباطی</span><h2 class="ct-title">از کدام مسیر راحت‌تری؟</h2><p class="ct-lede">هر درخواست مسیر مناسب خودش را دارد؛ کانالی را انتخاب کن که سریع‌تر به جواب می‌رسی.</p></div><ul class="ct-channels">';
+    foreach ($channels as [$icon,$title,$href,$handle,$desc,$internal]) {
+        $attrs=$internal ? '' : ' target="_blank" rel="noopener noreferrer"';
+        echo '<li class="ct-channel"><a class="ct-channel__link" href="'.h($internal?url($href):$href).'"'.$attrs.'><span class="ct-channel__icon" aria-hidden="true">'.ct_icon($icon,24).'</span><span class="ct-channel__body"><strong>'.h($title).'</strong><span class="ct-channel__handle" dir="ltr">'.h($handle).'</span><span class="ct-channel__desc">'.h($desc).'</span></span><span class="ct-channel__go" aria-hidden="true">‹</span></a></li>';
+    }
+    echo '</ul></div></section>';
+
+    // 03 — Support centre
+    $prefillName=$me ? trim((string)$me['name']) : '';
+    $prefillPhone=$me ? (string)$me['phone'] : '';
+    echo '<section class="ct-section ct-section--tint" id="contact-support"><div class="ct-wrap"><div class="ct-support"><div class="ct-support__intro"><span class="ct-eyebrow">مرکز پشتیبانی</span><h2 class="ct-title">چطور می‌توانیم کمکت کنیم؟</h2><p class="ct-lede">موضوع درخواستت را مشخص کن و پیام خودت را برای تیم پشتیبانی ارسال کن.</p><ul class="ct-support__notes"><li><strong>اطلاعات کافی بنویس</strong>نام دوره، زمان و متن کامل خطا باعث می‌شود سریع‌تر بررسی شود.</li><li><strong>اطلاعات حساس نفرست</strong>رمز عبور، کد تأیید و اطلاعات کارت بانکی را هرگز در پیام ننویس.</li><li><strong>یک پیام کافی است</strong>ارسال پیام تکراری روند بررسی را کند می‌کند.</li></ul>'.($me?'<p class="ct-support__who">وارد شده‌ای به‌عنوان <strong>'.h($prefillName!==''?$prefillName:mb_substr($prefillPhone,0,4).'****').'</strong>؛ نام و شماره از حسابت پر شده و لازم نیست دوباره واردشان کنی.</p>':'').'</div>';
+    echo '<div class="ct-form-card"><form action="'.h(url('contact/send')).'" method="post" class="ct-form" data-contact-form novalidate><input type="hidden" name="csrf" value="'.h(csrf()).'">';
+    echo '<div class="ct-field"><label for="ct-name">نام و نام خانوادگی <span class="ct-req" aria-hidden="true">*</span></label><input id="ct-name" name="name" autocomplete="name" required minlength="2" maxlength="100" value="'.h($prefillName).'" placeholder="مثلاً سارا محمدی" aria-describedby="ct-name-err"><span class="ct-field__err" id="ct-name-err" role="alert"></span></div>';
+    echo '<div class="ct-field"><label for="ct-phone">شمارهٔ موبایل <span class="ct-req" aria-hidden="true">*</span></label><input id="ct-phone" name="phone" type="tel" dir="ltr" inputmode="tel" autocomplete="tel" required maxlength="15" value="'.h($prefillPhone).'" placeholder="09123456789" aria-describedby="ct-phone-err"><span class="ct-field__err" id="ct-phone-err" role="alert"></span></div>';
+    echo '<div class="ct-field"><label for="ct-email">ایمیل <span class="ct-opt">(اختیاری)</span></label><input id="ct-email" name="email" type="email" dir="ltr" autocomplete="email" maxlength="255" value="" placeholder="you@example.com" aria-describedby="ct-email-err"><span class="ct-field__err" id="ct-email-err" role="alert"></span></div>';
+    echo '<div class="ct-field"><label for="ct-category">دستهٔ درخواست <span class="ct-req" aria-hidden="true">*</span></label><select id="ct-category" name="category" required aria-describedby="ct-category-err"><option value="">یک گزینه انتخاب کن</option>';
+    foreach (CONTACT_CATEGORIES as $category) echo '<option value="'.h($category).'">'.h($category).'</option>';
+    echo '</select><span class="ct-field__err" id="ct-category-err" role="alert"></span></div>';
+    echo '<div class="ct-field ct-field--full"><label for="ct-subject">موضوع <span class="ct-req" aria-hidden="true">*</span></label><input id="ct-subject" name="subject" required minlength="3" maxlength="180" placeholder="در یک خط بگو موضوع چیست" aria-describedby="ct-subject-err"><span class="ct-field__err" id="ct-subject-err" role="alert"></span></div>';
+    echo '<div class="ct-field ct-field--full"><label for="ct-message">متن پیام <span class="ct-req" aria-hidden="true">*</span></label><textarea id="ct-message" name="message" required minlength="10" maxlength="3000" rows="6" placeholder="زمینه، کاری که انجام داده‌ای و سؤال یا مشکل اصلی را بنویس" aria-describedby="ct-message-err ct-message-count"></textarea><span class="ct-field__meta"><span class="ct-field__err" id="ct-message-err" role="alert"></span><span class="ct-field__count" id="ct-message-count" dir="rtl">۰ / ۳۰۰۰</span></span></div>';
+    echo '<p class="ct-form__note">فیلدهای ستاره‌دار الزامی‌اند. پس از ثبت، پیام فقط وقتی تأیید می‌شود که سرور آن را ذخیره کرده باشد.</p><button class="ct-btn ct-btn--primary ct-btn--block" type="submit" data-submit-label="ثبت پیام">ثبت پیام</button></form></div></div></div></section>';
+
+    // 04 — Social hub
+    echo '<section class="ct-section"><div class="ct-wrap"><div class="ct-head ct-head--center"><span class="ct-eyebrow">شبکه‌های اجتماعی</span><h2 class="ct-title">ما را در شبکه‌های اجتماعی دنبال کن.</h2><p class="ct-lede">از جدیدترین آموزش‌ها، مطالب تخصصی و اخبار نوونتیکس باخبر شو.</p></div><ul class="ct-socials">';
+    foreach ($socials as [$icon,$name,$handle,$href,$desc]) echo '<li class="ct-social"><a class="ct-social__link" href="'.h($href).'" target="_blank" rel="noopener noreferrer"><span class="ct-social__icon" aria-hidden="true">'.ct_icon($icon,26).'</span><span class="ct-social__body"><strong>'.h($name).'</strong><span class="ct-social__handle" dir="ltr">'.h($handle).'</span><span class="ct-social__desc">'.h($desc).'</span></span></a></li>';
+    echo '</ul></div></section>';
+
+    // 05 — FAQ
+    $faqs=[
+        ['چگونه می‌توانم با پشتیبانی نوونتیکس ارتباط برقرار کنم؟','فرم همین صفحه را پر کن یا از پنل حساب، بخش پشتیبانی را باز کن. اگر وارد حساب شده‌ای، نام و شماره‌ات از قبل پر می‌شود.'],
+        ['چگونه مشکل حساب کاربری خود را گزارش کنم؟','دستهٔ «مشکلات حساب کاربری» را انتخاب کن و شمارهٔ موبایل حسابت، زمان بروز مشکل و متن دقیق پیام خطا را بنویس. رمز عبور یا کد تأیید را هرگز نفرست.'],
+        ['اگر در مشاهده دوره‌ها مشکل داشته باشم چه کار کنم؟','دستهٔ «سؤالات مربوط به دوره‌ها» را انتخاب کن و نام دوره، نام جلسه و مرورگری که استفاده می‌کنی را بنویس. اگر پیام خطایی دیدی، همان متن را کامل کپی کن.'],
+        ['چگونه درباره محتوای آموزشی سؤال بپرسم؟','برای پرسش آموزشی، انجمن بهترین جاست؛ سؤالت را با عنوان مشخص و کد کوتاه قابل اجرا بنویس. اگر پرسش به حساب یا دسترسی مربوط است، مسیر پشتیبانی را انتخاب کن.'],
+        ['چگونه پیشنهاد یا انتقاد خود را ارسال کنم؟','دستهٔ «پیشنهاد و انتقاد» را انتخاب کن و بنویس کدام بخش را می‌گویی و چه تغییری پیشنهاد می‌دهی. پیشنهاد مشخص، قابل بررسی‌تر است.'],
+    ];
+    echo '<section class="ct-section ct-section--tint"><div class="ct-wrap ct-wrap--narrow"><div class="ct-head ct-head--center"><span class="ct-eyebrow">سؤال‌های متداول</span><h2 class="ct-title">پاسخ کوتاه به پرسش‌های رایج</h2></div><div class="ct-faq">';
+    foreach ($faqs as $i=>[$q,$a]) echo '<details class="ct-faq__item"'.($i===0?' open':'').'><summary>'.h($q).'</summary><div class="ct-faq__body"><p>'.h($a).'</p></div></details>';
+    echo '</div></div></section>';
+
+    // 06 — Final CTA
+    echo '<section class="ct-close"><div class="ct-wrap"><h2 class="ct-close__title">هنوز سؤالی باقی مانده؟</h2><p>ما برای شنیدن نظرات، سؤالات و پیشنهادهای تو آماده‌ایم.</p><a class="ct-btn ct-btn--gold" href="#contact-support">شروع گفتگو با پشتیبانی</a></div></section>';
+
+    echo '</main>';
+}
+
+// Inline SVG so channel icons never depend on an external icon font.
+function ct_icon(string $name, int $size=24): string {
+    $paths=[
+        'mail'=>'<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M4 7l8 6 8-6"/>',
+        'screen'=>'<rect x="3" y="4" width="18" height="13" rx="2.5"/><path d="M8 20h8M12 17v3"/>',
+        'community'=>'<circle cx="9" cy="9" r="3.2"/><path d="M3.5 19c.8-3 3-4.6 5.5-4.6S13.7 16 14.5 19"/><circle cx="17" cy="8.5" r="2.4"/><path d="M15.2 14.6c2.6-.4 4.6 1.2 5.3 4.4"/>',
+        'instagram'=>'<rect x="4" y="4" width="16" height="16" rx="5"/><circle cx="12" cy="12" r="3.6"/><circle cx="17" cy="7" r="1" fill="currentColor" stroke="none"/>',
+        'bale'=>'<rect x="3.5" y="5" width="17" height="14" rx="4"/><path d="M8 11.5l2.6 2.6 5.4-5.4"/>',
+        'telegram'=>'<path d="M4 11.6l15.2-6.2c.7-.3 1.3.3 1.1 1l-2.6 12c-.2.8-1 1-1.6.5l-3.6-2.8-1.9 1.9c-.3.3-.7.3-1 0l.4-3.3 7-6.3-8.8 5.5-3.8-1.4c-.8-.3-.8-1.1-.4-1.4z" fill="currentColor" stroke="none"/>',
+        'rubika'=>'<path d="M12 3.5l7.5 4.3v8.4L12 20.5 4.5 16.2V7.8z"/><path d="M12 8.2l3 4.6h-6z"/>',
+        'aparat'=>'<circle cx="12" cy="12" r="8.2"/><path d="M10.2 8.8l5 3.2-5 3.2z"/>',
+    ];
+    $body=$paths[$name] ?? $paths['mail'];
+    return '<svg viewBox="0 0 24 24" width="'.$size.'" height="'.$size.'" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" focusable="false">'.$body.'</svg>';
 }
 /* Kept in step with the static build's view_terms(); the shared shape is what
    keeps the two deliverables from telling users different things. */

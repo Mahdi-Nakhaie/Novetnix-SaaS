@@ -23,6 +23,17 @@ function h(mixed $value): string { return htmlspecialchars((string)$value, ENT_Q
 // Array form is required: three-argument strtr() maps bytes, which corrupts multibyte Persian digits.
 function fa(int|string $v): string { return strtr((string)$v,['0'=>'۰','1'=>'۱','2'=>'۲','3'=>'۳','4'=>'۴','5'=>'۵','6'=>'۶','7'=>'۷','8'=>'۸','9'=>'۹']); }
 function latin_digits(string $v): string { return strtr($v,['۰'=>'0','۱'=>'1','۲'=>'2','۳'=>'3','۴'=>'4','۵'=>'5','۶'=>'6','۷'=>'7','۸'=>'8','۹'=>'9','٠'=>'0','١'=>'1','٢'=>'2','٣'=>'3','٤'=>'4','٥'=>'5','٦'=>'6','٧'=>'7','٨'=>'8','٩'=>'9']); }
+// Request categories offered on the contact form. The same list is validated
+// server-side, so the select cannot be widened by editing the posted HTML.
+const CONTACT_CATEGORIES = ['مشکلات فنی','مشکلات حساب کاربری','سؤالات آموزشی','سؤالات مربوط به دوره‌ها','پیشنهاد و انتقاد','همکاری و مشارکت','سایر موارد'];
+// Accepts Persian or Latin digits plus separators, and returns an 11-digit
+// national mobile number, or an empty string when it cannot be one.
+function contact_normalize_phone(string $raw): string {
+    $digits=preg_replace('/\D+/u','',latin_digits($raw)) ?? '';
+    if (str_starts_with($digits,'98') && strlen($digits)===12) $digits='0'.substr($digits,2);
+    if (strlen($digits)===10 && str_starts_with($digits,'9')) $digits='0'.$digits;
+    return strlen($digits)===11 && str_starts_with($digits,'09') ? $digits : '';
+}
 function published_courses(): array { return q("SELECT slug,title,description FROM courses WHERE status='published' ORDER BY id ASC")->fetchAll(); }
 // Published curriculum: hash, title, minutes, short summary, lesson text.
 // The summary is plain text (no \n); the lesson text may use \n for paragraphs.
@@ -415,9 +426,30 @@ function handle_post(string $path): void {
     if (str_starts_with($path,'darycheh/')) dr_api($path);
     if (str_starts_with($path,'workspace/')) ws_post($path);
     if ($path==='contact/send') {
-        $name=trim((string)($_POST['name'] ?? '')); $email=trim((string)($_POST['email'] ?? '')); $message=trim((string)($_POST['message'] ?? ''));
-        if (mb_strlen($name)<2 || mb_strlen($name)>100 || !filter_var($email,FILTER_VALIDATE_EMAIL) || mb_strlen($message)<10 || mb_strlen($message)>3000) { flash('نام، ایمیل و پیام معتبر وارد کنید.','error'); redirect('contact'); }
-        q('INSERT INTO contact_messages(name,email,message) VALUES (?,?,?)',[$name,$email,$message]); flash('پیام شما ثبت شد.'); redirect('contact');
+        // Every field is validated here, not only in the browser: the form is
+        // public, so a hand-crafted POST must fail the same way a bad one does.
+        $name=trim((string)($_POST['name'] ?? ''));
+        $email=trim((string)($_POST['email'] ?? ''));
+        $phone=contact_normalize_phone((string)($_POST['phone'] ?? ''));
+        $category=trim((string)($_POST['category'] ?? ''));
+        $subject=trim((string)($_POST['subject'] ?? ''));
+        $message=trim((string)($_POST['message'] ?? ''));
+        $invalid=mb_strlen($name)<2 || mb_strlen($name)>100
+            || mb_strlen($phone)!==11 || !str_starts_with($phone,'09')
+            || ($email!=='' && (!filter_var($email,FILTER_VALIDATE_EMAIL) || mb_strlen($email)>255))
+            || !in_array($category,CONTACT_CATEGORIES,true)
+            || mb_strlen($subject)<3 || mb_strlen($subject)>180
+            || mb_strlen($message)<10 || mb_strlen($message)>3000;
+        if ($invalid) { flash('لطفاً نام، شمارهٔ موبایل، دستهٔ درخواست، موضوع و متن پیام را کامل و درست وارد کنید.','error'); redirect('contact#contact-support'); }
+        // One message per minute per session, so a double submit or an impatient
+        // refresh cannot fill the inbox.
+        $last=(int)($_SESSION['contact_last_at'] ?? 0);
+        if ($last>0 && time()-$last<60) { flash('پیام قبلی شما ثبت شده است؛ برای ارسال پیام تازه یک دقیقه صبر کنید.','error'); redirect('contact#contact-support'); }
+        q('INSERT INTO contact_messages(name,email,phone,category,subject,message) VALUES (?,?,?,?,?,?)',[$name,$email!==''?$email:'', $phone,$category,$subject,$message]);
+        $_SESSION['contact_last_at']=time();
+        // The row id is the only tracking reference this platform actually has,
+        // so the confirmation quotes it instead of inventing a ticket code.
+        flash('پیام شما ثبت شد؛ شمارهٔ پیگیری '.fa((int)db()->lastInsertId()).'.'); redirect('contact');
     }
     if ($path==='cart/add' && !user()) {
         // A signed-out shopper who picks an item is sent to sign in first, then

@@ -19,6 +19,7 @@ function head_page(string $title,string $description='',bool $panel=false,bool $
     if ($path==='' || $path==='articles' || str_starts_with($path,'articles/')) echo '<link rel="stylesheet" href="/assets/articles.css?v=4">';
     if ($path==='') echo '<link rel="stylesheet" href="/assets/landing.css?v=16"><script src="/assets/three.min.js?v=1" defer></script><script src="/assets/three-scene.js?v=1" defer></script><script src="/assets/landing.js?v=7" defer></script>';
     if ($path==='about') echo '<link rel="stylesheet" href="/assets/about.css?v=3"><script src="/assets/about.js?v=3" defer></script>';
+    if ($path==='contact') echo '<link rel="stylesheet" href="/assets/contact.css?v=1"><script src="/assets/contact.js?v=1" defer></script>';
     $darychehAssets=($path==='dashboard/darycheh' || str_starts_with($path,'dashboard/darycheh/')) ? '<link rel="stylesheet" href="/assets/darycheh.css?v=1"><script src="/assets/darycheh.js?v=1" defer></script>' : '';
     if (!$panel) echo '<link rel="stylesheet" href="/assets/header.css?v=10">';
     $adminPanel=$panel && ($me['role'] ?? '')==='admin';
@@ -584,7 +585,7 @@ function admin_panel(string $sub): void {
             echo '<div class="panel-card"><p class="muted">دریافت فهرست کاربران ممکن نشد. لطفاً دوباره تلاش کنید.</p></div>';
         }
     } elseif ($sub==='messages') {
-        echo '<div class="panel-heading"><h1>پیام‌های تماس</h1><p>پیام‌های ثبت‌شده از فرم تماس.</p></div><div class="panel-list">'; foreach (q('SELECT * FROM contact_messages ORDER BY id DESC LIMIT 50')->fetchAll() as $r) echo '<div class="list-item"><div><h3>'.h($r['name']).' · '.h($r['email']).'</h3><p>'.nl2br(h($r['message'])).'</p></div><small>'.h($r['created_at']).'</small></div>'; echo '</div>';
+        echo '<div class="panel-heading"><h1>پیام‌های تماس</h1><p>پیام‌های ثبت‌شده از فرم تماس.</p></div><div class="panel-list">'; foreach (q('SELECT * FROM contact_messages ORDER BY id DESC LIMIT 50')->fetchAll() as $r) echo '<div class="list-item"><div><h3>'.h($r['name']).' · '.h($r['phone']!=='' ? $r['phone'] : $r['email']).'</h3><div class="meta-row"><span class="pill">'.h($r['category']!=='' ? $r['category'] : 'بدون دسته').'</span></div><h4>'.h($r['subject']!=='' ? $r['subject'] : 'بدون موضوع').'</h4><p>'.nl2br(h($r['message'])).'</p></div><small>'.h($r['created_at']).'</small></div>'; echo '</div>';
     } elseif ($sub==='courses') {
         panel_head('دوره‌ها و درس‌ها','مدیریت ساختار دوره‌ها، انتشار محتوا، ویدیوی آپارات هر جلسه و ترتیب درس‌ها.');
         course_admin_forms();
@@ -699,7 +700,7 @@ function admin_panel(string $sub): void {
         echo '</div>';
     } elseif ($sub==='messages') {
         panel_head('پیام‌های تماس','پیام‌های ثبت‌شده از فرم تماس.');
-        echo '<div class="panel-list">'; foreach (q('SELECT * FROM contact_messages ORDER BY id DESC LIMIT 50')->fetchAll() as $r) echo '<div class="list-item"><div><h3>'.h($r['name']).' · '.h($r['email']).'</h3><p>'.nl2br(h($r['message'])).'</p></div><small>'.h(jdate($r['created_at'])).'</small></div>'; echo '</div>';
+        echo '<div class="panel-list">'; foreach (q('SELECT * FROM contact_messages ORDER BY id DESC LIMIT 50')->fetchAll() as $r) echo '<div class="list-item"><div><h3>'.h($r['name']).' · '.h($r['phone']!=='' ? $r['phone'] : $r['email']).'</h3><div class="meta-row"><span class="pill">'.h($r['category']!=='' ? $r['category'] : 'بدون دسته').'</span></div><h4>'.h($r['subject']!=='' ? $r['subject'] : 'بدون موضوع').'</h4><p>'.nl2br(h($r['message'])).'</p></div><small>'.h(jdate($r['created_at'])).'</small></div>'; echo '</div>';
     } else { http_response_code(404); echo '<div class="empty-state">این بخش در دسترس نیست.</div>'; }
 }
 

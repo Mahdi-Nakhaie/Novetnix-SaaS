@@ -164,6 +164,8 @@ function db(): PDO {
         $db->exec(file_get_contents(dirname(__DIR__).$productMigration));
         $cartMigration=$driver==='mysql' ? '/database/migrations/005_cart_orders.mysql.sql' : '/database/migrations/005_cart_orders.sqlite.sql';
         try { $db->exec(file_get_contents(dirname(__DIR__).$cartMigration)); } catch (Throwable $e) { }
+        $contactMigration=$driver==='mysql' ? '/database/migrations/006_contact_fields.mysql.sql' : '/database/migrations/006_contact_fields.sqlite.sql';
+        try { $db->exec(file_get_contents(dirname(__DIR__).$contactMigration)); } catch (Throwable $e) { }
         glossary_backfill_legacy($db);
         glossary_seed_initial_drafts($db);
         glossary_expand_categories($db);

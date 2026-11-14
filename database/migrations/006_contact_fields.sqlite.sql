@@ -1,0 +1,3 @@
+ALTER TABLE contact_messages ADD COLUMN phone TEXT NOT NULL DEFAULT '';
+ALTER TABLE contact_messages ADD COLUMN category TEXT NOT NULL DEFAULT '';
+ALTER TABLE contact_messages ADD COLUMN subject TEXT NOT NULL DEFAULT '';
