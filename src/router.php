@@ -348,17 +348,50 @@ function page_about(): void {
 function page_contact(): void {
     global $me;
 
-    // The contact page is the support form itself: one job, one screen.
-    // Everything else that used to live here (channels, socials, FAQ) is
-    // reachable from the site footer and the panel.
+    // Only channels with a real destination are listed. The email card appears
+    // only when an official address is configured, so no link is ever invented.
+    $supportEmail=trim((string)config_value('CONTACT_EMAIL',''));
+    $channels=[];
+    if ($supportEmail!=='' && filter_var($supportEmail,FILTER_VALIDATE_EMAIL)) $channels[]=['mail','ایمیل پشتیبانی','mailto:'.$supportEmail,'','پیام خود را با جزئیات بفرستید تا بررسی شود.',false];
+    $channels[]=['screen','مرکز پشتیبانی','dashboard/support','پشتیبانی','ثبت درخواست و پیگیری پاسخ‌ها از پنل حساب.',true];
+    $channels[]=['community','انجمن یادگیرندگان','community','انجمن','پرسش آموزشی و گفت‌وگو با بقیهٔ یادگیرندگان.',true];
+
+    $socials=[
+        ['instagram','Instagram','@noventix.ir','https://instagram.com/noventix.ir','آموزش‌های کوتاه، نکته‌های کاربردی و تازه‌های پلتفرم.'],
+        ['bale','Bale','@noventix_ir','https://ble.ir/noventix_ir','کانال رسمی ما در بله برای اطلاع‌رسانی و ارتباط سریع.'],
+        ['telegram','Telegram','@noventix_ir','https://t.me/noventix_ir','خبرهای دوره‌ها و مطالب تخصصی در تلگرام.'],
+        ['rubika','Rubika','@noventix_ir','https://rubika.ir/noventix_ir','پیگیری تازه‌ها برای کاربران روبیکا.'],
+        ['aparat','Aparat','noventix.ir','https://www.aparat.com/noventix.ir','ویدیوهای آموزشی و بخش‌هایی از دوره‌ها.'],
+    ];
+    $socialIcons=[
+        'instagram'=>'<rect x="4" y="4" width="16" height="16" rx="5"/><circle cx="12" cy="12" r="3.6"/><circle cx="17" cy="7" r="1" fill="currentColor" stroke="none"/>',
+        'bale'=>'<rect x="3.5" y="5" width="17" height="14" rx="4"/><path d="M8 11.5l2.6 2.6 5.4-5.4"/>',
+        'telegram'=>'<path d="M4 11.6l15.2-6.2c.7-.3 1.3.3 1.1 1l-2.6 12c-.2.8-1 1-1.6.5l-3.6-2.8-1.9 1.9c-.3.3-.7.3-1 0l.4-3.3 7-6.3-8.8 5.5-3.8-1.4c-.8-.3-.8-1.1-.4-1.4z" fill="currentColor" stroke="none"/>',
+        'rubika'=>'<path d="M12 3.5l7.5 4.3v8.4L12 20.5 4.5 16.2V7.8z"/><path d="M12 8.2l3 4.6h-6z"/>',
+        'aparat'=>'<circle cx="12" cy="12" r="8.2"/><path d="M10.2 8.8l5 3.2-5 3.2z"/>',
+    ];
+
+    echo '<main class="ct lp">';
+
+    // 01 — Hero
+    echo '<header class="ct-hero"><div class="ct-wrap"><div class="ct-hero__grid"><div class="ct-hero__copy"><span class="ct-eyebrow">تماس با ما</span><h1 class="ct-hero__title">ما اینجاییم تا مسیر ارتباط را برایت ساده‌تر کنیم.</h1><p class="ct-hero__lede">اگر سؤالی داری، به راهنمایی نیاز داری یا می‌خواهی با تیم نوونتیکس در ارتباط باشی، خوشحال می‌شویم صدایت را بشنویم.</p><div class="ct-hero__actions"><a class="ct-btn ct-btn--primary" href="#contact-support">ارسال پیام به پشتیبانی</a><a class="ct-btn ct-btn--ghost" href="'.h(url('community')).'">گفت‌وگو در انجمن</a></div></div><div class="ct-hero__visual" aria-hidden="true"><svg class="ct-figure" viewBox="0 0 220 180" focusable="false"><rect class="ct-figure__plate" x="16" y="34" width="150" height="104" rx="12"/><path class="ct-figure__lines" d="M38 62h84M38 84h104M38 106h64"/><circle class="ct-figure__dot" cx="176" cy="46" r="9"/><circle class="ct-figure__ring" cx="176" cy="46" r="19"/><path class="ct-figure__arc" d="M166 116c14-6 24-18 28-32"/><circle class="ct-figure__dot ct-figure__dot--gold" cx="166" cy="116" r="5"/></svg></div></div></div></header>';
+
+    // 02 — Contact channels
+    echo '<section class="ct-section"><div class="ct-wrap"><div class="ct-head ct-head--center"><span class="ct-eyebrow">کانال‌های ارتباطی</span><h2 class="ct-title">از کدام مسیر راحت‌تری؟</h2><p class="ct-lede">هر درخواست مسیر مناسب خودش را دارد؛ کانالی را انتخاب کن که سریع‌تر به جواب می‌رسی.</p></div><ul class="ct-channels">';
+    foreach ($channels as $index=>[$icon,$title,$href,$handle,$desc,$internal]) {
+        $attrs=$internal ? '' : ' target="_blank" rel="noopener noreferrer"';
+        echo '<li class="ct-channel"><a class="ct-channel__link" href="'.h($internal?url($href):$href).'"'.$attrs.'><span class="ct-channel__body"><span class="ct-channel__kicker" aria-hidden="true">'.fa($index+1).' / '.h($title).'</span><strong>'.h($title).'</strong>'.($handle!==''?'<span class="ct-channel__handle" dir="ltr">'.h($handle).'</span>':'').'<span class="ct-channel__desc">'.h($desc).'</span></span><span class="ct-channel__panel" aria-hidden="true"><span class="ct-channel__icon">'.ct_icon($icon,26).'</span><span class="ct-channel__go">انتخاب این مسیر ‹</span></span></a></li>';
+    }
+    echo '</ul></div></section>';
+
+    // 03 — Support centre: the same "how can we help" form the landing page
+    // used to carry, now the centrepiece of this page.
     $prefillName=$me ? trim((string)$me['name']) : '';
     $prefillPhone=$me ? (string)$me['phone'] : '';
-
-    echo '<main class="lp ct-ask-page">';
-    echo '<section class="lp__section lp-ask-section" aria-labelledby="lp-ask-title"><div class="lp__container lp-ask__container"><div class="lp-ask">';
-    echo '<div class="lp-ask__head"><span class="lp__eyebrow">تماس با ما</span><h1 class="lp-ask__title" id="lp-ask-title">چطور می‌توانیم کمکت کنیم؟</h1></div>';
+    echo '<section class="ct-section ct-section--tint" id="contact-support"><div class="ct-wrap"><div class="lp-ask">';
+    echo '<div class="lp-ask__head"><span class="lp__eyebrow">مرکز پشتیبانی</span><h2 class="lp-ask__title" id="lp-ask-title">چطور می‌توانیم کمکت کنیم؟</h2></div>';
     echo '<div class="lp-ask__grid"><div class="lp-ask__form">';
-    echo '<form action="'.h(url('contact/send')).'" method="post" class="lp-ask__fields" data-lp-ask novalidate><input type="hidden" name="csrf" value="'.h(csrf()).'">';
+    echo '<form action="'.h(url('contact/send')).'" method="post" class="lp-ask__fields" data-lp-ask><input type="hidden" name="csrf" value="'.h(csrf()).'">';
     echo '<div class="lp-ask__field"><label for="lp-ask-name">نام و نام خانوادگی</label><input id="lp-ask-name" name="name" autocomplete="name" required minlength="2" maxlength="100" value="'.h($prefillName).'" placeholder="مثلاً سارا محمدی"></div>';
     echo '<div class="lp-ask__field"><label for="lp-ask-phone">شمارهٔ موبایل</label><input id="lp-ask-phone" name="phone" type="tel" dir="ltr" inputmode="tel" autocomplete="tel" required maxlength="15" value="'.h($prefillPhone).'" placeholder="09123456789"></div>';
     echo '<div class="lp-ask__field"><label for="lp-ask-category">دستهٔ درخواست</label><select id="lp-ask-category" name="category" required><option value="">یک گزینه انتخاب کن</option>';
@@ -369,6 +402,27 @@ function page_contact(): void {
     echo '<button class="lp__btn lp__btn--primary lp-ask__submit" type="submit">ارسال پیام به پشتیبانی</button></form>';
     echo '<p class="lp-ask__note">اطلاعات کافی بنویس و رمز عبور یا کد تأیید را هرگز در پیام نفرست.</p>';
     echo '</div><aside class="lp-ask__side"><div class="lp-ask__card"><span class="lp-ask__card-icon" aria-hidden="true">◇</span><h3>پاسخ سریع‌تر می‌خواهی؟</h3><p>پرسش‌های آموزشی را در انجمن بپرس؛ همان‌جا هم‌مسیرهایت و تیم ما پاسخ می‌دهند.</p><a class="lp__btn lp__btn--ghost lp__btn--sm" href="'.h(url('community')).'">رفتن به انجمن</a></div><div class="lp-ask__card lp-ask__card--gold"><span class="lp-ask__card-icon" aria-hidden="true">✦</span><h3>مشکل حساب یا پرداخت داری؟</h3><p>درخواستت را از مرکز پشتیبانی پنل ثبت کن تا با سابقهٔ حسابت بررسی شود.</p><a class="lp__btn lp__btn--ghost lp__btn--sm" href="'.h(url('dashboard/support')).'">مرکز پشتیبانی</a></div></aside></div></div></div></section>';
+
+    // 04 — Social hub
+    echo '<section class="ct-section"><div class="ct-wrap"><div class="ct-head ct-head--center"><span class="ct-eyebrow">شبکه‌های اجتماعی</span><h2 class="ct-title">ما را در شبکه‌های اجتماعی دنبال کن.</h2><p class="ct-lede">از جدیدترین آموزش‌ها، مطالب تخصصی و اخبار نوونتیکس باخبر شو.</p></div><ul class="ct-socials">';
+    foreach ($socials as [$icon,$name,$handle,$href,$desc]) echo '<li class="ct-social"><a class="ct-social__link" href="'.h($href).'" target="_blank" rel="noopener noreferrer"><span class="ct-social__icon" aria-hidden="true">'.ct_icon($icon,26).'</span><span class="ct-social__body"><strong>'.h($name).'</strong><span class="ct-social__handle" dir="ltr">'.h($handle).'</span><span class="ct-social__desc">'.h($desc).'</span></span><span class="ct-social__go" aria-hidden="true">‹</span></a></li>';
+    echo '</ul></div></section>';
+
+    // 05 — FAQ
+    $faqs=[
+        ['چگونه می‌توانم با پشتیبانی نوونتیکس ارتباط برقرار کنم؟','فرم همین صفحه را پر کن یا از پنل حساب، بخش پشتیبانی را باز کن. اگر وارد حساب شده‌ای، نام و شماره‌ات از قبل پر می‌شود.'],
+        ['چگونه مشکل حساب کاربری خود را گزارش کنم؟','دستهٔ «مشکلات حساب کاربری» را انتخاب کن و شمارهٔ موبایل حسابت، زمان بروز مشکل و متن دقیق پیام خطا را بنویس. رمز عبور یا کد تأیید را هرگز نفرست.'],
+        ['اگر در مشاهده دوره‌ها مشکل داشته باشم چه کار کنم؟','دستهٔ «سؤالات مربوط به دوره‌ها» را انتخاب کن و نام دوره، نام جلسه و مرورگری که استفاده می‌کنی را بنویس. اگر پیام خطایی دیدی، همان متن را کامل کپی کن.'],
+        ['چگونه درباره محتوای آموزشی سؤال بپرسم؟','برای پرسش آموزشی، انجمن بهترین جاست؛ سؤالت را با عنوان مشخص و کد کوتاه قابل اجرا بنویس. اگر پرسش به حساب یا دسترسی مربوط است، مسیر پشتیبانی را انتخاب کن.'],
+        ['چگونه پیشنهاد یا انتقاد خود را ارسال کنم؟','دستهٔ «پیشنهاد و انتقاد» را انتخاب کن و بنویس کدام بخش را می‌گویی و چه تغییری پیشنهاد می‌دهی. پیشنهاد مشخص، قابل بررسی‌تر است.'],
+    ];
+    echo '<section class="ct-section ct-section--tint"><div class="ct-wrap ct-wrap--narrow"><div class="ct-head ct-head--center"><span class="ct-eyebrow">سؤال‌های متداول</span><h2 class="ct-title">پاسخ کوتاه به پرسش‌های رایج</h2></div><div class="ct-faq">';
+    foreach ($faqs as $i=>[$q,$a]) echo '<details class="ct-faq__item"'.($i===0?' open':'').'><summary>'.h($q).'</summary><div class="ct-faq__body"><p>'.h($a).'</p></div></details>';
+    echo '</div></div></section>';
+
+    // 06 — Final CTA
+    echo '<section class="ct-close"><div class="ct-wrap"><h2 class="ct-close__title">هنوز سؤالی باقی مانده؟</h2><p>ما برای شنیدن نظرات، سؤالات و پیشنهادهای تو آماده‌ایم.</p><a class="ct-btn ct-btn--gold" href="#contact-support">شروع گفتگو با پشتیبانی</a></div></section>';
+
     echo '</main>';
 }
 
