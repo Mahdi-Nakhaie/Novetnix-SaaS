@@ -19,7 +19,67 @@
 
 .ct-wrap--narrow { max-width: var(--ct-narrow); }
 
-.ct-section { padding-block: clamp(3.2rem, 7vw, 5.4rem); }
+.ct-section {
+  position: relative;
+  isolation: isolate;
+  padding-block: clamp(3.2rem, 7vw, 5.4rem);
+}
+
+/* The same faint code lines the landing page carries, so the two pages read
+   as one continuous editor. Decorative only, never announced. */
+.ct-section::after,
+.ct-hero::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='420' height='260' viewBox='0 0 420 260'%3E%3Cg fill='none' stroke='%236A0DAD' stroke-opacity='.10' stroke-width='1.4' stroke-linecap='round'%3E%3Cpath d='M18 34h96M18 58h150'/%3E%3Cpath d='M236 40h120M236 64h72'/%3E%3Cpath d='M40 176h110'/%3E%3Cpath d='M250 180h130'/%3E%3C/g%3E%3Cg fill='%23B8860B' fill-opacity='.10'%3E%3Crect x='18' y='30' width='26' height='4' rx='2'/%3E%3Crect x='250' y='176' width='22' height='4' rx='2'/%3E%3C/g%3E%3C/svg%3E");
+  background-repeat: repeat;
+  background-size: 420px 260px;
+  opacity: 0.3;
+  -webkit-mask-image: linear-gradient(180deg, transparent, #000 18%, #000 82%, transparent);
+  mask-image: linear-gradient(180deg, transparent, #000 18%, #000 82%, transparent);
+}
+
+.ct-section--tint::after { opacity: 0.22; }
+
+/* Floating code fragments behind the hero — decorative only, hidden from
+   assistive tech and from reduced-motion users. */
+.ct-float {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  font-family: ui-monospace, "SF Mono", "Cascadia Code", monospace;
+  font-size: 0.78rem;
+  line-height: 1.7;
+  color: rgba(106, 13, 173, 0.16);
+  user-select: none;
+}
+
+.ct-float__chip {
+  position: absolute;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid rgba(106, 13, 173, 0.07);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.34);
+  box-shadow: 0 10px 24px -18px rgba(40, 18, 62, 0.3);
+  white-space: pre;
+  animation: ct-drift 26s ease-in-out infinite;
+}
+
+.ct-float__chip:nth-child(1) { inset-block-start: 8%; inset-inline-start: 1.5%; animation-duration: 24s; }
+.ct-float__chip:nth-child(2) { inset-block-start: 68%; inset-inline-end: 2%; animation-duration: 31s; animation-delay: -6s; color: rgba(184, 134, 11, 0.14); border-color: rgba(184, 134, 11, 0.08); }
+.ct-float__chip:nth-child(3) { inset-block-start: 36%; inset-inline-start: 0.5%; animation-duration: 28s; animation-delay: -12s; }
+.ct-float__chip:nth-child(n+4) { display: none; }
+
+@keyframes ct-drift {
+  0%, 100% { transform: translate3d(0, 0, 0) rotate(-1deg); }
+  33% { transform: translate3d(10px, -14px, 0) rotate(1deg); }
+  66% { transform: translate3d(-8px, 9px, 0) rotate(-0.5deg); }
+}
 
 .ct-section--tint {
   background: #faf8fe;
@@ -686,6 +746,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .ct-float { display: none; }
   .ct *,
   .ct *::before,
   .ct *::after {
@@ -714,6 +775,8 @@
 }
 
 @media (max-width: 640px) {
+  /* Decorative code chips would sit under the copy on a narrow screen. */
+  .ct-float { display: none; }
   .ct-hero__copy,
   .ct-head,
   .ct-close { text-align: center; }
