@@ -219,25 +219,27 @@
 
 /* ==========================================================================
    02 — Contact channels
+   The three routes are laid out like the home page's "why Noventix" rows:
+   a numbered kicker, a heading and a line of copy on one side, and a small
+   panel on the other. Rows alternate sides so the eye keeps moving.
    ========================================================================== */
 .ct-channels {
   list-style: none;
   margin: 0;
   padding: 0;
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--ct-gap);
+  gap: clamp(1rem, 2.4vw, 1.6rem);
 }
 
 .ct-channel { display: flex; }
 
 .ct-channel__link {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: start;
-  gap: 0.9rem;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 0.62fr);
+  align-items: center;
+  gap: clamp(1.2rem, 3vw, 2.4rem);
   width: 100%;
-  padding: clamp(1.2rem, 2.4vw, 1.6rem);
+  padding: clamp(1.3rem, 2.8vw, 2rem);
   border: 1px solid var(--line);
   border-radius: var(--r-lg);
   background: #fff;
@@ -254,30 +256,26 @@
   box-shadow: var(--shadow);
 }
 
-.ct-channel__icon,
-.ct-social__icon {
+.ct-channel__body {
   display: grid;
-  place-items: center;
-  width: 2.9rem;
-  height: 2.9rem;
-  flex: none;
-  border-radius: var(--r-md);
-  border: 1px solid var(--brand-line);
-  background: var(--brand-soft);
-  color: var(--brand);
-}
-
-.ct-channel__body,
-.ct-social__body {
-  display: grid;
-  gap: 0.25rem;
+  gap: 0.35rem;
   min-width: 0;
 }
 
-.ct-channel__body strong,
-.ct-social__body strong {
-  font-size: 1.02rem;
-  line-height: 1.7;
+.ct-channel__kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  color: var(--brand);
+  margin-block-end: 0.35rem;
+}
+
+.ct-channel__body strong {
+  font-size: clamp(1.1rem, 1.9vw, 1.3rem);
+  line-height: 1.6;
 }
 
 .ct-channel__handle,
@@ -291,19 +289,77 @@
 .ct-channel__desc,
 .ct-social__desc {
   color: var(--ink-2);
-  font-size: 0.92rem;
+  font-size: 0.94rem;
   line-height: 1.95;
+  max-width: 44ch;
+}
+
+/* The small panel on the far side of each row. */
+.ct-channel__panel {
+  display: grid;
+  place-items: center;
+  gap: 0.6rem;
+  min-height: 8.5rem;
+  padding: 1.1rem;
+  border: 1px solid var(--brand-line);
+  border-radius: var(--r-md);
+  background: linear-gradient(180deg, #fff, #fbf8fe);
+  text-align: center;
+}
+
+.ct-channel__panel .ct-channel__icon {
+  width: 3.2rem;
+  height: 3.2rem;
+  border-radius: 50%;
+  background: var(--brand-soft);
+  color: var(--brand);
+  transition: background-color 0.25s var(--ct-ease), color 0.25s var(--ct-ease);
+}
+
+.ct-channel__link:hover .ct-channel__panel .ct-channel__icon {
+  background: var(--brand);
+  color: #fff;
 }
 
 .ct-channel__go {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
   color: var(--brand);
-  font-size: 1.3rem;
+  font-size: 0.88rem;
+  font-weight: 800;
   line-height: 1;
-  align-self: center;
   transition: transform 0.25s var(--ct-ease);
 }
 
 .ct-channel__link:hover .ct-channel__go { transform: translateX(-3px); }
+
+/* Alternate the panel side, like the home page's staggered rows. */
+.ct-channel:nth-child(even) .ct-channel__panel { order: -1; }
+
+.ct-channel__icon,
+.ct-social__icon {
+  display: grid;
+  place-items: center;
+  width: 2.9rem;
+  height: 2.9rem;
+  flex: none;
+  border-radius: var(--r-md);
+  border: 1px solid var(--brand-line);
+  background: var(--brand-soft);
+  color: var(--brand);
+}
+
+.ct-social__body {
+  display: grid;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.ct-social__body strong {
+  font-size: 1.02rem;
+  line-height: 1.7;
+}
 
 /* ==========================================================================
    03 — Support centre
@@ -476,21 +532,27 @@
 
 /* ==========================================================================
    04 — Social hub
+   Five accounts: the first two take a full row each, the remaining three
+   share the last row so the grid never leaves a lone card hanging.
    ========================================================================== */
 .ct-socials {
   list-style: none;
   margin: 0;
   padding: 0;
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: var(--ct-gap);
 }
 
-.ct-social { display: flex; }
+.ct-social { display: flex; grid-column: span 2; }
+
+.ct-social:nth-child(1),
+.ct-social:nth-child(2) { grid-column: span 3; }
 
 .ct-social__link {
-  display: flex;
-  align-items: flex-start;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
   gap: 0.9rem;
   width: 100%;
   padding: clamp(1.2rem, 2.4vw, 1.6rem);
@@ -519,9 +581,15 @@
 
 .ct-social__icon { transition: background-color 0.25s var(--ct-ease), color 0.25s var(--ct-ease), border-color 0.25s var(--ct-ease); }
 
-/* A pair of accounts share a row; the last one fills it. */
-.ct-socials > .ct-social:nth-child(4),
-.ct-socials > .ct-social:nth-child(5) { grid-column: span 1; }
+.ct-social__go {
+  align-self: center;
+  color: var(--brand);
+  font-size: 1.3rem;
+  line-height: 1;
+  transition: transform 0.25s var(--ct-ease);
+}
+
+.ct-social__link:hover .ct-social__go { transform: translateX(-3px); }
 
 /* ==========================================================================
    05 — FAQ
@@ -637,8 +705,12 @@
   .ct-support { grid-template-columns: minmax(0, 1fr); }
   .ct-hero__visual { order: -1; }
   .ct-figure { max-width: 15rem; }
-  .ct-channels { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ct-channel__link { grid-template-columns: minmax(0, 1fr) minmax(0, 0.5fr); }
   .ct-socials { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ct-social,
+  .ct-social:nth-child(1),
+  .ct-social:nth-child(2) { grid-column: span 1; }
+  .ct-social:last-child { grid-column: 1 / -1; }
 }
 
 @media (max-width: 640px) {
@@ -650,12 +722,18 @@
   .ct-close p { margin-inline: auto; }
   .ct-hero__actions { flex-direction: column; align-items: stretch; }
   .ct-hero__actions .ct-btn { width: 100%; }
-  .ct-channels,
-  .ct-socials { grid-template-columns: minmax(0, 1fr); }
   /* One column of fields on phones; the native control stays full width. */
   .ct-form { grid-template-columns: minmax(0, 1fr); }
   .ct-form__note { grid-column: auto; }
   .ct-form .ct-btn { grid-column: auto; }
   .ct-support__notes li { text-align: start; }
   .ct-close .ct-btn { width: 100%; }
+  /* The channel rows stack: copy first, then the small panel. */
+  .ct-channel__link { grid-template-columns: minmax(0, 1fr); }
+  .ct-channel__panel,
+  .ct-channel:nth-child(even) .ct-channel__panel { order: 0; min-height: 0; }
+  .ct-channel__panel { grid-auto-flow: column; justify-content: center; }
+  .ct-channel__panel .ct-channel__go { display: none; }
+  .ct-socials { grid-template-columns: minmax(0, 1fr); }
+  .ct-social:last-child { grid-column: auto; }
 }

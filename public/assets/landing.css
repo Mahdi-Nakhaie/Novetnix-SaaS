@@ -855,6 +855,9 @@
   text-wrap: pretty;
 }
 
+/* The head is only the eyebrow and the title; the form starts right under it. */
+.lp-ask__head .lp-ask__title { margin-block-end: 0; }
+
 .lp-ask__grid {
   display: grid;
   grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.65fr);

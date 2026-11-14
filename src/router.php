@@ -335,7 +335,7 @@ function page_contact(): void {
     // only when an official address is configured, so no link is ever invented.
     $supportEmail=trim((string)config_value('CONTACT_EMAIL',''));
     $channels=[];
-    if ($supportEmail!=='' && filter_var($supportEmail,FILTER_VALIDATE_EMAIL)) $channels[]=['mail','ایمیل پشتیبانی','mailto:'.$supportEmail,$supportEmail,'پیام خود را با جزئیات بفرستید تا بررسی شود.',false];
+    if ($supportEmail!=='' && filter_var($supportEmail,FILTER_VALIDATE_EMAIL)) $channels[]=['mail','ایمیل پشتیبانی','mailto:'.$supportEmail,'','پیام خود را با جزئیات بفرستید تا بررسی شود.',false];
     $channels[]=['screen','مرکز پشتیبانی','dashboard/support','پشتیبانی','ثبت درخواست و پیگیری پاسخ‌ها از پنل حساب.',true];
     $channels[]=['community','انجمن یادگیرندگان','community','انجمن','پرسش آموزشی و گفت‌وگو با بقیهٔ یادگیرندگان.',true];
 
@@ -360,10 +360,10 @@ function page_contact(): void {
     echo '<header class="ct-hero"><div class="ct-wrap"><div class="ct-hero__grid"><div class="ct-hero__copy"><span class="ct-eyebrow">تماس با ما</span><h1 class="ct-hero__title">ما اینجاییم تا مسیر ارتباط را برایت ساده‌تر کنیم.</h1><p class="ct-hero__lede">اگر سؤالی داری، به راهنمایی نیاز داری یا می‌خواهی با تیم نوونتیکس در ارتباط باشی، خوشحال می‌شویم صدایت را بشنویم.</p><div class="ct-hero__actions"><a class="ct-btn ct-btn--primary" href="#contact-support">ارسال پیام به پشتیبانی</a><a class="ct-btn ct-btn--ghost" href="'.h(url('community')).'">گفت‌وگو در انجمن</a></div></div><div class="ct-hero__visual" aria-hidden="true"><svg class="ct-figure" viewBox="0 0 220 180" focusable="false"><rect class="ct-figure__plate" x="16" y="34" width="150" height="104" rx="12"/><path class="ct-figure__lines" d="M38 62h84M38 84h104M38 106h64"/><circle class="ct-figure__dot" cx="176" cy="46" r="9"/><circle class="ct-figure__ring" cx="176" cy="46" r="19"/><path class="ct-figure__arc" d="M166 116c14-6 24-18 28-32"/><circle class="ct-figure__dot ct-figure__dot--gold" cx="166" cy="116" r="5"/></svg></div></div></div></header>';
 
     // 02 — Contact channels
-    echo '<section class="ct-section"><div class="ct-wrap"><div class="ct-head"><span class="ct-eyebrow">کانال‌های ارتباطی</span><h2 class="ct-title">از کدام مسیر راحت‌تری؟</h2><p class="ct-lede">هر درخواست مسیر مناسب خودش را دارد؛ کانالی را انتخاب کن که سریع‌تر به جواب می‌رسی.</p></div><ul class="ct-channels">';
-    foreach ($channels as [$icon,$title,$href,$handle,$desc,$internal]) {
+    echo '<section class="ct-section"><div class="ct-wrap"><div class="ct-head ct-head--center"><span class="ct-eyebrow">کانال‌های ارتباطی</span><h2 class="ct-title">از کدام مسیر راحت‌تری؟</h2><p class="ct-lede">هر درخواست مسیر مناسب خودش را دارد؛ کانالی را انتخاب کن که سریع‌تر به جواب می‌رسی.</p></div><ul class="ct-channels">';
+    foreach ($channels as $index=>[$icon,$title,$href,$handle,$desc,$internal]) {
         $attrs=$internal ? '' : ' target="_blank" rel="noopener noreferrer"';
-        echo '<li class="ct-channel"><a class="ct-channel__link" href="'.h($internal?url($href):$href).'"'.$attrs.'><span class="ct-channel__icon" aria-hidden="true">'.ct_icon($icon,24).'</span><span class="ct-channel__body"><strong>'.h($title).'</strong><span class="ct-channel__handle" dir="ltr">'.h($handle).'</span><span class="ct-channel__desc">'.h($desc).'</span></span><span class="ct-channel__go" aria-hidden="true">‹</span></a></li>';
+        echo '<li class="ct-channel"><a class="ct-channel__link" href="'.h($internal?url($href):$href).'"'.$attrs.'><span class="ct-channel__body"><span class="ct-channel__kicker" aria-hidden="true">'.fa($index+1).' / '.h($title).'</span><strong>'.h($title).'</strong>'.($handle!==''?'<span class="ct-channel__handle" dir="ltr">'.h($handle).'</span>':'').'<span class="ct-channel__desc">'.h($desc).'</span></span><span class="ct-channel__panel" aria-hidden="true"><span class="ct-channel__icon">'.ct_icon($icon,26).'</span><span class="ct-channel__go">انتخاب این مسیر ‹</span></span></a></li>';
     }
     echo '</ul></div></section>';
 
@@ -384,7 +384,7 @@ function page_contact(): void {
 
     // 04 — Social hub
     echo '<section class="ct-section"><div class="ct-wrap"><div class="ct-head ct-head--center"><span class="ct-eyebrow">شبکه‌های اجتماعی</span><h2 class="ct-title">ما را در شبکه‌های اجتماعی دنبال کن.</h2><p class="ct-lede">از جدیدترین آموزش‌ها، مطالب تخصصی و اخبار نوونتیکس باخبر شو.</p></div><ul class="ct-socials">';
-    foreach ($socials as [$icon,$name,$handle,$href,$desc]) echo '<li class="ct-social"><a class="ct-social__link" href="'.h($href).'" target="_blank" rel="noopener noreferrer"><span class="ct-social__icon" aria-hidden="true">'.ct_icon($icon,26).'</span><span class="ct-social__body"><strong>'.h($name).'</strong><span class="ct-social__handle" dir="ltr">'.h($handle).'</span><span class="ct-social__desc">'.h($desc).'</span></span></a></li>';
+    foreach ($socials as [$icon,$name,$handle,$href,$desc]) echo '<li class="ct-social"><a class="ct-social__link" href="'.h($href).'" target="_blank" rel="noopener noreferrer"><span class="ct-social__icon" aria-hidden="true">'.ct_icon($icon,26).'</span><span class="ct-social__body"><strong>'.h($name).'</strong><span class="ct-social__handle" dir="ltr">'.h($handle).'</span><span class="ct-social__desc">'.h($desc).'</span></span><span class="ct-social__go" aria-hidden="true">‹</span></a></li>';
     echo '</ul></div></section>';
 
     // 05 — FAQ
