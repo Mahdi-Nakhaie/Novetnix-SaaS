@@ -23,7 +23,7 @@ function head_page(string $title,string $description='',bool $panel=false,bool $
     $darychehAssets=($path==='dashboard/darycheh' || str_starts_with($path,'dashboard/darycheh/')) ? '<link rel="stylesheet" href="/assets/darycheh.css?v=1"><script src="/assets/darycheh.js?v=1" defer></script>' : '';
     if (!$panel) echo '<link rel="stylesheet" href="/assets/header.css?v=10">';
     $adminPanel=$panel && ($me['role'] ?? '')==='admin';
-    echo '<link rel="stylesheet" href="/assets/style.css?v=38">'.($adminPanel?'<link rel="stylesheet" href="/assets/admin.css?v=1">':'').'<script src="/assets/app.js?v=5" defer></script><script src="/assets/playback-events.js" defer></script>'.$darychehAssets.'</head><body class="'.($panel?'is-panel':'').($adminPanel?' is-admin':'').'">';
+    echo '<link rel="stylesheet" href="/assets/style.css?v=38">'.($adminPanel?'<link rel="stylesheet" href="/assets/admin.css?v=1">':($panel?'<link rel="stylesheet" href="/assets/panel.css?v=3"><script src="/assets/panel.js?v=1" defer></script>':'')).'<script src="/assets/app.js?v=5" defer></script><script src="/assets/playback-events.js" defer></script>'.$darychehAssets.'</head><body class="'.($panel?'is-panel':'').($adminPanel?' is-admin':'').'">';
     echo '<div class="noventix-loading" id="noventix-loading" role="status" aria-live="polite" hidden><div class="noventix-loading-card"><span class="noventix-loading-mark" aria-hidden="true">N</span><strong>Noventix</strong><span class="noventix-loading-track" aria-hidden="true"><span></span></span><p>در حال آماده‌سازی فضای یادگیری...</p></div></div>';
     if ($panel) { panel_nav(); return; }
     echo '<header class="site-header"><div class="container header-inner"><a href="/" class="brand" aria-label="Noventix، صفحه اصلی"><img src="/assets/noventix-logo.webp?v=2" alt="Noventix" width="72" height="72"><span class="brand-name" lang="en" dir="ltr">Noventix</span></a><nav class="main-nav" aria-label="ناوبری اصلی">';
@@ -51,13 +51,38 @@ function page_not_found(): void {
     echo '<a class="btn btn-outline" href="/" data-safe-back hidden>بازگشت به صفحه قبل</a></div></section></main>';
     foot_page();
 }
+function panel_icon(string $name,int $size=20): string {
+    $paths=[
+        'grid'=>'<rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/>',
+        'route'=>'<circle cx="6" cy="6" r="2.4"/><circle cx="18" cy="18" r="2.4"/><path d="M8.4 6H14a4 4 0 0 1 0 8H9.5a3.5 3.5 0 0 0 0 7H15"/>',
+        'folder'=>'<path d="M3 7.5A2.5 2.5 0 0 1 5.5 5h3.2l2 2.2h7.8A2.5 2.5 0 0 1 21 9.7v7.8A2.5 2.5 0 0 1 18.5 20h-13A2.5 2.5 0 0 1 3 17.5z"/>',
+        'flag'=>'<path d="M5.5 21V4"/><path d="M5.5 5.2h10.8l-1.9 3.9 1.9 3.9H5.5"/>',
+        'users'=>'<circle cx="9" cy="8" r="3"/><path d="M3.2 19.6c.5-3.2 2.9-4.9 5.8-4.9s5.3 1.7 5.8 4.9"/><path d="M16 5.6a3 3 0 0 1 0 5.6"/><path d="M17.4 15.2c2.1.6 3.3 2.1 3.6 4.4"/>',
+        'mail'=>'<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M4.2 7.4 12 13l7.8-5.6"/>',
+        'spark'=>'<path d="M12 3.2l1.9 5.1 5.1 1.9-5.1 1.9L12 17.2l-1.9-5.1L5 10.2l5.1-1.9z"/><path d="M18.4 16.2l.7 1.9 1.9.7-1.9.7-.7 1.9-.7-1.9-1.9-.7 1.9-.7z"/>',
+        'card'=>'<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 10h18"/><path d="M7 15h3"/>',
+        'lifebuoy'=>'<circle cx="12" cy="12" r="8.4"/><circle cx="12" cy="12" r="3.4"/><path d="M6.1 6.1l3.5 3.5M17.9 6.1l-3.5 3.5M6.1 17.9l3.5-3.5M17.9 17.9l-3.5-3.5"/>',
+        'award'=>'<circle cx="12" cy="9" r="5"/><path d="M8.6 13.4 7 21l5-2.6L17 21l-1.6-7.6"/>',
+        'calendar'=>'<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/><path d="M8 14h2M14 14h2M8 17.5h2"/>',
+        'user'=>'<circle cx="12" cy="8" r="3.6"/><path d="M4.6 20c.8-3.5 3.7-5.3 7.4-5.3s6.6 1.8 7.4 5.3"/>',
+        'gear'=>'<circle cx="12" cy="12" r="3"/><path d="M12 3v2.4M12 18.6V21M3 12h2.4M18.6 12H21M5.6 5.6l1.7 1.7M16.7 16.7l1.7 1.7M18.4 5.6l-1.7 1.7M7.3 16.7l-1.7 1.7"/>',
+        'terminal'=>'<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M7.2 9.4 10 12l-2.8 2.6M13 15h4"/>',
+        'window'=>'<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 9h18"/><path d="M6.6 6.5h.01M9.4 6.5h.01"/>',
+        'badge'=>'<path d="M12 3.2l2.3 1.7 2.9-.2 1 2.7 2.3 1.7-1 2.7 1 2.7-2.3 1.7-1 2.7-2.9-.2L12 20.8l-2.3-1.7-2.9.2-1-2.7L3.5 15l1-2.7-1-2.7 2.3-1.7 1-2.7 2.9.2z"/><path d="M9.2 12.1l2 2 3.6-3.8"/>',
+        'external'=>'<path d="M14 4h6v6"/><path d="M20 4l-7.5 7.5"/><path d="M18 14.5V18a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h3.5"/>',
+        'logout'=>'<path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"/><path d="M10 8l-4 4 4 4M6 12h9"/>',
+        'chevron'=>'<path d="M14.5 6 8.5 12l6 6"/>',
+    ];
+    $body=$paths[$name] ?? $paths['grid'];
+    return '<svg viewBox="0 0 24 24" width="'.$size.'" height="'.$size.'" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'.$body.'</svg>';
+}
 function panel_nav(): void {
     global $me,$path;
     $role=$me['role'];
     if ($role==='admin') { admin_nav(); return; }
     $items=$role==='admin'
         ? ['dashboard'=>'Overview','dashboard/users'=>'کاربران','dashboard/users-new'=>'کاربران جدید','dashboard/courses'=>'Courses & Lessons','dashboard/catalog'=>'پروژه‌ها','dashboard/challenges'=>'چالش‌ها','dashboard/subscriptions'=>'اشتراک‌ها','dashboard/payments'=>'پرداخت‌ها','dashboard/community'=>'Community','dashboard/support'=>'پشتیبانی','dashboard/announcements'=>'اعلان‌ها','dashboard/gamification'=>'Gamification','dashboard/analytics'=>'Analytics','dashboard/content'=>'Content','dashboard/glossary'=>'واژه‌نامه','dashboard/profile'=>'پروفایل','dashboard/settings'=>'System Settings']
-        : ['dashboard'=>'نمای کلی','dashboard/learning'=>'مسیر یادگیری','dashboard/projects'=>'پروژه‌ها','dashboard/challenges'=>'چالش‌ها','dashboard/community'=>'Community','messages'=>'پیام‌ها','dashboard/nova'=>'Nova AI','dashboard/subscription'=>'اشتراک','dashboard/support'=>'پشتیبانی','dashboard/gamification'=>'Gamification','dashboard/activity'=>'فعالیت و Streak','dashboard/profile'=>'پروفایل','dashboard/settings'=>'تنظیمات'];
+        : ['dashboard'=>'نمای کلی','dashboard/learning'=>'مسیر یادگیری','dashboard/projects'=>'پروژه‌ها','dashboard/challenges'=>'چالش‌ها','dashboard/community'=>'انجمن','messages'=>'پیام‌ها','dashboard/nova'=>'Nova AI','dashboard/subscription'=>'اشتراک','dashboard/support'=>'پشتیبانی','dashboard/gamification'=>'پیشرفت و امتیازها','dashboard/activity'=>'فعالیت و Streak','dashboard/profile'=>'پروفایل','dashboard/settings'=>'تنظیمات'];
     $items['dashboard/workspace']='میزکار پایتون';
     $items['dashboard/darycheh']='دریچه';
     if ($role!=='admin') $items['member/'.$me['id']]='پروفایل مهارتی';
@@ -66,10 +91,39 @@ function panel_nav(): void {
         $items['dashboard/darycheh-manage']='مدیریت سناریوهای دریچه';
     }
     if (!COMMERCE_ENABLED) unset($items['dashboard/subscription'],$items['dashboard/subscriptions'],$items['dashboard/payments']);
-    echo '<aside class="sidebar"><a class="panel-brand" href="/"><img src="/assets/favicon.webp" alt="" width="42" height="42"><span>Noventix</span></a><div class="sidebar-caption">'.($role==='admin'?'مدیریت پلتفرم':($role==='owner'?'پنل مالک':'فضای یادگیری')).'</div><nav aria-label="ناوبری پنل">';
-    foreach ($items as $href=>$label) linkto($href,$label,$path===$href?'selected':'');
-    echo '</nav><div class="sidebar-bottom"><a href="/">بازگشت به سایت ↗</a>';
-    form_start('logout'); echo '<button type="submit" class="text-button">خروج از حساب</button></form></div></aside><div class="panel-body"><div class="panel-top"><button type="button" class="panel-menu" aria-label="فهرست پنل">☰</button><span>Noventix <span class="muted">/ '.($role==='admin'?'مدیریت':($role==='owner'?'مالک':'دانش‌آموز')).'</span></span><span class="panel-avatar">'.h(mb_substr($me['name'] ?: $me['phone'],0,1)).'</span></div>';
+    // Grouped navigation. A group only renders the destinations that survived
+    // the feature flags above, so no link ever points at a disabled section.
+    $groups=[
+        'فضای یادگیری'=>['dashboard'=>'نمای کلی','dashboard/learning'=>'مسیر یادگیری','dashboard/projects'=>'پروژه‌ها','dashboard/challenges'=>'چالش‌ها'],
+        'ابزارها'=>['dashboard/workspace'=>'میزکار پایتون','dashboard/darycheh'=>'دریچه','dashboard/nova'=>'Nova AI'],
+        'جامعه و پشتیبانی'=>['dashboard/community'=>'انجمن','messages'=>'پیام‌ها','dashboard/support'=>'پشتیبانی'],
+        'حساب من'=>['dashboard/profile'=>'پروفایل','member/'.$me['id']=>'پروفایل مهارتی','dashboard/gamification'=>'پیشرفت و امتیازها','dashboard/activity'=>'فعالیت و Streak','dashboard/subscription'=>'اشتراک','dashboard/settings'=>'تنظیمات'],
+    ];
+    $icons=[
+        'dashboard'=>'grid','dashboard/learning'=>'route','dashboard/projects'=>'folder','dashboard/challenges'=>'flag',
+        'dashboard/workspace'=>'terminal','dashboard/darycheh'=>'window','dashboard/nova'=>'spark',
+        'dashboard/community'=>'users','messages'=>'mail','dashboard/support'=>'lifebuoy',
+        'dashboard/profile'=>'user','dashboard/gamification'=>'award','dashboard/activity'=>'calendar',
+        'dashboard/subscription'=>'card','dashboard/settings'=>'gear','member/'.$me['id']=>'badge',
+    ];
+    $current='نمای کلی';
+    foreach ($groups as $group) foreach ($group as $href=>$label) if ($path===$href) $current=$label;
+    $roleLabel=$role==='owner'?'مالک پلتفرم':'دانش‌آموز';
+    echo '<aside class="sidebar pn-side" id="panel-sidebar"><div class="pn-side__head"><a class="pn-brand" href="/"><img src="/assets/favicon.webp" alt="" width="40" height="40"><span class="pn-brand__text"><strong lang="en" dir="ltr">Noventix</strong><small>'.($role==='owner'?'فضای مالک':'فضای یادگیری').'</small></span></a><button class="pn-collapse" type="button" data-pn-collapse aria-label="جمع کردن منو" aria-expanded="true">'.panel_icon('chevron',18).'</button></div><nav class="pn-nav" aria-label="ناوبری پنل">';
+    foreach ($groups as $title=>$group) {
+        $links='';
+        foreach ($group as $href=>$label) {
+            if (!isset($items[$href])) continue;
+            $active=$path===$href;
+            $links.='<a class="pn-nav__item'.($active?' is-active':'').'" href="'.h(url($href)).'"'.($active?' aria-current="page"':'').' title="'.h($label).'"><span class="pn-nav__icon">'.panel_icon($icons[$href] ?? 'grid',20).'</span><span class="pn-nav__text">'.h($label).'</span></a>';
+        }
+        if ($links==='') continue;
+        echo '<div class="pn-nav__group"><span class="pn-nav__label">'.h($title).'</span>'.$links.'</div>';
+    }
+    echo '</nav><div class="pn-side__foot"><a class="pn-side__link" href="/"><span>مشاهدهٔ سایت</span>'.panel_icon('external',18).'</a>';
+    form_start('logout');
+    echo '<button type="submit" class="pn-side__logout">'.panel_icon('logout',18).'<span>خروج از حساب</span></button></form></div></aside>';
+    echo '<div class="panel-body"><header class="panel-top"><button type="button" class="panel-menu" aria-label="باز کردن فهرست پنل" aria-expanded="false" aria-controls="panel-sidebar">☰</button><div class="pn-crumb"><span>پنل من</span><strong>'.h($current).'</strong></div><div class="pn-top-actions"><a class="pn-top-link" href="/">مشاهدهٔ سایت</a><div class="pn-account"><span class="panel-avatar">'.h(mb_substr($me['name'] ?: $me['phone'],0,1)).'</span><div><strong>'.h($me['name'] ?: 'کاربر Noventix').'</strong><span>'.h($roleLabel).'</span></div></div></div></header>';
 }
 function admin_nav(): void {
     global $me,$path;
@@ -400,35 +454,78 @@ function panel(string $sub): void {
     $role=$me['role']; echo '<main class="panel-content"'.($role==='admin'?' id="admin-main" tabindex="-1"':'').'>';
     if ($sub==='' && $role==='admin') { admin_overview(); echo '</main>'; return; }
     if ($sub==='') {
-        echo '<div class="panel-welcome"><div><span class="eyebrow">'.($role==='admin'?'مدیریت Noventix':($role==='owner'?'فضای مالک':'فضای یادگیری شما')).'</span><h1>سلام'.($me['name']?' '.h($me['name']):'').'، خوش آمدی 👋</h1><p>'.($role==='admin'?'وضعیت پلتفرم را در یک نگاه ببین و کاربران را مدیریت کن.':'امروز هم یک قدم برای ساختن مهارت تازه بردار.').'</p></div><span class="pill">'.(COMMERCE_ENABLED?'پلن '.h(PLANS[$plan]['name']):'دسترسی رایگان محدود').'</span></div>';
-        if ($role==='admin') { $stats=[['کاربران',(int)q('SELECT COUNT(*) FROM users')->fetchColumn()],['اشتراک فعال',(int)q("SELECT COUNT(*) FROM subscriptions WHERE status='active' AND expires_at>?",[gmdate('Y-m-d H:i:s')])->fetchColumn()],['گفت‌وگوها',(int)q('SELECT COUNT(*) FROM community_posts')->fetchColumn()],['پیام‌ها',(int)q('SELECT COUNT(*) FROM contact_messages')->fetchColumn()]]; }
-        else { $stats=[['مقاله‌های من',(int)q('SELECT COUNT(*) FROM enrollments WHERE user_id=?',[$me['id']])->fetchColumn()],['پروژه‌های من',(int)q('SELECT COUNT(*) FROM projects WHERE user_id=?',[$me['id']])->fetchColumn()],['گفت‌وگوها',(int)q('SELECT COUNT(*) FROM community_posts WHERE user_id=?',[$me['id']])->fetchColumn()],[COMMERCE_ENABLED?'پلن فعال':'دسترسی',COMMERCE_ENABLED?PLANS[$plan]['name']:'رایگان محدود']]; }
-        echo '<div class="stat-grid">'; foreach ($stats as [$label,$value]) echo '<div class="stat-card"><span>'.h($label).'</span><strong>'.(is_int($value)?fa($value):h($value)).'</strong></div>'; echo '</div><section class="panel-card account-summary"><div><span class="eyebrow">حساب من</span><h2>اطلاعات حساب</h2></div><dl><div><dt>نام و نام خانوادگی</dt><dd>'.h(trim((string)$me['name'])!==''?$me['name']:'ثبت نشده').'</dd></div><div><dt>شماره تلفن</dt><dd dir="ltr">'.h(trim((string)$me['phone'])!==''?$me['phone']:'ثبت نشده').'</dd></div></dl></section><div class="panel-columns"><section class="panel-card"><span class="eyebrow">گام بعدی</span><h2>'.($role==='admin'?'مدیریت کاربران':'مسیرت را ادامه بده').'</h2><p>'.($role==='admin'?'ثبت‌نام و پیشرفت واقعی یادگیرندگان را بررسی کنید.':'دوره‌ها را ببین، مسیر مناسب خودت را انتخاب کن و پیشرفتت را دنبال کن.').'</p>'; linkto($role==='admin'?'dashboard/users':'course/'.FREE_COURSE_SLUG,$role==='admin'?'مدیریت کاربران ←':'دیدن دوره‌ها ←','btn btn-primary'); echo '</section><section class="panel-card soft"><span class="eyebrow">'.($role==='admin'?'جامعه':'کنار هم یاد می‌گیریم').'</span><h2>انجمن Noventix</h2><p>سؤال‌ها، تجربه‌ها و ایده‌ها را با جامعه یادگیری در میان بگذار.</p>'; linkto('community','ورود به انجمن ←','btn btn-outline'); echo '</section></div>';
-        if ($role!=='admin') {
-            $courseError=false;
-            try {
-                $courseProgress=dashboard_course_progress((int)$me['id']);
-                $activeLesson=$courseProgress ? dashboard_active_lesson((int)$me['id'],$courseProgress) : null;
-            } catch (Throwable $e) {
-                $courseError=true;
-                $courseProgress=null;
-            }
-            if ($courseError) echo '<section class="panel-card course-progress-card"><span class="eyebrow">وضعیت دوره</span><p>دریافت مسیر یادگیری ممکن نشد. لطفاً دوباره تلاش کنید.</p></section>';
-            elseif ($courseProgress) {
-                echo '<section class="panel-card course-progress-card"><span class="eyebrow">وضعیت دوره</span><h2>'.h($courseProgress['title']).'</h2><p>'.(['completed'=>'تکمیل‌شده','in_progress'=>'در حال یادگیری','not_started'=>'شروع‌نشده'][$courseProgress['status']]).'</p><div class="course-progress-details"><div><span>پیشرفت دوره</span><strong>'.fa((string)$courseProgress['percentage']).'٪</strong></div><div><span>درس‌های تکمیل‌شده</span><strong>'.fa($courseProgress['completed']).' از '.fa($courseProgress['total']).'</strong></div><div><span>درس‌های باقی‌مانده</span><strong>'.fa($courseProgress['remaining']).'</strong></div></div><div class="progress" role="progressbar" aria-label="پیشرفت دوره" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'.h($courseProgress['percentage']).'"><span style="width:'.h($courseProgress['percentage']).'%"></span></div>';
-                echo '<div class="course-active-lesson'.($courseProgress['status']==='completed'?' is-completed':'').'">';
-                if ($courseProgress['status']==='completed') {
-                    echo '<strong>تبریک! این دوره را با موفقیت به پایان رساندی.</strong><span>دوره تکمیل شده</span><p>حالا وقت آن است که آموخته‌هایت را در یک مسیر عملی ادامه بدهی.</p>';
-                    linkto('projects','مرور پروژه‌های موجود ←','btn btn-primary');
-                    linkto('dashboard/course/'.$courseProgress['slug'],'مرور دوباره درس‌ها','btn btn-outline');
-                } elseif ($activeLesson['lesson']) {
-                    echo '<p>'.fa($courseProgress['remaining']).' درس الزامی باقی مانده است.</p>';
-                    echo '<strong>'.h($activeLesson['lesson']['title']).'</strong><span>'.($activeLesson['lesson_status']==='in_progress'?'در حال یادگیری':'شروع‌نشده').'</span>';
-                    linkto('dashboard/course/'.$courseProgress['slug'].'?lesson='.(int)$activeLesson['lesson']['id'],$activeLesson['lesson_status']==='in_progress'?'ادامهٔ یادگیری ←':'شروع یادگیری ←','btn btn-primary');
-                } else echo '<span>هنوز درسی برای این دوره منتشر نشده است.</span>';
-                echo '</div></section>';
-            } else echo '<section class="panel-card course-progress-card"><span class="eyebrow">وضعیت دوره</span><p>هنوز در دوره‌ای ثبت‌نام نکرده‌اید.</p></section>';
+        // Everything below is read from the learner's own records; nothing is
+        // invented. A failed query degrades to an honest empty state.
+        $courseProgress=null; $activeLesson=null; $courseError=false;
+        try {
+            $courseProgress=dashboard_course_progress((int)$me['id']);
+            $activeLesson=$courseProgress ? dashboard_active_lesson((int)$me['id'],$courseProgress) : null;
+        } catch (Throwable $e) {
+            $courseError=true;
+            $courseProgress=null;
         }
+        $summary=null;
+        try { $summary=skill_profile_for((int)$me['id']); } catch (Throwable $e) { $summary=null; }
+        $xp=(int)($summary['level']['xp'] ?? 0);
+        $projectCount=(int)q('SELECT COUNT(*) FROM projects WHERE user_id=?',[$me['id']])->fetchColumn();
+        $postCount=(int)q('SELECT COUNT(*) FROM community_posts WHERE user_id=?',[$me['id']])->fetchColumn();
+        $completed=(int)($courseProgress['completed'] ?? 0);
+        $total=(int)($courseProgress['total'] ?? 0);
+        $percentage=$courseProgress ? (float)$courseProgress['percentage'] : 0.0;
+        $status=(string)($courseProgress['status'] ?? 'not_started');
+        $statusLabel=['completed'=>'تکمیل‌شده','in_progress'=>'در حال یادگیری','not_started'=>'شروع‌نشده'][$status] ?? 'شروع‌نشده';
+        $statusClass=['completed'=>'pn-status--done','in_progress'=>'pn-status--run','not_started'=>'pn-status--idle'][$status] ?? 'pn-status--idle';
+        $lesson=$activeLesson['lesson'] ?? null;
+        $lessonHref=$courseProgress && $lesson ? 'dashboard/course/'.$courseProgress['slug'].'?lesson='.(int)$lesson['id'] : '';
+
+        echo '<section class="pn-hero"><div class="pn-hero__copy"><span class="pn-eyebrow">'.($role==='owner'?'فضای مالک':'فضای یادگیری').'</span><h1>سلام'.($me['name']?' '.h($me['name']):'').'، خوش آمدی</h1><p>'.($courseProgress?'مسیرت را از همان‌جایی که رها کردی ادامه بده؛ هر جلسه یک قدم واقعی به جلوست.':'برای شروع، یک دوره را انتخاب کن و اولین جلسه را باز کن؛ مسیر از همان‌جا شکل می‌گیرد.').'</p><div class="pn-hero__actions">';
+        if ($lessonHref!=='') linkto($lessonHref,'ادامهٔ یادگیری','pn-btn pn-btn--primary');
+        else linkto('course/'.FREE_COURSE_SLUG,'دیدن دوره‌ها','pn-btn pn-btn--primary');
+        linkto('dashboard/learning','مسیر یادگیری من','pn-btn pn-btn--ghost');
+        echo '</div></div><div class="pn-hero__aside"><div class="pn-ring" data-pn-ring="'.h((string)$percentage).'" role="img" aria-label="پیشرفت دوره '.fa((string)round($percentage)).' درصد"><span class="pn-ring__inner"><strong>'.fa((string)round($percentage)).'٪</strong><small>پیشرفت دوره</small></span></div><span class="pn-hero__plan">'.(COMMERCE_ENABLED?'پلن '.h(PLANS[$plan]['name']):'دسترسی رایگان').'</span></div></section>';
+
+        if ($courseError) {
+            echo '<section class="pn-continue"><div class="pn-continue__head"><div><span class="pn-eyebrow">وضعیت دوره</span><h2>دریافت مسیر یادگیری ممکن نشد</h2></div></div><p>صفحه را یک‌بار دوباره باز کن؛ اگر مشکل ادامه داشت، از پشتیبانی کمک بگیر.</p></section>';
+        } elseif ($courseProgress) {
+            echo '<section class="pn-continue"><div class="pn-continue__head"><div><span class="pn-eyebrow">'.($status==='completed'?'دورهٔ تکمیل‌شده':'ادامهٔ یادگیری').'</span><h2>'.h($courseProgress['title']).'</h2></div><span class="pn-status '.$statusClass.'">'.h($statusLabel).'</span></div><div class="pn-continue__body"><div class="pn-continue__lesson"><span>'.($status==='completed'?'آخرین جلسه':'جلسهٔ جاری').'</span>';
+            if ($lesson) echo '<strong>'.h($lesson['title']).'</strong><small>'.($activeLesson['lesson_status']==='in_progress'?'در حال یادگیری':'آمادهٔ شروع').'</small>';
+            else echo '<strong>هنوز جلسه‌ای منتشر نشده است</strong><small>به‌محض انتشار، از همین‌جا ادامه بده.</small>';
+            echo '</div><div class="pn-meter"><div class="pn-bar" role="progressbar" aria-label="پیشرفت دوره" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'.h((string)round($percentage)).'"><span style="width:'.h((string)$percentage).'%"></span></div><div class="pn-meter__meta"><span><strong>'.fa($completed).'</strong> از '.fa($total).' جلسه تکمیل شده</span><span>'.fa((int)$courseProgress['remaining']).' جلسه باقی مانده</span></div></div></div><div class="pn-continue__foot">';
+            if ($status==='completed') {
+                linkto('projects','مرور پروژه‌ها','pn-btn pn-btn--primary');
+                linkto('dashboard/course/'.$courseProgress['slug'],'مرور دوبارهٔ جلسه‌ها','pn-btn pn-btn--ghost');
+            } elseif ($lessonHref!=='') {
+                linkto($lessonHref,$activeLesson['lesson_status']==='in_progress'?'ادامهٔ یادگیری':'شروع یادگیری','pn-btn pn-btn--primary');
+            }
+            echo '</div></section>';
+        } else {
+            echo '<section class="pn-continue"><div class="pn-continue__head"><div><span class="pn-eyebrow">شروع مسیر</span><h2>هنوز در دوره‌ای ثبت‌نام نکرده‌ای</h2></div><span class="pn-status pn-status--idle">شروع‌نشده</span></div><p>یک دوره را انتخاب کن تا پیشرفتت از همان جلسهٔ اول اینجا ثبت شود.</p><div class="pn-continue__foot">';
+            linkto('course/'.FREE_COURSE_SLUG,'دیدن دوره‌ها','pn-btn pn-btn--primary');
+            echo '</div></section>';
+        }
+
+        $stats=[
+            ['award','جلسهٔ تکمیل‌شده',fa($completed),$total>0?'از '.fa($total).' جلسه':'هنوز جلسه‌ای ثبت نشده'],
+            ['folder','پروژه‌های من',fa($projectCount),'پروژهٔ ذخیره‌شده'],
+            ['users','گفت‌وگوها',fa($postCount),'پست در انجمن'],
+            ['spark','امتیاز تجربه',fa($xp),'XP از فعالیت واقعی'],
+        ];
+        echo '<div class="pn-stats">';
+        foreach ($stats as [$icon,$label,$value,$hint]) echo '<div class="pn-stat"><span class="pn-stat__icon">'.panel_icon($icon,18).'</span><div><span class="pn-stat__label">'.h($label).'</span><strong>'.h($value).'</strong><small>'.h($hint).'</small></div></div>';
+        echo '</div>';
+
+        echo '<div class="pn-grid-2"><section class="pn-card"><span class="pn-eyebrow">گام بعدی</span><h2>'.($courseProgress?'مسیرت را ادامه بده':'اولین قدم را بردار').'</h2><p>'.($courseProgress?'جلسهٔ بعدی را باز کن و آزمون پایانش را بده؛ پیشرفت فقط با عبور از آزمون ثبت می‌شود.':'یک دوره را انتخاب کن و اولین جلسه را بخوان؛ لازم نیست چیزی نصب کنی.').'</p>';
+        if ($lessonHref!=='') linkto($lessonHref,'رفتن به جلسهٔ جاری','pn-btn pn-btn--primary');
+        else linkto('course/'.FREE_COURSE_SLUG,'انتخاب دوره','pn-btn pn-btn--primary');
+        echo '</section><section class="pn-card pn-card--gold"><span class="pn-eyebrow">کنار هم یاد می‌گیریم</span><h2>انجمن Noventix</h2><p>سؤال‌ها، تجربه‌ها و ایده‌ها را با جامعهٔ یادگیری در میان بگذار.</p>';
+        linkto('community','ورود به انجمن','pn-btn pn-btn--ghost');
+        echo '</section></div>';
+
+        echo '<div class="pn-grid-2"><section class="pn-card"><span class="pn-eyebrow">حساب من</span><h2>اطلاعات حساب</h2><dl class="pn-account-list"><div><dt>نام و نام خانوادگی</dt><dd>'.h(trim((string)$me['name'])!==''?$me['name']:'ثبت نشده').'</dd></div><div><dt>شمارهٔ موبایل</dt><dd dir="ltr">'.h(trim((string)$me['phone'])!==''?$me['phone']:'ثبت نشده').'</dd></div></dl>';
+        linkto('dashboard/profile','ویرایش پروفایل','pn-btn pn-btn--ghost');
+        echo '</section><section class="pn-card"><span class="pn-eyebrow">پشتیبانی</span><h2>سؤالی داری؟</h2><p>برای مشکل حساب، پرداخت یا محتوا یک درخواست ثبت کن تا با سابقهٔ حسابت بررسی شود.</p>';
+        linkto('dashboard/support','مرکز پشتیبانی','pn-btn pn-btn--ghost');
+        echo '</section></div>';
     } elseif ($sub==='profile') {
         panel_head('پروفایل من','اطلاعات حساب و خلاصهٔ مهارت شما.');
         $summary=skill_profile_for((int)$me['id']);
