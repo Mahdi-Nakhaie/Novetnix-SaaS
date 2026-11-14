@@ -440,11 +440,11 @@ function handle_post(string $path): void {
             || !in_array($category,CONTACT_CATEGORIES,true)
             || mb_strlen($subject)<3 || mb_strlen($subject)>180
             || mb_strlen($message)<10 || mb_strlen($message)>3000;
-        if ($invalid) { flash('لطفاً نام، شمارهٔ موبایل، دستهٔ درخواست، موضوع و متن پیام را کامل و درست وارد کنید.','error'); redirect('contact#contact-support'); }
+        if ($invalid) { flash('لطفاً نام، شمارهٔ موبایل، دستهٔ درخواست، موضوع و متن پیام را کامل و درست وارد کنید.','error'); redirect('contact'); }
         // One message per minute per session, so a double submit or an impatient
         // refresh cannot fill the inbox.
         $last=(int)($_SESSION['contact_last_at'] ?? 0);
-        if ($last>0 && time()-$last<60) { flash('پیام قبلی شما ثبت شده است؛ برای ارسال پیام تازه یک دقیقه صبر کنید.','error'); redirect('contact#contact-support'); }
+        if ($last>0 && time()-$last<60) { flash('پیام قبلی شما ثبت شده است؛ برای ارسال پیام تازه یک دقیقه صبر کنید.','error'); redirect('contact'); }
         q('INSERT INTO contact_messages(name,email,phone,category,subject,message) VALUES (?,?,?,?,?,?)',[$name,$email!==''?$email:'', $phone,$category,$subject,$message]);
         $_SESSION['contact_last_at']=time();
         // The row id is the only tracking reference this platform actually has,

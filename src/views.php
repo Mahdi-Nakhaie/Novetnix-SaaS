@@ -19,7 +19,7 @@ function head_page(string $title,string $description='',bool $panel=false,bool $
     if ($path==='' || $path==='articles' || str_starts_with($path,'articles/')) echo '<link rel="stylesheet" href="/assets/articles.css?v=4">';
     if ($path==='') echo '<link rel="stylesheet" href="/assets/landing.css?v=19"><script src="/assets/three.min.js?v=1" defer></script><script src="/assets/three-scene.js?v=1" defer></script><script src="/assets/landing.js?v=7" defer></script>';
     if ($path==='about') echo '<link rel="stylesheet" href="/assets/about.css?v=3"><script src="/assets/about.js?v=3" defer></script>';
-    if ($path==='contact') echo '<link rel="stylesheet" href="/assets/contact.css?v=2"><script src="/assets/contact.js?v=1" defer></script>';
+    if ($path==='contact') echo '<link rel="stylesheet" href="/assets/landing.css?v=19">';
     $darychehAssets=($path==='dashboard/darycheh' || str_starts_with($path,'dashboard/darycheh/')) ? '<link rel="stylesheet" href="/assets/darycheh.css?v=1"><script src="/assets/darycheh.js?v=1" defer></script>' : '';
     if (!$panel) echo '<link rel="stylesheet" href="/assets/header.css?v=10">';
     $adminPanel=$panel && ($me['role'] ?? '')==='admin';
@@ -925,22 +925,6 @@ function page_landing(): void {
 
     echo '</div></div></section>';
 
-    // 3b — Ask us: its own full-width band, so the form is the section's
-    // subject rather than a footnote under the differentiators.
-    echo '<section class="lp__section lp-ask-section" aria-labelledby="lp-ask-title">'.$floatLayer().'<div class="lp__container lp-ask__container"><div class="lp-ask">';
-    echo '<div class="lp-ask__head"><span class="lp__eyebrow">ارتباط با ما</span><h2 class="lp-ask__title" id="lp-ask-title">چطور می‌توانیم کمکت کنیم؟</h2></div>';
-    echo '<div class="lp-ask__grid"><div class="lp-ask__form">';
-    echo '<form action="'.h(url('contact/send')).'" method="post" class="lp-ask__fields" data-lp-ask novalidate><input type="hidden" name="csrf" value="'.h(csrf()).'">';
-    echo '<div class="lp-ask__field"><label for="lp-ask-name">نام و نام خانوادگی</label><input id="lp-ask-name" name="name" autocomplete="name" required minlength="2" maxlength="100" value="'.h($me ? trim((string)$me['name']) : '').'" placeholder="مثلاً سارا محمدی"></div>';
-    echo '<div class="lp-ask__field"><label for="lp-ask-phone">شمارهٔ موبایل</label><input id="lp-ask-phone" name="phone" type="tel" dir="ltr" inputmode="tel" autocomplete="tel" required maxlength="15" value="'.h($me ? (string)$me['phone'] : '').'" placeholder="09123456789"></div>';
-    echo '<div class="lp-ask__field"><label for="lp-ask-category">دستهٔ درخواست</label><select id="lp-ask-category" name="category" required><option value="">یک گزینه انتخاب کن</option>';
-    foreach (CONTACT_CATEGORIES as $category) echo '<option value="'.h($category).'">'.h($category).'</option>';
-    echo '</select></div>';
-    echo '<div class="lp-ask__field"><label for="lp-ask-subject">موضوع</label><input id="lp-ask-subject" name="subject" required minlength="3" maxlength="180" placeholder="در یک خط بگو موضوع چیست"></div>';
-    echo '<div class="lp-ask__field lp-ask__field--full"><label for="lp-ask-message">متن پیام</label><textarea id="lp-ask-message" name="message" required minlength="10" maxlength="3000" rows="4" placeholder="زمینه و سؤال یا مشکل اصلی را بنویس"></textarea></div>';
-    echo '<button class="lp__btn lp__btn--primary lp-ask__submit" type="submit">ارسال پیام به پشتیبانی</button></form>';
-    echo '<p class="lp-ask__note">برای پیام طولانی‌تر، <a href="'.h(url('contact')).'">صفحهٔ تماس</a> را باز کن.</p>';
-    echo '</div><aside class="lp-ask__side"><div class="lp-ask__card"><span class="lp-ask__card-icon" aria-hidden="true">◇</span><h3>پاسخ سریع‌تر می‌خواهی؟</h3><p>پرسش‌های آموزشی را در انجمن بپرس؛ همان‌جا هم‌مسیرهایت و تیم ما پاسخ می‌دهند.</p><a class="lp__btn lp__btn--ghost lp__btn--sm" href="'.h(url('community')).'">رفتن به انجمن</a></div><div class="lp-ask__card lp-ask__card--gold"><span class="lp-ask__card-icon" aria-hidden="true">✦</span><h3>مشکل حساب یا پرداخت داری؟</h3><p>درخواستت را از مرکز پشتیبانی پنل ثبت کن تا با سابقهٔ حسابت بررسی شود.</p><a class="lp__btn lp__btn--ghost lp__btn--sm" href="'.h(url('dashboard/support')).'">مرکز پشتیبانی</a></div></aside></div></div></div></section>';
 
     // 4 — Feature loop: the cards ride a continuous rail that never stops,
     // duplicating the set so the loop has no seam. Hovering pauses it.
