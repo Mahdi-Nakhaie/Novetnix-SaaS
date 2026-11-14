@@ -17,13 +17,13 @@ function head_page(string $title,string $description='',bool $panel=false,bool $
         if ($me && trim($me['name'])!=='') echo '<script src="/assets/free-course.js?v=2" defer></script>';
     }
     if ($path==='' || $path==='articles' || str_starts_with($path,'articles/')) echo '<link rel="stylesheet" href="/assets/articles.css?v=4">';
-    if ($path==='') echo '<link rel="stylesheet" href="/assets/landing.css?v=18"><script src="/assets/three.min.js?v=1" defer></script><script src="/assets/three-scene.js?v=1" defer></script><script src="/assets/landing.js?v=7" defer></script>';
+    if ($path==='') echo '<link rel="stylesheet" href="/assets/landing.css?v=19"><script src="/assets/three.min.js?v=1" defer></script><script src="/assets/three-scene.js?v=1" defer></script><script src="/assets/landing.js?v=7" defer></script>';
     if ($path==='about') echo '<link rel="stylesheet" href="/assets/about.css?v=3"><script src="/assets/about.js?v=3" defer></script>';
     if ($path==='contact') echo '<link rel="stylesheet" href="/assets/contact.css?v=2"><script src="/assets/contact.js?v=1" defer></script>';
     $darychehAssets=($path==='dashboard/darycheh' || str_starts_with($path,'dashboard/darycheh/')) ? '<link rel="stylesheet" href="/assets/darycheh.css?v=1"><script src="/assets/darycheh.js?v=1" defer></script>' : '';
     if (!$panel) echo '<link rel="stylesheet" href="/assets/header.css?v=10">';
     $adminPanel=$panel && ($me['role'] ?? '')==='admin';
-    echo '<link rel="stylesheet" href="/assets/style.css?v=38">'.($adminPanel?'<link rel="stylesheet" href="/assets/admin.css?v=1">':($panel?'<link rel="stylesheet" href="/assets/panel.css?v=3"><script src="/assets/panel.js?v=1" defer></script>':'')).'<script src="/assets/app.js?v=5" defer></script><script src="/assets/playback-events.js" defer></script>'.$darychehAssets.'</head><body class="'.($panel?'is-panel':'').($adminPanel?' is-admin':'').'">';
+    echo '<link rel="stylesheet" href="/assets/style.css?v=38">'.($adminPanel?'<link rel="stylesheet" href="/assets/admin.css?v=1">':($panel?'<link rel="stylesheet" href="/assets/panel.css?v=4"><script src="/assets/panel.js?v=2" defer></script>':'')).'<script src="/assets/app.js?v=5" defer></script><script src="/assets/playback-events.js" defer></script>'.$darychehAssets.'</head><body class="'.($panel?'is-panel':'').($adminPanel?' is-admin':'').'"'.($panel && !$adminPanel?' data-pn-spa="'.h(implode(',',PANEL_SPA_SECTIONS)).'"':'').'>';
     echo '<div class="noventix-loading" id="noventix-loading" role="status" aria-live="polite" hidden><div class="noventix-loading-card"><span class="noventix-loading-mark" aria-hidden="true">N</span><strong>Noventix</strong><span class="noventix-loading-track" aria-hidden="true"><span></span></span><p>در حال آماده‌سازی فضای یادگیری...</p></div></div>';
     if ($panel) { panel_nav(); return; }
     echo '<header class="site-header"><div class="container header-inner"><a href="/" class="brand" aria-label="Noventix، صفحه اصلی"><img src="/assets/noventix-logo.webp?v=2" alt="Noventix" width="72" height="72"><span class="brand-name" lang="en" dir="ltr">Noventix</span></a><nav class="main-nav" aria-label="ناوبری اصلی">';
@@ -76,6 +76,39 @@ function panel_icon(string $name,int $size=20): string {
     $body=$paths[$name] ?? $paths['grid'];
     return '<svg viewBox="0 0 24 24" width="'.$size.'" height="'.$size.'" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'.$body.'</svg>';
 }
+/* Sections that can be swapped in place by the client-side navigation layer.
+   A section belongs here only when its markup is self-contained: no extra
+   stylesheet or script tag, and no inline script. Sections that pull their own
+   assets (workspace, darycheh, challenges, projects) stay out and are always
+   loaded as a full page, so nothing silently loses its behaviour. */
+const PANEL_SPA_SECTIONS = ['','profile','learning','community','nova','subscription','support','gamification','activity','settings'];
+
+function panel_nav_groups(array $me): array {
+    $role=$me['role'];
+    $groups=[
+        'فضای یادگیری'=>['dashboard'=>'نمای کلی','dashboard/learning'=>'مسیر یادگیری','dashboard/projects'=>'پروژه‌ها','dashboard/challenges'=>'چالش‌ها'],
+        'ابزارها'=>['dashboard/workspace'=>'میزکار پایتون','dashboard/darycheh'=>'دریچه','dashboard/nova'=>'Nova AI'],
+        'جامعه و پشتیبانی'=>['dashboard/community'=>'انجمن','messages'=>'پیام‌ها','dashboard/support'=>'پشتیبانی'],
+        'حساب من'=>['dashboard/profile'=>'پروفایل','member/'.$me['id']=>'پروفایل مهارتی','dashboard/gamification'=>'پیشرفت و امتیازها','dashboard/activity'=>'فعالیت و Streak','dashboard/subscription'=>'اشتراک','dashboard/settings'=>'تنظیمات'],
+    ];
+    if (!COMMERCE_ENABLED) {
+        foreach ($groups as $title=>$group) {
+            unset($groups[$title]['dashboard/subscription']);
+            if (!$groups[$title]) unset($groups[$title]);
+        }
+    }
+    return $groups;
+}
+
+/* The label shown in the top bar for the current path. Shared by the full page
+   and the partial response so the breadcrumb can never disagree with the page. */
+function panel_section_label(string $path): string {
+    global $me;
+    if ($path==='dashboard' || $path==='') return 'نمای کلی';
+    foreach (panel_nav_groups($me) as $group) foreach ($group as $href=>$label) if ($path===$href) return $label;
+    return 'پنل من';
+}
+
 function panel_nav(): void {
     global $me,$path;
     $role=$me['role'];
@@ -93,12 +126,7 @@ function panel_nav(): void {
     if (!COMMERCE_ENABLED) unset($items['dashboard/subscription'],$items['dashboard/subscriptions'],$items['dashboard/payments']);
     // Grouped navigation. A group only renders the destinations that survived
     // the feature flags above, so no link ever points at a disabled section.
-    $groups=[
-        'فضای یادگیری'=>['dashboard'=>'نمای کلی','dashboard/learning'=>'مسیر یادگیری','dashboard/projects'=>'پروژه‌ها','dashboard/challenges'=>'چالش‌ها'],
-        'ابزارها'=>['dashboard/workspace'=>'میزکار پایتون','dashboard/darycheh'=>'دریچه','dashboard/nova'=>'Nova AI'],
-        'جامعه و پشتیبانی'=>['dashboard/community'=>'انجمن','messages'=>'پیام‌ها','dashboard/support'=>'پشتیبانی'],
-        'حساب من'=>['dashboard/profile'=>'پروفایل','member/'.$me['id']=>'پروفایل مهارتی','dashboard/gamification'=>'پیشرفت و امتیازها','dashboard/activity'=>'فعالیت و Streak','dashboard/subscription'=>'اشتراک','dashboard/settings'=>'تنظیمات'],
-    ];
+    $groups=panel_nav_groups($me);
     $icons=[
         'dashboard'=>'grid','dashboard/learning'=>'route','dashboard/projects'=>'folder','dashboard/challenges'=>'flag',
         'dashboard/workspace'=>'terminal','dashboard/darycheh'=>'window','dashboard/nova'=>'spark',
@@ -106,8 +134,7 @@ function panel_nav(): void {
         'dashboard/profile'=>'user','dashboard/gamification'=>'award','dashboard/activity'=>'calendar',
         'dashboard/subscription'=>'card','dashboard/settings'=>'gear','member/'.$me['id']=>'badge',
     ];
-    $current='نمای کلی';
-    foreach ($groups as $group) foreach ($group as $href=>$label) if ($path===$href) $current=$label;
+    $current=panel_section_label($path);
     $roleLabel=$role==='owner'?'مالک پلتفرم':'دانش‌آموز';
     echo '<aside class="sidebar pn-side" id="panel-sidebar"><div class="pn-side__head"><a class="pn-brand" href="/"><img src="/assets/favicon.webp" alt="" width="40" height="40"><span class="pn-brand__text"><strong lang="en" dir="ltr">Noventix</strong><small>'.($role==='owner'?'فضای مالک':'فضای یادگیری').'</small></span></a><button class="pn-collapse" type="button" data-pn-collapse aria-label="جمع کردن منو" aria-expanded="true">'.panel_icon('chevron',18).'</button></div><nav class="pn-nav" aria-label="ناوبری پنل">';
     foreach ($groups as $title=>$group) {
@@ -123,7 +150,44 @@ function panel_nav(): void {
     echo '</nav><div class="pn-side__foot"><a class="pn-side__link" href="/"><span>مشاهدهٔ سایت</span>'.panel_icon('external',18).'</a>';
     form_start('logout');
     echo '<button type="submit" class="pn-side__logout">'.panel_icon('logout',18).'<span>خروج از حساب</span></button></form></div></aside>';
-    echo '<div class="panel-body"><header class="panel-top"><button type="button" class="panel-menu" aria-label="باز کردن فهرست پنل" aria-expanded="false" aria-controls="panel-sidebar">☰</button><div class="pn-crumb"><span>پنل من</span><strong>'.h($current).'</strong></div><div class="pn-top-actions"><a class="pn-top-link" href="/">مشاهدهٔ سایت</a><div class="pn-account"><span class="panel-avatar">'.h(mb_substr($me['name'] ?: $me['phone'],0,1)).'</span><div><strong>'.h($me['name'] ?: 'کاربر Noventix').'</strong><span>'.h($roleLabel).'</span></div></div></div></header>';
+    echo '<div class="panel-body"><header class="panel-top"><button type="button" class="panel-menu" aria-label="باز کردن فهرست پنل" aria-expanded="false" aria-controls="panel-sidebar">☰</button><div class="pn-crumb"><span>پنل من</span><strong>'.h($current).'</strong></div><div class="pn-top-actions"><a class="pn-top-link" href="/">مشاهدهٔ سایت</a><div class="pn-account"><span class="panel-avatar">'.h(mb_substr($me['name'] ?: $me['phone'],0,1)).'</span><div><strong>'.h($me['name'] ?: 'کاربر Noventix').'</strong><span>'.h($roleLabel).'</span></div></div></div></header><div class="pn-progress" data-pn-progress hidden aria-hidden="true"><span></span></div>';
+}
+
+/* True when the browser asked for the content region only. The header is the
+   only signal, so a plain link or a bookmark always gets the full page. */
+function panel_partial_request(): bool {
+    return ($_SERVER['REQUEST_METHOD'] ?? 'GET')==='GET' && ($_SERVER['HTTP_X_NOVENTIX_PARTIAL'] ?? '')==='1';
+}
+
+/* Tells the client this destination cannot be swapped in place; it should load
+   the real page instead. Used for sections that carry their own assets and for
+   the admin console, which has a different shell. */
+function panel_partial_refuse(string $path): void {
+    http_response_code(409);
+    header('X-Noventix-Full: 1');
+    header('X-Noventix-Location: '.rawurlencode(url($path)));
+}
+
+/* The asynchronous counterpart of the dashboard branch in route(): it renders
+   the same panel() body, so there is one implementation of every section. The
+   caller has already run the same authentication and authorisation checks. */
+function panel_partial(string $sub): void {
+    global $path;
+    ob_start();
+    notice();
+    $flash=ob_get_clean();
+    ob_start();
+    panel($sub);
+    $html=ob_get_clean();
+    // Flash messages belong inside the swapped region, right after <main>.
+    if ($flash!=='') {
+        $open=strpos($html,'>');
+        if ($open!==false) $html=substr($html,0,$open+1).$flash.substr($html,$open+1);
+    }
+    header('Content-Type: text/html; charset=utf-8');
+    header('X-Noventix-Title: '.rawurlencode(panel_section_label($path)));
+    header('X-Noventix-Path: '.rawurlencode($path));
+    echo $html;
 }
 function admin_nav(): void {
     global $me,$path;
@@ -859,8 +923,12 @@ function page_landing(): void {
 
     echo '<div class="lp-diff__row"><div class="lp-diff__body"><span class="lp-diff__kicker" aria-hidden="true">۳ / تمرین واقعی</span><h3>از فهمیدن تا ساختن، با پروژه</h3><p>هر مفهوم روی یک مسئلهٔ واقعی پیاده می‌شود: از تمرین‌های مقدماتی پایتون تا تحلیل داده و یادگیری ماشین. نتیجه‌اش نمونه‌کاری است که می‌توانی ارائه کنی.</p></div><div class="lp-diff__visual"><div class="lp-mini"><div class="lp-mini__status"><span class="lp-mini__status-dot" aria-hidden="true"></span><span>پیشرفت مسیر یادگیری</span><span class="lp-mini__status-meta">LIVE</span></div><div class="lp-meter"><div class="lp-meter__row"><span class="lp-meter__label">مقدماتی</span><span class="lp-meter__track"><span class="lp-meter__fill" style="width:100%"></span></span><span class="lp-meter__val">۱۰۰٪</span></div><div class="lp-meter__row"><span class="lp-meter__label">داده</span><span class="lp-meter__track"><span class="lp-meter__fill" style="width:68%"></span></span><span class="lp-meter__val">۶۸٪</span></div><div class="lp-meter__row"><span class="lp-meter__label">یادگیری ماشین</span><span class="lp-meter__track"><span class="lp-meter__fill lp-meter__fill--gold" style="width:34%"></span></span><span class="lp-meter__val">۳۴٪</span></div></div></div></div></div>';
 
-    echo '</div><div class="lp-ask">';
-    echo '<div class="lp-ask__head"><span class="lp__eyebrow">ارتباط با ما</span><h3 class="lp-ask__title">چطور می‌توانیم کمکت کنیم؟</h3></div>';
+    echo '</div></div></section>';
+
+    // 3b — Ask us: its own full-width band, so the form is the section's
+    // subject rather than a footnote under the differentiators.
+    echo '<section class="lp__section lp-ask-section" aria-labelledby="lp-ask-title">'.$floatLayer().'<div class="lp__container lp-ask__container"><div class="lp-ask">';
+    echo '<div class="lp-ask__head"><span class="lp__eyebrow">ارتباط با ما</span><h2 class="lp-ask__title" id="lp-ask-title">چطور می‌توانیم کمکت کنیم؟</h2></div>';
     echo '<div class="lp-ask__grid"><div class="lp-ask__form">';
     echo '<form action="'.h(url('contact/send')).'" method="post" class="lp-ask__fields" data-lp-ask novalidate><input type="hidden" name="csrf" value="'.h(csrf()).'">';
     echo '<div class="lp-ask__field"><label for="lp-ask-name">نام و نام خانوادگی</label><input id="lp-ask-name" name="name" autocomplete="name" required minlength="2" maxlength="100" value="'.h($me ? trim((string)$me['name']) : '').'" placeholder="مثلاً سارا محمدی"></div>';
@@ -872,7 +940,7 @@ function page_landing(): void {
     echo '<div class="lp-ask__field lp-ask__field--full"><label for="lp-ask-message">متن پیام</label><textarea id="lp-ask-message" name="message" required minlength="10" maxlength="3000" rows="4" placeholder="زمینه و سؤال یا مشکل اصلی را بنویس"></textarea></div>';
     echo '<button class="lp__btn lp__btn--primary lp-ask__submit" type="submit">ارسال پیام به پشتیبانی</button></form>';
     echo '<p class="lp-ask__note">برای پیام طولانی‌تر، <a href="'.h(url('contact')).'">صفحهٔ تماس</a> را باز کن.</p>';
-    echo '</div><aside class="lp-ask__side"><div class="lp-ask__card"><span class="lp-ask__card-icon" aria-hidden="true">◇</span><h4>پاسخ سریع‌تر می‌خواهی؟</h4><p>پرسش‌های آموزشی را در انجمن بپرس؛ همان‌جا هم‌مسیرهایت و تیم ما پاسخ می‌دهند.</p><a class="lp__btn lp__btn--ghost lp__btn--sm" href="'.h(url('community')).'">رفتن به انجمن</a></div><div class="lp-ask__card lp-ask__card--gold"><span class="lp-ask__card-icon" aria-hidden="true">✦</span><h4>مشکل حساب یا پرداخت داری؟</h4><p>درخواستت را از مرکز پشتیبانی پنل ثبت کن تا با سابقهٔ حسابت بررسی شود.</p><a class="lp__btn lp__btn--ghost lp__btn--sm" href="'.h(url('dashboard/support')).'">مرکز پشتیبانی</a></div></aside></div></div></div></section>';
+    echo '</div><aside class="lp-ask__side"><div class="lp-ask__card"><span class="lp-ask__card-icon" aria-hidden="true">◇</span><h3>پاسخ سریع‌تر می‌خواهی؟</h3><p>پرسش‌های آموزشی را در انجمن بپرس؛ همان‌جا هم‌مسیرهایت و تیم ما پاسخ می‌دهند.</p><a class="lp__btn lp__btn--ghost lp__btn--sm" href="'.h(url('community')).'">رفتن به انجمن</a></div><div class="lp-ask__card lp-ask__card--gold"><span class="lp-ask__card-icon" aria-hidden="true">✦</span><h3>مشکل حساب یا پرداخت داری؟</h3><p>درخواستت را از مرکز پشتیبانی پنل ثبت کن تا با سابقهٔ حسابت بررسی شود.</p><a class="lp__btn lp__btn--ghost lp__btn--sm" href="'.h(url('dashboard/support')).'">مرکز پشتیبانی</a></div></aside></div></div></div></section>';
 
     // 4 — Feature loop: the cards ride a continuous rail that never stops,
     // duplicating the set so the loop has no seam. Hovering pauses it.

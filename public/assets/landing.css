@@ -821,13 +821,22 @@
 }
 
 /* ==========================================================================
-   3b. Ask us — the support form that closes the "why Noventix" section.
-   The head is centred and the form sits directly under it, with two short
-   routes beside it so the column never reads as empty space.
+   3b. Ask us — its own band on the home page, not a footnote under the
+   differentiators. The head is centred and the form sits directly under it,
+   with two short routes beside it so the column never reads as empty space.
    ========================================================================== */
+.lp-ask-section {
+  background-color: var(--lp-surface-raised);
+  background-image: radial-gradient(rgba(40, 18, 62, 0.09) 1px, transparent 1px);
+  background-size: 22px 22px;
+  background-position: center;
+  border-block: 1px solid var(--lp-border);
+}
+
+.lp-ask__container { max-width: 1240px; }
+
 .lp-ask {
-  margin-block-start: clamp(2.5rem, 5vw, 4rem);
-  padding: clamp(1.5rem, 3.5vw, 2.6rem);
+  padding: clamp(1.75rem, 4vw, 3.4rem);
   border: 1px solid var(--lp-border);
   border-radius: var(--lp-radius);
   background: var(--lp-surface);
@@ -837,46 +846,37 @@
 .lp-ask__head {
   text-align: center;
   max-width: 46rem;
-  margin: 0 auto clamp(1.6rem, 3vw, 2.2rem);
+  margin: 0 auto clamp(1.8rem, 3.5vw, 2.6rem);
 }
 
 .lp-ask__title {
-  font-size: clamp(1.3rem, 2.6vw, 1.85rem);
-  line-height: 1.5;
-  margin: 0 0 0.7rem;
+  font-size: clamp(1.6rem, 3.4vw, 2.5rem);
+  font-weight: 800;
+  line-height: 1.35;
+  letter-spacing: -0.015em;
+  margin: 0;
   text-wrap: balance;
 }
 
-.lp-ask__lede {
-  margin: 0;
-  color: var(--lp-text-muted);
-  font-size: clamp(0.96rem, 1.3vw, 1.04rem);
-  line-height: 2;
-  text-wrap: pretty;
-}
-
-/* The head is only the eyebrow and the title; the form starts right under it. */
-.lp-ask__head .lp-ask__title { margin-block-end: 0; }
-
 .lp-ask__grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.65fr);
-  gap: clamp(1.2rem, 3vw, 2rem);
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 0.6fr);
+  gap: clamp(1.4rem, 3.5vw, 2.6rem);
   align-items: start;
 }
 
 .lp-ask__fields {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.9rem 0.9rem;
+  gap: 1.1rem 1.1rem;
 }
 
-.lp-ask__field { display: grid; gap: 0.4rem; min-width: 0; }
+.lp-ask__field { display: grid; gap: 0.5rem; min-width: 0; }
 
 .lp-ask__field--full { grid-column: 1 / -1; }
 
 .lp-ask__field label {
-  font-size: 0.86rem;
+  font-size: 0.92rem;
   font-weight: 700;
   color: var(--lp-text);
 }
@@ -886,19 +886,19 @@
 .lp-ask__field textarea {
   width: 100%;
   min-width: 0;
-  min-height: 46px;
-  padding: 0.6rem 0.85rem;
+  min-height: 54px;
+  padding: 0.75rem 1rem;
   border: 1px solid var(--lp-border-strong);
   border-radius: var(--lp-radius-sm);
   background: #fff;
   font: inherit;
-  font-size: 0.94rem;
+  font-size: 1rem;
   line-height: 1.8;
   color: var(--lp-text);
   transition: border-color 0.2s var(--lp-ease), box-shadow 0.2s var(--lp-ease);
 }
 
-.lp-ask__field textarea { min-height: 7rem; resize: vertical; }
+.lp-ask__field textarea { min-height: 9rem; resize: vertical; }
 
 .lp-ask__field select {
   appearance: none;
@@ -924,13 +924,15 @@
 .lp-ask__submit {
   grid-column: 1 / -1;
   width: 100%;
-  margin-block-start: 0.2rem;
+  min-height: 56px;
+  margin-block-start: 0.3rem;
+  font-size: 1.02rem;
 }
 
 .lp-ask__note {
-  margin: 0.9rem 0 0;
+  margin: 1rem 0 0;
   color: var(--lp-text-muted);
-  font-size: 0.82rem;
+  font-size: 0.88rem;
   line-height: 1.9;
 }
 
@@ -939,7 +941,7 @@
 .lp-ask__side { display: grid; gap: 0.9rem; }
 
 .lp-ask__card {
-  padding: 1.15rem 1.2rem;
+  padding: 1.35rem 1.4rem;
   border: 1px solid var(--lp-border);
   border-radius: var(--lp-radius-sm);
   background: rgba(255, 255, 255, 0.72);
@@ -969,16 +971,16 @@
   color: var(--gold);
 }
 
-.lp-ask__card h4 {
-  margin: 0 0 0.35rem;
-  font-size: 0.98rem;
+.lp-ask__card h3 {
+  margin: 0 0 0.4rem;
+  font-size: 1.02rem;
   line-height: 1.7;
 }
 
 .lp-ask__card p {
-  margin: 0 0 0.8rem;
+  margin: 0 0 0.9rem;
   color: var(--lp-text-muted);
-  font-size: 0.88rem;
+  font-size: 0.9rem;
   line-height: 1.95;
 }
 
@@ -2140,7 +2142,7 @@
   .lp-ask__fields { grid-template-columns: minmax(0, 1fr); }
   .lp-ask__field--full,
   .lp-ask__submit { grid-column: auto; }
-  .lp-ask { padding: 1.25rem 1.1rem; }
+  .lp-ask { padding: 1.4rem 1.15rem; }
   .lp-hero__actions .lp__btn { width: 100%; }
   .lp-pricing__grid { grid-template-columns: minmax(0, 1fr); }
   .lp-quota { grid-template-columns: minmax(0, 1fr); }
