@@ -1594,11 +1594,14 @@ body.is-panel:not(.is-admin) .pn-challenges__kpis dd small {
   letter-spacing: 0;
 }
 
-/* Row two: search plus the three selects across the full width, one line. */
+/* Row two: a fixed track grid so every control has a definite width on one
+   line. The search takes the largest share and each select gets a column wide
+   enough for its longest option ("همهٔ موضوع‌ها"). Icons are drawn on the
+   inline-start (right in RTL) side. */
 body.is-panel:not(.is-admin) .pn-challenge-filters {
-  display: flex;
-  flex-wrap: nowrap;
-  gap: 0.6rem;
+  display: grid;
+  grid-template-columns: minmax(280px, 2.2fr) repeat(3, minmax(0, 1fr));
+  gap: 0.7rem;
   margin: 0;
   padding-block-start: clamp(0.9rem, 2vw, 1.3rem);
   border-top: 1px solid var(--pn-line);
@@ -1606,39 +1609,33 @@ body.is-panel:not(.is-admin) .pn-challenge-filters {
 
 body.is-panel:not(.is-admin) .pn-challenge-filters input,
 body.is-panel:not(.is-admin) .pn-challenge-filters select {
-  height: 62px;
-  min-height: 62px;
+  width: 100%;
   min-width: 0;
+  height: 62px;
+  padding-inline: 2.6rem 1.1rem;
   border: 1px solid #ddd6ea;
   border-radius: 15px;
-  text-overflow: ellipsis;
   color: var(--pn-ink);
   font: inherit;
   font-size: 1.05rem;
   font-weight: 600;
+  text-overflow: ellipsis;
   box-shadow: 0 1px 2px rgb(28 20 48 / 0.05);
   transition: border-color 0.16s ease, box-shadow 0.16s ease;
+  background: #fff no-repeat right 0.95rem center / 18px;
 }
 
-/* Icons sit on the inline-start side, which is the right edge in this RTL
-   layout, so long-form padding uses logical sides to keep text clear of them. */
 body.is-panel:not(.is-admin) .pn-challenge-filters input {
-  flex: 2 1 260px;
-  min-width: 180px;
-  padding-inline: 2.6rem 1.15rem;
-  background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238a8499' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.6-3.6'/%3E%3C/svg%3E") no-repeat right 1rem center / 18px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238a8499' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.6-3.6'/%3E%3C/svg%3E");
 }
 
 body.is-panel:not(.is-admin) .pn-challenge-filters select {
-  flex: 1 1 auto;
-  width: auto;
-  min-width: 0;
-  max-width: 22rem;
-  padding-inline: 2.35rem 0.9rem;
   appearance: none;
   white-space: nowrap;
-  background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238a8499' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 0.85rem center / 16px;
   cursor: pointer;
+  padding-inline: 2.4rem 0.9rem;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238a8499' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-size: 16px;
 }
 
 body.is-panel:not(.is-admin) .pn-challenge-filters input::placeholder {
@@ -2023,6 +2020,12 @@ body.is-panel:not(.is-admin) .pn-challenges__empty {
 }
 
 @media (max-width: 1080px) {
+  body.is-panel:not(.is-admin) .pn-challenge-filters {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  body.is-panel:not(.is-admin) .pn-challenge-filters input { grid-column: 1 / -1; }
+
   body.is-panel:not(.is-admin) .pn-challenges__intro {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -2042,13 +2045,12 @@ body.is-panel:not(.is-admin) .pn-challenges__empty {
   }
 
   body.is-panel:not(.is-admin) .pn-challenge-filters {
-    flex-wrap: wrap;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   body.is-panel:not(.is-admin) .pn-challenge-filters :is(input, select) {
-    flex: 1 1 100%;
-    height: 46px;
-    min-height: 46px;
+    grid-column: auto;
+    height: 50px;
     font-size: 16px;
   }
 }
