@@ -1079,7 +1079,7 @@ body.is-panel:not(.is-admin) .pn-projects__hero {
   position: relative;
   isolation: isolate;
   display: grid;
-  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
   gap: clamp(1.25rem, 3vw, 2.5rem);
   padding: clamp(1.4rem, 3vw, 2.25rem);
   border: 1px solid var(--pn-line);
@@ -1124,30 +1124,44 @@ body.is-panel:not(.is-admin) .pn-projects__intro p {
   font-size: 0.96rem;
 }
 
+/* One line, never wrapped: the name field takes the remaining width and the
+   two buttons keep their intrinsic size. Below 700px the whole bar stacks. */
 body.is-panel:not(.is-admin) .pn-projects__actions {
   display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
+  flex-wrap: nowrap;
+  align-items: stretch;
   gap: 0.6rem;
   margin-block-start: 0.5rem;
+  min-width: 0;
 }
 
 body.is-panel:not(.is-admin) .pn-projects__actions .stack-form {
   display: flex;
   gap: 0.5rem;
-  align-items: flex-end;
-  flex: 1 1 320px;
+  align-items: stretch;
+  flex: 1 1 auto;
+  min-width: 0;
   margin: 0;
+  flex-wrap: nowrap;
 }
 
 body.is-panel:not(.is-admin) .pn-projects__actions label {
   display: none;
 }
 
+body.is-panel:not(.is-admin) .pn-projects__actions .pn-btn {
+  flex: none;
+  white-space: nowrap;
+  min-height: 46px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
 body.is-panel:not(.is-admin) .pn-projects__actions input {
   flex: 1 1 auto;
   min-width: 0;
-  min-height: 44px;
+  min-height: 46px;
   padding: 0.55rem 0.9rem;
   border: 1px solid var(--pn-line);
   border-radius: var(--pn-radius-sm);
@@ -1469,14 +1483,32 @@ body.is-panel:not(.is-admin) .pn-projects__picker .pn-btn {
   }
 }
 
+/* After the single-column collapse below 1000px, 861–1000px still has room for
+a single-line create bar, so the hero goes back to two columns there (later
+in the sheet, so it wins). */
+@media (min-width: 861px) and (max-width: 1000px) {
+  body.is-panel:not(.is-admin) .pn-projects__hero {
+    grid-template-columns: minmax(0, 2.2fr) minmax(0, 1fr);
+  }
+
+  body.is-panel:not(.is-admin) .pn-projects__kpis {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 @media (max-width: 700px) {
   body.is-panel:not(.is-admin) .pn-projects__kpis {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
+  body.is-panel:not(.is-admin) .pn-projects__actions {
+    flex-wrap: wrap;
+  }
+
   body.is-panel:not(.is-admin) .pn-projects__actions .stack-form {
     flex-direction: column;
     align-items: stretch;
+    flex: 1 1 100%;
   }
 
   body.is-panel:not(.is-admin) .pn-projects__actions .pn-btn {
