@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 function ws_assets(): void {
-    echo '<link rel="stylesheet" href="/assets/workspace.css?v=11"><script src="/assets/workspace.js?v=7" defer></script>';
+    echo '<link rel="stylesheet" href="/assets/workspace.css?v=13"><script src="/assets/workspace.js?v=8" defer></script>';
 }
 function ws_form(string $action): void {
     echo '<form action="/workspace/'.h($action).'" method="post" enctype="multipart/form-data" class="stack-form" data-ws-form><input type="hidden" name="csrf" value="'.h(csrf()).'">';
@@ -109,20 +109,24 @@ function ws_index(array $u): void {
     echo '</section>';
 }
 
-function ws_challenge_card(int $index,array $p,?array $workspace,bool $done): void {
-    $state=$done ? 'done' : ($workspace ? 'active' : 'new');
-    echo '<article class="ws-challenge-card is-'.$state.'" id="challenge-'.$index.'">';
-    echo '<div class="ws-challenge-top"><span class="ws-challenge-index" aria-label="چالش '.fa($index+1).'">'.fa($index+1).'</span><span class="ws-challenge-topic">'.h($p['topic']).'</span>'.($done?'<span class="ws-challenge-badge">تکمیل‌شده</span>':'').'</div>';
-    echo '<h3><a href="/project/'.$index.'">'.h($p['title']).'</a></h3>';
-    echo '<div class="ws-challenge-meta-row"><span class="ws-challenge-time"><span class="ws-challenge-time-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="9"/><path d="M12 7.5V12l3 1.8"/></svg></span>'.fa((int)$p['minutes']).' دقیقه</span><span class="ws-reward-xp">'.fa((int)$p['xp']).' XP</span></div>';
-    echo '<p class="ws-challenge-desc">'.h($p['description']).'</p>';
-    echo '<p class="ws-challenge-goal"><span class="ws-challenge-goal-label">هدف</span>'.h($p['goal']).'</p>';
-    echo '<a class="ws-challenge-guide-link" href="/project/'.$index.'">راهنمای کامل پروژه، ورودی و خروجی ←</a>';
-    if ($workspace && $workspace['deleted_at']!==null) {
-        ws_form('restore'); echo '<input type="hidden" name="id" value="'.(int)$workspace['project_id'].'"><input type="hidden" name="revision" value="'.(int)$workspace['revision'].'"><button class="btn btn-outline">بازیابی از سطل بازیافت</button></form>';
-    } elseif ($workspace) echo '<a class="btn btn-primary" href="/dashboard/workspace/'.(int)$workspace['project_id'].'">ادامه در میزکار</a>';
-    else { ws_form('create'); echo '<input type="hidden" name="challenge_index" value="'.$index.'"><button class="btn btn-primary">شروع در میزکار</button></form>'; }
-    echo '</article>';
+function ws_challenge_card(array $p,int $index,?array $workspace,bool $done): void {
+    $level=(string)$p['level'];
+    $state=$done ? 'done' : ($workspace && $workspace['deleted_at']===null ? 'active' : ($workspace ? 'restore' : 'new'));
+    $labels=['done'=>['pn-status--done','تأییدشده'],'active'=>['pn-status--run','در جریان'],'restore'=>['pn-status--idle','در سطل بازیافت'],'new'=>['pn-status--idle','شروع‌نشده']];
+    echo '<article class="pn-challenge is-'.$state.'" id="challenge-'.$index.'" data-challenge data-topic="'.h($p['topic']).'" data-level="'.h($level).'" data-state="'.$state.'">';
+    echo '<div class="pn-challenge__top"><span class="pn-challenge__index" aria-hidden="true">'.fa($index+1).'</span><span class="pn-challenge__topic">'.h($p['topic']).'</span><span class="pn-challenge__level">'.h($level).'</span><span class="pn-status '.$labels[$state][0].'">'.$labels[$state][1].'</span></div>';
+    echo '<h3 class="pn-challenge__title"><a href="/project/'.$index.'">'.h($p['title']).'</a></h3>';
+    echo '<p class="pn-challenge__desc">'.h($p['description']).'</p>';
+    echo '<p class="pn-challenge__goal"><span>هدف</span>'.h($p['goal']).'</p>';
+    echo '<dl class="pn-challenge__meta"><div><dt>زمان</dt><dd>'.fa((int)$p['minutes']).' دقیقه</dd></div><div><dt>جایزه</dt><dd>'.fa((int)$p['xp']).' XP</dd></div></dl>';
+    echo '<div class="pn-challenge__foot">';
+    if ($state==='restore') {
+        ws_form('restore'); echo '<input type="hidden" name="id" value="'.(int)$workspace['project_id'].'"><input type="hidden" name="revision" value="'.(int)$workspace['revision'].'"><button class="pn-btn pn-btn--ghost">بازیابی پروژه</button></form>';
+    } elseif ($state==='active') linkto('dashboard/workspace/'.(int)$workspace['project_id'],'ادامه در میزکار','pn-btn pn-btn--primary');
+    elseif ($state==='done') {
+        linkto('project/'.$index,'مرور و بازبینی','pn-btn pn-btn--ghost');
+    } else { ws_form('create'); echo '<input type="hidden" name="challenge_index" value="'.$index.'"><button class="pn-btn pn-btn--primary">شروع چالش</button></form>'; }
+    echo '<a class="pn-challenge__guide" href="/project/'.$index.'">راهنما</a></div></article>';
 }
 function ws_challenges(array $u): void {
     ws_assets();
@@ -130,15 +134,40 @@ function ws_challenges(array $u): void {
     $weekly=lp_weekly_challenge();
     $workspaces=[];
     foreach (q('SELECT p.catalog_index,w.project_id,w.deleted_at,w.revision FROM projects p JOIN project_workspaces w ON w.project_id=p.id WHERE p.user_id=? AND p.catalog_index>=100',[$userId])->fetchAll() as $row) $workspaces[(int)$row['catalog_index']-100]=$row;
-    $completed=q('SELECT learning_key FROM project_completions WHERE user_id=?',[$userId])->fetchAll(PDO::FETCH_COLUMN);
-    $doneCount=count($completed);
-    $totalXp=lp_xp($userId);
-    echo '<section class="ws-challenges"><div class="ws-heading"><div><span class="eyebrow">تمرین، اجرا، پیشرفت</span><h1>چالش‌های پایتون و داده</h1><p>هر چالش با هدف، ورودی، خروجی و معیار موفقیت روشن آمده است. با ارزیابی موفق XP می‌گیری.</p></div><a class="btn btn-outline" href="/dashboard/workspace">میزکار من</a></div><p role="status" aria-live="polite" data-ws-message></p>';
-    $p=PROJECTS[$weekly['index']];
-    echo '<article class="ws-weekly" id="weekly-challenge"><div><span class="ws-weekly-label">چالش هفتگی</span><h2>'.h($p['title']).'</h2><p>'.h($p['goal']).'</p><p class="ws-weekly-dates">از '.h(jdate($weekly['start'])).' تا '.h(jdate(gmdate('Y-m-d H:i:s',strtotime($weekly['end'].' UTC')-1))).' · تعویض دوشنبه، ساعت ۰۰:۰۰ UTC</p></div><div class="ws-weekly-action"><span>'.fa((int)$p['xp']).' XP با ارزیابی موفق</span><a class="btn btn-primary" href="#challenge-'.$weekly['index'].'">مشاهده چالش این هفته</a></div></article>';
-    echo '<div class="ws-section-heading"><h2>همهٔ چالش‌ها</h2><span>'.fa(count(PROJECTS)).' تمرین قابل اجرا</span></div><p class="muted">چالش هفتگی از همین مجموعه انتخاب می‌شود. امتیاز هر مسئله فقط یک بار ثبت می‌شود؛ شروع یا اجرای عادی جایزه ندارد و پایان هفته دسترسی تمرین را نمی‌بندد.</p><div class="ws-challenge-grid">';
-    foreach (PROJECTS as $index=>$p) ws_challenge_card((int)$index,$p,$workspaces[$index] ?? null,in_array($p['key'],$completed,true));
-    echo '</div></section>';
+    $completed=q('SELECT learning_key,xp FROM project_completions WHERE user_id=?',[$userId])->fetchAll();
+    $doneKeys=array_column($completed,'learning_key');
+    $doneSet=array_flip($doneKeys);
+    $doneCount=count($doneSet);
+    $total=count(PROJECTS);
+    $totalXp=0; foreach ($completed as $row) $totalXp+=(int)$row['xp'];
+    $activeCount=0; foreach ($workspaces as $row) if ($row['deleted_at']===null) $activeCount++;
+    $weeklyIndex=(int)$weekly['index'];
+    $weeklyDone=isset($doneSet[PROJECTS[$weeklyIndex]['key'] ?? '']);
+    $weeklyWs=$workspaces[$weeklyIndex] ?? null;
+    $topics=[]; $levels=[];
+    foreach (PROJECTS as $p) { $topics[$p['topic']]=true; $levels[$p['level']]=true; }
+
+    echo '<section class="pn-challenges ws-challenges">';
+    echo '<header class="pn-challenges__hero"><div><span class="pn-eyebrow">تمرین، اجرا، پیشرفت</span><h1>چالش‌های پایتون و داده</h1><p>'.$total.($total>0?'':'').' مسئلهٔ واقعی با هدف، معیار موفقیت و دیتاست مشخص. داخل میزکار بنویس، ارزیابی کن و XP واقعی بگیر — هر مسئله فقط یک‌بار امتیاز دارد.</p><div class="pn-challenge-filters" role="group" aria-label="فیلتر چالش‌ها"><input type="search" id="pn-challenge-search" placeholder="جست‌وجوی عنوان…" aria-label="جست‌وجوی چالش" data-challenge-search>';
+    echo '<select data-challenge-filter="topic" aria-label="موضوع"><option value="">همهٔ موضوع‌ها</option>';
+    foreach (array_keys($topics) as $topic) echo '<option value="'.h($topic).'">'.h($topic).'</option>';
+    echo '</select><select data-challenge-filter="level" aria-label="سطح"><option value="">همهٔ سطح‌ها</option>';
+    foreach (array_keys($levels) as $level) echo '<option value="'.h($level).'">'.h($level).'</option>';
+    echo '</select><select data-challenge-filter="state" aria-label="وضعیت"><option value="">همهٔ وضعیت‌ها</option><option value="new">شروع‌نشده</option><option value="active">در جریان</option><option value="done">تأییدشده</option></select></div></div><dl class="pn-challenges__kpis"><div><dt>تأییدشده</dt><dd>'.fa($doneCount).' <small>از '.fa($total).'</small></dd></div><div><dt>در جریان</dt><dd>'.fa($activeCount).'</dd></div><div><dt>XP از چالش‌ها</dt><dd>'.fa($totalXp).'</dd></div><div><dt>پیشرفت</dt><dd>'.fa($total>0?(int)round($doneCount/$total*100):0).'٪</dd></div></dl></header>';
+    echo '<p role="status" aria-live="polite" data-ws-message></p>';
+
+    $p=PROJECTS[$weeklyIndex];
+    echo '<article class="pn-weekly" id="weekly-challenge"><div class="pn-weekly__copy"><span class="pn-weekly__label">چالش هفتگی</span><h2>'.h($p['title']).'</h2><p>'.h($p['goal']).'</p><p class="pn-weekly__dates">از '.h(jdate($weekly['start'])).' تا '.h(jdate(gmdate('Y-m-d H:i:s',strtotime($weekly['end'].' UTC')-1))).' · تعویض دوشنبه، ۰۰:۰۰ UTC</p></div><div class="pn-weekly__action"><span class="pn-weekly__xp">'.fa((int)$p['xp']).' XP با ارزیابی موفق</span>';
+    if ($weeklyDone) echo '<span class="pn-status pn-status--done">این هفته تأیید شد</span>';
+    elseif ($weeklyWs && $weeklyWs['deleted_at']===null) linkto('dashboard/workspace/'.(int)$weeklyWs['project_id'],'ادامهٔ چالش هفته','pn-btn pn-btn--primary');
+    else { ws_form('create'); echo '<input type="hidden" name="challenge_index" value="'.$weeklyIndex.'"><button class="pn-btn pn-btn--primary">شروع چالش هفته</button></form>'; }
+    echo '<a class="pn-weekly__link" href="#challenge-'.$weeklyIndex.'">دیدن در فهرست</a></div></article>';
+
+    echo '<div class="pn-challenges__head"><h2>همهٔ چالش‌ها</h2><span data-challenge-count>'.fa($total).' چالش</span></div>';
+    echo '<p class="pn-challenges__note">امتیاز هر مسئله فقط یک بار ثبت می‌شود؛ شروع یا اجرای عادی جایزه ندارد و پایان هفته دسترسی تمرین را نمی‌بندد.</p>';
+    echo '<div class="pn-challenges__grid">';
+    foreach (PROJECTS as $index=>$p) ws_challenge_card($p,(int)$index,$workspaces[$index] ?? null,isset($doneSet[$p['key']]));
+    echo '</div><p class="pn-challenges__empty" data-challenge-empty hidden>چالشی با این فیلتر پیدا نشد. فیلترها را پاک کن تا همهٔ '.fa($total).' چالش را ببینی.</p></section>';
 }
 function ws_editor(array $u,int $id): void {
     $row=ws_owned((int)$u['id'],$id); $definition=lp_definition((int)$row['catalog_index']); ws_assets();

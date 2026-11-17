@@ -461,3 +461,46 @@
   window.addEventListener('pagehide', () => { artifactUrls.forEach(url => URL.revokeObjectURL(url)); if (previewUrl) URL.revokeObjectURL(previewUrl); });
   load().catch(error => message(error.message));
 })();
+
+/* Challenges index: client-side filtering over the catalogue that is already
+   rendered on the page. Nothing is fetched; counts come from the DOM. */
+(() => {
+  const root = document.querySelector('.pn-challenges');
+  if (!root) return;
+  const search = root.querySelector('[data-challenge-search]');
+  const selects = Array.from(root.querySelectorAll('[data-challenge-filter]'));
+  const cards = Array.from(root.querySelectorAll('[data-challenge]'));
+  const count = root.querySelector('[data-challenge-count]');
+  const empty = root.querySelector('[data-challenge-empty]');
+  if (!search || !cards.length) return;
+
+  const norm = value => (value || '').toString().trim().toLowerCase();
+  const fa = value => value.toLocaleString('fa-IR');
+
+  const apply = () => {
+    const query = norm(search.value);
+    const picks = selects.map(select => [select.dataset.challengeFilter, norm(select.value)]);
+    let shown = 0;
+    cards.forEach(card => {
+      const title = norm(card.querySelector('.pn-challenge__title')?.textContent);
+      let match = query === '' || title.includes(query);
+      picks.forEach(([key, value]) => {
+        if (!match || value === '') return;
+        match = norm(card.dataset[key]) === value;
+      });
+      card.hidden = !match;
+      if (match) shown++;
+    });
+    if (count) count.textContent = fa(shown) + ' چالش';
+    if (empty) empty.hidden = shown !== 0;
+  };
+
+  let frame = 0;
+  const schedule = () => {
+    if (frame) return;
+    frame = requestAnimationFrame(() => { frame = 0; apply(); });
+  };
+  search.addEventListener('input', schedule);
+  selects.forEach(select => select.addEventListener('change', apply));
+  apply();
+})();
