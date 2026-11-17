@@ -1606,34 +1606,38 @@ body.is-panel:not(.is-admin) .pn-challenge-filters {
 
 body.is-panel:not(.is-admin) .pn-challenge-filters input,
 body.is-panel:not(.is-admin) .pn-challenge-filters select {
-  height: 58px;
-  min-height: 58px;
+  height: 62px;
+  min-height: 62px;
   min-width: 0;
-  padding: 0 2.8rem 0 1.15rem;
   border: 1px solid #ddd6ea;
   border-radius: 15px;
   text-overflow: ellipsis;
   color: var(--pn-ink);
   font: inherit;
-  font-size: 1.02rem;
+  font-size: 1.05rem;
   font-weight: 600;
   box-shadow: 0 1px 2px rgb(28 20 48 / 0.05);
   transition: border-color 0.16s ease, box-shadow 0.16s ease;
 }
 
+/* Icons sit on the inline-start side, which is the right edge in this RTL
+   layout, so long-form padding uses logical sides to keep text clear of them. */
 body.is-panel:not(.is-admin) .pn-challenge-filters input {
-  flex: 1 1 0;
-  min-width: 140px;
-  padding-inline: 1.15rem 2.6rem;
-  background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238a8499' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.6-3.6'/%3E%3C/svg%3E") no-repeat left 0.85rem center / 18px;
+  flex: 2 1 260px;
+  min-width: 180px;
+  padding-inline: 2.6rem 1.15rem;
+  background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238a8499' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.6-3.6'/%3E%3C/svg%3E") no-repeat right 1rem center / 18px;
 }
 
 body.is-panel:not(.is-admin) .pn-challenge-filters select {
-  flex: 0 0 auto;
+  flex: 1 1 auto;
   width: auto;
+  min-width: 0;
+  max-width: 22rem;
+  padding-inline: 2.35rem 0.9rem;
   appearance: none;
   white-space: nowrap;
-  background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238a8499' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat left 0.85rem center / 16px;
+  background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238a8499' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 0.85rem center / 16px;
   cursor: pointer;
 }
 
