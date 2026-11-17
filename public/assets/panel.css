@@ -1597,7 +1597,7 @@ body.is-panel:not(.is-admin) .pn-challenges__kpis dd small {
 /* Row two: search plus the three selects across the full width, one line. */
 body.is-panel:not(.is-admin) .pn-challenge-filters {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: 0.6rem;
   margin: 0;
   padding-block-start: clamp(0.9rem, 2vw, 1.3rem);
@@ -1622,15 +1622,15 @@ body.is-panel:not(.is-admin) .pn-challenge-filters select {
 }
 
 body.is-panel:not(.is-admin) .pn-challenge-filters input {
-  flex: 1 1 220px;
-  min-width: 0;
+  flex: 1 1 0;
+  min-width: 140px;
   padding-inline: 1.15rem 2.6rem;
   background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238a8499' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.6-3.6'/%3E%3C/svg%3E") no-repeat left 0.85rem center / 18px;
 }
 
 body.is-panel:not(.is-admin) .pn-challenge-filters select {
-  flex: 0 0 220px;
-  width: 220px;
+  flex: 0 0 auto;
+  width: auto;
   appearance: none;
   white-space: nowrap;
   background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238a8499' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat left 0.85rem center / 16px;
@@ -2019,9 +2019,6 @@ body.is-panel:not(.is-admin) .pn-challenges__empty {
 }
 
 @media (max-width: 1080px) {
-  body.is-panel:not(.is-admin) .pn-challenge-filters { flex-wrap: wrap; }
-  body.is-panel:not(.is-admin) .pn-challenge-filters select { flex: 1 1 180px; width: auto; }
-
   body.is-panel:not(.is-admin) .pn-challenges__intro {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -2038,6 +2035,10 @@ body.is-panel:not(.is-admin) .pn-challenges__empty {
 
   body.is-panel:not(.is-admin) .pn-challenges__kpis {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  body.is-panel:not(.is-admin) .pn-challenge-filters {
+    flex-wrap: wrap;
   }
 
   body.is-panel:not(.is-admin) .pn-challenge-filters :is(input, select) {
