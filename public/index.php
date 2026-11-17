@@ -25,7 +25,7 @@ header('Referrer-Policy: strict-origin-when-cross-origin');
 header('X-Frame-Options: DENY');
 $aparatPolicy=($path==='course/ai-foundations' || preg_match('~^dashboard/course/[a-z0-9-]+$~D',$path)) ? ' https://www.aparat.com' : '';
 $seoNonce=base64_encode(random_bytes(18));
-header("Content-Security-Policy: default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self' 'nonce-".$seoNonce."'".$aparatPolicy."; frame-src 'self'".$aparatPolicy."; font-src 'self'; form-action 'self'; base-uri 'self'; frame-ancestors 'none'");
+header("Content-Security-Policy: default-src 'self'; img-src 'self' data: https://trustseal.enamad.ir; style-src 'self'; script-src 'self' 'nonce-".$seoNonce."'".$aparatPolicy."; frame-src 'self'".$aparatPolicy."; font-src 'self'; form-action 'self'; base-uri 'self'; frame-ancestors 'none'");
 require_once dirname(__DIR__).'/src/app.php';
 require_once dirname(__DIR__).'/src/views.php';
 require_once dirname(__DIR__).'/src/router.php';
