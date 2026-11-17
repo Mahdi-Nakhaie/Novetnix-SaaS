@@ -19,18 +19,38 @@
       if (!event.defaultPrevented && !window.confirm(button.dataset.confirm)) event.preventDefault();
     });
   });
+  document.querySelectorAll('.pn-categories [data-ws-form] :is(input,select,textarea)').forEach(field => {
+    const custom = field.tagName === 'SELECT';
+    field.addEventListener('invalid', () => {
+      if (custom) field.setCustomValidity('یک گزینه انتخاب کنید.');
+      message(field.validationMessage);
+    });
+    field.addEventListener('input', () => { if (custom) field.setCustomValidity(''); });
+    field.addEventListener('change', () => { if (custom) field.setCustomValidity(''); });
+  });
   document.querySelectorAll('[data-ws-form]').forEach(form => {
     form.addEventListener('submit', async event => {
+      // Category actions answer with a redirect and a flash message, which fetch
+      // cannot surface, so they are left to the browser.
+      if (form.action.includes('/category/')) return;
       event.preventDefault();
       const button = form.querySelector('button');
       if (button.disabled) return;
+      const label = button.textContent;
       button.disabled = true;
+      button.setAttribute('aria-busy', 'true');
+      button.textContent = 'در حال ذخیره…';
       try {
         const result = await request(form.action, new FormData(form));
         if (form.action.endsWith('/create') || form.action.endsWith('/legacy')) location.assign('/dashboard/workspace/' + result.id);
         else if (form.action.endsWith('/admin-template-save')) location.assign('/dashboard/workspace-templates?edit=' + result.id);
         else location.reload();
-      } catch (error) { message(error.message); button.disabled = false; }
+      } catch (error) {
+        message(error.message);
+        button.disabled = false;
+        button.removeAttribute('aria-busy');
+        button.textContent = label;
+      }
     });
   });
   const root = document.querySelector('[data-ws-project]');

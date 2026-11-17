@@ -1450,6 +1450,11 @@ body.is-panel:not(.is-admin) .pn-category__main > span {
   font-weight: 700;
 }
 
+body.is-panel:not(.is-admin) .pn-category__main > span.is-zero {
+  color: #b3adc2;
+  font-weight: 600;
+}
+
 body.is-panel:not(.is-admin) .pn-category__actions {
   display: flex;
   flex-wrap: wrap;
@@ -1515,9 +1520,20 @@ body.is-panel:not(.is-admin) .pn-btn--danger {
   border-color: #f0c9d1;
 }
 
+body.is-panel:not(.is-admin) .pn-projects__empty.is-filtered {
+  align-items: flex-start;
+  border-style: solid;
+  border-color: var(--pn-line);
+  background: #fcfbfe;
+}
+
+body.is-panel:not(.is-admin) .pn-projects__empty.is-filtered .pn-btn {
+  align-self: flex-start;
+  margin-block-start: 0.35rem;
+}
+
 body.is-panel:not(.is-admin) .pn-categories__empty,
-body.is-panel:not(.is-admin) .pn-categories__note,
-body.is-panel:not(.is-admin) .pn-projects__empty-note {
+body.is-panel:not(.is-admin) .pn-categories__note {
   margin: 0 0 0.75rem;
   color: var(--pn-muted);
   font-size: 0.84rem;
@@ -2390,6 +2406,22 @@ in the sheet, so it wins). */
   body.is-panel:not(.is-admin) .stat-grid { grid-template-columns: minmax(0, 1fr); }
   body.is-panel:not(.is-admin) .panel-content { padding: 1rem; gap: 1.1rem; }
   body.is-panel:not(.is-admin) .pn-progress { top: 60px; }
+}
+
+@media (max-width: 640px) {
+  body.is-panel:not(.is-admin) .pn-categories { padding: 1rem; }
+  body.is-panel:not(.is-admin) .pn-category { flex-direction: column; align-items: stretch; }
+  body.is-panel:not(.is-admin) .pn-category__actions { justify-content: flex-start; }
+  /* 16px keeps iOS Safari from zooming into a focused field. */
+  body.is-panel:not(.is-admin) .pn-category__edit .stack-form input,
+  body.is-panel:not(.is-admin) .pn-category__edit .stack-form textarea,
+  body.is-panel:not(.is-admin) .pn-categories__create .stack-form input,
+  body.is-panel:not(.is-admin) .pn-project__category select { font-size: 16px; }
+  body.is-panel:not(.is-admin) .pn-category__edit .stack-form,
+  body.is-panel:not(.is-admin) .pn-categories__create .stack-form { max-width: none; }
+  body.is-panel:not(.is-admin) .pn-projects__scope { flex-wrap: nowrap; overflow-x: auto; padding-block-end: 0.35rem; scrollbar-width: thin; }
+  body.is-panel:not(.is-admin) .pn-projects__scope a { flex: 0 0 auto; }
+  body.is-panel:not(.is-admin) .pn-project__category label { flex-basis: 100%; }
 }
 
 @media (prefers-reduced-motion: reduce) {

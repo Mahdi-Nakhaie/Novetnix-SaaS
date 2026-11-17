@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 function ws_assets(): void {
-    echo '<link rel="stylesheet" href="/assets/workspace.css?v=14"><script src="/assets/workspace.js?v=9" defer></script>';
+    echo '<link rel="stylesheet" href="/assets/workspace.css?v=14"><script src="/assets/workspace.js?v=10" defer></script>';
 }
 function ws_form(string $action): void {
     echo '<form action="/workspace/'.h($action).'" method="post" enctype="multipart/form-data" class="stack-form" data-ws-form><input type="hidden" name="csrf" value="'.h(csrf()).'">';
@@ -24,9 +24,10 @@ function ws_categories_panel(array $u,array $rules): void {
     if ($categories) {
         echo '<ul class="pn-categories__list">';
         foreach ($categories as $category) {
-            $assignable=(int)($category['project_count'] ?? 0);
-            echo '<li class="pn-category"><div class="pn-category__main"><h3>'.h($category['name']).'</h3>'.($category['description']!==''?'<p>'.nl2br(h((string)$category['description'])).'</p>':'').'<span>'.fa($assignable).' پروژه</span></div><div class="pn-category__actions">';
-            if ((int)$category['project_count']>0) echo '<a class="pn-link-button" href="/dashboard/projects?category='.(int)$category['id'].'">دیدن پروژه‌ها</a>';
+            $projects=(int)($category['project_count'] ?? 0);
+            $countLabel=$projects===0 ? 'بدون پروژه' : fa($projects).' پروژه';
+            echo '<li class="pn-category"><div class="pn-category__main"><h3>'.h($category['name']).'</h3>'.($category['description']!==''?'<p>'.nl2br(h((string)$category['description'])).'</p>':'').'<span'.($projects===0?' class="is-zero"':'').'>'.$countLabel.'</span></div><div class="pn-category__actions">';
+            if ($projects>0) echo '<a class="pn-link-button" href="/dashboard/projects?category='.(int)$category['id'].'">دیدن پروژه‌ها</a>';
             if ($rules['editable']) {
                 echo '<details class="pn-category__edit"><summary>ویرایش</summary>';
                 ws_form('category/update'); echo '<input type="hidden" name="id" value="'.(int)$category['id'].'"><input type="hidden" name="revision" value="'.(int)$category['revision'].'"><label>نام<input name="name" required maxlength="'.(int)$rules['name_chars'].'" value="'.h($category['name']).'"></label><label>توضیحات<textarea name="description" rows="2" maxlength="2000">'.h($category['description']).'</textarea></label><button class="pn-btn pn-btn--primary">ذخیره تغییرات</button></form>';
@@ -39,7 +40,7 @@ function ws_categories_panel(array $u,array $rules): void {
         echo '<p class="pn-categories__empty">هنوز دسته‌بندی نساخته‌ای. اولین دسته را با یک نام بساز؛ مثلاً «تمرین‌های پایتون» یا «پروژه‌های آزاد».</p>';
     }
     echo '<details class="pn-categories__create"'.($categories?'':' open').'><summary>دسته‌بندی جدید</summary>';
-    ws_form('category/create'); echo '<label>نام دسته‌بندی<input name="name" required maxlength="'.(int)$rules['name_chars'].'" placeholder="مثلاً تمرین‌های پایتون"></label><label>توضیحات<input name="description" maxlength="2000" placeholder="اختیاری"></label><button class="pn-btn pn-btn--primary">ساخت دسته‌بندی</button></form></details>';
+    ws_form('category/create'); echo '<label>نام دسته‌بندی<input name="name" required maxlength="'.(int)$rules['name_chars'].'" placeholder="مثلاً تمرین‌های پایتون" autocomplete="off"></label><label>توضیحات<input name="description" maxlength="2000" placeholder="اختیاری" autocomplete="off"></label><button class="pn-btn pn-btn--primary">ساخت دسته‌بندی</button></form></details>';
     if (!$rules['paid']) echo '<p class="pn-categories__note">پلن رایگان: ساخت و مشاهدهٔ دسته‌بندی. ویرایش دسته و اختصاص پروژه در پلن برنزی و بالاتر فعال است.</p>';
     elseif ($limit!==null && $count>=$limit) echo '<p class="pn-categories__note">سقف دسته‌بندی‌های حساب پر شده است؛ برای ساخت دستهٔ تازه یکی را حذف کن.</p>';
     echo '</section>';
@@ -96,15 +97,19 @@ function ws_index(array $u): void {
             echo '<a href="/dashboard/projects?category='.(int)$category['id'].'"'.($categoryFilter===(string)$category['id']?' aria-current="page"':'').'>'.h($category['name']).' <span>'.fa($count).'</span></a>';
         }
         $uncategorized=count(array_filter($activeRows,fn(array $row): bool=>$row['category_id']===null));
-        echo '<a href="/dashboard/projects?category=uncategorized"'.($categoryFilter==='uncategorized'?' aria-current="page"':'').'>بدون دسته‌بندی <span>'.fa($uncategorized).'</span></a></nav>';
+        if ($uncategorized>0 || $categoryFilter==='uncategorized') echo '<a href="/dashboard/projects?category=uncategorized"'.($categoryFilter==='uncategorized'?' aria-current="page"':'').'>بدون دسته‌بندی <span>'.fa($uncategorized).'</span></a>';
+        echo '</nav>';
         if ($categoryFilter!=='') {
             $activeRows=array_values(array_filter($activeRows,$categoryFilter==='uncategorized'
                 ? fn(array $row): bool=>$row['category_id']===null
                 : fn(array $row): bool=>(int)$row['category_id']===(int)$categoryFilter));
-            if (!$activeRows) echo '<p class="pn-projects__empty-note">'.($categoryFilter==='uncategorized'?'همهٔ پروژه‌های فعال دسته‌بندی شده‌اند.':'در این دسته‌بندی پروژهٔ فعالی نیست؛ از هر کارت، دستهٔ پروژه را انتخاب کن.').'</p>';
         }
     }
-    if (!$activeRows) {
+    if (!$activeRows && $categoryFilter!=='') {
+        // Filtered empty: the account may still hold projects elsewhere, so this
+        // must not read like the "you have no projects yet" onboarding state.
+        echo '<div class="pn-projects__empty is-filtered"><strong>'.($categoryFilter==='uncategorized'?'همهٔ پروژه‌های فعال دسته‌بندی شده‌اند':'در این دسته‌بندی پروژهٔ فعالی نیست').'</strong><p>'.($categoryFilter==='uncategorized'?'پروژه‌های تازه‌ای که بسازی و دسته انتخاب نکنی، همین‌جا دیده می‌شوند.':'از هر کارت پروژه، دستهٔ آن را از فهرست انتخاب کن یا یک پروژهٔ تازه بساز.').'</p><a class="pn-btn pn-btn--ghost" href="/dashboard/projects">دیدن همهٔ پروژه‌ها</a></div>';
+    } elseif (!$activeRows) {
         echo '<div class="pn-projects__empty"><strong>هنوز میزکاری نداری</strong><p>یک چالش را از کاتالوگ انتخاب کن یا پروژهٔ خالی بساز؛ فایل‌ها و تاریخچهٔ اجرا در حساب خودت ذخیره می‌شوند.</p>';
         linkto('dashboard/challenges','انتخاب از چالش‌ها','pn-btn pn-btn--primary'); echo '</div>';
     } else {

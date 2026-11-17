@@ -30,8 +30,9 @@ function route(): void {
     if ($path==='dashboard/workspace' || preg_match('~^dashboard/workspace/([1-9][0-9]*)$~D',$path,$workspaceMatch)) {
         $u=require_user(); $workspaceId=isset($workspaceMatch[1])?(int)$workspaceMatch[1]:0;
         if ($workspaceId) ws_owned((int)$u['id'],$workspaceId);
-        head_page('میزکار پایتون','',true); notice();
-        if ($workspaceId) ws_editor($u,$workspaceId); else ws_index($u);
+        head_page('میزکار پایتون','',true);
+        if ($workspaceId) { notice(); ws_editor($u,$workspaceId); }
+        else { echo '<main class="panel-content">'; notice(); ws_index($u); echo '</main>'; }
         foot_page(true); return;
     }
     if ($path==='dashboard/workspace-templates') {
