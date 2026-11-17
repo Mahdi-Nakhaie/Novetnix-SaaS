@@ -1500,10 +1500,10 @@ body.is-panel:not(.is-admin) .pn-challenges__hero {
   position: relative;
   isolation: isolate;
   display: grid;
-  grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
-  gap: clamp(1.25rem, 3vw, 2.5rem);
-  align-items: end;
-  padding: clamp(1.4rem, 3vw, 2.25rem);
+  grid-template-columns: minmax(0, 1fr) minmax(360px, 1.05fr);
+  gap: clamp(1.5rem, 3.5vw, 3rem);
+  align-items: center;
+  padding: clamp(1.6rem, 3vw, 2.4rem) clamp(1.5rem, 3vw, 2.5rem);
   border: 1px solid var(--pn-line);
   border-radius: calc(var(--pn-radius) + 4px);
   background:
@@ -1522,54 +1522,35 @@ body.is-panel:not(.is-admin) .pn-challenges__hero::after {
   mask-image: linear-gradient(180deg, rgb(0 0 0 / 0.9), transparent 85%);
 }
 
+body.is-panel:not(.is-admin) .pn-challenges__intro {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+  min-width: 0;
+}
+
 body.is-panel:not(.is-admin) .pn-challenges__hero h1 {
-  margin: 0.35rem 0 0.5rem;
-  font-size: clamp(1.6rem, 3vw, 2.3rem);
-  line-height: 1.35;
+  margin: 0;
+  font-size: clamp(1.7rem, 3vw, 2.4rem);
+  line-height: 1.4;
   letter-spacing: -0.02em;
 }
 
 body.is-panel:not(.is-admin) .pn-challenges__hero p {
   margin: 0;
-  max-width: 62ch;
+  max-width: 56ch;
   color: var(--pn-ink-2);
-  line-height: 1.95;
-  font-size: 0.95rem;
+  line-height: 2.05;
+  font-size: 1rem;
 }
 
-body.is-panel:not(.is-admin) .pn-challenge-filters {
+/* Everything that controls the grid sits in the right column, top-aligned:
+   counts first, then one filter row, then the weekly card lines up below. */
+body.is-panel:not(.is-admin) .pn-challenges__panel {
   display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  margin-block-start: 1rem;
-}
-
-body.is-panel:not(.is-admin) .pn-challenge-filters input,
-body.is-panel:not(.is-admin) .pn-challenge-filters select {
-  min-height: 42px;
+  flex-direction: column;
+  gap: 1rem;
   min-width: 0;
-  padding: 0.45rem 0.8rem;
-  border: 1px solid var(--pn-line);
-  border-radius: var(--pn-radius-sm);
-  background-color: #fff;
-  color: var(--pn-ink);
-  font: inherit;
-  font-size: 0.86rem;
-}
-
-body.is-panel:not(.is-admin) .pn-challenge-filters input {
-  flex: 1 1 220px;
-}
-
-body.is-panel:not(.is-admin) .pn-challenge-filters select {
-  flex: 0 1 150px;
-  cursor: pointer;
-}
-
-body.is-panel:not(.is-admin) .pn-challenge-filters :is(input, select):focus-visible {
-  outline: none;
-  border-color: var(--pn-brand);
-  box-shadow: 0 0 0 3px rgb(106 13 173 / 0.14);
 }
 
 body.is-panel:not(.is-admin) .pn-challenges__kpis {
@@ -1581,32 +1562,36 @@ body.is-panel:not(.is-admin) .pn-challenges__kpis {
 
 body.is-panel:not(.is-admin) .pn-challenges__kpis > div {
   display: grid;
-  gap: 0.15rem;
-  padding: 0.8rem 0.95rem;
-  border: 1px solid var(--pn-line);
-  border-radius: 14px;
-  background: rgb(255 255 255 / 0.74);
+  gap: 0.25rem;
+  padding: 0.95rem 1.1rem;
+  border: 1px solid #e3dced;
+  border-radius: 16px;
+  background: rgb(255 255 255 / 0.86);
+  box-shadow: 0 1px 2px rgb(28 20 48 / 0.04);
   backdrop-filter: blur(4px);
 }
 
 body.is-panel:not(.is-admin) .pn-challenges__kpis dt {
   color: var(--pn-muted);
-  font-size: 0.75rem;
+  font-size: 0.82rem;
   font-weight: 700;
+  line-height: 1.7;
 }
 
 body.is-panel:not(.is-admin) .pn-challenges__kpis dd {
   margin: 0;
-  font-size: 1.35rem;
+  font-size: 1.6rem;
   font-weight: 800;
   line-height: 1.35;
+  letter-spacing: -0.01em;
   font-variant-numeric: tabular-nums;
 }
 
 body.is-panel:not(.is-admin) .pn-challenges__kpis dd small {
-  font-size: 0.76rem;
+  font-size: 0.82rem;
   font-weight: 600;
   color: var(--pn-muted);
+  letter-spacing: 0;
 }
 
 /* Weekly lead ------------------------------------------------------------- */
@@ -1760,23 +1745,47 @@ body.is-panel:not(.is-admin) .pn-challenges__note {
 
 body.is-panel:not(.is-admin) .pn-challenges__grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr));
-  gap: 1rem;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr));
+  gap: 1.15rem;
   margin: 0;
 }
 
 body.is-panel:not(.is-admin) .pn-challenge {
+  position: relative;
   display: flex;
   flex-direction: column;
-  gap: 0.65rem;
+  gap: 0.8rem;
   min-width: 0;
-  padding: 1.2rem;
+  padding: 1.4rem 1.35rem 1.25rem;
   border: 1px solid var(--pn-line);
   border-radius: var(--pn-radius);
   background: var(--pn-surface);
   box-shadow: 0 1px 2px rgb(28 20 48 / 0.04);
   scroll-margin-block-start: 1rem;
+  overflow: hidden;
   transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s var(--pn-ease);
+}
+
+/* A 3px state rail along the card's leading edge: idle, active, done. */
+body.is-panel:not(.is-admin) .pn-challenge::before {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  width: 3px;
+  background: var(--pn-line);
+}
+
+body.is-panel:not(.is-admin) .pn-challenge.is-active::before {
+  background: linear-gradient(180deg, var(--pn-brand-2), #b184ea);
+}
+
+body.is-panel:not(.is-admin) .pn-challenge.is-done::before {
+  background: linear-gradient(180deg, var(--pn-ok), #7bd0a3);
+}
+
+body.is-panel:not(.is-admin) .pn-challenge.is-restore::before {
+  background: repeating-linear-gradient(180deg, #c9c1d8 0 6px, transparent 6px 12px);
 }
 
 body.is-panel:not(.is-admin) .pn-challenge[hidden] { display: none; }
@@ -1810,19 +1819,19 @@ body.is-panel:not(.is-admin) .pn-challenge__top {
 body.is-panel:not(.is-admin) .pn-challenge__index {
   display: inline-grid;
   place-items: center;
-  width: 30px;
-  height: 30px;
+  width: 36px;
+  height: 36px;
   flex: none;
-  border-radius: 9px;
-  background: var(--pn-brand-soft);
+  border-radius: 11px;
+  background: linear-gradient(145deg, #f3e9fe, #ece0fb);
   color: var(--pn-brand);
-  font-size: 0.8rem;
+  font-size: 0.92rem;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
 }
 
 body.is-panel:not(.is-admin) .pn-challenge__topic {
-  font-size: 0.74rem;
+  font-size: 0.76rem;
   font-weight: 800;
   letter-spacing: 0.02em;
   color: var(--pn-gold);
@@ -1843,9 +1852,11 @@ body.is-panel:not(.is-admin) .pn-challenge__level {
 body.is-panel:not(.is-admin) .pn-challenge__top .pn-status { margin-inline-start: auto; }
 
 body.is-panel:not(.is-admin) .pn-challenge__title {
-  margin: 0;
-  font-size: 1.02rem;
-  line-height: 1.7;
+  margin: 0.15rem 0 0;
+  font-size: 1.14rem;
+  font-weight: 800;
+  line-height: 1.65;
+  letter-spacing: -0.01em;
 }
 
 body.is-panel:not(.is-admin) .pn-challenge__title a {
@@ -1862,8 +1873,8 @@ body.is-panel:not(.is-admin) .pn-challenge__title a:hover {
 body.is-panel:not(.is-admin) .pn-challenge__desc,
 body.is-panel:not(.is-admin) .pn-challenge__goal {
   margin: 0;
-  font-size: 0.86rem;
-  line-height: 1.9;
+  font-size: 0.94rem;
+  line-height: 2.05;
   color: var(--pn-ink-2);
   display: -webkit-box;
   -webkit-box-orient: vertical;
@@ -1887,9 +1898,9 @@ body.is-panel:not(.is-admin) .pn-challenge__goal span {
 body.is-panel:not(.is-admin) .pn-challenge__meta {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.3rem 1rem;
-  margin: 0;
-  padding-block: 0.6rem;
+  gap: 0.4rem 1.1rem;
+  margin: 0.15rem 0 0;
+  padding-block: 0.75rem;
   border-block: 1px dashed var(--pn-line);
 }
 
@@ -1897,7 +1908,7 @@ body.is-panel:not(.is-admin) .pn-challenge__meta > div {
   display: flex;
   align-items: baseline;
   gap: 0.3rem;
-  font-size: 0.78rem;
+  font-size: 0.86rem;
   line-height: 1.9;
 }
 
@@ -1922,15 +1933,15 @@ body.is-panel:not(.is-admin) .pn-challenge__foot {
 body.is-panel:not(.is-admin) .pn-challenge__foot .stack-form { margin: 0; display: flex; }
 
 body.is-panel:not(.is-admin) .pn-challenge__foot .pn-btn {
-  min-height: 40px;
-  padding: 0.4rem 1rem;
-  font-size: 0.85rem;
+  min-height: 44px;
+  padding: 0.45rem 1.15rem;
+  font-size: 0.9rem;
 }
 
 body.is-panel:not(.is-admin) .pn-challenge__guide {
   margin-inline-start: auto;
   color: var(--pn-brand);
-  font-size: 0.8rem;
+  font-size: 0.86rem;
   font-weight: 800;
   text-decoration: underline;
   text-underline-offset: 4px;
@@ -1949,7 +1960,7 @@ body.is-panel:not(.is-admin) .pn-challenges__empty {
   line-height: 1.95;
 }
 
-@media (max-width: 1000px) {
+@media (max-width: 1080px) {
   body.is-panel:not(.is-admin) .pn-challenges__hero {
     grid-template-columns: minmax(0, 1fr);
     align-items: start;

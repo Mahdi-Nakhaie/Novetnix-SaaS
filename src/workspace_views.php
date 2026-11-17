@@ -148,12 +148,12 @@ function ws_challenges(array $u): void {
     foreach (PROJECTS as $p) { $topics[$p['topic']]=true; $levels[$p['level']]=true; }
 
     echo '<section class="pn-challenges ws-challenges">';
-    echo '<header class="pn-challenges__hero"><div><span class="pn-eyebrow">تمرین، اجرا، پیشرفت</span><h1>چالش‌های پایتون و داده</h1><p>'.$total.($total>0?'':'').' مسئلهٔ واقعی با هدف، معیار موفقیت و دیتاست مشخص. داخل میزکار بنویس، ارزیابی کن و XP واقعی بگیر — هر مسئله فقط یک‌بار امتیاز دارد.</p><div class="pn-challenge-filters" role="group" aria-label="فیلتر چالش‌ها"><input type="search" id="pn-challenge-search" placeholder="جست‌وجوی عنوان…" aria-label="جست‌وجوی چالش" data-challenge-search>';
+    echo '<header class="pn-challenges__hero"><div class="pn-challenges__intro"><span class="pn-eyebrow">تمرین، اجرا، پیشرفت</span><h1>چالش‌های پایتون و داده</h1><p>'.$total.' مسئلهٔ واقعی با هدف، معیار موفقیت و دیتاست مشخص. داخل میزکار بنویس، ارزیابی کن و XP واقعی بگیر — هر مسئله فقط یک‌بار امتیاز دارد.</p></div><div class="pn-challenges__panel"><dl class="pn-challenges__kpis"><div><dt>تأییدشده</dt><dd>'.fa($doneCount).' <small>از '.fa($total).'</small></dd></div><div><dt>در جریان</dt><dd>'.fa($activeCount).'</dd></div><div><dt>XP چالش‌ها</dt><dd>'.fa($totalXp).'</dd></div><div><dt>پیشرفت</dt><dd>'.fa($total>0?(int)round($doneCount/$total*100):0).'٪</dd></div></dl><div class="pn-challenge-filters" role="group" aria-label="فیلتر چالش‌ها"><input type="search" id="pn-challenge-search" placeholder="جست‌وجوی عنوان…" aria-label="جست‌وجوی چالش" data-challenge-search>';
     echo '<select data-challenge-filter="topic" aria-label="موضوع"><option value="">همهٔ موضوع‌ها</option>';
     foreach (array_keys($topics) as $topic) echo '<option value="'.h($topic).'">'.h($topic).'</option>';
     echo '</select><select data-challenge-filter="level" aria-label="سطح"><option value="">همهٔ سطح‌ها</option>';
     foreach (array_keys($levels) as $level) echo '<option value="'.h($level).'">'.h($level).'</option>';
-    echo '</select><select data-challenge-filter="state" aria-label="وضعیت"><option value="">همهٔ وضعیت‌ها</option><option value="new">شروع‌نشده</option><option value="active">در جریان</option><option value="done">تأییدشده</option></select></div></div><dl class="pn-challenges__kpis"><div><dt>تأییدشده</dt><dd>'.fa($doneCount).' <small>از '.fa($total).'</small></dd></div><div><dt>در جریان</dt><dd>'.fa($activeCount).'</dd></div><div><dt>XP از چالش‌ها</dt><dd>'.fa($totalXp).'</dd></div><div><dt>پیشرفت</dt><dd>'.fa($total>0?(int)round($doneCount/$total*100):0).'٪</dd></div></dl></header>';
+    echo '</select><select data-challenge-filter="state" aria-label="وضعیت"><option value="">همهٔ وضعیت‌ها</option><option value="new">شروع‌نشده</option><option value="active">در جریان</option><option value="done">تأییدشده</option></select></div></div></header>';
     echo '<p role="status" aria-live="polite" data-ws-message></p>';
 
     $p=PROJECTS[$weeklyIndex];
