@@ -77,6 +77,7 @@
   };
   const buttons = Object.fromEntries(Array.from(root.querySelectorAll('[data-ws-action]'), node => [node.dataset.wsAction, node]));
   let files = {}, selected = '', revision = 0, dirty = false, busy = false, ready = false, runner = false;
+  const collapsed = new Set();
   let runId = null, requestKey = null, pendingEntry = '', pendingAssess = false, result = null, timer = null;
   let datasetPaths = new Set(), downloading = null, previewUrl = null, artifactUrls = [], uploadsValid = false;
   const tabs = Array.from(root.querySelectorAll('[data-ws-tab]'));
@@ -155,6 +156,7 @@
     buttons['remove-file'].disabled = !ready || locked || !selected || datasetPaths.has(selected);
     commandInput.disabled = commandSubmit.disabled = !ready || locked || !runner || active() || requestKey !== null;
     buttons.rename.disabled = !ready || locked || !selected || datasetPaths.has(selected);
+    buttons.move.disabled = !ready || locked || !selected || datasetPaths.has(selected);
     buttons.upload.disabled = !ready || locked || !uploadsValid;
     buttons.upload.textContent = busy ? 'در حال پردازش…' : 'بارگذاری فایل‌های انتخابی';
   }
@@ -167,22 +169,23 @@
     if (selected && files[selected] && files[selected].kind === 'file' && !code.disabled && !datasetPaths.has(selected)) files[selected].data = encode(code.value);
   }
   function select(name) {
-    commitEditor(); selected = name;
-    filename.textContent = name || 'فایل را انتخاب کنید';
-    const item = files[name];
-    code.readOnly = datasetPaths.has(name) || downloading !== null;
-    code.disabled = !item || item.kind === 'directory' || binary(name);
+    commitEditor(); selected = name || '';
+    filename.textContent = selected || 'فایل را انتخاب کنید';
+    if (selected && files[selected]?.kind === 'directory') collapsed.delete(selected);
+    const item = files[selected];
+    code.readOnly = datasetPaths.has(selected) || downloading !== null;
+    code.disabled = !item || item.kind === 'directory' || binary(selected);
     code.value = '';
-    if (item && item.kind === 'file' && !binary(name)) {
+    if (item && item.kind === 'file' && !binary(selected)) {
       try { code.value = decode(item.data); code.disabled = false; }
       catch (_) { code.disabled = true; message('فایل UTF-8 نیست؛ بدون تبدیل دانلود کنید.'); }
     }
     download.hidden = !item || item.kind !== 'file';
-    download.href = '/workspace/download?id=' + project + '&file=' + encodeURIComponent(name);
+    download.href = '/workspace/download?id=' + project + '&file=' + encodeURIComponent(selected);
     if (previewUrl) URL.revokeObjectURL(previewUrl); previewUrl = null;
     const preview = root.querySelector('[data-ws-image-preview]'); preview.hidden = true;
     root.querySelector('[data-ws-code-wrap]').hidden = false;
-    if (item?.kind === 'file' && /\.png$/i.test(name)) {
+    if (item?.kind === 'file' && /\.png$/i.test(selected)) {
       previewUrl = pngUrl(item.data);
       if (previewUrl) { root.querySelector('[data-ws-image]').src = previewUrl; preview.hidden = false; root.querySelector('[data-ws-code-wrap]').hidden = true; }
       else message('این فایل محتوای PNG معتبر ندارد؛ نسخهٔ اصلی را دانلود کنید.');
@@ -191,19 +194,72 @@
   }
   function renderTree() {
     tree.replaceChildren();
-    root.querySelector('[data-ws-file-count]').textContent = Object.values(files).filter(file => file.kind === 'file').length.toLocaleString('fa-IR');
-    if (!Object.keys(files).length) { const empty = document.createElement('p'); empty.textContent = 'اولین فایل پروژه را بساز یا بارگذاری کن.'; empty.className = 'ws-tree-empty'; tree.append(empty); }
-    Object.keys(files).sort().forEach(name => {
-      const button = document.createElement('button');
-      button.type = 'button'; button.dir = 'ltr'; button.title = name;
-      const extension = document.createElement('span'); extension.className = 'ws-file-type'; extension.textContent = files[name].kind === 'directory' ? 'DIR' : name.split('.').pop().slice(0, 5).toUpperCase();
-      const path = document.createElement('span'); path.className = 'ws-file-path'; path.textContent = name;
-      button.append(extension, path);
-      if (datasetPaths.has(name)) { const lock = document.createElement('small'); lock.textContent = 'فقط‌خواندنی'; lock.dir = 'rtl'; button.append(lock); }
-      button.setAttribute('aria-pressed', String(selected === name));
-      button.addEventListener('click', () => select(name)); tree.append(button);
+    const names = Object.keys(files).sort((a, b) => a.localeCompare(b));
+    root.querySelector('[data-ws-file-count]').textContent = names.filter(name => files[name].kind === 'file').length.toLocaleString('fa-IR');
+    if (!names.length) { const empty = document.createElement('p'); empty.textContent = 'اولین فایل پروژه را بساز یا بارگذاری کن.'; empty.className = 'ws-tree-empty'; tree.append(empty); return; }
+    const children = new Map([['', []]]);
+    const ensure = path => { if (!children.has(path)) children.set(path, []); return children.get(path); };
+    names.forEach(name => {
+      if (files[name].kind === 'directory' && !children.has(name)) children.set(name, []);
+      const parts = name.split('/'); parts.pop();
+      const parent = parts.join('/');
+      ensure(parent).push(name);
     });
+    const build = (parent, depth) => {
+      const list = document.createElement('ul');
+      list.className = 'ws-tree-group'; list.setAttribute('role', 'group');
+      if (parent !== '') list.style.setProperty('--ws-depth', String(depth));
+      (children.get(parent) || []).sort((a, b) => {
+        const da = files[a].kind === 'directory', db = files[b].kind === 'directory';
+        if (da !== db) return da ? -1 : 1;
+        return a.localeCompare(b);
+      }).forEach(name => {
+        const item = document.createElement('li'); item.className = 'ws-tree-item';
+        const isDir = files[name].kind === 'directory';
+        const open = isDir && !collapsed.has(name);
+        const button = document.createElement('button');
+        button.type = 'button'; button.dir = 'ltr'; button.title = name; button.setAttribute('role', 'treeitem');
+        button.style.setProperty('--ws-depth', String(depth));
+        button.setAttribute('aria-level', String(depth + 1));
+        button.setAttribute('aria-pressed', String(selected === name));
+        const icon = document.createElement('span'); icon.className = 'ws-tree-icon'; icon.setAttribute('aria-hidden', 'true');
+        icon.textContent = isDir ? (open ? '▾' : '▸') : '·';
+        const path = document.createElement('span'); path.className = 'ws-file-path'; path.textContent = name.split('/').pop();
+        button.append(icon, path);
+        if (datasetPaths.has(name)) { const lock = document.createElement('small'); lock.textContent = 'فقط‌خواندنی'; lock.dir = 'rtl'; button.append(lock); }
+        if (isDir) {
+          button.setAttribute('aria-expanded', String(open));
+          const caret = document.createElement('span'); caret.className = 'ws-tree-caret';
+          button.append(caret);
+          // A folder selects itself for rename/move/delete targets; the
+          // chevron (or a second click) folds it.
+          button.addEventListener('click', event => {
+            if (event.target.closest('.ws-tree-caret') || selected === name) { event.preventDefault(); toggle(name); }
+            else select(name);
+          });
+          button.addEventListener('dblclick', event => { event.preventDefault(); toggle(name); });
+        } else button.addEventListener('click', () => select(name));
+        item.append(button);
+        if (isDir && open) item.append(build(name, depth + 1));
+        list.append(item);
+      });
+      return list;
+    };
+    tree.append(build('', 0));
+    const usage = root.querySelector('[data-ws-usage]');
+    if (usage) {
+      const used = names.reduce((total, name) => total + (files[name].kind === 'file' ? decodedSize(name) : 0), 0);
+      usage.textContent = names.length.toLocaleString('fa-IR') + ' مسیر · ' + (used / 1048576).toLocaleString('fa-IR', {maximumFractionDigits: 2}) + ' مگابایت از سقف پلن.';
+    }
   }
+  function toggle(name) {
+    if (collapsed.has(name)) collapsed.delete(name); else collapsed.add(name);
+    renderTree();
+  }
+  const decodedSize = name => {
+    const data = files[name]?.data || '';
+    return Math.max(0, Math.floor(data.length * 3 / 4) - (data.endsWith('==') ? 2 : data.endsWith('=') ? 1 : 0));
+  };
   function form(values = {}) {
     const data = new FormData();
     Object.entries({csrf, id: project, revision, ...values}).forEach(([key, value]) => data.append(key, String(value)));
@@ -317,6 +373,23 @@
     commandInput.value = history[historyIndex] ?? historyDraft;
   });
   root.querySelector('[data-ws-terminal-clear]').addEventListener('click', () => { terminalLog.textContent = ''; });
+  // Creating while a folder is selected puts the new entry inside it.
+  function folderTarget() {
+    if (!selected) return '';
+    if (files[selected]?.kind === 'directory') return selected;
+    return selected.includes('/') ? selected.slice(0, selected.lastIndexOf('/')) : '';
+  }
+  async function fsOp(operation, values) {
+    commitEditor();
+    const data = form({operation, ...values});
+    const state = await request('/workspace/files', data);
+    files = {...state.files}; revision = state.revision; dirty = false;
+    if (operation === 'file' || operation === 'folder') selected = values.parent ? values.parent + '/' + values.path : values.path;
+    else if (operation === 'rename' && state.files[values.target]) selected = values.target;
+    else if (operation === 'delete') selected = '';
+    newPath.value = ''; select(selected);
+    message('تغییرات ساختار فایل‌ها ذخیره شد؛ نسخه ' + revision.toLocaleString('fa-IR') + '.');
+  }
   async function act(action) {
     if (busy || !ready || downloading !== null) return;
     busy = true; refreshButtons();
@@ -325,22 +398,30 @@
       if (action === 'reload' && (!dirty || confirm('تغییرات ذخیره‌نشده کنار گذاشته شوند؟'))) await load();
       if (action === 'new-file' || action === 'new-folder') {
         const name = newPath.value.trim();
-        if (!pathValid(name) || files[name]) throw new Error('مسیر جدید معتبر و غیرتکراری وارد کنید.');
-        commitEditor(); files[name] = {kind: action === 'new-folder' ? 'directory' : 'file', data: ''}; dirty = true; select(name);
+        if (!pathValid(name) || name.includes('/')) throw new Error('نام جدید را بدون اسلش وارد کن؛ برای ساخت زیرپوشه ابتدا پوشه را انتخاب کن.');
+        await fsOp(action === 'new-folder' ? 'folder' : 'file', {parent: folderTarget(), path: name});
       }
       if (action === 'rename') {
         const name = newPath.value.trim();
-        if (!selected || !pathValid(name) || name.startsWith(selected + '/') || files[name]) throw new Error('مسیر مقصد باید معتبر و غیرتکراری باشد.');
-        commitEditor();
-        const old = selected, moved = {};
-        Object.keys(files).filter(path => path === old || path.startsWith(old + '/')).forEach(path => { const next = name + path.slice(old.length); if (files[next]) throw new Error('فایل مقصد از قبل موجود است.'); moved[next] = files[path]; });
-        Object.keys(files).filter(path => path === old || path.startsWith(old + '/')).forEach(path => { delete files[path]; });
-        Object.assign(files, moved); selected = ''; dirty = true; select(name);
+        if (!selected || !pathValid(name) || name.includes('/')) throw new Error('نام جدید معتبر و غیرتکراری وارد کنید.');
+        if (datasetPaths.has(selected)) throw new Error('فایل‌های دیتاست فقط‌خواندنی‌اند.');
+        const parts = selected.split('/'); parts.pop();
+        await fsOp('rename', {path: selected, target: parts.concat(name).join('/')});
       }
-      if (action === 'remove-file' && selected && confirm('فایل یا پوشه انتخاب‌شده و زیرمجموعه آن حذف شود؟')) {
-        const name = selected; selected = '';
-        Object.keys(files).filter(path => path === name || path.startsWith(name + '/')).forEach(path => { delete files[path]; });
-        dirty = true; select(Object.keys(files)[0] || '');
+      if (action === 'move') {
+        const folder = newPath.value.trim();
+        if (!pathValid(folder)) throw new Error('مسیر پوشهٔ مقصد معتبر نیست.');
+        if (!selected) throw new Error('ابتدا فایل یا پوشهٔ مورد نظر را انتخاب کن.');
+        if (files[folder]?.kind !== 'directory') throw new Error('پوشهٔ مقصد را با نام دقیق آن وارد کن.');
+        if (datasetPaths.has(selected)) throw new Error('فایل‌های دیتاست قابل جابه‌جایی نیستند.');
+        await fsOp('move', {parent: folder, path: selected});
+      }
+      if (action === 'remove-file' && selected) {
+        const children = Object.keys(files).filter(path => path.startsWith(selected + '/'));
+        const label = files[selected].kind === 'directory' ? 'پوشه' : 'فایل';
+        if (!confirm(label + ' «' + selected + '»' + (children.length ? ' و ' + children.length.toLocaleString('fa-IR') + ' مورد داخل آن' : '') + ' حذف شود؟')) return;
+        if (datasetPaths.has(selected)) throw new Error('فایل‌های دیتاست فقط‌خواندنی‌اند.');
+        await fsOp('delete', {path: selected, recursive: children.length ? '1' : '0'});
       }
       if (action === 'upload') {
         if (!uploadsValid) throw new Error('ابتدا فایل معتبر انتخاب کن.');

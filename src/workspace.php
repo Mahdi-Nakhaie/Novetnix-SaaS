@@ -1,12 +1,24 @@
 <?php
 declare(strict_types=1);
 
-const WS_PROJECT_BYTES = 5242880;
-const WS_USER_BYTES = 20971520;
-const WS_FILE_BYTES = 1048576;
 const WS_FILE_COUNT = 100;
 
 require_once __DIR__.'/datasets.php';
+require_once __DIR__.'/entitlements.php';
+
+// Storage ceilings follow the account's plan (quotas in src/data.php) so the
+// limits advertised on the pricing page are the ones enforced here. They are
+// computed per request because two accounts on the same page may differ.
+function ws_limits(?array $user): array {
+    // A request that has not resolved an account yet still needs a safe floor;
+    // callers that know the owner pass it explicitly.
+    $plan=entitlement_plan($user);
+    return [
+        'file'=>max(1,entitlement_quota($plan,'file_mb'))*1048576,
+        'project'=>max(1,entitlement_quota($plan,'project_mb'))*1048576,
+        'storage'=>max(1,entitlement_quota($plan,'storage_mb'))*1048576,
+    ];
+}
 
 function ws_reply(int $status,array $body): never {
     http_response_code($status);
@@ -21,7 +33,8 @@ function ws_path(string $path): bool {
     foreach (explode('/',$path) as $part) if ($part==='' || $part==='.' || $part==='..' || $part[0]==='.' || trim($part)!==$part) return false;
     return true;
 }
-function ws_manifest(mixed $files): array {
+function ws_manifest(mixed $files,?int $fileLimit=null,?int $projectLimit=null): array {
+    $fileLimit ??= WS_FILE_BYTES; $projectLimit ??= WS_PROJECT_BYTES;
     if (!is_array($files) || count($files)>WS_FILE_COUNT) throw new InvalidArgumentException('حداکثر ۱۰۰ فایل یا پوشه مجاز است.');
     $bytes=0; $clean=[];
     foreach ($files as $path=>$file) {
@@ -29,9 +42,9 @@ function ws_manifest(mixed $files): array {
         $directory=($file['kind'] ?? '')==='directory';
         if (!$directory && !in_array(strtolower(pathinfo($path,PATHINFO_EXTENSION)),['py','txt','csv','json','md','png','joblib','pkl','npy','npz'],true)) throw new InvalidArgumentException('نوع فایل پشتیبانی نمی‌شود.');
         $encoded=$directory ? '' : ($file['data'] ?? null);
-        if (!is_string($encoded) || strlen($encoded)>1398104) throw new InvalidArgumentException('حجم هر فایل حداکثر یک مگابایت است.');
+        if (!is_string($encoded) || strlen($encoded)>4*intdiv($fileLimit,3)+4) throw new InvalidArgumentException('حجم فایل از سقف پلن شما بیشتر است؛ حداکثر '.number_format(intdiv($fileLimit,1048576)).' مگابایت.');
         $raw=base64_decode($encoded,true);
-        if ($raw===false || strlen($raw)>WS_FILE_BYTES) throw new InvalidArgumentException('محتوا یا حجم فایل معتبر نیست.');
+        if ($raw===false || strlen($raw)>$fileLimit) throw new InvalidArgumentException('محتوا یا حجم فایل معتبر نیست.');
         $bytes+=strlen($raw);
         $clean[$path]=['kind'=>$directory?'directory':'file','data'=>base64_encode($raw)];
     }
@@ -42,7 +55,7 @@ function ws_manifest(mixed $files): array {
             if (isset($clean[$parent]) && $clean[$parent]['kind']!=='directory') throw new InvalidArgumentException('فایل نمی‌تواند پوشه والد باشد.');
         }
     }
-    if ($bytes>WS_PROJECT_BYTES) throw new InvalidArgumentException('حجم پروژه حداکثر پنج مگابایت است.');
+    if ($bytes>$projectLimit) throw new InvalidArgumentException('حجم پروژه از سقف پلن شما بیشتر است؛ حداکثر '.number_format(intdiv($projectLimit,1048576)).' مگابایت.');
     ksort($clean);
     return ['files'=>$clean,'json'=>json_encode((object)$clean,JSON_THROW_ON_ERROR),'bytes'=>$bytes];
 }
@@ -55,9 +68,26 @@ function ws_lock_user(int $userId): void {
     if (db()->getAttribute(PDO::ATTR_DRIVER_NAME)==='mysql') q('SELECT id FROM users WHERE id=? FOR UPDATE',[$userId]);
     else q('UPDATE users SET name=name WHERE id=?',[$userId]);
 }
+// The plan comes from the same subscriptions query the rest of the site uses,
+// so a downgraded or expired account keeps its files but not its former ceiling.
+function ws_user_limits(int $userId): array {
+    return ['id'=>$userId,'plan'=>plan_for(['id'=>$userId])];
+}
+function ws_quota_limit(int $userId): int { return ws_limits(ws_user_limits($userId))['storage']; }
+function ws_project_limit(int $userId): int { return ws_limits(ws_user_limits($userId))['project']; }
+function ws_file_limit(int $userId): int { return ws_limits(ws_user_limits($userId))['file']; }
+// Message shown by the editor; kept next to the limits it describes.
+function ws_limits_label(int $bytes,string $scope): string {
+    return number_format(intdiv($bytes,1048576)).' مگابایت برای هر '.$scope;
+}
+function ws_limits_notice(int $userId): string {
+    $l=ws_limits(ws_user_limits($userId));
+    return ws_limits_label($l['file'],'فایل').'، '.ws_limits_label($l['project'],'پروژه').' و '.ws_limits_label($l['storage'],'حساب');
+}
 function ws_quota(int $userId,int $bytes,int $exclude=0): void {
     $used=(int)q('SELECT COALESCE(SUM(w.bytes),0) FROM project_workspaces w JOIN projects p ON p.id=w.project_id WHERE p.user_id=? AND p.id<>?',[$userId,$exclude])->fetchColumn();
-    if ($used+$bytes+hf_reservations($userId)>WS_USER_BYTES) throw new InvalidArgumentException('سهمیه ذخیره‌سازی حساب بیست مگابایت است؛ پروژه‌های حذف‌شده نیز در سهمیه‌اند.');
+    $limit=ws_quota_limit($userId);
+    if ($used+$bytes+hf_reservations($userId)>$limit) throw new InvalidArgumentException('سهمیه ذخیره‌سازی حساب شما تکمیل است؛ پروژه‌های حذف‌شده نیز در سهمیه‌اند.');
 }
 function ws_template_allowed(array $template,int $userId): bool {
     if ($template['status']!=='published') return false;
@@ -76,12 +106,13 @@ function ws_create(int $userId,int $templateId,string $title,?int $catalogIndex=
         ws_lock_user($userId);
         $template=$templateId ? q('SELECT * FROM workspace_templates WHERE id=?',[$templateId])->fetch() : false;
         if ($templateId && (!$template || !ws_template_allowed($template,$userId))) throw new InvalidArgumentException('تمرین منتشر نشده یا دسترسی آن را ندارید.');
+        $limits=ws_limits(ws_user_limits($userId));
         if ($template) {
             $existing=q('SELECT p.id FROM projects p JOIN project_workspaces w ON w.project_id=p.id WHERE p.user_id=? AND w.template_id=?',[$userId,$templateId])->fetchColumn();
             if ($existing) { if ($ownsTransaction) $pdo->commit(); return (int)$existing; }
-            $title=$template['title']; $manifest=ws_manifest(json_decode($template['files_json'],true,512,JSON_THROW_ON_ERROR));
+            $title=$template['title']; $manifest=ws_manifest(json_decode($template['files_json'],true,512,JSON_THROW_ON_ERROR),$limits['file'],$limits['project']);
             $catalogIndex=$template['catalog_index']===null ? null : (int)$template['catalog_index'];
-        } else $manifest=$initial ?? ws_manifest(['main.py'=>['kind'=>'file','data'=>base64_encode("print('Hello, Noventix!')\n")]]);
+        } else $manifest=$initial ?? ws_manifest(['main.py'=>['kind'=>'file','data'=>base64_encode("print('Hello, Noventix!')\n")]],$limits['file'],$limits['project']);
         if ($catalogIndex!==null) {
             $workspace=q('SELECT p.id FROM projects p JOIN project_workspaces w ON w.project_id=p.id WHERE p.user_id=? AND p.catalog_index=?',[$userId,$catalogIndex])->fetchColumn();
             if ($workspace) { if ($ownsTransaction) $pdo->commit(); return (int)$workspace; }
@@ -106,19 +137,21 @@ function ws_save(int $userId,int $projectId,int $revision,array $manifest): void
         foreach ($manifest['files'] as $path=>$file) if ($refs && ($path==='datasets' || str_starts_with($path,'datasets/'))) {
             if (!isset($refs[$path]) || $file['kind']!=='file' || !hash_equals($refs[$path]['sha256'],hash('sha256',base64_decode($file['data'],true)))) throw new InvalidArgumentException('فایل‌های دیتاست فقط‌خواندنی‌اند؛ برای تغییر، کپی را با مسیر دیگری ذخیره کنید.');
         }
-        $manifest=ws_manifest(hf_local($manifest['files'],$projectId));
+        $limits=ws_limits(ws_user_limits($userId));
+        $manifest=ws_manifest(hf_local($manifest['files'],$projectId),$limits['file'],$limits['project']);
         $bytes=$manifest['bytes']+hf_dataset_bytes($projectId);
-        if ($bytes+hf_reservations($userId,$projectId)>WS_PROJECT_BYTES || count($manifest['files'])+count($refs)>WS_FILE_COUNT) throw new InvalidArgumentException('سهمیه پروژه با دیتاست‌ها و دریافت فعال تکمیل است.');
+        if ($bytes+hf_reservations($userId,$projectId)>ws_project_limit($userId) || count($manifest['files'])+count($refs)>WS_FILE_COUNT) throw new InvalidArgumentException('سهمیه پروژه با دیتاست‌ها و دریافت فعال تکمیل است.');
         ws_quota($userId,$bytes,$projectId);
         $saved=q('UPDATE project_workspaces SET files_json=?,bytes=?,revision=revision+1,updated_at=CURRENT_TIMESTAMP WHERE project_id=? AND revision=? AND deleted_at IS NULL',[$manifest['json'],$bytes,$projectId,$revision]);
         if ($saved->rowCount()!==1) { $pdo->rollBack(); ws_fail('پروژه در تب دیگری تغییر کرده؛ پیش از ذخیره دوباره باز کنید.',409); }
         $pdo->commit();
     } catch (Throwable $e) { if ($pdo->inTransaction()) $pdo->rollBack(); throw $e; }
 }
-function ws_uploads(array $existing=[]): array {
+function ws_uploads(array $existing=[],?int $fileLimit=null,?int $projectLimit=null): array {
+    $fileLimit ??= WS_FILE_BYTES; $projectLimit ??= WS_PROJECT_BYTES;
     if (isset($_FILES['archive']) && $_FILES['archive']['error']!==UPLOAD_ERR_NO_FILE) {
         $upload=$_FILES['archive'];
-        if ($upload['error']!==UPLOAD_ERR_OK || $upload['size']>WS_PROJECT_BYTES || !is_uploaded_file($upload['tmp_name'])) throw new InvalidArgumentException('ZIP معتبر و حداکثر پنج مگابایتی بارگذاری کنید.');
+        if ($upload['error']!==UPLOAD_ERR_OK || $upload['size']>$projectLimit || !is_uploaded_file($upload['tmp_name'])) throw new InvalidArgumentException('ZIP معتبر و در محدودهٔ سقف پلن بارگذاری کنید.');
         if (!class_exists('ZipArchive')) throw new InvalidArgumentException('افزونه ZIP روی سرور فعال نیست؛ فایل‌ها را جدا بارگذاری کنید.');
         $zip=new ZipArchive();
         if ($zip->open($upload['tmp_name'])!==true) throw new InvalidArgumentException('ZIP قابل خواندن نیست.');
@@ -130,25 +163,120 @@ function ws_uploads(array $existing=[]): array {
                 $path=rtrim($stat['name'],'/'); $dir=str_ends_with($stat['name'],'/');
                 $opsys=0; $attr=0; $zip->getExternalAttributesIndex($i,$opsys,$attr);
                 $type=($attr>>16)&0170000;
-                if (!ws_path($path) || isset($seen[$path]) || ($type!==0 && $type!==0100000 && $type!==0040000) || ($stat['encryption_method'] ?? 0)!==0 || $stat['size']>WS_FILE_BYTES || (!$dir && $type===0040000)) throw new InvalidArgumentException('مسیر، نوع یا حجم ورودی ZIP غیرمجاز است.');
+                if (!ws_path($path) || isset($seen[$path]) || ($type!==0 && $type!==0100000 && $type!==0040000) || ($stat['encryption_method'] ?? 0)!==0 || $stat['size']>$fileLimit || (!$dir && $type===0040000)) throw new InvalidArgumentException('مسیر، نوع یا حجم ورودی ZIP غیرمجاز است.');
                 $seen[$path]=true; $total+=$stat['size'];
-                if ($total>WS_PROJECT_BYTES) throw new InvalidArgumentException('حجم بازشده ZIP بیش از حد مجاز است.');
-                $raw=$dir?'':$zip->getFromIndex($i,WS_FILE_BYTES+1);
+                if ($total>$projectLimit) throw new InvalidArgumentException('حجم بازشده ZIP بیش از حد مجاز است.');
+                $raw=$dir?'':$zip->getFromIndex($i,$fileLimit+1);
                 if ($raw===false || strlen($raw)!==($dir?0:$stat['size'])) throw new InvalidArgumentException('محتوای ZIP معتبر نیست.');
                 $existing[$path]=['kind'=>$dir?'directory':'file','data'=>base64_encode($raw)];
             }
         } finally { $zip->close(); }
     }
     $uploads=$_FILES['files'] ?? null;
-    if ($uploads && (!is_array($uploads['name']) || count($uploads['name'])>WS_FILE_COUNT || array_sum($uploads['size'])>WS_PROJECT_BYTES)) throw new InvalidArgumentException('حجم یا تعداد فایل‌های بارگذاری‌شده بیش از حد مجاز است.');
+    if ($uploads && (!is_array($uploads['name']) || count($uploads['name'])>WS_FILE_COUNT || array_sum($uploads['size'])>$projectLimit)) throw new InvalidArgumentException('حجم یا تعداد فایل‌های بارگذاری‌شده بیش از حد مجاز است.');
     if ($uploads && is_array($uploads['name'])) foreach ($uploads['name'] as $i=>$path) {
         if ($uploads['error'][$i]===UPLOAD_ERR_NO_FILE) continue;
-        if ($uploads['error'][$i]!==UPLOAD_ERR_OK || $uploads['size'][$i]>WS_FILE_BYTES || !is_uploaded_file($uploads['tmp_name'][$i]) || !ws_path($path)) throw new InvalidArgumentException('بارگذاری فایل معتبر نیست.');
+        if ($uploads['error'][$i]!==UPLOAD_ERR_OK || $uploads['size'][$i]>$fileLimit || !is_uploaded_file($uploads['tmp_name'][$i]) || !ws_path($path)) throw new InvalidArgumentException('بارگذاری فایل معتبر نیست.');
         $raw=file_get_contents($uploads['tmp_name'][$i]);
         if ($raw===false) throw new InvalidArgumentException('خواندن فایل بارگذاری‌شده ممکن نشد.');
         $existing[$path]=['kind'=>'file','data'=>base64_encode($raw)];
     }
-    return ws_manifest($existing);
+    return ws_manifest($existing,$fileLimit,$projectLimit);
+}
+// --- Files and folders ---------------------------------------------------
+// Every operation reloads the stored manifest under the account lock, edits it
+// server-side, and only then commits, so a rename or move cannot be defeated by
+// a stale copy held in the browser tab.
+function ws_under(string $path,string $prefix): bool {
+    return $path===$prefix || str_starts_with($path,$prefix.'/');
+}
+function ws_folder_children(array $files,string $folder): array {
+    $children=[]; $depth=substr_count($folder,'/')+1;
+    foreach ($files as $path=>$file) {
+        if (!ws_under($path,$folder) || $path===$folder) continue;
+        $relative=substr($path,strlen($folder)+1);
+        if ($depth>=0 && str_contains($relative,'/')) continue;
+        $children[$relative]=$file;
+    }
+    return $children;
+}
+function ws_op_apply(array &$files,string $operation,string $path,string $parent,string $dest,bool $recursive,bool $readonly): void {
+    if (!ws_path($path) || ($dest!=='' && !ws_path($dest))) throw new InvalidArgumentException('مسیر وارد‌شده معتبر نیست؛ حروف لاتین، رقم، خط تیره و اسلش مجاز است.');
+    $exists=isset($files[$path]);
+    if (in_array($operation,['file','folder'],true)) {
+        if ($exists) throw new InvalidArgumentException('مسیری با این نام از قبل وجود دارد.');
+        if ($operation==='file' && $readonly) throw new InvalidArgumentException('این پوشه فقط‌خواندنی است؛ فایل دیتاست را نمی‌توان تغییر داد.');
+        if ($operation==='file' && !in_array(strtolower(pathinfo($path,PATHINFO_EXTENSION)),['py','txt','csv','json','md','png','joblib','pkl','npy','npz'],true)) throw new InvalidArgumentException('نوع فایل پشتیبانی نمی‌شود.');
+        if ($parent!=='') {
+            if (!isset($files[$parent])) { if ($operation==='file') throw new InvalidArgumentException('پوشهٔ مقصد وجود ندارد.'); }
+            elseif ($files[$parent]['kind']!=='directory') throw new InvalidArgumentException('مسیر والد یک فایل است، نه پوشه.');
+            $path=$parent.'/'.$path;
+        }
+        $files[$path]=['kind'=>$operation==='folder'?'directory':'file','data'=>''];
+        // Creating a/b/c also needs a/b to exist as a folder.
+        $parts=explode('/',$path); array_pop($parts); $prefix='';
+        foreach ($parts as $part) {
+            $prefix=$prefix===''?$part:$prefix.'/'.$part;
+            if (isset($files[$prefix]) && $files[$prefix]['kind']!=='directory') throw new InvalidArgumentException('یکی از مسیرهای والد یک فایل است، نه پوشه.');
+            if (!isset($files[$prefix])) $files[$prefix]=['kind'=>'directory','data'=>''];
+        }
+        return;
+    }
+    if (!$exists) throw new InvalidArgumentException('فایل یا پوشه انتخاب‌شده پیدا نشد.');
+    if ($operation==='delete') {
+        $descendants=array_filter(array_keys($files),static fn(string $key): bool => ws_under($key,$path) && $key!==$path);
+        if ($descendants && !$recursive) throw new InvalidArgumentException('این پوشه خالی نیست؛ برای حذف، حذف محتوای آن را تأیید کنید.');
+        $files=array_filter($files,static fn(string $key): bool => !ws_under($key,$path),ARRAY_FILTER_USE_KEY);
+        return;
+    }
+    if ($operation!=='rename') throw new InvalidArgumentException('عملیات پشتیبانی نمی‌شود.');
+    $target=$dest;
+    if ($target===$path) return;
+    if (isset($files[$target])) throw new InvalidArgumentException('مقصد از قبل وجود دارد.');
+    if (ws_under($target,$path)) throw new InvalidArgumentException('پوشه را نمی‌توان داخل خودش منتقل کرد.');
+    if (isset($files[$target]) && $files[$target]['kind']!=='directory') throw new InvalidArgumentException('مقصد یک فایل است، نه پوشه.');
+    $affected=array_keys(array_filter($files,static fn(string $key): bool => ws_under($key,$path),ARRAY_FILTER_USE_KEY));
+    $moved=[];
+    foreach ($affected as $key) {
+        $next=$target.substr($key,strlen($path));
+        if (isset($files[$next]) && !in_array($next,$affected,true)) throw new InvalidArgumentException('بخشی از مسیر مقصد از قبل موجود است: '.$next);
+        $moved[$next]=$files[$key];
+    }
+    ksort($moved);
+    $files=array_diff_key($files,array_flip($affected))+$moved;
+}
+function ws_op(int $userId,int $projectId,int $revision,string $operation,string $parent,string $path,string $target,bool $recursive): array {
+    if (array_diff(array_keys($_POST),['csrf','id','revision','operation','parent','path','target','recursive'])) throw new InvalidArgumentException('فیلد ناشناخته در درخواست وجود دارد.');
+    if (!in_array($operation,['file','folder','rename','move','delete'],true)) throw new InvalidArgumentException('عملیات معتبر نیست.');
+    foreach ([$parent,$path,$target] as $value) if (strlen($value)>160) throw new InvalidArgumentException('مسیر حداکثر ۱۶۰ نویسه است.');
+    $pdo=db(); $ownsTransaction=!$pdo->inTransaction();
+    if ($ownsTransaction) $pdo->beginTransaction();
+    try {
+        ws_lock_user($userId); $row=ws_owned($userId,$projectId);
+        if ((int)$row['revision']!==$revision) { if ($ownsTransaction) $pdo->rollBack(); ws_fail('پروژه در تب دیگری تغییر کرده؛ پیش از تغییر دوباره باز کنید.',409); }
+        $refs=hf_refs($projectId);
+        $files=json_decode($row['files_json'],true,512,JSON_THROW_ON_ERROR);
+        $readonly=static fn(string $name): bool => (bool)array_filter(array_keys($refs),static fn(string $ref): bool => ws_under($name,$ref));
+        if ($operation==='move') {
+            // The target folder travels in parent; the destination path is
+            // that folder joined with the item's current name.
+            $name=basename($path); $target=$parent===''?$name:rtrim($parent,'/').'/'.$name;
+            $parent='';
+            $operation='rename';
+        }
+        // Read-only dataset paths may not be renamed, moved or deleted, and
+        // nothing may be created or moved onto them.
+        if (in_array($operation,['delete','rename'],true) && $readonly($path)) throw new InvalidArgumentException('فایل‌های دیتاست فقط‌خواندنی‌اند.');
+        if ($operation==='rename' && ($readonly($path) || $readonly($target))) throw new InvalidArgumentException('مقصد با فایل‌های فقط‌خواندنی دیتاست تداخل دارد.');
+        ws_op_apply($files,$operation,$path,$parent,$target,$recursive,$readonly($path));
+        ksort($files);
+        $limits=ws_limits(ws_user_limits($userId));
+        $manifest=ws_manifest($files,$limits['file'],$limits['project']);
+        $saved=q('UPDATE project_workspaces SET files_json=?,bytes=?,revision=revision+1,updated_at=CURRENT_TIMESTAMP WHERE project_id=? AND revision=? AND deleted_at IS NULL',[$manifest['json'],$manifest['bytes'],$projectId,$revision]);
+        if ($saved->rowCount()!==1) { if ($ownsTransaction) $pdo->rollBack(); ws_fail('پروژه هم‌زمان تغییر کرده؛ دوباره باز کنید.',409); }
+        if ($ownsTransaction) $pdo->commit();
+        return ['revision'=>$revision+1,'files'=>(object)hf_materialize($projectId,$manifest['files']+$refs)];
+    } catch (Throwable $e) { if ($ownsTransaction && $pdo->inTransaction()) $pdo->rollBack(); throw $e; }
 }
 function ws_runner_ready(): bool {
     return extension_loaded('curl') && (bool)config_value('PYTHON_RUNNER_URL') && (bool)config_value('PYTHON_RUNNER_TOKEN');
@@ -256,8 +384,13 @@ function ws_post(string $path): never {
             if (q('UPDATE project_workspaces SET deleted_at=?,revision=revision+1 WHERE project_id=? AND revision=?',[$path==='workspace/delete'?gmdate('Y-m-d H:i:s'):null,$id,$revision])->rowCount()!==1) ws_fail('نسخه پروژه تغییر کرده است.',409);
             ws_reply(200,['saved'=>true]);
         }
+        if ($path==='workspace/files') {
+            $id=(int)($_POST['id'] ?? 0);
+            ws_reply(200,ws_op($userId,$id,(int)($_POST['revision'] ?? -1),(string)($_POST['operation'] ?? ''),(string)($_POST['parent'] ?? ''),(string)($_POST['path'] ?? ''),(string)($_POST['target'] ?? ''),($_POST['recursive'] ?? '')==='1'));
+        }
         if ($path==='workspace/save' || $path==='workspace/upload') {
-            $manifest=$path==='workspace/upload'?ws_uploads(json_decode($row['files_json'],true,512,JSON_THROW_ON_ERROR)):ws_manifest(json_decode((string)($_POST['files'] ?? ''),true,512,JSON_THROW_ON_ERROR));
+            $limits=ws_limits($u);
+            $manifest=$path==='workspace/upload'?ws_uploads(json_decode($row['files_json'],true,512,JSON_THROW_ON_ERROR),$limits['file'],$limits['project']):ws_manifest(json_decode((string)($_POST['files'] ?? ''),true,512,JSON_THROW_ON_ERROR),$limits['file'],$limits['project']);
             ws_save($userId,$id,$revision,$manifest); ws_reply(200,['revision'=>$revision+1]);
         }
         if ($path==='workspace/run') {
@@ -286,7 +419,7 @@ function ws_post(string $path): never {
                         if ($program===false) throw new RuntimeException('Terminal program unavailable.');
                         $program.="\nimport base64\nterminal(base64.b64decode('".base64_encode($terminal)."').decode('utf-8'))\n";
                         $files[$entry]=['kind'=>'file','data'=>base64_encode($program)];
-                        $files=ws_manifest($files)['files'];
+                        $limits=ws_limits($u); $files=ws_manifest($files,$limits['file'],$limits['project'])['files'];
                     }
                     if (!isset($files[$entry]) || $files[$entry]['kind']!=='file') throw new InvalidArgumentException('فایل ورودی موجود نیست.');
                     if ((int)q('SELECT COUNT(*) FROM workspace_runs r JOIN projects p ON p.id=r.project_id WHERE p.user_id=?',[$userId])->fetchColumn()>=100) throw new InvalidArgumentException('سقف تاریخچه اجرا تکمیل است؛ مدیر باید نگهداری تاریخچه را بررسی کند.');
@@ -313,7 +446,8 @@ function ws_post(string $path): never {
             $result=json_decode($run['result_json'] ?? '{}',true,512,JSON_THROW_ON_ERROR);
             if (!in_array($run['state'],['succeeded','program_error'],true) || !isset($result['files'])) throw new InvalidArgumentException('خروجی قابل ذخیره موجود نیست.');
             if ($revision!==(int)$run['revision']) ws_fail('پس از اجرا فایل‌ها تغییر کرده‌اند؛ خروجی را روی نسخه جدید بازنویسی نمی‌کنیم.',409);
-            ws_save($userId,$id,$revision,ws_manifest($result['files'])); ws_reply(200,['revision'=>$revision+1]);
+            $limits=ws_limits($u);
+            ws_save($userId,$id,$revision,ws_manifest($result['files'],$limits['file'],$limits['project'])); ws_reply(200,['revision'=>$revision+1]);
         }
         ws_fail('مسیر میزکار پیدا نشد.',404);
     } catch (InvalidArgumentException|JsonException $e) { ws_fail($e instanceof JsonException?'JSON فایل‌ها معتبر نیست.':$e->getMessage()); }

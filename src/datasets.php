@@ -214,7 +214,7 @@ function hf_begin(int $owner,int $project,string $id,string $revision,array $cho
         if ((int)q('SELECT COUNT(*) FROM workspace_dataset_imports WHERE owner=?',[$owner])->fetchColumn()>=100) throw new InvalidArgumentException('سقف تاریخچه دریافت حساب تکمیل است؛ نیاز به نگهداری مدیر دارد.');
         $local=json_decode($row['files_json'],true,512,JSON_THROW_ON_ERROR);
         foreach ($local as $path=>$file) if ($path==='datasets' || str_starts_with($path,'datasets/')) throw new InvalidArgumentException('مسیر datasets از قبل در پروژه موجود است؛ ابتدا نام آن را تغییر دهید.');
-        if ((int)$row['bytes']+$bytes>WS_PROJECT_BYTES || count($local)+count(hf_refs($project))+count($files)>WS_FILE_COUNT) throw new InvalidArgumentException('حجم یا تعداد فایل‌ها از ظرفیت پروژه بیشتر است.');
+        if ((int)$row['bytes']+$bytes>ws_project_limit((int)$owner) || count($local)+count(hf_refs($project))+count($files)>WS_FILE_COUNT) throw new InvalidArgumentException('حجم یا تعداد فایل‌ها از ظرفیت پروژه بیشتر است.');
         ws_quota($owner,$bytes+(int)$row['bytes'],$project);
         $jobId=bin2hex(random_bytes(16));
         q('INSERT INTO workspace_dataset_imports(id,project_id,owner,dataset_id,revision,fingerprint,state,files_json,metadata_json,bytes,completed_files,created,error) VALUES (?,?,?,?,?,?,?,?,?,?,0,?,NULL)',[$jobId,$project,$owner,$id,$revision,$fingerprint,'downloading',json_encode($files,JSON_THROW_ON_ERROR),json_encode(['source'=>$detail['source'],'license'=>$detail['license'],'description'=>$detail['description']],JSON_THROW_ON_ERROR),$bytes,time()]);
@@ -255,7 +255,7 @@ function hf_step(int $owner,string $id): array {
             if ($done) {
                 $local=json_decode($row['files_json'],true,512,JSON_THROW_ON_ERROR);
                 foreach ($local as $path=>$item) if ($path==='datasets' || str_starts_with($path,'datasets/')) throw new InvalidArgumentException('مسیر datasets هنگام دریافت با فایل‌های پروژه برخورد کرده است.');
-                if ((int)$row['bytes']+(int)$job['bytes']>WS_PROJECT_BYTES || count($local)+count(hf_refs((int)$job['project_id']))+count($files)>WS_FILE_COUNT) throw new InvalidArgumentException('فضای پروژه حین دریافت تغییر کرده است.');
+                if ((int)$row['bytes']+(int)$job['bytes']>ws_project_limit((int)$job['owner']) || count($local)+count(hf_refs((int)$job['project_id']))+count($files)>WS_FILE_COUNT) throw new InvalidArgumentException('فضای پروژه حین دریافت تغییر کرده است.');
                 // This job already reserves its bytes in the account quota.
                 ws_quota($owner,(int)$row['bytes'],(int)$job['project_id']);
                 q('UPDATE project_workspaces SET bytes=bytes+?,revision=revision+1,updated_at=CURRENT_TIMESTAMP WHERE project_id=?',[$job['bytes'],$job['project_id']]);
