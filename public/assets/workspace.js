@@ -14,6 +14,11 @@
       return result;
     } finally { clearTimeout(timer); }
   }
+  document.querySelectorAll('[data-confirm]').forEach(button => {
+    button.addEventListener('click', event => {
+      if (!event.defaultPrevented && !window.confirm(button.dataset.confirm)) event.preventDefault();
+    });
+  });
   document.querySelectorAll('[data-ws-form]').forEach(form => {
     form.addEventListener('submit', async event => {
       event.preventDefault();

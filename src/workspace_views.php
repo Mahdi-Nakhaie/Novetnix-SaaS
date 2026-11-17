@@ -2,15 +2,55 @@
 declare(strict_types=1);
 
 function ws_assets(): void {
-    echo '<link rel="stylesheet" href="/assets/workspace.css?v=13"><script src="/assets/workspace.js?v=8" defer></script>';
+    echo '<link rel="stylesheet" href="/assets/workspace.css?v=14"><script src="/assets/workspace.js?v=9" defer></script>';
 }
 function ws_form(string $action): void {
     echo '<form action="/workspace/'.h($action).'" method="post" enctype="multipart/form-data" class="stack-form" data-ws-form><input type="hidden" name="csrf" value="'.h(csrf()).'">';
 }
+function ws_category_assign_form(array $row,array $categories,array $rules): void {
+    $current=$row['category_id']===null ? '' : (string)(int)$row['category_id'];
+    echo '<form class="pn-project__category" action="/workspace/category/assign" method="post" data-ws-form><input type="hidden" name="csrf" value="'.h(csrf()).'"><input type="hidden" name="project_id" value="'.(int)$row['project_id'].'"><label>دسته‌بندی<select name="category_id"'.($rules['assignable']?'':' disabled').'>';
+    echo '<option value="">بدون دسته‌بندی</option>';
+    foreach ($categories as $category) echo '<option value="'.(int)$category['id'].'"'.($current===(string)(int)$category['id']?' selected':'').'>'.h($category['name']).'</option>';
+    echo '</select></label><button class="pn-btn pn-btn--ghost"'.($rules['assignable']?'':' disabled').'>ذخیره</button></form>';
+    if (!$rules['assignable']) echo '<p class="pn-project__note">اختصاص دسته‌بندی به پروژه با پلن برنزی و بالاتر فعال می‌شود.</p>';
+    elseif ($current!=='') { echo '<form class="pn-project__note" action="/workspace/category/assign" method="post" data-ws-form><input type="hidden" name="csrf" value="'.h(csrf()).'"><input type="hidden" name="project_id" value="'.(int)$row['project_id'].'"><input type="hidden" name="category_id" value=""><button class="pn-link-button">برداشتن از دسته‌بندی</button></form>'; }
+}
+function ws_categories_panel(array $u,array $rules): void {
+    $categories=project_category_list((int)$u['id']);
+    $count=count($categories); $limit=$rules['limit'];
+    echo '<section class="pn-projects__section pn-categories"><div class="pn-projects__head"><h2>دسته‌بندی پروژه‌ها</h2><span>'.fa($count).($limit!==null?' از '.fa($limit):'').' دسته</span></div>';
+    echo '<p class="pn-categories__lead">پروژه‌های شخصی‌ات را دسته‌بندی کن تا بین تمرین‌ها، پروژه‌های آزاد و کارهای دوره گم نشوی. حذف یک دسته‌بندی، پروژه‌های آن را حذف نمی‌کند.</p>';
+    if ($categories) {
+        echo '<ul class="pn-categories__list">';
+        foreach ($categories as $category) {
+            $assignable=(int)($category['project_count'] ?? 0);
+            echo '<li class="pn-category"><div class="pn-category__main"><h3>'.h($category['name']).'</h3>'.($category['description']!==''?'<p>'.nl2br(h((string)$category['description'])).'</p>':'').'<span>'.fa($assignable).' پروژه</span></div><div class="pn-category__actions">';
+            if ((int)$category['project_count']>0) echo '<a class="pn-link-button" href="/dashboard/projects?category='.(int)$category['id'].'">دیدن پروژه‌ها</a>';
+            if ($rules['editable']) {
+                echo '<details class="pn-category__edit"><summary>ویرایش</summary>';
+                ws_form('category/update'); echo '<input type="hidden" name="id" value="'.(int)$category['id'].'"><input type="hidden" name="revision" value="'.(int)$category['revision'].'"><label>نام<input name="name" required maxlength="'.(int)$rules['name_chars'].'" value="'.h($category['name']).'"></label><label>توضیحات<textarea name="description" rows="2" maxlength="2000">'.h($category['description']).'</textarea></label><button class="pn-btn pn-btn--primary">ذخیره تغییرات</button></form>';
+                ws_form('category/delete'); echo '<input type="hidden" name="id" value="'.(int)$category['id'].'"><button class="pn-btn pn-btn--ghost pn-btn--danger" data-confirm="«'.h($category['name']).'» حذف شود؟ پروژه‌های آن بدون دسته‌بندی می‌مانند و حذف نمی‌شوند.">حذف دسته‌بندی</button></form></details>';
+            }
+            echo '</div></li>';
+        }
+        echo '</ul>';
+    } else {
+        echo '<p class="pn-categories__empty">هنوز دسته‌بندی نساخته‌ای. اولین دسته را با یک نام بساز؛ مثلاً «تمرین‌های پایتون» یا «پروژه‌های آزاد».</p>';
+    }
+    echo '<details class="pn-categories__create"'.($categories?'':' open').'><summary>دسته‌بندی جدید</summary>';
+    ws_form('category/create'); echo '<label>نام دسته‌بندی<input name="name" required maxlength="'.(int)$rules['name_chars'].'" placeholder="مثلاً تمرین‌های پایتون"></label><label>توضیحات<input name="description" maxlength="2000" placeholder="اختیاری"></label><button class="pn-btn pn-btn--primary">ساخت دسته‌بندی</button></form></details>';
+    if (!$rules['paid']) echo '<p class="pn-categories__note">پلن رایگان: ساخت و مشاهدهٔ دسته‌بندی. ویرایش دسته و اختصاص پروژه در پلن برنزی و بالاتر فعال است.</p>';
+    elseif ($limit!==null && $count>=$limit) echo '<p class="pn-categories__note">سقف دسته‌بندی‌های حساب پر شده است؛ برای ساخت دستهٔ تازه یکی را حذف کن.</p>';
+    echo '</section>';
+}
 function ws_index(array $u): void {
     ws_assets();
     $userId=(int)$u['id']; $pdo=db();
-    $workspaces=$pdo->prepare('SELECT p.catalog_index,w.project_id,w.title,w.bytes,w.revision,w.deleted_at,w.updated_at FROM project_workspaces w JOIN projects p ON p.id=w.project_id WHERE p.user_id=? ORDER BY w.updated_at DESC');
+    $rules=project_category_plan_rules($u);
+    $categories=project_category_list($userId);
+    $categoryNames=[]; foreach ($categories as $category) $categoryNames[(int)$category['id']]=$category['name'];
+    $workspaces=$pdo->prepare('SELECT p.catalog_index,p.category_id,w.project_id,w.title,w.bytes,w.revision,w.deleted_at,w.updated_at FROM project_workspaces w JOIN projects p ON p.id=w.project_id WHERE p.user_id=? ORDER BY w.updated_at DESC');
     $workspaces->execute([$userId]); $wsRows=$workspaces->fetchAll();
     $byIndex=[]; $live=0; $trash=0;
     foreach ($wsRows as $row) {
@@ -39,9 +79,31 @@ function ws_index(array $u): void {
     linkto('projects','دیدن کاتالوگ پروژه‌ها','pn-btn pn-btn--ghost');
     echo '</div></div><dl class="pn-projects__kpis"><div><dt>پروژهٔ فعال</dt><dd>'.fa($live).'</dd></div><div><dt>تمرین تأییدشده</dt><dd>'.fa(count($doneKeys)).'</dd></div><div><dt>امتیاز تجربه</dt><dd>'.fa($totalXp).'</dd></div><div><dt>در سطل بازیافت</dt><dd>'.fa($trash).'</dd></div></dl></header>';
     echo '<p role="status" aria-live="polite" data-ws-message></p>';
+    ws_categories_panel($u,$rules);
 
-    echo '<div class="pn-projects__section"><div class="pn-projects__head"><h2>میزکارهای فعال</h2><span>'.fa($live).' میزکار</span></div>';
+    $categoryFilter=$_GET['category'] ?? '';
+    $categoryFilter=is_string($categoryFilter) ? $categoryFilter : '';
+    $categoryIds=array_map('intval',array_column($categories,'id'));
+    if ($categoryFilter!=='uncategorized' && !(ctype_digit($categoryFilter) && in_array((int)$categoryFilter,$categoryIds,true))) $categoryFilter='';
+    echo '<div class="pn-projects__section" data-category-section>';
+
+    echo '<div class="pn-projects__head"><h2>میزکارهای فعال</h2><span>'.fa($live).' میزکار</span></div>';
     $activeRows=array_values(array_filter($wsRows,fn(array $row): bool=>$row['deleted_at']===null));
+    if ($categories) {
+        echo '<nav class="pn-projects__scope" aria-label="فیلتر بر اساس دسته‌بندی"><a href="/dashboard/projects"'.($categoryFilter===''?' aria-current="page"':'').'>همه <span>'.fa($live).'</span></a>';
+        foreach ($categories as $category) {
+            $count=(int)$category['project_count'];
+            echo '<a href="/dashboard/projects?category='.(int)$category['id'].'"'.($categoryFilter===(string)$category['id']?' aria-current="page"':'').'>'.h($category['name']).' <span>'.fa($count).'</span></a>';
+        }
+        $uncategorized=count(array_filter($activeRows,fn(array $row): bool=>$row['category_id']===null));
+        echo '<a href="/dashboard/projects?category=uncategorized"'.($categoryFilter==='uncategorized'?' aria-current="page"':'').'>بدون دسته‌بندی <span>'.fa($uncategorized).'</span></a></nav>';
+        if ($categoryFilter!=='') {
+            $activeRows=array_values(array_filter($activeRows,$categoryFilter==='uncategorized'
+                ? fn(array $row): bool=>$row['category_id']===null
+                : fn(array $row): bool=>(int)$row['category_id']===(int)$categoryFilter));
+            if (!$activeRows) echo '<p class="pn-projects__empty-note">'.($categoryFilter==='uncategorized'?'همهٔ پروژه‌های فعال دسته‌بندی شده‌اند.':'در این دسته‌بندی پروژهٔ فعالی نیست؛ از هر کارت، دستهٔ پروژه را انتخاب کن.').'</p>';
+        }
+    }
     if (!$activeRows) {
         echo '<div class="pn-projects__empty"><strong>هنوز میزکاری نداری</strong><p>یک چالش را از کاتالوگ انتخاب کن یا پروژهٔ خالی بساز؛ فایل‌ها و تاریخچهٔ اجرا در حساب خودت ذخیره می‌شوند.</p>';
         linkto('dashboard/challenges','انتخاب از چالش‌ها','pn-btn pn-btn--primary'); echo '</div>';
@@ -50,12 +112,15 @@ function ws_index(array $u): void {
         foreach ($activeRows as $row) {
             $index=(int)$row['catalog_index']-100; $def=$index>=0 ? (PROJECTS[$index] ?? null) : null;
             $done=$def && isset($doneSet[$def['key']]);
-            echo '<article class="pn-project"><div class="pn-project__top"><span class="pn-project__topic">'.h($def['topic'] ?? 'میزکار آزاد').'</span><span class="pn-status '.($done?'pn-status--done':'pn-status--run').'">'.($done?'تأییدشده':'در جریان').'</span></div><h3>'.h($row['title']).'</h3>';
+            $currentCategory=$row['category_id']===null ? null : (int)$row['category_id'];
+            echo '<article class="pn-project"><div class="pn-project__top"><span class="pn-project__topic">'.h($def['topic'] ?? 'میزکار آزاد').($currentCategory!==null && isset($categoryNames[$currentCategory]) ? ' · '.h($categoryNames[$currentCategory]) : '').'</span><span class="pn-status '.($done?'pn-status--done':'pn-status--run').'">'.($done?'تأییدشده':'در جریان').'</span></div><h3>'.h($row['title']).'</h3>';
             if ($def) echo '<p class="pn-project__desc">'.h($def['goal']).'</p>';
             echo '<dl class="pn-project__meta"><div><dt>فایل</dt><dd>'.fa($row['bytes']).' بایت</dd></div><div><dt>نسخه</dt><dd>'.fa($row['revision']).'</dd></div><div><dt>آخرین تغییر</dt><dd>'.h(jdate((string)$row['updated_at'])).'</dd></div></dl><div class="pn-project__foot">';
             linkto('dashboard/workspace/'.(int)$row['project_id'],'بازکردن میزکار','pn-btn pn-btn--primary');
             if ($def) linkto('project/'.(int)$index,'راهنمای پروژه','pn-btn pn-btn--ghost');
-            echo '</div></article>';
+            echo '</div>';
+            if ($categories) ws_category_assign_form($row,$categories,$rules);
+            echo '</article>';
         }
         echo '</div>';
     }

@@ -166,6 +166,13 @@ function db(): PDO {
         try { $db->exec(file_get_contents(dirname(__DIR__).$cartMigration)); } catch (Throwable $e) { }
         $contactMigration=$driver==='mysql' ? '/database/migrations/006_contact_fields.mysql.sql' : '/database/migrations/006_contact_fields.sqlite.sql';
         try { $db->exec(file_get_contents(dirname(__DIR__).$contactMigration)); } catch (Throwable $e) { }
+        $categoryMigration=$driver==='mysql' ? '/database/migrations/007_project_categories.mysql.sql' : '/database/migrations/007_project_categories.sqlite.sql';
+        try { $db->exec(file_get_contents(dirname(__DIR__).$categoryMigration)); } catch (Throwable $e) { }
+        // Ownership is enforced per user, so a category must belong to the same
+        // account as the project. SQLite cannot add this constraint later, so
+        // the application checks it in the same transaction as every write.
+        try { $db->exec('ALTER TABLE projects ADD COLUMN category_id '.($driver==='mysql' ? 'INT NULL' : 'INTEGER NULL')); } catch (Throwable $e) { }
+        try { $db->exec('CREATE INDEX idx_projects_category ON projects(user_id,category_id)'); } catch (Throwable $e) { }
         glossary_backfill_legacy($db);
         glossary_seed_initial_drafts($db);
         glossary_expand_categories($db);

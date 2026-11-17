@@ -74,6 +74,16 @@ function entitlement_workspace_capabilities(?array $user): array {
     ];
 }
 
+// --- Project categories --------------------------------------------------
+// Basic categories (create, view, delete) are open to Free. Renaming and
+// assigning a project to a category need Bronze or above. The numeric cap is a
+// central setting, not a plan value, so it is never invented here.
+const PROJECT_CATEGORY_FULL_PLAN = 'bronze';
+function entitlement_can_customize_categories(?array $user): bool {
+    if (!$user || empty($user['id'])) return false;
+    return entitlement_at_least(entitlement_plan($user),PROJECT_CATEGORY_FULL_PLAN);
+}
+
 // --- Glossary ------------------------------------------------------------
 function entitlement_can_glossary_specialized(?array $user): bool {
     return entitlement_at_least(entitlement_plan($user),'bronze');
