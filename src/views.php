@@ -23,7 +23,7 @@ function head_page(string $title,string $description='',bool $panel=false,bool $
     $darychehAssets=($path==='dashboard/darycheh' || str_starts_with($path,'dashboard/darycheh/')) ? '<link rel="stylesheet" href="/assets/darycheh.css?v=1"><script src="/assets/darycheh.js?v=1" defer></script>' : '';
     if (!$panel) echo '<link rel="stylesheet" href="/assets/header.css?v=10">';
     $adminPanel=$panel && ($me['role'] ?? '')==='admin';
-    echo '<link rel="stylesheet" href="/assets/style.css?v=38">'.($adminPanel?'<link rel="stylesheet" href="/assets/admin.css?v=1">':($panel?'<link rel="stylesheet" href="/assets/panel.css?v=4"><script src="/assets/panel.js?v=2" defer></script>':'')).'<script src="/assets/app.js?v=5" defer></script><script src="/assets/playback-events.js" defer></script>'.$darychehAssets.'</head><body class="'.($panel?'is-panel':'').($adminPanel?' is-admin':'').'"'.($panel && !$adminPanel?' data-pn-spa="'.h(implode(',',PANEL_SPA_SECTIONS)).'"':'').'>';
+    echo '<link rel="stylesheet" href="/assets/style.css?v=38">'.($adminPanel?'<link rel="stylesheet" href="/assets/admin.css?v=1">':($panel?'<link rel="stylesheet" href="/assets/panel.css?v=5"><script src="/assets/panel.js?v=2" defer></script>':'')).'<script src="/assets/app.js?v=5" defer></script><script src="/assets/playback-events.js" defer></script>'.$darychehAssets.'</head><body class="'.($panel?'is-panel':'').($adminPanel?' is-admin':'').'"'.($panel && !$adminPanel?' data-pn-spa="'.h(implode(',',PANEL_SPA_SECTIONS)).'"':'').'>';
     echo '<div class="noventix-loading" id="noventix-loading" role="status" aria-live="polite" hidden><div class="noventix-loading-card"><span class="noventix-loading-mark" aria-hidden="true">N</span><strong>Noventix</strong><span class="noventix-loading-track" aria-hidden="true"><span></span></span><p>در حال آماده‌سازی فضای یادگیری...</p></div></div>';
     if ($panel) { panel_nav(); return; }
     echo '<header class="site-header"><div class="container header-inner"><a href="/" class="brand" aria-label="Noventix، صفحه اصلی"><img src="/assets/noventix-logo.webp?v=2" alt="Noventix" width="72" height="72"><span class="brand-name" lang="en" dir="ltr">Noventix</span></a><nav class="main-nav" aria-label="ناوبری اصلی">';
@@ -142,7 +142,7 @@ function panel_nav(): void {
         foreach ($group as $href=>$label) {
             if (!isset($items[$href])) continue;
             $active=$path===$href;
-            $links.='<a class="pn-nav__item'.($active?' is-active':'').'" href="'.h(url($href)).'"'.($active?' aria-current="page"':'').' title="'.h($label).'"><span class="pn-nav__icon">'.panel_icon($icons[$href] ?? 'grid',20).'</span><span class="pn-nav__text">'.h($label).'</span></a>';
+            $links.='<a class="pn-nav__item'.($active?' is-active':'').($path!==''&&str_starts_with($path,$href.'/')?' is-parent':'').'" href="'.h(url($href)).'"'.($active?' aria-current="page"':'').' title="'.h($label).'"><span class="pn-nav__icon">'.panel_icon($icons[$href] ?? 'grid',20).'</span><span class="pn-nav__text">'.h($label).'</span></a>';
         }
         if ($links==='') continue;
         echo '<div class="pn-nav__group"><span class="pn-nav__label">'.h($title).'</span>'.$links.'</div>';
@@ -513,6 +513,20 @@ function bars(array $values,bool $gold=false): void {
     foreach ($values as $i=>$v) echo '<span style="height:'.round($v/$max*100).'%" title="'.h(fa($v)).'"></span>';
     echo '</div>';
 }
+function greeting_for(string $role,array $me): array {
+    // Only the visitor's own clock and name are used; nothing is invented.
+    $hour=(int)(new DateTimeImmutable('now',new DateTimeZone('Asia/Tehran')))->format('G');
+    $daypart=$hour<5?'شب‌بخیر':($hour<12?'صبح بخیر':($hour<17?'ظهر بخیر':($hour<20?'عصر بخیر':'شب بخیر')));
+    $name=trim((string)($me['name'] ?? ''));
+    $space=strpos($name,' ');
+    $last=$name==='' ? '' : ' '.h($space===false?$name:mb_substr($name,0,$space));
+    return [
+        'space'=>$role==='owner'?'فضای مالک':'فضای یادگیری',
+        'daypart'=>$daypart,
+        'before'=>'سلام'.$last,
+        'verb'=>$hour<12?'روز خوبی داشته باشی':($hour<20?'ادامه بده':'خوش بگذرد'),
+    ];
+}
 function panel(string $sub): void {
     global $me,$plan;
     $role=$me['role']; echo '<main class="panel-content"'.($role==='admin'?' id="admin-main" tabindex="-1"':'').'>';
@@ -542,7 +556,8 @@ function panel(string $sub): void {
         $lesson=$activeLesson['lesson'] ?? null;
         $lessonHref=$courseProgress && $lesson ? 'dashboard/course/'.$courseProgress['slug'].'?lesson='.(int)$lesson['id'] : '';
 
-        echo '<section class="pn-hero"><div class="pn-hero__copy"><span class="pn-eyebrow">'.($role==='owner'?'فضای مالک':'فضای یادگیری').'</span><h1>سلام'.($me['name']?' '.h($me['name']):'').'، خوش آمدی</h1><p>'.($courseProgress?'مسیرت را از همان‌جایی که رها کردی ادامه بده؛ هر جلسه یک قدم واقعی به جلوست.':'برای شروع، یک دوره را انتخاب کن و اولین جلسه را باز کن؛ مسیر از همان‌جا شکل می‌گیرد.').'</p><div class="pn-hero__actions">';
+        $greeting=greeting_for($role,$me);
+        echo '<section class="pn-hero"><div class="pn-hero__copy"><span class="pn-eyebrow">'.h($greeting['space']).' · '.h($greeting['daypart']).'</span><h1>'.$greeting['before'].'، '.h($greeting['verb']).'</h1><p>'.($courseProgress?'مسیرت را از همان‌جایی که رها کردی ادامه بده؛ هر جلسه یک قدم واقعی به جلوست.':'برای شروع، یک دوره را انتخاب کن و اولین جلسه را باز کن؛ مسیر از همان‌جا شکل می‌گیرد.').'</p><div class="pn-hero__actions">';
         if ($lessonHref!=='') linkto($lessonHref,'ادامهٔ یادگیری','pn-btn pn-btn--primary');
         else linkto('course/'.FREE_COURSE_SLUG,'دیدن دوره‌ها','pn-btn pn-btn--primary');
         linkto('dashboard/learning','مسیر یادگیری من','pn-btn pn-btn--ghost');
@@ -568,14 +583,15 @@ function panel(string $sub): void {
             echo '</div></section>';
         }
 
+        $activeWorkspaces=(int)q('SELECT COUNT(*) FROM project_workspaces w JOIN projects p ON p.id=w.project_id WHERE p.user_id=? AND w.deleted_at IS NULL',[$me['id']])->fetchColumn();
         $stats=[
-            ['award','جلسهٔ تکمیل‌شده',fa($completed),$total>0?'از '.fa($total).' جلسه':'هنوز جلسه‌ای ثبت نشده'],
-            ['folder','پروژه‌های من',fa($projectCount),'پروژهٔ ذخیره‌شده'],
-            ['users','گفت‌وگوها',fa($postCount),'پست در انجمن'],
-            ['spark','امتیاز تجربه',fa($xp),'XP از فعالیت واقعی'],
+            ['award','جلسهٔ تکمیل‌شده',fa($completed),$total>0?'از '.fa($total).' جلسه':'هنوز جلسه‌ای ثبت نشده','dashboard/learning'],
+            ['folder','میزکارهای فعال',fa($activeWorkspaces),'پروژه با فایل و تاریخچه','dashboard/projects'],
+            ['users','گفت‌وگوها',fa($postCount),'پست در انجمن','dashboard/community'],
+            ['spark','امتیاز تجربه',fa($xp),'XP از فعالیت واقعی','dashboard/gamification'],
         ];
         echo '<div class="pn-stats">';
-        foreach ($stats as [$icon,$label,$value,$hint]) echo '<div class="pn-stat"><span class="pn-stat__icon">'.panel_icon($icon,18).'</span><div><span class="pn-stat__label">'.h($label).'</span><strong>'.h($value).'</strong><small>'.h($hint).'</small></div></div>';
+        foreach ($stats as [$icon,$label,$value,$hint,$href]) echo ($href!==''?'<a class="pn-stat" href="'.h(url($href)).'">':'<div class="pn-stat">').'<span class="pn-stat__icon">'.panel_icon($icon,18).'</span><div><span class="pn-stat__label">'.h($label).'</span><strong>'.h($value).'</strong><small>'.h($hint).'</small></div>'.($href!==''?'</a>':'</div>');
         echo '</div>';
 
         echo '<div class="pn-grid-2"><section class="pn-card"><span class="pn-eyebrow">گام بعدی</span><h2>'.($courseProgress?'مسیرت را ادامه بده':'اولین قدم را بردار').'</h2><p>'.($courseProgress?'جلسهٔ بعدی را باز کن و آزمون پایانش را بده؛ پیشرفت فقط با عبور از آزمون ثبت می‌شود.':'یک دوره را انتخاب کن و اولین جلسه را بخوان؛ لازم نیست چیزی نصب کنی.').'</p>';
@@ -638,7 +654,6 @@ function panel(string $sub): void {
         echo '</div>';
     } elseif ($sub==='projects' && $role!=='admin') {
         ws_index($me);
-        echo '<div class="panel-heading"><h1>پروژه‌های من</h1><p>مسئله‌هایی که برای ساختن انتخاب کرده‌ای.</p></div><div class="panel-list">'; $rows=q('SELECT catalog_index FROM projects WHERE user_id=? ORDER BY created_at DESC',[$me['id']])->fetchAll(); if (!$rows) echo '<div class="empty-state">هنوز پروژه‌ای شروع نکردی. <a href="/projects">پروژه‌ها را ببین ←</a></div>'; foreach ($rows as $r) { $p=PROJECTS[$r['catalog_index']] ?? null; if($p) echo '<div class="list-item"><div><span class="pill">'.h($p['topic']).'</span><h3>'.h($p['title']).'</h3><p>'.h($p['description']).'</p></div><a href="'.h(url('project/'.$r['catalog_index'])).'">جزئیات ←</a></div>'; } echo '</div>';
     } elseif ($sub==='community') {
         panel_head('Community','از سؤال کوچک تا نمایش بزرگ‌ترین پروژه‌ها.');
         echo '<nav><a href="/dashboard/community">همهٔ پست‌ها</a> · <a href="/dashboard/community?saved=1">ذخیره‌های من</a></nav>';

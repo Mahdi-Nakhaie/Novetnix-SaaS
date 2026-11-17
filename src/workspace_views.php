@@ -9,30 +9,106 @@ function ws_form(string $action): void {
 }
 function ws_index(array $u): void {
     ws_assets();
-    echo '<section class="panel-content ws-index"><div class="ws-heading"><div><h1>پروژه‌ها و میزکار مشترک پایتون</h1><p>فایل‌ها به‌صورت خصوصی در حساب شما ذخیره می‌شوند. اجرای کد فقط با سرویس ایزوله فعال می‌شود.</p></div><a class="btn btn-outline" href="/dashboard/challenges#weekly-challenge">چالش این هفته</a></div><p role="status" data-ws-message></p><div class="panel-card">';
-    ws_form('create'); echo '<label>نام پروژه<input name="title" required maxlength="180" value="پروژه پایتون"></label><button class="btn btn-primary">ساخت پروژه پایتون</button></form></div><h2>پروژه‌های ذخیره‌شده</h2><div class="panel-list">';
-    $rows=q('SELECT w.project_id,w.title,w.bytes,w.revision,w.deleted_at FROM project_workspaces w JOIN projects p ON p.id=w.project_id WHERE p.user_id=? ORDER BY w.updated_at DESC',[$u['id']])->fetchAll();
-    if (!$rows) echo '<p>هنوز پروژه ذخیره‌شده‌ای ندارید.</p>';
-    foreach ($rows as $row) {
-        echo '<article class="panel-card"><h3>'.h($row['title']).'</h3><p>'.fa($row['bytes']).' بایت · نسخه '.fa($row['revision']).'</p>';
-        if ($row['deleted_at']===null) linkto('dashboard/workspace/'.$row['project_id'],'بازکردن میزکار ←','btn btn-outline');
-        else { ws_form('restore'); echo '<input type="hidden" name="id" value="'.(int)$row['project_id'].'"><input type="hidden" name="revision" value="'.(int)$row['revision'].'"><p>در سطل بازیافت؛ همچنان جزو سهمیه است.</p><button class="btn btn-outline">بازیابی پروژه</button></form>'; }
-        echo '</article>';
+    $userId=(int)$u['id']; $pdo=db();
+    $workspaces=$pdo->prepare('SELECT p.catalog_index,w.project_id,w.title,w.bytes,w.revision,w.deleted_at,w.updated_at FROM project_workspaces w JOIN projects p ON p.id=w.project_id WHERE p.user_id=? ORDER BY w.updated_at DESC');
+    $workspaces->execute([$userId]); $wsRows=$workspaces->fetchAll();
+    $byIndex=[]; $live=0; $trash=0;
+    foreach ($wsRows as $row) {
+        if ($row['deleted_at']===null) $live++; else $trash++;
+        if ((int)$row['catalog_index']>=100) $byIndex[(int)$row['catalog_index']-100]=$row;
     }
-    echo '</div><h2>تمرین‌های منتشرشده</h2><div class="panel-list">'; $found=false;
+    $doneKeys=array_column(q('SELECT learning_key,xp,completed_at FROM project_completions WHERE user_id=? ORDER BY completed_at DESC,learning_key',[$userId])->fetchAll(),'learning_key');
+    $doneSet=array_flip($doneKeys);
+    $totalXp=0; foreach (q('SELECT xp FROM project_completions WHERE user_id=?',[$userId])->fetchAll() as $row) $totalXp+=(int)$row['xp'];
+    $templates=[];
     foreach (q("SELECT id,title,instructions,course_id,lesson_id,status FROM workspace_templates WHERE status='published' ORDER BY id DESC LIMIT 100")->fetchAll() as $template) {
-        if (!ws_template_allowed($template,(int)$u['id'])) continue;
-        $found=true; echo '<article class="panel-card"><h3>'.h($template['title']).'</h3><p>'.nl2br(h($template['instructions'])).'</p>';
-        ws_form('create'); echo '<input type="hidden" name="template_id" value="'.(int)$template['id'].'"><button class="btn btn-primary">شروع یا ادامه در میزکار مشترک</button></form></article>';
+        if (ws_template_allowed($template,$userId)) $templates[]=$template;
     }
-    if (!$found) echo '<p>تمرین منتشرشده و قابل‌دسترسی موجود نیست. مدیر می‌تواند فایل‌های اولیه و دیتاست را در همین پنل اضافه کند.</p>';
-    echo '</div><h2>اتصال پروژه‌های قبلی</h2>';
-    foreach (q('SELECT p.id,p.catalog_index FROM projects p LEFT JOIN project_workspaces w ON w.project_id=p.id WHERE p.user_id=? AND w.project_id IS NULL AND p.catalog_index>=0',[$u['id']])->fetchAll() as $project) {
-        if (!isset(LEGACY_PROJECTS[$project['catalog_index']])) continue;
-        ws_form('legacy'); echo '<input type="hidden" name="id" value="'.(int)$project['id'].'"><p>'.h(LEGACY_PROJECTS[$project['catalog_index']]['title']).' — ایجاد فایل main.py خالی از منطق پروژه، بدون دیتاست ساختگی</p><button class="btn btn-outline">بازکردن میزکار</button></form>';
+    $legacy=[];
+    foreach (q('SELECT p.id,p.catalog_index FROM projects p LEFT JOIN project_workspaces w ON w.project_id=p.id WHERE p.user_id=? AND w.project_id IS NULL AND p.catalog_index>=0 ORDER BY p.created_at DESC',[$userId])->fetchAll() as $project) {
+        if (isset(LEGACY_PROJECTS[$project['catalog_index']])) $legacy[]=$project;
     }
+    $started=count($byIndex);
+    $completedInStarted=0; foreach (array_keys($byIndex) as $index) if (isset($doneSet[PROJECTS[$index]['key'] ?? ''])) $completedInStarted++;
+    $topicTotal=[]; foreach (PROJECTS as $p) $topicTotal[$p['topic']]=(int)($topicTotal[$p['topic']] ?? 0)+1;
+    $topicStarted=[]; foreach (array_keys($byIndex) as $index) { $t=PROJECTS[$index]['topic'] ?? ''; $topicStarted[$t]=(int)($topicStarted[$t] ?? 0)+1; }
+
+    echo '<section class="pn-projects ws-index">';
+    echo '<header class="pn-projects__hero"><div class="pn-projects__intro"><span class="pn-eyebrow">میزکار پایتون</span><h1>پروژه‌های من</h1><p>هر چیزی که در فضای یادگیری ساختی، همان‌جاست: فایل‌ها، اجراها و امتیاز واقعی. یک پروژه انتخاب کن یا از صفر شروع کن.</p><div class="pn-projects__actions">';
+    ws_form('create'); echo '<label class="sr-only" for="pn-new-project">نام پروژهٔ جدید</label><input id="pn-new-project" name="title" required maxlength="180" value="پروژه پایتون" placeholder="نام پروژه"><button class="pn-btn pn-btn--primary">ساخت پروژهٔ خالی</button></form>';
+    linkto('projects','دیدن کاتالوگ پروژه‌ها','pn-btn pn-btn--ghost');
+    echo '</div></div><dl class="pn-projects__kpis"><div><dt>پروژهٔ فعال</dt><dd>'.fa($live).'</dd></div><div><dt>تمرین تأییدشده</dt><dd>'.fa(count($doneKeys)).'</dd></div><div><dt>امتیاز تجربه</dt><dd>'.fa($totalXp).'</dd></div><div><dt>در سطل بازیافت</dt><dd>'.fa($trash).'</dd></div></dl></header>';
+    echo '<p role="status" aria-live="polite" data-ws-message></p>';
+
+    echo '<div class="pn-projects__section"><div class="pn-projects__head"><h2>میزکارهای فعال</h2><span>'.fa($live).' میزکار</span></div>';
+    $activeRows=array_values(array_filter($wsRows,fn(array $row): bool=>$row['deleted_at']===null));
+    if (!$activeRows) {
+        echo '<div class="pn-projects__empty"><strong>هنوز میزکاری نداری</strong><p>یک چالش را از کاتالوگ انتخاب کن یا پروژهٔ خالی بساز؛ فایل‌ها و تاریخچهٔ اجرا در حساب خودت ذخیره می‌شوند.</p>';
+        linkto('dashboard/challenges','انتخاب از چالش‌ها','pn-btn pn-btn--primary'); echo '</div>';
+    } else {
+        echo '<div class="pn-projects__grid">';
+        foreach ($activeRows as $row) {
+            $index=(int)$row['catalog_index']-100; $def=$index>=0 ? (PROJECTS[$index] ?? null) : null;
+            $done=$def && isset($doneSet[$def['key']]);
+            echo '<article class="pn-project"><div class="pn-project__top"><span class="pn-project__topic">'.h($def['topic'] ?? 'میزکار آزاد').'</span><span class="pn-status '.($done?'pn-status--done':'pn-status--run').'">'.($done?'تأییدشده':'در جریان').'</span></div><h3>'.h($row['title']).'</h3>';
+            if ($def) echo '<p class="pn-project__desc">'.h($def['goal']).'</p>';
+            echo '<dl class="pn-project__meta"><div><dt>فایل</dt><dd>'.fa($row['bytes']).' بایت</dd></div><div><dt>نسخه</dt><dd>'.fa($row['revision']).'</dd></div><div><dt>آخرین تغییر</dt><dd>'.h(jdate((string)$row['updated_at'])).'</dd></div></dl><div class="pn-project__foot">';
+            linkto('dashboard/workspace/'.(int)$row['project_id'],'بازکردن میزکار','pn-btn pn-btn--primary');
+            if ($def) linkto('project/'.(int)$index,'راهنمای پروژه','pn-btn pn-btn--ghost');
+            echo '</div></article>';
+        }
+        echo '</div>';
+    }
+    echo '</div>';
+
+    if ($trash>0) {
+        echo '<details class="pn-projects__trash"><summary>سطل بازیافت · '.fa($trash).' پروژه</summary><p>پروژه‌های حذف‌شده تا بازیابی، بخشی از سهمیهٔ شما را اشغال می‌کنند.</p><div class="pn-projects__grid">';
+        foreach ($wsRows as $row) {
+            if ($row['deleted_at']===null) continue;
+            echo '<article class="pn-project is-trashed"><h3>'.h($row['title']).'</h3><p class="pn-project__desc">حذف‌شده در '.h(jdate((string)$row['deleted_at'])).'</p><dl class="pn-project__meta"><div><dt>فایل</dt><dd>'.fa($row['bytes']).' بایت</dd></div><div><dt>نسخه</dt><dd>'.fa($row['revision']).'</dd></div></dl><div class="pn-project__foot">';
+            ws_form('restore'); echo '<input type="hidden" name="id" value="'.(int)$row['project_id'].'"><input type="hidden" name="revision" value="'.(int)$row['revision'].'"><button class="pn-btn pn-btn--ghost">بازیابی پروژه</button></form></div></article>';
+        }
+        echo '</div></details>';
+    }
+
+    echo '<div class="pn-projects__section"><div class="pn-projects__head"><h2>تمرین‌های منتشرشده</h2><span>'.fa(count($templates)).' تمرین در دسترس</span></div>';
+    if (!$templates) {
+        echo '<div class="pn-projects__empty"><strong>فعلاً تمرین منتشرشده‌ای نیست</strong><p>تمرین‌های کدنویسی دوره‌ها به‌محض انتشار، همین‌جا و در همین میزکار ظاهر می‌شوند.</p></div>';
+    } else {
+        echo '<div class="pn-projects__grid pn-projects__grid--templates">';
+        foreach ($templates as $template) {
+            echo '<article class="pn-project"><div class="pn-project__top"><span class="pn-project__topic">تمرین دوره</span></div><h3>'.h($template['title']).'</h3><p class="pn-project__desc">'.h((string)$template['instructions']).'</p><div class="pn-project__foot">';
+            ws_form('create'); echo '<input type="hidden" name="template_id" value="'.(int)$template['id'].'"><button class="pn-btn pn-btn--primary">شروع یا ادامه</button></form></div></article>';
+        }
+        echo '</div>';
+    }
+    echo '</div>';
+
+    if ($legacy) {
+        echo '<div class="pn-projects__section"><div class="pn-projects__head"><h2>پروژه‌های قبلی</h2><span>'.fa(count($legacy)).' مورد</span></div><div class="pn-projects__grid">';
+        foreach ($legacy as $project) {
+            echo '<article class="pn-project"><h3>'.h(LEGACY_PROJECTS[$project['catalog_index']]['title']).'</h3><p class="pn-project__desc">فایل main.py خالی از منطق پروژه ساخته می‌شود؛ دادهٔ ساختگی اضافه نمی‌شود.</p><div class="pn-project__foot">';
+            ws_form('legacy'); echo '<input type="hidden" name="id" value="'.(int)$project['id'].'"><button class="pn-btn pn-btn--ghost">بازکردن میزکار</button></form></div></article>';
+        }
+        echo '</div></div>';
+    }
+
+    echo '<details class="pn-projects__picker"><summary>انتخاب چالش از کاتالوگ <span>'.fa(count(PROJECTS)).' پروژه</span></summary>';
+    foreach ($topicStarted as $topic=>$count) echo '<p class="pn-projects__topic-note">'.h($topic).': '.fa($count).' از '.fa($topicTotal[$topic] ?? 0).' پروژه شروع شده</p>';
+    echo '<div class="pn-projects__grid pn-projects__grid--compact">';
+    foreach (PROJECTS as $index=>$p) {
+        $ws=$byIndex[$index] ?? null; $done=isset($doneSet[$p['key']]);
+        $state=$done?'pn-status--done':($ws?'pn-status--run':'pn-status--idle');
+        $label=$done?'تأییدشده':($ws?'در جریان':'شروع‌نشده');
+        echo '<article class="pn-project is-compact"><div class="pn-project__top"><span class="pn-project__topic">'.h($p['topic']).'</span><span class="pn-status '.$state.'">'.$label.'</span></div><h3><a href="/project/'.$index.'">'.h($p['title']).'</a></h3><dl class="pn-project__meta"><div><dt>سطح</dt><dd>'.h($p['level']).'</dd></div><div><dt>زمان</dt><dd>'.fa((int)$p['minutes']).' دقیقه</dd></div><div><dt>جایزه</dt><dd>'.fa((int)$p['xp']).' XP</dd></div></dl><div class="pn-project__foot">';
+        if ($ws) linkto('dashboard/workspace/'.(int)$ws['project_id'],'ادامه','pn-btn pn-btn--ghost');
+        else { ws_form('create'); echo '<input type="hidden" name="challenge_index" value="'.$index.'"><button class="pn-btn pn-btn--ghost">شروع در میزکار</button></form>'; }
+        echo '</div></article>';
+    }
+    echo '</div></details>';
     echo '</section>';
 }
+
 function ws_challenge_card(int $index,array $p,?array $workspace,bool $done): void {
     $state=$done ? 'done' : ($workspace ? 'active' : 'new');
     echo '<article class="ws-challenge-card is-'.$state.'" id="challenge-'.$index.'">';
