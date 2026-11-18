@@ -72,7 +72,7 @@ function ws_version_purge(int $userId,int $projectId): void {
 // Listing is scoped by the owner id passed in by the caller after ws_owned()
 // has already resolved the project for this account.
 function ws_version_list(int $userId,int $projectId): array {
-    return q('SELECT id,project_id,owner_id,seq,revision,bytes,source,created_at FROM workspace_versions WHERE owner_id=? AND project_id=? ORDER BY seq DESC LIMIT 200',[$userId,$projectId])->fetchAll();
+    return q('SELECT id,project_id,owner_id,seq,revision,bytes,source,created_at,restored_from,restored_at FROM workspace_versions WHERE owner_id=? AND project_id=? ORDER BY seq DESC LIMIT 200',[$userId,$projectId])->fetchAll();
 }
 
 // A single stored version, again scoped by owner and project so an id from
@@ -109,5 +109,44 @@ function ws_version_show(int $userId,int $projectId,int $versionId): array {
     }
     $current=q('SELECT files_json FROM project_workspaces WHERE project_id=?',[$projectId])->fetchColumn();
     $isCurrent=$current!==false && hash_equals(ws_version_digest(json_decode((string)$current,true,512,JSON_THROW_ON_ERROR) ?: []),(string)$row['digest']);
-    return ['id'=>(int)$row['id'],'seq'=>(int)$row['seq'],'revision'=>(int)$row['revision'],'source'=>$row['source'],'created_at'=>$row['created_at'],'bytes'=>(int)$row['bytes'],'current'=>$isCurrent,'files'=>$view,'policy'=>$policy];
+    return ['id'=>(int)$row['id'],'seq'=>(int)$row['seq'],'revision'=>(int)$row['revision'],'source'=>$row['source'],'created_at'=>$row['created_at'],'bytes'=>(int)$row['bytes'],'current'=>$isCurrent,'restored_from'=>$row['restored_from']===null?null:(int)$row['restored_from'],'restored_at'=>$row['restored_at'],'files'=>$view,'policy'=>array_replace($policy,['restore'=>entitlement_restore_enabled(['id'=>$userId])])];
+}
+
+// --- Restore --------------------------------------------------------------
+// Restoring makes one stored version the current state again. It never edits or
+// deletes a version: the state it replaces is recorded as a new version first,
+// and the restored row keeps the id of the version it came from. Everything runs
+// in one transaction, so a failure leaves the project exactly as it was.
+function ws_version_restore(int $userId,int $projectId,int $revision,int $versionId): array {
+    if (!entitlement_restore_enabled(['id'=>$userId])) throw new InvalidArgumentException('بازیابی نسخه در پلن فعلی شما فعال نیست.');
+    $pdo=db(); $ownsTransaction=!$pdo->inTransaction();
+    if ($ownsTransaction) $pdo->beginTransaction();
+    try {
+        ws_lock_user($userId); $row=ws_owned($userId,$projectId);
+        if ((int)$row['revision']!==$revision) { if ($ownsTransaction) $pdo->rollBack(); ws_fail('پروژه در تب دیگری تغییر کرده؛ پیش از بازیابی دوباره باز کنید.',409); }
+        $version=ws_version_get($userId,$projectId,$versionId);
+        // Validate the stored content with the same rules a save must pass, so a
+        // restore can never introduce a size, type or structure the editor rejects.
+        $files=json_decode((string)$version['snapshot_json'],true,512,JSON_THROW_ON_ERROR);
+        if (!is_array($files) || !$files) throw new InvalidArgumentException('محتوای این نسخه معتبر نیست و بازیابی انجام نشد.');
+        $limits=ws_limits(ws_user_limits($userId));
+        $manifest=ws_manifest(hf_local($files,$projectId),$limits['file'],$limits['project']);
+        $refs=hf_refs($projectId);
+        $bytes=$manifest['bytes']+hf_dataset_bytes($projectId);
+        if ($bytes+hf_reservations($userId,$projectId)>ws_project_limit($userId) || count($manifest['files'])+count($refs)>WS_FILE_COUNT) throw new InvalidArgumentException('سهمیه پروژه اجازهٔ بازیابی این نسخه را نمی‌دهد.');
+        // The state being replaced must survive the restore as a version.
+        $backup=ws_version_record($userId,$row,'save');
+        $extra=0;
+        if ($backup!==null) $extra=(int)q('SELECT bytes FROM workspace_versions WHERE project_id=? AND seq=?',[$projectId,$backup])->fetchColumn();
+        ws_quota($userId,$bytes+ws_version_bytes($userId,$projectId)+$extra,$projectId);
+        $saved=q('UPDATE project_workspaces SET files_json=?,bytes=?,revision=revision+1,updated_at=CURRENT_TIMESTAMP WHERE project_id=? AND revision=? AND deleted_at IS NULL',[$manifest['json'],$bytes,$projectId,$revision]);
+        if ($saved->rowCount()!==1) { if ($ownsTransaction) $pdo->rollBack(); ws_fail('پروژه هم‌زمان تغییر کرده؛ بازیابی انجام نشد.',409); }
+        // A restore event is a new row; the source version is left untouched.
+        $now=gmdate('Y-m-d H:i:s');
+        $seq=(int)q('SELECT COALESCE(MAX(seq),0)+1 FROM workspace_versions WHERE project_id=?',[$projectId])->fetchColumn();
+        q('INSERT INTO workspace_versions(project_id,owner_id,seq,revision,snapshot_json,bytes,digest,source,created_at,restored_from,restored_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)',[$projectId,$userId,$seq,$revision+1,$manifest['json'],strlen($manifest['json']),ws_version_digest($manifest['files']),'save',$now,(int)$version['id'],$now]);
+        ws_version_trim($userId,$projectId);
+        if ($ownsTransaction) $pdo->commit();
+        return ['revision'=>$revision+1,'restored_from'=>(int)$version['id'],'seq'=>$seq,'restored_at'=>$now];
+    } catch (Throwable $e) { if ($ownsTransaction && $pdo->inTransaction()) $pdo->rollBack(); throw $e; }
 }

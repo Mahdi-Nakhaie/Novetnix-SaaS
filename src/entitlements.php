@@ -131,6 +131,19 @@ function entitlement_versions_detail(?array $user): array {
     return ['plan'=>entitlement_plan($user),'enabled'=>entitlement_versions_enabled($user),'limit'=>entitlement_version_max($user),'days'=>entitlement_version_days($user)];
 }
 
+// Restore follows the same tiers as recording: Free and Bronze never restore,
+// Gold and Titanium restore in full, and Silver restores only while the central
+// settings grant it a history at all. A separate switch lets an operator turn
+// Silver's restore off without stopping version recording.
+function entitlement_restore_enabled(?array $user): bool {
+    $plan=entitlement_plan($user);
+    if (entitlement_at_least($plan,VERSION_FULL_PLAN)) return true;
+    if (!entitlement_at_least($plan,VERSION_LIMITED_PLAN)) return false;
+    if (!entitlement_versions_enabled($user)) return false;
+    $raw=entitlement_version_setting('workspace_version_restore');
+    return $raw==='1';
+}
+
 // --- Project categories --------------------------------------------------
 // Basic categories (create, view, delete) are open to Free. Renaming and
 // assigning a project to a category need Bronze or above. The numeric cap is a

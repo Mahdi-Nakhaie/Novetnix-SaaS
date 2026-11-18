@@ -417,6 +417,10 @@ function ws_post(string $path): never {
             if (q('UPDATE project_workspaces SET deleted_at=?,revision=revision+1 WHERE project_id=? AND revision=?',[$path==='workspace/delete'?gmdate('Y-m-d H:i:s'):null,$id,$revision])->rowCount()!==1) ws_fail('نسخه پروژه تغییر کرده است.',409);
             ws_reply(200,['saved'=>true]);
         }
+        if ($path==='workspace/version-restore') {
+            if (array_diff(array_keys($_POST),['csrf','id','revision','version'])) throw new InvalidArgumentException('فیلد ناشناخته در درخواست وجود دارد.');
+            ws_reply(200,ws_version_restore($userId,$id,$revision,(int)($_POST['version'] ?? 0)));
+        }
         if ($path==='workspace/files') {
             $id=(int)($_POST['id'] ?? 0);
             ws_reply(200,ws_op($userId,$id,(int)($_POST['revision'] ?? -1),(string)($_POST['operation'] ?? ''),(string)($_POST['parent'] ?? ''),(string)($_POST['path'] ?? ''),(string)($_POST['target'] ?? ''),($_POST['recursive'] ?? '')==='1'));
