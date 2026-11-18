@@ -101,3 +101,15 @@
 .ws-entry-note{margin:.15rem 0 0;font-size:.78rem;line-height:1.7;color:#93a2b8}
 .ws-entry-note[data-state=ready]{color:#6fd3a4}
 .ws-entry-note[data-state=limited]{color:#e2b463}
+.ws-create{display:grid;gap:.5rem;margin:.6rem 0 0;padding:.7rem .8rem;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+.ws-create label{display:grid;gap:.35rem;font-size:.82rem;color:var(--muted)}
+.ws-create input{padding:.5rem .65rem;border-radius:8px;font:13px/1.8 ui-monospace,monospace;border:1px solid var(--line);background:var(--bg);color:inherit}
+.ws-create input:focus-visible{outline:2px solid var(--brand);outline-offset:1px}
+.ws-create-hint{margin:0;font-size:.75rem;line-height:1.7;color:#93a2b8;min-height:1.2em}
+.ws-create-actions{display:flex;gap:.5rem}
+.ws-create-actions .ws-control{flex:1;min-height:38px;font-size:.8rem}
+.ws-tree-rename{width:100%;padding:.35rem .5rem;border-radius:7px;border:1px solid var(--brand);background:var(--bg);color:inherit;font:13px/1.7 ui-monospace,monospace;direction:ltr;text-align:left}
+.ws-tree-rename:focus{outline:2px solid var(--brand);outline-offset:1px}
+.ws-tree button[draggable=true]{cursor:grab}
+.ws-tree button[draggable=true]:active{cursor:grabbing}
+.ws-tree button[data-drop="1"]{outline:2px dashed var(--brand);outline-offset:2px;background:rgba(168,129,241,.14)}

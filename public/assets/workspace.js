@@ -60,7 +60,10 @@
   const code = root.querySelector('[data-ws-code]');
   const tree = root.querySelector('[data-ws-tree]');
   const filename = root.querySelector('[data-ws-filename]');
-  const newPath = root.querySelector('[data-ws-new-path]');
+  const createForm = root.querySelector('[data-ws-create]');
+  const createInput = root.querySelector('[data-ws-create-input]');
+  const createLabel = root.querySelector('[data-ws-create-label]');
+  const createHint = root.querySelector('[data-ws-create-hint]');
   const entry = root.querySelector('[data-ws-entry]');
   const runState = root.querySelector('[data-ws-run-state]');
   const output = root.querySelector('[data-ws-output]');
@@ -207,6 +210,7 @@
   }
   function renderTree() {
     tree.replaceChildren();
+    renameField = null;
     const names = Object.keys(files).sort((a, b) => a.localeCompare(b));
     root.querySelector('[data-ws-file-count]').textContent = names.filter(name => files[name].kind === 'file').length.toLocaleString('fa-IR');
     if (!names.length) { const empty = document.createElement('p'); empty.textContent = 'اولین فایل پروژه را بساز یا بارگذاری کن.'; empty.className = 'ws-tree-empty'; tree.append(empty); return; }
@@ -230,6 +234,19 @@
         const item = document.createElement('li'); item.className = 'ws-tree-item';
         const isDir = files[name].kind === 'directory';
         const open = isDir && !collapsed.has(name);
+        if (renaming === name) {
+          const field = document.createElement('input');
+          field.type = 'text'; field.dir = 'ltr'; field.className = 'ws-tree-rename'; field.maxLength = 120;
+          field.value = name.split('/').pop(); field.setAttribute('aria-label', 'نام جدید ' + name);
+          field.dataset.wsRename = '1';
+          field.addEventListener('keydown', event => {
+            if (event.key === 'Enter') { event.preventDefault(); commitRename(field.value); }
+            else if (event.key === 'Escape') { event.preventDefault(); renaming = ''; renderTree(); }
+          });
+          field.addEventListener('blur', () => { if (renaming === name) commitRename(field.value); });
+          renameField = field;
+          item.append(field); list.append(item); return;
+        }
         const button = document.createElement('button');
         button.type = 'button'; button.dir = 'ltr'; button.title = name; button.setAttribute('role', 'treeitem');
         button.style.setProperty('--ws-depth', String(depth));
@@ -252,6 +269,35 @@
           });
           button.addEventListener('dblclick', event => { event.preventDefault(); toggle(name); });
         } else button.addEventListener('click', () => select(name));
+        // Dragging a row onto a folder moves it there. Only folders accept a
+        // drop, and read-only dataset paths never start a drag.
+        if (!datasetPaths.has(name)) {
+          button.draggable = true;
+          button.addEventListener('dragstart', event => {
+            event.dataTransfer.effectAllowed = 'move';
+            event.dataTransfer.setData('text/plain', name);
+            dragging = name;
+          });
+          button.addEventListener('dragend', () => { dragging = ''; });
+        }
+        if (isDir && !datasetPaths.has(name)) {
+          button.addEventListener('dragover', event => {
+            if (!dragging || dragging === name || name.startsWith(dragging + '/')) return;
+            event.preventDefault(); event.dataTransfer.dropEffect = 'move'; button.dataset.drop = '1';
+          });
+          button.addEventListener('dragleave', () => { delete button.dataset.drop; });
+          button.addEventListener('drop', async event => {
+            event.preventDefault(); delete button.dataset.drop;
+            const source = dragging || event.dataTransfer.getData('text/plain');
+            if (!source || source === name || name.startsWith(source + '/')) return;
+            if (datasetPaths.has(source)) { message('فایل‌های دیتاست قابل جابه‌جایی نیستند.'); return; }
+            if (busy || !ready) return;
+            busy = true; refreshButtons();
+            try { await fsOp('move', {parent: name, path: source}); }
+            catch (error) { message(error.message); }
+            finally { busy = false; dragging = ''; refreshButtons(); }
+          });
+        }
         item.append(button);
         if (isDir && open) item.append(build(name, depth + 1));
         list.append(item);
@@ -389,6 +435,19 @@
     commandInput.value = history[historyIndex] ?? historyDraft;
   });
   root.querySelector('[data-ws-terminal-clear]').addEventListener('click', () => { terminalLog.textContent = ''; });
+  createForm.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (busy || !ready) return;
+    busy = true; refreshButtons();
+    try { await submitCreate(); }
+    catch (error) { createHint.textContent = error.message; createInput.focus(); }
+    finally { busy = false; refreshButtons(); }
+  });
+  root.querySelector('[data-ws-create-cancel]').addEventListener('click', closeCreate);
+  createInput.addEventListener('keydown', event => { if (event.key === 'Escape') { event.preventDefault(); closeCreate(); } });
+  // A dropped row that lands outside any folder is ignored, not an error.
+  tree.addEventListener('dragover', event => { if (dragging) event.preventDefault(); });
+  tree.addEventListener('drop', event => { if (dragging && !event.defaultPrevented) event.preventDefault(); });
   // Creating while a folder is selected puts the new entry inside it.
   function folderTarget() {
     if (!selected) return '';
@@ -403,34 +462,72 @@
     if (operation === 'file' || operation === 'folder') selected = values.parent ? values.parent + '/' + values.path : values.path;
     else if (operation === 'rename' && state.files[values.target]) selected = values.target;
     else if (operation === 'delete') selected = '';
-    newPath.value = ''; select(selected);
+    select(selected);
     message('تغییرات ساختار فایل‌ها ذخیره شد؛ نسخه ' + revision.toLocaleString('fa-IR') + '.');
+  }
+  // --- Inline creation ---------------------------------------------------
+  // The two toolbar buttons open one small form instead of a permanent field,
+  // so what will be created is always stated next to the name being typed.
+  let createKind = '';
+  function openCreate(kind) {
+    createKind = kind;
+    const folder = folderTarget();
+    createLabel.textContent = kind === 'folder' ? 'نام پوشهٔ جدید' : 'نام فایل جدید';
+    createHint.textContent = folder ? 'داخل پوشهٔ «' + folder + '» ساخته می‌شود.' : 'در ریشهٔ پروژه ساخته می‌شود.';
+    createForm.hidden = false;
+    root.querySelector('[data-ws-action="new-file"]').setAttribute('aria-expanded', String(kind === 'file'));
+    root.querySelector('[data-ws-action="new-folder"]').setAttribute('aria-expanded', String(kind === 'folder'));
+    createInput.value = '';
+    createInput.focus();
+  }
+  function closeCreate() {
+    createKind = ''; createForm.hidden = true; createInput.value = ''; createHint.textContent = '';
+    root.querySelectorAll('[data-ws-action="new-file"],[data-ws-action="new-folder"]').forEach(button => button.setAttribute('aria-expanded', 'false'));
+  }
+  async function submitCreate() {
+    const name = createInput.value.trim();
+    if (!createKind) return;
+    if (!pathValid(name) || name.includes('/')) throw new Error('نام را بدون اسلش وارد کن؛ حروف لاتین، رقم، خط تیره و نقطه مجاز است.');
+    await fsOp(createKind, {parent: folderTarget(), path: name});
+    closeCreate();
+  }
+  // --- Inline rename -----------------------------------------------------
+  // Renaming replaces the tree row with an input holding the current name, so
+  // Enter commits and Escape abandons without touching the other controls.
+  let renaming = '';
+  let dragging = '';
+  let renameField = null;
+  function beginRename() {
+    if (!selected || datasetPaths.has(selected)) return;
+    renaming = selected; renderTree();
+    if (renameField) { renameField.focus(); renameField.select(); }
+  }
+  async function commitRename(value) {
+    const previous = renaming;
+    if (!previous) return;
+    renaming = '';
+    const name = String(value || '').trim();
+    if (!name || !pathValid(name) || name.includes('/')) { renderTree(); message('نام جدید معتبر نیست؛ تغییر نام انجام نشد.'); return; }
+    const parts = previous.split('/'); parts.pop();
+    if (parts.concat(name).join('/') === previous) { renderTree(); return; }
+    busy = true; refreshButtons();
+    try { await fsOp('rename', {path: previous, target: parts.concat(name).join('/')}); }
+    catch (error) { renderTree(); message(error.message); }
+    finally { busy = false; refreshButtons(); }
   }
   async function act(action) {
     if (busy || !ready || downloading !== null) return;
+    if (action === 'new-file' || action === 'new-folder') {
+      if (createKind === (action === 'new-folder' ? 'folder' : 'file') && !createForm.hidden) { closeCreate(); return; }
+      openCreate(action === 'new-folder' ? 'folder' : 'file'); return;
+    }
+    if (action === 'rename') { beginRename(); return; }
     busy = true; refreshButtons();
     try {
       if (action === 'save') await save();
       if (action === 'reload' && (!dirty || confirm('تغییرات ذخیره‌نشده کنار گذاشته شوند؟'))) await load();
-      if (action === 'new-file' || action === 'new-folder') {
-        const name = newPath.value.trim();
-        if (!pathValid(name) || name.includes('/')) throw new Error('نام جدید را بدون اسلش وارد کن؛ برای ساخت زیرپوشه ابتدا پوشه را انتخاب کن.');
-        await fsOp(action === 'new-folder' ? 'folder' : 'file', {parent: folderTarget(), path: name});
-      }
-      if (action === 'rename') {
-        const name = newPath.value.trim();
-        if (!selected || !pathValid(name) || name.includes('/')) throw new Error('نام جدید معتبر و غیرتکراری وارد کنید.');
-        if (datasetPaths.has(selected)) throw new Error('فایل‌های دیتاست فقط‌خواندنی‌اند.');
-        const parts = selected.split('/'); parts.pop();
-        await fsOp('rename', {path: selected, target: parts.concat(name).join('/')});
-      }
       if (action === 'move') {
-        const folder = newPath.value.trim();
-        if (!pathValid(folder)) throw new Error('مسیر پوشهٔ مقصد معتبر نیست.');
-        if (!selected) throw new Error('ابتدا فایل یا پوشهٔ مورد نظر را انتخاب کن.');
-        if (files[folder]?.kind !== 'directory') throw new Error('پوشهٔ مقصد را با نام دقیق آن وارد کن.');
-        if (datasetPaths.has(selected)) throw new Error('فایل‌های دیتاست قابل جابه‌جایی نیستند.');
-        await fsOp('move', {parent: folder, path: selected});
+        throw new Error('برای انتقال، فایل یا پوشه را با ماوس یا لمس بکش و روی پوشهٔ مقصد رها کن.');
       }
       if (action === 'remove-file' && selected) {
         const children = Object.keys(files).filter(path => path.startsWith(selected + '/'));
