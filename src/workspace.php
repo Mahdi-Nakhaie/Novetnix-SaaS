@@ -2,6 +2,10 @@
 declare(strict_types=1);
 
 const WS_FILE_COUNT = 100;
+// Fixed ceiling for ingested dataset files, which are capped independently of
+// the account's plan because the Hub importer validates them before any owner
+// is known. Normal project files use the plan quota via ws_limits().
+const WS_FILE_BYTES = 1048576;
 
 require_once __DIR__.'/datasets.php';
 require_once __DIR__.'/entitlements.php';
@@ -34,7 +38,8 @@ function ws_path(string $path): bool {
     return true;
 }
 function ws_manifest(mixed $files,?int $fileLimit=null,?int $projectLimit=null): array {
-    $fileLimit ??= WS_FILE_BYTES; $projectLimit ??= WS_PROJECT_BYTES;
+    $limits=ws_limits(null);
+    $fileLimit ??= $limits['file']; $projectLimit ??= $limits['project'];
     if (!is_array($files) || count($files)>WS_FILE_COUNT) throw new InvalidArgumentException('حداکثر ۱۰۰ فایل یا پوشه مجاز است.');
     $bytes=0; $clean=[];
     foreach ($files as $path=>$file) {
@@ -148,7 +153,8 @@ function ws_save(int $userId,int $projectId,int $revision,array $manifest): void
     } catch (Throwable $e) { if ($pdo->inTransaction()) $pdo->rollBack(); throw $e; }
 }
 function ws_uploads(array $existing=[],?int $fileLimit=null,?int $projectLimit=null): array {
-    $fileLimit ??= WS_FILE_BYTES; $projectLimit ??= WS_PROJECT_BYTES;
+    $limits=ws_limits(null);
+    $fileLimit ??= $limits['file']; $projectLimit ??= $limits['project'];
     if (isset($_FILES['archive']) && $_FILES['archive']['error']!==UPLOAD_ERR_NO_FILE) {
         $upload=$_FILES['archive'];
         if ($upload['error']!==UPLOAD_ERR_OK || $upload['size']>$projectLimit || !is_uploaded_file($upload['tmp_name'])) throw new InvalidArgumentException('ZIP معتبر و در محدودهٔ سقف پلن بارگذاری کنید.');
@@ -333,7 +339,9 @@ function ws_get(string $path): never {
             echo base64_decode($files[$name]['data'],true); exit;
         }
         $pending=q("SELECT id,request_key,entrypoint,remote_id FROM workspace_runs WHERE project_id=? AND state IN ('submitting','queued','running','cancelling') ORDER BY id DESC LIMIT 1",[$row['project_id']])->fetch();
-        ws_reply(200,['id'=>(int)$row['project_id'],'pending_run'=>$pending?:null,'revision'=>(int)$row['revision'],'title'=>$row['title'],'files'=>(object)hf_materialize((int)$row['project_id'],json_decode($row['files_json'],true,512,JSON_THROW_ON_ERROR)+hf_refs((int)$row['project_id'])),'dataset_paths'=>array_keys(hf_refs((int)$row['project_id'])),'runner_ready'=>ws_runner_ready()]);
+        $material=hf_materialize((int)$row['project_id'],json_decode($row['files_json'],true,512,JSON_THROW_ON_ERROR)+hf_refs((int)$row['project_id']));
+        $sources=0; foreach ($material as $name=>$file) if ($file['kind']==='file' && str_ends_with($name,'.py')) $sources++;
+        ws_reply(200,['id'=>(int)$row['project_id'],'pending_run'=>$pending?:null,'revision'=>(int)$row['revision'],'title'=>$row['title'],'files'=>(object)$material,'dataset_paths'=>array_keys(hf_refs((int)$row['project_id'])),'entrypoint'=>$row['entrypoint'] ?? 'main.py','multi_file'=>entitlement_multi_file_detail($u,$sources),'runner_ready'=>ws_runner_ready()]);
     } catch (InvalidArgumentException $e) { ws_fail($e->getMessage()); } catch (HfError $e) { ws_fail($e->getMessage(),503); } catch (Throwable $e) { ws_fail('خواندن پروژه یا سرویس اجرا ممکن نشد.',503); }
 }
 function ws_template_save(): never {
@@ -422,6 +430,16 @@ function ws_post(string $path): never {
                         $limits=ws_limits($u); $files=ws_manifest($files,$limits['file'],$limits['project'])['files'];
                     }
                     if (!isset($files[$entry]) || $files[$entry]['kind']!=='file') throw new InvalidArgumentException('فایل ورودی موجود نیست.');
+                    // Multi-file execution is a plan capability. The count only
+                    // includes real files, so folders and read-only datasets
+                    // never make a single-file project look multi-file.
+                    if ($entry!=='noventix_terminal.py') {
+                        $sources=0;
+                        foreach ($files as $name=>$file) if ($file['kind']==='file' && str_ends_with($name,'.py')) $sources++;
+                        $multi=entitlement_multi_file_detail($u,$sources);
+                        if ($multi['blocked']) throw new InvalidArgumentException('اجرای پروژه چندفایلی در پلن شما مجاز نیست؛ سقف این پلن '.$multi['limit'].' فایل است.');
+                    }
+                    q('UPDATE project_workspaces SET entrypoint=? WHERE project_id=?',[$entry,$id]);
                     if ((int)q('SELECT COUNT(*) FROM workspace_runs r JOIN projects p ON p.id=r.project_id WHERE p.user_id=?',[$userId])->fetchColumn()>=100) throw new InvalidArgumentException('سقف تاریخچه اجرا تکمیل است؛ مدیر باید نگهداری تاریخچه را بررسی کند.');
                     $history=(int)q('SELECT COALESCE(SUM(LENGTH(r.snapshot_json)+COALESCE(LENGTH(r.result_json),0)),0) FROM workspace_runs r JOIN projects p ON p.id=r.project_id WHERE p.user_id=?',[$userId])->fetchColumn();
                     if ($history+16777216>67108864) throw new InvalidArgumentException('سهمیه تاریخچه اجرا تکمیل است؛ فایل‌های پروژه محفوظ‌اند و مدیر باید تاریخچه را آرشیو کند.');
