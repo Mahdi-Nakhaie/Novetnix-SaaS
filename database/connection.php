@@ -179,6 +179,8 @@ function db(): PDO {
         try { $db->exec(file_get_contents(dirname(__DIR__).$versionMigration)); } catch (Throwable $e) { }
         $restoreMigration=$driver==='mysql' ? '/database/migrations/010_workspace_version_restore.mysql.sql' : '/database/migrations/010_workspace_version_restore.sqlite.sql';
         try { $db->exec(file_get_contents(dirname(__DIR__).$restoreMigration)); } catch (Throwable $e) { }
+        $terminalMigration=$driver==='mysql' ? '/database/migrations/011_workspace_terminal_sessions.mysql.sql' : '/database/migrations/011_workspace_terminal_sessions.sqlite.sql';
+        try { $db->exec(file_get_contents(dirname(__DIR__).$terminalMigration)); } catch (Throwable $e) { }
         glossary_backfill_legacy($db);
         glossary_seed_initial_drafts($db);
         glossary_expand_categories($db);

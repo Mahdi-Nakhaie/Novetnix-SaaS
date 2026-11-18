@@ -141,6 +141,7 @@ function delete_account(int $userId): bool {
         q('DELETE FROM project_completions WHERE user_id=?',[$userId]);
         q('DELETE FROM workspace_dataset_imports WHERE owner=?',[$userId]);
         q('DELETE FROM workspace_versions WHERE owner_id=? OR project_id IN (SELECT id FROM projects WHERE user_id=?)',[$userId,$userId]);
+        q('DELETE FROM workspace_terminal_sessions WHERE owner_id=? OR project_id IN (SELECT id FROM projects WHERE user_id=?)',[$userId,$userId]);
         q('DELETE FROM workspace_runs WHERE project_id IN (SELECT id FROM projects WHERE user_id=?)',[$userId]);
         q('DELETE FROM project_workspaces WHERE project_id IN (SELECT id FROM projects WHERE user_id=?)',[$userId]);
         q('DELETE FROM workspace_hub_rates WHERE owner=?',[$userId]);

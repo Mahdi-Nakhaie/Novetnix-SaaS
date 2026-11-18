@@ -10,6 +10,7 @@ const WS_FILE_BYTES = 1048576;
 require_once __DIR__.'/datasets.php';
 require_once __DIR__.'/entitlements.php';
 require_once __DIR__.'/workspace_versions.php';
+require_once __DIR__.'/workspace_terminal.php';
 
 // Storage ceilings follow the account's plan (quotas in src/data.php) so the
 // limits advertised on the pricing page are the ones enforced here. They are
@@ -328,6 +329,15 @@ function ws_run_sync(array $run,int $userId): array {
     $states=['queued','running','cancelling','cancelled','succeeded','program_error','timeout','output_limit','artifact_limit','dependency_error','memory_limit','cpu_limit','infrastructure_error'];
     if (!in_array($result['state'] ?? '',$states,true)) throw new RuntimeException('Invalid run state.');
     if ($run['entrypoint']==='noventix_terminal.py' && isset($result['files'])) unset($result['files']['noventix_terminal.py']);
+    // A terminal command always reports an exit code. A program that ended on
+    // its own carries the code the sandbox observed, including a non-zero one;
+    // a run the sandbox stopped (timeout, cancel, limit) never ended on its own,
+    // so it is reported as a failure and the state names the reason.
+    if ($run['entrypoint']==='noventix_terminal.py') {
+        $code=$result['exit_code'] ?? null;
+        $result['exit_code']=$result['state']==='succeeded' || $result['state']==='program_error'
+            ? (is_int($code) && $code>0 ? $code : 0) : 1;
+    }
     if (isset($result['files'])) $result['files']=ws_manifest(hf_local($result['files'],(int)$run['project_id']))['files'];
     q('UPDATE workspace_runs SET state=?,result_json=? WHERE id=?',[$result['state'],json_encode($result,JSON_THROW_ON_ERROR),$run['id']]);
     $awarded=!empty($run['assessment_key']) && lp_grant($run,$result,$userId);
@@ -435,6 +445,10 @@ function ws_post(string $path): never {
             $key=(string)($_POST['request_key'] ?? ''); $entry=(string)($_POST['entrypoint'] ?? 'main.py');
             $terminal=trim((string)($_POST['terminal_command'] ?? ''));
             if (strlen($terminal)>2000 || str_contains($terminal,"\0")) throw new InvalidArgumentException('فرمان حداکثر ۲۰۰۰ نویسه و بدون کاراکتر تهی باشد.');
+            $sessionId=trim((string)($_POST['terminal_session'] ?? ''));
+            if ($terminal!=='' && $sessionId==='') throw new InvalidArgumentException('برای اجرای فرمان ترمینال ابتدا یک نشست بسازید.');
+            if ($sessionId!=='' && !preg_match('/^[a-f0-9-]{36}$/D',$sessionId)) throw new InvalidArgumentException('شناسه نشست ترمینال معتبر نیست.');
+            if ($sessionId!=='' && $terminal==='') throw new InvalidArgumentException('فرمان ترمینال خالی است.');
             if ($terminal!=='') $entry='noventix_terminal.py';
             if (!preg_match('/^[a-f0-9-]{36}$/D',$key) || !ws_path($entry) || !str_ends_with($entry,'.py')) throw new InvalidArgumentException('شناسه اجرا یا فایل ورودی معتبر نیست.');
             $definition=lp_definition((int)$row['catalog_index']);
@@ -447,6 +461,9 @@ function ws_post(string $path): never {
                 if ($run && (($run['assessment_key']!==null)!==$assessment || ($run['assessment_key']!==null && $run['assessment_key']!==$definition['key']))) throw new InvalidArgumentException('شناسه درخواست قبلاً برای اجرای متفاوت استفاده شده است.');
                 if (!$run) {
                     $row=ws_owned($userId,$id);
+                    // The session budget is spent inside the same transaction that
+                    // creates the run, so a rejected command never costs a slot.
+                    if ($sessionId!=='') ws_terminal_admit($userId,$id,$sessionId);
                     if ((int)$row['revision']!==$revision) { $pdo->rollBack(); ws_fail('ابتدا آخرین نسخه فایل‌ها را ذخیره کنید.',409); }
                     if ($entry==='noventix_terminal.py' && $terminal==='') throw new InvalidArgumentException('این نام فایل برای اجرای ترمینال رزرو شده است.');
                     $files=json_decode($row['files_json'],true,512,JSON_THROW_ON_ERROR);
@@ -477,6 +494,9 @@ function ws_post(string $path): never {
                 }
                 $pdo->commit();
             } catch (Throwable $e) { if ($pdo->inTransaction()) $pdo->rollBack(); throw $e; }
+            // Counted only after the run row is committed: a command that was
+            // never recorded must not consume a session slot.
+            if ($sessionId!=='') ws_terminal_record($userId,$id,$sessionId);
             if (!$run['remote_id']) {
                 $payload=['owner'=>$userId,'request_id'=>'p'.$id.'-'.$key,'entrypoint'=>$run['entrypoint'],'dataset_paths'=>array_keys(array_filter(json_decode($run['snapshot_json'],true,512,JSON_THROW_ON_ERROR),static fn($file)=>($file['kind'] ?? '')==='dataset')),'files'=>ws_manifest(hf_materialize($id,json_decode($run['snapshot_json'],true,512,JSON_THROW_ON_ERROR)))['files']];
                 if ($run['assessment_key']!==null) $payload['assessment']=['key'=>$run['assessment_key'],'version'=>$run['assessment_version']];
@@ -485,6 +505,13 @@ function ws_post(string $path): never {
                 q("UPDATE workspace_runs SET remote_id=?,state='queued' WHERE id=?",[$remote['id'],$run['id']]);
             }
             ws_reply(202,['local_id'=>(int)$run['id']]);
+        }
+        if ($path==='workspace/terminal-open' || $path==='workspace/terminal-state' || $path==='workspace/terminal-close') {
+            $session=trim((string)($_POST['session'] ?? ''));
+            if ($path==='workspace/terminal-open') ws_reply(201,ws_terminal_open($userId,$id,$revision));
+            if (!preg_match('/^[a-f0-9-]{36}$/D',$session)) throw new InvalidArgumentException('شناسه نشست ترمینال معتبر نیست.');
+            if ($path==='workspace/terminal-state') ws_reply(200,ws_terminal_state($userId,$id,$session));
+            ws_reply(200,ws_terminal_close($userId,$id,$session));
         }
         if ($path==='workspace/cancel' || $path==='workspace/apply-output') {
             $run=ws_run_owned($userId,(int)($_POST['run_id'] ?? 0));

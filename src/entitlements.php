@@ -144,6 +144,38 @@ function entitlement_restore_enabled(?array $user): bool {
     return $raw==='1';
 }
 
+// --- Terminal sessions ----------------------------------------------------
+// Free and Bronze have no terminal. Silver is limited and Gold/Titanium are
+// full. "Limited" has no approved numbers yet, so every Silver ceiling is a
+// central setting: an unset key means the limit is not configured, and a
+// Silver account without it is shown the terminal as unavailable rather than
+// getting a value this code invented.
+const TERMINAL_LIMITED_PLAN = 'silver';
+const TERMINAL_FULL_PLAN = 'gold';
+function entitlement_terminal_enabled(?array $user): bool {
+    $plan=entitlement_plan($user);
+    return entitlement_at_least($plan,TERMINAL_LIMITED_PLAN) && (bool)entitlement_workspace($plan,'terminal');
+}
+function entitlement_terminal_full(?array $user): bool {
+    return entitlement_at_least(entitlement_plan($user),TERMINAL_FULL_PLAN);
+}
+// Null means full access; an int is the ceiling for this account.
+function entitlement_terminal_limit(?array $user,string $key): ?int {
+    if (entitlement_terminal_full($user)) return null;
+    if (!entitlement_terminal_enabled($user)) return 0;
+    $raw=entitlement_version_setting($key);
+    if ($raw===null) return 0;
+    return preg_match('/^[0-9]{1,6}$/D',$raw) && (int)$raw>0 ? (int)$raw : 0;
+}
+function entitlement_terminal_detail(?array $user): array {
+    $enabled=entitlement_terminal_enabled($user);
+    $full=entitlement_terminal_full($user);
+    $commands=$enabled ? entitlement_terminal_limit($user,'workspace_terminal_commands') : 0;
+    $seconds=$enabled ? entitlement_terminal_limit($user,'workspace_terminal_seconds') : 0;
+    $sessions=$enabled ? entitlement_terminal_limit($user,'workspace_terminal_sessions') : 0;
+    return ['plan'=>entitlement_plan($user),'enabled'=>$enabled && ($full || $commands>0),'full'=>$full,'commands'=>$commands,'seconds'=>$seconds,'sessions'=>$sessions];
+}
+
 // --- Project categories --------------------------------------------------
 // Basic categories (create, view, delete) are open to Free. Renaming and
 // assigning a project to a category need Bronze or above. The numeric cap is a

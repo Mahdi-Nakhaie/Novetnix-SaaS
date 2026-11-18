@@ -154,6 +154,28 @@ RUNNER_IMAGE باید قبلاً توسط اپراتور در محیط امن ت
 
 هیچ معیار end-to-end صرفاً به اتکای mock، syntax parser یا بررسی رشته‌های منبع PASS نشده است. مرورگر و بررسی بصری انجام نشده‌اند.
 
+## ترمینال اختصاصی — backend متصل به Runtime ایزوله
+
+ترمینال یک مسیر دیگر برای اجرای دستور در همان sandbox گیت‌ویز است؛ هیچ دستوری روی میزبان PHP اجرا نمی‌شود. هر فرمان یک‌بار همان مسیر «ارسال اجرا ← polling وضعیت» را می‌رود، بنابراین درخواست HTTP کوتاه می‌ماند و‌PHP بلاک نمی‌شود. WebSocket انتخاب نشد چون معماری فعلی فقط JSON روی همان whitelist مسیرها دارد؛ polling همان قرارداد را بدون زیرساخت جدید فراهم می‌کند.
+
+برنامهٔ ترمینال (`services/python-runner/terminal.py`) در هر فرمان توسط PHP کنار فایل‌های پروژه تزریق و پس از اجرا از نتیجه حذف می‌شود. فقط فعل‌های مجاز (`python`, `python3`, `ls`, `cat`, `pwd`, `pip`) با quoting استاندارد اجرا می‌شوند؛ عملگرهای shell، مسیر خارج از workspace و نصب بسته رد می‌شوند. خطا به‌صورت یک خط روی stderr با کد خروج ۲ گزارش می‌شود، نه traceback. `python -c` کد را به مفسر فرزند می‌دهد تا کد خروج و stderr خود برنامه دست‌نخورده برگردد.
+
+| مسیر | متد | رفتار |
+|---|---|---|
+| `workspace/terminal-open` | POST | ایجاد نشست برای پروژهٔ مالک (`201`، `id`, `state`, `commands`, `remaining`, `policy`) |
+| `workspace/terminal-state` | POST | وضعیت و باقی‌ماندهٔ سهمیهٔ همان نشست |
+| `workspace/terminal-close` | POST | بستن صریح نشست |
+| `workspace/run` | POST | ارسال فرمان با `terminal_session`؛ `202` + `local_id` |
+| `workspace/run-state` | GET | وضعیت، `stdout`, `stderr`, `exit_code`، و علت توقف |
+| `workspace/cancel` | POST | توقف پردازه در سندباکس (وضعیت `cancelled`) |
+
+نشست‌ها در جدول `workspace_terminal_sessions` با `project_id` و `owner_id` ذخیره می‌شوند و هر خواندن/اجرا/بستن با هر سه (شناسه، مالک، پروژه) محدود می‌شود؛ نشست دیگران با `404` دیده نمی‌شود. نشست بیکار پس از `WS_TERMINAL_IDLE_MINUTES` (پیش‌فرض ۳۰) منقضی می‌شود.
+
+دسترسی از entitlements مرکزی: `free` و `bronze` غیرفعال، `silver` محدود، `gold` و `titanium` کامل. مقادیر سقف silver از جدول `settings` خوانده می‌شوند و در کد ثابت نیستند: `workspace_terminal_commands`، `workspace_terminal_seconds` و `workspace_terminal_sessions`. اگر برای silver تنظیم نشده باشند، دسترسی با پیام پیکربندی رد می‌شود؛ هیچ سقفی حدس زده نمی‌شود.
+
+آزمون کامل HTTP/sandbox: `outputs/tests-terminal.php` با دو فاز `seed` (روی سرور) و `cases` (با کاربر www-data)؛ پوشش: دسترسی پلن‌ها، سقف مرکزی silver، دستورات مجاز، stdout/stderr، کد خروج صریح، رد دستور و path traversal، مالکیت و پروژه دیگر، توقف، timeout، قطع ارتباط و اعتبارسنجی ورودی.
+
+
 ## اتصال Hugging Face Hub — MVP دیتاست عمومی
 
 ### مسیر و رفتار
