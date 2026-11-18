@@ -98,3 +98,6 @@
 .ws-tree-usage{margin:.55rem 0 0;font:12px/1.8 ui-monospace,monospace;color:#93a2b8;direction:rtl;text-align:start}
 .ws-tree button[aria-pressed=true]:focus-visible{outline:2px solid #a881f1;outline-offset:2px}
 @media(max-width:700px){.ws-tree .ws-tree-group .ws-tree-group{margin-inline-start:.5rem;padding-inline-start:.4rem}.ws-tree-actions button{flex:1 1 100%}}
+.ws-entry-note{margin:.15rem 0 0;font-size:.78rem;line-height:1.7;color:#93a2b8}
+.ws-entry-note[data-state=ready]{color:#6fd3a4}
+.ws-entry-note[data-state=limited]{color:#e2b463}

@@ -119,6 +119,19 @@
     if (!artifactUrls.length) { const empty = document.createElement('p'); empty.className = 'ws-plots-empty'; empty.textContent = 'نموداری در خروجی این اجرا وجود ندارد. نمودار را باز نگه دار یا با plt.savefig("chart.png") ذخیره کن.'; gallery.append(empty); }
     return artifactUrls.length;
   }
+  let multiFileState = null;
+  // The server decides multi-file access; the editor only reports it, so a
+  // plan change is never something the browser can talk its way around.
+  function renderMultiFile(info) {
+    multiFileState = info || null;
+    const note = root.querySelector('[data-ws-entry-note]');
+    if (!note) return;
+    if (!info) { note.textContent = ''; note.dataset.state = ''; return; }
+    if (!info.granted) { note.textContent = 'اجرای بیش از یک فایل پایتون در پلن فعلی فعال نیست؛ تنها فایل ورودی اجرا می‌شود.'; note.dataset.state = 'limited'; return; }
+    if (info.limit === null) { note.textContent = 'پروژه چندفایلی: همهٔ فایل‌های پایتون در پوشهٔ پروژه در دسترس اجرا هستند.'; note.dataset.state = 'ready'; return; }
+    note.textContent = 'پروژه چندفایلی تا ' + info.limit.toLocaleString('fa-IR') + ' فایل پایتون؛ اکنون ' + Number(info.files || 0).toLocaleString('fa-IR') + ' فایل.';
+    note.dataset.state = info.blocked ? 'limited' : 'ready';
+  }
   function refreshUploads() {
     const items = [...root.querySelector('[data-ws-upload]').files];
     const zip = root.querySelector('[data-ws-zip]').files[0];
@@ -273,6 +286,8 @@
       if (state.pending_run.remote_id) runId = Number(state.pending_run.id);
       else { requestKey = state.pending_run.request_key; pendingEntry = state.pending_run.entrypoint; }
     }
+    if (state.entrypoint && !state.pending_run) entry.value = state.entrypoint;
+    renderMultiFile(state.multi_file);
     select(files['main.py'] ? 'main.py' : Object.keys(files)[0] || '');
     message('نسخه ' + revision.toLocaleString('fa-IR') + ' از سرور باز شد.' + (runner ? '' : ' موتور اجرا راه‌اندازی نشده است؛ ذخیره فایل‌ها فعال است.'));
     refreshButtons();
@@ -340,6 +355,7 @@
     if (!requestKey) {
       const target = assess ? 'main.py' : entry.value.trim();
       if (!command && (!pathValid(target) || !target.endsWith('.py') || files[target]?.kind !== 'file')) throw new Error('فایل اجرایی پایتون موجود و معتبر انتخاب کنید.');
+      if (!command && multiFileState?.blocked) throw new Error('پروژه چندفایلی از سقف پلن شما بیشتر است؛ اجرا با فایل‌های کمتر یا ارتقای پلن ممکن است.');
       await save(); requestKey = crypto.randomUUID(); pendingEntry = target; pendingCommand = command; pendingAssess = assess; terminalRun = Boolean(command);
     }
     const state = await request('/workspace/run', form({request_key: requestKey, entrypoint: pendingEntry, terminal_command: pendingCommand, assess: pendingAssess ? '1' : '0'}));

@@ -63,6 +63,21 @@ function entitlement_can_project(?array $user, int $catalogIndex): bool {
 // --- Workspace capabilities ---------------------------------------------
 // A feature is only reported as available when both the plan grants it and the
 // runtime actually supports it; never advertise an unimplemented capability.
+// Multi-file execution: Free has none, Silver and above have it in full, and
+// Bronze's ceiling is an operator setting. A null ceiling means "no limit
+// beyond the project's own file count", never a guessed number.
+function entitlement_multi_file_limit(?array $user): ?int {
+    $plan=entitlement_plan($user);
+    if (entitlement_at_least($plan,'silver')) return null;
+    if (!entitlement_workspace($plan,'multi_file')) return 0;
+    $raw=trim((string)q("SELECT svalue FROM settings WHERE skey='workspace_multi_file_limit'")->fetchColumn());
+    return preg_match('/^[0-9]{1,3}$/D',$raw) && (int)$raw>0 ? (int)$raw : null;
+}
+// A run needs a second file to be considered multi-file at all.
+function entitlement_multi_file_detail(?array $user,int $files): array {
+    $limit=entitlement_multi_file_limit($user);
+    return ['granted'=>$limit!==0,'limit'=>$limit,'files'=>$files,'multi_file'=>$files>1,'blocked'=>$files>1 && $limit!==null && $files>$limit];
+}
 function entitlement_workspace_capabilities(?array $user): array {
     $plan=entitlement_plan($user);
     return [
@@ -71,6 +86,7 @@ function entitlement_workspace_capabilities(?array $user): array {
         'execution'=>(bool)entitlement_workspace($plan,'execution') && ws_runner_ready(),
         'history'=>(bool)entitlement_workspace($plan,'history'),
         'projects'=>entitlement_quota($plan,'projects'),
+        'multi_file'=>(bool)entitlement_workspace($plan,'multi_file'),
     ];
 }
 
