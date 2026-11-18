@@ -65,6 +65,24 @@ class PolicyTests(unittest.TestCase):
                 runner.execute(job, image, lambda: False)
             cleanup.assert_called_once_with('noventix-' + job['id'])
 
+    def test_killed_sandbox_is_reported_as_program_error_not_infrastructure(self):
+        # A child killed by the pids/cmdline ceiling emits no JSON. That must not
+        # read as a runner fault, or the operator would be paged for a user's bug.
+        job = {**payload(), 'id': str(uuid.uuid4())}
+        image = 'noventix/python@sha256:' + 'a' * 64
+        process = mock.Mock()
+        process.stdout.fileno.return_value = 0
+        process.poll.return_value = 2
+        process.wait.return_value = 2
+        process.stdin = mock.Mock()
+        with mock.patch.object(runner.subprocess, 'run'), mock.patch.object(runner.subprocess, 'Popen', return_value=process), \
+                mock.patch.object(runner.selectors, 'DefaultSelector'), mock.patch.object(runner.os, 'read', return_value=b''), \
+                mock.patch.object(runner.subprocess, 'check_output', return_value=b'false'), \
+                mock.patch.object(runner, 'remove_container'):
+            result = runner.execute(job, image, lambda: False)
+        self.assertEqual(result['state'], 'program_error')
+        self.assertIn('terminated the program', result['stderr'])
+
     def test_empty_file_map_and_local_metadata_remain_authoritative(self):
         self.assertIn("'files'=>(object)hf_materialize(", PHP)
         self.assertIn("return array_replace($result,['local_id'", PHP)
@@ -233,7 +251,7 @@ class WorkspaceDatabaseTests(unittest.TestCase):
         self.assertIn('Content-Disposition: attachment', PHP)
         self.assertNotIn('extractTo', PHP)
         self.assertIn('getExternalAttributesIndex', PHP)
-        self.assertIn('WS_PROJECT_BYTES', PHP)
+        self.assertIn('entitlement_quota($plan,\'project_mb\')', PHP)
         self.assertIn('revision=revision+1', PHP)
         self.assertIn('ws_lock_user($userId)', PHP)
 

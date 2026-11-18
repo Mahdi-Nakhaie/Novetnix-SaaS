@@ -123,7 +123,13 @@ def execute(job, image, cancelled):
                         raise ValueError('Invalid sandbox output.')
                 return result
             except (ValueError, TypeError, subprocess.TimeoutExpired):
-                state = 'infrastructure_error'
+                # Empty or malformed output means the child died before it could
+                # report (e.g. killed by the pids ceiling). That is the user's
+                # program hitting a sandbox limit, never a runner fault, so it is
+                # reported as program_error instead of pausing the service.
+                state = 'program_error'
+        if state == 'program_error':
+            return {'state': state, 'stdout': bytes(output[:65536]).decode('utf-8', 'replace'), 'stderr': 'Sandbox terminated the program (it may have exceeded the process, memory or output limit).', 'files': {}}
         return {'state': state, 'stdout': '', 'stderr': 'Sandbox stopped: ' + state, 'files': {}}
     finally:
         try:
