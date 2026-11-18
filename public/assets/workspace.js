@@ -669,6 +669,112 @@
   });
   root.querySelector('[data-hf-refresh]').addEventListener('click', () => hfRefresh().catch(error => hfText(error.message)));
   hfRefresh().catch(error => hfText(error.message));
+  /* Version history panel: read-only. It shows what was stored, never restores
+     or compares anything, and every request is authorised again on the server. */
+  (() => {
+    const panel = root.querySelector('[data-ws-versions]');
+    if (!panel) return;
+    const fa = value => Number(value).toLocaleString('fa-IR');
+    const statusNode = panel.querySelector('[data-ws-versions-status]');
+    const locked = panel.querySelector('[data-ws-versions-locked]');
+    const body = panel.querySelector('[data-ws-versions-body]');
+    const timeline = panel.querySelector('[data-ws-timeline]');
+    const detail = panel.querySelector('[data-ws-version-detail]');
+    const detailTitle = panel.querySelector('[data-ws-version-title]');
+    const badge = panel.querySelector('[data-ws-version-badge]');
+    const fileList = panel.querySelector('[data-ws-version-files]');
+    const preview = panel.querySelector('[data-ws-version-preview]');
+    const refresh = panel.querySelector('[data-ws-versions-refresh]');
+    const sources = {create: 'ایجاد پروژه', save: 'ذخیرهٔ ویرایشگر', files: 'تغییر ساختار فایل'};
+    const stamp = value => {
+      const date = new Date(String(value).replace(' ', 'T') + 'Z');
+      return Number.isNaN(date.getTime()) ? String(value) : date.toLocaleString('fa-IR', {dateStyle: 'medium', timeStyle: 'short'});
+    };
+    const setStatus = (text, state) => {
+      statusNode.textContent = text;
+      statusNode.hidden = text === '';
+      if (state) statusNode.dataset.state = state; else delete statusNode.dataset.state;
+    };
+    function showLocked(policy) {
+      locked.replaceChildren(); locked.hidden = false; body.hidden = true;
+      const box = document.createElement('div'); box.className = 'ws-versions-lock';
+      const title = document.createElement('h3');
+      title.textContent = policy.plan === 'bronze' ? 'تاریخچهٔ نسخه‌ها در پلن برنزی فعال نیست' : 'تاریخچهٔ نسخه‌ها در پلن رایگان فعال نیست';
+      const text = document.createElement('p');
+      text.textContent = 'با پلن نقره‌ای تاریخچهٔ محدود و با پلن طلایی و تیتانیومی تاریخچهٔ کامل نسخه‌ها در دسترس است.';
+      const link = document.createElement('a'); link.href = '/pricing'; link.className = 'ws-text-link'; link.textContent = 'مشاهدهٔ پلن‌ها و ارتقا';
+      box.append(title, text, link); locked.append(box);
+      setStatus('', null);
+    }
+    function showEmpty(message) {
+      locked.hidden = true; body.hidden = false; timeline.replaceChildren(); detail.hidden = true;
+      const empty = document.createElement('li'); empty.className = 'ws-timeline-empty'; empty.textContent = message;
+      timeline.append(empty); setStatus('', null);
+    }
+    async function openVersion(id, button) {
+      timeline.querySelectorAll('button[aria-pressed=true]').forEach(node => node.setAttribute('aria-pressed', 'false'));
+      button.setAttribute('aria-pressed', 'true');
+      detail.hidden = false; detailTitle.textContent = 'در حال خواندن نسخه…'; fileList.replaceChildren(); preview.textContent = '';
+      try {
+        const data = await request('/workspace/version?id=' + project + '&version=' + id);
+        detailTitle.textContent = 'نسخهٔ ' + fa(data.seq) + ' · ' + (sources[data.source] || data.source);
+        badge.textContent = data.current ? 'هم‌اکنون فعال' : 'نسخهٔ قبلی';
+        badge.dataset.current = String(!!data.current);
+        const pickable = data.files.filter(file => file.kind === 'file');
+        if (!pickable.length) { preview.textContent = 'این نسخه فایلی ندارد.'; }
+        pickable.forEach((file, index) => {
+          const item = document.createElement('button'); item.type = 'button'; item.className = 'ws-version-file';
+          const name = document.createElement('span'); name.textContent = file.path; name.dir = 'ltr';
+          const size = document.createElement('small'); size.textContent = fa(file.bytes) + ' بایت';
+          item.append(name, size);
+          item.addEventListener('click', () => {
+            fileList.querySelectorAll('button').forEach(node => node.setAttribute('aria-pressed', 'false'));
+            item.setAttribute('aria-pressed', 'true');
+            preview.textContent = file.text === null || file.text === undefined ? 'این فایل محتوای متنی ندارد و در این نمایش خوانده نمی‌شود.' : (file.text || '(فایل خالی)');
+          });
+          fileList.append(item);
+          if (index === 0) item.click();
+        });
+      } catch (error) {
+        detailTitle.textContent = 'خواندن نسخه ممکن نشد';
+        preview.textContent = error.message;
+      }
+    }
+    function renderList(data) {
+      const policy = data.policy || {};
+      if (!policy.enabled && policy.plan !== 'gold' && policy.plan !== 'titanium') { showLocked(policy); return; }
+      locked.hidden = true; body.hidden = false; timeline.replaceChildren(); detail.hidden = true;
+      const versions = data.versions || [];
+      if (!versions.length) { showEmpty('هنوز نسخه‌ای ثبت نشده است؛ با اولین ذخیرهٔ واقعی، نسخهٔ فعلی در این فهرست نگه داشته می‌شود.'); return; }
+      let limit = policy.limit;
+      versions.forEach(version => {
+        const item = document.createElement('li'); item.className = 'ws-timeline-item';
+        const button = document.createElement('button'); button.type = 'button'; button.className = 'ws-timeline-button';
+        button.setAttribute('aria-pressed', 'false');
+        const head = document.createElement('span'); head.className = 'ws-timeline-head';
+        const seq = document.createElement('strong'); seq.textContent = 'نسخه ' + fa(version.seq);
+        const source = document.createElement('span'); source.className = 'ws-timeline-source'; source.textContent = sources[version.source] || version.source;
+        head.append(seq, source);
+        const meta = document.createElement('span'); meta.className = 'ws-timeline-meta';
+        const time = document.createElement('time'); time.dateTime = String(version.created_at).replace(' ', 'T') + 'Z'; time.textContent = stamp(version.created_at);        const size = document.createElement('span'); size.textContent = fa(version.bytes) + ' بایت';
+        meta.append(time, size);
+        button.append(head, meta);
+        button.addEventListener('click', () => openVersion(version.id, button).catch(error => { detailTitle.textContent = 'خواندن نسخه ممکن نشد'; preview.textContent = error.message; }));
+        item.append(button); timeline.append(item);
+      });
+      if (limit === null || limit === undefined) setStatus('', null);
+      else setStatus('تاریخچهٔ محدود: ' + fa(versions.length) + ' از ' + fa(limit) + ' نسخهٔ مجاز این پلن. نسخه‌های قدیمی‌تر خودکار کنار گذاشته می‌شوند.', null);
+    }
+    async function loadVersions() {
+      setStatus('در حال بارگذاری تاریخچه…', 'loading'); locked.hidden = true; body.hidden = true;
+      refresh.disabled = true; refresh.setAttribute('aria-busy', 'true');
+      try { renderList(await request('/workspace/versions?id=' + project)); }
+      catch (error) { setStatus(error.message, 'error'); locked.hidden = true; body.hidden = true; }
+      finally { refresh.disabled = false; refresh.removeAttribute('aria-busy'); }
+    }
+    refresh.addEventListener('click', () => loadVersions());
+    loadVersions();
+  })();
   Object.entries(buttons).forEach(([action, button]) => button.addEventListener('click', () => act(action)));
   code.addEventListener('input', () => { dirty = true; updateLines(); refreshButtons(); });
   code.addEventListener('scroll', () => { lines.scrollTop = code.scrollTop; });

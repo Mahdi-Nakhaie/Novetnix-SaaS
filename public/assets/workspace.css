@@ -113,3 +113,47 @@
 .ws-tree button[draggable=true]{cursor:grab}
 .ws-tree button[draggable=true]:active{cursor:grabbing}
 .ws-tree button[data-drop="1"]{outline:2px dashed var(--brand);outline-offset:2px;background:rgba(168,129,241,.14)}
+
+/* Version history: a read-only timeline under the editor, same dark surface as
+   the console so the two panels read as one environment. */
+.ws-editor .ws-versions{background:#151e2c;border:1px solid #344158;border-radius:16px;color:#e6edf8;box-shadow:0 8px 30px #17223b12;padding:1.3rem 1.5rem;margin-block:1.2rem;direction:rtl}
+.ws-versions-head{display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap;padding-bottom:.9rem;border-bottom:1px solid #2c3a50}
+.ws-versions-head h2{margin:.25rem 0 0;font-size:1rem;color:#ebf0fa}
+.ws-versions-head .ws-micro-label{color:#9dacbf}
+.ws-editor .ws-versions-head .ws-control{min-height:38px;padding:.45rem .9rem;font-size:.8125rem;background:#1b2536!important;color:#d5dff0!important;border:1px solid #3a4a63!important;border-radius:8px}
+.ws-versions-status{margin:.9rem 0 0;font-size:.8125rem;line-height:1.9;color:#a7b5cb;min-height:1.6em}
+.ws-versions-status[data-state=loading]::before{content:'';display:inline-block;width:.7em;height:.7em;margin-inline-end:.5em;border-radius:50%;border:2px solid #71618e;border-top-color:#c9b6ff;animation:ws-spin .8s linear infinite;vertical-align:-1px}
+.ws-versions-status[data-state=error]{color:#ffbac5}
+@keyframes ws-spin{to{transform:rotate(360deg)}}
+.ws-versions-lock{padding:1.1rem 1.2rem;border:1px dashed #6a5a8a;border-radius:12px;background:#1b2136;margin-top:1rem}
+.ws-versions-lock h3{margin:0 0 .5rem;font-size:.95rem;color:#e4d9ff}
+.ws-versions-lock p{margin:0 0 .7rem;font-size:.875rem;line-height:1.9;color:#b7c2d6;max-width:70ch}
+.ws-versions-lock .ws-text-link{color:#cbb0ff;font-size:.875rem}
+
+/* Timeline rail built from the list's own border, so no pseudo-elements per row. */
+.ws-timeline{list-style:none;margin:1rem 0 0;padding:0 1.1rem 0 0;display:grid;gap:.15rem;max-height:340px;overflow:auto;border-inline-start:1px solid #3a4a63;margin-inline-start:.35rem}
+.ws-timeline-item{position:relative;margin:0}
+.ws-timeline-item::before{content:'';position:absolute;inset-inline-start:-1.42rem;top:1.35rem;width:9px;height:9px;border-radius:50%;background:#5b6a85;border:2px solid #151e2c;box-shadow:0 0 0 1px #3a4a63}
+.ws-timeline-empty{border:1px dashed #3a4a63;border-radius:10px;padding:1.1rem;background:#111a27;color:#a7b5cb;font-size:.875rem;line-height:1.9;text-align:center;margin:0}
+.ws-editor .ws-timeline-button{display:grid;gap:.3rem;width:100%;text-align:start;background:transparent!important;color:#e6edf8!important;border:1px solid transparent!important;border-radius:9px;padding:.65rem .8rem;cursor:pointer;min-height:44px;font:inherit}
+.ws-editor .ws-timeline-button:hover:not(:disabled){background:#1f2a3c!important;border-color:#3a4a63!important}
+.ws-editor .ws-timeline-button[aria-pressed=true]{background:#262a44!important;border-color:#71618e!important}
+.ws-timeline-head{display:flex;align-items:center;gap:.6rem;flex-wrap:wrap}
+.ws-timeline-head strong{font-size:.9rem;color:#eceffa}
+.ws-timeline-source{font-size:.75rem;line-height:1.8;padding:.1rem .5rem;border-radius:20px;background:#2c3350;color:#c6b6ec;border:1px solid #463c68}
+.ws-timeline-meta{display:flex;align-items:center;gap:.6rem;flex-wrap:wrap;font-size:.78rem;line-height:1.8;color:#94a3b9}
+.ws-timeline-meta span:last-child{direction:ltr}
+.ws-timeline-meta time{color:#b3c0d4}
+
+.ws-version-detail{margin-top:1rem;padding-top:1rem;border-top:1px solid #2c3a50}
+.ws-version-detail-head{display:flex;align-items:center;justify-content:space-between;gap:.8rem;flex-wrap:wrap}
+.ws-version-detail-head h3{margin:0;font-size:.9rem;color:#ebf0fa}
+.ws-version-badge{font-size:.75rem;line-height:1.8;padding:.15rem .6rem;border-radius:20px;border:1px solid #3a4a63;background:#1b2536;color:#a7b5cb}
+.ws-version-badge[data-current=true]{color:#9ce2c2;border-color:#3f6e62;background:#173a33}
+.ws-version-files{display:flex;flex-wrap:wrap;gap:.45rem;margin-block:.8rem}
+.ws-editor .ws-version-files button{display:inline-flex;align-items:center;gap:.5rem;min-height:36px;padding:.35rem .7rem;background:#111a27!important;color:#cbd7e8!important;border:1px solid #344158!important;border-radius:8px;font:12px/1.7 ui-monospace,monospace;cursor:pointer}
+.ws-editor .ws-version-files button:hover{background:#1c2839!important}
+.ws-editor .ws-version-files button[aria-pressed=true]{border-color:#8975b5!important;background:#2c2c48!important;color:#f1eaff!important}
+.ws-version-files small{color:#8fa0b8;font-size:.75rem}
+.ws-version-preview{min-height:120px;max-height:360px;overflow:auto;margin:0;padding:1rem;border:1px solid #2d3b51;border-radius:10px;background:#0e1622;color:#d7e8fd;font:13px/1.9 ui-monospace,SFMono-Regular,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere;text-align:left}
+@media(max-width:700px){.ws-editor .ws-versions{padding:1rem}.ws-versions-head{flex-direction:column;align-items:stretch}.ws-timeline{max-height:280px}.ws-version-preview{font-size:12px}}

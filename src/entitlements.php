@@ -87,7 +87,48 @@ function entitlement_workspace_capabilities(?array $user): array {
         'history'=>(bool)entitlement_workspace($plan,'history'),
         'projects'=>entitlement_quota($plan,'projects'),
         'multi_file'=>(bool)entitlement_workspace($plan,'multi_file'),
+        'versions'=>entitlement_versions_enabled($user),
     ];
+}
+
+// --- Version history -----------------------------------------------------
+// Free and Bronze keep no version history at all. Silver is limited and Gold
+// and Titanium are full. Neither limit for Silver has been decided, so both
+// live in the central settings table and an unset key means "not set yet":
+// no version is recorded for Silver until an operator configures it, rather
+// than falling back to a number this code invented.
+const VERSION_LIMITED_PLAN = 'silver';
+const VERSION_FULL_PLAN = 'gold';
+function entitlement_version_setting(string $key): ?string {
+    $raw=trim((string)q("SELECT svalue FROM settings WHERE skey=?",[$key])->fetchColumn());
+    return $raw==='' ? null : $raw;
+}
+function entitlement_version_max(?array $user): ?int {
+    $plan=entitlement_plan($user);
+    if (entitlement_at_least($plan,VERSION_FULL_PLAN)) return null;
+    if (!entitlement_at_least($plan,VERSION_LIMITED_PLAN)) return 0;
+    $raw=entitlement_version_setting('workspace_version_limit');
+    return ($raw!==null && preg_match('/^[0-9]{1,6}$/D',$raw) && (int)$raw>0) ? (int)$raw : null;
+}
+// Retention is a day count per project; null means keep everything.
+function entitlement_version_days(?array $user): ?int {
+    $plan=entitlement_plan($user);
+    if (entitlement_at_least($plan,VERSION_FULL_PLAN)) return null;
+    if (!entitlement_at_least($plan,VERSION_LIMITED_PLAN)) return 0;
+    $raw=entitlement_version_setting('workspace_version_retention_days');
+    return ($raw!==null && preg_match('/^[0-9]{1,5}$/D',$raw) && (int)$raw>0) ? (int)$raw : null;
+}
+// Recording needs both a count ceiling and a retention window to be meaningful;
+// a Silver account with either setting unset gets no history instead of a cap
+// nobody approved.
+function entitlement_versions_enabled(?array $user): bool {
+    $plan=entitlement_plan($user);
+    if (entitlement_at_least($plan,VERSION_FULL_PLAN)) return true;
+    if (!entitlement_at_least($plan,VERSION_LIMITED_PLAN)) return false;
+    return entitlement_version_max($user)!==null && entitlement_version_days($user)!==null;
+}
+function entitlement_versions_detail(?array $user): array {
+    return ['plan'=>entitlement_plan($user),'enabled'=>entitlement_versions_enabled($user),'limit'=>entitlement_version_max($user),'days'=>entitlement_version_days($user)];
 }
 
 // --- Project categories --------------------------------------------------

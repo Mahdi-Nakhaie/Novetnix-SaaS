@@ -9,6 +9,7 @@ const WS_FILE_BYTES = 1048576;
 
 require_once __DIR__.'/datasets.php';
 require_once __DIR__.'/entitlements.php';
+require_once __DIR__.'/workspace_versions.php';
 
 // Storage ceilings follow the account's plan (quotas in src/data.php) so the
 // limits advertised on the pricing page are the ones enforced here. They are
@@ -137,7 +138,7 @@ function ws_create(int $userId,int $templateId,string $title,?int $catalogIndex=
 function ws_save(int $userId,int $projectId,int $revision,array $manifest): void {
     $pdo=db(); $pdo->beginTransaction();
     try {
-        ws_lock_user($userId); ws_owned($userId,$projectId);
+        ws_lock_user($userId); $row=ws_owned($userId,$projectId);
         $refs=hf_refs($projectId);
         foreach ($manifest['files'] as $path=>$file) if ($refs && ($path==='datasets' || str_starts_with($path,'datasets/'))) {
             if (!isset($refs[$path]) || $file['kind']!=='file' || !hash_equals($refs[$path]['sha256'],hash('sha256',base64_decode($file['data'],true)))) throw new InvalidArgumentException('فایل‌های دیتاست فقط‌خواندنی‌اند؛ برای تغییر، کپی را با مسیر دیگری ذخیره کنید.');
@@ -146,9 +147,17 @@ function ws_save(int $userId,int $projectId,int $revision,array $manifest): void
         $manifest=ws_manifest(hf_local($manifest['files'],$projectId),$limits['file'],$limits['project']);
         $bytes=$manifest['bytes']+hf_dataset_bytes($projectId);
         if ($bytes+hf_reservations($userId,$projectId)>ws_project_limit($userId) || count($manifest['files'])+count($refs)>WS_FILE_COUNT) throw new InvalidArgumentException('سهمیه پروژه با دیتاست‌ها و دریافت فعال تکمیل است.');
-        ws_quota($userId,$bytes,$projectId);
+        // The version keeps the state being replaced, so it is written before
+        // the update and inside the same transaction as it.
+        $version=ws_version_record($userId,$row,'save');
+        // Version storage is charged to the account quota like project files.
+        if ($version!==null) {
+            $versionBytes=(int)q('SELECT bytes FROM workspace_versions WHERE project_id=? AND seq=?',[$projectId,$version])->fetchColumn();
+            ws_quota($userId,$bytes+ws_version_bytes($userId,$projectId)+$versionBytes,$projectId);
+        } else ws_quota($userId,$bytes,$projectId);
         $saved=q('UPDATE project_workspaces SET files_json=?,bytes=?,revision=revision+1,updated_at=CURRENT_TIMESTAMP WHERE project_id=? AND revision=? AND deleted_at IS NULL',[$manifest['json'],$bytes,$projectId,$revision]);
         if ($saved->rowCount()!==1) { $pdo->rollBack(); ws_fail('پروژه در تب دیگری تغییر کرده؛ پیش از ذخیره دوباره باز کنید.',409); }
+        if ($version!==null) ws_version_trim($userId,$projectId);
         $pdo->commit();
     } catch (Throwable $e) { if ($pdo->inTransaction()) $pdo->rollBack(); throw $e; }
 }
@@ -278,8 +287,15 @@ function ws_op(int $userId,int $projectId,int $revision,string $operation,string
         ksort($files);
         $limits=ws_limits(ws_user_limits($userId));
         $manifest=ws_manifest($files,$limits['file'],$limits['project']);
+        // An operation is a new state, so the previous state is kept as a version.
+        $version=ws_version_record($userId,$row,'files');
+        if ($version!==null) {
+            $versionBytes=(int)q('SELECT bytes FROM workspace_versions WHERE project_id=? AND seq=?',[$projectId,$version])->fetchColumn();
+            ws_quota($userId,$manifest['bytes']+ws_version_bytes($userId,$projectId)+$versionBytes,$projectId);
+        }
         $saved=q('UPDATE project_workspaces SET files_json=?,bytes=?,revision=revision+1,updated_at=CURRENT_TIMESTAMP WHERE project_id=? AND revision=? AND deleted_at IS NULL',[$manifest['json'],$manifest['bytes'],$projectId,$revision]);
         if ($saved->rowCount()!==1) { if ($ownsTransaction) $pdo->rollBack(); ws_fail('پروژه هم‌زمان تغییر کرده؛ دوباره باز کنید.',409); }
+        if ($version!==null) ws_version_trim($userId,$projectId);
         if ($ownsTransaction) $pdo->commit();
         return ['revision'=>$revision+1,'files'=>(object)hf_materialize($projectId,$manifest['files']+$refs)];
     } catch (Throwable $e) { if ($ownsTransaction && $pdo->inTransaction()) $pdo->rollBack(); throw $e; }
@@ -325,6 +341,15 @@ function ws_get(string $path): never {
         if ($path==='workspace/runtime') ws_reply(200,ws_runner('GET','/health'));
         if ($path==='workspace/run-state') ws_reply(200,ws_run_sync(ws_run_owned($userId,(int)($_GET['id'] ?? 0)),$userId));
         $row=ws_owned($userId,(int)($_GET['id'] ?? 0));
+        if ($path==='workspace/versions') {
+            // ws_owned() already proved this account owns the project; the list
+            // is filtered by the same owner id again inside the query.
+            $projectId=(int)$row['project_id'];
+            ws_reply(200,ws_version_panel($userId,(int)$row['project_id']));
+        }
+        if ($path==='workspace/version') {
+            ws_reply(200,ws_version_show($userId,(int)$row['project_id'],(int)($_GET['version'] ?? 0)));
+        }
         if ($path==='workspace/project-solution') {
             $definition=lp_definition((int)$row['catalog_index']);
             if (!$definition) ws_fail('پروژه آموزشی پیدا نشد.',404);

@@ -175,6 +175,8 @@ function db(): PDO {
         try { $db->exec('CREATE INDEX idx_projects_category ON projects(user_id,category_id)'); } catch (Throwable $e) { }
         $entryMigration=$driver==='mysql' ? '/database/migrations/008_workspace_entrypoint.mysql.sql' : '/database/migrations/008_workspace_entrypoint.sqlite.sql';
         try { $db->exec(file_get_contents(dirname(__DIR__).$entryMigration)); } catch (Throwable $e) { }
+        $versionMigration=$driver==='mysql' ? '/database/migrations/009_workspace_versions.mysql.sql' : '/database/migrations/009_workspace_versions.sqlite.sql';
+        try { $db->exec(file_get_contents(dirname(__DIR__).$versionMigration)); } catch (Throwable $e) { }
         glossary_backfill_legacy($db);
         glossary_seed_initial_drafts($db);
         glossary_expand_categories($db);
