@@ -29,7 +29,11 @@ function ws_usage_storage(int $userId): array {
     $projects=(int)q('SELECT COALESCE(SUM(w.bytes),0) FROM project_workspaces w JOIN projects p ON p.id=w.project_id WHERE p.user_id=?',[$userId])->fetchColumn();
     $versions=(int)q('SELECT COALESCE(SUM(bytes),0) FROM workspace_versions WHERE owner_id=?',[$userId])->fetchColumn();
     $history=(int)q('SELECT COALESCE(SUM(LENGTH(r.snapshot_json)+COALESCE(LENGTH(r.result_json),0)),0) FROM workspace_runs r JOIN projects p ON p.id=r.project_id WHERE p.user_id=?',[$userId])->fetchColumn();
-    return ['project_bytes'=>$projects,'version_bytes'=>$versions,'history_bytes'=>$history,'used'=>$projects+$versions+$history];
+    // Imported datasets are stored on disk and are charged to the project
+    // ceiling, so they are part of the account total as well. A download in
+    // flight has reserved space it will occupy, so it counts too.
+    $datasets=(int)q("SELECT COALESCE(SUM(bytes),0) FROM workspace_dataset_imports WHERE owner=? AND (state='succeeded' OR (state='downloading' AND created>=?))",[$userId,time()-(int)HF_IMPORT_SECONDS])->fetchColumn();
+    return ['project_bytes'=>$projects,'version_bytes'=>$versions,'history_bytes'=>$history,'dataset_bytes'=>$datasets,'used'=>$projects+$versions+$history+$datasets];
 }
 // File sizes are recomputed from stored manifests rather than read from a
 // cached column, because a large file may be the very thing that was deleted.
@@ -141,7 +145,7 @@ function ws_usage_snapshot(?array $user,int $userId): array {
     return [
         'plan'=>$plan,
         'period'=>['start'=>gmdate('Y-m-d H:i:s',$monthStart),'end'=>gmdate('Y-m-d H:i:s',$monthEnd)],
-        'storage'=>['used'=>$storage['used'],'limit'=>$limits['storage'],'remaining'=>max(0,$limits['storage']-$storage['used']),'project_bytes'=>$storage['project_bytes'],'version_bytes'=>$storage['version_bytes'],'history_bytes'=>$storage['history_bytes']],
+        'storage'=>['used'=>$storage['used'],'limit'=>$limits['storage'],'remaining'=>max(0,$limits['storage']-$storage['used']),'project_bytes'=>$storage['project_bytes'],'version_bytes'=>$storage['version_bytes'],'history_bytes'=>$storage['history_bytes'],'dataset_bytes'=>$storage['dataset_bytes']],
         'file'=>['largest'=>$files['largest'],'limit'=>$limits['file'],'count'=>$files['count']],
         'processing'=>['seconds'=>$processing['seconds'],'duration_seconds'=>($monthEnd-$monthStart),'failed_seconds'=>$processing['failed_seconds'],'failed_runs'=>$processing['failed_runs'],'open'=>$processing['open']],
         'runtime'=>['runs'=>$runtime['runs'],'peak_memory_bytes'=>$runtime['peak_memory_bytes'],'cpu_millis'=>$runtime['cpu_millis'],'memory_mb'=>entitlement_quota($plan,'ram_mb')],

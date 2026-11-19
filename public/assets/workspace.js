@@ -1010,6 +1010,8 @@
     const dialog = panel.querySelector('[data-ws-restore-dialog]');
     const warning = panel.querySelector('[data-ws-restore-warning]');
     const target = panel.querySelector('[data-ws-restore-target]');
+    const compareOpen = panel.querySelector('[data-ws-compare-open]');
+    const diffBox = panel.querySelector('[data-ws-diff]');
     const resultNode = panel.querySelector('[data-ws-restore-result]');
     const confirmRestore = panel.querySelector('[data-ws-restore-confirm]');
     const sources = {create: 'ایجاد پروژه', save: 'ذخیرهٔ ویرایشگر', files: 'تغییر ساختار فایل'};
@@ -1045,6 +1047,53 @@
       if (current && current.current) restoreNote.textContent = 'این محتوا هم‌اکنون فعال است؛ بازیابی لازم نیست.';
       else if (current && !allowed) restoreNote.textContent = policy.plan === 'silver' ? 'بازیابی نسخه در پلن نقره‌ای هنوز فعال نشده است؛ با پشتیبانی تماس بگیرید.' : 'بازیابی نسخه در پلن فعلی شما در دسترس نیست.';
       else restoreNote.textContent = '';
+      // A version that already is the live state has nothing to compare against.
+      compareOpen.disabled = !current || !policy.enabled || !!current.current;
+      if (!current) { diffBox.hidden = true; diffBox.replaceChildren(); }
+    }
+    // Compares the open version with the live state (to=0, server side). The
+    // server checks the plan and the owner; this only renders what it returns.
+    async function openCompare() {
+      if (!current) return;
+      compareOpen.disabled = true;
+      compareOpen.textContent = 'در حال مقایسه…';
+      try {
+        const data = await request('/workspace/version-compare?id=' + project + '&version=' + current.id + '&to=0');
+        diffBox.replaceChildren();
+        if (!data.files.length) {
+          const note = document.createElement('p'); note.className = 'ws-diff-note';
+          note.textContent = 'این نسخه با وضعیت فعلی پروژه یکسان است.'; diffBox.append(note);
+        }
+        for (const file of data.files) {
+          const head = document.createElement('p'); head.className = 'ws-diff-file';
+          const label = file.status === 'added' ? 'فقط در وضعیت فعلی' : file.status === 'removed' ? 'فقط در این نسخه' : 'تغییر کرده';
+          head.textContent = file.path + ' · ' + label;
+          diffBox.append(head);
+          if (!file.lines.length) continue;
+          const table = document.createElement('div'); table.className = 'ws-diff-lines';
+          for (const row of file.lines) {
+            const line = document.createElement('div'); line.className = 'ws-diff-row';
+            for (const side of ['left', 'right']) {
+              const cell = document.createElement('code');
+              cell.className = 'ws-diff-cell ws-diff-' + side;
+              cell.textContent = row[side] === null ? '' : String(row[side]);
+              line.append(cell);
+            }
+            table.append(line);
+          }
+          diffBox.append(table);
+          if (file.truncated) { const more = document.createElement('p'); more.className = 'ws-diff-note'; more.textContent = 'فایل طولانی است؛ فقط بخشی از تفاوت نمایش داده شد.'; diffBox.append(more); }
+        }
+        diffBox.hidden = false;
+      } catch (error) {
+        diffBox.replaceChildren();
+        const note = document.createElement('p'); note.className = 'ws-diff-note';
+        note.textContent = 'مقایسه انجام نشد: ' + error.message; diffBox.append(note);
+        diffBox.hidden = false;
+      } finally {
+        compareOpen.disabled = !current || !policy.enabled || !!(current && current.current);
+        compareOpen.textContent = 'مقایسه با وضعیت فعلی';
+      }
     }
     async function openVersion(id, button) {
       timeline.querySelectorAll('button[aria-pressed=true]').forEach(node => node.setAttribute('aria-pressed', 'false'));
@@ -1153,6 +1202,7 @@
       finally { refresh.disabled = false; refresh.removeAttribute('aria-busy'); }
     }
     refresh.addEventListener('click', () => loadVersions());
+    compareOpen.addEventListener('click', () => openCompare());
     restoreOpen.addEventListener('click', openDialog);
     confirmRestore.addEventListener('click', () => runRestore());
     dialog.querySelector('[data-ws-restore-cancel]').addEventListener('click', event => { event.preventDefault(); closeDialog(); });

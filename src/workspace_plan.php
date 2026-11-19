@@ -44,7 +44,10 @@ function ws_plan_status(?array $user,int $userId): array {
     if ($quota['storage']['over']) $blocked[]='storage';
     if ($quota['versions']['over']) $blocked[]='versions';
     $disabled=[
-        'terminal'=>!entitlement_terminal_enabled($user),
+        // Terminal counts as available only when the plan grants it and the
+        // runtime is configured — the same pair the capabilities payload and
+        // ws_terminal_open() use. A grant without a runtime is not access.
+        'terminal'=>!entitlement_terminal_enabled($user) || !ws_runner_ready(),
         'restore'=>!entitlement_restore_enabled($user),
         'history'=>!entitlement_versions_enabled($user),
         'execution'=>!entitlement_has($user,'execution'),
@@ -71,7 +74,12 @@ function ws_plan_notice(?array $user,int $userId): string {
     if ($q['projects']['over']) $parts[]='شما '.$q['projects']['active'].' پروژهٔ فعال دارید و پلن فعلی '.$q['projects']['limit'].' پروژه را پشتیبانی می‌کند؛ پروژه‌های اضافه خواندنی می‌مانند و برای ساخت پروژهٔ جدید یکی را آرشیو یا حذف کنید.';
     if ($q['versions']['over']) $parts[]='تاریخچهٔ نسخه‌های شما بیش از سهمیهٔ پلن فعلی است؛ نسخهٔ جدیدی ثبت نمی‌شود تا از پلن بالاتر استفاده کنید.';
     if (!$status['disabled']['terminal'] && !$status['disabled']['restore']) return implode(' ',$parts);
-    if ($status['disabled']['terminal'] && $status['disabled']['restore']) $parts[]='ترمینال و بازیابی نسخه در پلن فعلی فعال نیست.';
+    // A granted terminal with no configured runtime is an operational state,
+    // not a missing plan feature, so it is never advertised as a plan limit.
+    if ($status['disabled']['terminal'] && entitlement_terminal_enabled($user)) {
+        if ($status['disabled']['restore']) $parts[]='بازیابی نسخه در پلن فعلی فعال نیست.';
+    } elseif ($status['disabled']['restore']) $parts[]='ترمینال و بازیابی نسخه در پلن فعلی فعال نیست.';
+    else $parts[]='ترمینال در پلن فعلی فعال نیست.';
     return implode(' ',$parts);
 }
 

@@ -382,6 +382,11 @@ function ws_get(string $path): never {
         if ($path==='workspace/version') {
             ws_reply(200,ws_version_show($userId,(int)$row['project_id'],(int)($_GET['version'] ?? 0)));
         }
+        if ($path==='workspace/version-compare') {
+            // to=0 compares against the live state; both sides are resolved by
+            // ws_version_get(), so no id from another account can be reached.
+            ws_reply(200,ws_version_compare($userId,(int)$row['project_id'],(int)($_GET['version'] ?? 0),(int)($_GET['to'] ?? 0)));
+        }
         if ($path==='workspace/project-solution') {
             $definition=lp_definition((int)$row['catalog_index']);
             if (!$definition) ws_fail('پروژه آموزشی پیدا نشد.',404);
@@ -482,9 +487,21 @@ function ws_post(string $path): never {
             $pdo=db(); $pdo->beginTransaction();
             try {
                 ws_lock_user($userId);
+                $stale=gmdate('Y-m-d H:i:s',time()-max(60,entitlement_quota(entitlement_effective_plan($u),'exec_seconds')+60));
+                // Attempts abandoned before reaching the runner would hold a
+                // concurrency slot forever. They are closed under the account
+                // lock, so a parallel request's fresh row is never touched.
+                q("UPDATE workspace_runs SET state='infrastructure_error' WHERE project_id=? AND state IN ('submitting','queued') AND created_at<?",[$id,$stale]);
                 $run=q('SELECT * FROM workspace_runs WHERE project_id=? AND request_key=?',[$id,$key])->fetch();
                 if ($run && (($run['assessment_key']!==null)!==$assessment || ($run['assessment_key']!==null && $run['assessment_key']!==$definition['key']))) throw new InvalidArgumentException('شناسه درخواست قبلاً برای اجرای متفاوت استفاده شده است.');
                 if (!$run) {
+                    // Checked before the run row exists, in the same transaction
+                    // that takes the slot, so two parallel requests cannot both
+                    // pass on the last one. A repeated request finds its row
+                    // above and is never blocked by its own slot.
+                    $concurrent=ws_usage_concurrent($userId);
+                    $ceiling=entitlement_quota(entitlement_effective_plan($u),'concurrent_runs');
+                    if ($concurrent>=$ceiling) throw new InvalidArgumentException('سقف اجرای هم‌زمان پلن شما ('.$ceiling.' اجرا) تکمیل است؛ اجرای جاری را صبر کنید یا آن را متوقف کنید.');
                     $row=ws_owned($userId,$id);
                     // The five-hour command budget is spent in the same
                     // transaction that records the run, so parallel requests

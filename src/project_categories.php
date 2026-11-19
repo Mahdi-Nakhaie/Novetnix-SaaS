@@ -6,7 +6,7 @@ declare(strict_types=1);
 // is read from the central settings table; while it is unset there is no cap
 // and the UI never shows an invented one.
 
-const PROJECT_CATEGORY_FREE_NAME_CHARS = 180;
+const PROJECT_CATEGORY_FREE_NAME_CHARS = 60;
 const PROJECT_CATEGORY_FREE_EDITABLE = false;
 
 function project_category_limit(?array $user): ?int {

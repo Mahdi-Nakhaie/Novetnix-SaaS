@@ -43,6 +43,7 @@ echo "upgrade — bronze to gold\n";
 $up=account('09994000001','bronze');
 $upProject=ws_create($up,0,'up',null);
 refused(fn()=>ws_terminal_open($up,$upProject,1),'فعال نیست','terminal before the upgrade');
+same(ws_plan_status(['id'=>$up],$up)['disabled']['terminal'],true,'bronze status: terminal unavailable');
 $before=ws_limits(['id'=>$up]);
 $event=change_plan($up,'gold');
 same($event['direction'],'upgrade','the change is reported as an upgrade');
@@ -51,7 +52,12 @@ same(entitlement_effective_plan(['id'=>$up]),'gold','the new plan applies immedi
 same($after['projects']>$before['projects'],true,'the project ceiling grew');
 same($after['storage']>$before['storage'],true,'the storage ceiling grew');
 same(ws_terminal_open($up,$upProject,1)!==null,true,'terminal unlocks right after the upgrade');
-same($event['status']['disabled']['terminal'],false,'the status reports terminal as available');
+// A plan grant without a configured runtime is not access; configuring it is
+// what makes the capability available, and the status must say so.
+same($event['status']['disabled']['terminal'],true,'gold without a runtime still reports terminal unavailable');
+putenv('PYTHON_RUNNER_URL=https://runner.invalid');
+putenv('PYTHON_RUNNER_TOKEN=test-only');
+same(ws_plan_status(['id'=>$up],$up)['disabled']['terminal'],false,'terminal available once the runtime is configured');
 // New projects fit under the larger ceiling with no change to existing data.
 ws_create($up,0,'up2',null); ws_create($up,0,'up3',null); ws_create($up,0,'up4',null);
 same(ws_usage_projects($up)['active'],4,'four projects on gold, impossible on bronze');

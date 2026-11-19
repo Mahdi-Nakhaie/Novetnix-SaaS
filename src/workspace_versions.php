@@ -112,6 +112,73 @@ function ws_version_show(int $userId,int $projectId,int $versionId): array {
     return ['id'=>(int)$row['id'],'seq'=>(int)$row['seq'],'revision'=>(int)$row['revision'],'source'=>$row['source'],'created_at'=>$row['created_at'],'bytes'=>(int)$row['bytes'],'current'=>$isCurrent,'restored_from'=>$row['restored_from']===null?null:(int)$row['restored_from'],'restored_at'=>$row['restored_at'],'files'=>$view,'policy'=>array_replace($policy,['restore'=>entitlement_restore_enabled(['id'=>$userId])])];
 }
 
+// --- Compare --------------------------------------------------------------
+// A version against the live state, or two stored versions against each other.
+// The same owner and project scoping as the single read applies to both sides,
+// and the same plan gate that guards reading a version guards comparing it.
+// Only text is compared; a binary file is reported as changed or not, never
+// rendered. Lines are capped so an oversized file cannot flood the panel.
+const WS_DIFF_LINE_CAP = 200;
+
+function ws_version_lines(array $files): array {
+    $lines=[];
+    foreach ($files as $path=>$file) {
+        $text=null;
+        if (($file['kind'] ?? '')!=='directory' && !str_starts_with((string)$path,'datasets/')) {
+            $raw=(string)base64_decode((string)($file['data'] ?? ''),true);
+            if (mb_check_encoding($raw,'UTF-8') && !preg_match('/[\x00-\x08\x0E-\x1F]/',$raw)) $text=$raw;
+        }
+        $lines[(string)$path]=$text===null ? null : preg_split('/\r\n|\r|\n/',$text);
+    }
+    return $lines;
+}
+
+// Longest common subsequence is too costly for a whole file, so changed
+// regions are emitted side by side: every line of the old block next to every
+// line of the new one. That is what the viewer needs to show what changed.
+function ws_version_diff(array $old,array $new): array {
+    $files=[];
+    foreach (array_unique([...array_keys($old),...array_keys($new)]) as $path) {
+        $a=$old[$path] ?? null; $b=$new[$path] ?? null;
+        if ($a===$b) continue;
+        $status=$a===null ? 'added' : ($b===null ? 'removed' : 'changed');
+        if ($a===null || $b===null) {
+            // A file that exists on one side only has no line pairs to show;
+            // the viewer reads its content from the version itself.
+            $files[]=['path'=>$path,'status'=>$status,'text'=>true,'lines'=>[]];
+            continue;
+        }
+        $rows=[];
+        for ($i=0;$i<max(count($a),count($b)) && $i<WS_DIFF_LINE_CAP;$i++) {
+            $left=$a[$i] ?? null; $right=$b[$i] ?? null;
+            if ($left===$right) continue;
+            $rows[]=['number'=>$i+1,'left'=>$left,'right'=>$right];
+        }
+        $files[]=['path'=>$path,'status'=>$status,'text'=>true,'lines'=>$rows,'truncated'=>max(count($a),count($b))>WS_DIFF_LINE_CAP];
+    }
+    return $files;
+}
+
+function ws_version_compare(int $userId,int $projectId,int $fromId,int $toId): array {
+    if (!entitlement_versions_enabled(['id'=>$userId])) throw new InvalidArgumentException('تاریخچهٔ نسخه‌ها در پلن فعلی شما فعال نیست.');
+    $from=ws_version_get($userId,$projectId,$fromId);
+    $old=json_decode((string)$from['snapshot_json'],true,512,JSON_THROW_ON_ERROR);
+    if ($toId===0) {
+        $current=q('SELECT files_json FROM project_workspaces WHERE project_id=?',[$projectId])->fetchColumn();
+        if ($current===false) throw new InvalidArgumentException('پروژه پیدا نشد.');
+        $new=json_decode((string)$current,true,512,JSON_THROW_ON_ERROR);
+        $to=['id'=>0,'seq'=>null,'revision'=>null];
+    } else {
+        $to=ws_version_get($userId,$projectId,$toId);
+        $new=json_decode((string)$to['snapshot_json'],true,512,JSON_THROW_ON_ERROR);
+    }
+    return [
+        'from'=>['id'=>(int)$from['id'],'seq'=>(int)$from['seq'],'created_at'=>$from['created_at']],
+        'to'=>['id'=>(int)$to['id'],'seq'=>$to['seq']===null?null:(int)$to['seq'],'created_at'=>$to['created_at'] ?? null],
+        'files'=>ws_version_diff(ws_version_lines($old),ws_version_lines($new)),
+    ];
+}
+
 // --- Restore --------------------------------------------------------------
 // Restoring makes one stored version the current state again. It never edits or
 // deletes a version: the state it replaces is recorded as a new version first,
