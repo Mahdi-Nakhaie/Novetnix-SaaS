@@ -96,7 +96,8 @@
   const csrf = root.dataset.csrf;
   const code = root.querySelector('[data-ws-code]');
   const tree = root.querySelector('[data-ws-tree]');
-  const filename = root.querySelector('[data-ws-filename]');
+  const tabBar = root.querySelector('[data-ws-file-tabs]');
+  const highlight = root.querySelector('[data-ws-highlight]');
   const createForm = root.querySelector('[data-ws-create]');
   const createInput = root.querySelector('[data-ws-create-input]');
   const createLabel = root.querySelector('[data-ws-create-label]');
@@ -107,28 +108,76 @@
   const download = root.querySelector('[data-ws-download]');
   const lines = root.querySelector('[data-ws-lines]');
   const commandInput = root.querySelector('[data-ws-command]');
-  const commandSubmit = root.querySelector('[data-ws-terminal-submit]');
+  const commandSubmit = root.querySelector('[data-ws-term-submit]');
   const history = [];
   let historyIndex = 0, historyDraft = '', pendingCommand = '';
-  const buttons = Object.fromEntries(Array.from(root.querySelectorAll('[data-ws-action]'), node => [node.dataset.wsAction, node]));
-  let files = {}, selected = '', revision = 0, dirty = false, busy = false, ready = false, runner = false;
+  // Two buttons can carry the same action (the explorer and the toolbar both
+  // create a file), so they are all wired rather than only the last one found.
+  const actionNodes = Array.from(root.querySelectorAll('[data-ws-action]'));
+  const buttons = Object.fromEntries(actionNodes.map(node => [node.dataset.wsAction, node]));
+  let files = {}, selected = '', revision = 0, ready = false, runner = false;
+  // Unsaved text is held per file, not per editor widget: switching tabs or
+  // closing one must never drop what was typed in another.
+  const buffers = new Map();
+  const dirtySet = new Set();
+  let dirty = false;
+  let busy = false;
   const collapsed = new Set();
+  const openFiles = [];
   let runId = null, requestKey = null, pendingEntry = '', pendingAssess = false, result = null, timer = null, termOwned = false, termPending = null;
+  let runStartedAt = null;
   let datasetPaths = new Set(), downloading = null, previewUrl = null, artifactUrls = [], uploadsValid = false;
-  const tabs = Array.from(root.querySelectorAll('[data-ws-tab]'));
+  const fa = value => Number(value).toLocaleString('fa-IR');
+  const tabs = Array.from(root.querySelectorAll('[data-ws-bt]'));
+  const subTabs = Array.from(root.querySelectorAll('[data-ws-sub]'));
+  const shell = root;
+  const workbench = root.querySelector('[data-ws-workbench]');
+  /* Bottom panel. `plots` is not a panel of its own: it is the second tab of
+     Output, so it both selects Output and that subtab. */
   function showPane(name) {
-    tabs.forEach(tab => { const selected = tab.dataset.wsTab === name; tab.setAttribute('aria-selected', String(selected)); tab.tabIndex = selected ? 0 : -1; });
-    root.querySelectorAll('[data-ws-pane]').forEach(pane => { pane.hidden = pane.dataset.wsPane !== name; });
+    const wanted = name === 'plots' ? 'output' : name;
+    tabs.forEach(tab => { const on = tab.dataset.wsBt === wanted; tab.setAttribute('aria-selected', String(on)); tab.tabIndex = on ? 0 : -1; });
+    root.querySelectorAll('[data-ws-pane]').forEach(pane => { pane.hidden = pane.dataset.wsPane !== wanted; });
+    if (name === 'plots') showSubPane('plots');
+    if (name === 'plots' || name === 'output') showSubPane(name === 'plots' ? 'plots' : 'result');
+    if (wanted === 'resources') loadResources();
+    if (wanted === 'versions' && versionsRefresh) versionsRefresh();
+    if (wanted === 'problems') renderProblems();
+    if (wanted !== null) openBottom();
+    try { localStorage.setItem('wsBottomTab', wanted); } catch (_) {}
   }
-  tabs.forEach((tab, index) => {
-    tab.addEventListener('click', () => showPane(tab.dataset.wsTab));
+  function showSubPane(name) {
+    subTabs.forEach(tab => { const on = tab.dataset.wsSub === name; tab.setAttribute('aria-selected', String(on)); tab.tabIndex = on ? 0 : -1; });
+    root.querySelectorAll('[data-ws-subpane]').forEach(pane => { pane.hidden = pane.dataset.wsSubpane !== name; });
+  }
+  subTabs.forEach(function (tab, index) {
+    tab.addEventListener('click', () => showSubPane(tab.dataset.wsSub));
+    tab.addEventListener('keydown', event => {
+      if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+      event.preventDefault();
+      const next = event.key === 'Home' ? 0 : event.key === 'End' ? subTabs.length - 1 : (index + (event.key === 'ArrowLeft' ? 1 : -1) + subTabs.length) % subTabs.length;
+      showSubPane(subTabs[next].dataset.wsSub); subTabs[next].focus();
+    });
+  });
+  tabs.forEach(function (tab, index) {
+    tab.addEventListener('click', () => showPane(tab.dataset.wsBt));
     tab.addEventListener('keydown', event => {
       if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
       event.preventDefault();
       const next = event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1 : (index + (event.key === 'ArrowLeft' ? 1 : -1) + tabs.length) % tabs.length;
-      showPane(tabs[next].dataset.wsTab); tabs[next].focus();
+      showPane(tabs[next].dataset.wsBt); tabs[next].focus();
     });
   });
+  function openBottom() {
+    workbench.dataset.bottom = 'open';
+    root.querySelector('[data-ws-action="bottom"]')?.setAttribute('aria-expanded', 'true');
+    try { sessionStorage.setItem('wsBottomOpen', '1'); } catch (_) {}
+  }
+  function closeBottom() {
+    workbench.dataset.bottom = 'closed';
+    root.querySelector('[data-ws-action="bottom"]')?.setAttribute('aria-expanded', 'false');
+    try { sessionStorage.setItem('wsBottomOpen', '0'); } catch (_) {}
+  }
   function pngUrl(data) {
     try {
       const bytes = Uint8Array.from(atob(data), c => c.charCodeAt(0));
@@ -154,7 +203,9 @@
     if (!artifactUrls.length) { const empty = document.createElement('p'); empty.className = 'ws-plots-empty'; empty.textContent = 'نموداری در خروجی این اجرا وجود ندارد. نمودار را باز نگه دار یا با plt.savefig("chart.png") ذخیره کن.'; gallery.append(empty); }
     return artifactUrls.length;
   }
+  let versionsRefresh = null;
   let multiFileState = null, runBudget = null, planInfo = null, capabilities = null, planStatus = null;
+  let usageSnapshot = null, usageAt = 0, versionPolicy = null, terminalPolicy = null, projectCounts = null;
   // The server decides multi-file access; the editor only reports it, so a
   // plan change is never something the browser can talk its way around.
   function renderMultiFile(info) {
@@ -195,10 +246,14 @@
   function refreshButtons() {
     const locked = busy || downloading !== null;
     code.readOnly = datasetPaths.has(selected) || locked;
-    Object.values(buttons).forEach(button => { button.disabled = !ready || locked; });
+    actionNodes.forEach(button => {
+      // The panel toggles and the file creators are always available: refusing
+      // them until the project loads would make the page feel broken.
+      if (!['explorer', 'bottom', 'find', 'versions'].includes(button.dataset.wsAction)) button.disabled = !ready || locked;
+    });
     const budgetSpent = runBudget !== null && runBudget.limit > 0 && runBudget.remaining === 0;
     buttons.run.disabled = !ready || locked || !runner || budgetSpent;
-    buttons.run.textContent = active() ? 'بررسی وضعیت اجرا' : requestKey ? 'تلاش مجدد همان درخواست' : budgetSpent ? 'سهمیهٔ ۵ ساعت تکمیل شد' : 'اجرای Python';
+    setActionLabel(buttons.run, active() ? 'بررسی وضعیت اجرا' : requestKey ? 'تلاش مجدد' : budgetSpent ? 'سهمیهٔ اجرا تکمیل شد' : 'اجرا');
     buttons.cancel.disabled = !ready || locked || !active();
     if (termEl('stop')) termEl('stop').disabled = !ready || !active();
     if (buttons.assess) buttons.assess.disabled = !ready || locked || !runner || active() || requestKey !== null;
@@ -206,45 +261,174 @@
     buttons['remove-file'].disabled = !ready || locked || !selected || datasetPaths.has(selected);
     commandInput.disabled = commandSubmit.disabled = !ready || locked || !runner || active() || requestKey !== null || !(termSession && termSession.state === 'open');
     buttons.rename.disabled = !ready || locked || !selected || datasetPaths.has(selected);
-    buttons.move.disabled = !ready || locked || !selected || datasetPaths.has(selected);
     buttons.upload.disabled = !ready || locked || !uploadsValid;
-    buttons.upload.textContent = busy ? 'در حال پردازش…' : 'بارگذاری فایل‌های انتخابی';
+    setActionLabel(buttons.upload, busy ? 'در حال پردازش…' : 'بارگذاری فایل‌های انتخابی');
+    buttons.save.disabled = !ready || locked || !selected || binary(selected) || datasetPaths.has(selected) || code.disabled;
     // A save that failed for a conflict or a transport error keeps priority over
     // the plain unsaved label until the next successful save or load.
     const syncNode = root.querySelector('[data-ws-sync]');
     if (syncNode && dirty && !['conflict', 'offline'].includes(syncNode.dataset.state)) setSync('dirty', '');
+    refreshFind();
+  }
+  // Buttons keep an icon span first, so the label is a separate text node.
+  function setActionLabel(button, label) {
+    if (!button) return;
+    const text = button.querySelector('.ws-action-label');
+    if (text) text.textContent = label; else button.textContent = label;
+  }
+  function cursorLabel() {
+    const node = root.querySelector('[data-ws-cursor]');
+    if (!node) return;
+    if (!selected || code.disabled) { node.textContent = ''; return; }
+    const before = code.value.slice(0, code.selectionStart);
+    const row = before.split('\n').length;
+    const col = before.length - before.lastIndexOf('\n');
+    node.textContent = 'Ln ' + fa(row) + ', Col ' + fa(col) + (code.selectionEnd > code.selectionStart ? ' (' + fa(code.selectionEnd - code.selectionStart) + ' انتخاب)' : '');
   }
   function updateLines() {
     const count = code.value.split('\n').length;
     lines.textContent = Array.from({length: count}, (_, i) => i + 1).join('\n');
-    root.querySelector('[data-ws-editor-status]').textContent = (selected ? selected.split('.').pop().toUpperCase() : 'Python') + (binary(selected) ? ' · فایل باینری' : ' · UTF-8 · ' + count.toLocaleString('fa-IR') + ' خط') + (datasetPaths.has(selected) ? ' · فقط‌خواندنی' : dirty ? ' · ذخیره‌نشده' : '');
+    root.querySelector('[data-ws-editor-status]').textContent = (selected ? selected.split('.').pop().toUpperCase() : 'Python') + (binary(selected) ? ' · فایل باینری' : ' · UTF-8 · ' + count.toLocaleString('fa-IR') + ' خط') + (datasetPaths.has(selected) ? ' · فقط‌خواندنی' : dirtySet.has(selected) ? ' · ذخیره‌نشده' : '');
+    paintCode();
+    cursorLabel();
   }
-  function commitEditor() {
-    if (selected && files[selected] && files[selected].kind === 'file' && !code.disabled && !datasetPaths.has(selected)) files[selected].data = encode(code.value);
+  /* Highlighting is a plain tokenizer over the visible text: comments, strings,
+     numbers, keywords and decorators. It runs on the code as typed and never
+     changes it — the textarea underneath stays the single source of truth. */
+  const KEYWORDS = new Set('False None True and as assert async await break class continue def del elif else except finally for from global if import in is lambda nonlocal not or pass raise return try while with yield match case'.split(' '));
+  const BUILTINS = new Set('print len range str int float bool list dict set tuple sum min max abs round sorted enumerate zip map filter open input type isinstance super object repr format any all'.split(' '));
+  const escapeHtml = text => text.replace(/[&<>]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;'}[c]));
+  function tokenize(text) {
+    let out = '', i = 0;
+    const push = (cls, value) => { out += cls ? '<span class="' + cls + '">' + escapeHtml(value) + '</span>' : escapeHtml(value); };
+    while (i < text.length) {
+      const rest = text.slice(i);
+      const decorator = /^@[A-Za-z_][\w.]*/.exec(rest);
+      if (decorator) { push('tok-decorator', decorator[0]); i += decorator[0].length; continue; }
+      const comment = /^#[^\n]*/.exec(rest);
+      if (comment) { push('tok-comment', comment[0]); i += comment[0].length; continue; }
+      const string = /^(?:[rRbBuUfF]{0,2})("""[\s\S]*?"""|'''[\s\S]*?'''|"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*')/.exec(rest);
+      if (string) { push('tok-string', string[0]); i += string[0].length; continue; }
+      const word = /^[A-Za-z_]\w*/.exec(rest);
+      if (word) {
+        const value = word[0];
+        push(KEYWORDS.has(value) ? 'tok-keyword' : BUILTINS.has(value) ? 'tok-builtin' : '', value);
+        i += value.length; continue;
+      }
+      const number = /^(?:0[xXbBoO][0-9a-fA-F_]+|\d[\d_]*(?:\.\d[\d_]*)?(?:[eE][+-]?\d+)?)/.exec(rest);
+      if (number) { push('tok-number', number[0]); i += number[0].length; continue; }
+      push('', text[i]); i++;
+    }
+    return out;
   }
-  function select(name) {
-    commitEditor(); selected = name || '';
-    filename.textContent = selected || 'فایل را انتخاب کنید';
-    if (selected && files[selected]?.kind === 'directory') collapsed.delete(selected);
+  function paintCode() {
+    if (!highlight) return;
+    // A trailing newline needs one extra blank line so the view scrolls with
+    // the textarea; without it the last line sits a row above the caret.
+    highlight.innerHTML = tokenize(code.value) + '\n';
+  }
+  function stashBuffer() {
+    if (selected && files[selected]?.kind === 'file' && !code.disabled && !binary(selected)) {
+      buffers.set(selected, code.value);
+      if (datasetPaths.has(selected)) return;
+      files[selected].data = encode(code.value);
+    }
+  }
+  function commitEditor() { stashBuffer(); }
+  /* Open-file tabs. A tab exists for every file that was opened in this
+     session; its dot says whether this tab holds unsaved changes. */
+  function renderTabs() {
+    if (!tabBar) return;
+    tabBar.replaceChildren();
+    if (!openFiles.length) {
+      const empty = document.createElement('p'); empty.className = 'ws-tabbar__empty'; empty.textContent = 'فایلی باز نیست';
+      tabBar.append(empty); return;
+    }
+    for (const name of openFiles) {
+      const tab = document.createElement('button');
+      tab.type = 'button'; tab.className = 'ws-filetab'; tab.dataset.wsFile = name;
+      tab.setAttribute('role', 'tab'); tab.setAttribute('aria-selected', String(name === selected));
+      const label = document.createElement('span'); label.textContent = name.split('/').pop(); label.title = name;
+      tab.append(label);
+      if (name === entry.value.trim()) { const mark = document.createElement('span'); mark.className = 'ws-filetab__entry'; mark.textContent = '▷'; mark.title = 'فایل اجرایی'; tab.append(mark); }
+      if (dirtySet.has(name)) { const dot = document.createElement('span'); dot.className = 'ws-filetab__dirty'; dot.title = 'تغییرات ذخیره‌نشده'; dot.setAttribute('aria-label', 'تغییرات ذخیره‌نشده'); tab.append(dot); }
+      const close = document.createElement('button');
+      close.type = 'button'; close.className = 'ws-filetab__close'; close.textContent = '✕';
+      close.setAttribute('aria-label', 'بستن ' + name);
+      close.addEventListener('click', event => { event.stopPropagation(); closeFile(name); });
+      tab.append(close);
+      tab.addEventListener('click', () => select(name));
+      tab.addEventListener('auxclick', event => { if (event.button === 1) { event.preventDefault(); closeFile(name); } });
+      tabBar.append(tab);
+    }
+  }
+  function closeFile(name) {
+    if (dirtySet.has(name) && !confirm('تغییرات ذخیره‌نشدهٔ «' + name + '» کنار گذاشته شود؟')) return;
+    const index = openFiles.indexOf(name);
+    if (index >= 0) openFiles.splice(index, 1);
+    dirtySet.delete(name); buffers.delete(name);
+    if (selected === name) {
+      const next = openFiles[Math.min(index, openFiles.length - 1)] || '';
+      selected = '';
+      if (next) select(next); else loadFile('', true);
+    }
+    syncDirty(); renderTabs(); refreshButtons();
+  }
+  function openTab(name) {
+    if (name && !openFiles.includes(name)) openFiles.push(name);
+  }
+  // Unsaved changes are a property of the whole project, not of one file.
+  function syncDirty() {
+    dirty = dirtySet.size > 0;
+    if (!dirty && root.querySelector('[data-ws-sync]')?.dataset.state === 'dirty') setSync('saved', '');
+    renderTabs();
+  }
+  function markDirty() {
+    if (!selected) return;
+    dirtySet.add(selected);
+    syncDirty();
+  }
+  /* Loads a file's text into the editor without ever writing it back: a switch
+     to another tab is not an edit. */
+  function loadFile(name, allowDirectory) {
+    selected = name || '';
+    if (!selected) { code.value = ''; code.disabled = true; updateLines(); renderTabs(); refreshButtons(); return; }
+    if (files[selected]?.kind === 'directory' && !allowDirectory) { collapsed.delete(selected); }
     const item = files[selected];
+    const preview = root.querySelector('[data-ws-image-preview]');
+    const scroller = root.querySelector('[data-ws-code-wrap]');
     code.readOnly = datasetPaths.has(selected) || downloading !== null;
     code.disabled = !item || item.kind === 'directory' || binary(selected);
     code.value = '';
     if (item && item.kind === 'file' && !binary(selected)) {
-      try { code.value = decode(item.data); code.disabled = false; }
-      catch (_) { code.disabled = true; message('فایل UTF-8 نیست؛ بدون تبدیل دانلود کنید.'); }
+      if (buffers.has(selected)) code.value = buffers.get(selected);
+      else {
+        try { code.value = decode(item.data); }
+        catch (_) { code.disabled = true; message('فایل UTF-8 نیست؛ بدون تبدیل دانلود کنید.'); }
+      }
     }
+    if (item && item.kind === 'file' && !binary(selected)) code.disabled = false;
     download.hidden = !item || item.kind !== 'file';
     download.href = '/workspace/download?id=' + project + '&file=' + encodeURIComponent(selected);
     if (previewUrl) URL.revokeObjectURL(previewUrl); previewUrl = null;
-    const preview = root.querySelector('[data-ws-image-preview]'); preview.hidden = true;
-    root.querySelector('[data-ws-code-wrap]').hidden = false;
+    if (preview) preview.hidden = true;
+    if (scroller) scroller.hidden = false;
     if (item?.kind === 'file' && /\.png$/i.test(selected)) {
       previewUrl = pngUrl(item.data);
-      if (previewUrl) { root.querySelector('[data-ws-image]').src = previewUrl; preview.hidden = false; root.querySelector('[data-ws-code-wrap]').hidden = true; }
+      if (previewUrl && preview) { root.querySelector('[data-ws-image]').src = previewUrl; preview.hidden = false; scroller.hidden = true; }
       else message('این فایل محتوای PNG معتبر ندارد؛ نسخهٔ اصلی را دانلود کنید.');
     }
-    updateLines(); renderTree(); refreshButtons();
+    updateLines();
+    renderTabs();
+    refreshButtons();
+  }
+  function select(name) {
+    stashBuffer();
+    if (files[name]?.kind === 'directory') { collapsed.delete(name); loadFile('', true); selected = name; renderTree(); return; }
+    if (name && files[name]?.kind === 'file' && !binary(name)) openTab(name);
+    if (name && binary(name)) openTab(name);
+    loadFile(name);
+    renderTree();
   }
   function renderTree() {
     tree.replaceChildren();
@@ -402,7 +586,9 @@
     finally { loading = false; }
     // A load that raced another tab's save must not replace the editor with a
     // newer state than the revision this tab will send next.
-    selected = ''; files = {...state.files}; datasetPaths = new Set(state.dataset_paths || []); revision = state.revision; runner = state.runner_ready; dirty = false; ready = true;
+    selected = ''; files = {...state.files}; datasetPaths = new Set(state.dataset_paths || []); revision = state.revision; runner = state.runner_ready; ready = true;
+    buffers.clear(); dirtySet.clear(); dirty = false;
+    openFiles.length = 0;
     setSync('saved', '');
     if (state.pending_run) {
       // A terminal job left in flight belongs to its previous session. It is
@@ -414,30 +600,45 @@
     }
     if (state.entrypoint && !state.pending_run) entry.value = state.entrypoint;
     runBudget = state.budget || null; planInfo = state.plan || null; capabilities = state.capabilities || null; planStatus = state.plan_status || null;
+    usageSnapshot = state.usage || null;
+    versionPolicy = state.versions || versionPolicy;
+    terminalPolicy = state.terminal || terminalPolicy;
+    projectCounts = state.projects || null;
     renderMultiFile(state.multi_file);
     renderBudget();
     renderPlanStatus();
+    renderPlanChip();
+    renderUsage();
+    renderProblemCount();
     select(files['main.py'] ? 'main.py' : Object.keys(files)[0] || '');
     message('نسخه ' + revision.toLocaleString('fa-IR') + ' از سرور باز شد.' + (runner ? '' : ' موتور اجرا راه‌اندازی نشده است؛ ذخیره فایل‌ها فعال است.'));
     refreshButtons();
-    const runtimeNode = root.querySelector('[data-ws-runtime]');
-    if (!runner) {
-      runtimeNode.textContent = 'موتور اجرای Python در دسترس نیست؛ ذخیره و ویرایش فایل‌ها فعال است.';
-      runtimeNode.dataset.state = 'offline';
-    } else {
-      runtimeNode.textContent = 'در حال بررسی اتصال به موتور Python…';
-      runtimeNode.dataset.state = 'checking';
-      request('/workspace/runtime').then(runtime => {
-        runtimeNode.textContent = 'Python ' + runtime.python + ' | ' + Object.entries(runtime.packages).map(([name, version]) => name + '==' + version).join(' | ');
-        runtimeNode.dataset.state = 'ready';
-      }).catch(error => {
-        runner = false; refreshButtons();
-        runtimeNode.textContent = 'اتصال به موتور Python برقرار نشد؛ ذخیره و ویرایش فایل‌ها فعال است.';
-        runtimeNode.dataset.state = 'offline';
-        message(error.message + ' ذخیره فایل‌ها همچنان در دسترس است.');
-      });
-    }
+    probeRuntime();
     if (runId && !timer) poll();
+  }
+  /* The runtime line exists twice — a compact chip in the top bar and the full
+     package list in Output — and both are written from this one function so
+     they can never disagree. */
+  function renderRuntimeState(label, state) {
+    const chip = root.querySelector('[data-ws-top-runtime]');
+    const node = root.querySelector('[data-ws-runtime]');
+    const short = !runner ? 'موتور اجرا: در دسترس نیست' : state === 'ready' ? 'موتور اجرا: متصل' : state === 'checking' ? 'موتور اجرا: در حال بررسی' : 'موتور اجرا: قطع';
+    if (chip) { chip.textContent = short; chip.dataset.state = !runner ? 'offline' : state; }
+    if (!node) return;
+    if (!runner) { node.textContent = 'موتور اجرای Python در دسترس نیست؛ ذخیره و ویرایش فایل‌ها فعال است.'; node.dataset.state = 'offline'; return; }
+    if (state !== 'ready') { node.textContent = 'در حال بررسی اتصال به موتور Python…'; node.dataset.state = 'checking'; return; }
+    node.textContent = label || '';
+    node.dataset.state = 'ready';
+  }
+  function probeRuntime() {
+    if (!runner) { renderRuntimeState('', 'offline'); return; }
+    renderRuntimeState('', 'checking');
+    request('/workspace/runtime').then(runtime => {
+      renderRuntimeState('Python ' + runtime.python + ' | ' + Object.entries(runtime.packages).map(([name, version]) => name + '==' + version).join(' | '), 'ready');
+    }).catch(error => {
+      runner = false; renderRuntimeState('', 'offline'); refreshButtons();
+      message(error.message + ' ذخیره فایل‌ها همچنان در دسترس است.');
+    });
   }
   /* Saves the editor. Any failure leaves `dirty` true and the buffer intact:
      a refused or unreachable save never discards what the user typed. A
@@ -447,7 +648,7 @@
     commitEditor();
     try {
       const state = await request('/workspace/save', form({files: JSON.stringify(files)}));
-      revision = state.revision; dirty = false; updateLines();
+      revision = state.revision; dirtySet.clear(); syncDirty(); updateLines();
       message('فایل‌ها در حساب شما ذخیره شدند؛ نسخه ' + revision.toLocaleString('fa-IR') + '.');
       setSync('saved', '');
       refreshButtons();
@@ -490,6 +691,10 @@
         output.textContent = state.stdout || (['queued', 'running', 'cancelling'].includes(state.state) ? 'در انتظار نتیجهٔ اجرا…' : 'خروجی متنی برای این اجرا ثبت نشده است.');
         root.querySelector('[data-ws-errors]').textContent = state.stderr || '';
         root.querySelector('[data-ws-error-panel]').hidden = !state.stderr;
+        // Every entry in Problems comes from this run's own traceback or from
+        // the buffer, so a stale line number can never point at nothing.
+        runProblems = tracebackProblems(state.stderr);
+        renderProblems();
       }
       if (termOwned && ['queued', 'running', 'cancelling'].includes(state.state)) termSetProcess('running', labels[state.state] || state.state);
       if (['queued', 'running', 'cancelling'].includes(state.state)) timer = setTimeout(poll, 1000);
@@ -509,8 +714,11 @@
         const plots = renderPlots(state.files);
         if (plots) showPane('plots');
         else if (state.stderr && !termOwned) showPane('output');
-        result = state; runId = null; requestKey = null; pendingCommand = ''; pendingAssess = false; termOwned = false;
+        result = state; runId = null; requestKey = null; pendingCommand = ''; pendingAssess = false; termOwned = false; runStartedAt = null;
         message('اجرا پایان یافت؛ برای نگهداری فایل‌های تولیدشده دکمه ذخیره خروجی را بزنید.');
+        // The plan's counters moved because of this run; refresh what is shown
+        // the next time Resource Usage is opened rather than polling for it.
+        usageSnapshot = null;
       }
     } catch (error) {
       // The run is still in flight on the server; a lost connection is not a
@@ -541,7 +749,10 @@
     renderPlots({}); showPane(command ? 'terminal' : 'output');
     root.querySelector('[data-ws-error-panel]').hidden = true;
     output.textContent = 'در انتظار شروع اجرا…';
-    runId = state.local_id; result = null; runState.textContent = 'در صف اجرا'; runState.dataset.state = 'queued'; await poll();
+    runId = state.local_id; result = null; runStartedAt = performance.now();
+    runState.textContent = 'در صف اجرا'; runState.dataset.state = 'queued';
+    runProblems = []; renderProblems();
+    await poll();
   }
   /* Terminal panel. Every command goes to the real isolated runtime through a
      terminal session, so the panel holds no simulated output: it shows what the
@@ -549,7 +760,7 @@
      button cancels the running job and the panel reports the state it got back. */
   const term = root.querySelector('[data-ws-term]');
   let termSession = null, termPolicy = null, termState = 'idle', termPolling = false;
-  let termTimer = null, termStarted = 0, termOutput = '', termChunks = [];
+  let termTimer = null, termStarted = 0, termChunks = [];
   const termNum = value => Number(value).toLocaleString('fa-IR');
   const termEl = name => term && term.querySelector('[data-ws-term-' + name + ']');
   const termStatus = text => {
@@ -782,14 +993,6 @@
     termEl('disconnect').addEventListener('click', () => termClose(false));
     termEl('stop').addEventListener('click', () => termStop());
     termEl('clear').addEventListener('click', () => { termChunks = []; termSave(); termRender(); termEl('jump').hidden = true; commandInput.focus(); });
-    termEl('collapse').addEventListener('click', event => {
-      const body = termEl('body');
-      const closing = !body.hidden;
-      body.hidden = closing;
-      termEl('resize').hidden = closing;
-      event.currentTarget.setAttribute('aria-expanded', String(!closing));
-      event.currentTarget.textContent = closing ? 'بازکردن پنل' : 'بستن پنل';
-    });
     termEl('jump').addEventListener('click', () => { term.pinned = true; termAutoScroll(true); });
     commandInput.addEventListener('keydown', event => {
       if (!['ArrowUp', 'ArrowDown'].includes(event.key) || commandInput.disabled) return;
@@ -816,43 +1019,9 @@
       finally { termRefresh(); if (!commandInput.disabled) commandInput.focus(); }
     });
   }
-  /* Resize is pointer- and keyboard-driven, and the height is kept per user so
-     the editor layout survives a reload. */
-  if (term && termEl('resize')) {
-    const handle = termEl('resize');
-    const body = termEl('body');
-    const stored = Number(localStorage.getItem('wsTermHeight'));
-    if (stored >= 180) body.style.height = stored + 'px';
-    const apply = height => {
-      const next = Math.max(180, Math.min(Math.round(window.innerHeight * 0.75), Math.round(height)));
-      body.style.height = next + 'px';
-      termEl('log').scrollTop = termEl('log').scrollHeight;
-    };
-    handle.addEventListener('pointerdown', event => {
-      if (event.button !== 0) return;
-      event.preventDefault();
-      handle.setPointerCapture(event.pointerId);
-      const startY = event.clientY, startH = body.getBoundingClientRect().height;
-      const move = moveEvent => apply(startH + (moveEvent.clientY - startY));
-      const up = () => {
-        handle.removeEventListener('pointermove', move);
-        handle.removeEventListener('pointerup', up);
-        handle.removeEventListener('pointercancel', up);
-        localStorage.setItem('wsTermHeight', String(Math.round(body.getBoundingClientRect().height)));
-      };
-      handle.addEventListener('pointermove', move);
-      handle.addEventListener('pointerup', up);
-      handle.addEventListener('pointercancel', up);
-    });
-    handle.addEventListener('keydown', event => {
-      if (!['ArrowUp', 'ArrowDown', 'Home'].includes(event.key)) return;
-      event.preventDefault();
-      const now = body.getBoundingClientRect().height;
-      if (event.key === 'Home') apply(240);
-      else apply(now + (event.key === 'ArrowUp' ? -30 : 30));
-      localStorage.setItem('wsTermHeight', String(Math.round(body.getBoundingClientRect().height)));
-    });
-  }
+  /* The terminal shares the panel resizer with every other bottom tab, so a
+     separate in-panel handle no longer exists; the stored height is applied by
+     applyStoredLayout(). */
   createForm.addEventListener('submit', async event => {
     event.preventDefault();
     if (busy || !ready) return;
@@ -884,7 +1053,7 @@
       if (error.transport) setSync('offline', error.message);
       throw error;
     }
-    files = {...state.files}; revision = state.revision; dirty = false; setSync('saved', '');
+    files = {...state.files}; revision = state.revision; dirtySet.clear(); syncDirty(); setSync('saved', '');
     if (operation === 'file' || operation === 'folder') selected = values.parent ? values.parent + '/' + values.path : values.path;
     else if (operation === 'rename' && state.files[values.target]) selected = values.target;
     else if (operation === 'delete') selected = '';
@@ -942,6 +1111,22 @@
     finally { busy = false; refreshButtons(); }
   }
   async function act(action) {
+    // Panel switches never wait on the project: they only change what is shown.
+    if (action === 'find') { toggleFind(); return; }
+    if (action === 'versions') { showPane('versions'); return; }
+    if (action === 'explorer') {
+      const open = workbench.dataset.explorer !== 'open';
+      workbench.dataset.explorer = open ? 'open' : 'closed';
+      actionNodes.filter(node => node.dataset.wsAction === 'explorer').forEach(node => node.setAttribute('aria-expanded', String(open)));
+      try { sessionStorage.setItem('wsExplorerOpen', open ? '1' : '0'); } catch (_) {}
+      if (window.innerWidth <= 1100) setMobileView(open ? 'explorer' : 'editor');
+      return;
+    }
+    if (action === 'bottom') {
+      if (workbench.dataset.bottom === 'closed') openBottom(); else closeBottom();
+      if (window.innerWidth <= 1100) setMobileView(workbench.dataset.bottom === 'closed' ? 'editor' : 'bottom');
+      return;
+    }
     if (busy || !ready || downloading !== null) return;
     if (action === 'new-file' || action === 'new-folder') {
       if (createKind === (action === 'new-folder' ? 'folder' : 'file') && !createForm.hidden) { closeCreate(); return; }
@@ -1314,31 +1499,461 @@
       if (limit === null || limit === undefined) setStatus('', null);
       else setStatus('تاریخچهٔ محدود: ' + termNum(versions.length) + ' از ' + termNum(limit) + ' نسخهٔ مجاز این پلن. نسخه‌های قدیمی‌تر خودکار کنار گذاشته می‌شوند.', null);
     }
+    let loadedOnce = false;
     async function loadVersions() {
       setStatus('در حال بارگذاری تاریخچه…', 'loading'); locked.hidden = true; body.hidden = true;
       refresh.disabled = true; refresh.setAttribute('aria-busy', 'true');
-      try { renderList(await request('/workspace/versions?id=' + project)); }
+      try { renderList(await request('/workspace/versions?id=' + project)); loadedOnce = true; }
       catch (error) { setStatus(error.message, 'error'); locked.hidden = true; body.hidden = true; }
       finally { refresh.disabled = false; refresh.removeAttribute('aria-busy'); }
     }
     refresh.addEventListener('click', () => loadVersions());
+    // The bottom panel only asks for the list when its tab is opened, so a
+    // project that never touches history makes no version request at all.
+    versionsRefresh = () => { if (!loadedOnce) loadVersions(); };
     compareOpen.addEventListener('click', () => openCompare());
     restoreOpen.addEventListener('click', openDialog);
     confirmRestore.addEventListener('click', () => runRestore());
     dialog.querySelector('[data-ws-restore-cancel]').addEventListener('click', event => { event.preventDefault(); closeDialog(); });
     // Escape closes natively; this keeps state in sync while a request is open.
     dialog.addEventListener('cancel', event => { if (restoring) event.preventDefault(); });
-    loadVersions();
+    // A plan without history never needs the request: the policy the data
+    // endpoint already sent says so, and the locked state is drawn from it.
+    if (versionPolicy && versionPolicy.enabled === false && !['gold', 'titanium'].includes(versionPolicy.plan || '')) {
+      renderList({versions: [], policy: {...versionPolicy, restore: false}});
+      loadedOnce = false;
+    }
   })();
-  Object.entries(buttons).forEach(([action, button]) => button.addEventListener('click', () => act(action)));
-  code.addEventListener('input', () => { dirty = true; updateLines(); refreshButtons(); });
+  actionNodes.forEach(node => node.addEventListener('click', () => act(node.dataset.wsAction)));
+  code.addEventListener('input', () => { markDirty(); updateLines(); refreshButtons(); });
   code.addEventListener('scroll', () => { lines.scrollTop = code.scrollTop; });
+  code.addEventListener('click', cursorLabel);
+  code.addEventListener('keyup', event => { if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'PageUp', 'PageDown'].includes(event.key)) cursorLabel(); });
+  code.addEventListener('select', cursorLabel);
   code.addEventListener('keydown', event => {
-    if (event.key === 'Tab' && !code.readOnly && !code.disabled) { event.preventDefault(); code.setRangeText('    ', code.selectionStart, code.selectionEnd, 'end'); dirty = true; updateLines(); }
+    if (event.key === 'Tab' && !code.readOnly && !code.disabled) { event.preventDefault(); code.setRangeText('    ', code.selectionStart, code.selectionEnd, 'end'); markDirty(); updateLines(); }
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') { event.preventDefault(); act('save'); }
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'f') { event.preventDefault(); act('find'); }
+    if (event.key === 'Escape' && !findBar.hidden) { event.preventDefault(); act('find'); }
   });
   window.addEventListener('beforeunload', event => { if (dirty) { event.preventDefault(); event.returnValue = ''; } });
   window.addEventListener('pagehide', () => { artifactUrls.forEach(url => URL.revokeObjectURL(url)); if (previewUrl) URL.revokeObjectURL(previewUrl); });
+  /* ---------------------------------------------------------------------
+     Find and replace. A match is a plain substring over the buffer; the
+     editor moves its selection and scrolls the caret line into view, so
+     what is highlighted is the same text the server will receive.
+     --------------------------------------------------------------------- */
+  const findBar = root.querySelector('[data-ws-findbar]');
+  const findInput = root.querySelector('[data-ws-find-input]');
+  const replaceInput = root.querySelector('[data-ws-replace-input]');
+  const findCount = root.querySelector('[data-ws-find-count]');
+  let matches = [], matchIndex = -1;
+  function findMatches() {
+    const needle = findInput ? findInput.value : '';
+    matches = [];
+    if (!needle || !code.value) return;
+    const haystack = code.value.toLowerCase();
+    const query = needle.toLowerCase();
+    let at = haystack.indexOf(query);
+    while (at !== -1) { matches.push(at); at = haystack.indexOf(query, at + Math.max(1, query.length)); if (matches.length > 2000) break; }
+  }
+  function selectMatch(index) {
+    if (!matches.length) { code.setSelectionRange(0, 0); return; }
+    matchIndex = (index + matches.length) % matches.length;
+    const start = matches[matchIndex];
+    code.focus(); code.setSelectionRange(start, start + (findInput.value || '').length);
+    const line = code.value.slice(0, start).split('\n').length;
+    const lineHeight = parseFloat(getComputedStyle(code).lineHeight) || 24;
+    const scroller = root.querySelector('[data-ws-code-wrap]');
+    if (scroller) scroller.scrollTop = Math.max(0, (line - 3) * lineHeight);
+    refreshFind(true);
+  }
+  function refreshFind(keepIndex) {
+    if (!findBar || findBar.hidden) return;
+    findMatches();
+    if (!keepIndex) { matchIndex = -1; }
+    if (findCount) {
+      findCount.textContent = !(findInput.value) ? '' : matches.length ? fa(matches.length) + ' مورد' + (matchIndex >= 0 ? ' · ' + fa(matchIndex + 1) : '') : 'یافت نشد';
+      findCount.dataset.state = findInput.value && !matches.length ? 'error' : '';
+    }
+    const replaceOne = root.querySelector('[data-ws-replace-one]');
+    const replaceAll = root.querySelector('[data-ws-replace-all]');
+    const locked = code.readOnly || code.disabled || datasetPaths.has(selected);
+    if (replaceOne) replaceOne.disabled = !matches.length || locked;
+    if (replaceAll) replaceAll.disabled = !matches.length || locked;
+  }
+  function replaceMatch(all) {
+    if (!matches.length || code.disabled || code.readOnly) return;
+    const needle = findInput.value;
+    if (!needle) return;
+    if (all) {
+      // Replacing every match is one edit, from the end backwards, so earlier
+      // offsets stay valid while later ones are rewritten.
+      let text = code.value;
+      for (let at = matches.length - 1; at >= 0; at--) text = text.slice(0, matches[at]) + replaceInput.value + text.slice(matches[at] + needle.length);
+      code.value = text;
+    } else {
+      const start = matches[matchIndex >= 0 ? matchIndex : 0];
+      code.setRangeText(replaceInput.value, start, start + needle.length, 'end');
+    }
+    markDirty(); updateLines(); refreshButtons(); refreshFind(false);
+  }
+  function toggleFind() {
+    if (!findBar) return;
+    const opening = findBar.hidden;
+    findBar.hidden = !opening;
+    const toggle = buttons.find;
+    if (toggle) toggle.setAttribute('aria-pressed', String(opening));
+    if (opening) {
+      const picked = code.value.slice(code.selectionStart, code.selectionEnd);
+      if (picked && !picked.includes('\n')) findInput.value = picked;
+      findInput.focus(); findInput.select();
+      refreshFind(false);
+    } else { code.focus(); }
+  }
+  if (findBar) {
+    findInput.addEventListener('input', () => refreshFind(false));
+    findInput.addEventListener('keydown', event => {
+      if (event.key === 'Enter') { event.preventDefault(); selectMatch(matchIndex + (event.shiftKey ? -1 : 1)); }
+      if (event.key === 'Escape') { event.preventDefault(); toggleFind(); }
+    });
+    root.querySelector('[data-ws-find-next]').addEventListener('click', () => selectMatch(matchIndex + 1));
+    root.querySelector('[data-ws-find-prev]').addEventListener('click', () => selectMatch(matchIndex - 1));
+    root.querySelector('[data-ws-replace-one]').addEventListener('click', () => replaceMatch(false));
+    root.querySelector('[data-ws-replace-all]').addEventListener('click', () => replaceMatch(true));
+    root.querySelector('[data-ws-find-close]').addEventListener('click', () => toggleFind());
+  }
+  /* ---------------------------------------------------------------------
+     Problems. Every entry points at a real line: the traceback's own
+     `File "main.py", line N` frames from the last run, plus editor warnings
+     derived from the buffer itself.
+     --------------------------------------------------------------------- */
+  let runProblems = [];
+  function parseTraceback(text) {
+    const found = [];
+    const pattern = /File "(?:\.\/)?([^"]+)", line (\d+)/g;
+    let match, last = '';
+    while ((match = pattern.exec(String(text || ''))) !== null) {
+      // The deepest frame belongs to the user's file; the runner's own frames
+      // point into the sandbox and are reported without a jump target.
+      last = match[1];
+      found.push({file: match[1], line: Number(match[2])});
+    }
+    return {frames: found, deepest: last};
+  }
+  function editorWarnings() {
+    const text = code.value;
+    const list = [];
+    if (!selected || /\.py$/i.test(selected) === false) return list;
+    text.split('\n').forEach((lineText, index) => {
+      if (/^[ \t]*(if|for|while|def|class|with|else|elif|try|except|finally)\b[^#]*[^:\s#]\s*(#.*)?$/.test(lineText) && !/^[ \t]*(else|try|finally)\s*:/.test(lineText)) {
+        list.push({severity: 'warning', file: selected, line: index + 1, text: 'این خط با «:» تمام نمی‌شود.'});
+      }
+    });
+    return list.slice(0, 50);
+  }
+  function tracebackProblems(text) {
+    const raw = String(text || '');
+    if (!raw.trim()) return [];
+    const {frames} = parseTraceback(raw);
+    const userFrame = frames.filter(frame => !/^(_|noventix_|runpy)/.test(frame.file)).pop();
+    const lines = raw.trimEnd().split('\n');
+    const lastMessage = lines.length ? lines[lines.length - 1].trim() : '';
+    const out = [];
+    for (const frame of frames) out.push({severity: 'error', file: frame.file, line: frame.line, text: lastMessage || 'خطا در این خط'});
+    if (!out.length) out.push({severity: 'error', file: userFrame ? userFrame.file : (entry.value.trim() || 'main.py'), line: userFrame ? userFrame.line : 1, text: lastMessage || 'اجرا با خطا پایان یافت.'});
+    return out.slice(0, 40);
+  }
+  function currentProblems() {
+    const frames = runProblems.map(problem => ({...problem}));
+    return [...frames, ...editorWarnings()];
+  }
+  function renderProblemCount() {
+    const badge = root.querySelector('[data-ws-problem-count]');
+    if (!badge) return;
+    const count = currentProblems().length;
+    badge.textContent = fa(count);
+    badge.dataset.state = count ? 'error' : '';
+  }
+  function renderProblems() {
+    const list = root.querySelector('[data-ws-problems]');
+    if (!list) return;
+    const problems = currentProblems();
+    list.replaceChildren();
+    renderProblemCount();
+    if (!problems.length) {
+      const empty = document.createElement('li'); empty.className = 'ws-problems-empty';
+      empty.textContent = 'خطا یا هشداری نیست. خطاهای اجرای بعدی همراه با شمارهٔ خط همین‌جا فهرست می‌شوند.';
+      list.append(empty); return;
+    }
+    for (const problem of problems) {
+      const item = document.createElement('li');
+      const row = document.createElement('button');
+      row.type = 'button'; row.className = 'ws-problem';
+      row.dataset.severity = problem.severity || 'error';
+      const icon = document.createElement('span'); icon.className = 'ws-problem__icon'; icon.setAttribute('aria-hidden', 'true');
+      icon.textContent = problem.severity === 'warning' ? '!' : '×';
+      const text = document.createElement('span'); text.className = 'ws-problem__text'; text.textContent = problem.text;
+      const where = document.createElement('span'); where.className = 'ws-problem__where';
+      where.textContent = problem.file + ':' + problem.line;
+      row.append(icon, text, where);
+      // A frame in a file this project holds opens that file at that line; a
+      // sandbox frame has nowhere to jump and is shown as plain text.
+      const target = files[problem.file] ? problem.file : Object.keys(files).find(name => name.endsWith('/' + problem.file));
+      if (target) row.addEventListener('click', () => jumpTo(target, problem.line));
+      else { row.disabled = true; row.title = 'این فایل داخل Runtime است و در پروژه نیست.'; }
+      item.append(row); list.append(item);
+    }
+  }
+  function jumpTo(name, line) {
+    if (selected !== name) select(name);
+    const upto = code.value.split('\n').slice(0, Math.max(0, line - 1)).join('\n');
+    const start = line > 1 ? upto.length + 1 : 0;
+    const end = (() => { const next = code.value.indexOf('\n', start); return next === -1 ? code.value.length : next; })();
+    code.focus(); code.setSelectionRange(start, end);
+    const lineHeight = parseFloat(getComputedStyle(code).lineHeight) || 24;
+    const scroller = root.querySelector('[data-ws-code-wrap]');
+    if (scroller) scroller.scrollTop = Math.max(0, (line - 3) * lineHeight);
+    cursorLabel();
+  }
+  /* ---------------------------------------------------------------------
+     Resource usage. Every figure is the server's; a metric the backend does
+     not report is shown as unavailable rather than estimated here.
+     --------------------------------------------------------------------- */
+  const bytesLabelFa = bytes => {
+    const value = Number(bytes || 0);
+    if (value >= 1073741824) return (value / 1073741824).toLocaleString('fa-IR', {maximumFractionDigits: 2}) + ' گیگابایت';
+    if (value >= 1048576) return (value / 1048576).toLocaleString('fa-IR', {maximumFractionDigits: 1}) + ' مگابایت';
+    return (value / 1024).toLocaleString('fa-IR', {maximumFractionDigits: 1}) + ' کیلوبایت';
+  };
+  const durationFa = seconds => {
+    const total = Math.max(0, Math.round(Number(seconds) || 0));
+    const h = Math.floor(total / 3600), m = Math.floor((total % 3600) / 60), s = total % 60;
+    return h ? fa(h) + ' ساعت و ' + fa(m) + ' دقیقه' : m ? fa(m) + ' دقیقه و ' + fa(s) + ' ثانیه' : fa(s) + ' ثانیه';
+  };
+  function meter(label, valueText, ratio, note, state) {
+    const card = document.createElement('div'); card.className = 'ws-meter';
+    if (state) card.dataset.state = state;
+    const head = document.createElement('div'); head.className = 'ws-meter__head';
+    const name = document.createElement('span'); name.className = 'ws-meter__label'; name.textContent = label;
+    const value = document.createElement('span'); value.className = 'ws-meter__value'; value.textContent = valueText;
+    head.append(name, value);
+    const bar = document.createElement('div'); bar.className = 'ws-meter__bar';
+    const fill = document.createElement('span'); fill.className = 'ws-meter__fill';
+    if (typeof ratio === 'number') fill.style.width = Math.max(0, Math.min(100, Math.round(ratio * 100))) + '%';
+    bar.append(fill);
+    card.append(head, bar);
+    if (note) { const line = document.createElement('p'); line.className = 'ws-meter__note'; line.textContent = note; card.append(line); }
+    return card;
+  }
+  function renderUsage() {
+    const grid = root.querySelector('[data-ws-meters]');
+    const facts = root.querySelector('[data-ws-resource-facts]');
+    if (!grid || !facts) return;
+    grid.replaceChildren(); facts.replaceChildren();
+    const snapshot = usageSnapshot;
+    if (!snapshot) return;
+    const storage = snapshot.storage || {};
+    const processing = snapshot.processing || {};
+    const runtime = snapshot.runtime || {};
+    const projects = snapshot.projects || {};
+    const concurrency = snapshot.concurrency || {};
+    const budget = snapshot.run_budget || runBudget;
+    const add = (label, valueText, ratio, note, state) => grid.append(meter(label, valueText, ratio, note, state));
+    add('فضای ذخیره‌سازی', bytesLabelFa(storage.used) + ' از ' + bytesLabelFa(storage.limit), storage.limit ? storage.used / storage.limit : 0,
+      'پروژه‌ها ' + bytesLabelFa(storage.project_bytes) + ' · نسخه‌ها ' + bytesLabelFa(storage.version_bytes) + ' · تاریخچهٔ اجرا ' + bytesLabelFa(storage.history_bytes),
+      storage.limit && storage.used / storage.limit >= 1 ? 'full' : storage.limit && storage.used / storage.limit >= .85 ? 'warn' : '');
+    const spent = budget && budget.limit > 0 ? budget.limit - budget.remaining : 0;
+    add('سهمیهٔ اجرا (۵ ساعت)', budget ? fa(budget.remaining) + ' از ' + fa(budget.limit) : '—', budget && budget.limit ? spent / budget.limit : 0,
+      budget && budget.reset_at ? 'بازنشانی: ' + stampFa(budget.reset_at) : 'سقف اجرای این پلن در بازهٔ غلتان ۵ ساعته',
+      budget && budget.remaining === 0 ? 'full' : '');
+    add('زمان پردازش این ماه', durationFa(processing.seconds), processing.duration_seconds ? processing.seconds / processing.duration_seconds : 0,
+      processing.failed_runs ? fa(processing.failed_runs) + ' اجرای ناموفق · ' + durationFa(processing.failed_seconds) : 'تمام اجراهای موفق و ناموفق', '');
+    const peak = Number(runtime.peak_memory_bytes || 0);
+    add('حافظهٔ سقف Runtime', runtime.memory_mb ? fa(runtime.memory_mb) + ' مگابایت برای هر اجرا' : '—', 0,
+      peak ? 'بیشترین حافظهٔ ثبت‌شدهٔ ماه: ' + bytesLabelFa(peak) : 'سرور برای این حساب حافظهٔ اجرایی گزارش نکرده است.', runtime.memory_mb ? '' : 'locked');
+    const cpuMs = Number(runtime.cpu_millis || 0);
+    add('پردازندهٔ مصرف‌شده', cpuMs ? durationFa(cpuMs / 1000) : 'بدون داده', 0,
+      runtime.runs ? 'در ' + fa(runtime.runs) + ' اجرای ثبت‌شدهٔ این ماه' : 'هنوز اجرایی ثبت نشده است.', cpuMs ? '' : 'locked');
+    add('اجرای هم‌زمان', fa(concurrency.active) + ' از ' + fa(concurrency.limit), concurrency.limit ? concurrency.active / concurrency.limit : 0,
+      'سقف هم‌زمانی این پلن', concurrency.limit && concurrency.active >= concurrency.limit ? 'full' : '');
+    const active = projects.active !== undefined ? projects.active : (projectCounts ? projectCounts.open : null);
+    const projectLimit = projects.limit !== undefined ? projects.limit : (projectCounts ? projectCounts.limit : null);
+    add('پروژه‌های فعال', active === null ? '—' : fa(active) + (projectLimit ? ' از ' + fa(projectLimit) : ''), projectLimit ? active / projectLimit : 0,
+      projects.archived ? fa(projects.archived) + ' پروژه در سطل بازیافت (بخشی از سهمیه)' : 'سقف پروژهٔ فعال این پلن', projectLimit && active >= projectLimit ? 'warn' : '');
+    const live = document.createElement('div'); live.className = 'ws-meter';
+    const liveHead = document.createElement('div'); liveHead.className = 'ws-meter__head';
+    const liveLabel = document.createElement('span'); liveLabel.className = 'ws-meter__label'; liveLabel.textContent = 'زمان اجرای جاری';
+    const liveValue = document.createElement('span'); liveValue.className = 'ws-meter__value'; liveValue.dataset.wsRuntimeClock = ''; liveValue.textContent = runStartedAt ? ((performance.now() - runStartedAt) / 1000).toFixed(1) + 's' : '—';
+    liveHead.append(liveLabel, liveValue);
+    const liveNote = document.createElement('p'); liveNote.className = 'ws-meter__note';
+    liveNote.textContent = runStartedAt ? 'اجرای در جریان؛ از لحظهٔ ارسال درخواست' : (result && result.usage && result.usage.elapsed_seconds !== undefined ? 'آخرین اجرا: ' + durationFa(result.usage.elapsed_seconds) : 'اجرایی در جریان نیست.');
+    live.append(liveHead, liveNote);
+    grid.append(live);
+    const factRows = [
+      ['پلن فعال', planLabel((planInfo && planInfo.plan) || snapshot.plan)],
+      ['فایل‌ها', snapshot.file && snapshot.file.limit ? fa(snapshot.file.count) + ' فایل · بزرگ‌ترین ' + bytesLabelFa(snapshot.file.largest) + ' از ' + bytesLabelFa(snapshot.file.limit) : '—'],
+      ['نسخه‌ها', versionPolicy ? (versionPolicy.enabled ? (versionPolicy.limit ? 'تا ' + fa(versionPolicy.limit) + ' نسخه' : 'نامحدود') : 'در این پلن فعال نیست') : '—'],
+      ['ترمینال', terminalPolicy ? (terminalPolicy.enabled ? (terminalPolicy.full ? 'کامل' : 'محدود') : 'در این پلن فعال نیست') : '—'],
+      ['اجرای چندفایلی', multiFileState ? (multiFileState.granted ? (multiFileState.limit === null ? 'کامل' : 'تا ' + fa(multiFileState.limit) + ' فایل') : 'فقط فایل ورودی') : '—'],
+      ['بازهٔ مصرف', snapshot.period ? stampFa(snapshot.period.start) + ' تا ' + stampFa(snapshot.period.end) : '—'],
+    ];
+    for (const [label, value] of factRows) {
+      const box = document.createElement('div');
+      const dt = document.createElement('dt'); dt.textContent = label;
+      const dd = document.createElement('dd'); dd.textContent = value;
+      if (value === '—' || value === 'در این پلن فعال نیست') dd.dataset.state = 'locked';
+      box.append(dt, dd); facts.append(box);
+    }
+    const status = root.querySelector('[data-ws-resources-status]');
+    if (status) {
+      status.dataset.state = '';
+      status.textContent = snapshot.notice || 'این اعداد از سرور خوانده می‌شوند؛ سقف هر مورد را همان پلنی تعیین می‌کند که در Backend اعمال می‌شود.';
+    }
+  }
+  const PLAN_NAMES = {free: 'رایگان', bronze: 'برنزی', silver: 'نقره‌ای', gold: 'طلایی', titanium: 'تیتانیومی'};
+  const planLabel = key => PLAN_NAMES[key] || key || '—';
+  function stampFa(value) {
+    if (!value) return '—';
+    const date = new Date(String(value).replace(' ', 'T') + (String(value).endsWith('Z') ? '' : 'Z'));
+    return Number.isNaN(date.getTime()) ? String(value) : date.toLocaleString('fa-IR', {dateStyle: 'medium', timeStyle: 'short'});
+  }
+  async function loadResources(force) {
+    const status = root.querySelector('[data-ws-resources-status]');
+    if (!force && usageSnapshot && Date.now() - usageAt < 15000) { renderUsage(); return; }
+    if (status) { status.textContent = 'در حال خواندن مصرف منابع…'; status.dataset.state = 'loading'; }
+    try {
+      usageSnapshot = await request('/workspace/usage');
+      usageAt = Date.now();
+      renderUsage();
+    } catch (error) {
+      if (status) { status.textContent = 'خواندن مصرف منابع ممکن نشد: ' + error.message; status.dataset.state = 'error'; }
+    }
+  }
+  root.querySelector('[data-ws-resources-refresh]')?.addEventListener('click', () => loadResources(true));
+  /* Plan chip in the top bar: the plan name and the two allowances that limit
+     a session most often (concurrent runs and the five-hour command budget). */
+  function renderPlanChip() {
+    const chip = root.querySelector('[data-ws-plan]');
+    if (!chip) return;
+    if (!planInfo) { chip.textContent = 'پلن: —'; return; }
+    chip.textContent = 'پلن ' + planLabel(planInfo.plan) + (runBudget && runBudget.limit ? ' · ' + fa(runBudget.remaining) + ' اجرا مانده' : '');
+    chip.dataset.plan = planInfo.plan || '';
+    chip.title = capabilities ? 'اجرای هم‌زمان تا ' + fa(capabilities.concurrency) + ' · ' + (capabilities.terminal ? 'ترمینال فعال' : 'ترمینال غیرفعال') : '';
+  }
+  /* ---------------------------------------------------------------------
+     Layout: panel visibility and sizes belong to the user, so they are kept
+     in this browser and restored on the next visit. A stored height or width
+     outside what the viewport allows is clamped, never applied blindly.
+     --------------------------------------------------------------------- */
+  const stored = key => { try { return localStorage.getItem(key); } catch (_) { return null; } };
+  const store = (key, value) => { try { localStorage.setItem(key, String(value)); } catch (_) {} };
+  function applyStoredLayout() {
+    const width = Number(stored('wsExplorerWidth'));
+    if (width >= 200 && width <= 560) root.style.setProperty('--ws-explorer-w', width + 'px');
+    const height = Number(stored('wsBottomHeight'));
+    if (height >= 140) root.style.setProperty('--ws-panel-h', Math.min(height, Math.round(window.innerHeight * 0.7)) + 'px');
+    const theme = stored('wsCodeTheme');
+    const scroller = root.querySelector('[data-ws-code-wrap]');
+    if (scroller && (theme === 'dark' || theme === 'light')) scroller.dataset.theme = theme;
+    const themeSelect = root.querySelector('[data-ws-theme]');
+    if (themeSelect && (theme === 'dark' || theme === 'light')) themeSelect.value = theme;
+    const size = Number(stored('wsCodeSize'));
+    if (scroller && size >= 12 && size <= 20) scroller.style.setProperty('--ws-code-size', size + 'px');
+    const sizeSelect = root.querySelector('[data-ws-font]');
+    if (sizeSelect && size >= 12 && size <= 20) sizeSelect.value = String(size);
+    if (stored('wsBottomOpen') === '0') closeBottom();
+    const lastTab = stored('wsBottomTab');
+    if (lastTab) showPane(lastTab);
+    else if (!capabilities || capabilities.terminal !== false) showPane('terminal');
+    else showPane('output');
+    try { if (sessionStorage.getItem('wsExplorerOpen') === '1') { workbench.dataset.explorer = 'open'; } else { workbench.dataset.explorer = 'closed'; } } catch (_) { workbench.dataset.explorer = 'closed'; }
+    syncMobile();
+  }
+  root.querySelector('[data-ws-theme]')?.addEventListener('change', event => {
+    const scroller = root.querySelector('[data-ws-code-wrap]');
+    if (scroller) scroller.dataset.theme = event.currentTarget.value;
+    store('wsCodeTheme', event.currentTarget.value);
+  });
+  root.querySelector('[data-ws-font]')?.addEventListener('change', event => {
+    const scroller = root.querySelector('[data-ws-code-wrap]');
+    if (scroller) scroller.style.setProperty('--ws-code-size', event.currentTarget.value + 'px');
+    store('wsCodeSize', event.currentTarget.value);
+  });
+  /* Resizing: pointer drag plus arrow keys, so both a mouse and a keyboard can
+     size the panels. The last size is written when the drag ends. */
+  function makeResizer(node) {
+    if (!node) return;
+    const kind = node.dataset.wsResize;
+    const horizontal = kind === 'explorer';
+    const apply = value => {
+      if (horizontal) root.style.setProperty('--ws-explorer-w', Math.max(200, Math.min(560, Math.round(value))) + 'px');
+      else {
+        const max = Math.round(window.innerHeight * 0.7);
+        root.style.setProperty('--ws-panel-h', Math.max(140, Math.min(max, Math.round(value))) + 'px');
+      }
+    };
+    const current = () => {
+      if (horizontal) return parseFloat(getComputedStyle(root).getPropertyValue('--ws-explorer-w')) || 280;
+      return parseFloat(getComputedStyle(root).getPropertyValue('--ws-panel-h')) || 260;
+    };
+    const persist = () => store(horizontal ? 'wsExplorerWidth' : 'wsBottomHeight', Math.round(current()));
+    node.addEventListener('pointerdown', event => {
+      if (event.button !== 0) return;
+      event.preventDefault();
+      node.setPointerCapture(event.pointerId);
+      node.dataset.active = 'true'; root.dataset.dragging = 'true';
+      const startX = event.clientX, startY = event.clientY, startValue = current();
+      const move = moveEvent => apply(startValue + (horizontal ? moveEvent.clientX - startX : startY - moveEvent.clientY));
+      const up = () => {
+        node.removeEventListener('pointermove', move);
+        node.removeEventListener('pointerup', up);
+        node.removeEventListener('pointercancel', up);
+        delete node.dataset.active; delete root.dataset.dragging;
+        persist();
+      };
+      node.addEventListener('pointermove', move);
+      node.addEventListener('pointerup', up);
+      node.addEventListener('pointercancel', up);
+    });
+    node.addEventListener('keydown', event => {
+      const keys = horizontal ? ['ArrowLeft', 'ArrowRight'] : ['ArrowUp', 'ArrowDown'];
+      if (!keys.includes(event.key) && event.key !== 'Home') return;
+      event.preventDefault();
+      if (event.key === 'Home') apply(horizontal ? 280 : 260);
+      else {
+        const step = event.key === 'ArrowRight' || event.key === 'ArrowDown' ? 24 : -24;
+        apply(current() + (horizontal ? step : -step));
+      }
+      persist();
+    });
+  }
+  root.querySelectorAll('[data-ws-resize]').forEach(makeResizer);
+  function syncMobile() {
+    const wide = window.innerWidth > 1100;
+    if (wide) { delete root.dataset.mobile; root.querySelectorAll('[data-ws-mobile-view]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.wsMobileView === 'editor'))); }
+    else if (!root.dataset.mobile) root.dataset.mobile = 'editor';
+    root.querySelectorAll('[data-ws-mobile-view]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.wsMobileView === (root.dataset.mobile || 'editor'))));
+  }
+  function setMobileView(view) {
+    root.dataset.mobile = view;
+    if (view === 'bottom') openBottom();
+    syncMobile();
+  }
+  root.querySelectorAll('[data-ws-mobile-view]').forEach(button => button.addEventListener('click', () => setMobileView(button.dataset.wsMobileView)));
+  root.querySelector('[data-ws-bottom-close]')?.addEventListener('click', () => {
+    // On a phone the bottom panel is a full view; closing it returns to the
+    // editor instead of leaving an empty screen behind.
+    if (window.innerWidth <= 1100) setMobileView('editor'); else closeBottom();
+  });
+  root.querySelector('[data-ws-bottom-size]')?.addEventListener('click', () => {
+    const currentHeight = parseFloat(getComputedStyle(root).getPropertyValue('--ws-panel-h')) || 260;
+    const next = currentHeight < 300 ? Math.round(window.innerHeight * 0.55) : 260;
+    root.style.setProperty('--ws-panel-h', Math.min(next, Math.round(window.innerHeight * 0.7)) + 'px');
+    store('wsBottomHeight', Math.min(next, Math.round(window.innerHeight * 0.7)));
+  });
+  window.addEventListener('resize', syncMobile, {passive: true});
+  applyStoredLayout();
   /* Reconnection: the browser telling us the link is back is the signal to
      resume what a lost connection paused, not to reload data over the buffer.
      A dirty editor is never reloaded; a run in flight resumes its polling. */
