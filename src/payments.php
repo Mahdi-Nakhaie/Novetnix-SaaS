@@ -102,11 +102,13 @@ function payment_grant(int $id,array $verification): bool {
         $order=q('SELECT * FROM payment_orders WHERE id=?',[$id])->fetch();
         if ($order['status']==='paid') { $pdo->commit(); return true; }
         $now=gmdate('Y-m-d H:i:s');
+        $fromPlan=plan_for(['id'=>$order['user_id']]);
         $end=q("SELECT MAX(expires_at) FROM subscriptions WHERE user_id=? AND plan=? AND status='active' AND expires_at>?",[$order['user_id'],$order['plan'],$now])->fetchColumn();
         $expires=gmdate('Y-m-d H:i:s',max(time(),$end?strtotime($end.' UTC'):0)+30*86400);
         q("UPDATE subscriptions SET status='expired' WHERE user_id=? AND status='active'",[$order['user_id']]);
         q("INSERT INTO subscriptions(user_id,plan,status,starts_at,expires_at) VALUES (?,?,'active',?,?)",[$order['user_id'],$order['plan'],$now,$expires]);
         $subscription=(int)$pdo->lastInsertId();
+        ws_subscription_changed((int)$order['user_id'],$fromPlan,(string)$order['plan']);
         q("UPDATE payment_orders SET status='paid',ref_id=?,subscription_id=?,paid_at=?,verify_code=? WHERE id=?",[$ref,$subscription,$now,$code,$id]);
         $pdo->commit(); return true;
     } catch (Throwable $e) { if ($pdo->inTransaction()) $pdo->rollBack(); throw $e; }
@@ -323,9 +325,11 @@ function payment_grant_cart(array $order,array $verification): bool {
         $subscriptionId=null;
         if ($plan && isset(PLANS[$plan])) {
             $now=gmdate('Y-m-d H:i:s'); $expires=gmdate('Y-m-d H:i:s',time()+30*86400);
+            $fromPlan=plan_for(['id'=>$order['user_id']]);
             q("UPDATE subscriptions SET status='expired' WHERE user_id=? AND status='active'",[$order['user_id']]);
             q("INSERT INTO subscriptions(user_id,plan,status,starts_at,expires_at) VALUES (?,?,'active',?,?)",[$order['user_id'],$plan,$now,$expires]);
             $subscriptionId=(int)$pdo->lastInsertId();
+            ws_subscription_changed((int)$order['user_id'],$fromPlan,$plan);
         }
         q("UPDATE payment_orders SET status='paid',ref_id=?,subscription_id=?,paid_at=?,verify_code=? WHERE id=?",[(string)$verification['ref_id'],$subscriptionId,gmdate('Y-m-d H:i:s'),(int)$verification['code'],$order['id']]);
         $pdo->commit(); return true;

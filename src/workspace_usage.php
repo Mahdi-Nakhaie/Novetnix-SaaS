@@ -137,6 +137,7 @@ function ws_usage_snapshot(?array $user,int $userId): array {
     $processing=ws_usage_processing($userId,$monthStart,$monthEnd);
     $runtime=ws_usage_runtime($userId,$monthStart,$monthEnd);
     $budget=entitlement_run_budget($user,$userId);
+    $status=ws_plan_status($user,$userId);
     return [
         'plan'=>$plan,
         'period'=>['start'=>gmdate('Y-m-d H:i:s',$monthStart),'end'=>gmdate('Y-m-d H:i:s',$monthEnd)],
@@ -147,12 +148,18 @@ function ws_usage_snapshot(?array $user,int $userId): array {
         'concurrency'=>['active'=>ws_usage_concurrent($userId),'limit'=>entitlement_quota($plan,'concurrent_runs')],
         'projects'=>['active'=>$projects['active'],'archived'=>$projects['archived'],'total'=>$projects['total'],'limit'=>$limits['projects']],
         'run_budget'=>$budget,
+        'plan_status'=>$status,
     ];
 }
 function ws_usage_endpoint(?array $user): never {
     $userId=(int)$user['id'];
     ws_usage_reap_open($user,$userId);
-    ws_reply(200,ws_usage_snapshot($user,$userId));
+    $snapshot=ws_usage_snapshot($user,$userId);
+    // The reduction notice belongs with the numbers it explains: the user is
+    // over the new ceiling and needs to know which data to free, not just that
+    // a button is disabled.
+    if ($snapshot['plan_status']['read_only']) $snapshot['notice']=ws_plan_notice($user,$userId);
+    ws_reply(200,$snapshot);
 }
 // Reservations whose owning request died before settling are closed here. The
 // cutoff is the longest a run can possibly live under this plan, so a live run

@@ -242,4 +242,6 @@
 .ws-budget { font-size: .78rem; color: var(--ws-muted, #6b7280); white-space: nowrap; }
 .ws-budget[data-state="empty"] { color: var(--ws-danger, #b4443a); }
 .ws-budget[data-state="none"] { opacity: .7; }
+.ws-plan-notice { margin: .5rem 0 .75rem; padding: .65rem .8rem; font-size: .84rem; line-height: 1.8; color: var(--ws-warn-text, #7a4b00); background: var(--ws-warn-bg, #fff6e5); border-inline-start: 3px solid var(--ws-warn, #c98a16); border-radius: 6px; }
+.ws-plan-notice[hidden] { display: none; }
 @media (max-width: 640px) { .ws-budget { display: none; } }

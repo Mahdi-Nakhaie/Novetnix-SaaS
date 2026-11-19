@@ -122,7 +122,7 @@
     if (!artifactUrls.length) { const empty = document.createElement('p'); empty.className = 'ws-plots-empty'; empty.textContent = 'نموداری در خروجی این اجرا وجود ندارد. نمودار را باز نگه دار یا با plt.savefig("chart.png") ذخیره کن.'; gallery.append(empty); }
     return artifactUrls.length;
   }
-  let multiFileState = null, runBudget = null, planInfo = null, capabilities = null;
+  let multiFileState = null, runBudget = null, planInfo = null, capabilities = null, planStatus = null;
   // The server decides multi-file access; the editor only reports it, so a
   // plan change is never something the browser can talk its way around.
   function renderMultiFile(info) {
@@ -329,6 +329,15 @@
   // The five-hour command allowance is a plan value the server computed; the
   // panel only shows it and blocks the button when it is spent.
   const fa5 = value => Number(value).toLocaleString('fa-IR');
+  // The server decides what a downgrade took away and what is over the new
+  // ceiling; the panel only repeats it, so the reason is never a guess made here.
+  function renderPlanStatus() {
+    const node = root.querySelector('[data-ws-plan-notice]');
+    if (!node) return;
+    const note = planStatus && planStatus.read_only ? planStatus.notice : '';
+    node.textContent = note || '';
+    node.hidden = !note;
+  }
   function renderBudget() {
     const node = root.querySelector('[data-ws-budget]');
     if (!node || !runBudget) return;
@@ -355,9 +364,10 @@
       else if (state.pending_run.remote_id) runId = Number(state.pending_run.id);
     }
     if (state.entrypoint && !state.pending_run) entry.value = state.entrypoint;
-    runBudget = state.budget || null; planInfo = state.plan || null; capabilities = state.capabilities || null;
+    runBudget = state.budget || null; planInfo = state.plan || null; capabilities = state.capabilities || null; planStatus = state.plan_status || null;
     renderMultiFile(state.multi_file);
     renderBudget();
+    renderPlanStatus();
     select(files['main.py'] ? 'main.py' : Object.keys(files)[0] || '');
     message('نسخه ' + revision.toLocaleString('fa-IR') + ' از سرور باز شد.' + (runner ? '' : ' موتور اجرا راه‌اندازی نشده است؛ ذخیره فایل‌ها فعال است.'));
     refreshButtons();
