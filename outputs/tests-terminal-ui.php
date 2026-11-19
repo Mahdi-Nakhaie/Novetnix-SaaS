@@ -36,7 +36,8 @@ function ui_assert_markup(string $html,string $label): void {
         'data-ws-term-connect' => 'connect button',
         'data-ws-term-disconnect' => 'disconnect button',
         'data-ws-term-clear' => 'clear button',
-        'data-ws-term-collapse' => 'collapse button',
+        'data-ws-bottom-close' => 'panel close button',
+        'data-ws-bottom-size' => 'panel size control',
         'data-ws-term-stop' => 'stop button',
         'data-ws-term-process' => 'process status',
         'data-ws-term-quota' => 'quota',
@@ -44,7 +45,7 @@ function ui_assert_markup(string $html,string $label): void {
         'data-ws-term-log' => 'output log',
         'data-ws-term-jump' => 'scroll-to-end control',
         'data-ws-term-form' => 'command form',
-        'data-ws-term-resize' => 'resize handle',
+        'data-ws-resize="bottom"' => 'panel resize handle',
         'data-ws-term-status' => 'connection status',
         'data-ws-term-locked' => 'plan lock',
         'data-ws-term-lockedText' => 'upgrade message',
@@ -53,7 +54,10 @@ function ui_assert_markup(string $html,string $label): void {
     }
     if (!preg_match('/<pre class="ws-term-log"[^>]*dir="ltr"/',$html)) ui_bad("$label log is not LTR");
     if (!preg_match('/<input id="ws-command"[^>]*dir="ltr"/',$html)) ui_bad("$label command input is not LTR");
-    if (!str_contains($html,'workspace.js?v=17')) ui_bad("$label page does not serve the new script");
+    // The pin is read from the view so a bumped version can never leave this
+    // contract silently testing an old asset.
+    if (!preg_match('/workspace\.js\?v=(\d+)/',(string)file_get_contents(ROOT.'/src/workspace_views.php'),$v)) ui_bad('the views file does not pin a script version');
+    if (!str_contains($html,'workspace.js?v='.$v[1])) ui_bad("$label page does not serve the current script (v".$v[1].')');
     ui_ok("$label page renders the whole terminal panel, log and input are LTR");
 }
 

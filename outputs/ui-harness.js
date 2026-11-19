@@ -1,0 +1,228 @@
+// Shared harness for the workspace front-end tests: parses the markup the
+// server actually renders and runs the real workspace.js against it with a
+// stubbed fetch, so the view and the script are tested as they ship together.
+
+'use strict';
+const fs = require('fs');
+const vm = require('vm');
+
+const SCRIPT = process.env.WS_SCRIPT || '/project/public/assets/workspace.js';
+const MARKUP = process.env.WS_MARKUP || '/project/outputs/editor-fixture.html';
+const source = fs.readFileSync(SCRIPT, 'utf8');
+const html = fs.readFileSync(MARKUP, 'utf8');
+
+// ---- DOM -----------------------------------------------------------------
+const VOID = new Set(['input', 'img', 'br', 'hr', 'meta', 'link', 'source']);
+class Node {
+  constructor(tag = 'div') {
+    this.tagName = tag.toUpperCase();
+    this.children = [];
+    this.attributes = {};
+    this.dataset = {};
+    this.listeners = {};
+    this.parentNode = null;
+    this.hidden = false;
+    this.disabled = false;
+    this.value = '';
+    this._text = '';
+    this.dir = '';
+    this.files = [];
+    this.open = false;
+    this.scrollHeight = 100; this.scrollTop = 0; this.clientHeight = 100;
+    this.style = { _v: {}, setProperty: (k, v) => { this.style._v[k] = v; }, removeProperty() {}, getPropertyValue: k => this.style._v[k] || '' };
+  }
+  get className() { return this.attributes.class || ''; }
+  set className(v) { this.attributes.class = v; }
+  get textContent() {
+    if (this.children.length) return this.children.map(c => c.textContent).join('');
+    return this._text;
+  }
+  set textContent(v) { this.children.forEach(c => { c.parentNode = null; }); this.children = []; this._text = String(v); }
+  get innerHTML() { return this._html || ''; }
+  set innerHTML(v) { this.children.forEach(c => { c.parentNode = null; }); this.children = []; this._text = ''; this._html = v; }
+  append(...nodes) {
+    for (const node of nodes) {
+      if (!node) continue;
+      if (node.parentNode) node.parentNode.children = node.parentNode.children.filter(n => n !== node);
+      node.parentNode = this; this.children.push(node);
+    }
+  }
+  replaceChildren(...nodes) { this.children.forEach(n => { n.parentNode = null; }); this.children = []; this._text = ''; this.append(...nodes); }
+  remove() { if (this.parentNode) this.parentNode.children = this.parentNode.children.filter(n => n !== this); }
+  setAttribute(name, value) { if (name.startsWith('data-')) this.dataset[name.slice(5).replace(/-([a-z])/g, (_, c) => c.toUpperCase())] = String(value); this.attributes[name] = String(value); }
+  getAttribute(name) { return this.attributes[name] ?? null; }
+  removeAttribute(name) { delete this.attributes[name]; }
+  hasAttribute(name) { return name in this.attributes; }
+  addEventListener(type, fn) { (this.listeners[type] ||= []).push(fn); }
+  removeEventListener(type, fn) { this.listeners[type] = (this.listeners[type] || []).filter(f => f !== fn); }
+  dispatch(type, event = {}) {
+    const e = {type, target: this, currentTarget: this, preventDefault() {}, defaultPrevented: false, stopPropagation() {}, ...event};
+    for (const fn of [...(this.listeners[type] || [])]) fn(e);
+    return e;
+  }
+  click() { return this.dispatch('click'); }
+  focus() {} blur() {} select() {}
+  setRangeText(replacement, start, end) { this.value = this.value.slice(0, start) + replacement + this.value.slice(end); }
+  setSelectionRange(a, b) { this.selectionStart = a; this.selectionEnd = b; }
+  setPointerCapture() {}
+  setCustomValidity() {}
+  checkValidity() { return true; }
+  reportValidity() {}
+  getBoundingClientRect() { return {height: 260, width: 280, top: 0, left: 0}; }
+  get scrollLeft() { return 0; } set scrollLeft(v) {}
+  matches(selector) { return matches(this, selector); }
+  closest(selector) { let node = this; while (node) { if (node.matches && node.matches(selector)) return node; node = node.parentNode; } return null; }
+  walk(fn) { fn(this); for (const child of [...this.children]) child.walk(fn); }
+  all(selector) { const found = []; this.walk(n => { if (n !== this && matches(n, selector)) found.push(n); }); return found; }
+  querySelector(selector) { return this.all(selector)[0] || null; }
+  querySelectorAll(selector) { return this.all(selector); }
+}
+function matches(node, selector) {
+  return selector.split(',').map(s => s.trim()).filter(Boolean).some(part => {
+    const last = part.split(/\s+/).pop();
+    const m = last.match(/^([a-zA-Z]*)((?:\.[\w-]+|#[\w-]+|\[[^\]]+\]|:[a-z-]+)*)$/);
+    if (!m) return false;
+    const [, tag, rest] = m;
+    if (tag && node.tagName !== tag.toUpperCase()) return false;
+    for (const cls of (rest.match(/\.[\w-]+/g) || [])) {
+      if (!String(node.className || '').split(/\s+/).includes(cls.slice(1))) return false;
+    }
+    for (const bit of rest.match(/\[[^\]]+\]|:[a-z-]+/g) || []) {
+      if (bit.startsWith(':')) continue;
+      const body = bit.slice(1, -1);
+      if (body.includes('=')) {
+        const [key, raw] = body.split('=');
+        const value = raw.replace(/^['"]|['"]$/g, '');
+        if (String(node.getAttribute(key) ?? '') !== value) return false;
+      } else if (node.getAttribute(body) === null) return false;
+    }
+    return true;
+  });
+}
+
+// A deliberately small HTML parser: enough for the markup this page emits
+// (no scripts, no comments, no CDATA, attributes always quoted).
+function parse(sourceHtml) {
+  const root = new Node('body');
+  const stack = [root];
+  const re = /<(\/?)([a-zA-Z][\w-]*)((?:\s+[\w:-]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+))?)*)\s*(\/?)>/g;
+  let last = 0, m;
+  const decode = s => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#039;/g, "'").replace(/&amp;/g, '&');
+  while ((m = re.exec(sourceHtml)) !== null) {
+    const between = sourceHtml.slice(last, m.index);
+    if (between.trim()) stack[stack.length - 1].append(text(decode(between)));
+    last = re.lastIndex;
+    const [full, closing, tag, attrs, selfClose] = m;
+    if (closing) {
+      for (let i = stack.length - 1; i > 0; i--) { if (stack[i].tagName === tag.toUpperCase()) { stack.length = i; break; } }
+      continue;
+    }
+    const node = new Node(tag);
+    const attrRe = /([\w:-]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+)))?/g;
+    let a;
+    while ((a = attrRe.exec(attrs)) !== null) {
+      const value = decode(a[2] ?? a[3] ?? a[4] ?? '');
+      node.setAttribute(a[1], value);
+      if (a[1] === 'disabled') node.disabled = true;
+      if (a[1] === 'hidden') node.hidden = true;
+      if (a[1] === 'value') node.value = value;
+    }
+    stack[stack.length - 1].append(node);
+    if (!selfClose && !VOID.has(tag.toLowerCase())) stack.push(node);
+  }
+  const tail = sourceHtml.slice(last);
+  if (tail.trim()) stack[stack.length - 1].append(text(decode(tail)));
+  return root;
+}
+function text(value) { const n = new Node('#text'); n._text = value; return n; }
+
+// ---- Harness -------------------------------------------------------------
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const pending = new Set();
+async function drain() {
+  for (let i = 0; i < 300; i++) { await sleep(1); if (!pending.size) { await sleep(3); if (!pending.size) return; } }
+}
+const fa = n => Number(n).toLocaleString('fa-IR');
+
+function boot(opts = {}) {
+  const dom = parse(html);
+  const calls = [];
+  const storage = new Map();
+  const session = new Map();
+  const windowListeners = {};
+  const navigator = {onLine: true};
+  const healthy = url =>
+    /\/workspace\/runtime/.test(url) ? {python: '3.12.0', packages: {numpy: '2.0.0'}} :
+    /\/workspace\/save/.test(url) ? {revision: 6} :
+    /\/workspace\/usage/.test(url) ? {
+      plan: 'gold', period: {start: '2026-11-01 00:00:00', end: '2026-12-01 00:00:00'},
+      storage: {used: 2048, limit: 10485760, remaining: 10483712, project_bytes: 1024, version_bytes: 512, history_bytes: 512, dataset_bytes: 0},
+      file: {largest: 1024, limit: 1048576, count: 3},
+      processing: {seconds: 90, duration_seconds: 2592000, failed_seconds: 0, failed_runs: 0, open: 0},
+      runtime: {runs: 0, peak_memory_bytes: 0, cpu_millis: 0, memory_mb: 512},
+      concurrency: {active: 0, limit: 3}, projects: {active: 1, archived: 0, total: 1, limit: 10},
+      run_budget: {limit: 50, used: 2, remaining: 48, reset_at: null}, plan_status: {read_only: false},
+    } :
+    /workspace\/terminal-(open|state)/.test(url) ? {id: 's1', state: 'open', remaining: 10, policy: {enabled: true, plan: 'gold', seconds: 60}} :
+    /\/workspace\/versions/.test(url) ? {policy: {enabled: true, plan: 'gold', limit: 20}, versions: []} :
+    /\/workspace\/datasets-state/.test(url) ? {imports: []} :
+    {files: {'main.py': {kind: 'file', data: Buffer.from("print('main')\n").toString('base64')}}, revision: 5, runner_ready: true, dataset_paths: [],
+     plan: {plan: 'gold'}, capabilities: {terminal: true, concurrency: 3, run_per_5h: 50}, budget: {limit: 50, used: 1, remaining: 49, reset_at: null},
+     versions: {plan: 'gold', enabled: true, limit: null, days: null}, terminal: {plan: 'gold', enabled: true, full: true},
+     usage: {plan: 'gold', storage: {used: 2048, limit: 10485760, project_bytes: 1024, version_bytes: 512, history_bytes: 512}, file: {count: 1, largest: 30, limit: 1048576},
+       processing: {seconds: 30, duration_seconds: 2592000, failed_runs: 0, failed_seconds: 0}, runtime: {runs: 1, peak_memory_bytes: 1024, cpu_millis: 0, memory_mb: 512},
+       concurrency: {active: 0, limit: 3}, projects: {active: 1, archived: 0, total: 1, limit: 10}, run_budget: {limit: 50, used: 1, remaining: 49, reset_at: null}, plan_status: {read_only: false}},
+     projects: {open: 1, limit: 10}, multi_file: {granted: true, limit: null, files: 1, multi_file: false, blocked: false}, plan_status: {read_only: false}};
+  async function fetch(url, init) {
+    calls.push({url, body: init && init.body});
+    const token = {};
+    pending.add(token);
+    try { await sleep(1); } finally { pending.delete(token); }
+    const behaviour = opts.fetch ? await opts.fetch(url, init, calls) : undefined;
+    if (behaviour instanceof Error) throw behaviour;
+    const spec = behaviour || {};
+    if (spec.reject) throw new TypeError('Failed to fetch');
+    return {
+      ok: spec.ok !== false,
+      status: spec.status || (spec.ok === false ? 422 : 200),
+      headers: {get: () => spec.type || 'application/json'},
+      json: async () => (spec.body === undefined ? healthy(url) : spec.body),
+    };
+  }
+  const style = new Node('style');
+  const context = {
+    document: {
+      querySelector: s => s === '[data-ws-project]' ? dom.querySelector('[data-ws-project]') : dom.querySelector(s),
+      querySelectorAll: s => s === '[data-ws-project]' ? dom.querySelectorAll('[data-ws-project]') : dom.querySelectorAll(s),
+      createElement: tag => new Node(tag),
+      createDocumentFragment: () => new Node('fragment'),
+    },
+    navigator, fetch,
+    FormData: class { constructor() { this.data = new Map(); } append(k, v) { this.data.set(k, v); } },
+    AbortController: class { constructor() { this.signal = {}; } abort() {} },
+    setTimeout, clearTimeout,
+    console,
+    performance: {now: () => Date.now()},
+    crypto: {randomUUID: () => '0000-1111'},
+    sessionStorage: {getItem: k => session.get(k) ?? null, setItem: (k, v) => session.set(k, v)},
+    localStorage: {getItem: k => storage.get(k) ?? null, setItem: (k, v) => storage.set(k, v), removeItem: k => storage.delete(k)},
+    location: {assign() {}},
+    confirm: opts.confirm || (() => true),
+    alert() {}, prompt: () => null,
+    getComputedStyle: node => node.style,
+    URL: {createObjectURL: () => 'blob:x', revokeObjectURL() {}},
+    Blob: class {}, TextEncoder, TextDecoder, atob, btoa,
+    window: {addEventListener: (t, fn) => { (windowListeners[t] ||= []).push(fn); }, innerWidth: opts.innerWidth || 1440, innerHeight: 900},
+    matchMedia: () => ({matches: false, addEventListener() {}}),
+    requestAnimationFrame: fn => setTimeout(fn, 0),
+  };
+  context.globalThis = context; context.self = context;
+  vm.createContext(context);
+  vm.runInContext(source, context, {filename: SCRIPT});
+  const root = dom.querySelector('[data-ws-project]');
+  const hook = name => root.querySelector('[data-ws-' + name + ']');
+  return {dom, root, calls, hook, storage, session, windowListeners, navigator};
+}
+
+
+module.exports = {boot, drain, sleep, fa, Node, parse, source, html};

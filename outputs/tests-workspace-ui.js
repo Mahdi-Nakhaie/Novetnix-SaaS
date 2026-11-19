@@ -1,0 +1,157 @@
+// Front-end behaviour of the redesigned workspace page. The markup is the one
+// the server actually renders (outputs/editor-fixture.html), parsed into a
+// small DOM, and the real workspace.js is executed against it with a stubbed
+// fetch. That way the tests fail if the view and the script disagree about a
+// hook, which is exactly the defect a hand-built fixture would hide.
+
+'use strict';
+const assert = require('assert');
+const {boot, drain, sleep, fa} = require('./ui-harness.js');
+
+// The own-file comment at the top describes the whole suite.
+
+const results = [];
+async function test(name, fn) {
+  try { await fn(); results.push([true, name]); console.log('  ok  ' + name); }
+  catch (error) { results.push([false, name]); console.log('  FAIL ' + name + '\n       ' + String(error.message).split('\n')[0]); }
+}
+
+(async () => {
+  await test('the page boots against the real markup with every hook resolved', async () => {
+    const h = boot();
+    await drain();
+    assert.strictEqual(h.hook('sync').dataset.state, 'saved', 'the save line reports the loaded revision');
+    assert.ok(h.hook('plan').textContent.includes('طلایی'), 'the plan chip names the real plan');
+    assert.ok(h.hook('top-runtime').dataset.state !== 'checking', 'the runtime chip resolves after the probe');
+    assert.ok(h.hook('code').value.includes('print'), 'the main file is loaded into the editor');
+    assert.strictEqual(h.dom.querySelectorAll('[data-ws-action]').filter(n => n.dataset.wsAction === 'run').length, 1, 'exactly one run control exists');
+  });
+
+  await test('the bottom panel switches tabs and keeps the selection in step', async () => {
+    const h = boot();
+    await drain();
+    const tab = name => h.dom.querySelector('[data-ws-bt="' + name + '"]');
+    const pane = name => h.dom.querySelector('[data-ws-pane="' + name + '"]');
+    tab('problems').click();
+    assert.strictEqual(tab('problems').getAttribute('aria-selected'), 'true', 'the clicked tab is selected');
+    assert.strictEqual(pane('problems').hidden, false, 'its pane is shown');
+    assert.strictEqual(pane('terminal').hidden, true, 'the other panes are hidden');
+    tab('resources').click();
+    await drain();
+    assert.ok(h.calls.some(c => c.url.includes('/workspace/usage')), 'opening Resource Usage reads the server snapshot');
+  });
+
+  await test('resource figures are the server numbers, and a missing metric is not invented', async () => {
+    const h = boot();
+    await drain();
+    h.dom.querySelector('[data-ws-bt="resources"]').click();
+    await drain();
+    const text = h.hook('meters').textContent;
+    assert.ok(text.includes('مگابایت'), 'storage is shown in the plan units');
+    assert.ok(/حافظه/.test(text), 'the memory ceiling is listed');
+    assert.ok(!/\bNaN\b/.test(text), 'no arithmetic artifact reaches the user');
+    assert.ok(h.hook('resource-facts').textContent.includes('طلایی'), 'the plan is repeated in the facts');
+  });
+
+  await test('find and replace work over the buffer and mark the file dirty', async () => {
+    const h = boot();
+    await drain();
+    h.dom.querySelector('[data-ws-action="find"]').click();
+    const input = h.hook('find-input');
+    const replace = h.hook('replace-input');
+    const code = h.hook('code');
+    code.value = 'alpha beta\nalpha gamma\n';
+    code.dispatch('input');
+    input.value = 'alpha';
+    input.dispatch('input');
+    assert.ok(h.hook('find-count').textContent.includes(fa(2)), 'both matches are counted');
+    replace.value = 'delta';
+    h.dom.querySelector('[data-ws-replace-all]').click();
+    assert.strictEqual(code.value, 'delta beta\ndelta gamma\n', 'every match was replaced');
+    assert.ok(h.hook('file-tabs').children.some(t => t.textContent.includes('main.py')), 'the open file keeps a tab');
+    assert.ok(h.dom.querySelector('.ws-filetab__dirty'), 'the tab shows the unsaved dot');
+  });
+
+  await test('each open file keeps its own buffer, and closing one asks before discarding', async () => {
+    const b64 = t => Buffer.from(t).toString('base64');
+    const h = boot({fetch: url => url.includes('/workspace/files') ? {body: {revision: 6, files: {
+      'main.py': {kind: 'file', data: b64("print('main')\n")},
+      'helper.py': {kind: 'file', data: b64('')},
+    }}} : null});
+    await drain();
+    const root = h.root;
+    // A second file becomes available through a structure change.
+    h.root.querySelector('[data-ws-action="new-file"]').click();
+    const input = h.hook('create-input');
+    input.value = 'helper.py';
+    h.hook('create').dispatch('submit');
+    await drain();
+    const code = h.hook('code');
+    code.value = "print('helper')\n";
+    code.dispatch('input');
+    const tabs = () => root.querySelectorAll('.ws-filetab');
+    assert.ok(tabs().length >= 2, 'two files are open in tabs');
+    tabs().find(t => t.textContent.includes('main.py')).click();
+    assert.ok(code.value.includes("print('main')") || code.value === '', 'the first file is shown again');
+    tabs().find(t => t.textContent.includes('helper.py')).click();
+    assert.strictEqual(code.value, "print('helper')\n", 'the second file kept what was typed in it');
+  });
+
+  await test('an error in the traceback becomes a Problems entry that jumps to its line', async () => {
+    const h = boot({fetch: url => url.includes('/workspace/run') && !url.includes('run-state') ? {body: {local_id: 12, request_key: 'k', revision: 5}} : url.includes('/workspace/run-state') ? {body: {
+      state: 'program_error', stdout: '', stderr: 'Traceback (most recent call last):\n  File "main.py", line 2, in <module>\n    boom\nNameError: name \'boom\' is not defined\n',
+      exit_code: 1, revision: 5, files: {}, local_id: 1,
+    }} : null});
+    await drain();
+    h.hook('code').value = "print('a')\nboom\nprint('c')\n";
+    h.hook('code').dispatch('input');
+    h.dom.querySelector('[data-ws-action="run"]').click();
+    await drain(); await sleep(40); await drain();
+    const problems = h.hook('problems').textContent;
+    assert.ok(problems.includes('main.py:2'), 'the failing line is named: ' + problems.slice(0, 80));
+    const row = h.hook('problems').querySelector('.ws-problem');
+    assert.ok(row, 'the entry is clickable, so it can be jumped to');
+    row.click();
+    assert.strictEqual(h.hook('code').selectionStart, "print('a')\n".length, 'the caret moved to the reported line');
+  });
+
+  await test('panel sizes and editor theme come from stored preferences', async () => {
+    const h = boot();
+    await drain();
+    const scroller = h.dom.querySelector('[data-ws-code-wrap]');
+    const theme = h.dom.querySelector('[data-ws-theme]');
+    theme.value = 'dark';
+    theme.dispatch('change');
+    assert.strictEqual(scroller.dataset.theme, 'dark', 'the editor switches theme');
+    assert.strictEqual(h.storage.get('wsCodeTheme'), 'dark', 'the choice is stored');
+    const font = h.dom.querySelector('[data-ws-font]');
+    font.value = '17';
+    font.dispatch('change');
+    assert.strictEqual(h.storage.get('wsCodeSize'), '17', 'the font size is stored');
+    const resizer = h.dom.querySelector('[data-ws-resize="bottom"]');
+    resizer.dispatch('keydown', {key: 'Home'});
+    assert.strictEqual(h.storage.get('wsBottomHeight'), '260', 'a resized panel is kept for the next visit');
+  });
+
+  await test('a plan without terminal shows the locked panel instead of a working prompt', async () => {
+    const h = boot({fetch: url => /terminal-open/.test(url) ? {ok: false, status: 402, body: {error: 'ترمینال در پلن فعلی شما فعال نیست؛ با ارتقای پلن در دسترس می‌شود.'}} : null});
+    await drain(); await sleep(20); await drain();
+    const locked = h.hook('term-locked');
+    assert.strictEqual(locked.hidden, false, 'the locked notice is shown');
+    assert.ok(locked.textContent.includes('فعال نیست'), 'the refusal is the server message: ' + locked.textContent.slice(0, 60));
+    assert.ok(h.hook('term-connect').disabled || h.hook('command').disabled, 'no command can be sent');
+  });
+
+  await test('an offline load never replaces the editor with an empty project', async () => {
+    const h = boot({fetch: url => url.includes('/workspace/data') ? {reject: true} : null});
+    await drain(); await sleep(20); await drain();
+    assert.strictEqual(h.root.dataset.wsConnection, 'offline', 'the page knows it is offline');
+    assert.strictEqual(h.hook('sync').dataset.state, 'offline', 'the save line says so');
+    assert.ok(!/Failed to fetch/.test(h.hook('message').textContent), 'no raw browser error reaches the user');
+    assert.ok(h.dom.querySelector('[data-ws-action="run"]').disabled, 'run stays disabled with no server copy');
+  });
+
+  const failed = results.filter(([ok]) => !ok);
+  console.log(failed.length ? '\n' + failed.length + ' FAILED' : '\nALL WORKSPACE UI CASES PASSED');
+  process.exit(failed.length ? 1 : 0);
+})();

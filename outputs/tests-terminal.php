@@ -49,10 +49,12 @@ function t_seed(): void {
             'datasets/course/scores.csv'=>['kind'=>'file','data'=>base64_encode("name,score\nada,10\n")],
             'data.txt'=>['kind'=>'file','data'=>base64_encode("alpha\nbeta\n")],
         ];
-        $project=ws_create($id,0,'p-'.$label,null,ws_manifest($label==='gold'?$bundle:[
+        // ws_create() validates and normalises the raw file map itself; passing
+        // it a finished manifest would normalise it twice and reject it.
+        $project=ws_create($id,0,'p-'.$label,null,$label==='gold'?$bundle:[
             'main.py'=>['kind'=>'file','data'=>base64_encode($main)],
             'data.txt'=>['kind'=>'file','data'=>base64_encode("alpha\nbeta\n")],
-        ]));
+        ]);
         $password='Test'.str_pad((string)($i+1),6,'0',STR_PAD_LEFT).'x';
         q('UPDATE users SET password_hash=? WHERE id=?',[password_hash($password,PASSWORD_DEFAULT),$id]);
         file_put_contents(TEST_T_ROOT.'/pw-'.$label,$password);
@@ -60,10 +62,10 @@ function t_seed(): void {
         file_put_contents(TEST_T_ROOT.'/u-'.$label,$project);
     }
     $silver=$users['silvercfg'];
-    file_put_contents(TEST_T_ROOT.'/u-silver2',ws_create($silver,0,'p-silver-2',null,ws_manifest(['main.py'=>['kind'=>'file','data'=>base64_encode("print('2')\n")]])));
-    file_put_contents(TEST_T_ROOT.'/u-gold2',ws_create($users['gold'],0,'p-gold-2',null,ws_manifest(['main.py'=>['kind'=>'file','data'=>base64_encode($main)]])));
+    file_put_contents(TEST_T_ROOT.'/u-silver2',ws_create($silver,0,'p-silver-2',null,['main.py'=>['kind'=>'file','data'=>base64_encode("print('2')\n")]]));
+    file_put_contents(TEST_T_ROOT.'/u-gold2',ws_create($users['gold'],0,'p-gold-2',null,['main.py'=>['kind'=>'file','data'=>base64_encode($main)]]));
     $bronze=$users['bronze'];
-    file_put_contents(TEST_T_ROOT.'/u-bronze-owned',ws_create($bronze,0,'p-bronze-owned',null,ws_manifest(['main.py'=>['kind'=>'file','data'=>base64_encode("print('b')\n")]])));
+    file_put_contents(TEST_T_ROOT.'/u-bronze-owned',ws_create($bronze,0,'p-bronze-owned',null,['main.py'=>['kind'=>'file','data'=>base64_encode("print('b')\n")]]));
     chmod(TEST_T_DB,0666);
     chmod(TEST_T_ROOT,0755);
     foreach (glob(TEST_T_ROOT.'/u-*') as $file) chmod($file,0644);
