@@ -11,6 +11,7 @@ require_once __DIR__.'/datasets.php';
 require_once __DIR__.'/entitlements.php';
 require_once __DIR__.'/workspace_versions.php';
 require_once __DIR__.'/workspace_terminal.php';
+require_once __DIR__.'/workspace_usage.php';
 
 // Storage ceilings follow the account's plan (quotas in src/data.php) so the
 // limits advertised on the pricing page are the ones enforced here. They are
@@ -95,6 +96,9 @@ function ws_limits_notice(int $userId): string {
     $l=ws_limits(ws_user_limits($userId));
     return ws_limits_label($l['file'],'فایل').'، '.ws_limits_label($l['project'],'پروژه').' و '.ws_limits_label($l['storage'],'حساب');
 }
+// $exclude is the project being saved: its stored bytes are replaced by $bytes,
+// not removed, so only its own figure is left out of the total — everything
+// else, including deleted and archived projects, still counts against the cap.
 function ws_quota(int $userId,int $bytes,int $exclude=0): void {
     $used=(int)q('SELECT COALESCE(SUM(w.bytes),0) FROM project_workspaces w JOIN projects p ON p.id=w.project_id WHERE p.user_id=? AND p.id<>?',[$userId,$exclude])->fetchColumn();
     $limit=ws_quota_limit($userId);
@@ -344,6 +348,19 @@ function ws_run_sync(array $run,int $userId): array {
     }
     if (isset($result['files'])) $result['files']=ws_manifest(hf_local($result['files'],(int)$run['project_id']))['files'];
     q('UPDATE workspace_runs SET state=?,result_json=? WHERE id=?',[$result['state'],json_encode($result,JSON_THROW_ON_ERROR),$run['id']]);
+    // Every run reaches a final state through this one call, so it is also the
+    // one place the processing time is charged. Settling is guarded by the
+    // reservation's own state, so polling the same finished run repeatedly
+    // charges it exactly once.
+    if (in_array($result['state'],['succeeded','program_error',...USAGE_FAILED_STATES],true)) {
+        $elapsed=(int)($result['usage']['elapsed_seconds'] ?? 0);
+        $reserved=ws_usage_row($userId,'run',(string)$run['request_key']);
+        $reserve=$reserved!==null ? (int)$reserved['reserved_seconds'] : 0;
+        $state=($result['state']==='succeeded'||$result['state']==='program_error')?USAGE_STATE_RECORDED:USAGE_STATE_FAILED;
+        // A sandbox that reports no elapsed time is charged its whole ceiling:
+        // assuming zero would silently make unpaid runs.
+        ws_usage_settle($userId,'run',(string)$run['request_key'],$state,$elapsed>0?$elapsed:$reserve,$reserve);
+    }
     $awarded=!empty($run['assessment_key']) && lp_grant($run,$result,$userId);
     return array_replace($result,['local_id'=>(int)$run['id'],'revision'=>(int)$run['revision'],'xp_awarded'=>$awarded]);
 }
@@ -504,6 +521,11 @@ function ws_post(string $path): never {
                     if ($history+16777216>$limit['run_history_bytes']) throw new InvalidArgumentException('سهمیه تاریخچه اجرا تکمیل است؛ فایل‌های پروژه محفوظ‌اند و سابقهٔ قدیمی‌تر حذف می‌شود.');
                     q('INSERT INTO workspace_runs(project_id,request_key,revision,entrypoint,snapshot_json,assessment_key,assessment_version) VALUES (?,?,?,?,?,?,?)',[$id,$key,$revision,$entry,json_encode((object)($files+hf_refs($id)),JSON_THROW_ON_ERROR),$assessment?$definition['key']:null,$assessment?lp_version():null]);
                     $run=q('SELECT * FROM workspace_runs WHERE id=?',[(int)$pdo->lastInsertId()])->fetch();
+                    // Processing time is reserved in the same transaction that takes
+                    // the run slot, so a crash before the sandbox starts still leaves
+                    // a row to settle instead of an unrecorded cost.
+                    $reserve=entitlement_quota(entitlement_effective_plan($u),'exec_seconds');
+                    ws_usage_operation($userId,'run',(string)$key,$reserve,entitlement_quota(entitlement_effective_plan($u),'ram_mb'));
                 }
                 $pdo->commit();
             } catch (Throwable $e) { if ($pdo->inTransaction()) $pdo->rollBack(); throw $e; }
@@ -533,7 +555,18 @@ function ws_post(string $path): never {
         if ($path==='workspace/cancel' || $path==='workspace/apply-output') {
             $run=ws_run_owned($userId,(int)($_POST['run_id'] ?? 0));
             if ((int)$run['project_id']!==$id) ws_fail('اجرا متعلق به پروژه نیست.',404);
-            if ($path==='workspace/cancel') { if (!$run['remote_id']) ws_fail('ارسال اجرا هنوز کامل نشده است.',409); ws_reply(200,ws_runner('DELETE','/jobs/'.$run['remote_id'].'?owner='.$userId)); }
+            if ($path==='workspace/cancel') {
+                if (!$run['remote_id']) ws_fail('ارسال اجرا هنوز کامل نشده است.',409);
+                $cancelled=ws_runner('DELETE','/jobs/'.$run['remote_id'].'?owner='.$userId);
+                // A queued job is cancelled outright; a running one returns
+                // 'cancelling' and is settled later by ws_run_sync.
+                if (($cancelled['state'] ?? '')==='cancelled') {
+                    $reserved=ws_usage_row($userId,'run',(string)$run['request_key']);
+                    $reserve=$reserved!==null?(int)$reserved['reserved_seconds']:0;
+                    ws_usage_settle($userId,'run',(string)$run['request_key'],USAGE_STATE_FAILED,0,$reserve);
+                }
+                ws_reply(200,$cancelled);
+            }
             $result=json_decode($run['result_json'] ?? '{}',true,512,JSON_THROW_ON_ERROR);
             if (!in_array($run['state'],['succeeded','program_error'],true) || !isset($result['files'])) throw new InvalidArgumentException('خروجی قابل ذخیره موجود نیست.');
             if ($revision!==(int)$run['revision']) ws_fail('پس از اجرا فایل‌ها تغییر کرده‌اند؛ خروجی را روی نسخه جدید بازنویسی نمی‌کنیم.',409);

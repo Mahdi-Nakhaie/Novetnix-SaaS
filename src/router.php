@@ -26,6 +26,7 @@ function route(): void {
     if ($path==='payment/zarinpal/callback') payment_callback();
     if (preg_match('~^payment/sandbox/(S[a-f0-9]{34})$~D',$path,$sandboxMatch)) { payment_sandbox_page($sandboxMatch[1]); return; }
     if ($path==='dashboard/payment-history') { $u=require_user(); head_page('تاریخچه پرداخت','',true); notice(); echo '<main class="panel-content">'; payment_history($u); echo '</main>'; foot_page(true); return; }
+    if ($path==='workspace/usage') { ws_usage_endpoint(require_user()); }
     if (in_array($path,['workspace/project-solution','workspace/data','workspace/download','workspace/run-state','workspace/runtime','workspace/datasets-search','workspace/datasets-detail','workspace/datasets-state','workspace/versions','workspace/version'],true)) ws_get($path);
     if ($path==='dashboard/workspace' || preg_match('~^dashboard/workspace/([1-9][0-9]*)$~D',$path,$workspaceMatch)) {
         $u=require_user(); $workspaceId=isset($workspaceMatch[1])?(int)$workspaceMatch[1]:0;

@@ -63,10 +63,17 @@ def main():
         stdout, stderr = out.read(131_072), err.read(131_072)
         if len(stdout) + len(stderr) > 131_072:
             state = 'output_limit'
+        used = resource.getrusage(resource.RUSAGE_CHILDREN)
         result = {'state': state or ('cpu_limit' if process.returncode == -signal.SIGXCPU else 'succeeded' if process.returncode == 0 else 'program_error'),
                   'stdout': stdout[:65536].decode('utf-8', 'replace'),
                   'stderr': stderr[:65536].decode('utf-8', 'replace'),
-                  'exit_code': process.returncode, 'files': {}}
+                  'exit_code': process.returncode, 'files': {},
+                  # Measured, not estimated: how long the program ran and what
+                  # the child process tree actually consumed. On Linux
+                  # ru_maxrss is reported in kilobytes.
+                  'usage': {'elapsed_seconds': int(time.monotonic() - started),
+                            'peak_memory_bytes': int(used.ru_maxrss) * 1024,
+                            'cpu_millis': int((used.ru_utime + used.ru_stime) * 1000)}}
     if state:
         return result
     total = 0

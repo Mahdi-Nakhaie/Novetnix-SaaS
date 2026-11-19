@@ -102,6 +102,11 @@ def execute(job, image, cancelled):
     output = bytearray()
     state = None
     started = time.monotonic()
+
+    def elapsed():
+        # Whatever ended the run, the slot was held this long, so the cost is
+        # reported even when the sandbox never produced a result.
+        return {'elapsed_seconds': max(1, min(int(time.monotonic() - started), wall_clock)), 'peak_memory_bytes': 0, 'cpu_millis': 0}
     try:
         subprocess.run(command, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                        stderr=subprocess.DEVNULL, env=DOCKER_ENV, timeout=10, check=True)
@@ -144,7 +149,7 @@ def execute(job, image, cancelled):
             try:
                 oom = subprocess.check_output(['docker', 'inspect', '--format', '{{.State.OOMKilled}}', name], env=DOCKER_ENV, timeout=5).strip() == b'true'
                 if oom:
-                    return {'state': 'memory_limit', 'stdout': '', 'stderr': 'Sandbox memory limit exceeded.', 'files': {}}
+                    return {'state': 'memory_limit', 'stdout': '', 'stderr': 'Sandbox memory limit exceeded.', 'files': {}, 'usage': elapsed()}
                 result = json.loads(output)
                 if process.wait(timeout=3) != 0 or result.get('state') not in TERMINAL:
                     raise ValueError('Invalid sandbox result.')
@@ -152,6 +157,13 @@ def execute(job, image, cancelled):
                 for field in ('stdout', 'stderr'):
                     if not isinstance(result.get(field), str) or len(result[field].encode()) > 196608:
                         raise ValueError('Invalid sandbox output.')
+                # Usage figures are measured by the sandbox; anything malformed
+                # is dropped rather than trusted, and the wall clock is the
+                # fallback the backend can always rely on.
+                usage = result.get('usage') if isinstance(result.get('usage'), dict) else {}
+                result['usage'] = {key: int(usage.get(key, 0)) if isinstance(usage.get(key), int) and 0 <= usage[key] <= 86_400_000 else 0
+                                   for key in ('elapsed_seconds', 'peak_memory_bytes', 'cpu_millis')}
+                result['usage']['elapsed_seconds'] = result['usage']['elapsed_seconds'] or min(int(time.monotonic() - started), wall_clock)
                 return result
             except (ValueError, TypeError, subprocess.TimeoutExpired):
                 # Empty or malformed output means the child died before it could
@@ -160,8 +172,8 @@ def execute(job, image, cancelled):
                 # reported as program_error instead of pausing the service.
                 state = 'program_error'
         if state == 'program_error':
-            return {'state': state, 'stdout': bytes(output[:65536]).decode('utf-8', 'replace'), 'stderr': 'Sandbox terminated the program (it may have exceeded the process, memory or output limit).', 'files': {}}
-        return {'state': state, 'stdout': '', 'stderr': 'Sandbox stopped: ' + state, 'files': {}}
+            return {'state': state, 'stdout': bytes(output[:65536]).decode('utf-8', 'replace'), 'stderr': 'Sandbox terminated the program (it may have exceeded the process, memory or output limit).', 'files': {}, 'usage': elapsed()}
+        return {'state': state, 'stdout': '', 'stderr': 'Sandbox stopped: ' + state, 'files': {}, 'usage': elapsed()}
     finally:
         try:
             remove_container(name)
@@ -299,7 +311,9 @@ class Queue:
         with self.connect() as db:
             row = db.execute('SELECT state FROM jobs WHERE id=?', (job['id'],)).fetchone()
             if row and row['state'] == 'cancelling':
-                result = {'state': 'cancelled', 'stdout': '', 'stderr': '', 'files': {}}
+                # The run still held its slot until it was cancelled, so the
+                # measured usage is kept and only the state is replaced.
+                result = {'state': 'cancelled', 'stdout': '', 'stderr': '', 'files': {}, 'usage': result.get('usage', {})}
             db.execute('UPDATE jobs SET state=?,result=?,payload=? WHERE id=?',
                        (result['state'], json.dumps(result), '{}', job['id']))
         self.remove_input(job['id'])
