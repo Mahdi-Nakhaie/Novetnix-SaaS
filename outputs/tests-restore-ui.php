@@ -15,7 +15,9 @@ if ($mode!=='main') register_shutdown_function(static function (): void {
     // stdout buffer unflushed.
     if ($code) { fwrite(STDERR,"\nSTATUS=".$code."\n"); exit($code % 256); }
 });
-define('ROOT',__DIR__);
+// The application root is wherever it was deployed; the test files live in a
+// tools/ subdirectory of it, so __DIR__ alone would point at the wrong place.
+define('ROOT', getenv('APP_ROOT') ?: dirname(__DIR__));
 require ROOT.'/src/data.php';
 $db=new PDO('sqlite:'.getenv('APP_DB'));
 $db->setAttribute(PDO::ATTR_ERRMODE,PDO::ERRMODE_EXCEPTION);

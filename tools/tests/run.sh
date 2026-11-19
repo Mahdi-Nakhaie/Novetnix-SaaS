@@ -1,0 +1,155 @@
+#!/bin/bash
+# Runs the workspace test suites on the server.
+#
+#   tools/tests/run.sh                       every suite
+#   tools/tests/run.sh state-sync payload    selected suites by name
+#
+# Every PHP suite gets a fresh throwaway SQLite database built from the deployed
+# schema, so a run never touches the site's own data. The terminal suites need a
+# loopback endpoint and the runtime credentials; those are read from an env file
+# whose path the caller supplies (NV_RUNNER_ENV) and never echoed. Without it
+# the terminal suites are skipped rather than failed for the wrong reason.
+#
+# Exit status is 0 only when every suite that ran passed.
+
+set -u
+ROOT=$(cd "$(dirname "$0")/../.." && pwd)
+TESTS="$ROOT/tools/tests"
+WORK=${WORK_DIR:-/tmp/nv-workspace-tests}
+PORT=${TEST_PORT:-8089}
+PHP=${PHP_BIN:-/usr/bin/php}
+FAILED=0
+PASSED=0
+SELECTED="${*:-}"
+
+say() { printf '%s\n' "$*"; }
+
+# A suite passes when its own exit status is 0. Output goes to a file first so
+# a pipe's status can never be mistaken for the suite's.
+run_suite() {
+    local name="$1" script="$2" user="${3:-}"
+    shift 3
+    if [ ! -f "$script" ]; then say "  SKIP $name — $script not found"; return; fi
+    printf '\n== %s\n' "$name"
+    local log="$WORK/$name.log"
+    # Everything before -- is a VAR=value for env(1); everything after is an
+    # argument for the script. Mixing them would hand "cases" to env.
+    local -a assigns=() script_args=()
+    local seen_sep=0 pair
+    for pair in "$@"; do
+        if [ "$pair" = "--" ]; then seen_sep=1; continue; fi
+        if [ "$seen_sep" -eq 0 ]; then assigns+=("$pair"); else script_args+=("$pair"); fi
+    done
+    # No privilege switch: sudo resets the environment, which is exactly where
+    # the runtime credentials live, and the suite must run as the same user
+    # that owns the session files it reads.
+    ( cd "$WORK" && env APP_ROOT="$ROOT" "${assigns[@]}" "$PHP" -d display_errors=1 "$script" "${script_args[@]}" ) >"$log" 2>&1
+    local status=$?
+    tail -n 40 "$log"
+    if [ "$status" -eq 0 ] && ! grep -qx ' \?SOME SUITES FAILED' "$log"; then
+        PASSED=$((PASSED+1))
+    else
+        FAILED=$((FAILED+1)); say "  FAILED: $name (exit $status)"
+    fi
+}
+
+wanted() {
+    [ -z "$SELECTED" ] && return 0
+    local needle
+    for needle in $SELECTED; do [ "$needle" = "$1" ] && return 0; done
+    return 1
+}
+
+fresh_db() {
+    rm -rf "$1"; mkdir -p "$1"
+    sqlite3 "$1/db.sqlite" < "$ROOT/database/schema.sqlite.sql"
+}
+
+mkdir -p "$WORK"
+
+# name | file | env variable carrying its database path
+db_suites=(
+    "entitlements|tests-entitlements.php|ENT_DB"
+    "entitlements-required|tests-entitlements-required.php|SIX_DB"
+    "plan-changes|tests-plan-changes.php|PLAN_DB"
+    "integration-fixes|tests-integration-fixes.php|FIXES_DB"
+    "usage|tests-usage.php|USAGE_DB"
+    "state-sync|tests-state-sync.php|STATE_DB"
+    "workspace-payload|tests-workspace-payload.php|PAYLOAD_DB"
+)
+for entry in "${db_suites[@]}"; do
+    IFS='|' read -r name file var <<<"$entry"
+    wanted "$name" || continue
+    if ! fresh_db "$WORK/$name"; then say "  FAILED: cannot create database for $name"; FAILED=$((FAILED+1)); continue; fi
+    run_suite "$name" "$TESTS/$file" "" "$var=$WORK/$name/db.sqlite"
+done
+
+if wanted restore-ui; then
+    run_suite restore-ui "$TESTS/tests-restore-ui.php" ""
+fi
+
+# --- terminal suites ------------------------------------------------------
+TERM_ROOT=/tmp/noventix-terminal-test
+TERM_SERVER=""
+stop_server() {
+    if [ -n "$TERM_SERVER" ]; then
+        # Killing sudo alone leaves the php process it started behind, so the
+        # port and the process are both cleared by pattern as well.
+        pkill -f "php -S 127.0.0.1:$PORT" 2>/dev/null
+        kill "$TERM_SERVER" 2>/dev/null
+        wait "$TERM_SERVER" 2>/dev/null
+        TERM_SERVER=""
+        say "  (test server stopped)"
+    fi
+}
+trap stop_server EXIT INT TERM
+
+# The runtime credentials are read from the same place php-fpm reads them, or
+# from a file named by NV_RUNNER_ENV. Values are only ever put into this
+# script's environment: they are never echoed, logged or passed as arguments,
+# which is why `env -` and process listings cannot expose them.
+load_runner_env() {
+    if [ -n "${NV_RUNNER_ENV:-}" ] && [ -r "${NV_RUNNER_ENV}" ]; then
+        set -a
+        # shellcheck disable=SC1090
+        . "$NV_RUNNER_ENV"
+        set +a
+    fi
+    local pool="${FPM_POOL_CONF:-/etc/php/8.2/fpm/pool.d/www.conf}"
+    if [ -z "${PYTHON_RUNNER_URL:-}" ] && [ -r "$pool" ]; then
+        PYTHON_RUNNER_URL=$(sed -n 's/.*env\[PYTHON_RUNNER_URL\][[:space:]]*=[[:space:]]*//p' "$pool" | head -n1)
+        PYTHON_RUNNER_TOKEN=$(sed -n 's/.*env\[PYTHON_RUNNER_TOKEN\][[:space:]]*=[[:space:]]*//p' "$pool" | head -n1)
+        export PYTHON_RUNNER_URL PYTHON_RUNNER_TOKEN
+    fi
+    [ -n "${PYTHON_RUNNER_URL:-}" ] && [ -n "${PYTHON_RUNNER_TOKEN:-}" ]
+}
+
+if wanted terminal || wanted terminal-ui; then
+    load_runner_env || true
+    if [ -z "${PYTHON_RUNNER_URL:-}" ] || [ -z "${PYTHON_RUNNER_TOKEN:-}" ]; then
+        say "  SKIP terminal suites — the runtime endpoint is not configured."
+        say "       Set NV_RUNNER_ENV to a readable file defining PYTHON_RUNNER_URL"
+        say "       and PYTHON_RUNNER_TOKEN, or point FPM_POOL_CONF at the pool file."
+    else
+        say "\n== terminal (seed)"
+        ( cd "$WORK" && env APP_ROOT="$ROOT" "$PHP" "$TESTS/tests-terminal.php" seed ) 2>&1 | tail -n 5
+        # The credentials are already in this script's environment (see
+        # load_runner_env) and reach the server only that way: never through
+        # argv, where anyone on the host could read them with ps.
+        "$PHP" -S "127.0.0.1:$PORT" -t "$TERM_ROOT/public" >"$WORK/server.log" 2>&1 &
+        TERM_SERVER=$!
+        sleep 2
+        if wanted terminal; then
+            run_suite terminal "$TESTS/tests-terminal.php" "" "TEST_PORT=$PORT" -- cases
+        fi
+        if wanted terminal-ui; then
+            run_suite terminal-ui "$TESTS/tests-terminal-ui.php" "" "TEST_PORT=$PORT"
+        fi
+        stop_server
+    fi
+fi
+
+printf '\n----------------------------------------\n'
+printf 'suites passed: %d, failed: %d\n' "$PASSED" "$FAILED"
+if [ "$FAILED" -eq 0 ]; then say "ALL SUITES PASSED"; else say "SOME SUITES FAILED"; fi
+exit "$([ "$FAILED" -eq 0 ] && echo 0 || echo 1)"

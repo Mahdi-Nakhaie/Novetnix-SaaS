@@ -4,8 +4,9 @@
 // F1 version compare, F2 dataset storage accounting, F3 category name limit,
 // F4 plan notice wording, F5 output feature claim, F6 stale-slot settlement.
 
-define('ROOT','/var/www/noventix');
-putenv('DB_DSN=sqlite:/tmp/nt-fixes/db.sqlite');
+define('ROOT', getenv('APP_ROOT') ?: '/var/www/noventix');
+// The database is a throwaway file: the caller may place it anywhere.
+putenv('DB_DSN=sqlite:'.(getenv('FIXES_DB') ?: '/tmp/nt-fixes/db.sqlite'));
 require ROOT.'/src/app.php';
 
 if (!q("SELECT name FROM sqlite_master WHERE type='table' AND name='workspace_usage'")->fetchColumn()) {

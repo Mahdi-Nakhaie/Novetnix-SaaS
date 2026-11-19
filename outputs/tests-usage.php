@@ -4,13 +4,16 @@
 // Runs against a throwaway SQLite database on the server, using the same guard
 // functions the HTTP handlers call.
 
-define('ROOT','/var/www/noventix');
-putenv('DB_DSN=sqlite:/tmp/nt-usage/db.sqlite');
+define('ROOT', getenv('APP_ROOT') ?: '/var/www/noventix');
+// The database is a throwaway file: the caller may place it anywhere.
+putenv('DB_DSN=sqlite:'.(getenv('USAGE_DB') ?: '/tmp/nt-usage/db.sqlite'));
 require ROOT.'/src/app.php';
 // The test database starts empty; only the ledger table is needed beyond what
 // app.php already creates, so it is applied from the same schema the site uses.
 if (!q("SELECT name FROM sqlite_master WHERE type='table' AND name='workspace_usage'")->fetchColumn()) {
-    $schema=file_get_contents('/tmp/schema.sqlite.sql');
+    // Read from the deployed checkout so the test never depends on a copy
+    // someone once left in /tmp.
+    $schema=file_get_contents(ROOT.'/database/schema.sqlite.sql');
     preg_match('~CREATE TABLE IF NOT EXISTS workspace_usage \([^;]+;~',$schema,$m);
     if (!$m) { fwrite(STDERR,"FAIL: workspace_usage schema missing\n"); exit(1); }
     db()->exec($m[0]);

@@ -4,8 +4,9 @@
 // by ws_owned/ws_fail/ws_conflict, which exit, so every case that expects a
 // refusal runs in its own process and is judged by the JSON it printed.
 
-define('ROOT','/var/www/noventix');
-const SELF = '/tmp/state-sync.php';
+define('ROOT', getenv('APP_ROOT') ?: '/var/www/noventix');
+// The child re-runs this very file, wherever it lives.
+define('SELF', __FILE__);
 $db = getenv('STATE_DB') ?: '/tmp/nt-state-tests/db.sqlite';
 define('STATE_DB_PATH', $db);
 putenv('DB_DSN=sqlite:' . STATE_DB_PATH);

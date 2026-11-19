@@ -4,7 +4,7 @@ declare(strict_types=1);
 // Contract test for the terminal panel UI: the page markup the browser gets,
 // and each endpoint the panel calls with the exact fields it sends.
 
-define('ROOT','/var/www/noventix');
+define('ROOT', getenv('APP_ROOT') ?: '/var/www/noventix');
 const TEST_T_ROOT='/tmp/noventix-terminal-test';
 const TEST_T_DB=TEST_T_ROOT.'/db.sqlite';
 const TEST_T_PUBLIC=TEST_T_ROOT.'/public';
@@ -14,7 +14,8 @@ const TEST_T_CSRF_FILE='/tmp/noventix-terminal-test/csrf-';
 function t_fail(string $message): never { fwrite(STDERR,"FAIL: $message\n"); exit(1); }
 function t_ok(string $message): void { echo "  ok  $message\n"; }
 
-$source=file_get_contents('/tmp/tests-terminal.php');
+// The helper library is the sibling suite, not a copy left in /tmp.
+$source=file_get_contents(__DIR__.'/tests-terminal.php');
 $start=strpos($source,'function t_jar');
 $end=strpos($source,'// ── cases');
 $helpers=substr($source,$start,$end-$start);

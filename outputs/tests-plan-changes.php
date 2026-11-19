@@ -3,8 +3,9 @@
 // Plan change behaviour: upgrade, downgrade, expiry and the data that no longer
 // fits. Each case drives the same functions the HTTP handlers call.
 
-define('ROOT','/var/www/noventix');
-putenv('DB_DSN=sqlite:/tmp/nt-plan/db.sqlite');
+define('ROOT', getenv('APP_ROOT') ?: '/var/www/noventix');
+// The database is a throwaway file: the caller may place it anywhere.
+putenv('DB_DSN=sqlite:'.(getenv('PLAN_DB') ?: '/tmp/nt-plan/db.sqlite'));
 require ROOT.'/src/app.php';
 if (!q("SELECT name FROM sqlite_master WHERE type='table' AND name='workspace_usage'")->fetchColumn()) {
     $schema=file_get_contents(ROOT.'/database/schema.sqlite.sql');

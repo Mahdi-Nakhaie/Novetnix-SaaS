@@ -3,8 +3,9 @@
 // Focused checks for the central workspace entitlement layer. Each case reads
 // the same functions the server guards call, against the live database.
 
-define('ROOT','/var/www/noventix');
-putenv('DB_DSN=sqlite:/tmp/nt-ent/db.sqlite');
+define('ROOT', getenv('APP_ROOT') ?: '/var/www/noventix');
+// The database is a throwaway file: the caller may place it anywhere.
+putenv('DB_DSN=sqlite:'.(getenv('ENT_DB') ?: '/tmp/nt-ent/db.sqlite'));
 require ROOT.'/src/app.php';
 
 function t_ok(string $message): void { echo "  ok  $message\n"; }

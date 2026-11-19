@@ -5,7 +5,7 @@ declare(strict_types=1);
 //   php tests-terminal.php seed   — root: throwaway DB + docroot + session files
 //   php tests-terminal.php cases  — www-data: real endpoints through php-fpm
 
-define('ROOT','/var/www/noventix');
+define('ROOT', getenv('APP_ROOT') ?: '/var/www/noventix');
 const TEST_T_ROOT='/tmp/noventix-terminal-test';
 const TEST_T_DB=TEST_T_ROOT.'/db.sqlite';
 const TEST_T_PUBLIC=TEST_T_ROOT.'/public';
@@ -112,7 +112,7 @@ function t_curl(string $label,string $method,string $url,array $fields=[],array 
     if ($method!=='GET') $cmd.=' -X '.$method;
     foreach ($fields as $key=>$value) $cmd.=' --data-urlencode '.escapeshellarg($key.'='.(string)$value);
     foreach ($extra as $raw) $cmd.=' '.$raw;
-    return (string)shell_exec($cmd.' -w "\n%{http_code}" '.escapeshellarg('http://127.0.0.1:8088/'.ltrim($url,'/')).' -H '.escapeshellarg('Host: noventix.local'));
+    return (string)shell_exec($cmd.' -w "\n%{http_code}" '.escapeshellarg('http://127.0.0.1:'.(getenv('TEST_PORT') ?: '8088').'/'.ltrim($url,'/')).' -H '.escapeshellarg('Host: noventix.local'));
 }
 function t_parse(string $raw): array {
     if (!preg_match('/^(.*)\n([0-9]{3})$/s',$raw,$m)) return [0,null,$raw];

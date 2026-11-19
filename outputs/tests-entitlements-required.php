@@ -4,8 +4,9 @@
 // functions the HTTP handlers call. Each case asserts the server refuses with a
 // clear message and that nothing was written before the refusal.
 
-define('ROOT','/var/www/noventix');
-putenv('DB_DSN=sqlite:/tmp/nt-six/db.sqlite');
+define('ROOT', getenv('APP_ROOT') ?: '/var/www/noventix');
+// The database is a throwaway file: the caller may place it anywhere.
+putenv('DB_DSN=sqlite:'.(getenv('SIX_DB') ?: '/tmp/nt-six/db.sqlite'));
 require ROOT.'/src/app.php';
 
 function ok(string $m): void { echo "  ok  $m\n"; }

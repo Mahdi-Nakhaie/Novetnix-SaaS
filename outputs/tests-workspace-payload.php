@@ -5,7 +5,8 @@
 // in the front end could not satisfy it.
 
 define('ROOT', getenv('APP_ROOT') ?: '/var/www/noventix');
-const SELF = '/tmp/payload-test.php';
+// The child re-runs this very file, wherever it lives.
+define('SELF', __FILE__);
 $db = getenv('PAYLOAD_DB') ?: '/tmp/nt-payload/db.sqlite';
 define('DB_PATH', $db);
 putenv('DB_DSN=sqlite:' . DB_PATH);
