@@ -10,7 +10,12 @@
       const type = response.headers.get('Content-Type') || '';
       if (!type.includes('application/json')) throw new Error('نشست یا درخواست معتبر نیست؛ صفحه را پس از ورود دوباره باز کنید.');
       const result = await response.json();
-      if (!response.ok) throw new Error(result.error || 'درخواست انجام نشد.');
+      if (!response.ok) {
+        const error = new Error(result.error || 'درخواست انجام نشد.');
+        error.status = response.status;
+        error.body = result;
+        throw error;
+      }
       return result;
     } finally { clearTimeout(timer); }
   }
@@ -71,17 +76,12 @@
   const lines = root.querySelector('[data-ws-lines]');
   const commandInput = root.querySelector('[data-ws-command]');
   const commandSubmit = root.querySelector('[data-ws-terminal-submit]');
-  const terminalLog = root.querySelector('[data-ws-terminal-log]');
   const history = [];
-  let historyIndex = 0, historyDraft = '', pendingCommand = '', terminalRun = false;
-  const terminalPrint = text => {
-    terminalLog.textContent = (terminalLog.textContent + '\n' + text).slice(-60000);
-    terminalLog.scrollTop = terminalLog.scrollHeight;
-  };
+  let historyIndex = 0, historyDraft = '', pendingCommand = '';
   const buttons = Object.fromEntries(Array.from(root.querySelectorAll('[data-ws-action]'), node => [node.dataset.wsAction, node]));
   let files = {}, selected = '', revision = 0, dirty = false, busy = false, ready = false, runner = false;
   const collapsed = new Set();
-  let runId = null, requestKey = null, pendingEntry = '', pendingAssess = false, result = null, timer = null;
+  let runId = null, requestKey = null, pendingEntry = '', pendingAssess = false, result = null, timer = null, termOwned = false, termPending = null;
   let datasetPaths = new Set(), downloading = null, previewUrl = null, artifactUrls = [], uploadsValid = false;
   const tabs = Array.from(root.querySelectorAll('[data-ws-tab]'));
   function showPane(name) {
@@ -167,10 +167,11 @@
     buttons.run.disabled = !ready || locked || !runner;
     buttons.run.textContent = active() ? 'بررسی وضعیت اجرا' : requestKey ? 'تلاش مجدد همان درخواست' : 'اجرای Python';
     buttons.cancel.disabled = !ready || locked || !active();
+    if (termEl('stop')) termEl('stop').disabled = !ready || !active();
     if (buttons.assess) buttons.assess.disabled = !ready || locked || !runner || active() || requestKey !== null;
     buttons.apply.disabled = !ready || locked || active() || dirty || !result || !['succeeded', 'program_error'].includes(result.state) || result.revision !== revision;
     buttons['remove-file'].disabled = !ready || locked || !selected || datasetPaths.has(selected);
-    commandInput.disabled = commandSubmit.disabled = !ready || locked || !runner || active() || requestKey !== null;
+    commandInput.disabled = commandSubmit.disabled = !ready || locked || !runner || active() || requestKey !== null || !(termSession && termSession.state === 'open');
     buttons.rename.disabled = !ready || locked || !selected || datasetPaths.has(selected);
     buttons.move.disabled = !ready || locked || !selected || datasetPaths.has(selected);
     buttons.upload.disabled = !ready || locked || !uploadsValid;
@@ -328,9 +329,12 @@
     const state = await request('/workspace/data?id=' + project);
     selected = ''; files = {...state.files}; datasetPaths = new Set(state.dataset_paths || []); revision = state.revision; runner = state.runner_ready; dirty = false; ready = true;
     if (state.pending_run) {
-      terminalRun = state.pending_run.entrypoint === 'noventix_terminal.py';
-      if (state.pending_run.remote_id) runId = Number(state.pending_run.id);
-      else { requestKey = state.pending_run.request_key; pendingEntry = state.pending_run.entrypoint; }
+      // A terminal job left in flight belongs to its previous session. It is
+      // reported as resumable polling only, never re-sent and never replayed.
+      termPending = state.pending_run.entrypoint === 'noventix_terminal.py' ? state.pending_run : null;
+      if (!termPending && state.pending_run.remote_id) runId = Number(state.pending_run.id);
+      else if (!termPending) { requestKey = state.pending_run.request_key; pendingEntry = state.pending_run.entrypoint; }
+      else if (state.pending_run.remote_id) runId = Number(state.pending_run.id);
     }
     if (state.entrypoint && !state.pending_run) entry.value = state.entrypoint;
     renderMultiFile(state.multi_file);
@@ -370,12 +374,15 @@
     try {
       const state = await request('/workspace/run-state?id=' + runId);
       runState.textContent = labels[state.state] || state.state; runState.dataset.state = state.state;
-      output.textContent = state.stdout || (['queued', 'running', 'cancelling'].includes(state.state) ? 'در انتظار نتیجهٔ اجرا…' : 'خروجی متنی برای این اجرا ثبت نشده است.');
-      root.querySelector('[data-ws-errors]').textContent = state.stderr || '';
-      root.querySelector('[data-ws-error-panel]').hidden = !state.stderr;
-      if (['queued', 'running', 'cancelling'].includes(state.state)) timer = setTimeout(poll, 2000);
+      if (!termOwned) {
+        output.textContent = state.stdout || (['queued', 'running', 'cancelling'].includes(state.state) ? 'در انتظار نتیجهٔ اجرا…' : 'خروجی متنی برای این اجرا ثبت نشده است.');
+        root.querySelector('[data-ws-errors]').textContent = state.stderr || '';
+        root.querySelector('[data-ws-error-panel]').hidden = !state.stderr;
+      }
+      if (termOwned && ['queued', 'running', 'cancelling'].includes(state.state)) termSetProcess('running', labels[state.state] || state.state);
+      if (['queued', 'running', 'cancelling'].includes(state.state)) timer = setTimeout(poll, 1000);
       else {
-        if (terminalRun) terminalPrint((state.stdout || '') + (state.stderr ? '\n' + state.stderr : '') + '\n[' + (labels[state.state] || state.state) + ']');
+        if (termOwned) termSettle(state);
         const assessment = root.querySelector('[data-ws-assessment]');
         assessment.hidden = !state.assessment;
         const checks = root.querySelector('[data-ws-checks]'); checks.replaceChildren();
@@ -389,8 +396,8 @@
         }
         const plots = renderPlots(state.files);
         if (plots) showPane('plots');
-        else if (state.stderr && !terminalRun) showPane('output');
-        result = state; runId = null; requestKey = null; pendingCommand = ''; pendingAssess = false; terminalRun = false;
+        else if (state.stderr && !termOwned) showPane('output');
+        result = state; runId = null; requestKey = null; pendingCommand = ''; pendingAssess = false; termOwned = false;
         message('اجرا پایان یافت؛ برای نگهداری فایل‌های تولیدشده دکمه ذخیره خروجی را بزنید.');
       }
     } catch (error) { message(error.message + ' برای ادامه، بررسی وضعیت اجرا را بزنید؛ اجرای جدیدی ارسال نمی‌شود.'); }
@@ -402,7 +409,7 @@
       const target = assess ? 'main.py' : entry.value.trim();
       if (!command && (!pathValid(target) || !target.endsWith('.py') || files[target]?.kind !== 'file')) throw new Error('فایل اجرایی پایتون موجود و معتبر انتخاب کنید.');
       if (!command && multiFileState?.blocked) throw new Error('پروژه چندفایلی از سقف پلن شما بیشتر است؛ اجرا با فایل‌های کمتر یا ارتقای پلن ممکن است.');
-      await save(); requestKey = crypto.randomUUID(); pendingEntry = target; pendingCommand = command; pendingAssess = assess; terminalRun = Boolean(command);
+      await save(); requestKey = crypto.randomUUID(); pendingEntry = target; pendingCommand = command; pendingAssess = assess; termOwned = Boolean(command);
     }
     const state = await request('/workspace/run', form({request_key: requestKey, entrypoint: pendingEntry, terminal_command: pendingCommand, assess: pendingAssess ? '1' : '0'}));
     root.querySelector('[data-ws-assessment]').hidden = true;
@@ -411,30 +418,313 @@
     output.textContent = 'در انتظار شروع اجرا…';
     runId = state.local_id; result = null; runState.textContent = 'در صف اجرا'; runState.dataset.state = 'queued'; await poll();
   }
-  root.querySelector('[data-ws-terminal-form]').addEventListener('submit', async event => {
-    event.preventDefault();
-    const command = commandInput.value.trim();
-    if (!command || busy || !ready || !runner || runId || requestKey || downloading !== null) return;
-    history.push(command); historyIndex = history.length; historyDraft = ''; commandInput.value = '';
-    terminalPrint('/workspace $ ' + command);
-    if (command === 'clear' || command === 'cls') { terminalLog.textContent = ''; return; }
-    if (command === 'help') {
-      terminalPrint('python main.py [args]\npython -c "print(2 + 2)"\npython --version\npip list\nls / dir\ncat filename / type filename\npwd\nclear / cls\n\nهر فرمان اجرای مستقل است؛ متغیرها بین اجراها باقی نمی‌مانند. فایل خروجی را با دکمهٔ ذخیره خروجی نگه دارید. نصب اینترنتی و shell غیرفعال است.');
+  /* Terminal panel. Every command goes to the real isolated runtime through a
+     terminal session, so the panel holds no simulated output: it shows what the
+     runner produced and nothing else. Commands run one at a time; the stop
+     button cancels the running job and the panel reports the state it got back. */
+  const term = root.querySelector('[data-ws-term]');
+  let termSession = null, termPolicy = null, termState = 'idle', termPolling = false;
+  let termTimer = null, termStarted = 0, termOutput = '', termChunks = [];
+  const termNum = value => Number(value).toLocaleString('fa-IR');
+  const termEl = name => term && term.querySelector('[data-ws-term-' + name + ']');
+  const termStatus = text => {
+    const node = termEl('status');
+    if (!node) return;
+    node.textContent = text || '';
+    node.hidden = !text;
+    if (text) node.dataset.state = 'error';
+    else delete node.dataset.state;
+  };
+  const termSessionLabel = () => {
+    const node = termEl('session');
+    if (!node) return;
+    if (!termSession) { node.textContent = 'نشست: ایجاد نشده'; node.dataset.state = 'closed'; return; }
+    if (termSession.state !== 'open') {
+      node.textContent = termSession.state === 'expired' ? 'نشست: منقضی شده' : 'نشست: بسته شده';
+      node.dataset.state = 'closed';
       return;
     }
-    busy = true; refreshButtons();
-    try { await startRun(command); }
-    catch (error) { terminalPrint(error.message); message(error.message); }
-    finally { busy = false; refreshButtons(); if (!commandInput.disabled) commandInput.focus(); }
-  });
-  commandInput.addEventListener('keydown', event => {
-    if (!['ArrowUp', 'ArrowDown'].includes(event.key)) return;
-    event.preventDefault();
-    if (historyIndex === history.length) historyDraft = commandInput.value;
-    historyIndex = Math.max(0, Math.min(history.length, historyIndex + (event.key === 'ArrowUp' ? -1 : 1)));
-    commandInput.value = history[historyIndex] ?? historyDraft;
-  });
-  root.querySelector('[data-ws-terminal-clear]').addEventListener('click', () => { terminalLog.textContent = ''; });
+    node.textContent = 'نشست: متصل' + (termSession.remaining !== null ? ' · ' + termNum(termSession.remaining) + ' فرمان' : ' · نامحدود');
+    node.dataset.state = 'open';
+  };
+  const termSetProcess = (state, label) => {
+    const node = termEl('process');
+    if (!node) return;
+    node.dataset.state = state;
+    node.textContent = label;
+  };
+  const termQuota = () => {
+    const node = termEl('quota');
+    if (!node) return;
+    if (!termPolicy) { node.textContent = '—'; return; }
+    const left = termSession && termSession.remaining !== null ? termNum(termSession.remaining) : null;
+    node.textContent = (left === null ? 'نامحدود' : left + ' فرمان') + (termPolicy.seconds > 0 ? ' · ' + termNum(termPolicy.seconds) + ' ثانیه' : '');
+  };
+  const termRender = () => {
+    const log = termEl('log');
+    if (!log) return;
+    const atEnd = log.scrollHeight - log.scrollTop - log.clientHeight < 40;
+    const fragment = document.createDocumentFragment();
+    for (const chunk of termChunks) {
+      const line = document.createElement('span');
+      if (chunk.kind === 'input') line.className = 'ws-term-line ws-term-line-input';
+      else if (chunk.kind === 'error') line.className = 'ws-term-line ws-term-line-error';
+      else if (chunk.kind === 'note') line.className = 'ws-term-line ws-term-line-note';
+      line.textContent = chunk.text;
+      fragment.append(line);
+    }
+    log.replaceChildren(fragment);
+    if (!termChunks.length) {
+      const empty = document.createElement('span');
+      empty.className = 'ws-term-line ws-term-line-note';
+      empty.textContent = 'NOVENTIX · Python Terminal — برای دیدن فرمان‌های مجاز help را بزن.';
+      log.append(empty);
+    }
+    termAutoScroll(atEnd);
+  };
+  // The log survives a page reload for this browser tab, which is the lifetime
+  // of a terminal session. It is per project and never leaves the browser.
+  const termStore = () => 'wsTermLog:' + project;
+  const termSave = () => { try { sessionStorage.setItem(termStore(), JSON.stringify(termChunks.slice(-800))); } catch (error) { /* storage full or blocked */ } };
+  const termRestore = () => {
+    try { const raw = sessionStorage.getItem(termStore()); if (raw) termChunks = JSON.parse(raw); } catch (error) { termChunks = []; }
+    if (!Array.isArray(termChunks)) termChunks = [];
+  };
+  const termPush = (text, kind = 'out') => {
+    if (!text) return;
+    termChunks.push({text: text.replace(/\n+$/, ''), kind});
+    if (termChunks.length > 800) termChunks = termChunks.slice(-800);
+    termSave();
+    termRender();
+  };
+  const termAutoScroll = force => {
+    const log = termEl('log');
+    if (!log) return;
+    const pinned = term.pinned !== false || force;
+    if (pinned) log.scrollTop = log.scrollHeight;
+    termEl('jump').hidden = log.scrollHeight - log.scrollTop - log.clientHeight < 40;
+  };
+  const termClock = () => {
+    const node = termEl('clock');
+    if (!node) return;
+    if (!termStarted || termState !== 'running') return;
+    node.textContent = ((performance.now() - termStarted) / 1000).toFixed(1) + 's';
+    termTimer = setTimeout(termClock, 100);
+  };
+  function termApply(policy) {
+    termPolicy = {...(termPolicy || {}), ...(policy || {})};
+    const blocked = termEl('locked');
+    if (blocked) blocked.hidden = !!termPolicy.enabled;
+    if (!termPolicy.enabled) {
+      if (termEl('lockedText')) termEl('lockedText').textContent = termPolicy.plan === 'silver'
+        ? 'ترمینال در پلن نقره‌ای هنوز پیکربندی نشده است. پس از فعال‌شدن سهمیه توسط تیم پشتیبانی، ترمینال در همین صفحه باز می‌شود.'
+        : 'ترمینال اختصاصی Python با پلن نقره‌ای به‌صورت محدود و با پلن طلایی و تیتانیومی به‌صورت کامل فعال است.';
+    }
+    termQuota();
+  }
+  function termRefresh() {
+    termSessionLabel(); termQuota();
+    const connected = !!termSession && termSession.state === 'open';
+    if (termEl('connect')) termEl('connect').disabled = connected || !termPolicy?.enabled || !!termSession;
+    if (termEl('disconnect')) termEl('disconnect').disabled = !connected;
+    if (typeof refreshButtons === 'function' && ready) refreshButtons();
+  }
+  async function termOpen() {
+    termStatus('');
+    termSetProcess('loading', 'در حال اتصال…');
+    if (termEl('connect')) termEl('connect').disabled = true;
+    try {
+      const data = await request('/workspace/terminal-open', form({revision}));
+      termSession = data; termApply(data.policy);
+      termPush('نشست ترمینال ایجاد شد. قصد اتصال به Runtime ایزوله. برای شروع، فرمان بزن.', 'note');
+      termSetProcess('idle', 'آماده');
+    } catch (error) {
+      termSession = null;
+      termStatus(error.plan === 'silver' ? 'ترمینال پلن نقره‌ای هنوز سهمیه‌بندی نشده است؛ با پشتیبانی تماس بگیرید.' : error.message);
+      setPlanLock(error);
+      termSetProcess('error', 'اتصال ناموفق');
+      message(error.message);
+    } finally { termRefresh(); }
+  }
+  // A refusal explains the upgrade path in the panel rather than only in a
+  // toast. The server sends the message; the plan shown is the one the account
+  // already had, never guessed here.
+  function setPlanLock(error) {
+    if (!/فعال نیست|نقره‌ای|ارتقا|سقف/.test(error.message || '')) return;
+    const locked = termEl('locked');
+    if (!locked) return;
+    locked.hidden = false;
+    if (termEl('lockedText')) termEl('lockedText').textContent = error.message;
+  }
+  async function termClose(quiet) {
+    if (!termSession) return;
+    const closing = termSession;
+    termSession = null; termRefresh();
+    try {
+      const data = await request('/workspace/terminal-close', form({session: closing.id}));
+      if (!quiet) termPush('نشست بسته شد · ' + termNum(data.commands) + ' فرمان اجرا شد.', 'note');
+    } catch (error) { if (!quiet) termStatus(error.message); }
+    termSessionLabel();
+  }
+  async function termStop() {
+    if (!runId) return;
+    if (termEl('stop')) termEl('stop').disabled = true;
+    termSetProcess('stopping', 'در حال توقف…');
+    try {
+      await request('/workspace/cancel', form({run_id: runId, session: termSession?.id || ''}));
+      termPush('درخواست توقف فرستاده شد.', 'note');
+    } catch (error) { termStatus(error.message); }
+    poll();
+  }
+  /* The panel reuses the workspace run pipeline so terminal commands and code
+     runs share one queue, one stop control and one resource ceiling. */
+  async function termRun(command) {
+    if (!termSession || termSession.state !== 'open') throw new Error('نشست ترمینال باز نیست؛ روی اتصال بزن.');
+    termStatus('');
+    termPush('/workspace $ ' + command, 'input');
+    termState = 'queued'; termSetProcess('running', 'در صف اجرا…');
+    termStarted = performance.now(); clearTimeout(termTimer); termTimer = termClock();
+    termRefresh();
+    try {
+      await save();
+      const data = await request('/workspace/run', form({
+        request_key: crypto.randomUUID(), entrypoint: entry.value.trim() || 'main.py',
+        terminal_command: command, terminal_session: termSession.id, assess: '0',
+      }));
+      runId = data.local_id; result = null;
+      termState = 'running';
+      runState.textContent = 'در حال اجرا'; runState.dataset.state = 'running';
+      termSetProcess('running', 'در حال اجرا');
+      termRefresh();
+      await poll();
+    } catch (error) {
+      termState = 'idle'; clearTimeout(termTimer);
+      termPush(error.message, 'error');
+      termStatus(error.message);
+      termSetProcess('error', 'اجرا ناموفق');
+      setPlanLock(error);
+      termRefresh();
+      // A closed or exhausted session is re-read from the server, which is the
+      // authority on its state and remaining budget.
+      if (/نشست|سقف فرمان/.test(error.message || '')) await termRefreshQuota();
+    }
+  }
+  // Output is revealed line by line from the real result the runtime returned.
+  // Nothing is invented: every line shown is a line the runner produced.
+  function termStream(text, kind) {
+    const lines = String(text).replace(/\n$/, '').split('\n');
+    for (const line of lines) termPush(line, kind);
+    if (typeof termEnsureVisible === 'function') termEnsureVisible();
+  }
+  function termReset() {
+    termState = 'idle'; termStarted = 0; clearTimeout(termTimer);
+    if (termEl('clock')) termEl('clock').textContent = '0.0s';
+    termSetProcess('idle', 'آماده');
+    termRefresh();
+  }
+  function termTimeoutNote(state) {
+    // The ceiling comes from the runtime, which decides the deadline. The panel
+    // only repeats the number the plan reports, and stays quiet when there is none.
+    const ceiling = termNum(termPolicy?.seconds) !== '0' ? ' (' + termNum(termPolicy.seconds) + ' ثانیه)' : '';
+    if (state === 'timeout') termPush('مهلت اجرا' + ceiling + ' پایان یافت و پردازه متوقف شد. اجرای طولانی‌تر را به بخش‌های کوچک‌تر تقسیم کن.', 'note');
+    else if (state === 'cancelled') termPush('اجرا با درخواست کاربر متوقف شد.', 'note');
+    else if (state === 'output_limit') termPush('حجم خروجی از سقف Runtime بیشتر شد و اجرا متوقف شد.', 'note');
+    else if (state === 'memory_limit' || state === 'cpu_limit') termPush('سهمیهٔ منابع Runtime تکمیل شد و اجرا متوقف شد.', 'note');
+  }
+  // Calls made by poll() when a terminal run settles.
+  function termSettle(state) {
+    clearTimeout(termTimer);
+    const elapsed = ((performance.now() - termStarted) / 1000).toFixed(1) + 's';
+    if (termEl('clock')) termEl('clock').textContent = elapsed;
+    if (state.stdout) termStream(state.stdout, 'out');
+    if (state.stderr) termStream(state.stderr, 'error');
+    termPush('[' + (labels[state.state] || state.state) + ' · exit ' + (state.exit_code ?? '—') + ' · ' + elapsed + ']', 'note');
+    termTimeoutNote(state.state);
+    termReset();
+    termRefreshQuota();
+  }
+  async function termRefreshQuota() {
+    if (!termSession) return;
+    try { const data = await request('/workspace/terminal-state', form({session: termSession.id})); termSession = data; termApply(data.policy); } catch (error) { if (termSession) termSession = {...termSession, state: 'closed'}; }
+    termRefresh();
+  }
+  if (term) {
+    term.pinned = true;
+    termEl('connect').addEventListener('click', () => termOpen());
+    termEl('disconnect').addEventListener('click', () => termClose(false));
+    termEl('stop').addEventListener('click', () => termStop());
+    termEl('clear').addEventListener('click', () => { termChunks = []; termSave(); termRender(); termEl('jump').hidden = true; commandInput.focus(); });
+    termEl('collapse').addEventListener('click', event => {
+      const body = termEl('body');
+      const closing = !body.hidden;
+      body.hidden = closing;
+      termEl('resize').hidden = closing;
+      event.currentTarget.setAttribute('aria-expanded', String(!closing));
+      event.currentTarget.textContent = closing ? 'بازکردن پنل' : 'بستن پنل';
+    });
+    termEl('jump').addEventListener('click', () => { term.pinned = true; termAutoScroll(true); });
+    commandInput.addEventListener('keydown', event => {
+      if (!['ArrowUp', 'ArrowDown'].includes(event.key) || commandInput.disabled) return;
+      event.preventDefault();
+      if (historyIndex === history.length) historyDraft = commandInput.value;
+      historyIndex = Math.max(0, Math.min(history.length, historyIndex + (event.key === 'ArrowUp' ? -1 : 1)));
+      commandInput.value = history[historyIndex] ?? historyDraft;
+      if (event.key === 'ArrowDown' && historyIndex === history.length) commandInput.value = historyDraft;
+    });
+    termEl('log').addEventListener('scroll', event => {
+      const log = event.currentTarget;
+      const atEnd = log.scrollHeight - log.scrollTop - log.clientHeight < 40;
+      term.pinned = atEnd;
+      if (atEnd) log.scrollTop = log.scrollHeight;
+      termEl('jump').hidden = atEnd;
+    });
+    termEl('form').addEventListener('submit', async event => {
+      event.preventDefault();
+      const value = commandInput.value.trim();
+      if (!value || commandInput.disabled) return;
+      history.push(value); historyIndex = history.length; historyDraft = ''; commandInput.value = '';
+      commandInput.disabled = true; termEl('submit').disabled = true;
+      try { await termRun(value); }
+      finally { termRefresh(); if (!commandInput.disabled) commandInput.focus(); }
+    });
+  }
+  /* Resize is pointer- and keyboard-driven, and the height is kept per user so
+     the editor layout survives a reload. */
+  if (term && termEl('resize')) {
+    const handle = termEl('resize');
+    const body = termEl('body');
+    const stored = Number(localStorage.getItem('wsTermHeight'));
+    if (stored >= 180) body.style.height = stored + 'px';
+    const apply = height => {
+      const next = Math.max(180, Math.min(Math.round(window.innerHeight * 0.75), Math.round(height)));
+      body.style.height = next + 'px';
+      termEl('log').scrollTop = termEl('log').scrollHeight;
+    };
+    handle.addEventListener('pointerdown', event => {
+      if (event.button !== 0) return;
+      event.preventDefault();
+      handle.setPointerCapture(event.pointerId);
+      const startY = event.clientY, startH = body.getBoundingClientRect().height;
+      const move = moveEvent => apply(startH + (moveEvent.clientY - startY));
+      const up = () => {
+        handle.removeEventListener('pointermove', move);
+        handle.removeEventListener('pointerup', up);
+        handle.removeEventListener('pointercancel', up);
+        localStorage.setItem('wsTermHeight', String(Math.round(body.getBoundingClientRect().height)));
+      };
+      handle.addEventListener('pointermove', move);
+      handle.addEventListener('pointerup', up);
+      handle.addEventListener('pointercancel', up);
+    });
+    handle.addEventListener('keydown', event => {
+      if (!['ArrowUp', 'ArrowDown', 'Home'].includes(event.key)) return;
+      event.preventDefault();
+      const now = body.getBoundingClientRect().height;
+      if (event.key === 'Home') apply(240);
+      else apply(now + (event.key === 'ArrowUp' ? -30 : 30));
+      localStorage.setItem('wsTermHeight', String(Math.round(body.getBoundingClientRect().height)));
+    });
+  }
   createForm.addEventListener('submit', async event => {
     event.preventDefault();
     if (busy || !ready) return;
@@ -669,8 +959,8 @@
   });
   root.querySelector('[data-hf-refresh]').addEventListener('click', () => hfRefresh().catch(error => hfText(error.message)));
   hfRefresh().catch(error => hfText(error.message));
-  /* Version history panel: read-only. It shows what was stored, never restores
-     or compares anything, and every request is authorised again on the server. */
+  /* Version history panel. It shows stored versions and restores one only after
+     an explicit confirmation; the server re-checks ownership and the plan. */
   (() => {
     const panel = root.querySelector('[data-ws-versions]');
     if (!panel) return;
@@ -685,6 +975,13 @@
     const fileList = panel.querySelector('[data-ws-version-files]');
     const preview = panel.querySelector('[data-ws-version-preview]');
     const refresh = panel.querySelector('[data-ws-versions-refresh]');
+    const restoreOpen = panel.querySelector('[data-ws-restore-open]');
+    const restoreNote = panel.querySelector('[data-ws-restore-note]');
+    const dialog = panel.querySelector('[data-ws-restore-dialog]');
+    const warning = panel.querySelector('[data-ws-restore-warning]');
+    const target = panel.querySelector('[data-ws-restore-target]');
+    const resultNode = panel.querySelector('[data-ws-restore-result]');
+    const confirmRestore = panel.querySelector('[data-ws-restore-confirm]');
     const sources = {create: 'ایجاد پروژه', save: 'ذخیرهٔ ویرایشگر', files: 'تغییر ساختار فایل'};
     const stamp = value => {
       const date = new Date(String(value).replace(' ', 'T') + 'Z');
@@ -695,13 +992,14 @@
       statusNode.hidden = text === '';
       if (state) statusNode.dataset.state = state; else delete statusNode.dataset.state;
     };
+    let current = null, policy = {}, restoring = false;
     function showLocked(policy) {
       locked.replaceChildren(); locked.hidden = false; body.hidden = true;
       const box = document.createElement('div'); box.className = 'ws-versions-lock';
       const title = document.createElement('h3');
       title.textContent = policy.plan === 'bronze' ? 'تاریخچهٔ نسخه‌ها در پلن برنزی فعال نیست' : 'تاریخچهٔ نسخه‌ها در پلن رایگان فعال نیست';
       const text = document.createElement('p');
-      text.textContent = 'با پلن نقره‌ای تاریخچهٔ محدود و با پلن طلایی و تیتانیومی تاریخچهٔ کامل نسخه‌ها در دسترس است.';
+      text.textContent = 'با پلن نقره‌ای تاریخچهٔ محدود و با پلن طلایی و تیتانیومی تاریخچه و بازیابی کامل نسخه‌ها در دسترس است.';
       const link = document.createElement('a'); link.href = '/pricing'; link.className = 'ws-text-link'; link.textContent = 'مشاهدهٔ پلن‌ها و ارتقا';
       box.append(title, text, link); locked.append(box);
       setStatus('', null);
@@ -711,21 +1009,30 @@
       const empty = document.createElement('li'); empty.className = 'ws-timeline-empty'; empty.textContent = message;
       timeline.append(empty); setStatus('', null);
     }
+    function refreshRestoreButton() {
+      const allowed = !!policy.restore;
+      restoreOpen.disabled = !current || restoring || !allowed || (current && current.current);
+      if (current && current.current) restoreNote.textContent = 'این محتوا هم‌اکنون فعال است؛ بازیابی لازم نیست.';
+      else if (current && !allowed) restoreNote.textContent = policy.plan === 'silver' ? 'بازیابی نسخه در پلن نقره‌ای هنوز فعال نشده است؛ با پشتیبانی تماس بگیرید.' : 'بازیابی نسخه در پلن فعلی شما در دسترس نیست.';
+      else restoreNote.textContent = '';
+    }
     async function openVersion(id, button) {
       timeline.querySelectorAll('button[aria-pressed=true]').forEach(node => node.setAttribute('aria-pressed', 'false'));
       button.setAttribute('aria-pressed', 'true');
+      current = null; refreshRestoreButton();
       detail.hidden = false; detailTitle.textContent = 'در حال خواندن نسخه…'; fileList.replaceChildren(); preview.textContent = '';
       try {
         const data = await request('/workspace/version?id=' + project + '&version=' + id);
-        detailTitle.textContent = 'نسخهٔ ' + fa(data.seq) + ' · ' + (sources[data.source] || data.source);
+        current = data; policy = {...policy, ...(data.policy || {})};
+        detailTitle.textContent = 'نسخهٔ ' + termNum(data.seq) + ' · ' + (sources[data.source] || data.source);
         badge.textContent = data.current ? 'هم‌اکنون فعال' : 'نسخهٔ قبلی';
         badge.dataset.current = String(!!data.current);
         const pickable = data.files.filter(file => file.kind === 'file');
-        if (!pickable.length) { preview.textContent = 'این نسخه فایلی ندارد.'; }
+        if (!pickable.length) preview.textContent = 'این نسخه فایلی ندارد.';
         pickable.forEach((file, index) => {
           const item = document.createElement('button'); item.type = 'button'; item.className = 'ws-version-file';
           const name = document.createElement('span'); name.textContent = file.path; name.dir = 'ltr';
-          const size = document.createElement('small'); size.textContent = fa(file.bytes) + ' بایت';
+          const size = document.createElement('small'); size.textContent = termNum(file.bytes) + ' بایت';
           item.append(name, size);
           item.addEventListener('click', () => {
             fileList.querySelectorAll('button').forEach(node => node.setAttribute('aria-pressed', 'false'));
@@ -735,35 +1042,78 @@
           fileList.append(item);
           if (index === 0) item.click();
         });
+        refreshRestoreButton();
       } catch (error) {
+        current = null; refreshRestoreButton();
         detailTitle.textContent = 'خواندن نسخه ممکن نشد';
         preview.textContent = error.message;
       }
     }
+    function openDialog() {
+      if (!current || restoring) return;
+      resultNode.hidden = true; resultNode.textContent = ''; resultNode.dataset.state = '';
+      confirmRestore.disabled = false; confirmRestore.textContent = 'بازیابی نسخه';
+      warning.textContent = 'محتوای فعلی پروژه با نسخهٔ ' + termNum(current.seq) + ' جایگزین می‌شود. فایل‌هایی که فقط در وضعیت فعلی وجود دارند بعد از بازیابی در پروژهٔ زنده نخواهند بود.';
+      target.textContent = 'نسخه ' + termNum(current.seq) + ' · ' + stamp(current.created_at);
+      if (typeof dialog.showModal === 'function') dialog.showModal(); else dialog.setAttribute('open', '');
+    }
+    function closeDialog() {
+      if (restoring) return;
+      if (dialog.open) dialog.close(); else dialog.removeAttribute('open');
+    }
+    async function runRestore() {
+      if (!current || restoring) return;
+      restoring = true;
+      confirmRestore.disabled = true; confirmRestore.textContent = 'در حال بازیابی…';
+      resultNode.hidden = false; resultNode.dataset.state = 'loading'; resultNode.textContent = 'در حال بازیابی نسخه؛ تغییری در فایل‌ها نمی‌دهی.';
+      try {
+        const data = await request('/workspace/version-restore', form({revision, version: current.id}));
+        resultNode.dataset.state = 'success';
+        resultNode.textContent = 'نسخه ' + termNum(current.seq) + ' بازیابی شد؛ نسخه ' + termNum(data.revision) + ' اکنون فعال است. وضعیت قبلی به‌عنوان Snapshot نگه داشته شد.';
+        restoring = false;
+        // The editor is reloaded from the server so the files shown are the
+        // ones that were just restored, not a stale browser copy.
+        await load();
+        await loadVersions();
+        message('نسخه ' + termNum(current.seq) + ' بازیابی شد؛ نسخه ' + termNum(data.revision) + ' اکنون فعال است.');
+        if (dialog.open) dialog.close(); else dialog.removeAttribute('open');
+        return;
+      } catch (error) {
+        resultNode.dataset.state = 'error';
+        resultNode.textContent = 'بازیابی انجام نشد: ' + error.message;
+      } finally {
+        restoring = false;
+        confirmRestore.disabled = false; confirmRestore.textContent = 'بازیابی نسخه';
+        refreshRestoreButton();
+      }
+    }
     function renderList(data) {
-      const policy = data.policy || {};
+      policy = data.policy || {};
       if (!policy.enabled && policy.plan !== 'gold' && policy.plan !== 'titanium') { showLocked(policy); return; }
-      locked.hidden = true; body.hidden = false; timeline.replaceChildren(); detail.hidden = true;
+      locked.hidden = true; body.hidden = false; timeline.replaceChildren(); detail.hidden = true; current = null;
+      refreshRestoreButton();
       const versions = data.versions || [];
       if (!versions.length) { showEmpty('هنوز نسخه‌ای ثبت نشده است؛ با اولین ذخیرهٔ واقعی، نسخهٔ فعلی در این فهرست نگه داشته می‌شود.'); return; }
-      let limit = policy.limit;
+      const limit = policy.limit;
       versions.forEach(version => {
         const item = document.createElement('li'); item.className = 'ws-timeline-item';
         const button = document.createElement('button'); button.type = 'button'; button.className = 'ws-timeline-button';
         button.setAttribute('aria-pressed', 'false');
         const head = document.createElement('span'); head.className = 'ws-timeline-head';
-        const seq = document.createElement('strong'); seq.textContent = 'نسخه ' + fa(version.seq);
-        const source = document.createElement('span'); source.className = 'ws-timeline-source'; source.textContent = sources[version.source] || version.source;
+        const seq = document.createElement('strong'); seq.textContent = 'نسخه ' + termNum(version.seq);
+        const source = document.createElement('span'); source.className = 'ws-timeline-source';
+        source.textContent = version.restored_from ? 'بازیابی نسخه ' + termNum(version.revision) : (sources[version.source] || version.source);
         head.append(seq, source);
         const meta = document.createElement('span'); meta.className = 'ws-timeline-meta';
-        const time = document.createElement('time'); time.dateTime = String(version.created_at).replace(' ', 'T') + 'Z'; time.textContent = stamp(version.created_at);        const size = document.createElement('span'); size.textContent = fa(version.bytes) + ' بایت';
+        const time = document.createElement('time'); time.dateTime = String(version.created_at).replace(' ', 'T') + 'Z'; time.textContent = stamp(version.created_at);
+        const size = document.createElement('span'); size.textContent = termNum(version.bytes) + ' بایت';
         meta.append(time, size);
         button.append(head, meta);
         button.addEventListener('click', () => openVersion(version.id, button).catch(error => { detailTitle.textContent = 'خواندن نسخه ممکن نشد'; preview.textContent = error.message; }));
         item.append(button); timeline.append(item);
       });
       if (limit === null || limit === undefined) setStatus('', null);
-      else setStatus('تاریخچهٔ محدود: ' + fa(versions.length) + ' از ' + fa(limit) + ' نسخهٔ مجاز این پلن. نسخه‌های قدیمی‌تر خودکار کنار گذاشته می‌شوند.', null);
+      else setStatus('تاریخچهٔ محدود: ' + termNum(versions.length) + ' از ' + termNum(limit) + ' نسخهٔ مجاز این پلن. نسخه‌های قدیمی‌تر خودکار کنار گذاشته می‌شوند.', null);
     }
     async function loadVersions() {
       setStatus('در حال بارگذاری تاریخچه…', 'loading'); locked.hidden = true; body.hidden = true;
@@ -773,6 +1123,11 @@
       finally { refresh.disabled = false; refresh.removeAttribute('aria-busy'); }
     }
     refresh.addEventListener('click', () => loadVersions());
+    restoreOpen.addEventListener('click', openDialog);
+    confirmRestore.addEventListener('click', () => runRestore());
+    dialog.querySelector('[data-ws-restore-cancel]').addEventListener('click', event => { event.preventDefault(); closeDialog(); });
+    // Escape closes natively; this keeps state in sync while a request is open.
+    dialog.addEventListener('cancel', event => { if (restoring) event.preventDefault(); });
     loadVersions();
   })();
   Object.entries(buttons).forEach(([action, button]) => button.addEventListener('click', () => act(action)));
@@ -784,7 +1139,28 @@
   });
   window.addEventListener('beforeunload', event => { if (dirty) { event.preventDefault(); event.returnValue = ''; } });
   window.addEventListener('pagehide', () => { artifactUrls.forEach(url => URL.revokeObjectURL(url)); if (previewUrl) URL.revokeObjectURL(previewUrl); });
-  load().catch(error => message(error.message));
+  /* The terminal reads its plan policy once, so the locked state and the quota
+     are right before the first click. A refusal here is informational only: the
+     server enforces the plan again on every command. */
+  async function termInit() {
+    if (!term) return;
+    termRestore(); termRender();
+    try {
+      const data = await request('/workspace/terminal-open', form({revision}));
+      termSession = data;
+      termApply(data.policy);
+      termPush('نشست ترمینال ایجاد شد · ' + (data.remaining === null ? 'سهمیهٔ نامحدود' : termNum(data.remaining) + ' فرمان باقی‌مانده'), 'note');
+    } catch (error) {
+      termSession = null;
+      termPolicy = termPolicy || {enabled: false, plan: 'free'};
+      setPlanLock(error);
+      if (!termEl('locked').hidden) termApply({...termPolicy, enabled: false});
+      else termStatus(error.message + ' دوباره تلاش کن.');
+    }
+    if (termPending) termPush('اجرای ترمینال از نشست قبلی در حال پردازش است؛ وضعیت به‌روز می‌شود.', 'note');
+    termRefresh();
+  }
+  load().then(termInit).catch(error => message(error.message));
 })();
 
 /* Challenges index: client-side filtering over the catalogue that is already
@@ -816,7 +1192,7 @@
       card.hidden = !match;
       if (match) shown++;
     });
-    if (count) count.textContent = fa(shown) + ' چالش';
+    if (count) count.textContent = termNum(shown) + ' چالش';
     if (empty) empty.hidden = shown !== 0;
   };
 

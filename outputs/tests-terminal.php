@@ -39,7 +39,17 @@ function t_seed(): void {
             q("INSERT INTO subscriptions(user_id,plan,status,starts_at,expires_at) VALUES(?,?,'active',?,?)",[$id,$plan,gmdate('Y-m-d H:i:s',time()-3600),gmdate('Y-m-d H:i:s',time()+86400)]);
         }
         $users[$label]=$id;
-        $project=ws_create($id,0,'p-'.$label,null,ws_manifest([
+        // A real multi-file layout on the gold account: a package imported by
+        // the entry script, a nested script, and a CSV under datasets/ read by
+        // relative path.
+        $bundle=[
+            'main.py'=>['kind'=>'file','data'=>base64_encode("from lib.shapes import area\nimport csv\nrows=list(csv.reader(open('datasets/course/scores.csv')))\nprint(area(3), rows[1][1])\n")],
+            'lib/shapes.py'=>['kind'=>'file','data'=>base64_encode("def area(side):\n    return side * side\n")],
+            'lib/show.py'=>['kind'=>'file','data'=>base64_encode("import shapes\nprint(shapes.area(4))\n")],
+            'datasets/course/scores.csv'=>['kind'=>'file','data'=>base64_encode("name,score\nada,10\n")],
+            'data.txt'=>['kind'=>'file','data'=>base64_encode("alpha\nbeta\n")],
+        ];
+        $project=ws_create($id,0,'p-'.$label,null,ws_manifest($label==='gold'?$bundle:[
             'main.py'=>['kind'=>'file','data'=>base64_encode($main)],
             'data.txt'=>['kind'=>'file','data'=>base64_encode("alpha\nbeta\n")],
         ]));
@@ -157,12 +167,47 @@ function t_uuid(): string {
     return vsprintf('%s%s-%s-%s-%s-%s%s%s',str_split(bin2hex($b),4));
 }
 function t_run(string $label,int $project,string $session,string $command,?string $key=null): array {
-    [$status,$json,$raw]=t_post($label,'workspace/run',[
-        'id'=>$project,'revision'=>t_revision($project),'request_key'=>$key ?? t_uuid(),
-        'entrypoint'=>'main.py','terminal_command'=>$command,'terminal_session'=>$session,'assess'=>'0',
-    ]);
-    if ($status!==202 || !isset($json['local_id'])) t_fail("run '$command' as $label: $status $raw");
-    return $json;
+    // The runner allows 10 jobs per owner in any 60 seconds and admits one at a
+    // time. The suite issues commands back to back, so it paces itself under
+    // that ceiling and waits out a busy slot, exactly as a real caller would.
+    while (true) {
+        [$times]=t_rate($label);
+        if (count($times)<9) break;
+        $wait=$times[0]+60.2-microtime(true);
+        if ($wait<=0) break;
+        usleep((int)($wait*1e6));
+        $times=t_rate($label)[0];
+    }
+    $key ??= t_uuid();
+    $deadline=microtime(true)+10;
+    do {
+        $before=microtime(true);
+        [$status,$json,$raw]=t_post($label,'workspace/run',[
+            'id'=>$project,'revision'=>t_revision($project),'request_key'=>$key,
+            'entrypoint'=>'main.py','terminal_command'=>$command,'terminal_session'=>$session,'assess'=>'0',
+        ]);
+        if ($status===202 && isset($json['local_id'])) { t_rate_record($label,$before); return $json; }
+        if ($status!==429) break;
+        usleep(250000);
+    } while (microtime(true)<$deadline);
+    t_fail("run '$command' as $label: $status $raw");
+}
+// A local record of when this suite sent each account's commands, so it can
+// stay inside the runner's per-owner window without reading runner state.
+function t_rate(string $label): array {
+    $file=TEST_T_ROOT.'/rate-'.$label;
+    $times=is_file($file) ? json_decode((string)file_get_contents($file),true) : [];
+    $since=microtime(true)-60;
+    $times=array_values(array_filter($times,static fn($t)=>$t>$since));
+    sort($times);
+    return [$times,count($times)];
+}
+function t_rate_record(string $label,float $at): void {
+    $file=TEST_T_ROOT.'/rate-'.$label;
+    $times=is_file($file) ? json_decode((string)file_get_contents($file),true) : [];
+    $times[]=$at;
+    $now=microtime(true)-60;
+    file_put_contents($file,json_encode(array_values(array_filter($times,static fn($t)=>$t>$now))));
 }
 function t_wait(string $label,int $localId,int $timeout=40): array {
     $deadline=microtime(true)+$timeout;
@@ -238,6 +283,29 @@ function t_cases(): void {
     $err=t_terminal('gold',$gold,$gs,"python -c \"import sys; sys.stderr.write('boom\\n'); sys.exit(2)\"");
     if ($err['exit_code']!==2 || !str_contains($err['stderr'],'boom')) t_fail('stderr capture: '.json_encode($err));
     t_ok('python exit 2 with stderr captured');
+
+    echo "\nmulti-file project, working directory and datasets\n";
+    $out=t_terminal('gold',$gold,$gs,'python main.py');
+    if ($out['state']!=='succeeded' || trim($out['stdout'])!=='9 10') t_fail('multi-file entry: '.json_encode($out));
+    t_ok('main.py imports lib.shapes and reads datasets/course/scores.csv → 9 10');
+    $out=t_terminal('gold',$gold,$gs,'python lib/show.py');
+    if ($out['state']!=='succeeded' || trim($out['stdout'])!=='16') t_fail('nested script: '.json_encode($out));
+    t_ok('nested script imports its sibling module → 16');
+    $out=t_terminal('gold',$gold,$gs,'pwd');
+    if (trim($out['stdout'])!=='.') t_fail('pwd: '.json_encode($out));
+    $out=t_terminal('gold',$gold,$gs,'ls');
+    if (!str_contains($out['stdout'],'datasets/') || !str_contains($out['stdout'],'lib/') || !str_contains($out['stdout'],'main.py')) t_fail('ls root: '.json_encode($out));
+    t_ok('pwd and ls show the project working directory');
+    $out=t_terminal('gold',$gold,$gs,'ls datasets/course');
+    if (trim($out['stdout'])!=='scores.csv') t_fail('ls folder: '.json_encode($out));
+    $out=t_terminal('gold',$gold,$gs,'cat datasets/course/scores.csv');
+    if (trim($out['stdout'])!=="name,score\nada,10") t_fail('cat csv: '.json_encode($out));
+    t_ok('ls and cat reach a nested dataset folder by relative path');
+    $err=t_terminal('gold',$gold,$gs,'cd /etc');
+    if ($err['exit_code']!==2 || !str_contains($err['stderr'],'Only project-relative paths')) t_fail('cd outside: '.json_encode($err));
+    $err=t_terminal('gold',$gold,$gs,'cd main.py');
+    if ($err['exit_code']!==2 || !str_contains($err['stderr'],'Not a directory')) t_fail('cd file: '.json_encode($err));
+    t_ok('cd stays inside the workspace and rejects a file path');
 
     echo "\nsession lifecycle and ownership\n";
     [$status,$closed]=t_post('gold','workspace/terminal-close',['id'=>$gold,'revision'=>t_revision($gold),'session'=>$gs]);
