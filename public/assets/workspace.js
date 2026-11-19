@@ -2,22 +2,54 @@
   'use strict';
   const messageNode = document.querySelector('[data-ws-message]');
   const message = text => { if (messageNode) messageNode.textContent = text; };
+  // A request that never reached the server has no server message to show, so
+  // it is marked here and replaced with one plain sentence instead of the
+  // browser's own "Failed to fetch". The caller keeps its unsaved state.
+  const offline = () => (typeof navigator !== 'undefined' && navigator.onLine === false);
+  function transportError(cause, timedOut) {
+    const error = new Error(timedOut
+      ? 'پاسخ سرور در زمان مجاز نرسید؛ عملیات نامشخص است. پیش از تکرار، وضعیت فایل‌ها را از سرور بازخوانی کنید.'
+      : offline()
+        ? 'اتصال به سرور قطع است؛ تغییرات ذخیره‌نشده در همین صفحه محفوظ می‌ماند و پس از وصل‌شدن دوباره تلاش کنید.'
+        : 'ارتباط با سرور برقرار نشد؛ تغییرات ذخیره‌نشده در همین صفحه محفوظ می‌ماند. اتصال را بررسی کنید.');
+    error.transport = true;
+    error.timedOut = Boolean(timedOut);
+    error.cause = cause;
+    return error;
+  }
   async function request(url, data) {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 30000);
+    let timedOut = false;
+    const timer = setTimeout(() => { timedOut = true; controller.abort(); }, 30000);
+    let response;
     try {
-      const response = await fetch(url, {method: data ? 'POST' : 'GET', body: data, credentials: 'same-origin', signal: controller.signal, headers: {'Accept': 'application/json'}});
-      const type = response.headers.get('Content-Type') || '';
-      if (!type.includes('application/json')) throw new Error('نشست یا درخواست معتبر نیست؛ صفحه را پس از ورود دوباره باز کنید.');
-      const result = await response.json();
-      if (!response.ok) {
-        const error = new Error(result.error || 'درخواست انجام نشد.');
-        error.status = response.status;
-        error.body = result;
-        throw error;
-      }
-      return result;
+      response = await fetch(url, {method: data ? 'POST' : 'GET', body: data, credentials: 'same-origin', signal: controller.signal, headers: {'Accept': 'application/json'}});
+    } catch (error) {
+      throw transportError(error, timedOut);
     } finally { clearTimeout(timer); }
+    const type = response.headers.get('Content-Type') || '';
+    if (!type.includes('application/json')) {
+      // A redirected login page or an error page: the session, not the data,
+      // is what failed. Marked so a save never claims its content was rejected.
+      const error = new Error(response.status === 401 || response.status === 403
+        ? 'نشست شما منقضی شده است؛ پس از ورود دوباره همین تغییرات را ذخیره کنید.'
+        : 'پاسخ سرور قابل خواندن نبود؛ وضعیت واقعی را با بازخوانی نسخه از سرور بررسی کنید.');
+      error.transport = true;
+      error.status = response.status;
+      throw error;
+    }
+    let result;
+    try { result = await response.json(); }
+    catch (error) { throw transportError(error, false); }
+    if (!response.ok) {
+      // The backend's own message is shown as-is; only the status is attached
+      // so callers can tell a version conflict apart from a refusal.
+      const error = new Error(result.error || 'درخواست انجام نشد.');
+      error.status = response.status;
+      error.body = result;
+      throw error;
+    }
+    return result;
   }
   document.querySelectorAll('[data-confirm]').forEach(button => {
     button.addEventListener('click', event => {
@@ -177,6 +209,10 @@
     buttons.move.disabled = !ready || locked || !selected || datasetPaths.has(selected);
     buttons.upload.disabled = !ready || locked || !uploadsValid;
     buttons.upload.textContent = busy ? 'در حال پردازش…' : 'بارگذاری فایل‌های انتخابی';
+    // A save that failed for a conflict or a transport error keeps priority over
+    // the plain unsaved label until the next successful save or load.
+    const syncNode = root.querySelector('[data-ws-sync]');
+    if (syncNode && dirty && !['conflict', 'offline'].includes(syncNode.dataset.state)) setSync('dirty', '');
   }
   function updateLines() {
     const count = code.value.split('\n').length;
@@ -352,9 +388,22 @@
     catch (error) { /* the next load retries; the button state stays as shown */ }
   }
 
-  async function load() {
-    const state = await request('/workspace/data?id=' + project);
+  /* Reads the server's copy. When this tab holds unsaved changes, that copy is
+     stale by definition and loading it would silently throw the user's work
+     away, so callers must resolve that first; the flag makes the choice
+     explicit instead of relying on every call site remembering. */
+  let loading = false;
+  async function load(force = false) {
+    if (dirty && !force) throw new Error('تغییرات ذخیره‌نشده هنوز روی سرور نگه داشته نشده‌اند؛ پیش از بازخوانی نسخه، ذخیره کنید.');
+    if (loading) return;
+    loading = true;
+    let state;
+    try { state = await request('/workspace/data?id=' + project); }
+    finally { loading = false; }
+    // A load that raced another tab's save must not replace the editor with a
+    // newer state than the revision this tab will send next.
     selected = ''; files = {...state.files}; datasetPaths = new Set(state.dataset_paths || []); revision = state.revision; runner = state.runner_ready; dirty = false; ready = true;
+    setSync('saved', '');
     if (state.pending_run) {
       // A terminal job left in flight belongs to its previous session. It is
       // reported as resumable polling only, never re-sent and never replayed.
@@ -390,12 +439,45 @@
     }
     if (runId && !timer) poll();
   }
+  /* Saves the editor. Any failure leaves `dirty` true and the buffer intact:
+     a refused or unreachable save never discards what the user typed. A
+     version conflict is reported as such, and the older side is never written
+     over the newer one. */
   async function save() {
     commitEditor();
-    const state = await request('/workspace/save', form({files: JSON.stringify(files)}));
-    revision = state.revision; dirty = false; updateLines();
-    message('فایل‌ها در حساب شما ذخیره شدند؛ نسخه ' + revision.toLocaleString('fa-IR') + '.');
-    refreshButtons();
+    try {
+      const state = await request('/workspace/save', form({files: JSON.stringify(files)}));
+      revision = state.revision; dirty = false; updateLines();
+      message('فایل‌ها در حساب شما ذخیره شدند؛ نسخه ' + revision.toLocaleString('fa-IR') + '.');
+      setSync('saved', '');
+      refreshButtons();
+    } catch (error) {
+      // A version conflict means another tab saved first. The server copy is
+      // newer, so it is never overwritten from here and the local edits stay.
+      if (error.status === 409) {
+        const onServer = Number.isInteger(error.body?.revision) ? ' نسخهٔ فعلی روی سرور: ' + error.body.revision.toLocaleString('fa-IR') + '.' : '';
+        setSync('conflict', error.message);
+        message('ذخیره نشد: ' + error.message + onServer + ' تغییرات این تب از بین نرفته و روی سرور نوشته نشده‌اند؛ برای ادامه، نسخهٔ ذخیره‌شده را بازخوانی کنید.');
+      } else if (error.transport) {
+        setSync('offline', error.message);
+        message('ذخیره نشد: ' + error.message);
+      } else {
+        setSync('error', error.message);
+        message('ذخیره نشد: ' + error.message);
+      }
+      updateLines();
+      throw error;
+    }
+  }
+  /* One line that says whether the buffer in this tab is on the server. It is
+     derived from `dirty` and the last request outcome, never assumed. */
+  function setSync(state, note) {
+    const node = root.querySelector('[data-ws-sync]');
+    if (!node) return;
+    const labels = {saved: 'همهٔ تغییرات روی سرور ذخیره شده است', dirty: 'تغییرات ذخیره‌نشده — Ctrl/Cmd+S', conflict: 'تعارض نسخه — تغییرات این تب روی سرور نیست', offline: 'ارتباط قطع است — تغییرات این تب محفوظ است', error: 'آخرین ذخیره انجام نشد'};
+    node.dataset.state = state;
+    node.textContent = labels[state] || '';
+    node.title = note || '';
   }
   const labels = {queued: 'در صف', running: 'در حال اجرا', cancelling: 'در حال توقف', cancelled: 'متوقف‌شده', succeeded: 'موفق', program_error: 'خطای برنامه', dependency_error: 'وابستگی غیرمجاز یا نسخه ناسازگار', memory_limit: 'پایان سهمیه حافظه', cpu_limit: 'پایان سهمیه پردازنده', artifact_limit: 'محدودیت فایل خروجی', timeout: 'پایان مهلت اجرا', output_limit: 'خروجی بیش از حد مجاز', infrastructure_error: 'خطای زیرساخت اجرا'};
   async function poll() {
@@ -430,7 +512,20 @@
         result = state; runId = null; requestKey = null; pendingCommand = ''; pendingAssess = false; termOwned = false;
         message('اجرا پایان یافت؛ برای نگهداری فایل‌های تولیدشده دکمه ذخیره خروجی را بزنید.');
       }
-    } catch (error) { message(error.message + ' برای ادامه، بررسی وضعیت اجرا را بزنید؛ اجرای جدیدی ارسال نمی‌شود.'); }
+    } catch (error) {
+      // The run is still in flight on the server; a lost connection is not a
+      // finished run. The state shown stays as it was and polling resumes,
+      // obeying `navigator.onLine`, until the server answers or the come-back
+      // listener retries it.
+      if (error.transport) {
+        // The label is left untouched: the last state the server reported was
+        // an in-flight one, and inventing a "finished" label here would lie.
+        message(error.message + ' اجرا همچنان در سرور در جریان است؛ وضعیت خودکار به‌روز می‌شود.');
+        timer = setTimeout(poll, error.timedOut ? 4000 : 5000);
+      } else {
+        message(error.message + ' برای ادامه، بررسی وضعیت اجرا را بزنید؛ اجرای جدیدی ارسال نمی‌شود.');
+      }
+    }
     refreshButtons();
   }
   async function startRun(command = '', assess = false) {
@@ -494,6 +589,9 @@
     const log = termEl('log');
     if (!log) return;
     const atEnd = log.scrollHeight - log.scrollTop - log.clientHeight < 40;
+    // The jump button exists to leave an auto-following log, so it is shown only
+    // once the log has left the bottom; it was hidden exactly when needed.
+    termEl('jump').hidden = atEnd;
     const fragment = document.createDocumentFragment();
     for (const chunk of termChunks) {
       const line = document.createElement('span');
@@ -777,8 +875,16 @@
   async function fsOp(operation, values) {
     commitEditor();
     const data = form({operation, ...values});
-    const state = await request('/workspace/files', data);
-    files = {...state.files}; revision = state.revision; dirty = false;
+    let state;
+    try { state = await request('/workspace/files', data); }
+    catch (error) {
+      // Same rule as save(): a version conflict or a lost connection never
+      // clears the editor buffer, and the reason is named, not guessed.
+      if (error.status === 409) { setSync('conflict', ''); throw new Error('این پروژه در تب دیگری تغییر کرده است؛ برای این تغییر، نسخهٔ ذخیره‌شده را بازخوانی کنید. تغییرات این تب حفظ شده است.'); }
+      if (error.transport) setSync('offline', error.message);
+      throw error;
+    }
+    files = {...state.files}; revision = state.revision; dirty = false; setSync('saved', '');
     if (operation === 'file' || operation === 'folder') selected = values.parent ? values.parent + '/' + values.path : values.path;
     else if (operation === 'rename' && state.files[values.target]) selected = values.target;
     else if (operation === 'delete') selected = '';
@@ -845,7 +951,10 @@
     busy = true; refreshButtons();
     try {
       if (action === 'save') await save();
-      if (action === 'reload' && (!dirty || confirm('تغییرات ذخیره‌نشده کنار گذاشته شوند؟'))) await load();
+      // The confirmation above is the user agreeing to discard the buffer, so
+      // the load is forced; without it the dirty guard would refuse the reload
+      // the user just approved and the button would look broken.
+      if (action === 'reload' && (!dirty || confirm('تغییرات ذخیره‌نشده کنار گذاشته شوند؟'))) await load(true);
       if (action === 'move') {
         throw new Error('برای انتقال، فایل یا پوشه را با ماوس یا لمس بکش و روی پوشهٔ مقصد رها کن.');
       }
@@ -863,7 +972,7 @@
         for (const file of root.querySelector('[data-ws-upload]').files) data.append('files[]', file);
         const zip = root.querySelector('[data-ws-zip]').files[0];
         if (zip) data.append('archive', zip);
-        await request('/workspace/upload', data); await load();
+        await request('/workspace/upload', data); await load(true);
         root.querySelector('[data-ws-upload]').value = ''; root.querySelector('[data-ws-zip]').value = ''; refreshUploads();
       }
       if (action === 'run') await startRun();
@@ -871,12 +980,17 @@
       if (action === 'cancel' && runId) { await request('/workspace/cancel', form({run_id: runId})); await poll(); }
       if (action === 'apply' && result) {
         if (dirty) throw new Error('ابتدا تغییرات را ذخیره کنید؛ خروجی روی نسخه جدید بازنویسی نمی‌شود.');
-        await request('/workspace/apply-output', form({run_id: result.local_id})); result = null; await load();
+        await request('/workspace/apply-output', form({run_id: result.local_id})); result = null; await load(true);
       }
       if (action === 'delete' && confirm('پروژه به سطل بازیافت منتقل شود؟')) {
         await request('/workspace/delete', form()); location.assign('/dashboard/workspace');
       }
-    } catch (error) { message(error.message); }
+    } catch (error) {
+      // save() already wrote the explanation for its own failures — including
+      // which revision the server holds on a conflict — so a generic re-fill
+      // here would replace it with less than it says.
+      if (action !== 'save') message(error.message);
+    }
     finally { busy = false; refreshButtons(); }
   }
   const hfMessage = root.querySelector('[data-hf-message]');
@@ -1151,10 +1265,16 @@
         resultNode.textContent = 'نسخه ' + termNum(current.seq) + ' بازیابی شد؛ نسخه ' + termNum(data.revision) + ' اکنون فعال است. وضعیت قبلی به‌عنوان Snapshot نگه داشته شد.';
         restoring = false;
         // The editor is reloaded from the server so the files shown are the
-        // ones that were just restored, not a stale browser copy.
-        await load();
-        await loadVersions();
-        message('نسخه ' + termNum(current.seq) + ' بازیابی شد؛ نسخه ' + termNum(data.revision) + ' اکنون فعال است.');
+        // ones that were just restored, not a stale browser copy. The restore
+        // already committed on the server, so a failed reload is reported
+        // separately instead of turning a successful restore into an error.
+        let reloaded = true;
+        try { await load(true); await loadVersions(); }
+        catch (reloadError) {
+          reloaded = false;
+          message('نسخه بازیابی شد، اما بازخوانی ویرایشگر انجام نشد: ' + reloadError.message);
+        }
+        if (reloaded) message('نسخه ' + termNum(current.seq) + ' بازیابی شد؛ نسخه ' + termNum(data.revision) + ' اکنون فعال است.');
         if (dialog.open) dialog.close(); else dialog.removeAttribute('open');
         return;
       } catch (error) {
@@ -1219,6 +1339,24 @@
   });
   window.addEventListener('beforeunload', event => { if (dirty) { event.preventDefault(); event.returnValue = ''; } });
   window.addEventListener('pagehide', () => { artifactUrls.forEach(url => URL.revokeObjectURL(url)); if (previewUrl) URL.revokeObjectURL(previewUrl); });
+  /* Reconnection: the browser telling us the link is back is the signal to
+     resume what a lost connection paused, not to reload data over the buffer.
+     A dirty editor is never reloaded; a run in flight resumes its polling. */
+  window.addEventListener('offline', () => {
+    // Unsaved work outranks the connection notice: it is what the user must
+    // not lose, so the sync line keeps saying so and the toast explains why.
+    root.dataset.wsConnection = 'offline';
+    if (!dirty) setSync('offline', '');
+    message('اتصال به شبکه قطع شد؛ تغییرات ذخیره‌نشده در همین صفحه باقی می‌ماند و پس از وصل‌شدن دوباره ذخیره می‌شود.');
+  });
+  window.addEventListener('online', () => {
+    root.dataset.wsConnection = 'online';
+    if (dirty) setSync('dirty', 'اتصال برقرار شد؛ تغییرات این تب هنوز ذخیره نشده است.');
+    if (runId && !timer) poll();
+    if (termSession && termSession.state === 'open') termRefreshQuota();
+  });
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) root.dataset.wsConnection = 'offline';
+  else root.dataset.wsConnection = 'online';
   /* The terminal reads its plan policy once, so the locked state and the quota
      are right before the first click. A refusal here is informational only: the
      server enforces the plan again on every command. */
@@ -1240,7 +1378,12 @@
     if (termPending) termPush('اجرای ترمینال از نشست قبلی در حال پردازش است؛ وضعیت به‌روز می‌شود.', 'note');
     termRefresh();
   }
-  load().then(termInit).catch(error => message(error.message));
+  // A first load that cannot reach the server leaves every control disabled
+  // rather than showing an empty editor as if the project were empty.
+  load(true).then(termInit).catch(error => {
+    message(error.message);
+    if (error.transport) { root.dataset.wsConnection = 'offline'; setSync('offline', error.message); }
+  });
 })();
 
 /* Challenges index: client-side filtering over the catalogue that is already

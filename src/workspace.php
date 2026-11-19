@@ -39,6 +39,12 @@ function ws_reply(int $status,array $body): never {
     exit;
 }
 function ws_fail(string $message,int $status=422): never { ws_reply($status,['error'=>$message]); }
+// A conflict carries the revision the server actually holds, so the panel can
+// say which version won instead of only that an older write was refused.
+function ws_conflict(string $message,int $projectId): never {
+    $current=(int)q('SELECT revision FROM project_workspaces WHERE project_id=?',[$projectId])->fetchColumn();
+    ws_reply(409,['error'=>$message,'conflict'=>true,'revision'=>$current]);
+}
 function ws_path(string $path): bool {
     if (strlen($path)>160 || !preg_match('~^[A-Za-z0-9_][A-Za-z0-9_. /-]*$~D',$path) || str_contains($path,'//')) return false;
     foreach (explode('/',$path) as $part) if ($part==='' || $part==='.' || $part==='..' || $part[0]==='.' || trim($part)!==$part) return false;
@@ -166,7 +172,7 @@ function ws_save(int $userId,int $projectId,int $revision,array $manifest): void
             ws_quota($userId,$bytes+ws_version_bytes($userId,$projectId)+$versionBytes,$projectId);
         } else ws_quota($userId,$bytes,$projectId);
         $saved=q('UPDATE project_workspaces SET files_json=?,bytes=?,revision=revision+1,updated_at=CURRENT_TIMESTAMP WHERE project_id=? AND revision=? AND deleted_at IS NULL',[$manifest['json'],$bytes,$projectId,$revision]);
-        if ($saved->rowCount()!==1) { $pdo->rollBack(); ws_fail('پروژه در تب دیگری تغییر کرده؛ پیش از ذخیره دوباره باز کنید.',409); }
+        if ($saved->rowCount()!==1) { $pdo->rollBack(); ws_conflict('پروژه در تب دیگری تغییر کرده؛ پیش از ذخیره دوباره باز کنید.',$projectId); }
         if ($version!==null) ws_version_trim($userId,$projectId);
         $pdo->commit();
     } catch (Throwable $e) { if ($pdo->inTransaction()) $pdo->rollBack(); throw $e; }
@@ -278,7 +284,7 @@ function ws_op(int $userId,int $projectId,int $revision,string $operation,string
     if ($ownsTransaction) $pdo->beginTransaction();
     try {
         ws_lock_user($userId); $row=ws_owned($userId,$projectId);
-        if ((int)$row['revision']!==$revision) { if ($ownsTransaction) $pdo->rollBack(); ws_fail('پروژه در تب دیگری تغییر کرده؛ پیش از تغییر دوباره باز کنید.',409); }
+        if ((int)$row['revision']!==$revision) { if ($ownsTransaction) $pdo->rollBack(); ws_conflict('پروژه در تب دیگری تغییر کرده؛ پیش از تغییر دوباره باز کنید.',$projectId); }
         $refs=hf_refs($projectId);
         $files=json_decode($row['files_json'],true,512,JSON_THROW_ON_ERROR);
         $readonly=static fn(string $name): bool => (bool)array_filter(array_keys($refs),static fn(string $ref): bool => ws_under($name,$ref));
@@ -304,7 +310,7 @@ function ws_op(int $userId,int $projectId,int $revision,string $operation,string
             ws_quota($userId,$manifest['bytes']+ws_version_bytes($userId,$projectId)+$versionBytes,$projectId);
         }
         $saved=q('UPDATE project_workspaces SET files_json=?,bytes=?,revision=revision+1,updated_at=CURRENT_TIMESTAMP WHERE project_id=? AND revision=? AND deleted_at IS NULL',[$manifest['json'],$manifest['bytes'],$projectId,$revision]);
-        if ($saved->rowCount()!==1) { if ($ownsTransaction) $pdo->rollBack(); ws_fail('پروژه هم‌زمان تغییر کرده؛ دوباره باز کنید.',409); }
+        if ($saved->rowCount()!==1) { if ($ownsTransaction) $pdo->rollBack(); ws_conflict('پروژه هم‌زمان تغییر کرده؛ دوباره باز کنید.',$projectId); }
         if ($version!==null) ws_version_trim($userId,$projectId);
         if ($ownsTransaction) $pdo->commit();
         return ['revision'=>$revision+1,'files'=>(object)hf_materialize($projectId,$manifest['files']+$refs)];
