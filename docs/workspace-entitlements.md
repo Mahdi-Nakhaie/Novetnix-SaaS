@@ -63,3 +63,16 @@ rm -f /tmp/nt-ent/db.sqlite
 ```
 
 قیمت‌ها، ماتریس قابلیت‌ها، سقف‌ها، پنجرهٔ پنج‌ساعته، اعطای موقت و سقف پروژه را می‌سنجد.
+
+`outputs/tests-entitlements-required.php` همان شش سناریوی الزامی را با دیتابیس جدا اجرا می‌کند:
+ترمینال Free، بازیابی Bronze، سقف نسخه‌های Silver، سقف ذخیره‌سازی، دستکاری ورودی Frontend
+و انقضای اشتراک.
+
+```
+rm -f /tmp/nt-six/db.sqlite
+/usr/bin/php /tmp/tests-entitlements-required.php
+```
+
+سقف نسخه‌های Silver عدد ثابت در کد ندارد؛ اگر کلیدهای `workspace_version_limit` و
+`workspace_version_retention_days` در جدول `settings` تنظیم نشده باشند، هیچ نسخه‌ای برای
+Silver ثبت نمی‌شود تا اپراتور مقدار مصوب را وارد کند.

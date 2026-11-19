@@ -123,7 +123,7 @@ function ws_create(int $userId,int $templateId,string $title,?int $catalogIndex=
             if ($existing) { if ($ownsTransaction) $pdo->commit(); return (int)$existing; }
             $title=$template['title']; $manifest=ws_manifest(json_decode($template['files_json'],true,512,JSON_THROW_ON_ERROR),$limits['file'],$limits['project']);
             $catalogIndex=$template['catalog_index']===null ? null : (int)$template['catalog_index'];
-        } else $manifest=$initial ?? ws_manifest(['main.py'=>['kind'=>'file','data'=>base64_encode("print('Hello, Noventix!')\n")]],$limits['file'],$limits['project']);
+        } else $manifest=ws_manifest($initial ?? ['main.py'=>['kind'=>'file','data'=>base64_encode("print('Hello, Noventix!')\n")]],$limits['file'],$limits['project']);
         if ($catalogIndex!==null) {
             $workspace=q('SELECT p.id FROM projects p JOIN project_workspaces w ON w.project_id=p.id WHERE p.user_id=? AND p.catalog_index=?',[$userId,$catalogIndex])->fetchColumn();
             if ($workspace) { if ($ownsTransaction) $pdo->commit(); return (int)$workspace; }
