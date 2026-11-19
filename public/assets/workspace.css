@@ -236,3 +236,10 @@
 @keyframes ws-term-pulse{0%,100%{opacity:1}50%{opacity:.35}}
 @media (prefers-reduced-motion:reduce){.ws-term-meta [data-ws-term-process][data-state=running]::before{animation:none}}
 @media(max-width:700px){.ws-term-head-actions{width:100%}.ws-editor .ws-term-icon,.ws-editor .ws-term-stop{flex:1 1 auto}.ws-term-form input{flex-basis:100%}.ws-term-body{resize:none;max-height:none;height:auto!important}.ws-term-log{min-height:200px;max-height:52vh}.ws-term-resize{display:none}.ws-console-tabs button{flex:0 0 auto}}
+
+/* Plan allowance shown next to the run state; it is informational and never
+   replaces the server-side refusal when the allowance is spent. */
+.ws-budget { font-size: .78rem; color: var(--ws-muted, #6b7280); white-space: nowrap; }
+.ws-budget[data-state="empty"] { color: var(--ws-danger, #b4443a); }
+.ws-budget[data-state="none"] { opacity: .7; }
+@media (max-width: 640px) { .ws-budget { display: none; } }

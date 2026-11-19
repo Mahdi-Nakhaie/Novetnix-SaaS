@@ -16,35 +16,53 @@ const FREE_COURSE_TITLE = 'مقدمه‌ای بر هوش مصنوعی برای �
 // Single source of truth for plan pricing, entitlements and quotas.
 // Both the pricing pages and the server-side guards read from here; never
 // repeat a price or a limit anywhere else.
+//
+// `quotas` holds every numeric ceiling the server enforces. `features` below
+// is the same table the pricing pages show, expressed as capability levels so
+// the server checks exactly what the plan table promises:
+//   level  values: none < basic < limited < full, compared with
+//          entitlement_feature() in src/entitlements.php.
+//   run_per_5h: Python command runs allowed per rolling 5-hour window.
+const WORKSPACE_WINDOW_SECONDS = 5*3600;
 const PLANS = [
     'free' => ['name'=>'رایگان','price'=>0,'annual'=>0,'rank'=>0,'projects'=>1,'nova'=>0,'tag'=>'برای شروع','summary'=>'شروع واقعی با دورهٔ مقدماتی و پروژه‌های عمومی Noventix',
         'features'=>['دورهٔ مقدماتی هوش مصنوعی','پروژه‌های عمومی و واژه‌نامه','انجمن و پروفایل مهارتی','میزکار خصوصی و ذخیرهٔ پروژه'],
-        'quotas'=>['projects'=>1,'ram_mb'=>128,'file_mb'=>2,'project_mb'=>10,'storage_mb'=>20,'exec_seconds'=>5],
+        'quotas'=>['projects'=>1,'ram_mb'=>128,'file_mb'=>2,'project_mb'=>10,'storage_mb'=>20,'exec_seconds'=>5,'cpu_millis'=>1000,'concurrent_runs'=>1,'run_per_5h'=>10,'run_history'=>20,'run_history_mb'=>8],
         'workspace'=>['editor'=>'basic','terminal'=>false,'execution'=>false,'history'=>false,'multi_file'=>false],
+        'features'=>['editor'=>'basic','execution'=>'limited','output'=>'full','errors'=>'basic','files'=>'limited','multi_file'=>'none','folders'=>'basic','terminal'=>'none','dependencies'=>'limited','workspace_save'=>'basic','run_history'=>'limited','concurrency'=>'none',
+            'project_create'=>'limited','project_manage'=>'basic','project_organize'=>'limited','project_categories'=>'basic','file_storage'=>'limited','project_notes'=>'limited','project_status'=>'basic','project_priority'=>'none','project_tasks'=>'limited','project_archive'=>'limited','project_history'=>'none','project_restore'=>'none','active_projects'=>'limited'],
         'sla_hours'=>0,'nova'=>0,
         'limits'=>[['پروژهٔ فعال','۱ پروژه'],['حافظهٔ هر اجرا','۱۲۸ مگابایت'],['حجم هر فایل','۲ مگابایت'],['فضای هر پروژه','۱۰ مگابایت'],['زمان اجرا','۵ ثانیه'],['پشتیبانی','راهنمای عمومی']]],
     'bronze' => ['name'=>'برنزی','price'=>2500000,'annual'=>25500000,'rank'=>1,'projects'=>3,'nova'=>0,'tag'=>'پایهٔ حرفه‌ای','summary'=>'پروژه‌های مقدماتی پایتون و شروع تمرین واقعی با ارزیابی خودکار',
         'features'=>['همهٔ امکانات رایگان','پروژه‌های مقدماتی پایتون','ارزیابی خودکار پروژه‌ها','۳ پروژهٔ فعال هم‌زمان'],
-        'quotas'=>['projects'=>3,'ram_mb'=>256,'file_mb'=>10,'project_mb'=>50,'storage_mb'=>100,'exec_seconds'=>10],
+        'quotas'=>['projects'=>3,'ram_mb'=>256,'file_mb'=>10,'project_mb'=>50,'storage_mb'=>100,'exec_seconds'=>10,'cpu_millis'=>1000,'concurrent_runs'=>1,'run_per_5h'=>60,'run_history'=>60,'run_history_mb'=>16],
         'workspace'=>['editor'=>'standard','terminal'=>false,'execution'=>true,'history'=>false,'multi_file'=>true],
+        'features'=>['editor'=>'full','execution'=>'full','output'=>'full','errors'=>'full','files'=>'full','multi_file'=>'limited','folders'=>'full','terminal'=>'none','dependencies'=>'limited','workspace_save'=>'full','run_history'=>'limited','concurrency'=>'none',
+            'project_create'=>'full','project_manage'=>'full','project_organize'=>'full','project_categories'=>'full','file_storage'=>'full','project_notes'=>'full','project_status'=>'full','project_priority'=>'limited','project_tasks'=>'full','project_archive'=>'full','project_history'=>'none','project_restore'=>'none','active_projects'=>'full'],
         'sla_hours'=>72,'nova'=>0,
         'limits'=>[['پروژهٔ فعال','۳ پروژه'],['حافظهٔ هر اجرا','۲۵۶ مگابایت'],['حجم هر فایل','۱۰ مگابایت'],['فضای هر پروژه','۵۰ مگابایت'],['زمان اجرا','۱۰ ثانیه'],['پاسخ اولیهٔ پشتیبانی','۷۲ ساعت کاری']]],
     'silver' => ['name'=>'نقره‌ای','price'=>4500000,'annual'=>45900000,'rank'=>2,'projects'=>10,'nova'=>0,'tag'=>'تمرین جدی','summary'=>'پروژه‌های متوسط پایتون و پردازش داده با ترمینال محدود',
         'features'=>['همهٔ امکانات برنزی','پروژه‌های متوسط پایتون و داده','ترمینال محدود در میزکار','۱۰ پروژهٔ فعال هم‌زمان','دسترسی به دریچه'],
-        'quotas'=>['projects'=>10,'ram_mb'=>512,'file_mb'=>25,'project_mb'=>200,'storage_mb'=>500,'exec_seconds'=>20],
+        'quotas'=>['projects'=>10,'ram_mb'=>512,'file_mb'=>25,'project_mb'=>200,'storage_mb'=>500,'exec_seconds'=>20,'cpu_millis'=>1000,'concurrent_runs'=>2,'run_per_5h'=>200,'run_history'=>150,'run_history_mb'=>32],
         'workspace'=>['editor'=>'extended','terminal'=>true,'execution'=>true,'history'=>false,'multi_file'=>true],
+        'features'=>['editor'=>'full','execution'=>'full','output'=>'full','errors'=>'full','files'=>'full','multi_file'=>'full','folders'=>'full','terminal'=>'limited','dependencies'=>'full','workspace_save'=>'full','run_history'=>'full','concurrency'=>'limited',
+            'project_create'=>'full','project_manage'=>'full','project_organize'=>'full','project_categories'=>'full','file_storage'=>'full','project_notes'=>'full','project_status'=>'full','project_priority'=>'full','project_tasks'=>'full','project_archive'=>'full','project_history'=>'limited','project_restore'=>'limited','active_projects'=>'full'],
         'sla_hours'=>48,'nova'=>0,
         'limits'=>[['پروژهٔ فعال','۱۰ پروژه'],['حافظهٔ هر اجرا','۵۱۲ مگابایت'],['حجم هر فایل','۲۵ مگابایت'],['فضای هر پروژه','۲۰۰ مگابایت'],['زمان اجرا','۲۰ ثانیه'],['پاسخ اولیهٔ پشتیبانی','۴۸ ساعت کاری']]],
     'gold' => ['name'=>'طلایی','price'=>7500000,'annual'=>76500000,'rank'=>3,'projects'=>25,'nova'=>0,'tag'=>'پیشنهاد ما','summary'=>'پروژه‌های پیشرفتهٔ پایتون و یادگیری ماشین با تحلیل پیشرفت',
         'features'=>['همهٔ امکانات نقره‌ای','پروژه‌های پیشرفته و یادگیری ماشین','ترمینال کامل میزکار','تحلیل پیشرفت و گزارش‌ها','۲۵ پروژهٔ فعال هم‌زمان'],
-        'quotas'=>['projects'=>25,'ram_mb'=>1024,'file_mb'=>50,'project_mb'=>500,'storage_mb'=>2000,'exec_seconds'=>40],
+        'quotas'=>['projects'=>25,'ram_mb'=>1024,'file_mb'=>50,'project_mb'=>500,'storage_mb'=>2000,'exec_seconds'=>40,'cpu_millis'=>2000,'concurrent_runs'=>2,'run_per_5h'=>600,'run_history'=>400,'run_history_mb'=>64],
         'workspace'=>['editor'=>'professional','terminal'=>true,'execution'=>true,'history'=>true,'multi_file'=>true],
+        'features'=>['editor'=>'full','execution'=>'full','output'=>'full','errors'=>'full','files'=>'full','multi_file'=>'full','folders'=>'full','terminal'=>'full','dependencies'=>'full','workspace_save'=>'full','run_history'=>'full','concurrency'=>'limited',
+            'project_create'=>'full','project_manage'=>'full','project_organize'=>'full','project_categories'=>'full','file_storage'=>'full','project_notes'=>'full','project_status'=>'full','project_priority'=>'full','project_tasks'=>'full','project_archive'=>'full','project_history'=>'full','project_restore'=>'full','active_projects'=>'full'],
         'sla_hours'=>24,'nova'=>0,
         'limits'=>[['پروژهٔ فعال','۲۵ پروژه'],['حافظهٔ هر اجرا','۱۰۲۴ مگابایت'],['حجم هر فایل','۵۰ مگابایت'],['فضای هر پروژه','۵۰۰ مگابایت'],['زمان اجرا','۴۰ ثانیه'],['پاسخ اولیهٔ پشتیبانی','۲۴ ساعت کاری']]],
     'titanium' => ['name'=>'تیتانیومی','price'=>12500000,'annual'=>127500000,'rank'=>4,'projects'=>50,'nova'=>0,'tag'=>'حرفه‌ای','summary'=>'پروژه‌های تخصصی هوش مصنوعی با بیشترین منابع و تحلیل شکاف مهارت',
         'features'=>['همهٔ امکانات طلایی','پروژه‌های تخصصی هوش مصنوعی','بیشترین منابع اجرا','تحلیل شکاف مهارت','۵۰ پروژهٔ فعال هم‌زمان'],
-        'quotas'=>['projects'=>50,'ram_mb'=>2048,'file_mb'=>100,'project_mb'=>1024,'storage_mb'=>5000,'exec_seconds'=>60],
+        'quotas'=>['projects'=>50,'ram_mb'=>2048,'file_mb'=>100,'project_mb'=>1024,'storage_mb'=>5000,'exec_seconds'=>60,'cpu_millis'=>2000,'concurrent_runs'=>4,'run_per_5h'=>2000,'run_history'=>1000,'run_history_mb'=>128],
         'workspace'=>['editor'=>'professional','terminal'=>true,'execution'=>true,'history'=>true,'multi_file'=>true],
+        'features'=>['editor'=>'full','execution'=>'full','output'=>'full','errors'=>'full','files'=>'full','multi_file'=>'full','folders'=>'full','terminal'=>'full','dependencies'=>'full','workspace_save'=>'full','run_history'=>'full','concurrency'=>'full',
+            'project_create'=>'full','project_manage'=>'full','project_organize'=>'full','project_categories'=>'full','file_storage'=>'full','project_notes'=>'full','project_status'=>'full','project_priority'=>'full','project_tasks'=>'full','project_archive'=>'full','project_history'=>'full','project_restore'=>'full','active_projects'=>'full'],
         'sla_hours'=>8,'nova'=>0,
         'limits'=>[['پروژهٔ فعال','۵۰ پروژه'],['حافظهٔ هر اجرا','۲۰۴۸ مگابایت'],['حجم هر فایل','۱۰۰ مگابایت'],['فضای هر پروژه','۱ گیگابایت'],['زمان اجرا','۶۰ ثانیه'],['پاسخ اولیهٔ پشتیبانی','۸ ساعت کاری']]],
 ];

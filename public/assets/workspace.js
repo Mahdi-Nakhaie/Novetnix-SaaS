@@ -122,7 +122,7 @@
     if (!artifactUrls.length) { const empty = document.createElement('p'); empty.className = 'ws-plots-empty'; empty.textContent = 'نموداری در خروجی این اجرا وجود ندارد. نمودار را باز نگه دار یا با plt.savefig("chart.png") ذخیره کن.'; gallery.append(empty); }
     return artifactUrls.length;
   }
-  let multiFileState = null;
+  let multiFileState = null, runBudget = null, planInfo = null, capabilities = null;
   // The server decides multi-file access; the editor only reports it, so a
   // plan change is never something the browser can talk its way around.
   function renderMultiFile(info) {
@@ -164,8 +164,9 @@
     const locked = busy || downloading !== null;
     code.readOnly = datasetPaths.has(selected) || locked;
     Object.values(buttons).forEach(button => { button.disabled = !ready || locked; });
-    buttons.run.disabled = !ready || locked || !runner;
-    buttons.run.textContent = active() ? 'بررسی وضعیت اجرا' : requestKey ? 'تلاش مجدد همان درخواست' : 'اجرای Python';
+    const budgetSpent = runBudget !== null && runBudget.limit > 0 && runBudget.remaining === 0;
+    buttons.run.disabled = !ready || locked || !runner || budgetSpent;
+    buttons.run.textContent = active() ? 'بررسی وضعیت اجرا' : requestKey ? 'تلاش مجدد همان درخواست' : budgetSpent ? 'سهمیهٔ ۵ ساعت تکمیل شد' : 'اجرای Python';
     buttons.cancel.disabled = !ready || locked || !active();
     if (termEl('stop')) termEl('stop').disabled = !ready || !active();
     if (buttons.assess) buttons.assess.disabled = !ready || locked || !runner || active() || requestKey !== null;
@@ -325,6 +326,23 @@
     Object.entries({csrf, id: project, revision, ...values}).forEach(([key, value]) => data.append(key, String(value)));
     return data;
   }
+  // The five-hour command allowance is a plan value the server computed; the
+  // panel only shows it and blocks the button when it is spent.
+  const fa5 = value => Number(value).toLocaleString('fa-IR');
+  function renderBudget() {
+    const node = root.querySelector('[data-ws-budget]');
+    if (!node || !runBudget) return;
+    if (!runBudget.limit) { node.textContent = 'سهمیهٔ اجرا تعریف نشده'; node.dataset.state = 'none'; return; }
+    node.textContent = 'اجرا در ۵ ساعت: ' + fa5(runBudget.used) + ' از ' + fa5(runBudget.limit);
+    node.dataset.state = runBudget.remaining === 0 ? 'empty' : 'ok';
+    const reset = root.querySelector('[data-ws-budget-reset]');
+    if (reset) reset.hidden = !(runBudget.remaining === 0 && runBudget.reset_at);
+  }
+  async function refreshBudget() {
+    try { runBudget = (await request('/workspace/data?id=' + project)).budget || runBudget; renderBudget(); refreshButtons(); }
+    catch (error) { /* the next load retries; the button state stays as shown */ }
+  }
+
   async function load() {
     const state = await request('/workspace/data?id=' + project);
     selected = ''; files = {...state.files}; datasetPaths = new Set(state.dataset_paths || []); revision = state.revision; runner = state.runner_ready; dirty = false; ready = true;
@@ -337,7 +355,9 @@
       else if (state.pending_run.remote_id) runId = Number(state.pending_run.id);
     }
     if (state.entrypoint && !state.pending_run) entry.value = state.entrypoint;
+    runBudget = state.budget || null; planInfo = state.plan || null; capabilities = state.capabilities || null;
     renderMultiFile(state.multi_file);
+    renderBudget();
     select(files['main.py'] ? 'main.py' : Object.keys(files)[0] || '');
     message('نسخه ' + revision.toLocaleString('fa-IR') + ' از سرور باز شد.' + (runner ? '' : ' موتور اجرا راه‌اندازی نشده است؛ ذخیره فایل‌ها فعال است.'));
     refreshButtons();

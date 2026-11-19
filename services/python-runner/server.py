@@ -28,16 +28,45 @@ MAX_BODY = 7_500_000
 DOCKER_ENV = {'PATH': '/usr/local/bin:/usr/bin:/bin', 'HOME': '/nonexistent'}
 
 
-def docker_command(image, container):
+# The account's plan decides the ceilings, but the sandbox is the one that
+# enforces them: a value above the host's safe maximum is clamped here, not
+# trusted from the caller. `limits` is validated in submit().
+MAX_MEMORY_MB = 2048
+MAX_CPU_MILLIS = 2000
+MAX_SECONDS = 60
+MAX_CONCURRENT = 4
+DEFAULT_LIMITS = {'memory_mb': 512, 'cpu_millis': 1000, 'seconds': 40, 'concurrent_runs': 1}
+
+
+def job_limits(payload):
+    raw = payload.get('limits')
+    if raw is None:
+        return dict(DEFAULT_LIMITS)
+    if type(raw) is not dict or set(raw) != set(DEFAULT_LIMITS):
+        raise ValueError('Invalid resource limits.')
+    for key, value in raw.items():
+        if type(value) is not int or value <= 0:
+            raise ValueError('Invalid resource limits.')
+    return {'memory_mb': min(raw['memory_mb'], MAX_MEMORY_MB),
+            'cpu_millis': min(raw['cpu_millis'], MAX_CPU_MILLIS),
+            'seconds': min(raw['seconds'], MAX_SECONDS),
+            'concurrent_runs': min(raw['concurrent_runs'], MAX_CONCURRENT)}
+
+
+def docker_command(image, container, limits=None):
     if not re.fullmatch(r'[A-Za-z0-9./:_-]+@sha256:[a-f0-9]{64}', image):
         raise ValueError('A reviewed image pinned by sha256 digest is required.')
     if not re.fullmatch(r'noventix-[a-f0-9-]{36}', container):
         raise ValueError('Invalid container name.')
+    limits = limits or DEFAULT_LIMITS
+    memory = str(int(limits['memory_mb'])) + 'm'
+    cpus = ('%g' % (limits['cpu_millis'] / 1000.0))
+    cpu_seconds = max(1, int(limits['seconds'])) * limits['cpu_millis'] // 1000
     return ['docker', 'create', '--pull=never', '--name', container, '--runtime=runsc', '--network=none',
             '--read-only', '--user=65532:65532', '--cap-drop=ALL',
             '--security-opt=no-new-privileges', '--pids-limit=64',
-            '--memory=512m', '--memory-swap=512m', '--cpus=1', '--cgroupns=private',
-            '--ulimit=core=0:0', '--ulimit=nofile=64:64', '--ulimit=cpu=20:21',
+            '--memory=' + memory, '--memory-swap=' + memory, '--cpus=' + cpus, '--cgroupns=private',
+            '--ulimit=core=0:0', '--ulimit=nofile=64:64', '--ulimit=cpu=%d:%d' % (cpu_seconds, cpu_seconds + 1),
             '--tmpfs=/workspace:rw,noexec,nosuid,nodev,size=16m,uid=65532,gid=65532,mode=0700',
             '--tmpfs=/tmp:rw,noexec,nosuid,nodev,size=16m,uid=65532,gid=65532,mode=0700',
             '--workdir=/workspace', '--log-driver=none', '-i', image,
@@ -66,8 +95,10 @@ def execute(job, image, cancelled):
         requirements(files)
     except ValueError as error:
         return {'state': 'dependency_error', 'stdout': '', 'stderr': str(error), 'files': {}}
+    limits = job_limits(job)
+    wall_clock = limits['seconds']
     name = 'noventix-' + job['id']
-    command = docker_command(image, name)
+    command = docker_command(image, name, limits)
     output = bytearray()
     state = None
     started = time.monotonic()
@@ -97,7 +128,7 @@ def execute(job, image, cancelled):
             while True:
                 if cancelled():
                     state = 'cancelled'; break
-                if time.monotonic() - started > 40:
+                if time.monotonic() - started > wall_clock:
                     state = 'timeout'; break
                 ready = selector.select(0.1)
                 if ready:
@@ -154,7 +185,9 @@ class Queue:
         with self.connect() as db:
             db.execute('PRAGMA journal_mode=WAL')
             db.execute('CREATE TABLE IF NOT EXISTS jobs (id TEXT PRIMARY KEY, owner INTEGER NOT NULL, request_id TEXT NOT NULL, fingerprint TEXT NOT NULL, state TEXT NOT NULL, payload TEXT NOT NULL, result TEXT, created REAL NOT NULL, UNIQUE(owner,request_id))')
-            db.execute("CREATE UNIQUE INDEX IF NOT EXISTS one_active_owner ON jobs(owner) WHERE state IN ('queued','running','cancelling')")
+            # The plan sets the per-owner number of simultaneous runs, so the
+            # database no longer caps every owner at one. submit() enforces it.
+            db.execute('DROP INDEX IF EXISTS one_active_owner')
 
     def connect(self):
         db = sqlite3.connect(self.path, timeout=10)
@@ -173,7 +206,8 @@ class Queue:
         dataset_paths = payload.get('dataset_paths', [])
         if not isinstance(dataset_paths, list) or len(dataset_paths) > 100 or any(not isinstance(p, str) or not re.fullmatch(r'datasets/[a-f0-9]{32}/.+', p) or p not in files for p in dataset_paths):
             raise ValueError('Invalid dataset references.')
-        normalized = {'owner': owner, 'request_id': key, 'files': files, 'entrypoint': entry, 'dataset_paths': dataset_paths}
+        limits = job_limits(payload)
+        normalized = {'owner': owner, 'request_id': key, 'files': files, 'entrypoint': entry, 'dataset_paths': dataset_paths, 'limits': limits}
         if 'assessment' in payload:
             spec = payload['assessment']
             if not isinstance(spec, dict) or spec.get('key') not in {p['key'] for p in grading.definitions()} or spec.get('version') != grading.version() or entry != 'main.py' or dataset_paths:
@@ -194,9 +228,9 @@ class Queue:
                 raise OverflowError('History capacity reached.')
             if db.execute("SELECT COUNT(*) FROM jobs WHERE state IN ('queued','running','cancelling')").fetchone()[0] >= 32:
                 raise OverflowError('Queue is full.')
-            if db.execute('SELECT COUNT(*) FROM jobs WHERE owner=? AND created>?', (owner, now - 60)).fetchone()[0] >= 10:
-                raise OverflowError('Run rate limit exceeded.')
-            if db.execute("SELECT id FROM jobs WHERE owner=? AND state IN ('queued','running','cancelling')", (owner,)).fetchone():
+            # The per-owner ceiling is the plan's number of simultaneous
+            # runs, sent with the job and clamped in job_limits().
+            if db.execute("SELECT COUNT(*) FROM jobs WHERE owner=? AND state IN ('queued','running','cancelling')", (owner,)).fetchone()[0] >= limits['concurrent_runs']:
                 raise OverflowError('An execution is already active for this owner.')
             identifier = str(uuid.uuid4())
             input_path = self.inputs / (identifier + '.json')

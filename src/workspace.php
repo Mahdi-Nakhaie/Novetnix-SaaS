@@ -18,11 +18,14 @@ require_once __DIR__.'/workspace_terminal.php';
 function ws_limits(?array $user): array {
     // A request that has not resolved an account yet still needs a safe floor;
     // callers that know the owner pass it explicitly.
-    $plan=entitlement_plan($user);
+    $plan=entitlement_effective_plan($user);
     return [
         'file'=>max(1,entitlement_quota($plan,'file_mb'))*1048576,
         'project'=>max(1,entitlement_quota($plan,'project_mb'))*1048576,
         'storage'=>max(1,entitlement_quota($plan,'storage_mb'))*1048576,
+        'projects'=>max(1,entitlement_quota($plan,'projects')),
+        'run_history'=>max(1,entitlement_quota($plan,'run_history')),
+        'run_history_bytes'=>max(1,entitlement_quota($plan,'run_history_mb'))*1048576,
     ];
 }
 
@@ -78,7 +81,8 @@ function ws_lock_user(int $userId): void {
 // The plan comes from the same subscriptions query the rest of the site uses,
 // so a downgraded or expired account keeps its files but not its former ceiling.
 function ws_user_limits(int $userId): array {
-    return ['id'=>$userId,'plan'=>plan_for(['id'=>$userId])];
+    $user=['id'=>$userId];
+    return ['id'=>$userId,'plan'=>entitlement_effective_plan($user)];
 }
 function ws_quota_limit(int $userId): int { return ws_limits(ws_user_limits($userId))['storage']; }
 function ws_project_limit(int $userId): int { return ws_limits(ws_user_limits($userId))['project']; }
@@ -125,7 +129,7 @@ function ws_create(int $userId,int $templateId,string $title,?int $catalogIndex=
             if ($workspace) { if ($ownsTransaction) $pdo->commit(); return (int)$workspace; }
         }
         if (mb_strlen($title)<1 || mb_strlen($title)>180) throw new InvalidArgumentException('عنوان باید بین ۱ تا ۱۸۰ نویسه باشد.');
-        if ((int)q('SELECT COUNT(*) FROM project_workspaces w JOIN projects p ON p.id=w.project_id WHERE p.user_id=?',[$userId])->fetchColumn()>=20) throw new InvalidArgumentException('حداکثر بیست پروژه ذخیره‌شده مجاز است.');
+        if ((int)q('SELECT COUNT(*) FROM project_workspaces w JOIN projects p ON p.id=w.project_id WHERE p.user_id=?',[$userId])->fetchColumn()>=$limits['projects']) throw new InvalidArgumentException('سقف پروژهٔ پلن شما ('.$limits['projects'].' پروژه) تکمیل است.');
         ws_quota($userId,$manifest['bytes']);
         if ($catalogIndex===null) $catalogIndex=min(0,(int)q('SELECT MIN(catalog_index) FROM projects WHERE user_id=?',[$userId])->fetchColumn())-1;
         $existing=q('SELECT id FROM projects WHERE user_id=? AND catalog_index=?',[$userId,$catalogIndex])->fetchColumn();
@@ -376,7 +380,7 @@ function ws_get(string $path): never {
         $pending=q("SELECT id,request_key,entrypoint,remote_id FROM workspace_runs WHERE project_id=? AND state IN ('submitting','queued','running','cancelling') ORDER BY id DESC LIMIT 1",[$row['project_id']])->fetch();
         $material=hf_materialize((int)$row['project_id'],json_decode($row['files_json'],true,512,JSON_THROW_ON_ERROR)+hf_refs((int)$row['project_id']));
         $sources=0; foreach ($material as $name=>$file) if ($file['kind']==='file' && str_ends_with($name,'.py')) $sources++;
-        ws_reply(200,['id'=>(int)$row['project_id'],'pending_run'=>$pending?:null,'revision'=>(int)$row['revision'],'title'=>$row['title'],'files'=>(object)$material,'dataset_paths'=>array_keys(hf_refs((int)$row['project_id'])),'entrypoint'=>$row['entrypoint'] ?? 'main.py','multi_file'=>entitlement_multi_file_detail($u,$sources),'runner_ready'=>ws_runner_ready()]);
+        ws_reply(200,['id'=>(int)$row['project_id'],'pending_run'=>$pending?:null,'revision'=>(int)$row['revision'],'title'=>$row['title'],'files'=>(object)$material,'dataset_paths'=>array_keys(hf_refs((int)$row['project_id'])),'entrypoint'=>$row['entrypoint'] ?? 'main.py','multi_file'=>entitlement_multi_file_detail($u,$sources),'runner_ready'=>ws_runner_ready(),'plan'=>entitlement_current($u),'capabilities'=>entitlement_workspace_capabilities($u),'budget'=>entitlement_run_budget($u,$userId)]);
     } catch (InvalidArgumentException $e) { ws_fail($e->getMessage()); } catch (HfError $e) { ws_fail($e->getMessage(),503); } catch (Throwable $e) { ws_fail('خواندن پروژه یا سرویس اجرا ممکن نشد.',503); }
 }
 function ws_template_save(): never {
@@ -454,6 +458,9 @@ function ws_post(string $path): never {
             $definition=lp_definition((int)$row['catalog_index']);
             $assessment=($_POST['assess'] ?? '')==='1';
             if ($assessment && (!$definition || $entry!=='main.py' || hf_refs($id))) throw new InvalidArgumentException('ارزیابی فقط برای پروژه آموزشی با main.py و داده‌های تعریف‌شده فعال است.');
+            // Execution is a plan capability: Bronze and above run code, Free
+            // only edits files. Checked before any run row is written.
+            if ($terminal==='' && !entitlement_has($u,'execution')) ws_fail('اجرای کد پایتون در پلن شما فعال نیست؛ با ارتقای پلن فعال می‌شود.',403);
             $pdo=db(); $pdo->beginTransaction();
             try {
                 ws_lock_user($userId);
@@ -461,6 +468,11 @@ function ws_post(string $path): never {
                 if ($run && (($run['assessment_key']!==null)!==$assessment || ($run['assessment_key']!==null && $run['assessment_key']!==$definition['key']))) throw new InvalidArgumentException('شناسه درخواست قبلاً برای اجرای متفاوت استفاده شده است.');
                 if (!$run) {
                     $row=ws_owned($userId,$id);
+                    // The five-hour command budget is spent in the same
+                    // transaction that records the run, so parallel requests
+                    // cannot both pass on the last slot.
+                    $budget=entitlement_run_budget($u,$userId);
+                    if ($budget['limit']>0 && $budget['used']>=$budget['limit']) throw new InvalidArgumentException('سهمیهٔ اجرای کد پلن شما در پنج ساعت اخیر ('.$budget['limit'].' اجرا) تکمیل است؛ پس از پایان این بازه دوباره می‌توانید اجرا کنید.');
                     // The session budget is spent inside the same transaction that
                     // creates the run, so a rejected command never costs a slot.
                     if ($sessionId!=='') ws_terminal_admit($userId,$id,$sessionId);
@@ -486,9 +498,10 @@ function ws_post(string $path): never {
                         if ($multi['blocked']) throw new InvalidArgumentException('اجرای پروژه چندفایلی در پلن شما مجاز نیست؛ سقف این پلن '.$multi['limit'].' فایل است.');
                     }
                     q('UPDATE project_workspaces SET entrypoint=? WHERE project_id=?',[$entry,$id]);
-                    if ((int)q('SELECT COUNT(*) FROM workspace_runs r JOIN projects p ON p.id=r.project_id WHERE p.user_id=?',[$userId])->fetchColumn()>=100) throw new InvalidArgumentException('سقف تاریخچه اجرا تکمیل است؛ مدیر باید نگهداری تاریخچه را بررسی کند.');
+                    $limit=ws_limits($u);
+                    if ((int)q('SELECT COUNT(*) FROM workspace_runs r JOIN projects p ON p.id=r.project_id WHERE p.user_id=?',[$userId])->fetchColumn()>=$limit['run_history']) throw new InvalidArgumentException('سقف تاریخچه اجرای پلن شما ('.$limit['run_history'].' اجرا) تکمیل است؛ اجراهای قبلی در آخرین خروجی هر پروژه باقی می‌مانند.');
                     $history=(int)q('SELECT COALESCE(SUM(LENGTH(r.snapshot_json)+COALESCE(LENGTH(r.result_json),0)),0) FROM workspace_runs r JOIN projects p ON p.id=r.project_id WHERE p.user_id=?',[$userId])->fetchColumn();
-                    if ($history+16777216>67108864) throw new InvalidArgumentException('سهمیه تاریخچه اجرا تکمیل است؛ فایل‌های پروژه محفوظ‌اند و مدیر باید تاریخچه را آرشیو کند.');
+                    if ($history+16777216>$limit['run_history_bytes']) throw new InvalidArgumentException('سهمیه تاریخچه اجرا تکمیل است؛ فایل‌های پروژه محفوظ‌اند و سابقهٔ قدیمی‌تر حذف می‌شود.');
                     q('INSERT INTO workspace_runs(project_id,request_key,revision,entrypoint,snapshot_json,assessment_key,assessment_version) VALUES (?,?,?,?,?,?,?)',[$id,$key,$revision,$entry,json_encode((object)($files+hf_refs($id)),JSON_THROW_ON_ERROR),$assessment?$definition['key']:null,$assessment?lp_version():null]);
                     $run=q('SELECT * FROM workspace_runs WHERE id=?',[(int)$pdo->lastInsertId()])->fetch();
                 }
@@ -498,7 +511,11 @@ function ws_post(string $path): never {
             // never recorded must not consume a session slot.
             if ($sessionId!=='') ws_terminal_record($userId,$id,$sessionId);
             if (!$run['remote_id']) {
-                $payload=['owner'=>$userId,'request_id'=>'p'.$id.'-'.$key,'entrypoint'=>$run['entrypoint'],'dataset_paths'=>array_keys(array_filter(json_decode($run['snapshot_json'],true,512,JSON_THROW_ON_ERROR),static fn($file)=>($file['kind'] ?? '')==='dataset')),'files'=>ws_manifest(hf_materialize($id,json_decode($run['snapshot_json'],true,512,JSON_THROW_ON_ERROR)))['files']];
+                $plan=entitlement_effective_plan($u);
+                $payload=['owner'=>$userId,'request_id'=>'p'.$id.'-'.$key,'entrypoint'=>$run['entrypoint'],'dataset_paths'=>array_keys(array_filter(json_decode($run['snapshot_json'],true,512,JSON_THROW_ON_ERROR),static fn($file)=>($file['kind'] ?? '')==='dataset')),'files'=>ws_manifest(hf_materialize($id,json_decode($run['snapshot_json'],true,512,JSON_THROW_ON_ERROR)))['files'],
+                    // Resource ceilings are plan values; the sandbox applies them
+                    // as the container's own limits rather than trusting the code.
+                    'limits'=>['memory_mb'=>entitlement_quota($plan,'ram_mb'),'cpu_millis'=>entitlement_quota($plan,'cpu_millis'),'seconds'=>entitlement_quota($plan,'exec_seconds'),'concurrent_runs'=>entitlement_quota($plan,'concurrent_runs')]];
                 if ($run['assessment_key']!==null) $payload['assessment']=['key'=>$run['assessment_key'],'version'=>$run['assessment_version']];
                 $remote=ws_runner('POST','/jobs',$payload);
                 if (!preg_match('/^[a-f0-9-]{36}$/D',(string)($remote['id'] ?? ''))) throw new RuntimeException('Invalid runner ID.');
