@@ -1405,12 +1405,26 @@ body.is-panel:not(.is-admin) .pn-projects__section {
 
 body.is-panel:not(.is-admin) .pn-projects__head {
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--nv-s4);
+  align-items: center;
+  gap: var(--nv-s3);
   flex-wrap: wrap;
-  padding-block-end: var(--nv-s3);
+  padding-block-end: var(--nv-s4);
   border-bottom: 1px solid var(--pn-line);
+}
+
+/* A small raised plate beside each section title: the heading keeps its text
+   weight, the icon only anchors the eye. */
+body.is-panel:not(.is-admin) .pn-projects__head-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  flex: none;
+  border: 1px solid var(--nv-purple-line);
+  border-radius: var(--nv-r-md);
+  background: linear-gradient(160deg, var(--nv-purple-soft), #fff);
+  color: var(--nv-purple-strong);
+  box-shadow: inset 0 1px 0 #fff;
 }
 
 body.is-panel:not(.is-admin) .pn-projects__head h2 {
@@ -1420,10 +1434,17 @@ body.is-panel:not(.is-admin) .pn-projects__head h2 {
   line-height: 1.5;
 }
 
-body.is-panel:not(.is-admin) .pn-projects__head span {
-  color: var(--pn-muted);
-  font-size: 0.92rem;
-  font-weight: 600;
+body.is-panel:not(.is-admin) .pn-projects__head .pn-projects__count {
+  margin-inline-start: auto;
+  padding: var(--nv-s1) var(--nv-s3);
+  border: 1px solid var(--pn-line);
+  border-radius: var(--nv-r-full);
+  background: var(--nv-surface-2);
+  color: var(--pn-ink-2);
+  font-size: 0.86rem;
+  font-weight: 700;
+  line-height: 1.8;
+  white-space: nowrap;
 }
 
 /* --- Category scope ------------------------------------------------------ */
@@ -1677,6 +1698,41 @@ body.is-panel:not(.is-admin) .pn-project__note {
   line-height: 1.9;
 }
 
+/* --- Published exercises: a distinct card, so an exercise never reads like
+   the learner's own project. A gold spine on the reading edge, a mono-glyph
+   plate, and the same elevation the project cards use. --- */
+body.is-panel:not(.is-admin) .pn-project.pn-exercise {
+  padding-inline-start: calc(var(--nv-s6) + 6px);
+  background:
+    radial-gradient(120% 90% at 100% 0%, rgb(184 134 11 / 0.07), transparent 60%),
+    var(--pn-surface);
+}
+
+body.is-panel:not(.is-admin) .pn-exercise__spine {
+  position: absolute;
+  inset-block: var(--nv-s5);
+  inset-inline-start: var(--nv-s3);
+  width: 3px;
+  border-radius: var(--nv-r-full);
+  background: linear-gradient(180deg, var(--nv-gold), var(--nv-gold-line));
+}
+
+body.is-panel:not(.is-admin) .pn-exercise__glyph {
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  flex: none;
+  border: 1px solid var(--nv-gold-line);
+  border-radius: var(--nv-r-sm);
+  background: var(--nv-gold-soft);
+  color: var(--nv-gold-strong);
+}
+
+body.is-panel:not(.is-admin) .pn-project.pn-exercise:hover {
+  border-color: var(--nv-gold-line);
+}
+
 body.is-panel:not(.is-admin) .pn-project.is-trashed {
   background: #fbfafd;
   border-style: dashed;
@@ -1834,19 +1890,43 @@ body.is-panel:not(.is-admin) .pn-categories__list {
 }
 
 body.is-panel:not(.is-admin) .pn-category {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  justify-content: space-between;
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
   gap: var(--nv-s3) var(--nv-s4);
-  padding: var(--nv-s4) var(--nv-s5);
+  padding: var(--nv-s5);
   border: 1px solid var(--pn-line);
   border-radius: var(--nv-r-lg);
-  background: #fcfbfe;
-  transition: border-color var(--nv-t-fast) var(--nv-ease);
+  background: linear-gradient(180deg, #fdfcff, #fbfaff);
+  box-shadow: inset 0 1px 0 #fff;
+  transition: border-color var(--nv-t-medium) var(--nv-ease),
+    box-shadow var(--nv-t-medium) var(--nv-ease),
+    transform var(--nv-t-medium) var(--nv-ease);
 }
 
-body.is-panel:not(.is-admin) .pn-category:hover { border-color: var(--nv-purple-line); }
+@media (hover: hover) {
+  body.is-panel:not(.is-admin) .pn-category:hover {
+    border-color: var(--nv-purple-line);
+    box-shadow: var(--nv-shadow-sm);
+    transform: translateY(-2px);
+  }
+}
+
+/* The category's own first letter, on a small raised plate. */
+body.is-panel:not(.is-admin) .pn-category__plate {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--nv-purple-line);
+  border-radius: var(--nv-r-md);
+  background: linear-gradient(155deg, #fff, var(--nv-purple-soft));
+  color: var(--nv-purple-strong);
+  font-size: 1.15rem;
+  font-weight: 800;
+  box-shadow: 0 2px 6px rgb(40 18 62 / 0.08);
+}
 
 body.is-panel:not(.is-admin) .pn-category__main { min-width: 0; }
 
@@ -1867,9 +1947,20 @@ body.is-panel:not(.is-admin) .pn-category__main p {
 body.is-panel:not(.is-admin) .pn-category__main > span {
   display: inline-block;
   margin-block-start: var(--nv-s2);
-  color: var(--pn-muted);
+  padding: 2px var(--nv-s3);
+  border: 1px solid var(--nv-purple-line);
+  border-radius: var(--nv-r-full);
+  background: var(--nv-purple-soft);
+  color: var(--nv-purple-strong);
   font-size: 0.86rem;
-  font-weight: 700;
+  font-weight: 800;
+  line-height: 1.8;
+}
+
+body.is-panel:not(.is-admin) .pn-category__main > span.is-zero {
+  border-color: var(--pn-line);
+  background: var(--nv-surface-2);
+  color: var(--pn-muted);
 }
 
 body.is-panel:not(.is-admin) .pn-category__actions {
@@ -1877,6 +1968,17 @@ body.is-panel:not(.is-admin) .pn-category__actions {
   flex-wrap: wrap;
   align-items: center;
   gap: var(--nv-s2);
+  justify-content: flex-end;
+}
+
+@media (max-width: 720px) {
+  body.is-panel:not(.is-admin) .pn-category {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  body.is-panel:not(.is-admin) .pn-category__actions {
+    grid-column: 1 / -1;
+    justify-content: flex-start;
+  }
 }
 
 body.is-panel:not(.is-admin) .pn-category__edit {
@@ -2019,6 +2121,10 @@ body.is-panel:not(.is-admin) .pn-project {
     gap: var(--nv-s4);
   }
   body.is-panel:not(.is-admin) .pn-project { padding: var(--nv-s5); }
+  body.is-panel:not(.is-admin) .pn-project.pn-exercise {
+    padding-inline-start: calc(var(--nv-s5) + 4px);
+  }
+  body.is-panel:not(.is-admin) .pn-exercise__spine { inset-inline-start: var(--nv-s2); }
   body.is-panel:not(.is-admin) .pn-projects__head h2 { font-size: 1.15rem; }
   body.is-panel:not(.is-admin) .pn-projects__kpis dd { font-size: 1.55rem; }
   body.is-panel:not(.is-admin) .pn-projects__trash,

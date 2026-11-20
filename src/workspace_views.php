@@ -19,14 +19,18 @@ function ws_category_assign_form(array $row,array $categories,array $rules): voi
 function ws_categories_panel(array $u,array $rules): void {
     $categories=project_category_list((int)$u['id']);
     $count=count($categories); $limit=$rules['limit'];
-    echo '<section class="pn-projects__section pn-categories"><div class="pn-projects__head"><h2>دسته‌بندی پروژه‌ها</h2><span>'.fa($count).($limit!==null?' از '.fa($limit):'').' دسته</span></div>';
+    echo '<section class="pn-projects__section pn-categories"><div class="pn-projects__head"><span class="pn-projects__head-icon" aria-hidden="true">'.panel_icon('folder',18).'</span><h2>دسته‌بندی پروژه‌ها</h2><span class="pn-projects__count">'.fa($count).($limit!==null?' از '.fa($limit):'').' دسته</span></div>';
     echo '<p class="pn-categories__lead">پروژه‌های شخصی‌ات را دسته‌بندی کن تا بین تمرین‌ها، پروژه‌های آزاد و کارهای دوره گم نشوی. حذف یک دسته‌بندی، پروژه‌های آن را حذف نمی‌کند.</p>';
     if ($categories) {
         echo '<ul class="pn-categories__list">';
+        $categoryIndex=0;
         foreach ($categories as $category) {
             $projects=(int)($category['project_count'] ?? 0);
             $countLabel=$projects===0 ? 'بدون پروژه' : fa($projects).' پروژه';
-            echo '<li class="pn-category"><div class="pn-category__main"><h3>'.h($category['name']).'</h3>'.($category['description']!==''?'<p>'.nl2br(h((string)$category['description'])).'</p>':'').'<span'.($projects===0?' class="is-zero"':'').'>'.$countLabel.'</span></div><div class="pn-category__actions">';
+            // The plate shows the category's own first letter, so the list stays
+            // scannable without inventing an icon per category.
+            $initial=mb_substr(trim((string)$category['name']),0,1);
+            echo '<li class="pn-category" style="--i:'.($categoryIndex>8?8:$categoryIndex).'"><div class="pn-category__plate" aria-hidden="true">'.($initial!=='' ? h($initial) : panel_icon('folder',16)).'</div><div class="pn-category__main"><h3>'.h($category['name']).'</h3>'.($category['description']!==''?'<p>'.nl2br(h((string)$category['description'])).'</p>':'').'<span class="pn-category__count'.($projects===0?' is-zero':'').'">'.$countLabel.'</span></div><div class="pn-category__actions">';
             if ($projects>0) echo '<a class="pn-link-button" href="/dashboard/projects?category='.(int)$category['id'].'">دیدن پروژه‌ها</a>';
             if ($rules['editable']) {
                 echo '<details class="pn-category__edit"><summary>ویرایش</summary>';
@@ -34,6 +38,7 @@ function ws_categories_panel(array $u,array $rules): void {
                 ws_form('category/delete'); echo '<input type="hidden" name="id" value="'.(int)$category['id'].'"><button class="pn-btn pn-btn--ghost pn-btn--danger" data-confirm="«'.h($category['name']).'» حذف شود؟ پروژه‌های آن بدون دسته‌بندی می‌مانند و حذف نمی‌شوند.">حذف دسته‌بندی</button></form></details>';
             }
             echo '</div></li>';
+            $categoryIndex++;
         }
         echo '</ul>';
     } else {
@@ -100,7 +105,7 @@ function ws_index(array $u): void {
     if ($categoryFilter!=='uncategorized' && !(ctype_digit($categoryFilter) && in_array((int)$categoryFilter,$categoryIds,true))) $categoryFilter='';
     echo '<div class="pn-projects__section" data-category-section>';
 
-    echo '<div class="pn-projects__head"><h2>میزکارهای فعال</h2><span>'.fa($live).' میزکار</span></div>';
+    echo '<div class="pn-projects__head"><span class="pn-projects__head-icon" aria-hidden="true">'.panel_icon('window',18).'</span><h2>میزکارهای فعال</h2><span class="pn-projects__count">'.fa($live).' میزکار</span></div>';
     $activeRows=array_values(array_filter($wsRows,fn(array $row): bool=>$row['deleted_at']===null));
     if ($categories) {
         echo '<nav class="pn-projects__scope" aria-label="فیلتر بر اساس دسته‌بندی"><a href="/dashboard/projects"'.($categoryFilter===''?' aria-current="page"':'').'>همه <span>'.fa($live).'</span></a>';
@@ -157,14 +162,16 @@ function ws_index(array $u): void {
         echo '</div></details>';
     }
 
-    echo '<div class="pn-projects__section"><div class="pn-projects__head"><h2>تمرین‌های منتشرشده</h2><span>'.fa(count($templates)).' تمرین در دسترس</span></div>';
+    echo '<div class="pn-projects__section"><div class="pn-projects__head"><span class="pn-projects__head-icon" aria-hidden="true">'.panel_icon('badge',18).'</span><h2>تمرین‌های منتشرشده</h2><span class="pn-projects__count">'.fa(count($templates)).' تمرین در دسترس</span></div>';
     if (!$templates) {
         echo '<div class="pn-projects__empty"><strong>فعلاً تمرین منتشرشده‌ای نیست</strong><p>تمرین‌های کدنویسی دوره‌ها به‌محض انتشار، همین‌جا و در همین میزکار ظاهر می‌شوند.</p></div>';
     } else {
         echo '<div class="pn-projects__grid pn-projects__grid--templates">';
+        $templateIndex=0;
         foreach ($templates as $template) {
-            echo '<article class="pn-project"><div class="pn-project__top"><span class="pn-project__topic">تمرین دوره</span></div><h3>'.h($template['title']).'</h3><p class="pn-project__desc">'.h((string)$template['instructions']).'</p><div class="pn-project__foot">';
+            echo '<article class="pn-project pn-exercise" style="--i:'.($templateIndex>12?12:$templateIndex).'"><span class="pn-exercise__spine" aria-hidden="true"></span><div class="pn-project__top"><span class="pn-project__topic">تمرین دوره</span><span class="pn-exercise__glyph" aria-hidden="true">'.panel_icon('terminal',18).'</span></div><h3>'.h($template['title']).'</h3><p class="pn-project__desc">'.h((string)$template['instructions']).'</p><div class="pn-project__foot">';
             ws_form('create'); echo '<input type="hidden" name="template_id" value="'.(int)$template['id'].'"><button class="pn-btn pn-btn--primary">شروع یا ادامه</button></form></div></article>';
+            $templateIndex++;
         }
         echo '</div>';
     }
