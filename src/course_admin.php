@@ -12,9 +12,11 @@ function course_admin_save(string $path): never {
         if ($path==='admin/quiz-save') {
             $lesson=filter_var($_POST['lesson_id'] ?? '',FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);
             if (!$lesson || !q('SELECT id FROM lessons WHERE id=?',[$lesson])->fetchColumn()) throw new InvalidArgumentException('جلسه پیدا نشد.');
-            $pass=filter_var($_POST['pass_percent'] ?? '',FILTER_VALIDATE_INT,['options'=>['min_range'=>1,'max_range'=>100]]);
+            // The threshold is a product rule, not a form field: whatever the
+            // request carries is ignored and the exam always stores 80%.
+            $pass=EXAM_PASS_PERCENT;
             $questions=json_decode($_POST['questions'] ?? '',true,32,JSON_THROW_ON_ERROR);
-            if (!$pass || !is_array($questions) || !array_is_list($questions) || !$questions || count($questions)>50) throw new InvalidArgumentException('ساختار آزمون معتبر نیست.');
+            if (!is_array($questions) || !array_is_list($questions) || !$questions || count($questions)>50) throw new InvalidArgumentException('ساختار آزمون معتبر نیست.');
             foreach ($questions as $question) {
                 if (!is_array($question) || !is_string($question['prompt'] ?? null) || trim($question['prompt'])==='' || !is_array($question['options'] ?? null) || !array_is_list($question['options']) || count($question['options'])<2 || count($question['options'])>10 || !is_int($question['correct'] ?? null) || !isset($question['options'][$question['correct']])) throw new InvalidArgumentException('سؤال یا پاسخ آزمون معتبر نیست.');
                 foreach ($question['options'] as $option) if (!is_string($option) || trim($option)==='') throw new InvalidArgumentException('گزینه خالی مجاز نیست.');
@@ -73,5 +75,5 @@ function course_admin_forms(): void {
         else echo '<label>شناسه دوره<input name="course_id" type="number" min="1" required></label><label>ترتیب جلسه<input name="position" type="number" min="1" required></label><label>ویدیوی آپارات (آدرس یا کد امبد)<input name="video_url" dir="ltr" maxlength="500" placeholder="https://www.aparat.com/embed/frzh61x?..."></label>';
         echo '<label>عنوان<input name="title" maxlength="180" required></label><label>متن / شرح<textarea name="content" rows="5" required></textarea></label><label>وضعیت<select name="status"><option value="draft">پیش‌نویس</option><option value="published">منتشرشده</option></select></label><button class="btn btn-primary">ذخیره '.h($label).'</button></form>';
     }
-    form_start('admin/quiz-save');    echo '<h3>آزمون جلسه</h3><p>پاسخ صحیح، اندیس صفرمبنا دارد. تغییر سؤال، ارزیابی مجدد را لازم می‌کند.</p><label>شناسه جلسه<input name="lesson_id" type="number" min="1" required></label><label>درصد قبولی<input name="pass_percent" type="number" min="1" max="100" value="100" required></label><label>سؤال‌ها (JSON)<textarea name="questions" dir="ltr" rows="6" required placeholder="[{&quot;prompt&quot;:&quot;سؤال&quot;,&quot;options&quot;:[&quot;گزینه اول&quot;,&quot;گزینه دوم&quot;],&quot;correct&quot;:0}]"></textarea></label><button class="btn btn-primary">ذخیره آزمون</button></form></section>';
+    form_start('admin/quiz-save');    echo '<h3>آزمون جلسه</h3><p>پاسخ صحیح، اندیس صفرمبنا دارد. تغییر سؤال، ارزیابی مجدد را لازم می‌کند.</p><label>شناسه جلسه<input name="lesson_id" type="number" min="1" required></label><input type="hidden" name="pass_percent" value="'.EXAM_PASS_PERCENT.'"><p>حد قبولی این آزمون '.fa(EXAM_PASS_PERCENT).'٪ است و توسط سامانه تعیین می‌شود؛ از این فرم قابل تغییر نیست.</p><label>سؤال‌ها (JSON)<textarea name="questions" dir="ltr" rows="6" required placeholder="[{&quot;prompt&quot;:&quot;سؤال&quot;,&quot;options&quot;:[&quot;گزینه اول&quot;,&quot;گزینه دوم&quot;],&quot;correct&quot;:0}]"></textarea></label><button class="btn btn-primary">ذخیره آزمون</button></form></section>';
 }

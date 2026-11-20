@@ -32,6 +32,16 @@ class Node {
     this.style = { _v: {}, setProperty: (k, v) => { this.style._v[k] = v; }, removeProperty() {}, getPropertyValue: k => this.style._v[k] || '' };
   }
   get className() { return this.attributes.class || ''; }
+  // A checked radio unchecks the rest of its group, as a real document does.
+  get checked() { return Boolean(this._checked); }
+  set checked(value) {
+    this._checked = Boolean(value);
+    if (value && this.name && this.parentNode) {
+      const group = this.rootNode().all('input[name="' + this.name + '"]');
+      for (const other of group) if (other !== this) other._checked = false;
+    }
+  }
+  rootNode() { let node = this; while (node.parentNode) node = node.parentNode; return node; }
   set className(v) { this.attributes.class = v; }
   get textContent() {
     if (this.children.length) return this.children.map(c => c.textContent).join('');
@@ -49,7 +59,13 @@ class Node {
   }
   replaceChildren(...nodes) { this.children.forEach(n => { n.parentNode = null; }); this.children = []; this._text = ''; this.append(...nodes); }
   remove() { if (this.parentNode) this.parentNode.children = this.parentNode.children.filter(n => n !== this); }
-  setAttribute(name, value) { if (name.startsWith('data-')) this.dataset[name.slice(5).replace(/-([a-z])/g, (_, c) => c.toUpperCase())] = String(value); this.attributes[name] = String(value); }
+  setAttribute(name, value) {
+    if (name.startsWith('data-')) this.dataset[name.slice(5).replace(/-([a-z])/g, (_, c) => c.toUpperCase())] = String(value);
+    this.attributes[name] = String(value);
+    if (name === 'type') this.type = String(value);
+    if (name === 'name') this.name = String(value);
+    if (name === 'checked') this.checked = true;
+  }
   getAttribute(name) { return this.attributes[name] ?? null; }
   removeAttribute(name) { delete this.attributes[name]; }
   hasAttribute(name) { return name in this.attributes; }
@@ -79,7 +95,23 @@ class Node {
 }
 function matches(node, selector) {
   return selector.split(',').map(s => s.trim()).filter(Boolean).some(part => {
-    const last = part.split(/\s+/).pop();
+    // A descendant selector is satisfied when the last compound matches this
+    // node and every earlier compound matches one of its ancestors, in order.
+    const parts = part.split(/\s+/).filter(Boolean);
+    if (parts.length > 1) {
+      const ancestors = [];
+      for (let up = node.parentNode; up; up = up.parentNode) ancestors.push(up);
+      let cursor = 0;
+      for (let i = parts.length - 2; i >= 0; i--) {
+        let found = -1;
+        for (let j = cursor; j < ancestors.length; j++) {
+          if (matches(ancestors[j], parts[i])) { found = j; break; }
+        }
+        if (found < 0) return false;
+        cursor = found + 1;
+      }
+    }
+    const last = parts.pop();
     const m = last.match(/^([a-zA-Z]*)((?:\.[\w-]+|#[\w-]+|\[[^\]]+\]|:[a-z-]+)*)$/);
     if (!m) return false;
     const [, tag, rest] = m;
@@ -96,7 +128,8 @@ function matches(node, selector) {
       if (body.includes('=')) {
         const [key, raw] = body.split('=');
         const value = raw.replace(/^['"]|['"]$/g, '');
-        if (String(node.getAttribute(key) ?? '') !== value) return false;
+        const actual = node.getAttribute(key) ?? (key in node ? String(node[key]) : '');
+        if (String(actual) !== value) return false;
       } else if (node.getAttribute(body) === null) return false;
     }
     return true;

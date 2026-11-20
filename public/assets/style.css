@@ -1410,3 +1410,40 @@ body.is-panel .panel-content :is(.feature,.course-card,.project-card,.price-card
 .course-sales-faq p{margin:.5rem 0 0;font-size:.85rem;line-height:1.95;color:var(--ink-2)}
 @media(max-width:960px){.course-sales-hero-grid,.course-sales-body{grid-template-columns:minmax(0,1fr)}.course-sales-card,.course-sales-side{position:static}}
 @media(max-width:640px){.course-sales-grid{grid-template-columns:minmax(0,1fr)}.course-sales-sessions li{grid-template-columns:40px minmax(0,1fr)}.course-sales-sessions small{grid-column:2}}
+
+/* ==========================================================================
+   Sequential exam. The question, its options and the result are rendered by
+   exam.js from server state; these rules only style what it emits.
+   ========================================================================== */
+.quiz-lead{margin:.2rem 0 1rem;color:var(--ink-2);font-size:.92rem;line-height:1.95;max-width:70ch}
+.exam-start{display:flex;flex-wrap:wrap;align-items:center;gap:1rem;margin-block:.6rem 1rem}
+.exam-note{margin:0;color:var(--muted);font-size:.86rem}
+.exam-stage{margin-block:1rem}
+.exam-status{margin:.6rem 0 0;padding:.6rem .85rem;border-inline-start:3px solid var(--err);background:#fdecea;color:#8f1d16;border-radius:8px;font-size:.9rem;line-height:1.9}
+.exam-status[hidden]{display:none}
+.exam-progress{display:grid;gap:.45rem;margin-block-end:1rem}
+.exam-progress__label{margin:0;font-size:.85rem;font-weight:700;color:var(--ink-2)}
+.exam-question{border:1px solid var(--line);border-radius:14px;padding:1.1rem 1.2rem;margin:0;display:grid;gap:.9rem;background:var(--card)}
+.exam-question__prompt{font-weight:800;line-height:1.9;overflow-wrap:anywhere;padding:0;margin:0}
+.exam-options{display:grid;gap:.5rem}
+.exam-option{display:flex;align-items:flex-start;gap:.65rem;padding:.7rem .8rem;border:1px solid var(--line);border-radius:10px;cursor:pointer;line-height:1.85;overflow-wrap:anywhere;min-height:44px;transition:border-color .15s ease,background-color .15s ease}
+.exam-option:hover{border-color:var(--brand-line);background:var(--brand-soft)}
+.exam-option:has(input:checked){border-color:var(--brand);background:var(--brand-soft)}
+.exam-option input{flex:none;margin-top:.45rem;accent-color:var(--brand)}
+.exam-option__text{min-width:0}
+.exam-result{display:grid;gap:.8rem;padding:1.3rem 1.4rem;border-radius:16px;border:1px solid var(--line);background:var(--card)}
+.exam-result h3{margin:0;font-size:1.15rem;line-height:1.7}
+.exam-result.is-passed{border-color:#e0c98c;background:linear-gradient(180deg,#fdf8ec,#fff 65%)}
+.exam-result.is-passed h3{color:#7a5a05}
+.exam-result.is-passed::before{content:'✓';display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:#b8860b;color:#fff;font-weight:800}
+.exam-result.is-failed{border-color:var(--line-2);background:var(--card)}
+.exam-result.is-failed h3{color:var(--ink)}
+.exam-result__facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:.6rem 1rem;margin:0}
+.exam-result__facts dt{font-size:.78rem;color:var(--muted)}
+.exam-result__facts dd{margin:0;font-size:.95rem;font-weight:700;font-variant-numeric:tabular-nums}
+.exam-result__note{margin:0;font-size:.9rem;line-height:2;color:var(--ink-2);max-width:70ch}
+.exam-result .btn{justify-self:start}
+.exam-history{margin-block-start:1.6rem}
+.exam-history h3{font-size:1rem;margin-block:0 .6rem}
+@media(max-width:640px){.exam-result__facts{grid-template-columns:repeat(2,minmax(0,1fr))}.exam-question{padding:.9rem}}
+@media(prefers-reduced-motion:reduce){.exam-option,.nv-progress__bar{transition:none}}

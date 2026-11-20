@@ -181,6 +181,10 @@ function db(): PDO {
         try { $db->exec(file_get_contents(dirname(__DIR__).$restoreMigration)); } catch (Throwable $e) { }
         $terminalMigration=$driver==='mysql' ? '/database/migrations/011_workspace_terminal_sessions.mysql.sql' : '/database/migrations/011_workspace_terminal_sessions.sqlite.sql';
         try { $db->exec(file_get_contents(dirname(__DIR__).$terminalMigration)); } catch (Throwable $e) { }
+        // Attempts replace the single-page quiz; existing lesson_progress rows
+        // stay as they are and keep counting as completed lessons.
+        $examMigration=$driver==='mysql' ? '/database/migrations/012_quiz_attempts.mysql.sql' : '/database/migrations/012_quiz_attempts.sqlite.sql';
+        try { $db->exec(file_get_contents(dirname(__DIR__).$examMigration)); } catch (Throwable $e) { }
         glossary_backfill_legacy($db);
         glossary_seed_initial_drafts($db);
         glossary_expand_categories($db);

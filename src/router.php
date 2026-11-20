@@ -145,7 +145,7 @@ function route(): void {
                 }
             }
         }
-        head_page('فضای یادگیری','',true); notice(); page_course_workspace($course,$requestedLesson===null?'':(string)$requestedLesson); foot_page(true);
+        head_page('فضای یادگیری','',true); notice(); page_course_workspace($course,$requestedLesson===null?'':(string)$requestedLesson); echo '<script src="/assets/exam.js?v=1" defer></script>'; foot_page(true);
         return;
     }
     if (preg_match('~^progress/lesson/([1-9][0-9]*)$~D',$path,$match)) {

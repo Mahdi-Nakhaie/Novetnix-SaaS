@@ -417,31 +417,38 @@ function page_course_workspace(?array $course,string $requestedLesson): void {
     }
     echo '</section>';
     ws_lesson_exercises((int)$GLOBALS['me']['id'],(int)$current['id']);
-    echo '<section class="current-lesson lesson-quiz"><h2>آزمون پایان درس</h2>';
-    if ($course['quiz']) {
-        $result=$course['quiz']['result'] ?? null;
-        $passed=$result!==null && $result['score']>=(int)$course['quiz']['pass_percent'];
-        if ($result!==null) {
-            echo '<div class="quiz-result '.($passed?'is-passed':'is-failed').'"><strong>نمرهٔ شما: '.fa($result['score']).'٪</strong><span>'.($passed?'قبول — این جلسه تکمیل شد.':'قبول نشدید؛ حد قبولی '.fa($course['quiz']['pass_percent']).'٪ است. می‌توانید دوباره تلاش کنید.').'</span></div>';
+    // The exam replaces the old single-page quiz. The page renders the shell;
+    // exam.js fetches the current question and posts one answer at a time, so
+    // no earlier question ever reaches the browser again.
+    echo '<section class="current-lesson lesson-quiz" data-exam data-exam-lesson="'.(int)$current['id'].'" data-exam-csrf="'.h(csrf()).'"><h2>آزمون پایان درس</h2>';
+    if ($course['exam']) {
+        $exam=$course['exam'];
+        echo '<p class="quiz-lead">پرسش‌ها به ترتیب نمایش داده می‌شوند. پس از ثبت هر پاسخ، پرسش بعدی می‌آید و پاسخ ثبت‌شده قابل تغییر نیست. حد قبولی '.fa(EXAM_PASS_PERCENT).'٪ است.</p>';
+        if (!$exam['open'] && $exam['attempts']===0) {
+            echo '<div class="exam-start"><button type="button" class="btn btn-primary" data-exam-start>شروع آزمون</button><p class="exam-note">'.fa($exam['pass_percent']).'٪ پاسخ درست برای قبولی لازم است.</p></div>';
+        } elseif ($exam['open']) {
+            echo '<div class="exam-start"><button type="button" class="btn btn-primary" data-exam-resume>ادامهٔ آزمون جاری</button></div>';
         }
-        echo '<p>برای تکمیل درس باید به حداقل '.fa($course['quiz']['pass_percent']).'٪ پرسش‌ها پاسخ درست بدهید.</p>';
-        form_start('progress/save');
-        echo '<input type="hidden" name="quiz_submit" value="1"><input type="hidden" name="lesson_id" value="'.(int)$current['id'].'">';
-        foreach ($course['quiz']['questions'] as $i=>$question) {
-            $chosen=$result!==null && isset($result['answers'][$i]) ? (int)$result['answers'][$i] : null;
-            // Correct answers are only revealed after a pass; a failed attempt
-            // shows the score alone so the quiz cannot be solved by retrying.
-            $wrong=$passed && $chosen!==null && $chosen!==$question['correct'];
-            echo '<fieldset class="lesson-quiz-question'.($wrong?' is-wrong':'').'"><legend>'.fa($i+1).'. '.h($question['prompt']).'</legend>';
-            foreach ($question['options'] as $j=>$option) {
-                $mark='';
-                if ($passed && $j===$question['correct']) $mark=' <span class="quiz-mark is-correct">✓ پاسخ درست</span>';
-                elseif ($wrong && $j===$chosen) $mark=' <span class="quiz-mark is-wrong">✗ پاسخ شما</span>';
-                echo '<label><input type="radio" name="answers['.$i.']" value="'.$j.'"'.($chosen===$j?' checked':'').' required><span>'.h($option).$mark.'</span></label>';
+        $latest=$exam['latest'] ?? null;
+        if ($latest!==null) {
+            if ($latest['passed']) {
+                echo '<div class="quiz-result is-passed" data-exam-result-flag="passed"><strong>آزمون را با موفقیت قبول شدی!</strong><span>نمرهٔ '.fa($latest['score']).'٪ — این درس تکمیل شد.</span></div>';
+            } else {
+                echo '<div class="quiz-result is-failed" data-exam-result-flag="failed"><strong>متأسفانه در این آزمون قبول نشدی.</strong><span>نمرهٔ '.fa($latest['score']).'٪ — با کمی تمرین بیشتر می‌توانی دوباره امتحان کنی.</span></div>';
             }
-            echo '</fieldset>';
+            echo '<button type="button" class="btn btn-outline" data-exam-retake>شرکت مجدد در آزمون</button>';
         }
-        echo '<button type="submit" class="btn btn-primary">'.($result!==null && !$passed?'تلاش مجدد':'ثبت پاسخ‌ها').'</button></form>';
+        echo '<div class="exam-stage" data-exam-stage hidden aria-live="polite"></div>';
+        echo '<p class="exam-status" data-exam-status role="status" aria-live="polite"></p>';
+        if ($exam['history']) {
+            echo '<div class="exam-history"><h3>تاریخچهٔ تلاش‌ها</h3><div class="nv-table-wrap"><table class="nv-table"><caption class="nv-sr-only">تلاش‌های این آزمون</caption><thead><tr><th scope="col">تلاش</th><th scope="col">تاریخ</th><th scope="col">نمره</th><th scope="col">درست</th><th scope="col">وضعیت</th></tr></thead><tbody>';
+            foreach ($exam['history'] as $row) {
+                $label=$row['state']==='submitted' ? ($row['passed']?'قبول':'قبول نشده') : 'در جریان';
+                $badge=$row['state']!=='submitted' ? 'nv-badge' : ($row['passed']?'nv-badge nv-badge--success':'nv-badge nv-badge--danger');
+                echo '<tr><td class="nv-num">'.fa($row['number']).'</td><td class="nv-num">'.h(jdate((string)($row['submitted_at'] ?? $row['started_at']))).'</td><td class="nv-num">'.($row['score']===null?'—':fa($row['score']).'٪').'</td><td class="nv-num">'.($row['correct']===null?'—':fa($row['correct']).' از '.fa($exam['pass_percent']>0?count($course['quiz']['questions']):count($course['quiz']['questions']))).'</td><td><span class="'.h($badge).'">'.h($label).'</span></td></tr>';
+            }
+            echo '</tbody></table></div></div>';
+        }
     } else echo '<p>آزمون معتبری برای این درس منتشر نشده است؛ بازکردن درس یا تماشای ویدئو آن را تکمیل نمی‌کند.</p>';
     echo '</section><nav class="lesson-navigation" aria-label="ناوبری جلسه‌ها">';
     if ($selection['previous']) echo '<a class="lesson-nav-link" href="'.course_workspace_lesson_link($course['slug'],$selection['previous']).'"><span>← جلسهٔ قبلی</span><strong>'.h($selection['previous']['title']).'</strong></a>'; else echo '<span class="lesson-nav-link is-disabled"><span>← جلسهٔ قبلی</span><strong>ابتدای مسیر</strong></span>';

@@ -4,6 +4,7 @@ require_once __DIR__.'/data.php';
 require_once dirname(__DIR__).'/database/connection.php';
 require_once __DIR__.'/auth.php';
 require_once __DIR__.'/entitlements.php';
+require_once __DIR__.'/exam.php';
 require_once __DIR__.'/workspace.php';
 require_once __DIR__.'/project_categories.php';
 require_once __DIR__.'/darycheh.php';
@@ -136,12 +137,23 @@ function course_workspace(int $userId,string $slug,?int $requestedLesson=null): 
     // The quiz payload sent to the browser never carries the correct answers;
     // grading happens in submit_lesson_quiz() on the server.
     if ($course['quiz']) $course['quiz']['questions']=array_map(static fn(array $q): array=>['prompt'=>$q['prompt'],'options'=>$q['options']],$course['quiz']['questions']);
+    // The exam is now an attempt with its own state. What the page needs is
+    // read here, once, so the view never has to guess where an attempt stands.
     $course['quiz_result']=null;
-    if ($selectedId && isset($progress[$selectedId]) && $progress[$selectedId]['quiz_score']!==null) {
-        $course['quiz_result']=[
-            'score'=>(int)$progress[$selectedId]['quiz_score'],
-            'answers'=>json_decode((string)$progress[$selectedId]['quiz_answers'],true) ?: [],
+    $course['exam']=null;
+    if ($selectedId && $course['quiz']) {
+        $course['exam']=[
+            'available'=>true,
+            'pass_percent'=>EXAM_PASS_PERCENT,
+            'attempts'=>exam_attempt_count($userId,$selectedId),
+            'open'=>exam_open_attempt($userId,$selectedId)!==null,
+            'history'=>exam_history_for_lesson($userId,$selectedId),
         ];
+        $latest=$course['exam']['history'][0] ?? null;
+        if ($latest!==null && $latest['state']==='submitted') {
+            $course['quiz_result']=['score'=>$latest['score'],'answers'=>[]];
+            $course['exam']['latest']=$latest;
+        }
     }
     if ($course['quiz']) $course['quiz']['result']=$course['quiz_result'];
     return $course;
@@ -289,7 +301,8 @@ function lesson_quiz_passed(array $quiz,array $answers): ?bool {
         if (!is_string($answer) || !preg_match('/^(0|[1-9][0-9]*)$/D',$answer) || (int)$answer>=count($question['options'])) return null;
         if ((int)$answer===$question['correct']) $correct++;
     }
-    return $correct*100 >= $quiz['pass_percent']*count($quiz['questions']);
+    // One threshold for the whole product, whatever a stored quiz says.
+    return $correct*100 >= EXAM_PASS_PERCENT*count($quiz['questions']);
 }
 // Single source of truth for lead stages: ordered stages and their thresholds.
 const LEAD_STAGES = [
@@ -398,6 +411,45 @@ function submit_lesson_quiz(array $u): void {
     if (!$passed) { flash('نمرهٔ شما '.fa($scorePercent).'٪ شد؛ برای قبولی به '.fa((int)$quiz['pass_percent']).'٪ نیاز دارید. می‌توانید دوباره تلاش کنید.','error'); redirect($target); }
     flash('آزمون را با نمرهٔ '.fa($scorePercent).'٪ گذراندید؛ درس تکمیل شد.'); redirect($target);
 }
+/* The exam endpoints. Each one answers JSON, and each one re-checks lesson
+   access and attempt ownership before touching anything: the attempt id in the
+   request is never trusted on its own. */
+function exam_handle(string $path,array $u): void {
+    $userId=(int)$u['id'];
+    try {
+        if ($path==='exam/start') {
+            $lessonId=filter_var($_POST['lesson_id'] ?? '',FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);
+            if ($lessonId===false || $lessonId===null || !authorized_progress_lesson($userId,(int)$lessonId)) progress_response(404,['error'=>'درس پیدا نشد یا دسترسی ندارید.']);
+            $retake=($_POST['retake'] ?? '')==='1';
+            // A retake never reopens the finished attempt: it starts a new one
+            // beside it, and only after there is a finished attempt to retake.
+            if ($retake && exam_attempt_count($userId,(int)$lessonId)===0) progress_response(409,['error'=>'برای شرکت مجدد، ابتدا یک آزمون را کامل کنید.']);
+            $attempt=exam_start_attempt($userId,(int)$lessonId,$retake);
+            progress_response(200,exam_state_payload($userId,(int)$attempt['id']));
+        }
+        if ($path==='exam/state') {
+            $attemptId=filter_var($_POST['attempt_id'] ?? '',FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);
+            if ($attemptId===false || $attemptId===null) progress_response(422,['error'=>'شناسهٔ آزمون معتبر نیست.']);
+            progress_response(200,exam_state_payload($userId,(int)$attemptId));
+        }
+        // exam/answer
+        $attemptId=filter_var($_POST['attempt_id'] ?? '',FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);
+        $position=filter_var($_POST['position'] ?? '',FILTER_VALIDATE_INT,['options'=>['min_range'=>0]]);
+        $questionId=(string)($_POST['question_id'] ?? '');
+        $optionId=(string)($_POST['option_id'] ?? '');
+        if ($attemptId===false || $attemptId===null || $position===false || $position===null || !preg_match('/^q[0-9]{1,4}$/D',$questionId) || !preg_match('/^o[0-9]{1,4}$/D',$optionId)) {
+            progress_response(422,['error'=>'پاسخ ارسال‌شده معتبر نیست.']);
+        }
+        progress_response(200,exam_submit_answer($userId,(int)$attemptId,(int)$position,$questionId,$optionId));
+    } catch (DomainException $e) {
+        $status=$e->getCode()>=400 && $e->getCode()<=599 ? (int)$e->getCode() : 409;
+        progress_response($status,['error'=>$e->getMessage()]);
+    } catch (InvalidArgumentException $e) {
+        progress_response(422,['error'=>$e->getMessage()]);
+    } catch (Throwable $e) {
+        progress_response(500,['error'=>'ثبت پاسخ آزمون انجام نشد؛ دوباره تلاش کنید.']);
+    }
+}
 function save_lesson_progress(array $u): void {
     if (isset($_POST['quiz_submit'])) { submit_lesson_quiz($u); return; }
     $lessonId=filter_var($_POST['lesson_id'] ?? '',FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);
@@ -475,6 +527,7 @@ function handle_post(string $path): void {
     if (glossary_admin_post($path)) return;
     if ($path==='admin/course-save' || $path==='admin/lesson-save' || $path==='admin/quiz-save') course_admin_save($path);
     if ($path==='progress/save') { save_lesson_progress($u); }
+    if ($path==='exam/start' || $path==='exam/answer' || $path==='exam/state') exam_handle($path,$u);
     if ($path==='payment/start') payment_start($u);
     if ($path==='cart/checkout') payment_cart_start($u);
     if ($path==='payment/sandbox/confirm') payment_sandbox_confirm($u);
