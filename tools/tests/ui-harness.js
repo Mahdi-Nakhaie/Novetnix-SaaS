@@ -80,6 +80,23 @@ class Node {
   focus() {} blur() {} select() {}
   setRangeText(replacement, start, end) { this.value = this.value.slice(0, start) + replacement + this.value.slice(end); }
   setSelectionRange(a, b) { this.selectionStart = a; this.selectionEnd = b; }
+  get classList() {
+    const self = this;
+    const list = () => String(self.attributes.class || '').split(/\s+/).filter(Boolean);
+    const save = next => { self.attributes.class = [...new Set(next)].join(' '); };
+    return {
+      add: (...names) => save([...list(), ...names]),
+      remove: (...names) => save(list().filter(c => !names.includes(c))),
+      contains: name => list().includes(name),
+      toggle: (name, force) => {
+        const has = list().includes(name);
+        const on = force === undefined ? !has : Boolean(force);
+        save(on ? [...list(), name] : list().filter(c => c !== name));
+        return on;
+      },
+    };
+  }
+  scrollIntoView() {}
   setPointerCapture() {}
   setCustomValidity() {}
   checkValidity() { return true; }

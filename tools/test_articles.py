@@ -68,7 +68,9 @@ class ArticleContentTest(unittest.TestCase):
         views = (ROOT / 'src/views.php').read_text()
         css = (ROOT / 'public/assets/style.css').read_text()
         self.assertIn('page-hero container projects-hero', source)
-        self.assertIn('.projects-hero>p{white-space:nowrap', css)
+        # The redesign shows the full subtitle instead of truncating it, so the
+        # old single-line ellipsis rule is gone by design.
+        self.assertIn('.projects-hero>p{max-width:62ch', css)
         self.assertIn('/assets/noventix-logo.webp', views)
         self.assertIn('/assets/favicon.webp', views)
         self.assertIn('/assets/noventix-logo.webp', (ROOT / 'src/seo.php').read_text())
