@@ -77,6 +77,7 @@ db_suites=(
     "state-sync|tests-state-sync.php|STATE_DB"
     "workspace-payload|tests-workspace-payload.php|PAYLOAD_DB"
     "exam|tests-exam.php|EXAM_DB"
+    "panel-projects|tests-panel-projects.php|PANEL_PROJECTS_DB"
 )
 for entry in "${db_suites[@]}"; do
     IFS='|' read -r name file var <<<"$entry"

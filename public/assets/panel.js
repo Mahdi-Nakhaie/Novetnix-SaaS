@@ -332,6 +332,87 @@
     window.history.replaceState(state, "", window.location.href);
   }, { passive: true });
 
+  /* ------------------------------------------------------------------ *
+   * Projects page (/dashboard/projects)
+   * Three optional touches: the stacked layers in the hero lean towards the
+   * pointer, the four figures count up to the numbers the server sent, and the
+   * cards are given a stagger index and revealed once. Without this file the
+   * page is complete — every figure and every card is already in the markup.
+   * ------------------------------------------------------------------ */
+  function initProjects() {
+    var page = document.querySelector("[data-pn-projects]");
+    if (!page) return;
+
+    var cards = page.querySelectorAll(".pn-project");
+    for (var c = 0; c < cards.length; c++) {
+      if (!cards[c].style.getPropertyValue("--i")) {
+        cards[c].style.setProperty("--i", String(Math.min(c, 12)));
+      }
+    }
+    /* Two frames, so the starting state paints before the entrance runs. */
+    window.requestAnimationFrame(function () {
+      window.requestAnimationFrame(function () {
+        page.classList.add("is-revealed");
+      });
+    });
+
+    var stage = page.querySelector("[data-pn-stage]");
+    var hero = page.querySelector(".pn-projects__hero");
+    if (stage && hero && !reduceMotion.matches && window.PointerEvent) {
+      var frame = 0;
+      var tilt = { x: 12, y: -16 };
+      var paint = function () {
+        frame = 0;
+        stage.style.setProperty("--pn-tilt-x", tilt.x.toFixed(2) + "deg");
+        stage.style.setProperty("--pn-tilt-y", tilt.y.toFixed(2) + "deg");
+      };
+      var schedule = function () {
+        if (!frame) frame = window.requestAnimationFrame(paint);
+      };
+      hero.addEventListener("pointermove", function (event) {
+        var box = hero.getBoundingClientRect();
+        if (!box.width || !box.height) return;
+        var dx = (event.clientX - (box.left + box.width / 2)) / (box.width / 2);
+        var dy = (event.clientY - (box.top + box.height / 2)) / (box.height / 2);
+        /* A few degrees either way: enough to read as depth, not enough to
+           move the text the object sits beside. */
+        tilt.x = Math.max(-4, Math.min(20, 12 - dy * 8));
+        tilt.y = Math.max(-26, Math.min(-6, -16 - dx * 10));
+        schedule();
+      });
+      hero.addEventListener("pointerleave", function () {
+        tilt.x = 12;
+        tilt.y = -16;
+        schedule();
+      });
+    }
+
+    /* The figures run once from zero to the server's value. */
+    var numbers = page.querySelectorAll("[data-count]");
+    var fa = function (value) {
+      return String(value).replace(/[0-9]/g, function (digit) {
+        return "۰۱۲۳۴۵۶۷۸۹"[Number(digit)];
+      });
+    };
+    for (var n = 0; n < numbers.length; n++) {
+      (function (node) {
+        var target = Number(node.getAttribute("data-count"));
+        if (!isFinite(target) || target <= 0 || reduceMotion.matches) return;
+        var started = 0;
+        var span = 720;
+        node.textContent = fa(0);
+        var step = function () {
+          if (!started) started = Date.now();
+          var t = Math.min(1, (Date.now() - started) / span);
+          node.textContent = fa(Math.round(target * (1 - Math.pow(1 - t, 3))));
+          if (t < 1) window.requestAnimationFrame(step);
+        };
+        window.requestAnimationFrame(step);
+      })(numbers[n]);
+    }
+  }
+  initProjects();
+
   /* Mark the current entry so Back knows it can restore a position. */
   if (!window.history.state || !window.history.state.pn) {
     window.history.replaceState({ pn: true, scroll: window.scrollY }, "", window.location.href);

@@ -219,54 +219,10 @@ function page_course(string $slug): void {
     else { echo '<div class="lesson-list">'; foreach ($lessons as $lesson) { echo '<article class="lesson-card"><div class="lesson-number">'.fa((int)$lesson['position']).'</div><div><div class="meta-row"><span class="pill">منتشرشده</span><span>'.($lesson['duration_minutes']===null?'مدت ثبت نشده':fa((int)$lesson['duration_minutes']).' دقیقه').'</span></div><h3>'.h($lesson['title']).'</h3></div></article>'; } echo '</div>'; }
     echo '<div class="cta-panel course-final-cta"><span class="eyebrow">قدم بعدی</span><h2>آماده‌ای شروع کنی؟</h2><p>'.($owned?'از اولین جلسه شروع کن و قدم‌به‌قدم جلو برو.':'دوره را به سبد خرید اضافه کن و پس از پرداخت، به همهٔ جلسه‌ها دسترسی پیدا کن.').'</p>'; course_start_action($course,$me,$enrolled,'btn btn-light'); echo '</div></section></main>'; foot_page();
 }
-// The projects catalogue. Every card sits in the markup for every filter, so
-// the page still works without JavaScript; projects.js only adds the live
-// count, the empty state and the entrance animation on top of it.
 function page_projects(): void {
-    global $me;
-    $levels=[]; $topics=[];
-    foreach (PROJECTS as $i=>$p) { $levels[$p['level']]=($levels[$p['level']] ?? 0)+1; $topics[$p['topic']]=($topics[$p['topic']] ?? 0)+1; }
-    // Personal counts come from the learner's own rows; nothing is estimated.
-    $done=[]; $open=[];
-    if ($me) {
-        foreach (q('SELECT learning_key FROM project_completions WHERE user_id=?',[(int)$me['id']])->fetchAll() as $r) $done[$r['learning_key']]=true;
-        foreach (q('SELECT p.catalog_index,w.project_id FROM project_workspaces w JOIN projects p ON p.id=w.project_id WHERE p.user_id=? AND w.deleted_at IS NULL',[(int)$me['id']])->fetchAll() as $r) if (!isset($done[PROJECTS[$r['catalog_index']-100]['key'] ?? ''])) $open[(int)$r['catalog_index']]=(int)$r['project_id'];
-    }
-    $stats=$me
-        ? [['کل پروژه‌ها',count(PROJECTS),'total'],['تکمیل‌شده',count($done),'done'],['در حال انجام',count($open),'open'],['شروع‌نشده',max(0,count(PROJECTS)-count($done)-count($open)),'new']]
-        : [['کل پروژه‌ها',count(PROJECTS),'total'],['تمرین پایتون',$topics['Python'] ?? 0,'python'],['پروژهٔ یادگیری ماشین',$topics['Machine Learning'] ?? 0,'ml'],['گام‌های عملی',array_sum(array_map(fn(array $p): int=>count($p['steps']),PROJECTS)),'steps']];
-    // The current filter is read from the URL so a shared link opens the same
-    // view, and every card that does not match is rendered hidden. The script
-    // then only re-filters without a reload.
-    $topic=(string)($_GET['topic'] ?? ''); if (!isset($topics[$topic])) $topic='';
-    $level=(string)($_GET['level'] ?? ''); if (!isset($levels[$level])) $level='';
-    $query=trim((string)($_GET['q'] ?? ''));
-    $needle=function_exists('mb_strtolower') ? mb_strtolower($query) : strtolower($query);
-    $matches=function (array $p) use ($topic,$level,$needle): bool {
-        if ($topic!=='' && $p['topic']!==$topic) return false;
-        if ($level!=='' && $p['level']!==$level) return false;
-        if ($needle==='') return true;
-        $hay=($p['title'].' '.$p['skills'].' '.$p['description'].' '.$p['topic'].' '.$p['level']);
-        return str_contains(function_exists('mb_strtolower') ? mb_strtolower($hay) : strtolower($hay), $needle);
-    };
-    $visible=0; foreach (PROJECTS as $p) if ($matches($p)) $visible++;
-    $covers=project_covers();
-    echo '<main class="projects-page"><section class="page-hero container projects-hero"><span class="eyebrow">پروژه‌ها</span><h1>یادگیری با ساختن، نه فقط خواندن</h1><p>'.fa(count(PROJECTS)).' پروژه؛ از ۲۴ تمرین پایتون مقدماتی تا یادگیری ماشین، با پیش‌نیاز، ورودی، خروجی و ارزیابی واقعی.</p>';
-    linkto('articles/python-basics-hello','اولین بار است پایتون می‌نویسید؟ از این‌جا شروع کنید','btn btn-primary');
-    echo '</section><section class="section container" data-projects>';
-    echo '<div class="projects-stats" aria-label="'.($me?'وضعیت پروژه‌های من':'آمار کاتالوگ پروژه‌ها').'">';
-    foreach ($stats as [$label,$value,$kind]) echo '<div class="projects-stat is-'.$kind.'"><span class="projects-stat__icon" aria-hidden="true">'.(['total'=>'◈','done'=>'✓','open'=>'▸','new'=>'◇','python'=>'⌘','ml'=>'✳','steps'=>'⟶'][$kind] ?? '◆').'</span><span class="projects-stat__label">'.h($label).'</span><strong class="projects-stat__value" data-count="'.(int)$value.'">'.fa((int)$value).'</strong></div>';
-    echo '</div>';
-    echo '<form class="projects-filters" method="get" action="/projects#projects-grid" role="search" aria-label="جست‌وجو و فیلتر پروژه‌ها"><input type="hidden" name="topic" value="'.h($topic).'"><input type="hidden" name="level" value="'.h($level).'"><div class="projects-filters__search"><label class="sr-only" for="projects-search">جست‌وجو در پروژه‌ها</label><input id="projects-search" class="projects-filters__input" type="search" name="q" value="'.h((string)($_GET['q'] ?? '')).'" placeholder="نام پروژه یا مهارت…" autocomplete="off" aria-describedby="projects-filter-status"><button class="btn btn-outline btn-small" type="submit">جست‌وجو</button></div><div class="projects-filters__row" role="group" aria-label="فیلتر موضوع"><span class="projects-filters__label">موضوع</span>';
-    echo '<button type="submit" class="projects-chip'.($topic===''?' is-active':'').'" name="topic" value="" data-filter="topic" data-value="" aria-pressed="'.($topic===''?'true':'false').'">همه موضوع‌ها</button>';
-    foreach ($topics as $name=>$count) echo '<button type="submit" class="projects-chip'.($topic===$name?' is-active':'').'" name="topic" value="'.h($name).'" data-filter="topic" data-value="'.h($name).'" aria-pressed="'.($topic===$name?'true':'false').'"><span dir="ltr">'.h($name).'</span><span class="projects-chip__count">'.fa($count).'</span></button>';
-    echo '</div><div class="projects-filters__row" role="group" aria-label="فیلتر سطح"><span class="projects-filters__label">سطح</span><button type="submit" class="projects-chip'.($level===''?' is-active':'').'" name="level" value="" data-filter="level" data-value="" aria-pressed="'.($level===''?'true':'false').'">همه سطوح</button>';
-    foreach ($levels as $name=>$count) echo '<button type="submit" class="projects-chip'.($level===$name?' is-active':'').'" name="level" value="'.h($name).'" data-filter="level" data-value="'.h($name).'" aria-pressed="'.($level===$name?'true':'false').'">'.h($name).'<span class="projects-chip__count">'.fa($count).'</span></button>';
-    echo '</div><p class="projects-filter-status" id="projects-filter-status" role="status" data-projects-status>'.($visible===count(PROJECTS) ? fa($visible).' پروژه در کاتالوگ.' : fa($visible).' پروژه از '.fa(count(PROJECTS)).' با این فیلتر نمایش داده می‌شود.').'</p></form>';
-    echo '<div class="project-grid" id="projects-grid">';
-    foreach (PROJECTS as $i=>$p) echo project_catalog_card($i,$p,$covers[$i] ?? null,isset($done[$p['key']]),isset($open[100+$i]),$open[100+$i] ?? null,!$matches($p));
-    echo '</div><div class="empty-state projects-empty" data-projects-empty'.($visible?' hidden':'').'><h2>پروژه‌ای با این فیلتر پیدا نشد.</h2><p>فیلترها را پاک کن یا همهٔ '.fa(count(PROJECTS)).' پروژه را ببین.</p><a class="btn btn-outline" href="'.h(url('projects')).'" data-projects-reset>پاک‌کردن فیلترها</a></div>';
-    echo '</section><script src="/assets/projects.js?v=1" defer></script></main>';
+    echo '<main><section class="page-hero container projects-hero"><span class="eyebrow">پروژه‌ها</span><h1>یادگیری با ساختن، نه فقط خواندن</h1><p>'.fa(count(PROJECTS)).' پروژه؛ از ۲۴ تمرین پایتون مقدماتی تا یادگیری ماشین، با پیش‌نیاز، ورودی، خروجی و ارزیابی واقعی.</p>';
+    linkto('articles/python-basics-hello','اولین بار است پایتون می‌نویسید؟ از اینجا شروع کنید','btn btn-primary');
+    echo '</section><section class="section container">'; project_cards(); echo '</section></main>';
 }
 function page_project(string $index): void {
     $i=filter_var($index,FILTER_VALIDATE_INT);

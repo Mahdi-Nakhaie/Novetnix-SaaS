@@ -74,11 +74,23 @@ function ws_index(array $u): void {
     $topicTotal=[]; foreach (PROJECTS as $p) $topicTotal[$p['topic']]=(int)($topicTotal[$p['topic']] ?? 0)+1;
     $topicStarted=[]; foreach (array_keys($byIndex) as $index) { $t=PROJECTS[$index]['topic'] ?? ''; $topicStarted[$t]=(int)($topicStarted[$t] ?? 0)+1; }
 
-    echo '<section class="pn-projects ws-index">';
+    echo '<section class="pn-projects ws-index" data-pn-projects>';
     echo '<header class="pn-projects__hero"><div class="pn-projects__intro"><span class="pn-eyebrow">میزکار پایتون</span><h1>پروژه‌های من</h1><p>هر چیزی که در فضای یادگیری ساختی، همان‌جاست: فایل‌ها، اجراها و امتیاز واقعی. یک پروژه انتخاب کن یا از صفر شروع کن.</p><div class="pn-projects__actions">';
     ws_form('create'); echo '<label class="sr-only" for="pn-new-project">نام پروژهٔ جدید</label><input id="pn-new-project" name="title" required maxlength="180" value="پروژه پایتون" placeholder="نام پروژه"><button class="pn-btn pn-btn--primary">ساخت پروژهٔ خالی</button></form>';
     linkto('projects','دیدن کاتالوگ پروژه‌ها','pn-btn pn-btn--ghost');
-    echo '</div></div><dl class="pn-projects__kpis"><div><dt>پروژهٔ فعال</dt><dd>'.fa($live).'</dd></div><div><dt>تمرین تأییدشده</dt><dd>'.fa(count($doneKeys)).'</dd></div><div><dt>امتیاز تجربه</dt><dd>'.fa($totalXp).'</dd></div><div><dt>در سطل بازیافت</dt><dd>'.fa($trash).'</dd></div></dl></header>';
+    // The page's single 3D object: three stacked layers that tilt towards the
+    // pointer in panel.js. Decorative only, so it is hidden from assistive tech
+    // and drops out entirely under reduced motion and on narrow screens.
+    echo '</div></div><div class="pn-projects__aside"><div class="pn-projects__stage" aria-hidden="true"><div class="pn-stage" data-pn-stage><span class="pn-stage__plane pn-stage__plane--3"></span><span class="pn-stage__plane pn-stage__plane--2"></span><span class="pn-stage__plane pn-stage__plane--1"><span class="pn-stage__row"><i class="pn-stage__dot"></i><i class="pn-stage__bar is-wide"></i></span><i class="pn-stage__bar is-wide"></i><i class="pn-stage__bar is-short"></i><span class="pn-stage__result"><i></i><i></i><i></i></span></span></div></div><dl class="pn-projects__kpis">';
+    foreach ([
+        ['folder', 'پروژهٔ فعال', $live],
+        ['badge', 'تمرین تأییدشده', count($doneKeys)],
+        ['spark', 'امتیاز تجربه', $totalXp],
+        ['trash', 'در سطل بازیافت', $trash],
+    ] as [$icon, $label, $value]) {
+        echo '<div class="pn-projects__kpi"><span class="pn-projects__kpi-icon">'.panel_icon($icon,18).'</span><dt>'.h($label).'</dt><dd data-count="'.(int)$value.'">'.fa((int)$value).'</dd></div>';
+    }
+    echo '</dl></div></header>';
     echo '<p role="status" aria-live="polite" data-ws-message></p>';
     ws_categories_panel($u,$rules);
 
@@ -114,11 +126,14 @@ function ws_index(array $u): void {
         linkto('dashboard/challenges','انتخاب از چالش‌ها','pn-btn pn-btn--primary'); echo '</div>';
     } else {
         echo '<div class="pn-projects__grid">';
+        $cardIndex=0;
         foreach ($activeRows as $row) {
             $index=(int)$row['catalog_index']-100; $def=$index>=0 ? (PROJECTS[$index] ?? null) : null;
             $done=$def && isset($doneSet[$def['key']]);
             $currentCategory=$row['category_id']===null ? null : (int)$row['category_id'];
-            echo '<article class="pn-project"><div class="pn-project__top"><span class="pn-project__topic">'.h($def['topic'] ?? 'میزکار آزاد').($currentCategory!==null && isset($categoryNames[$currentCategory]) ? ' · '.h($categoryNames[$currentCategory]) : '').'</span><span class="pn-status '.($done?'pn-status--done':'pn-status--run').'">'.($done?'تأییدشده':'در جریان').'</span></div><h3>'.h($row['title']).'</h3>';
+            // --i staggers the entrance; the number is the project's own place
+            // in the catalogue, not a made-up sequence.
+            echo '<article class="pn-project" style="--i:'.($cardIndex>12?12:$cardIndex).'"><div class="pn-project__top"><span class="pn-project__topic">'.h($def['topic'] ?? 'میزکار آزاد').($currentCategory!==null && isset($categoryNames[$currentCategory]) ? ' · '.h($categoryNames[$currentCategory]) : '').'</span>'.($def?'<span class="pn-project__index" aria-label="'.h('شمارهٔ پروژه در کاتالوگ: '.fa($index+1)).'">'.fa($index+1).'</span>':'').'<span class="pn-status '.($done?'pn-status--done':'pn-status--run').'">'.($done?'تأییدشده':'در جریان').'</span></div><h3>'.h($row['title']).'</h3>';
             if ($def) echo '<p class="pn-project__desc">'.h($def['goal']).'</p>';
             echo '<dl class="pn-project__meta"><div><dt>فایل</dt><dd>'.fa($row['bytes']).' بایت</dd></div><div><dt>نسخه</dt><dd>'.fa($row['revision']).'</dd></div><div><dt>آخرین تغییر</dt><dd>'.h(jdate((string)$row['updated_at'])).'</dd></div></dl><div class="pn-project__foot">';
             linkto('dashboard/workspace/'.(int)$row['project_id'],'بازکردن میزکار','pn-btn pn-btn--primary');
@@ -126,6 +141,7 @@ function ws_index(array $u): void {
             echo '</div>';
             if ($categories) ws_category_assign_form($row,$categories,$rules);
             echo '</article>';
+            $cardIndex++;
         }
         echo '</div>';
     }
