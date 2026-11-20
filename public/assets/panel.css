@@ -3,31 +3,35 @@
    here is scoped to body.is-panel:not(.is-admin) so the admin console keeps its
    own stylesheet and the public site is untouched. */
 
+/* The panel's own names are aliases of the design-system tokens, so a value
+   changes once in design-system.css and every panel rule follows. Nothing here
+   redefines a colour the system already defines. */
 body.is-panel:not(.is-admin) {
-  --pn-bg: #f6f5f9;
-  --pn-surface: #ffffff;
-  --pn-line: #e7e4ef;
-  --pn-line-soft: #f0edf6;
-  --pn-ink: #1c1829;
-  --pn-ink-2: #4f4a60;
-  --pn-muted: #8a8499;
-  --pn-brand: #6a0dad;
-  --pn-brand-2: #7c1fd1;
-  --pn-brand-soft: #f5eefd;
-  --pn-gold: #b8860b;
-  --pn-gold-soft: #fdf6e6;
-  --pn-ok: #1f8a53;
-  --pn-radius: 18px;
-  --pn-radius-sm: 12px;
-  --pn-side-w: 268px;
-  --pn-ease: cubic-bezier(0.22, 0.75, 0.25, 1);
+  --pn-bg: var(--nv-bg);
+  --pn-surface: var(--nv-surface-1);
+  --pn-line: var(--nv-border);
+  --pn-line-soft: var(--nv-surface-2);
+  --pn-ink: var(--nv-text);
+  --pn-ink-2: var(--nv-text-2);
+  --pn-muted: var(--nv-text-muted);
+  --pn-brand: var(--nv-purple);
+  --pn-brand-2: var(--nv-purple-hover);
+  --pn-brand-soft: var(--nv-purple-soft);
+  --pn-gold: var(--nv-gold);
+  --pn-gold-soft: var(--nv-gold-soft);
+  --pn-ok: var(--nv-success);
+  --pn-radius: var(--nv-r-lg);
+  --pn-radius-sm: var(--nv-r-md);
+  --pn-side-w: var(--nv-sidebar);
+  --pn-ease: var(--nv-ease);
+  font-family: var(--nv-font-fa);
   grid-template-columns: var(--pn-side-w) minmax(0, 1fr);
   background: var(--pn-bg);
   color: var(--pn-ink);
   transition: grid-template-columns 0.28s var(--pn-ease);
 }
 
-body.is-panel.pn-collapsed:not(.is-admin) { --pn-side-w: 88px; }
+body.is-panel.pn-collapsed:not(.is-admin) { --pn-side-w: var(--nv-sidebar-collapsed); }
 
 /* ==========================================================================
    Sidebar
@@ -707,42 +711,52 @@ body.is-panel:not(.is-admin) .panel-card tbody td {
   margin-block-start: 1.4rem;
 }
 
-.pn-btn {
+/* The panel's buttons are the design-system button under its older name, so
+   there is one implementation of a button in the codebase rather than two
+   that drift apart. */
+.pn-btn,
+.pn-btn--primary,
+.pn-btn--ghost {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 0.45rem;
-  min-height: 46px;
-  padding: 0.6rem 1.35rem;
-  border: 1.5px solid transparent;
-  border-radius: 11px;
+  gap: var(--nv-s2);
+  min-height: var(--nv-touch);
+  padding: var(--nv-s3) var(--nv-s5);
+  border: 1px solid transparent;
+  border-radius: var(--nv-r-md);
   font: inherit;
-  font-size: 0.92rem;
-  font-weight: 800;
+  font-size: var(--nv-body);
+  font-weight: 600;
   text-align: center;
   text-decoration: none;
   cursor: pointer;
-  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+  transition: background-color var(--nv-t-fast) var(--nv-ease), border-color var(--nv-t-fast) var(--nv-ease), color var(--nv-t-fast) var(--nv-ease), box-shadow var(--nv-t-fast) var(--nv-ease);
 }
+
+.pn-btn:focus-visible { outline: 2px solid var(--nv-primary); outline-offset: 2px; }
+.pn-btn:disabled, .pn-btn[aria-disabled="true"] { opacity: .5; cursor: not-allowed; box-shadow: none; }
+.pn-btn[aria-busy="true"] { cursor: progress; opacity: .75; }
 
 .pn-btn--primary {
-  background: var(--pn-brand);
+  background: var(--nv-primary);
   color: #fff;
-  box-shadow: 0 10px 22px -14px rgba(106, 13, 173, 0.85);
+  box-shadow: 0 8px 18px -12px rgba(106, 13, 173, .8);
 }
 
-.pn-btn--primary:hover { background: var(--pn-brand-2); }
+.pn-btn--primary:hover:not(:disabled) { background: var(--nv-primary-hover); }
+.pn-btn--primary:active:not(:disabled) { background: var(--nv-purple-strong); box-shadow: none; }
 
 .pn-btn--ghost {
-  border-color: var(--pn-line);
-  color: var(--pn-ink);
-  background: #fff;
+  border-color: var(--nv-border-strong);
+  color: var(--nv-text);
+  background: var(--nv-surface-1);
 }
 
-.pn-btn--ghost:hover {
-  border-color: var(--pn-brand);
-  background: var(--pn-brand-soft);
-  color: var(--pn-brand);
+.pn-btn--ghost:hover:not(:disabled) {
+  border-color: var(--nv-purple-line);
+  background: var(--nv-purple-soft);
+  color: var(--nv-purple-strong);
 }
 
 .pn-hero__aside {

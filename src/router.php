@@ -3,6 +3,7 @@ declare(strict_types=1);
 require_once __DIR__.'/app.php';
 require_once __DIR__.'/workspace_views.php';
 require_once __DIR__.'/darycheh_views.php';
+require_once __DIR__.'/design_system_views.php';
 
 function route(): void {
     global $path,$me,$plan;
@@ -10,6 +11,19 @@ function route(): void {
     if (seo_route($path)) return;
     if ($path==='dashboard/darycheh-manage') {
         require_admin(); head_page('مدیریت سناریوهای دریچه','',true); notice(); dr_admin_page(); foot_page(true); return;
+    }
+    // A specimen sheet for the design system. Administrator-only: it shows
+    // component states, not product data, and never reaches a learner.
+    if ($path==='dashboard/design-system') {
+        require_admin();
+        head_page('سیستم طراحی','بازبینی زندهٔ اجزای رابط',true);
+        echo '<link rel="stylesheet" href="/assets/design-system-demo.css?v=1"><script src="/assets/design-system.js?v=1" defer></script>';
+        notice();
+        echo '<main class="panel-content nv-ds" data-ds-page><nav class="nv-ds__outline" data-ds-outline aria-label="فهرست بخش‌ها"></nav><div class="nv-stack">';
+        ds_showcase();
+        echo '</div></main>';
+        foot_page(true);
+        return;
     }
     if (in_array($path,['darycheh/state','darycheh/progress'],true)) dr_api($path);
     if ($path==='dashboard/darycheh' || preg_match('~^dashboard/darycheh/([1-9][0-9]*)$~D',$path,$darychehMatch)) {

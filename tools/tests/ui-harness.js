@@ -87,6 +87,9 @@ function matches(node, selector) {
     for (const cls of (rest.match(/\.[\w-]+/g) || [])) {
       if (!String(node.className || '').split(/\s+/).includes(cls.slice(1))) return false;
     }
+    for (const id of (rest.match(/#[\w-]+/g) || [])) {
+      if (node.getAttribute('id') !== id.slice(1)) return false;
+    }
     for (const bit of rest.match(/\[[^\]]+\]|:[a-z-]+/g) || []) {
       if (bit.startsWith(':')) continue;
       const body = bit.slice(1, -1);
@@ -225,4 +228,34 @@ function boot(opts = {}) {
 }
 
 
-module.exports = {boot, drain, sleep, fa, Node, parse, source, html};
+// A boot() for a page other than the workspace: same DOM double and parser,
+// but no workspace-shaped requests or hooks. The caller supplies the script,
+// the markup and whatever globals the page's own script expects.
+function bootPage(opts) {
+  const dom = parse(opts.markup || html);
+  const listeners = {};
+  const root = opts.rootSelector ? dom.querySelector(opts.rootSelector) : dom.querySelector('body');
+  const documentElement = new Node('html');
+  const context = {
+    document: {
+      documentElement,
+      querySelector: s => (opts.rootSelector && s === opts.rootSelector) ? root : dom.querySelector(s),
+      querySelectorAll: s => dom.querySelectorAll(s),
+      createElement: tag => new Node(tag),
+      createDocumentFragment: () => new Node('fragment'),
+    },
+    navigator: {onLine: true},
+    setTimeout, clearTimeout, console,
+    getComputedStyle: node => node.style,
+    window: {addEventListener: (t, fn) => { (listeners[t] ||= []).push(fn); }, innerWidth: 1440, innerHeight: 900},
+    matchMedia: () => ({matches: false, addEventListener() {}}),
+    requestAnimationFrame: fn => setTimeout(fn, 0),
+    ...(opts.globals || {}),
+  };
+  context.globalThis = context; context.self = context;
+  vm.createContext(context);
+  vm.runInContext(opts.source, context, {filename: opts.filename || 'page.js'});
+  return {dom, root, documentElement, listeners, context};
+}
+
+module.exports = {boot, bootPage, drain, sleep, fa, Node, parse, source, html};

@@ -1,0 +1,52 @@
+/* Layout for the design-system specimen page only. The components themselves
+   live in design-system.css; this file positions the sheet and its outline,
+   and nothing here is loaded by a product page. */
+
+.nv-ds {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  gap: var(--nv-s6);
+  align-items: start;
+  padding: var(--nv-s6);
+  max-width: 1440px;
+  margin-inline: auto;
+}
+
+.nv-ds__outline {
+  position: sticky;
+  top: var(--nv-s4);
+  display: grid;
+  gap: 2px;
+  padding: var(--nv-s3);
+  border: 1px solid var(--nv-border);
+  border-radius: var(--nv-r-lg);
+  background: var(--nv-surface-1);
+  max-height: calc(100dvh - 2rem);
+  overflow: auto;
+}
+
+.nv-ds__outline a {
+  display: block;
+  padding: var(--nv-s2) var(--nv-s3);
+  border-radius: var(--nv-r-sm);
+  color: var(--nv-text-2);
+  font-size: var(--nv-caption);
+  text-decoration: none;
+}
+
+.nv-ds__outline a:hover,
+.nv-ds__outline a:focus-visible {
+  background: var(--nv-purple-soft);
+  color: var(--nv-purple-strong);
+}
+
+.nv-ds > .nv-stack { min-width: 0; }
+
+/* Section headings inside the specimen use the card primitives, so the sheet
+   and the product cannot disagree about what a card looks like. */
+.nv-ds section.nv-card { scroll-margin-block-start: var(--nv-s6); }
+
+@media (max-width: 1024px) {
+  .nv-ds { grid-template-columns: minmax(0, 1fr); }
+  .nv-ds__outline { position: static; max-height: none; }
+}
