@@ -1,0 +1,23 @@
+{
+  "package": "NOVENTIX Design Engineering",
+  "version": "1.0.0",
+  "target_agent": "Claude Code",
+  "browser_tooling_status": "unknown; discovery required",
+  "master_skill": "noventix-design-engineering",
+  "specialist_skills": [
+    "visual-browser-qa",
+    "pixel-perfect-redesign",
+    "interactive-ui-engineering",
+    "motion-design",
+    "information-architecture",
+    "ux-writing",
+    "design-quality-audit"
+  ],
+  "design_system_source_of_truth": "docs/design-system/",
+  "principles": [
+    "implement rather than merely advise",
+    "preserve existing application architecture and behavior",
+    "honest evidence-based QA",
+    "select specialist skills by task relevance"
+  ]
+}
