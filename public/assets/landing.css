@@ -2312,3 +2312,320 @@
   .lp-marquee--features .lp-marquee__track { animation: none; }
   .lp-faq__item[open] { break-inside: avoid; }
 }
+
+/* ==========================================================================
+   Courses page — same depth language as the landing hero
+   The page reuses .lp scope, .lp-hero, .lp__section and .lp-cover; only the
+   catalog, the tool bar and the course card shell are new.
+   ========================================================================== */
+
+.courses-page { background: var(--lp-surface); }
+
+.courses-hero__visual {
+  display: grid;
+  place-items: center;
+  min-block-size: clamp(16rem, 34vw, 24rem);
+}
+
+/* The hero cover is larger than the landing card's, and breathes slowly so
+   the page has one living object rather than a grid of them. */
+.courses-cover {
+  width: clamp(11rem, 18vw, 14rem);
+  animation: cc-cover-float 9s ease-in-out infinite;
+}
+
+@keyframes cc-cover-float {
+  0%, 100% { transform: perspective(900px) rotateY(-13deg) rotateX(4deg) translateY(0); }
+  50%      { transform: perspective(900px) rotateY(-8deg) rotateX(2deg) translateY(-10px); }
+}
+
+/* Tool bar sits on its own band so it reads as a control strip, not content. */
+.courses-tools-section { padding-block: clamp(1.5rem, 3vw, 2.25rem) 0; }
+.courses-tools { display: grid; gap: 0.9rem; }
+
+.courses-search { position: relative; display: flex; align-items: center; }
+.courses-search input {
+  width: 100%;
+  min-height: 54px;
+  padding: 0.8rem 1.1rem;
+  padding-inline-end: 6.5rem;
+  border: 1px solid var(--lp-border-strong);
+  border-radius: var(--lp-radius-sm);
+  background: var(--lp-surface);
+  color: var(--lp-text);
+  font: inherit;
+  font-size: 1rem;
+  transition: border-color var(--lp-duration) var(--lp-ease),
+              box-shadow var(--lp-duration) var(--lp-ease);
+}
+.courses-search input::placeholder { color: var(--lp-text-muted); opacity: 0.72; }
+.courses-search input:hover { border-color: rgba(106, 13, 173, 0.32); }
+.courses-search input:focus {
+  outline: none;
+  border-color: var(--brand);
+  box-shadow: 0 0 0 4px rgba(106, 13, 173, 0.11);
+}
+.courses-search__clear {
+  position: absolute;
+  inset-inline-end: 0.55rem;
+  padding: 0.45rem 0.8rem;
+  border-radius: 999px;
+  color: var(--brand);
+  font-size: 0.86rem;
+  font-weight: 700;
+  text-decoration: none;
+  transition: background var(--lp-duration) var(--lp-ease);
+}
+.courses-search__clear:hover { background: rgba(106, 13, 173, 0.08); }
+
+.courses-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1rem; }
+.courses-seg {
+  display: inline-flex;
+  padding: 3px;
+  border: 1px solid var(--lp-border-strong);
+  border-radius: 999px;
+  background: var(--lp-surface-raised);
+}
+.courses-seg__item {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 38px;
+  padding: 0.45rem 1.05rem;
+  border-radius: 999px;
+  color: var(--lp-text-muted);
+  font-size: 0.9rem;
+  font-weight: 700;
+  text-decoration: none;
+  transition: background var(--lp-duration) var(--lp-ease), color var(--lp-duration) var(--lp-ease);
+}
+.courses-seg__item:hover { background: rgba(106, 13, 173, 0.07); color: var(--brand); }
+.courses-seg__item.is-active { background: var(--brand); color: #fff; box-shadow: 0 6px 14px -10px rgba(40, 18, 62, 0.7); }
+
+.courses-sort { display: inline-flex; align-items: center; gap: 0.5rem; font-size: 0.9rem; color: var(--lp-text-muted); }
+.courses-sort select {
+  min-height: 40px;
+  padding: 0.35rem 0.7rem;
+  border: 1px solid var(--lp-border-strong);
+  border-radius: 10px;
+  background: var(--lp-surface);
+  color: var(--lp-text);
+  font: inherit;
+  font-size: 0.9rem;
+}
+.courses-count { margin: 0.85rem 0 0; color: var(--lp-text-muted); font-size: 0.88rem; }
+
+/* ---- Catalog ------------------------------------------------------------ */
+
+.cc-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(1rem, 2.2vw, 1.6rem);
+}
+
+.cc {
+  position: relative;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  border: 1px solid var(--lp-border);
+  border-radius: calc(var(--lp-radius) + 4px);
+  background: var(--lp-surface);
+  box-shadow: 0 26px 52px -44px rgba(40, 18, 62, 0.6);
+  overflow: hidden;
+  transition: transform var(--lp-duration) var(--lp-ease),
+              box-shadow var(--lp-duration) var(--lp-ease),
+              border-color var(--lp-duration) var(--lp-ease);
+}
+.cc:hover {
+  transform: translateY(-5px);
+  border-color: var(--brand-line);
+  box-shadow: 0 34px 60px -40px rgba(40, 18, 62, 0.55);
+}
+.cc:focus-within { border-color: var(--brand); }
+
+/* Cover: a purple stage with a faint grid, the 3D folder, a catalogue number
+   and the section label. Decorative — nothing here is read aloud. */
+.cc-cover {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-block-size: 13.5rem;
+  padding: 1.4rem;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 30% 18%, rgba(255, 255, 255, 0.18), transparent 62%),
+    linear-gradient(150deg, #2b1a4d, #5a12a0 70%, #7a1fc0);
+  color: #fff;
+}
+.cc-cover::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(90deg, rgba(255, 255, 255, 0.08) 1px, transparent 1px),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.08) 1px, transparent 1px);
+  background-size: 28px 28px;
+  -webkit-mask-image: radial-gradient(ellipse at center, #000, transparent 76%);
+  mask-image: radial-gradient(ellipse at center, #000, transparent 76%);
+}
+.cc-cover--2 { background: radial-gradient(ellipse at 30% 18%, rgba(255,255,255,.16), transparent 62%), linear-gradient(150deg, #1f2740, #34406e 70%, #4a5a92); }
+.cc-cover--3 { background: radial-gradient(ellipse at 30% 18%, rgba(255,255,255,.16), transparent 62%), linear-gradient(150deg, #3a2410, #7a5209 72%, #9c6c14); }
+
+.cc-cover__object { position: relative; z-index: 1; }
+.cc-cover__object .lp-cover { width: 8.6rem; }
+.cc-cover__num {
+  position: absolute;
+  inset-block-start: 0.9rem;
+  inset-inline-end: 1rem;
+  z-index: 1;
+  font-family: ui-monospace, "SF Mono", "Cascadia Code", monospace;
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  color: rgba(245, 245, 245, 0.55);
+}
+.cc-cover__label {
+  position: absolute;
+  inset-block-end: 0.9rem;
+  inset-inline-start: 1rem;
+  z-index: 1;
+  font-family: ui-monospace, "SF Mono", "Cascadia Code", monospace;
+  font-size: 0.66rem;
+  letter-spacing: 0.22em;
+  color: rgba(245, 245, 245, 0.55);
+}
+
+.cc-body { display: flex; flex-direction: column; gap: 0.6rem; padding: 1.25rem 1.25rem 1.35rem; }
+.cc-badges { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.cc-badge {
+  padding: 0.26rem 0.7rem;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 800;
+  border: 1px solid transparent;
+  white-space: nowrap;
+}
+.cc-badge--free { background: rgba(31, 138, 83, 0.10); border-color: rgba(31, 138, 83, 0.26); color: #146b40; }
+.cc-badge--paid { background: rgba(106, 13, 173, 0.07); border-color: var(--brand-line); color: var(--brand); }
+.cc-badge--owned { background: rgba(184, 134, 11, 0.12); border-color: rgba(184, 134, 11, 0.32); color: #7a5606; }
+
+.cc h3 { margin: 0.1rem 0 0; font-size: 1.1rem; line-height: 1.6; }
+.cc h3 a { color: var(--lp-text); text-decoration: none; }
+.cc h3 a:hover { color: var(--brand); }
+.cc h3 a:focus-visible { outline: 2px solid var(--brand); outline-offset: 3px; border-radius: 4px; }
+.cc-desc { margin: 0; color: var(--lp-text-muted); font-size: 0.9rem; line-height: 1.9; }
+.cc-meta { display: flex; flex-wrap: wrap; gap: 0.4rem 1rem; margin-top: auto; padding-top: 0.3rem; color: var(--lp-text-muted); font-size: 0.84rem; }
+.cc-foot { padding-top: 0.85rem; margin-top: 0.2rem; border-top: 1px solid var(--lp-border); }
+.cc-foot form { margin: 0; }
+
+.cc-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 44px;
+  padding: 0.6rem 1rem;
+  border-radius: var(--lp-radius-sm);
+  border: 1px solid transparent;
+  font-family: inherit;
+  font-size: 0.92rem;
+  font-weight: 800;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background var(--lp-duration) var(--lp-ease),
+              border-color var(--lp-duration) var(--lp-ease),
+              color var(--lp-duration) var(--lp-ease);
+}
+.cc-action--go { background: var(--lp-surface); border-color: var(--lp-border-strong); color: var(--lp-text); }
+.cc-action--go:hover { border-color: var(--brand); color: var(--brand); background: rgba(106, 13, 173, 0.05); }
+.cc-action--buy { background: var(--brand); color: #fff; }
+.cc-action--buy:hover { background: var(--brand-2, #570b8d); }
+.cc-action:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+
+/* Empty state */
+.courses-empty {
+  padding: clamp(1.75rem, 5vw, 3rem);
+  border: 1px dashed var(--lp-border-strong);
+  border-radius: var(--lp-radius);
+  text-align: center;
+  background: var(--lp-surface-raised);
+}
+.courses-empty h3 { margin: 0 0 0.6rem; font-size: 1.14rem; }
+.courses-empty p { margin: 0 auto 1.2rem; max-width: 44ch; color: var(--lp-text-muted); line-height: 1.95; }
+
+/* FAQ rides .lp-faq; only the details shell needs a card edge here. */
+.courses-faq .courses-faq__item {
+  border: 1px solid var(--lp-border);
+  border-radius: var(--lp-radius-sm);
+  background: var(--lp-surface);
+  overflow: hidden;
+}
+.courses-faq .courses-faq__item summary { min-height: 56px; font-weight: 800; }
+.courses-faq .courses-faq__item summary:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
+
+/* Final CTA */
+.courses-final__card {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  padding: clamp(2rem, 5vw, 3.4rem);
+  border: 1px solid var(--lp-border-strong);
+  border-radius: calc(var(--lp-radius) + 8px);
+  text-align: center;
+  background:
+    radial-gradient(ellipse at 15% 0%, rgba(106, 13, 173, 0.10), transparent 60%),
+    radial-gradient(ellipse at 90% 100%, rgba(184, 134, 11, 0.09), transparent 62%),
+    var(--lp-surface-raised);
+}
+.courses-final__card .lp__lede { margin-inline: auto; }
+.courses-final__card .lp-hero__actions { justify-content: center; }
+
+/* The plans section keeps its own container so the plan cards never inherit
+   the catalog's card shell. */
+.courses-plans .lp__container > section { background: transparent; }
+
+/* ---- Reveal motion -----------------------------------------------------
+   Same contract as the landing: cards are visible by default and only rise
+   when scripts/courses-can-motion has confirmed support, so a failed script
+   never leaves content hidden. */
+.lp--motion .cc,
+.lp--motion .courses-faq__item {
+  opacity: 0;
+  transform: translateY(14px);
+  transition:
+    opacity 560ms var(--lp-ease) calc(var(--lp-i, 0) * 55ms),
+    transform 560ms var(--lp-ease) calc(var(--lp-i, 0) * 55ms);
+}
+.lp--motion .cc.is-visible,
+.lp--motion .courses-faq__item.is-visible { opacity: 1; transform: none; }
+
+/* ---- Responsive --------------------------------------------------------- */
+@media (max-width: 1023px) {
+  .cc-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .lp-hero__grid { grid-template-columns: 1fr; }
+  .courses-hero__visual { order: -1; min-block-size: 15rem; }
+  .courses-cover { width: 10rem; }
+}
+@media (max-width: 767px) {
+  .cc-grid { grid-template-columns: 1fr; }
+  .courses-search input { padding-inline-end: 5.75rem; font-size: 0.98rem; }
+  .courses-controls { flex-direction: column; align-items: stretch; }
+  .courses-seg { width: 100%; }
+  .courses-seg__item { flex: 1; padding: 0.5rem 0.4rem; font-size: 0.86rem; }
+  .courses-sort { justify-content: space-between; width: 100%; }
+  .courses-sort select { flex: 1; max-width: none; }
+  .lp-hero__actions .lp__btn { flex: 1 1 100%; justify-content: center; }
+  .cc-cover { min-block-size: 11.5rem; }
+  .cc-cover__object .lp-cover { width: 7.2rem; }
+}
+@media (min-width: 1440px) {
+  .cc-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .lp__container { max-width: 1240px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .courses-cover { animation: none; }
+  .cc, .cc-action { transition: none; }
+  .cc:hover { transform: none; }
+  .lp--motion .cc, .lp--motion .courses-faq__item { opacity: 1; transform: none; }
+}

@@ -17,9 +17,12 @@ function head_page(string $title,string $description='',bool $panel=false,bool $
         if ($me && trim($me['name'])!=='') echo '<script src="/assets/free-course.js?v=2" defer></script>';
     }
     if ($path==='' || $path==='articles' || str_starts_with($path,'articles/')) echo '<link rel="stylesheet" href="/assets/articles.css?v=4">';
-    if ($path==='') echo '<link rel="stylesheet" href="/assets/landing.css?v=19"><script src="/assets/three.min.js?v=1" defer></script><script src="/assets/three-scene.js?v=1" defer></script><script src="/assets/landing.js?v=7" defer></script>';
+    if ($path==='') echo '<link rel="stylesheet" href="/assets/landing.css?v=20"><script src="/assets/three.min.js?v=1" defer></script><script src="/assets/three-scene.js?v=1" defer></script><script src="/assets/landing.js?v=7" defer></script>';
+    // The courses page reuses the landing's visual language (surfaces, hero
+    // rhythm, drifting chips, 3D cover) but not its WebGL scene or rail script.
+    if ($path==='courses') echo '<link rel="stylesheet" href="/assets/landing.css?v=20"><script src="/assets/courses.js?v=2" defer></script>';
     if ($path==='about') echo '<link rel="stylesheet" href="/assets/about.css?v=4"><script src="/assets/about.js?v=3" defer></script>';
-    if ($path==='contact') echo '<link rel="stylesheet" href="/assets/landing.css?v=19"><link rel="stylesheet" href="/assets/contact.css?v=3"><script src="/assets/contact.js?v=1" defer></script>';
+    if ($path==='contact') echo '<link rel="stylesheet" href="/assets/landing.css?v=20"><link rel="stylesheet" href="/assets/contact.css?v=3"><script src="/assets/contact.js?v=1" defer></script>';
     $darychehAssets=($path==='dashboard/darycheh' || str_starts_with($path,'dashboard/darycheh/')) ? '<link rel="stylesheet" href="/assets/darycheh.css?v=1"><script src="/assets/darycheh.js?v=1" defer></script>' : '';
     if (!$panel) echo '<link rel="stylesheet" href="/assets/header.css?v=10">';
     $adminPanel=$panel && ($me['role'] ?? '')==='admin';

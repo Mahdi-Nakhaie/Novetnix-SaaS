@@ -40,7 +40,7 @@ echo "the page routes at /courses and renders its sections\n";
     $src=file_get_contents(ROOT.'/src/router.php');
     ok(str_contains($src,"if (\$path==='courses') { page_courses(); return; }"),'the route calls page_courses() instead of redirecting');
     $html=with_query([],fn()=>page_courses());
-    foreach ([['courses-hero','hero'],['courses-search','search'],['course-catalog','catalog'],['id="plans"','plans anchor'],['id="plan-features"','comparison anchor'],['courses-faq','faq'],['cta-panel','final cta']] as [$needle,$label]) {
+    foreach ([['courses-hero','hero'],['courses-search','search'],['course-catalog','catalog'],['id="plans"','plans anchor'],['id="plan-features"','comparison anchor'],['courses-faq','faq'],['courses-final','final cta']] as [$needle,$label]) {
         ok(str_contains($html,$needle),"the page renders the $label");
     }
     ok(substr_count($html,'<h1')===1,'exactly one h1 on the page');
@@ -146,7 +146,7 @@ echo "\nempty state and accessibility basics\n";
     ok(str_contains($html,'<label class="sr-only" for="course-q">'),'the search input has a real label');
     ok(str_contains($html,'role="status"'),'the result count is announced as a status');
     ok(str_contains($html,'aria-current="page"'),'the active filter is exposed to assistive tech');
-    ok(str_contains($html,'<details class="courses-faq__item">'),'the FAQ uses native details for real open/close');
+    ok(str_contains($html,'<details class="lp-faq__item courses-faq__item"'),'the FAQ uses native details for real open/close');
     ok(str_contains($html,'scope="col"')||str_contains($html,'<caption>'),'the comparison table keeps its table semantics');
 }
 

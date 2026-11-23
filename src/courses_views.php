@@ -1,14 +1,13 @@
 <?php
 declare(strict_types=1);
 
-// The Courses discovery page. Every value on it comes from the database or the
-// plan table: a course card never shows a rating, a student count or a price
-// that the backend cannot produce. Search, access filter and sort all run on
-// the server again from the query string, so the page works without JavaScript
-// and a pasted URL always reproduces the same list.
+// The Courses discovery page, built on the same visual language as the landing
+// page: it carries the `lp` scope so landing.css supplies the surfaces, the
+// hero rhythm, the drifting code chips and the CSS-built 3D cover, and it
+// copies nothing from another stylesheet. Every fact on a card still comes
+// from the database; the 3D object is decorative and hidden from assistive
+// technology, exactly as it is on the home page.
 
-// One row per published course with the facts a card needs: how long it is,
-// how many lessons it has, whether it is free or paid and what it costs.
 function courses_index_rows(): array {
     $rows=q("SELECT c.id,c.slug,c.title,c.description,c.estimated_duration_minutes,
                     (SELECT COUNT(*) FROM lessons l WHERE l.course_id=c.id AND l.status='published') AS lesson_count,
@@ -32,9 +31,6 @@ function courses_index_rows(): array {
     return $out;
 }
 
-// The access filter a learner can pick and the sort they can apply. Only the
-// two access states the backend really distinguishes are offered, and only
-// sorts the stored columns can answer.
 const COURSE_ACCESS_FILTERS=['all'=>'همه','free'=>'رایگان','paid'=>'پولی'];
 const COURSE_SORTS=['default'=>'پیشنهادی','shortest'=>'کوتاه‌ترین','title'=>'الفبا'];
 
@@ -65,8 +61,6 @@ function courses_filter(array $rows,array $state): array {
     return $rows;
 }
 
-// A link to this page with one query parameter changed and the rest kept, so
-// filters compose instead of resetting each other.
 function courses_url(array $state,array $override=[]): string {
     $state=array_merge($state,$override);
     $params=[];
@@ -76,8 +70,26 @@ function courses_url(array $state,array $override=[]): string {
     return url('courses'.($params?'?'.http_build_query($params):''));
 }
 
-// The card's own action: continue when the learner already has access, buy a
-// paid course, or start a free one. Guests are sent to log in first.
+// The decorative layer every landing section carries. Hidden from assistive
+// tech and from reduced-motion users by landing.css.
+function courses_float_layer(): string {
+    $chips=['import pandas as pd','model.fit(X, y)','for row in rows:','accuracy = 0.94','return result'];
+    $html='<div class="lp-float" aria-hidden="true">';
+    foreach ($chips as $chip) $html.='<span class="lp-float__chip">'.h($chip).'</span>';
+    return $html.'</div>';
+}
+
+// A real CSS 3D object on the hero — the same folder the landing hero builds,
+// so the two pages share one depth language. Purely decorative.
+function courses_hero_cover(string $title,string $sub): string {
+    return '<div class="lp-cover courses-cover" aria-hidden="true">'
+        .'<div class="lp-cover__spine"></div>'
+        .'<div class="lp-cover__face"><span class="lp-cover__edge" aria-hidden="true"></span>'
+        .'<span class="lp-cover__panel"><svg class="lp-cover__mark" viewBox="0 0 120 120" role="presentation" focusable="false"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M60 22v18M60 80v18M22 60h18M80 60h18"/><path d="M33 33l13 13M74 74l13 13M87 33L74 46M46 74L33 87"/></g><g fill="currentColor"><circle cx="60" cy="60" r="7"/><circle cx="60" cy="22" r="3.4"/><circle cx="60" cy="98" r="3.4"/><circle cx="22" cy="60" r="3.4"/><circle cx="98" cy="60" r="3.4"/><circle cx="33" cy="33" r="2.6"/><circle cx="87" cy="33" r="2.6"/><circle cx="33" cy="87" r="2.6"/><circle cx="87" cy="87" r="2.6"/></g><path class="lp-cover__spark" d="M60 40l3.4 16.6L80 60l-16.6 3.4L60 80l-3.4-16.6L40 60l16.6-3.4z" fill="currentColor"/></svg></span>'
+        .'<span class="lp-cover__brand" dir="ltr">NOVENTIX</span><span class="lp-cover__rule" aria-hidden="true"></span>'
+        .'<span class="lp-cover__title">'.h($title).'</span><span class="lp-cover__sub" dir="ltr">'.h($sub).'</span></div></div>';
+}
+
 function course_card_action(array $row,?array $me,bool $enrolled): string {
     $has=$enrolled || ($me && entitlement_can_course($me,(string)$row['slug']));
     if ($has) {
@@ -92,27 +104,47 @@ function course_card_action(array $row,?array $me,bool $enrolled): string {
     return '<a class="cc-action cc-action--go" href="'.h(url('login')).'">برای شروع وارد شوید ←</a>';
 }
 
-function course_card_html(array $row,?array $me,bool $owned): string {
+function course_card_html(array $row,?array $me,bool $owned,int $index=0): string {
     $access=$row['free']
         ? '<span class="cc-badge cc-badge--free">رایگان</span>'
         : '<span class="cc-badge cc-badge--paid">پولی · '.money((int)$row['price']).'</span>';
+    $stateLabel=$owned ? '<span class="cc-badge cc-badge--owned">دسترسی فعال</span>' : '';
     $meta='<span>'.($row['minutes']!==null ? fa((int)$row['minutes']).' دقیقه' : 'مدت ثبت نشده').'</span>';
-    $meta.='<span>'.($row['lesson_count']>0 ? fa($row['lesson_count']).' جلسه' : 'بدون جلسه').'</span>';
-    $stateLabel=$owned ? '<span class="cc-state">دسترسی فعال</span>' : '';
-    return '<article class="course-card cc">'
-        .'<div class="cc-top"><div class="cc-mark" aria-hidden="true">'.h(mb_substr((string)$row['title'],0,1)).'</div><div class="cc-badges">'.$access.$stateLabel.'</div></div>'
+    $meta.='<span>'.($row['lesson_count']>0 ? fa((int)$row['lesson_count']).' جلسه' : 'بدون جلسه').'</span>';
+    $num=str_pad((string)($index+1),2,'0',STR_PAD_LEFT);
+    // The cover reuses the landing's 3D object; each card gets a different
+    // gradient tint from the same token set so a grid of cards is not a wall
+    // of identical purple.
+    $coverTint='cc-cover--'.(($index%3)+1);
+    return '<article class="cc lp-rise" style="--lp-i:'.$index.'">'
+        .'<div class="cc-cover '.$coverTint.'" aria-hidden="true">'
+        .'<span class="cc-cover__num" dir="ltr">'.$num.'</span>'
+        .'<div class="cc-cover__object">'.courses_hero_cover($row['title'],'COURSE · NOVENTIX').'</div>'
+        .'<span class="cc-cover__label" dir="ltr">COURSE</span>'
+        .'</div>'
+        .'<div class="cc-body">'
+        .'<div class="cc-badges">'.$access.$stateLabel.'</div>'
         .'<h3><a href="'.h(url('course/'.$row['slug'])).'">'.h($row['title']).'</a></h3>'
         .'<p class="cc-desc">'.h($row['description']).'</p>'
         .'<div class="cc-meta">'.$meta.'</div>'
         .'<div class="cc-foot">'.course_card_action($row,$me,$owned).'</div>'
-        .'</article>';
+        .'</div></article>';
 }
 
-// ---- Page sections -------------------------------------------------------
+// ---- Sections ------------------------------------------------------------
 
-function courses_hero(): void {
-    echo '<section class="courses-hero"><div class="container courses-hero__inner"><div class="courses-hero__copy"><span class="eyebrow">مسیر یادگیری NOVENTIX</span><h1>دوره‌ای که به توانایی ساختن برسد</h1><p>هر دوره از یک مسئلهٔ واقعی شروع می‌شود و با پروژه، آزمون و تمرین به مهارتی می‌رسد که خودت می‌توانی تکرارش کنی. دوره‌ها را همین‌جا ببین، مقایسه کن و مسیرت را انتخاب کن.</p><div class="courses-hero__actions"><a class="btn btn-primary" href="#course-catalog">دیدن دوره‌ها ←</a><a class="btn btn-outline" href="#plans">پلن‌ها و امکانات</a></div></div>';
-    echo '</div></section>';
+function courses_hero(array $rows,array $state): void {
+    $count=count($rows);
+    $total=count(courses_index_rows());
+    echo '<section class="lp-hero courses-hero" aria-labelledby="courses-hero-title">'.courses_float_layer().'<div class="lp__container"><div class="lp-hero__grid">';
+    echo '<div class="lp-hero__copy"><span class="lp__eyebrow"><span class="dot" aria-hidden="true"></span> مسیر یادگیری NOVENTIX</span>';
+    echo '<h1 class="lp-hero__title" id="courses-hero-title">دوره‌ای که به <em>توانایی ساختن</em> برسد</h1>';
+    echo '<p class="lp-hero__lede">هر دوره از یک مسئلهٔ واقعی شروع می‌شود و با پروژه، آزمون و تمرین به مهارتی می‌رسد که خودت می‌توانی تکرارش کنی. دوره‌ها را همین‌جا ببین، مقایسه کن و مسیرت را انتخاب کن.</p>';
+    echo '<div class="lp-hero__actions"><a class="lp__btn lp__btn--primary" href="#course-catalog">دیدن دوره‌ها ←</a><a class="lp__btn lp__btn--ghost" href="#plans">پلن‌ها و امکانات</a></div>';
+    echo '<div class="lp-hero__proof"><span>'.fa($total).' دورهٔ منتشرشده</span><span>آزمون پایان هر جلسه</span><span>دادهٔ واقعی، نه اسلاید</span></div>';
+    echo '</div>';
+    echo '<div class="lp-hero__visual courses-hero__visual">'.courses_hero_cover('مسیر یادگیری','COURSES · NOVENTIX').'</div>';
+    echo '</div></div></section>';
 }
 
 function courses_search_bar(array $state,array $rows): void {
@@ -129,25 +161,26 @@ function courses_search_bar(array $state,array $rows): void {
     foreach (COURSE_SORTS as $key=>$label) echo '<option value="'.h($key).'"'.($state['sort']===$key?' selected':'').'>'.h($label).'</option>';
     echo '</select></label>';
     if ($state['access']!=='all') echo '<input type="hidden" name="access" value="'.h($state['access']).'">';
-    echo '<noscript><button class="btn btn-outline" type="submit">اعمال</button></noscript>';
+    echo '<noscript><button class="lp__btn lp__btn--ghost lp__btn--sm" type="submit">اعمال</button></noscript>';
     echo '</div></form>';
     echo '<p class="courses-count" role="status">'.fa($count).' دوره</p>';
 }
 
 function courses_catalog(array $rows,?array $me): void {
-    echo '<section class="section container" id="course-catalog" aria-labelledby="course-catalog-title"><h2 id="course-catalog-title" class="sr-only">فهرست دوره‌ها</h2>';
+    echo '<section class="lp__section courses-catalog" id="course-catalog" aria-labelledby="course-catalog-title">';
+    echo '<div class="lp__container"><div class="lp__head lp__head--split"><div><span class="lp__eyebrow">کتابخانهٔ دوره‌ها</span><h2 class="lp__title" id="course-catalog-title">مسیرت را انتخاب کن</h2></div></div>';
     if (!$rows) {
-        echo '<div class="courses-empty"><h3>دوره‌ای با این مشخصات پیدا نشد</h3><p>عبارت جست‌وجو یا نوع دسترسی را تغییر بده تا دوره‌های بیشتری ببینی.</p><a class="btn btn-outline" href="'.h(url('courses')).'">پاک‌کردن همهٔ فیلترها</a></div>';
-        echo '</section>';
+        echo '<div class="courses-empty"><h3>دوره‌ای با این مشخصات پیدا نشد</h3><p>عبارت جست‌وجو یا نوع دسترسی را تغییر بده تا دوره‌های بیشتری ببینی.</p><a class="lp__btn lp__btn--ghost" href="'.h(url('courses')).'">پاک‌کردن همهٔ فیلترها</a></div></div></section>';
         return;
     }
     $enrolled=[];
     if ($me) {
         foreach (q('SELECT course_slug FROM enrollments WHERE user_id=?',[(int)$me['id']])->fetchAll(PDO::FETCH_COLUMN) as $slug) $enrolled[$slug]=true;
     }
-    echo '<div class="course-grid cc-grid">';
-    foreach ($rows as $row) echo course_card_html($row,$me,isset($enrolled[$row['slug']]));
-    echo '</div></section>';
+    echo '<div class="cc-grid">';
+    $i=0;
+    foreach ($rows as $row) { echo course_card_html($row,$me,isset($enrolled[$row['slug']]),$i); $i++; }
+    echo '</div></div></section>';
 }
 
 function courses_faq(): void {
@@ -159,15 +192,15 @@ function courses_faq(): void {
         ['دوره‌ای که خریده‌ام چقدر در دسترس می‌ماند؟','دسترسی خریداری‌شده به محتوای همان دوره مادام‌العمر است و به پایان اشتراک وابسته نیست.'],
         ['اگر اشتراکم تمام شود چه می‌شود؟','حساب، پروژه‌ها و فایل‌های میزکار حذف نمی‌شوند و خواندنی می‌مانند. فقط امکاناتی که به پلن حرفه‌ای وابسته‌اند تا زمان تمدید متوقف می‌شوند.'],
     ];
-    echo '<section class="section section--tinted" id="courses-faq" aria-labelledby="courses-faq-title"><div class="container"><div class="section-header"><span class="eyebrow">پرسش‌های پرتکرار</span><h2 id="courses-faq-title">آنچه پیش از شروع باید بدانی</h2></div><div class="courses-faq">';
+    echo '<section class="lp__section lp__section--tinted" id="courses-faq" aria-labelledby="courses-faq-title">'.courses_float_layer().'<div class="lp__container"><div class="lp__head lp__head--center"><span class="lp__eyebrow">پرسش‌های پرتکرار</span><h2 class="lp__title" id="courses-faq-title">آنچه پیش از شروع باید بدانی</h2></div><div class="lp-faq courses-faq">';
     foreach ($items as $i=>[$question,$answer]) {
-        echo '<details class="courses-faq__item"><summary>'.h($question).'</summary><p>'.h($answer).'</p></details>';
+        echo '<details class="lp-faq__item courses-faq__item" style="--lp-i:'.$i.'"><summary>'.h($question).'</summary><div class="lp-faq__body"><p>'.h($answer).'</p></div></details>';
     }
     echo '</div></div></section>';
 }
 
 function courses_final_cta(): void {
-    echo '<section class="section container"><div class="cta-panel"><span class="eyebrow">قدم بعدی</span><h2>از همین امروز شروع کن</h2><p>یک حساب رایگان بساز، یک دوره را انتخاب کن و اولین تغییر واقعی را در کارت ببین.</p><div class="hero-actions"><a class="btn btn-light" href="'.h(url('register')).'">ساخت حساب رایگان ←</a><a class="btn btn-outline" href="#course-catalog">دیدن دوره‌ها</a></div></div></section>';
+    echo '<section class="lp__section lp__section--cta courses-final" aria-labelledby="courses-final-title"><div class="lp__container"><div class="lp-cta courses-final__card">'.courses_float_layer().'<span class="lp__eyebrow">قدم بعدی</span><h2 class="lp__title" id="courses-final-title">از همین امروز شروع کن</h2><p class="lp__lede">یک حساب رایگان بساز، یک دوره را انتخاب کن و اولین تغییر واقعی را در کارت ببین.</p><div class="lp-hero__actions"><a class="lp__btn lp__btn--gold" href="'.h(url('register')).'">ساخت حساب رایگان ←</a><a class="lp__btn lp__btn--ghost" href="#course-catalog">دیدن دوره‌ها</a></div></div></div></section>';
 }
 
 function page_courses(): void {
@@ -176,16 +209,18 @@ function page_courses(): void {
     $all=courses_index_rows();
     $rows=courses_filter($all,$state);
     head_page('دوره‌ها','دوره‌های Noventix؛ از پایتون و هوش مصنوعی تا علم داده، با پروژهٔ واقعی، آزمون و مسیر مشخص برای رسیدن به توانایی ساختن.',false,true);
-    echo '<main class="courses-page">';
-    courses_hero();
-    echo '<div class="container">';
+    echo '<main class="lp courses-page">';
+    courses_hero($rows,$state);
+    echo '<section class="lp__section courses-tools-section"><div class="lp__container">';
     courses_search_bar($state,$rows);
-    echo '</div>';
+    echo '</div></section>';
     courses_catalog($rows,$me);
+    echo '<section class="lp__section lp__section--tinted courses-plans" id="plans-host"><div class="lp__container">';
     plan_section();
+    echo '</div></section>';
     courses_faq();
     courses_final_cta();
-    echo '<script src="/assets/courses.js?v=1" defer></script>';
+    echo '<script src="/assets/courses.js?v=2" defer></script>';
     echo '</main>';
     foot_page();
 }
