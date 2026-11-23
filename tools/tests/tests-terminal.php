@@ -27,16 +27,15 @@ function t_seed(): void {
     $db=db();
     q("INSERT INTO settings(skey,svalue) VALUES('workspace_terminal_commands','2'),('workspace_terminal_seconds','20'),('workspace_terminal_sessions','2')");
 
-    $labels=['free','bronze','silver','silvercfg','gold'];
+    $labels=['free','pro','pro2'];
     $users=[];
     $main='print("hi")\n';
     foreach ($labels as $i=>$label) {
         $phone='0912'.str_pad((string)(7000000+$i),7,'0',STR_PAD_LEFT);
         q('INSERT INTO users(phone,name,password_hash) VALUES(?,?,?)',[$phone,'u'.$label,'x']);
         $id=(int)$db->lastInsertId();
-        if (in_array($label,['bronze','silver','silvercfg','gold'],true)) {
-            $plan=$label==='silvercfg'?'silver':$label;
-            q("INSERT INTO subscriptions(user_id,plan,status,starts_at,expires_at) VALUES(?,?,'active',?,?)",[$id,$plan,gmdate('Y-m-d H:i:s',time()-3600),gmdate('Y-m-d H:i:s',time()+86400)]);
+        if (in_array($label,['pro','pro2'],true)) {
+            q("INSERT INTO subscriptions(user_id,plan,status,starts_at,expires_at) VALUES(?,?,'active',?,?)",[$id,'pro',gmdate('Y-m-d H:i:s',time()-3600),gmdate('Y-m-d H:i:s',time()+86400)]);
         }
         $users[$label]=$id;
         // A real multi-file layout on the gold account: a package imported by
@@ -51,7 +50,7 @@ function t_seed(): void {
         ];
         // ws_create() validates and normalises the raw file map itself; passing
         // it a finished manifest would normalise it twice and reject it.
-        $project=ws_create($id,0,'p-'.$label,null,$label==='gold'?$bundle:[
+        $project=ws_create($id,0,'p-'.$label,null,$label==='pro'?$bundle:[
             'main.py'=>['kind'=>'file','data'=>base64_encode($main)],
             'data.txt'=>['kind'=>'file','data'=>base64_encode("alpha\nbeta\n")],
         ]);
@@ -61,11 +60,8 @@ function t_seed(): void {
         file_put_contents(TEST_T_ROOT.'/login-'.$label,json_encode(['phone'=>$phone],JSON_THROW_ON_ERROR));
         file_put_contents(TEST_T_ROOT.'/u-'.$label,$project);
     }
-    $silver=$users['silvercfg'];
-    file_put_contents(TEST_T_ROOT.'/u-silver2',ws_create($silver,0,'p-silver-2',null,['main.py'=>['kind'=>'file','data'=>base64_encode("print('2')\n")]]));
-    file_put_contents(TEST_T_ROOT.'/u-gold2',ws_create($users['gold'],0,'p-gold-2',null,['main.py'=>['kind'=>'file','data'=>base64_encode($main)]]));
-    $bronze=$users['bronze'];
-    file_put_contents(TEST_T_ROOT.'/u-bronze-owned',ws_create($bronze,0,'p-bronze-owned',null,['main.py'=>['kind'=>'file','data'=>base64_encode("print('b')\n")]]));
+    $pro=$users['pro'];
+    file_put_contents(TEST_T_ROOT.'/u-pro-extra',ws_create($pro,0,'p-pro-extra',null,['main.py'=>['kind'=>'file','data'=>base64_encode("print('2')\n")]]));
     chmod(TEST_T_DB,0666);
     chmod(TEST_T_ROOT,0755);
     foreach (glob(TEST_T_ROOT.'/u-*') as $file) chmod($file,0644);
@@ -228,126 +224,112 @@ function t_terminal(string $label,int $project,string $session,string $command):
 
 // ── cases ───────────────────────────────────────────────────────────────────
 function t_cases(): void {
-    foreach (['free','bronze','silver','silvercfg','gold'] as $label) t_login($label);
-    t_ok('all five accounts signed in through auth/login');
+    foreach (['free','pro','pro2'] as $label) t_login($label);
+    t_ok('all three accounts signed in through auth/login');
 
     echo "plan access\n";
-    foreach (['free','bronze'] as $plan) {
-        t_expect_error(t_post($plan,'workspace/terminal-open',['id'=>t_project($plan),'revision'=>t_revision(t_project($plan))]),'فعال نیست',"$plan cannot open a session");
-    }
-    // Silver is enabled only by the central limits; with no limits configured
-    // the account is told the plan is not configured yet, rather than being
-    // granted an invented allowance.
-    t_sql("DELETE FROM settings WHERE skey LIKE 'workspace_terminal%'");
-    t_expect_error(t_post('silver','workspace/terminal-open',['id'=>t_project('silver'),'revision'=>t_revision(t_project('silver'))]),'پیکربندی نشده','silver without central settings');
-    t_sql("INSERT INTO settings(skey,svalue) VALUES('workspace_terminal_commands','2'),('workspace_terminal_seconds','20'),('workspace_terminal_sessions','2')");
-    foreach (['gold'] as $plan) {
-        $session=t_open($plan,t_project($plan));
-        t_ok("$plan opens a session");
-        [$status,$state]=t_post($plan,'workspace/terminal-close',['id'=>t_project($plan),'revision'=>t_revision(t_project($plan)),'session'=>$session]);
-        if ($status!==200 || $state['state']!=='closed') t_fail("$plan close: $status ".json_encode($state));
-        t_ok('close reports the closed state');
-    }
+    t_expect_error(t_post('free','workspace/terminal-open',['id'=>t_project('free'),'revision'=>t_revision(t_project('free'))]),'فعال نیست','free cannot open a session');
+    // Pro has the terminal in full; no central ceiling is needed to open it.
+    $session=t_open('pro',t_project('pro'));
+    t_ok('pro opens a session');
+    [$status,$state]=t_post('pro','workspace/terminal-close',['id'=>t_project('pro'),'revision'=>t_revision(t_project('pro')),'session'=>$session]);
+    if ($status!==200 || $state['state']!=='closed') t_fail("pro close: $status ".json_encode($state));
+    t_ok('close reports the closed state');
 
-    echo "\nterminal session on silver with central settings\n";
-    $project=t_project('silvercfg');
-    $session=t_open('silvercfg',$project);
-    [$status,$info]=t_post('silvercfg','workspace/terminal-state',['id'=>$project,'session'=>$session]);
-    if ($status!==200 || $info['remaining']!==2 || $info['state']!=='open') t_fail('silver state: '.json_encode($info));
-    t_ok('session reports 2 remaining commands from central settings');
+    echo "\nterminal session on pro\n";
+    $project=t_project('pro');
+    $session=t_open('pro',$project);
+    [$status,$info]=t_post('pro','workspace/terminal-state',['id'=>$project,'session'=>$session]);
+    if ($status!==200 || $info['state']!=='open') t_fail('pro state: '.json_encode($info));
+    t_ok('session reports an open state');
 
     echo "\nallowed commands, stdout, stderr, exit code\n";
-    $out=t_terminal('silvercfg',$project,$session,'python -c "print(21*2)"');
+    $out=t_terminal('pro',$project,$session,'python -c "print(21*2)"');
     if ($out['state']!=='succeeded' || trim($out['stdout'])!=='42' || $out['exit_code']!==0) t_fail('python -c: '.json_encode($out));
     t_ok('python -c stdout=42 exit=0');
-    $out=t_terminal('silvercfg',$project,$session,'cat data.txt');
+    $out=t_terminal('pro',$project,$session,'cat data.txt');
     if (trim($out['stdout'])!=="alpha\nbeta" || $out['exit_code']!==0) t_fail('cat: '.json_encode($out));
     t_ok('cat data.txt in the isolated workspace');
-    [$status,$json,$raw]=t_post('silvercfg','workspace/run',['id'=>$project,'revision'=>t_revision($project),'request_key'=>t_uuid(),'entrypoint'=>'main.py','terminal_command'=>'echo hi','terminal_session'=>$session]);
-    t_expect_error([$status,$json,$raw],'سقف فرمان‌های این نشست',"third command rejected by the silver budget");
-    [$status,$info]=t_post('silvercfg','workspace/terminal-state',['id'=>$project,'session'=>$session]);
-    if ($status!==200 || $info['remaining']!==0 || $info['commands']!==2) t_fail('silver exhausted state: '.json_encode($info));
-    t_ok('consumed budget is visible and cannot be exceeded');
 
     echo "\nerrors\n";
-    $gold=t_project('gold');
-    $gs=t_open('gold',$gold);
-    $err=t_terminal('gold',$gold,$gs,'rm -rf /');
+    $pro=t_project('pro');
+    $gs=t_open('pro',$pro);
+    $err=t_terminal('pro',$pro,$gs,'rm -rf /');
     if (!in_array($err['state'],['program_error','succeeded'],true)) t_fail('unsupported command state: '.json_encode($err));
     if ($err['state']!=='program_error' || !str_contains($err['stderr'],'Unsupported command') || $err['exit_code']!==2 || str_contains($err['stderr'],'Traceback')) t_fail('unsupported command: '.json_encode($err));
     t_ok('unsupported command → one-line stderr message, exit 2, no host shell');
-    $err=t_terminal('gold',$gold,$gs,'cat ../../../etc/passwd');
+    $err=t_terminal('pro',$pro,$gs,'cat ../../../etc/passwd');
     if ($err['state']!=='program_error' || $err['exit_code']!==2 || !str_contains($err['stderr'],'Only project-relative paths') || str_contains($err['stderr'],'Traceback')) t_fail('path traversal: '.json_encode($err));
     t_ok('path traversal refused with clean message');
-    $err=t_terminal('gold',$gold,$gs,"python -c 'import sys; sys.exit(3)'");
+    $err=t_terminal('pro',$pro,$gs,"python -c 'import sys; sys.exit(3)'");
     if ($err['exit_code']!==3) t_fail('explicit exit code lost: '.json_encode($err));
     t_ok('non-zero exit code 3 preserved');
-    $err=t_terminal('gold',$gold,$gs,"python -c \"import sys; sys.stderr.write('boom\\n'); sys.exit(2)\"");
+    $err=t_terminal('pro',$pro,$gs,"python -c \"import sys; sys.stderr.write('boom\\n'); sys.exit(2)\"");
     if ($err['exit_code']!==2 || !str_contains($err['stderr'],'boom')) t_fail('stderr capture: '.json_encode($err));
     t_ok('python exit 2 with stderr captured');
 
     echo "\nmulti-file project, working directory and datasets\n";
-    $out=t_terminal('gold',$gold,$gs,'python main.py');
+    $out=t_terminal('pro',$pro,$gs,'python main.py');
     if ($out['state']!=='succeeded' || trim($out['stdout'])!=='9 10') t_fail('multi-file entry: '.json_encode($out));
     t_ok('main.py imports lib.shapes and reads datasets/course/scores.csv → 9 10');
-    $out=t_terminal('gold',$gold,$gs,'python lib/show.py');
+    $out=t_terminal('pro',$pro,$gs,'python lib/show.py');
     if ($out['state']!=='succeeded' || trim($out['stdout'])!=='16') t_fail('nested script: '.json_encode($out));
     t_ok('nested script imports its sibling module → 16');
-    $out=t_terminal('gold',$gold,$gs,'pwd');
+    $out=t_terminal('pro',$pro,$gs,'pwd');
     if (trim($out['stdout'])!=='.') t_fail('pwd: '.json_encode($out));
-    $out=t_terminal('gold',$gold,$gs,'ls');
+    $out=t_terminal('pro',$pro,$gs,'ls');
     if (!str_contains($out['stdout'],'datasets/') || !str_contains($out['stdout'],'lib/') || !str_contains($out['stdout'],'main.py')) t_fail('ls root: '.json_encode($out));
     t_ok('pwd and ls show the project working directory');
-    $out=t_terminal('gold',$gold,$gs,'ls datasets/course');
+    $out=t_terminal('pro',$pro,$gs,'ls datasets/course');
     if (trim($out['stdout'])!=='scores.csv') t_fail('ls folder: '.json_encode($out));
-    $out=t_terminal('gold',$gold,$gs,'cat datasets/course/scores.csv');
+    $out=t_terminal('pro',$pro,$gs,'cat datasets/course/scores.csv');
     if (trim($out['stdout'])!=="name,score\nada,10") t_fail('cat csv: '.json_encode($out));
     t_ok('ls and cat reach a nested dataset folder by relative path');
-    $err=t_terminal('gold',$gold,$gs,'cd /etc');
+    $err=t_terminal('pro',$pro,$gs,'cd /etc');
     if ($err['exit_code']!==2 || !str_contains($err['stderr'],'Only project-relative paths')) t_fail('cd outside: '.json_encode($err));
-    $err=t_terminal('gold',$gold,$gs,'cd main.py');
+    $err=t_terminal('pro',$pro,$gs,'cd main.py');
     if ($err['exit_code']!==2 || !str_contains($err['stderr'],'Not a directory')) t_fail('cd file: '.json_encode($err));
     t_ok('cd stays inside the workspace and rejects a file path');
 
     echo "\nsession lifecycle and ownership\n";
-    [$status,$closed]=t_post('gold','workspace/terminal-close',['id'=>$gold,'revision'=>t_revision($gold),'session'=>$gs]);
+    [$status,$closed]=t_post('pro','workspace/terminal-close',['id'=>$pro,'revision'=>t_revision($pro),'session'=>$gs]);
     if ($status!==200 || $closed['state']!=='closed') t_fail('close: '.json_encode($closed));
-    [$status,$json,$raw]=t_post('gold','workspace/run',['id'=>$gold,'revision'=>t_revision($gold),'request_key'=>t_uuid(),'entrypoint'=>'main.py','terminal_command'=>'pwd','terminal_session'=>$gs]);
+    [$status,$json,$raw]=t_post('pro','workspace/run',['id'=>$pro,'revision'=>t_revision($pro),'request_key'=>t_uuid(),'entrypoint'=>'main.py','terminal_command'=>'pwd','terminal_session'=>$gs]);
     t_expect_error([$status,$json,$raw],'بسته شده','closed session rejects commands');
-    t_expect_error(t_post('gold','workspace/terminal-state',['id'=>$gold,'session'=>'00000000-0000-4000-8000-000000000000']),'پیدا نشد','unknown session id');
+    t_expect_error(t_post('pro','workspace/terminal-state',['id'=>$pro,'session'=>'00000000-0000-4000-8000-000000000000']),'پیدا نشد','unknown session id');
 
-    $silver2=t_project('silver2');
-    $gold2=t_project('gold2');
-    // bronze has no terminal, so a foreign session is taken from gold:
-    $gs2=t_open('gold',$gold2);
-    t_expect_error(t_post('silvercfg','workspace/terminal-state',['id'=>$gold2,'session'=>$gs2]),'پیدا نشد','another user cannot read the session');
-    t_expect_error(t_post('silvercfg','workspace/terminal-close',['id'=>$gold2,'session'=>$gs2]),'پیدا نشد','another user cannot close the session');
-    $goldProject=t_project('gold');
-    t_expect_error(t_post('silvercfg','workspace/terminal-state',['id'=>$goldProject,'session'=>$gs2]),'پیدا نشد','another user cannot read a session by project');
-    $gs3=t_open('gold',$goldProject);
-    t_expect_error(t_post('gold','workspace/terminal-state',['id'=>$gold2,'session'=>$gs3]),'پیدا نشد','session is bound to its own project');
-    t_expect_error(t_post('gold','workspace/run',['id'=>$gold2,'revision'=>t_revision($gold2),'request_key'=>t_uuid(),'entrypoint'=>'main.py','terminal_command'=>'pwd','terminal_session'=>$gs3]),'پیدا نشد','session cannot run in another project');
+    // pro2 is a different account on the same plan: ownership, not the plan,
+    // must decide whether a session can be read or reused.
+    $pro2=t_project('pro2');
+    $gs2=t_open('pro2',$pro2);
+    t_expect_error(t_post('pro','workspace/terminal-state',['id'=>$pro2,'session'=>$gs2]),'پیدا نشد','another user cannot read the session');
+    t_expect_error(t_post('pro','workspace/terminal-close',['id'=>$pro2,'session'=>$gs2]),'پیدا نشد','another user cannot close the session');
+    $proProject=t_project('pro');
+    t_expect_error(t_post('pro','workspace/terminal-state',['id'=>$proProject,'session'=>$gs2]),'پیدا نشد','another user cannot read a session by project');
+    $gs3=t_open('pro',$proProject);
+    t_expect_error(t_post('pro','workspace/terminal-state',['id'=>$pro2,'session'=>$gs3]),'پیدا نشد','session is bound to its own project');
+    t_expect_error(t_post('pro','workspace/run',['id'=>$pro2,'revision'=>t_revision($pro2),'request_key'=>t_uuid(),'entrypoint'=>'main.py','terminal_command'=>'pwd','terminal_session'=>$gs3]),'پیدا نشد','session cannot run in another project');
     t_ok('sessions are scoped by owner and project');
-    $s2=t_open('silvercfg',$silver2);
-    t_expect_error(t_post('silvercfg','workspace/run',['id'=>$silver2,'revision'=>t_revision($silver2),'request_key'=>t_uuid(),'entrypoint'=>'main.py','terminal_command'=>'pwd','terminal_session'=>$session]),'پیدا نشد','session from project A refused in project B');
+    $s2=t_open('pro2',$pro2);
+    t_expect_error(t_post('pro','workspace/run',['id'=>$pro2,'revision'=>t_revision($pro2),'request_key'=>t_uuid(),'entrypoint'=>'main.py','terminal_command'=>'pwd','terminal_session'=>$session]),'پیدا نشد','session from project A refused in project B');
     t_ok('cross-project session reuse refused');
 
     echo "\nstop, timeout, disconnection\n";
-    $g4=t_open('gold',$gold);
-    $run=t_run('gold',$gold,$g4,'python -c "while True: pass"');
+    $g4=t_open('pro',$pro);
+    $run=t_run('pro',$pro,$g4,'python -c "while True: pass"');
     $local=(int)$run['local_id'];
     usleep(1500000);
-    [$status,$cancel]=t_post('gold','workspace/cancel',['id'=>$gold,'revision'=>t_revision($gold),'run_id'=>$local]);
+    [$status,$cancel]=t_post('pro','workspace/cancel',['id'=>$pro,'revision'=>t_revision($pro),'run_id'=>$local]);
     if ($status!==200) t_fail('cancel: '.$status);
-    $out=t_wait('gold',$local);
+    $out=t_wait('pro',$local);
     if (!in_array($out['state'],['cancelled','succeeded','cancelling'],true)) t_fail('cancel state: '.json_encode($out));
     if ($out['state']!=='succeeded' && $out['exit_code']!==1) t_fail('stopped run exit code: '.json_encode($out));
     t_ok('running process stopped via workspace/cancel → '.$out['state']);
 
     $timeoutSeen=false;
     for ($attempt=0;$attempt<2 && !$timeoutSeen;$attempt++) {
-        $run=t_run('gold',$gold,$g4,'python -c "import time; time.sleep(60)"');
-        $out=t_wait('gold',(int)$run['local_id'],90);
+        $run=t_run('pro',$pro,$g4,'python -c "import time; time.sleep(60)"');
+        $out=t_wait('pro',(int)$run['local_id'],90);
         if (in_array($out['state'],['timeout','cancelled'],true)) $timeoutSeen=true;
     }
     if (!$timeoutSeen) t_fail('no timeout observed');
@@ -356,23 +338,23 @@ function t_cases(): void {
 
     // Disconnection: the command was started before the client went away and
     // the result stays readable later by id, independent of any live stream.
-    $run=t_run('gold',$gold,$g4,'python -c "print(\'after\')"');
+    $run=t_run('pro',$pro,$g4,'python -c "print(\'after\')"');
     $local=(int)$run['local_id'];
     sleep(3);
-    $out=t_wait('gold',$local);
+    $out=t_wait('pro',$local);
     if (trim($out['stdout'])!=='after') t_fail('resume after disconnect: '.json_encode($out));
-    [$status,$again]=t_get('gold','workspace/run-state',['id'=>$local]);
+    [$status,$again]=t_get('pro','workspace/run-state',['id'=>$local]);
     if ($status!==200 || trim($again['stdout'])!=='after') t_fail('repeated poll changed the result');
     t_ok('result survives a disconnect and repeated polls are stable');
-    [$status,$json,$raw]=t_get('silvercfg','workspace/run-state',['id'=>$local]);
+    [$status,$json,$raw]=t_get('pro2','workspace/run-state',['id'=>$local]);
     t_expect_error([$status,$json,$raw],'پیدا نشد','another user cannot read the run result');
 
     echo "\nvalidation\n";
-    [$status,$json,$raw]=t_post('gold','workspace/run',['id'=>$gold,'revision'=>t_revision($gold),'request_key'=>t_uuid(),'entrypoint'=>'main.py','terminal_command'=>'pwd','terminal_session'=>'not-a-uuid']);
+    [$status,$json,$raw]=t_post('pro','workspace/run',['id'=>$pro,'revision'=>t_revision($pro),'request_key'=>t_uuid(),'entrypoint'=>'main.py','terminal_command'=>'pwd','terminal_session'=>'not-a-uuid']);
     t_expect_error([$status,$json,$raw],'معتبر نیست','malformed session id');
-    [$status,$json,$raw]=t_post('gold','workspace/run',['id'=>$gold,'revision'=>t_revision($gold),'request_key'=>t_uuid(),'entrypoint'=>'main.py','terminal_command'=>'pwd']);
+    [$status,$json,$raw]=t_post('pro','workspace/run',['id'=>$pro,'revision'=>t_revision($pro),'request_key'=>t_uuid(),'entrypoint'=>'main.py','terminal_command'=>'pwd']);
     t_expect_error([$status,$json,$raw],'نشست بسازید','command without a session');
-    [$status,$json,$raw]=t_post('gold','workspace/run',['id'=>$gold,'revision'=>t_revision($gold),'request_key'=>t_uuid(),'entrypoint'=>'main.py','terminal_command'=>'','terminal_session'=>$g4]);
+    [$status,$json,$raw]=t_post('pro','workspace/run',['id'=>$pro,'revision'=>t_revision($pro),'request_key'=>t_uuid(),'entrypoint'=>'main.py','terminal_command'=>'','terminal_session'=>$g4]);
     t_expect_error([$status,$json,$raw],'خالی','empty command with a session');
 
     echo "\nALL CASES PASSED\n";

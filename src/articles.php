@@ -44,6 +44,9 @@ function page_articles(): void {
     linkto('articles/python-basics-hello','شروع پایتون از صفر ←','btn btn-primary');
     echo '</div></header>';
     article_cards(count(articles()));
+    // Plans live here because /courses redirects to this page; the anchor ids
+    // keep old #plans and #plan-features links working.
+    if (function_exists('plan_section')) plan_section();
     if (in_array(FREE_COURSE_SLUG,array_column(published_courses(),'slug'),true)) {
         echo '<section class="article-course-note"><h2>دنبال دوره و ثبت پیشرفت هستید؟</h2><p>مقاله‌ها برای مطالعه‌اند؛ دورهٔ رایگان و پیشرفت درس‌ها همچنان از مسیر قبلی در دسترس است.</p>';
         linkto('course/'.FREE_COURSE_SLUG,'مشاهدهٔ دورهٔ رایگان','btn btn-outline');

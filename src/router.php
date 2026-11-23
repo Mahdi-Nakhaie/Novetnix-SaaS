@@ -31,7 +31,7 @@ function route(): void {
         if (!entitlement_can_darycheh($u)) {
             head_page('دریچه','این بخش از پلن نقره‌ای به بالا در دسترس است.',true); notice();
             echo '<main class="panel-content"><div class="empty-state"><span class="eyebrow">دسترسی محدود</span><h1>دریچه برای پلن شما فعال نیست</h1><p>دریچه از پلن نقره‌ای به بالا در دسترس است. برای استفاده از این بخش، پلن خود را ارتقا دهید.</p><div class="hero-actions">';
-            linkto('pricing','مشاهدهٔ پلن‌ها ←','btn btn-primary'); linkto('dashboard/subscription','وضعیت اشتراک من','btn btn-outline');
+            linkto('articles#plans','مشاهدهٔ پلن‌ها ←','btn btn-primary'); linkto('dashboard/subscription','وضعیت اشتراک من','btn btn-outline');
             echo '</div></div></main>'; foot_page(true); return;
         }
         head_page('دریچه','تمرین تصمیم‌گیری و حل مسئله',true); notice();
@@ -53,7 +53,7 @@ function route(): void {
     if ($path==='dashboard/workspace-templates') {
         require_admin(); head_page('مدیریت تمرین‌های پایتون','',true); notice(); ws_admin(); foot_page(true); return;
     }
-    $public=[''=>'home','courses'=>'courses','course'=>'course','projects'=>'projects','project'=>'project','pricing'=>'pricing','about'=>'about','contact'=>'contact','community'=>'community','login'=>'login','verify'=>'verify'];
+    $public=[''=>'home','courses'=>'courses','course'=>'course','projects'=>'projects','project'=>'project','about'=>'about','contact'=>'contact','community'=>'community','login'=>'login','verify'=>'verify'];
     if ($path==='' ) { head_page('یادگیری پایتون و هوش مصنوعی با پروژهٔ واقعی','Noventix؛ میزکار کد آنلاین، دوره‌های پروژه‌محور پایتون و هوش مصنوعی و مسیر یادگیری گام‌به‌گام به زبان فارسی. بدون نصب، مستقیم در مرورگر شروع کن.',false,true); notice(); page_landing(); foot_page(); return; }
     if ($path==='landing') { header('Location: '.url(''),true,301); return; }
     if ($path==='cart') { head_page('سبد خرید','سبد خرید دوره‌های آموزشی و پلن‌های Noventix.'); notice(); cart_page(); foot_page(); return; }
@@ -67,7 +67,9 @@ function route(): void {
     if (str_starts_with($path,'course/')) { page_course(trim(substr($path,7))); return; }
     if ($path==='projects') { head_page('پروژه‌ها','پروژه‌های واقعی پایتون، علم داده و هوش مصنوعی برای تبدیل دانش به مهارت.',false,true); notice(); page_projects(); foot_page(); return; }
     if (str_starts_with($path,'project/')) { page_project(substr($path,8)); return; }
-    if ($path==='pricing') { head_page('قیمت‌گذاری','پلن‌های یادگیری Noventix؛ مقایسهٔ امکانات، سهمیه و شرایط خرید.'); notice(); page_pricing(); foot_page(); return; }
+    // The standalone pricing page is retired; plans now live on the courses
+    // page. A permanent redirect keeps old links and search results working.
+    if ($path==='pricing') { header('Location: '.url('articles#plans'),true,301); return; }
     if ($path==='about') { head_page('درباره ما','فلسفهٔ آموزشی Noventix: تبدیل تلاش یادگیری به پیشرفت واقعی؛ داستان، مأموریت، روش یادگیری و ارزش‌های ما.',false,true); notice(); page_about(); foot_page(); return; }
     if ($path==='contact') { head_page('تماس با ما','فرم ارسال پیام به تیم پشتیبانی Noventix.'); notice(); page_contact(); foot_page(); return; }
     if ($path==='community') { page_community(); return; }
@@ -184,9 +186,18 @@ function route(): void {
     page_not_found();
 }
 
+
+// Kept as the canonical "courses" view even though /courses redirects to the
+// articles page today; the listing markup lives here so the two never diverge.
 function page_courses(array $courses): void {
-    echo '<main><section class="page-hero container"><span class="eyebrow">مسیر یادگیری</span><h1>قدم‌به‌قدم تا توانایی ساختن</h1><p>هر مقاله یک مفهوم کاربردی را با تمرین واقعی ترکیب می‌کند؛ از پایتون تا یادگیری عمیق.</p></section><section class="section container">'; course_cards($courses); echo '</section></main>';
+    echo '<main><section class="page-hero container"><span class="eyebrow">مسیر یادگیری</span><h1>قدم‌به‌قدم تا توانایی ساختن</h1><p>هر دوره یک مفهوم کاربردی را با تمرین واقعی ترکیب می‌کند؛ از پایتون تا یادگیری عمیق.</p></section>';
+    echo '<section class="section container" aria-labelledby="courses-list-title"><div class="section-header"><span class="eyebrow">دوره‌ها</span><h2 id="courses-list-title">دوره‌های منتشرشده</h2></div>';
+    course_cards($courses);
+    echo '</section>';
+    plan_section();
+    echo '</main>';
 }
+
 function course_start_action(array $course,?array $me,bool $enrolled,string $class): void {
     if (!$me || trim($me['name'])==='') { linkto('login','برای شروع وارد شوید ←',$class); return; }
     if ($enrolled) { linkto('dashboard/course/'.$course['slug'],'ورود به فضای یادگیری ←',$class); return; }
@@ -229,43 +240,7 @@ function page_project(string $index): void {
     if ($i===false || !isset(PROJECTS[$i])) { page_not_found(); return; }
     lp_page($i);
 }
-function page_pricing(): void {
-    $paid=array_filter(PLANS,static fn(array $p): bool=>$p['price']>0);
-    echo '<main><section class="pricing-hero"><div class="container"><span class="eyebrow">پلن‌های Noventix</span><h1>برای هر هدف، یک مسیر رشد</h1><p>از اولین قدم در برنامه‌نویسی تا ساختن پروژه‌های جدی؛ مسیرت را با تمرکز، تمرین و هدف روشن انتخاب کن.</p><div class="pricing-hero-facts"><span>یادگیری هدفمند</span><span>نگاه پروژه‌محور</span><span>رشد مهارت‌های کاربردی</span></div></div></section>';
-    echo '<section class="section container" aria-labelledby="plans-heading"><div class="section-header"><span class="eyebrow">مسیر خودت را انتخاب کن</span><h2 id="plans-heading">یک قدم نزدیک‌تر به حرفه‌ای شدن</h2><p>هر پلن دسترسی به بخشی از محتوای منتشرشده را باز می‌کند. اشتراک ۳۰ روزه است و پس از تأیید پرداخت فعال می‌شود.</p></div>';
-    echo '<div class="pricing-plans">';
-    foreach ($paid as $key=>$p) {
-        $featured=$key==='gold';
-        echo '<article class="pricing-plan'.($featured?' is-featured':'').'">';
-        if ($featured) echo '<span class="pricing-plan-flag">پیشنهاد ما</span>';
-        echo '<header class="pricing-plan-head"><h3>'.h($p['name']).'</h3><span class="pricing-plan-tag">'.h($p['tag']).'</span></header><p class="pricing-plan-summary">'.h($p['summary']).'</p><div class="pricing-plan-price">'.money((int)$p['price']).'<small>/ ۳۰ روز</small></div><ul class="pricing-plan-features">';
-        foreach ($p['features'] as $feature) echo '<li>'.h($feature).'</li>';
-        echo '</ul>';
-        if (plan_is_available($key)) plan_purchase_button($key,'btn '.($featured?'btn-primary':'btn-outline').' full');
-        else { echo '<div class="pricing-plan-foot"><span>اشتراک ۳۰ روزه</span>'; linkto('dashboard/subscription','مشاهدهٔ وضعیت اشتراک','inline-link'); echo '</div>'; }
-        echo '</article>';
-    }
-    echo '</div></section>';
-    echo '<section id="plan-features" class="section container" aria-labelledby="plan-features-title"><div class="section-header"><span class="eyebrow">امکانات پلن‌ها</span><h2 id="plan-features-title">جزئیات هر مسیر در یک نگاه</h2></div><div class="plan-comparison-shell"><div class="plan-comparison-scroll" role="region" tabindex="0" aria-label="جدول مقایسهٔ امکانات پلن‌ها"><table class="plan-comparison-table"><caption>مقایسهٔ امکانات پلن‌های Noventix</caption><thead><tr><th scope="col">امکانات</th>';
-    foreach ($paid as $p) echo '<th scope="col">'.h($p['name']).'</th>';
-    echo '</tr></thead><tbody>';
-    // Rows come from COMPARISON_GROUPS so a quota can never disagree with its
-    // plan card. The free column is dropped because the free plan is not sold.
-    foreach (COMPARISON_GROUPS as $group=>$rows) {
-        echo '<tr class="plan-comparison-group"><th scope="rowgroup" colspan="'.(count($paid)+1).'">'.h($group).'</th></tr>';
-        foreach ($rows as $label) { echo '<tr><th scope="row">'.h($label).'</th>'; foreach (array_slice(COMPARISON[$label],1) as $value) echo '<td>'.h($value).'</td>'; echo '</tr>'; }
-    }
-    echo '</tbody></table></div></div></section>';
-    echo '<section class="section container"><div class="pricing-terms"><div class="section-header"><span class="eyebrow">شرایط پرداخت</span><h2>پیش از خرید بدان</h2></div><div class="pricing-terms-grid">';
-    foreach ([
-        ['مدت اشتراک','هر پرداخت یک دورهٔ ۳۰ روزه فعال می‌کند.'],
-        ['تمدید','تمدید همان پلن به زمان باقی‌مانده اضافه می‌شود.'],
-        ['تغییر پلن','پلن جدید از همان روز شروع می‌شود.'],
-        ['فعال‌سازی','دسترسی فقط پس از تأیید پرداخت باز می‌شود.'],
-        ['پایان دوره','با پایان اشتراک، حساب و پروژه‌ها حذف نمی‌شوند.'],
-    ] as [$title,$text]) echo '<article class="pricing-term"><h3>'.h($title).'</h3><p>'.h($text).'</p></article>';
-    echo '</div></div><div class="pricing-start"><div><h2>پلن مناسب مسیرت را انتخاب کن</h2><p>هر پلن دسترسی به دوره‌ها، پروژه‌ها و امکانات میزکار را باز می‌کند؛ با یک پلن شروع کن و مسیرت را هدفمند ادامه بده.</p></div>'; linkto('register','ساخت حساب و شروع ←','btn btn-primary'); echo '</div></section></main>';
-}
+
 // A small geometric mark for each credibility metric; decorative only.
 function ab_metric_icon(): string {
     return '<svg class="ab-metric__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3l7 4v10l-7 4-7-4V7z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M12 3v18M5 7l7 4 7-4" fill="none" stroke="currentColor" stroke-width="1.2" stroke-opacity=".55"/></svg>';
@@ -357,7 +332,7 @@ function page_about(): void {
     // 10 — Closing.
     echo '<section class="ab-close"><div class="ab-wrap"><h2 class="ab-close__title">مسیر پیشرفت، از یک قدم واقعی آغاز می‌شود.</h2><p>یک دوره انتخاب کن و اولین پروژه را بساز؛ پیشرفتت را با خروجی واقعی بسنج، نه با ساعتی که صرف تماشا کرده‌ای.</p><div class="ab-close__actions">';
     linkto('course/'.FREE_COURSE_SLUG,'شروع یادگیری ←','ab-btn ab-btn--primary');
-    linkto('pricing','مشاهدهٔ پلن‌ها','ab-btn ab-btn--ghost');
+    linkto('articles#plans','مشاهدهٔ پلن‌ها','ab-btn ab-btn--ghost');
     echo '</div></div></section>';
 
     echo '</main>';

@@ -25,25 +25,29 @@ def query(source, table):
 
 
 class UpcomingPricingTest(unittest.TestCase):
-    def test_home_and_pricing_use_the_same_plan_cards(self):
+    def test_home_and_courses_use_the_same_plan_cards(self):
         self.assertIn('upcoming_plan_cards();', body(VIEWS, 'home'))
-        pricing = body(ROUTER, 'page_pricing')
-        self.assertIn('pricing-plans', pricing)
-        self.assertIn('pricing-plan-features', pricing)
-        for plan in ('bronze', 'silver', 'gold', 'titanium'):
+        plans = body(VIEWS, 'plan_section')
+        self.assertIn('plan-comparison-table', plans)
+        self.assertIn('plan_section()', body(ROUTER, 'page_courses'))
+        self.assertIn('id="plans"', body(VIEWS, 'plan_section'))
+        for plan in ('free', 'pro'):
             self.assertIn(f"'{plan}' =>", DATA)
-        self.assertIn('pricing-terms', pricing)
+        for legacy in ('bronze', 'silver', 'gold', 'titanium'):
+            self.assertNotIn(f"'{legacy}' =>", DATA)
+        self.assertIn('pricing-terms', plans)
 
-    def test_home_link_targets_pricing_comparison(self):
-        self.assertIn("linkto('pricing#plan-features','مشاهدهٔ امکانات پلن‌ها'", body(VIEWS, 'home'))
-        self.assertIn('id="plan-features"', body(ROUTER, 'page_pricing'))
+    def test_home_link_targets_the_courses_comparison(self):
+        self.assertIn("linkto('articles#plans','مشاهدهٔ امکانات پلن‌ها'", body(VIEWS, 'home'))
+        self.assertIn('id="plan-features"', body(VIEWS, 'plan_section'))
 
     def test_comparison_is_accessible_and_pending(self):
-        pricing = body(ROUTER, 'page_pricing')
-        for markup in ('<caption>', 'scope="col"', 'scope="row"', 'tabindex="0"', 'aria-label="جدول مقایسهٔ امکانات پلن‌ها"'):
-            self.assertIn(markup, pricing)
-        self.assertIn('Nova AI', pricing)
-        self.assertNotIn('checkout', pricing)
+        # The comparison table moved from the retired pricing page to the plans
+        # section; it must stay an accessible, scrollable table.
+        plans = body(VIEWS, 'plan_section')
+        for markup in ('<caption>', 'scope="col"', 'scope="row"', 'tabindex="0"', 'aria-label="جدول مقایسهٔ پلن رایگان و حرفه‌ای"'):
+            self.assertIn(markup, plans)
+        self.assertNotIn('checkout', plans)
         css = (ROOT / 'public/assets/style.css').read_text(encoding='utf-8')
         self.assertIn('.plan-comparison-scroll{overflow-x:auto;', css)
 

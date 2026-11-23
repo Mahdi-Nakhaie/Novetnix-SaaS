@@ -43,7 +43,7 @@ if (($argv[1] ?? '') !== '') {
 
 q('INSERT INTO users(name,phone) VALUES (?,?)',['state','09992000001']);
 $uid=(int)db()->lastInsertId();
-q("INSERT INTO subscriptions(user_id,plan,status,starts_at,expires_at) VALUES (?,?,'active',?,?)",[$uid,'gold',gmdate('Y-m-d H:i:s',time()-60),gmdate('Y-m-d H:i:s',time()+86400)]);
+q("INSERT INTO subscriptions(user_id,plan,status,starts_at,expires_at) VALUES (?,?,'active',?,?)",[$uid,'pro',gmdate('Y-m-d H:i:s',time()-60),gmdate('Y-m-d H:i:s',time()+86400)]);
 $pid=ws_create($uid,0,'state');
 
 echo "two tabs open at the same revision\n";

@@ -24,77 +24,61 @@ const FREE_COURSE_TITLE = 'مقدمه‌ای بر هوش مصنوعی برای �
 //          entitlement_feature() in src/entitlements.php.
 //   run_per_5h: Python command runs allowed per rolling 5-hour window.
 const WORKSPACE_WINDOW_SECONDS = 5*3600;
+// The product sells exactly two plans: Free and Pro. The Pro ceiling follows the
+// retired Titanium tier; the Free ceilings are the former Bronze ones so the
+// entry plan is a little more open than it used to be. Each plan carries a
+// short Persian feature list for its card (`features`) and a separate
+// `levels` map for the capability levels the server enforces. Keeping them in
+// different keys means the card never renders the levels array by mistake.
 const PLANS = [
-    'free' => ['name'=>'رایگان','price'=>0,'annual'=>0,'rank'=>0,'projects'=>1,'nova'=>0,'tag'=>'برای شروع','summary'=>'شروع واقعی با دورهٔ مقدماتی و پروژه‌های عمومی Noventix',
-        'features'=>['دورهٔ مقدماتی هوش مصنوعی','پروژه‌های عمومی و واژه‌نامه','انجمن و پروفایل مهارتی','میزکار خصوصی و ذخیرهٔ پروژه'],
-        'quotas'=>['projects'=>1,'ram_mb'=>128,'file_mb'=>2,'project_mb'=>10,'storage_mb'=>20,'exec_seconds'=>5,'cpu_millis'=>1000,'concurrent_runs'=>1,'run_per_5h'=>10,'run_history'=>20,'run_history_mb'=>8],
-        'workspace'=>['editor'=>'basic','terminal'=>false,'execution'=>false,'history'=>false,'multi_file'=>false],
-        'features'=>['editor'=>'basic','execution'=>'limited','output'=>'full','errors'=>'basic','files'=>'limited','multi_file'=>'none','folders'=>'basic','terminal'=>'none','dependencies'=>'limited','workspace_save'=>'basic','run_history'=>'limited','concurrency'=>'none',
-            'project_create'=>'limited','project_manage'=>'basic','project_organize'=>'limited','project_categories'=>'basic','file_storage'=>'limited','project_notes'=>'limited','project_status'=>'basic','project_priority'=>'none','project_tasks'=>'limited','project_archive'=>'limited','project_history'=>'none','project_restore'=>'none','active_projects'=>'limited'],
-        'sla_hours'=>0,'nova'=>0,
-        'limits'=>[['پروژهٔ فعال','۱ پروژه'],['حافظهٔ هر اجرا','۱۲۸ مگابایت'],['حجم هر فایل','۲ مگابایت'],['فضای هر پروژه','۱۰ مگابایت'],['زمان اجرا','۵ ثانیه'],['پشتیبانی','راهنمای عمومی']]],
-    'bronze' => ['name'=>'برنزی','price'=>2500000,'annual'=>25500000,'rank'=>1,'projects'=>3,'nova'=>0,'tag'=>'پایهٔ حرفه‌ای','summary'=>'پروژه‌های مقدماتی پایتون و شروع تمرین واقعی با ارزیابی خودکار',
-        'features'=>['همهٔ امکانات رایگان','پروژه‌های مقدماتی پایتون','ارزیابی خودکار پروژه‌ها','۳ پروژهٔ فعال هم‌زمان'],
+    'free' => ['name'=>'رایگان','price'=>0,'rank'=>0,'projects'=>3,'tag'=>'برای شروع','summary'=>'شروع واقعی با پروژه‌های مقدماتی و ارزیابی خودکار',
+        'features'=>['همهٔ مقاله‌های آموزشی و واژه‌نامه','دوره‌های رایگان','پروژه‌های عمومی Noventix','۳ پروژهٔ فعال هم‌زمان'],
         'quotas'=>['projects'=>3,'ram_mb'=>256,'file_mb'=>10,'project_mb'=>50,'storage_mb'=>100,'exec_seconds'=>10,'cpu_millis'=>1000,'concurrent_runs'=>1,'run_per_5h'=>60,'run_history'=>60,'run_history_mb'=>16],
         'workspace'=>['editor'=>'standard','terminal'=>false,'execution'=>true,'history'=>false,'multi_file'=>true],
-        'features'=>['editor'=>'full','execution'=>'full','output'=>'full','errors'=>'full','files'=>'full','multi_file'=>'limited','folders'=>'full','terminal'=>'none','dependencies'=>'limited','workspace_save'=>'full','run_history'=>'limited','concurrency'=>'none',
+        'levels'=>['editor'=>'full','execution'=>'full','output'=>'full','errors'=>'full','files'=>'full','multi_file'=>'limited','folders'=>'full','terminal'=>'none','dependencies'=>'limited','workspace_save'=>'full','run_history'=>'limited','concurrency'=>'none',
             'project_create'=>'full','project_manage'=>'full','project_organize'=>'full','project_categories'=>'full','file_storage'=>'full','project_notes'=>'full','project_status'=>'full','project_priority'=>'limited','project_tasks'=>'full','project_archive'=>'full','project_history'=>'none','project_restore'=>'none','active_projects'=>'full'],
-        'sla_hours'=>72,'nova'=>0,
+        'sla_hours'=>72,
         'limits'=>[['پروژهٔ فعال','۳ پروژه'],['حافظهٔ هر اجرا','۲۵۶ مگابایت'],['حجم هر فایل','۱۰ مگابایت'],['فضای هر پروژه','۵۰ مگابایت'],['زمان اجرا','۱۰ ثانیه'],['پاسخ اولیهٔ پشتیبانی','۷۲ ساعت کاری']]],
-    'silver' => ['name'=>'نقره‌ای','price'=>4500000,'annual'=>45900000,'rank'=>2,'projects'=>10,'nova'=>0,'tag'=>'تمرین جدی','summary'=>'پروژه‌های متوسط پایتون و پردازش داده با ترمینال محدود',
-        'features'=>['همهٔ امکانات برنزی','پروژه‌های متوسط پایتون و داده','ترمینال محدود در میزکار','۱۰ پروژهٔ فعال هم‌زمان','دسترسی به دریچه'],
-        'quotas'=>['projects'=>10,'ram_mb'=>512,'file_mb'=>25,'project_mb'=>200,'storage_mb'=>500,'exec_seconds'=>20,'cpu_millis'=>1000,'concurrent_runs'=>2,'run_per_5h'=>200,'run_history'=>150,'run_history_mb'=>32],
-        'workspace'=>['editor'=>'extended','terminal'=>true,'execution'=>true,'history'=>false,'multi_file'=>true],
-        'features'=>['editor'=>'full','execution'=>'full','output'=>'full','errors'=>'full','files'=>'full','multi_file'=>'full','folders'=>'full','terminal'=>'limited','dependencies'=>'full','workspace_save'=>'full','run_history'=>'full','concurrency'=>'limited',
-            'project_create'=>'full','project_manage'=>'full','project_organize'=>'full','project_categories'=>'full','file_storage'=>'full','project_notes'=>'full','project_status'=>'full','project_priority'=>'full','project_tasks'=>'full','project_archive'=>'full','project_history'=>'limited','project_restore'=>'limited','active_projects'=>'full'],
-        'sla_hours'=>48,'nova'=>0,
-        'limits'=>[['پروژهٔ فعال','۱۰ پروژه'],['حافظهٔ هر اجرا','۵۱۲ مگابایت'],['حجم هر فایل','۲۵ مگابایت'],['فضای هر پروژه','۲۰۰ مگابایت'],['زمان اجرا','۲۰ ثانیه'],['پاسخ اولیهٔ پشتیبانی','۴۸ ساعت کاری']]],
-    'gold' => ['name'=>'طلایی','price'=>7500000,'annual'=>76500000,'rank'=>3,'projects'=>25,'nova'=>0,'tag'=>'پیشنهاد ما','summary'=>'پروژه‌های پیشرفتهٔ پایتون و یادگیری ماشین با تحلیل پیشرفت',
-        'features'=>['همهٔ امکانات نقره‌ای','پروژه‌های پیشرفته و یادگیری ماشین','ترمینال کامل میزکار','تحلیل پیشرفت و گزارش‌ها','۲۵ پروژهٔ فعال هم‌زمان'],
-        'quotas'=>['projects'=>25,'ram_mb'=>1024,'file_mb'=>50,'project_mb'=>500,'storage_mb'=>2000,'exec_seconds'=>40,'cpu_millis'=>2000,'concurrent_runs'=>2,'run_per_5h'=>600,'run_history'=>400,'run_history_mb'=>64],
-        'workspace'=>['editor'=>'professional','terminal'=>true,'execution'=>true,'history'=>true,'multi_file'=>true],
-        'features'=>['editor'=>'full','execution'=>'full','output'=>'full','errors'=>'full','files'=>'full','multi_file'=>'full','folders'=>'full','terminal'=>'full','dependencies'=>'full','workspace_save'=>'full','run_history'=>'full','concurrency'=>'limited',
-            'project_create'=>'full','project_manage'=>'full','project_organize'=>'full','project_categories'=>'full','file_storage'=>'full','project_notes'=>'full','project_status'=>'full','project_priority'=>'full','project_tasks'=>'full','project_archive'=>'full','project_history'=>'full','project_restore'=>'full','active_projects'=>'full'],
-        'sla_hours'=>24,'nova'=>0,
-        'limits'=>[['پروژهٔ فعال','۲۵ پروژه'],['حافظهٔ هر اجرا','۱۰۲۴ مگابایت'],['حجم هر فایل','۵۰ مگابایت'],['فضای هر پروژه','۵۰۰ مگابایت'],['زمان اجرا','۴۰ ثانیه'],['پاسخ اولیهٔ پشتیبانی','۲۴ ساعت کاری']]],
-    'titanium' => ['name'=>'تیتانیومی','price'=>12500000,'annual'=>127500000,'rank'=>4,'projects'=>50,'nova'=>0,'tag'=>'حرفه‌ای','summary'=>'پروژه‌های تخصصی هوش مصنوعی با بیشترین منابع و تحلیل شکاف مهارت',
-        'features'=>['همهٔ امکانات طلایی','پروژه‌های تخصصی هوش مصنوعی','بیشترین منابع اجرا','تحلیل شکاف مهارت','۵۰ پروژهٔ فعال هم‌زمان'],
+    'pro' => ['name'=>'حرفه‌ای','price'=>8990000,'rank'=>1,'projects'=>50,'tag'=>'پیشنهاد ما','summary'=>'دسترسی حرفه‌ای به میزکار، پروژه‌های تخصصی و بیشترین منابع اجرا',
+        'features'=>['همهٔ امکانات رایگان','ترمینال و تاریخچهٔ نسخه‌ها','پروژه‌های تخصصی هوش مصنوعی','۵۰ پروژهٔ فعال هم‌زمان'],
         'quotas'=>['projects'=>50,'ram_mb'=>2048,'file_mb'=>100,'project_mb'=>1024,'storage_mb'=>5000,'exec_seconds'=>60,'cpu_millis'=>2000,'concurrent_runs'=>4,'run_per_5h'=>2000,'run_history'=>1000,'run_history_mb'=>128],
         'workspace'=>['editor'=>'professional','terminal'=>true,'execution'=>true,'history'=>true,'multi_file'=>true],
-        'features'=>['editor'=>'full','execution'=>'full','output'=>'full','errors'=>'full','files'=>'full','multi_file'=>'full','folders'=>'full','terminal'=>'full','dependencies'=>'full','workspace_save'=>'full','run_history'=>'full','concurrency'=>'full',
+        'levels'=>['editor'=>'full','execution'=>'full','output'=>'full','errors'=>'full','files'=>'full','multi_file'=>'full','folders'=>'full','terminal'=>'full','dependencies'=>'full','workspace_save'=>'full','run_history'=>'full','concurrency'=>'full',
             'project_create'=>'full','project_manage'=>'full','project_organize'=>'full','project_categories'=>'full','file_storage'=>'full','project_notes'=>'full','project_status'=>'full','project_priority'=>'full','project_tasks'=>'full','project_archive'=>'full','project_history'=>'full','project_restore'=>'full','active_projects'=>'full'],
-        'sla_hours'=>8,'nova'=>0,
+        'sla_hours'=>8,
         'limits'=>[['پروژهٔ فعال','۵۰ پروژه'],['حافظهٔ هر اجرا','۲۰۴۸ مگابایت'],['حجم هر فایل','۱۰۰ مگابایت'],['فضای هر پروژه','۱ گیگابایت'],['زمان اجرا','۶۰ ثانیه'],['پاسخ اولیهٔ پشتیبانی','۸ ساعت کاری']]],
 ];
 
-// Course entitlements are independent of subscriptions. A course's tier is the
-// minimum plan that unlocks it; a purchased course stays unlocked regardless.
+// Course entitlements are independent of subscriptions: a subscription never
+// unlocks a paid course, and a purchased course stays unlocked for good. These
+// values are kept only for the plan-gated catalogue previews and for legacy
+// rows; the purchase row in course_purchases is the real entitlement.
 const COURSE_TIERS = [
     'python-foundations'=>'free',
-    'data-analysis'=>'bronze',
-    'ml-basics'=>'bronze',
-    'nlp-practice'=>'silver',
-    'deep-learning'=>'gold',
-    'api-deployment'=>'gold',
+    'data-analysis'=>'pro',
+    'ml-basics'=>'pro',
+    'nlp-practice'=>'pro',
+    'deep-learning'=>'pro',
+    'api-deployment'=>'pro',
 ];
 
 // Default minimum plan for each catalog project. The administrator can override
 // any entry per project; this is only the value used when one is first created.
 const PROJECT_TIERS = [
     // Machine Learning 0-5: introductory
-    0=>'gold', 1=>'gold', 2=>'gold', 3=>'gold', 4=>'gold', 5=>'gold',
+    0=>'pro', 1=>'pro', 2=>'pro', 3=>'pro', 4=>'pro', 5=>'pro',
     // Machine Learning 6-11: advanced
-    6=>'titanium', 7=>'titanium', 8=>'titanium', 9=>'titanium', 10=>'titanium', 11=>'titanium',
+    6=>'pro', 7=>'pro', 8=>'pro', 9=>'pro', 10=>'pro', 11=>'pro',
     // Python 12-25: from zero
     12=>'free', 13=>'free', 14=>'free', 15=>'free', 16=>'free', 17=>'free',
     18=>'free', 19=>'free', 20=>'free', 21=>'free', 22=>'free', 23=>'free',
     24=>'free', 25=>'free',
     // Python 26-37: beginner practical
-    26=>'bronze', 27=>'bronze', 28=>'bronze', 29=>'bronze', 30=>'bronze', 31=>'bronze',
-    32=>'bronze', 33=>'bronze', 34=>'bronze', 35=>'bronze', 36=>'bronze', 37=>'bronze',
+    26=>'pro', 27=>'pro', 28=>'pro', 29=>'pro', 30=>'pro', 31=>'pro',
+    32=>'pro', 33=>'pro', 34=>'pro', 35=>'pro', 36=>'pro', 37=>'pro',
     // Python 38-47: intermediate data processing
-    38=>'silver', 39=>'silver', 40=>'silver', 41=>'silver', 42=>'silver',
-    43=>'silver', 44=>'silver', 45=>'silver', 46=>'silver', 47=>'silver',
+    38=>'pro', 39=>'pro', 40=>'pro', 41=>'pro', 42=>'pro',
+    43=>'pro', 44=>'pro', 45=>'pro', 46=>'pro', 47=>'pro',
 ];
 
 const ACTIVITY_WEEKS = [3,5,2,6,4,7,5,8,6,9,4,7];
@@ -106,58 +90,74 @@ const ACTIVITY_KINDS = [
     ['terminal_runs','فرمان ترمینال','فرمان‌هایی که در ترمینال اجرا کردی'],
 ];
 
-// Comparison rows are generated from PLANS so a price or quota can never
-// disagree between the plan cards and this table.
+// Comparison rows for the two-plan table. Each row is [Free, Pro] and every
+// value is taken from the same ceilings the server enforces in PLANS, so the
+// table cannot promise something the backend refuses. "دارد" is full access,
+// "محدود" is a real ceiling written next to it, and "ندارد" is not included.
 const COMPARISON = [
-    'قیمت ماهانه'=>['رایگان','۲٬۵۰۰٬۰۰۰ تومان','۴٬۵۰۰٬۰۰۰ تومان','۷٬۵۰۰٬۰۰۰ تومان','۱۲٬۵۰۰٬۰۰۰ تومان'],
-    'مدیریت حساب کاربری'=>['دارد','دارد','دارد','دارد','دارد'],
-    'مدیریت امنیت حساب'=>['دارد','دارد','دارد','دارد','دارد'],
-    'پروفایل مهارتی پایه'=>['دارد','دارد','دارد','دارد','دارد'],
-    'پروفایل مهارتی پیشرفته'=>['ندارد','ندارد','دارد','دارد','دارد'],
-    'دوره‌های رایگان'=>['دارد','دارد','دارد','دارد','دارد'],
-    'دوره‌های پولی با خرید مستقل'=>['دارد','دارد','دارد','دارد','دارد'],
-    'مقالات آموزشی پایه'=>['دارد','دارد','دارد','دارد','دارد'],
-    'مقالات آموزشی پیشرفته'=>['ندارد','محدود','دارد','دارد','دارد'],
-    'واژه‌نامه پایه'=>['دارد','دارد','دارد','دارد','دارد'],
-    'واژه‌نامه پیشرفته'=>['ندارد','محدود','دارد','دارد','دارد'],
-    'آزمون جلسات و قفل مرحله‌ای'=>['دارد','دارد','دارد','دارد','دارد'],
-    'تاریخچه تلاش و نتایج آزمون'=>['دارد','دارد','دارد','دارد','دارد'],
-    'پیشرفت دوره‌ها'=>['دارد','دارد','دارد','دارد','دارد'],
-    'پروژه‌های مقدماتی'=>['دارد','دارد','دارد','دارد','دارد'],
-    'پروژه‌های متوسط'=>['ندارد','ندارد','دارد','دارد','دارد'],
-    'پروژه‌های پیشرفته'=>['ندارد','ندارد','ندارد','دارد','دارد'],
-    'پروژه‌های تخصصی'=>['ندارد','ندارد','ندارد','ندارد','دارد'],
-    'ویرایشگر کد'=>['پایه','استاندارد','توسعه‌یافته','حرفه‌ای','حرفه‌ای'],
-    'مدیریت فایل و پوشه'=>['دارد','دارد','دارد','دارد','دارد'],
-    'ذخیرهٔ خودکار'=>['دارد','دارد','دارد','دارد','دارد'],
-    'اجرای امن کد'=>['ندارد','دارد','دارد','دارد','دارد'],
-    'ترمینال میزکار'=>['ندارد','ندارد','محدود','کامل','کامل'],
-    'تاریخچه و بازیابی نسخه‌ها'=>['ندارد','ندارد','ندارد','دارد','دارد'],
-    'پروژهٔ فعال'=>['۱','۳','۱۰','۲۵','۵۰'],
-    'حافظهٔ هر اجرا'=>['۱۲۸ مگابایت','۲۵۶ مگابایت','۵۱۲ مگابایت','۱۰۲۴ مگابایت','۲۰۴۸ مگابایت'],
-    'حجم هر فایل'=>['۲ مگابایت','۱۰ مگابایت','۲۵ مگابایت','۵۰ مگابایت','۱۰۰ مگابایت'],
-    'فضای هر پروژه'=>['۱۰ مگابایت','۵۰ مگابایت','۲۰۰ مگابایت','۵۰۰ مگابایت','۱ گیگابایت'],
-    'فضای ذخیره‌سازی'=>['۲۰ مگابایت','۱۰۰ مگابایت','۵۰۰ مگابایت','۲۰۰۰ مگابایت','۵۰۰۰ مگابایت'],
-    'زمان اجرا'=>['۵ ثانیه','۱۰ ثانیه','۲۰ ثانیه','۴۰ ثانیه','۶۰ ثانیه'],
-    'تیکت پشتیبانی'=>['دارد','دارد','دارد','دارد','دارد'],
-    'اولویت تیکت'=>['عادی','عادی','بالا','بالا','بالاترین'],
-    'پاسخ اولیهٔ پشتیبانی'=>['راهنمای عمومی','۷۲ ساعت کاری','۴۸ ساعت کاری','۲۴ ساعت کاری','۸ ساعت کاری'],
-    'پشتیبانی اختصاصی'=>['ندارد','ندارد','ندارد','دارد','دارد'],
-    'گزارش پیشرفت و فعالیت'=>['ندارد','ندارد','دارد','دارد','دارد'],
-    'نشان‌های دستاورد'=>['دارد','دارد','دارد','دارد','دارد'],
-    'گواهی تکمیل دوره'=>['ندارد','دارد','دارد','دارد','دارد'],
-    'دریچه'=>['—','—','دارد','دارد','دارد'],
+    'قیمت ماهانه'=>['رایگان','۸٬۹۹۰٬۰۰۰ تومان'],
+    // Learning & Courses
+    'دوره‌های رایگان'=>['دارد','دارد'],
+    'دوره‌های پولی (خرید مستقل)'=>['دارد','دارد'],
+    'مقاله‌های آموزشی'=>['دارد','دارد'],
+    'آزمون جلسات و قفل مرحله‌ای'=>['دارد','دارد'],
+    'تاریخچهٔ تلاش و نتایج آزمون'=>['دارد','دارد'],
+    // Technical Glossary
+    'واژه‌نامهٔ پایه'=>['دارد','دارد'],
+    'واژه‌نامهٔ تخصصی'=>['محدود','دارد'],
+    // Project Library
+    'پروژه‌های مقدماتی'=>['دارد','دارد'],
+    'پروژه‌های متوسط'=>['ندارد','دارد'],
+    'پروژه‌های پیشرفته'=>['ندارد','دارد'],
+    'پروژه‌های تخصصی'=>['ندارد','دارد'],
+    'پروژهٔ فعال'=>['۳ پروژه','۵۰ پروژه'],
+    // Python Development Environment
+    'ویرایشگر کد'=>['استاندارد','حرفه‌ای'],
+    'اجرای کد'=>['دارد','دارد'],
+    'ترمینال میزکار'=>['ندارد','کامل'],
+    'حافظهٔ هر اجرا'=>['۲۵۶ مگابایت','۲۰۴۸ مگابایت'],
+    'زمان اجرا'=>['۱۰ ثانیه','۶۰ ثانیه'],
+    'اجرای هم‌زمان'=>['۱ اجرا','۴ اجرا'],
+    'اجرا در هر ۵ ساعت'=>['۶۰ اجرا','۲۰۰۰ اجرا'],
+    // Workspace & Project Management
+    'مدیریت فایل و پوشه'=>['دارد','دارد'],
+    'ذخیرهٔ خودکار'=>['دارد','دارد'],
+    'چند فایلی در یک پروژه'=>['محدود','دارد'],
+    'تاریخچه و بازیابی نسخه‌ها'=>['ندارد','دارد'],
+    'دسته‌بندی و سازمان‌دهی پروژه'=>['دارد','دارد'],
+    'حجم هر فایل'=>['۱۰ مگابایت','۱۰۰ مگابایت'],
+    'فضای هر پروژه'=>['۵۰ مگابایت','۱ گیگابایت'],
+    'فضای ذخیره‌سازی'=>['۱۰۰ مگابایت','۵۰۰۰ مگابایت'],
+    // Profile & Personalization
+    'پروفایل مهارتی پایه'=>['دارد','دارد'],
+    'پروفایل مهارتی پیشرفته'=>['ندارد','دارد'],
+    // Productivity & Knowledge Management
+    'گزارش پیشرفت و فعالیت'=>['ندارد','دارد'],
+    'دریچه (محیط تمرین پیشرفته)'=>['ندارد','دارد'],
+    // Achievements & Motivation
+    'نشان‌های دستاورد'=>['دارد','دارد'],
+    'گواهی تکمیل دوره'=>['دارد','دارد'],
+    // Security & Account
+    'مدیریت حساب کاربری'=>['دارد','دارد'],
+    'مدیریت امنیت حساب'=>['دارد','دارد'],
+    // Support
+    'تیکت پشتیبانی'=>['دارد','دارد'],
+    'پاسخ اولیهٔ پشتیبانی'=>['۷۲ ساعت کاری','۸ ساعت کاری'],
 ];
 
 // Presentation order for the comparison table; every COMPARISON row must
-// appear in exactly one group or the pricing table silently drops it.
+// appear in exactly one group or the table silently drops it.
 const COMPARISON_GROUPS = [
-    'حساب و آموزش'=>['قیمت ماهانه','مدیریت حساب کاربری','مدیریت امنیت حساب','پروفایل مهارتی پایه','پروفایل مهارتی پیشرفته','دوره‌های رایگان','دوره‌های پولی با خرید مستقل','مقالات آموزشی پایه','مقالات آموزشی پیشرفته','واژه‌نامه پایه','واژه‌نامه پیشرفته'],
-    'آزمون و پیشرفت'=>['آزمون جلسات و قفل مرحله‌ای','تاریخچه تلاش و نتایج آزمون','پیشرفت دوره‌ها','گزارش پیشرفت و فعالیت','نشان‌های دستاورد','گواهی تکمیل دوره'],
-    'میزکار و پروژه'=>['پروژه‌های مقدماتی','پروژه‌های متوسط','پروژه‌های پیشرفته','پروژه‌های تخصصی','ویرایشگر کد','مدیریت فایل و پوشه','ذخیرهٔ خودکار','اجرای امن کد','ترمینال میزکار','تاریخچه و بازیابی نسخه‌ها','پروژهٔ فعال'],
-    'منابع'=>['حافظهٔ هر اجرا','حجم هر فایل','فضای هر پروژه','فضای ذخیره‌سازی','زمان اجرا'],
-    'پشتیبانی'=>['تیکت پشتیبانی','اولویت تیکت','پاسخ اولیهٔ پشتیبانی','پشتیبانی اختصاصی'],
-    'ویژه'=>['دریچه'],
+    'یادگیری و دوره‌ها'=>['قیمت ماهانه','دوره‌های رایگان','دوره‌های پولی (خرید مستقل)','مقاله‌های آموزشی','آزمون جلسات و قفل مرحله‌ای','تاریخچهٔ تلاش و نتایج آزمون'],
+    'واژه‌نامهٔ تخصصی'=>['واژه‌نامهٔ پایه','واژه‌نامهٔ تخصصی'],
+    'کتابخانهٔ پروژه'=>['پروژه‌های مقدماتی','پروژه‌های متوسط','پروژه‌های پیشرفته','پروژه‌های تخصصی','پروژهٔ فعال'],
+    'محیط توسعهٔ پایتون'=>['ویرایشگر کد','اجرای کد','ترمینال میزکار','حافظهٔ هر اجرا','زمان اجرا','اجرای هم‌زمان','اجرا در هر ۵ ساعت'],
+    'میزکار و مدیریت پروژه'=>['مدیریت فایل و پوشه','ذخیرهٔ خودکار','چند فایلی در یک پروژه','تاریخچه و بازیابی نسخه‌ها','دسته‌بندی و سازمان‌دهی پروژه','حجم هر فایل','فضای هر پروژه','فضای ذخیره‌سازی'],
+    'پروفایل و شخصی‌سازی'=>['پروفایل مهارتی پایه','پروفایل مهارتی پیشرفته'],
+    'بهره‌وری و مدیریت دانش'=>['گزارش پیشرفت و فعالیت','دریچه (محیط تمرین پیشرفته)'],
+    'دستاورد و انگیزه'=>['نشان‌های دستاورد','گواهی تکمیل دوره'],
+    'امنیت و حساب'=>['مدیریت حساب کاربری','مدیریت امنیت حساب'],
+    'پشتیبانی'=>['تیکت پشتیبانی','پاسخ اولیهٔ پشتیبانی'],
 ];
 
 const COURSES = [

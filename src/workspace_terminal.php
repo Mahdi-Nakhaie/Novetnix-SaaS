@@ -42,7 +42,7 @@ function ws_terminal_session(int $userId,int $projectId,string $sessionId): arra
 
 function ws_terminal_open(int $userId,int $projectId,int $revision): array {
     $policy=entitlement_terminal_detail(['id'=>$userId]);
-    if (!$policy['enabled']) throw new InvalidArgumentException($policy['plan']==='silver' ? 'ترمینال در پلن نقره‌ای هنوز پیکربندی نشده است.' : 'ترمینال در پلن فعلی شما فعال نیست.');
+    if (!$policy['enabled']) throw new InvalidArgumentException('ترمینال در پلن فعلی شما فعال نیست.');
     ws_owned($userId,$projectId);
     ws_terminal_expire($userId);
     $open=(int)q("SELECT COUNT(*) FROM workspace_terminal_sessions WHERE owner_id=? AND state='open'",[$userId])->fetchColumn();

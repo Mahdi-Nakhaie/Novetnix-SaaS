@@ -208,7 +208,7 @@ function boot(opts = {}) {
     /\/workspace\/runtime/.test(url) ? {python: '3.12.0', packages: {numpy: '2.0.0'}} :
     /\/workspace\/save/.test(url) ? {revision: 6} :
     /\/workspace\/usage/.test(url) ? {
-      plan: 'gold', period: {start: '2026-11-01 00:00:00', end: '2026-12-01 00:00:00'},
+      plan: 'pro', period: {start: '2026-11-01 00:00:00', end: '2026-12-01 00:00:00'},
       storage: {used: 2048, limit: 10485760, remaining: 10483712, project_bytes: 1024, version_bytes: 512, history_bytes: 512, dataset_bytes: 0},
       file: {largest: 1024, limit: 1048576, count: 3},
       processing: {seconds: 90, duration_seconds: 2592000, failed_seconds: 0, failed_runs: 0, open: 0},
@@ -216,13 +216,13 @@ function boot(opts = {}) {
       concurrency: {active: 0, limit: 3}, projects: {active: 1, archived: 0, total: 1, limit: 10},
       run_budget: {limit: 50, used: 2, remaining: 48, reset_at: null}, plan_status: {read_only: false},
     } :
-    /workspace\/terminal-(open|state)/.test(url) ? {id: 's1', state: 'open', remaining: 10, policy: {enabled: true, plan: 'gold', seconds: 60}} :
-    /\/workspace\/versions/.test(url) ? {policy: {enabled: true, plan: 'gold', limit: 20}, versions: []} :
+    /workspace\/terminal-(open|state)/.test(url) ? {id: 's1', state: 'open', remaining: 10, policy: {enabled: true, plan: 'pro', seconds: 60}} :
+    /\/workspace\/versions/.test(url) ? {policy: {enabled: true, plan: 'pro', limit: 20}, versions: []} :
     /\/workspace\/datasets-state/.test(url) ? {imports: []} :
     {files: {'main.py': {kind: 'file', data: Buffer.from("print('main')\n").toString('base64')}}, revision: 5, runner_ready: true, dataset_paths: [],
-     plan: {plan: 'gold'}, capabilities: {terminal: true, concurrency: 3, run_per_5h: 50}, budget: {limit: 50, used: 1, remaining: 49, reset_at: null},
-     versions: {plan: 'gold', enabled: true, limit: null, days: null}, terminal: {plan: 'gold', enabled: true, full: true},
-     usage: {plan: 'gold', storage: {used: 2048, limit: 10485760, project_bytes: 1024, version_bytes: 512, history_bytes: 512}, file: {count: 1, largest: 30, limit: 1048576},
+     plan: {plan: 'pro'}, capabilities: {terminal: true, concurrency: 3, run_per_5h: 50}, budget: {limit: 50, used: 1, remaining: 49, reset_at: null},
+     versions: {plan: 'pro', enabled: true, limit: null, days: null}, terminal: {plan: 'pro', enabled: true, full: true},
+     usage: {plan: 'pro', storage: {used: 2048, limit: 10485760, project_bytes: 1024, version_bytes: 512, history_bytes: 512}, file: {count: 1, largest: 30, limit: 1048576},
        processing: {seconds: 30, duration_seconds: 2592000, failed_runs: 0, failed_seconds: 0}, runtime: {runs: 1, peak_memory_bytes: 1024, cpu_millis: 0, memory_mb: 512},
        concurrency: {active: 0, limit: 3}, projects: {active: 1, archived: 0, total: 1, limit: 10}, run_budget: {limit: 50, used: 1, remaining: 49, reset_at: null}, plan_status: {read_only: false}},
      projects: {open: 1, limit: 10}, multi_file: {granted: true, limit: null, files: 1, multi_file: false, blocked: false}, plan_status: {read_only: false}};

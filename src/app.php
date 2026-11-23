@@ -211,14 +211,14 @@ function plan_for(array $u): string {
     $row=q("SELECT plan FROM subscriptions WHERE user_id=? AND status='active' AND starts_at<=? AND expires_at>? ORDER BY expires_at DESC LIMIT 1",[$u['id'],gmdate('Y-m-d H:i:s'),gmdate('Y-m-d H:i:s')])->fetch();
     return $row && isset(PLANS[$row['plan']]) ? $row['plan'] : 'free';
 }
-// Course access is granted by a purchase or by the plan tier that unlocks the
-// course; can_course() keeps the plan-only form used by catalog filtering.
+// Course access is only a purchase (or a free course). A plan never unlocks a
+// paid course, so this helper reports the same rule for every plan and exists
+// for callers that only know the plan name.
 function can_course(string $slug, string $plan): bool {
     if (!COMMERCE_ENABLED) return false;
-    return entitlement_at_least($plan,entitlement_course_tier($slug));
+    return entitlement_course_tier($slug)==='free';
 }
-// The full check for a signed-in learner: a paid purchase unlocks the course
-// even when the plan tier alone would not.
+// The full check for a signed-in learner: only a purchase unlocks a paid course.
 function user_can_course(?array $user,string $slug): bool {
     if (!$user || empty($user['id'])) return false;
     return entitlement_can_course($user,$slug);
@@ -518,7 +518,7 @@ function handle_post(string $path): void {
     if ($path==='cart/clear') cart_clear();
     if ($path==='payment/start' && !user()) {
         $selected=(string)($_POST['plan'] ?? ''); $key=(string)($_POST['request_key'] ?? '');
-        if (!plan_is_available($selected) || $selected==='free' || !preg_match('/^[a-f0-9]{32}$/D',$key)) { flash('این پلن فعلاً برای خرید در دسترس نیست.','error'); redirect('pricing'); }
+        if (!plan_is_available($selected) || $selected==='free' || !preg_match('/^[a-f0-9]{32}$/D',$key)) { flash('این پلن فعلاً برای خرید در دسترس نیست.','error'); redirect('articles#plans'); }
         $_SESSION['pending_plan_purchase']=['plan'=>$selected,'request_key'=>$key,'expires_at'=>time()+900];
         $_SESSION['auth_return_to']='payment/continue';
         redirect('login');

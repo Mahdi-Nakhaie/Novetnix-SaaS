@@ -40,39 +40,39 @@ function versions(int $owner,int $project,int $n): void {
 
 $db=db();
 
-echo "upgrade — bronze to gold\n";
-$up=account('09994000001','bronze');
+echo "upgrade — free to pro\n";
+$up=account('09994000001','free');
 $upProject=ws_create($up,0,'up',null);
 refused(fn()=>ws_terminal_open($up,$upProject,1),'فعال نیست','terminal before the upgrade');
-same(ws_plan_status(['id'=>$up],$up)['disabled']['terminal'],true,'bronze status: terminal unavailable');
+same(ws_plan_status(['id'=>$up],$up)['disabled']['terminal'],true,'free status: terminal unavailable');
 $before=ws_limits(['id'=>$up]);
-$event=change_plan($up,'gold');
+$event=change_plan($up,'pro');
 same($event['direction'],'upgrade','the change is reported as an upgrade');
 $after=ws_limits(['id'=>$up]);
-same(entitlement_effective_plan(['id'=>$up]),'gold','the new plan applies immediately');
+same(entitlement_effective_plan(['id'=>$up]),'pro','the new plan applies immediately');
 same($after['projects']>$before['projects'],true,'the project ceiling grew');
 same($after['storage']>$before['storage'],true,'the storage ceiling grew');
 same(ws_terminal_open($up,$upProject,1)!==null,true,'terminal unlocks right after the upgrade');
 // A plan grant without a configured runtime is not access; configuring it is
 // what makes the capability available, and the status must say so.
-same($event['status']['disabled']['terminal'],true,'gold without a runtime still reports terminal unavailable');
+same($event['status']['disabled']['terminal'],true,'pro without a runtime still reports terminal unavailable');
 putenv('PYTHON_RUNNER_URL=https://runner.invalid');
 putenv('PYTHON_RUNNER_TOKEN=test-only');
 same(ws_plan_status(['id'=>$up],$up)['disabled']['terminal'],false,'terminal available once the runtime is configured');
 // New projects fit under the larger ceiling with no change to existing data.
 ws_create($up,0,'up2',null); ws_create($up,0,'up3',null); ws_create($up,0,'up4',null);
-same(ws_usage_projects($up)['active'],4,'four projects on gold, impossible on bronze');
+same(ws_usage_projects($up)['active'],4,'four projects on pro, impossible on free');
 
-echo "\ndowngrade — gold to free, over every ceiling\n";
-$down=account('09994000002','gold');
+echo "\ndowngrade — pro to free, over every ceiling\n";
+$down=account('09994000002','pro');
 $projects=[];
 for ($i=0;$i<4;$i++) $projects[]=ws_create($down,0,'d'.$i,null);
 versions($down,$projects[0],6);
-q('UPDATE project_workspaces SET bytes=? WHERE project_id=?',[40*1048576,$projects[1]]);
+q('UPDATE project_workspaces SET bytes=? WHERE project_id=?',[200*1048576,$projects[1]]);
 $free=ws_limits(['id'=>$down]);
 $storedBefore=ws_usage_storage($down)['used'];
 $versionsBefore=(int)q('SELECT COUNT(*) FROM workspace_versions WHERE owner_id=?',[$down])->fetchColumn();
-same(count($projects),4,'four projects exist on gold');
+same(count($projects),4,'four projects exist on pro');
 $event=change_plan($down,'free');
 same($event['direction'],'downgrade','the change is reported as a downgrade');
 same(entitlement_effective_plan(['id'=>$down]),'free','the lower plan applies immediately');
@@ -103,10 +103,10 @@ ws_quota($down,1024);
 ok('a save is accepted again with no plan change and no data restored on the server');
 
 echo "\nsubscription expiry\n";
-$exp=account('09994000003','silver');
+$exp=account('09994000003','pro');
 $expProject=ws_create($exp,0,'exp',null);
 versions($exp,$expProject,2);
-same(entitlement_effective_plan(['id'=>$exp]),'silver','silver applies before expiry');
+same(entitlement_effective_plan(['id'=>$exp]),'pro','pro applies before expiry');
 q('UPDATE subscriptions SET expires_at=? WHERE user_id=?',[gmdate('Y-m-d H:i:s',time()-60),$exp]);
 same(entitlement_effective_plan(['id'=>$exp]),'free','an expired subscription falls back to free');
 same(ws_owned($exp,$expProject)['project_id'],$expProject,'the project survives expiry');
@@ -121,24 +121,24 @@ same($expStatus['disabled']['history'],true,'the status reports history as unava
 same($expStatus['disabled']['execution'],false,'execution stays available on free, as the plan table says');
 same(entitlement_has(['id'=>$exp],'execution'),true,'the backend agrees with the status');
 same(entitlement_run_quota(['id'=>$exp]),entitlement_quota('free','run_per_5h'),'execution falls to the free five-hour allowance');
-$expiryEvent=ws_subscription_changed($exp,'silver','free');
+$expiryEvent=ws_subscription_changed($exp,'pro','free');
 same($expiryEvent['direction'],'downgrade','expiry is handled as a downgrade');
 
 echo "\nfrontend payload cannot choose a plan\n";
-$_POST=['plan'=>'titanium','subscription'=>'titanium','expires_at'=>gmdate('Y-m-d H:i:s',time()+999999)];
+$_POST=['plan'=>'pro','subscription'=>'pro','expires_at'=>gmdate('Y-m-d H:i:s',time()+999999)];
 $payloadStatus=ws_plan_status(['id'=>$exp],$exp);
 same($payloadStatus['plan'],'free','a posted plan is ignored; the subscription decides');
 $_POST=[];
 
 echo "\npayment path writes the plan and the event agrees\n";
-$pr=account('09994000004','bronze');
-$result=change_plan($pr,'silver');
-same($result['from'],'bronze','the event records the plan it replaced');
-same($result['to'],'silver','the event records the new plan');
-same(entitlement_effective_plan(['id'=>$pr]),'silver','the subscription the payment wrote is the plan in force');
-same($result['status']['plan'],'silver','the status describes the same plan');
+$pr=account('09994000004','free');
+$result=change_plan($pr,'pro');
+same($result['from'],'free','the event records the plan it replaced');
+same($result['to'],'pro','the event records the new plan');
+same(entitlement_effective_plan(['id'=>$pr]),'pro','the subscription the payment wrote is the plan in force');
+same($result['status']['plan'],'pro','the status describes the same plan');
 // A second event for the same account reports no further change.
-$again=change_plan($pr,'silver');
+$again=change_plan($pr,'pro');
 same($again['direction'],'renew','renewing the same plan is not reported as a change of tier');
 
 echo "\ncleanup\n";

@@ -35,41 +35,27 @@ $sessions=(int)q('SELECT COUNT(*) FROM workspace_terminal_sessions WHERE owner_i
 if ($sessions!==0) bad('a refused terminal still created a session');
 ok('no terminal session row was written');
 
-echo "\ntest 2 — bronze user requests a restore\n";
-$bronze=account('09991000002','bronze');
-$bp=ws_create($bronze,0,'bronze-'.uniqid(),null);
+echo "\ntest 2 — a free user requests a restore\n";
+$bronze=account('09991000002','free');
+$bp=ws_create($bronze,0,'free-'.uniqid(),null);
 q('INSERT INTO workspace_versions(owner_id,project_id,seq,revision,snapshot_json,bytes,digest,source,created_at) VALUES (?,?,?,?,?,?,?,?,?)',[$bronze,$bp,1,1,'{}',2,str_repeat('0',64),'save',gmdate('Y-m-d H:i:s')]);
 $versionId=(int)$db->lastInsertId();
-expect_refusal(fn()=>ws_version_restore($bronze,$bp,1,$versionId),'فعال نیست','bronze version-restore');
+expect_refusal(fn()=>ws_version_restore($bronze,$bp,1,$versionId),'فعال نیست','free version-restore');
 
-echo "\ntest 3 — silver exceeds the version ceiling\n";
-$silver=account('09991000003','silver');
-$sp=ws_create($silver,0,'silver-'.uniqid(),null);
+echo "\ntest 3 — pro records and restores without a central ceiling\n";
+$silver=account('09991000003','pro');
+$sp=ws_create($silver,0,'pro-'.uniqid(),null);
 $prow=q('SELECT * FROM project_workspaces WHERE project_id=?',[$sp])->fetch();
-// With the central keys unset, nothing may be recorded rather than an invented cap.
-q('DELETE FROM settings WHERE skey IN (?,?)',['workspace_version_limit','workspace_version_retention_days']);
-if (entitlement_versions_enabled(['id'=>$silver])) bad('silver history enabled with no central ceiling');
-if (ws_version_record($silver,$prow,'save')!==null) bad('an unconfigured silver account still recorded a version');
-ok('no central ceiling means silver records nothing');
-// With a ceiling configured centrally, recording stops exactly at that number.
-q('INSERT INTO settings(skey,svalue) VALUES (?,?)',['workspace_version_limit','5']);
-q('INSERT INTO settings(skey,svalue) VALUES (?,?)',['workspace_version_retention_days','30']);
+if (!entitlement_versions_enabled(['id'=>$silver])) bad('pro history is not enabled');
+if (ws_version_record($silver,$prow,'save')===null) bad('pro did not record a version');
+ok('pro records a version with no central ceiling');
 $limit=entitlement_version_max(['id'=>$silver]);
-if ($limit!==5) bad('central ceiling 5 did not apply, got '.var_export($limit,true));
-for ($i=1;$i<=9;$i++) {
-    $files=['main.py'=>['kind'=>'file','data'=>base64_encode("print($i)\n")]];
-    $prow['files_json']=json_encode((object)$files);
-    $prow['revision']=(int)$prow['revision']+1;
-    ws_version_record($silver,$prow,'save');
-}
-$kept=(int)q('SELECT COUNT(*) FROM workspace_versions WHERE owner_id=? AND project_id=?',[$silver,$sp])->fetchColumn();
-if ($kept!==$limit) bad("silver kept $kept versions, central ceiling is $limit");
-ok("nine saves, {$kept} versions kept — the central ceiling of {$limit} held");
-q('DELETE FROM settings WHERE skey IN (?,?)',['workspace_version_limit','workspace_version_retention_days']);
+if ($limit!==null) bad('pro should have no version ceiling, got '.var_export($limit,true));
+ok('pro version ceiling is unlimited');
 
 echo "\ntest 4 — storage ceiling is exceeded\n";
 // Projects are seeded so the storage ceiling, not the project count, is binding.
-$small=account('09991000004','bronze');
+$small=account('09991000004','free');
 $limitBytes=ws_limits(['id'=>$small])['storage'];
 $fileLimit=ws_limits(['id'=>$small])['file'];
 $perFile=$fileLimit;
@@ -101,19 +87,19 @@ expect_refusal(fn()=>ws_manifest(['../escape.py'=>['kind'=>'file','data'=>base64
 expect_refusal(fn()=>entitlement_grant_set($cheat,'free',gmdate('Y-m-d H:i:s',time()+60)),'معتبر','granting the free plan');
 // A plan name sent by the client is never read; the server always uses the
 // subscription. A forged grant key is validated, not trusted.
-q('INSERT INTO entitlement_settings(skey,svalue) VALUES (?,?)',[entitlement_grant_key($cheat),'titanium|'.gmdate('Y-m-d H:i:s',time()+60)]);
+q('INSERT INTO entitlement_settings(skey,svalue) VALUES (?,?)',[entitlement_grant_key($cheat),'pro|'.gmdate('Y-m-d H:i:s',time()+60)]);
 $GLOBALS['entitlement_grant_generation']=($GLOBALS['entitlement_grant_generation'] ?? 0)+1;
 $plan=entitlement_effective_plan(['id'=>$cheat]);
-ok('a grant row grants titanium through the central path: '.$plan);
+ok('a grant row grants pro through the central path: '.$plan);
 
 echo "\ntest 6 — the subscription expires\n";
-$expiring=account('09991000006','gold');
-if (entitlement_effective_plan(['id'=>$expiring])!=='gold') bad('gold did not apply before expiry');
+$expiring=account('09991000006','pro');
+if (entitlement_effective_plan(['id'=>$expiring])!=='pro') bad('pro did not apply before expiry');
 $ep=ws_create($expiring,0,'expire-'.uniqid(),null);
 q('UPDATE subscriptions SET expires_at=? WHERE user_id=?',[gmdate('Y-m-d H:i:s',time()-60),$expiring]);
 $after=entitlement_effective_plan(['id'=>$expiring]);
 if ($after!=='free') bad('expired subscription still reports '.$after);
-ok('an expired gold subscription falls back to free');
+ok('an expired pro subscription falls back to free');
 $kept=(int)q('SELECT COUNT(*) FROM project_workspaces WHERE project_id=?',[$ep])->fetchColumn();
 if ($kept!==1) bad('expiry deleted the user data');
 ok('the project and its files survive the expiry');

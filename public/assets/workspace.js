@@ -855,9 +855,7 @@
     const blocked = termEl('locked');
     if (blocked) blocked.hidden = !!termPolicy.enabled;
     if (!termPolicy.enabled) {
-      if (termEl('lockedText')) termEl('lockedText').textContent = termPolicy.plan === 'silver'
-        ? 'ترمینال در پلن نقره‌ای هنوز پیکربندی نشده است. پس از فعال‌شدن سهمیه توسط تیم پشتیبانی، ترمینال در همین صفحه باز می‌شود.'
-        : 'ترمینال اختصاصی Python با پلن نقره‌ای به‌صورت محدود و با پلن طلایی و تیتانیومی به‌صورت کامل فعال است.';
+      if (termEl('lockedText')) termEl('lockedText').textContent = 'ترمینال اختصاصی Python در پلن حرفه‌ای فعال است. با ارتقا به پلن حرفه‌ای، ترمینال در همین صفحه باز می‌شود.';
     }
     termQuota();
   }
@@ -879,7 +877,7 @@
       termSetProcess('idle', 'آماده');
     } catch (error) {
       termSession = null;
-      termStatus(error.plan === 'silver' ? 'ترمینال پلن نقره‌ای هنوز سهمیه‌بندی نشده است؛ با پشتیبانی تماس بگیرید.' : error.message);
+      termStatus(error.message);
       setPlanLock(error);
       termSetProcess('error', 'اتصال ناموفق');
       message(error.message);
@@ -1328,10 +1326,10 @@
       locked.replaceChildren(); locked.hidden = false; body.hidden = true;
       const box = document.createElement('div'); box.className = 'ws-versions-lock';
       const title = document.createElement('h3');
-      title.textContent = policy.plan === 'bronze' ? 'تاریخچهٔ نسخه‌ها در پلن برنزی فعال نیست' : 'تاریخچهٔ نسخه‌ها در پلن رایگان فعال نیست';
+      title.textContent = 'تاریخچهٔ نسخه‌ها در پلن رایگان فعال نیست';
       const text = document.createElement('p');
-      text.textContent = 'با پلن نقره‌ای تاریخچهٔ محدود و با پلن طلایی و تیتانیومی تاریخچه و بازیابی کامل نسخه‌ها در دسترس است.';
-      const link = document.createElement('a'); link.href = '/pricing'; link.className = 'ws-text-link'; link.textContent = 'مشاهدهٔ پلن‌ها و ارتقا';
+      text.textContent = 'با پلن حرفه‌ای، تاریخچه و بازیابی کامل نسخه‌های پروژه در دسترس است.';
+      const link = document.createElement('a'); link.href = '/articles#plans'; link.className = 'ws-text-link'; link.textContent = 'مشاهدهٔ پلن‌ها و ارتقا';
       box.append(title, text, link); locked.append(box);
       setStatus('', null);
     }
@@ -1344,7 +1342,7 @@
       const allowed = !!policy.restore;
       restoreOpen.disabled = !current || restoring || !allowed || (current && current.current);
       if (current && current.current) restoreNote.textContent = 'این محتوا هم‌اکنون فعال است؛ بازیابی لازم نیست.';
-      else if (current && !allowed) restoreNote.textContent = policy.plan === 'silver' ? 'بازیابی نسخه در پلن نقره‌ای هنوز فعال نشده است؛ با پشتیبانی تماس بگیرید.' : 'بازیابی نسخه در پلن فعلی شما در دسترس نیست.';
+      else if (current && !allowed) restoreNote.textContent = 'بازیابی نسخه در پلن فعلی شما در دسترس نیست.';
       else restoreNote.textContent = '';
       // A version that already is the live state has nothing to compare against.
       compareOpen.disabled = !current || !policy.enabled || !!current.current;
@@ -1473,7 +1471,7 @@
     }
     function renderList(data) {
       policy = data.policy || {};
-      if (!policy.enabled && policy.plan !== 'gold' && policy.plan !== 'titanium') { showLocked(policy); return; }
+      if (!policy.enabled && policy.plan !== 'pro') { showLocked(policy); return; }
       locked.hidden = true; body.hidden = false; timeline.replaceChildren(); detail.hidden = true; current = null;
       refreshRestoreButton();
       const versions = data.versions || [];
@@ -1519,7 +1517,7 @@
     dialog.addEventListener('cancel', event => { if (restoring) event.preventDefault(); });
     // A plan without history never needs the request: the policy the data
     // endpoint already sent says so, and the locked state is drawn from it.
-    if (versionPolicy && versionPolicy.enabled === false && !['gold', 'titanium'].includes(versionPolicy.plan || '')) {
+    if (versionPolicy && versionPolicy.enabled === false && versionPolicy.plan !== 'pro') {
       renderList({versions: [], policy: {...versionPolicy, restore: false}});
       loadedOnce = false;
     }

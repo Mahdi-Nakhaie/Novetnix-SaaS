@@ -31,7 +31,7 @@ function account(string $phone,string $plan): int {
 $db=db();
 
 echo "boundary — sizes and counts sit exactly on the plan ceiling\n";
-$edge=account('09992000001','bronze');
+$edge=account('09992000001','free');
 $limits=ws_limits(['id'=>$edge]);
 $proj=ws_create($edge,0,'edge',null);
 $exact=$limits['project'];
@@ -75,12 +75,12 @@ same($snap['projects']['active'],2,'active project count');
 same($snap['file']['largest'],27,'the largest stored file is measured from its manifest, not from a column');
 // A real file written through ws_create is measured at its true size. A fresh
 // account is used because the one above is deliberately at its ceiling.
-$measure=account('09992000007','bronze');
+$measure=account('09992000007','free');
 ws_create($measure,0,'big',null,['main.csv'=>['kind'=>'file','data'=>base64_encode(str_repeat('z',3000))]]);
 same(ws_usage_file($measure)['largest'],3000,'a newly stored file is measured immediately');
 
 echo "\nconcurrency — the quota guard reads the committed state under the lock\n";
-$race=account('09992000002','silver');
+$race=account('09992000002','pro');
 $raceLimits=ws_limits(['id'=>$race]);
 $ra=ws_create($race,0,'a',null);
 // A competing request commits a save that fills the account's storage. The
@@ -112,7 +112,7 @@ catch (InvalidArgumentException $e) { ok('the next save is refused: '.$e->getMes
 same($spent,$raceLimits['storage'],'storage is exactly at the ceiling, never above');
 
 echo "\nledger — a repeated operation is charged exactly once\n";
-$dup=account('09992000003','gold');
+$dup=account('09992000003','pro');
 $key='op-'.bin2hex(random_bytes(8));
 ws_usage_operation($dup,'run',$key,40,512);
 ws_usage_operation($dup,'run',$key,40,512);
@@ -147,7 +147,7 @@ ws_usage_reap_open(['id'=>$dup],$dup);
 same((string)q('SELECT state FROM workspace_usage WHERE operation_key=?',[$live])->fetchColumn(),USAGE_STATE_RESERVED,'a live run is never reaped');
 
 echo "\ndeletion — usage drops when files and projects are removed\n";
-$del=account('09992000004','gold');
+$del=account('09992000004','pro');
 $d1=ws_create($del,0,'one',null); $d2=ws_create($del,0,'two',null);
 q('UPDATE project_workspaces SET bytes=? WHERE project_id=?',[1048576,$d1]);
 q('UPDATE project_workspaces SET bytes=? WHERE project_id=?',[2097152,$d2]);

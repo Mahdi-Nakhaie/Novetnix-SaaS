@@ -35,7 +35,7 @@ function entitlement_level(string $level): int {
     return ENTITLEMENT_LEVELS[$level] ?? 0;
 }
 function entitlement_workspace_level(string $plan,string $feature): string {
-    $level=PLANS[$plan]['features'][$feature] ?? 'none';
+    $level=PLANS[$plan]['levels'][$feature] ?? 'none';
     return isset(ENTITLEMENT_LEVELS[$level]) ? $level : 'none';
 }
 function entitlement_feature(?array $user,string $feature): string {
@@ -46,24 +46,25 @@ function entitlement_has(?array $user,string $feature,string $min='basic'): bool
 }
 // The whole plan table as levels, for a page that renders capabilities.
 function entitlement_workspace_matrix(string $plan): array {
-    return PLANS[$plan]['features'] ?? [];
+    return PLANS[$plan]['levels'] ?? [];
 }
 
 // --- Courses -------------------------------------------------------------
 // A paid course purchase is independent of a subscription: the purchase row is
-// the entitlement and is never removed when a subscription lapses.
+// the entitlement and is never removed when a subscription lapses. Buying a
+// plan must never unlock a paid course, so only the purchase row (or a free
+// course) grants access here.
 function entitlement_course_tier(string $slug): string {
-    return COURSE_TIERS[$slug] ?? 'titanium';
+    return COURSE_TIERS[$slug] ?? 'pro';
 }
 function entitlement_course_purchased(?array $user, string $slug): bool {
     if (!$user || empty($user['id'])) return false;
     return (bool)q('SELECT 1 FROM course_purchases WHERE user_id=? AND course_slug=?',[(int)$user['id'],$slug])->fetchColumn();
 }
 function entitlement_can_course(?array $user, string $slug): bool {
+    if (entitlement_course_tier($slug)==='free') return true;
     if (!$user || empty($user['id'])) return false;
-    if (entitlement_course_purchased($user,$slug)) return true;
-    if (!COMMERCE_ENABLED) return false;
-    return entitlement_at_least(entitlement_effective_plan($user), entitlement_course_tier($slug));
+    return entitlement_course_purchased($user,$slug);
 }
 
 // --- Projects ------------------------------------------------------------
@@ -73,8 +74,8 @@ function entitlement_project_tier(int $catalogIndex): ?string {
     static $cache=[];
     if (array_key_exists($catalogIndex,$cache)) return $cache[$catalogIndex];
     $tier=q('SELECT min_plan FROM project_access WHERE catalog_index=?',[$catalogIndex])->fetchColumn();
-    if (!$tier) $tier=PROJECT_TIERS[$catalogIndex] ?? 'titanium';
-    return $cache[$catalogIndex]=is_string($tier) && isset(PLANS[$tier]) ? $tier : 'titanium';
+    if (!$tier) $tier=PROJECT_TIERS[$catalogIndex] ?? 'pro';
+    return $cache[$catalogIndex]=is_string($tier) && isset(PLANS[$tier]) ? $tier : 'pro';
 }
 function entitlement_can_project(?array $user, int $catalogIndex): bool {
     $tier=entitlement_project_tier($catalogIndex);
@@ -91,7 +92,7 @@ function entitlement_can_project(?array $user, int $catalogIndex): bool {
 // beyond the project's own file count", never a guessed number.
 function entitlement_multi_file_limit(?array $user): ?int {
     $plan=entitlement_effective_plan($user);
-    if (entitlement_at_least($plan,'silver')) return null;
+    if (entitlement_at_least($plan,'pro')) return null;
     if (!entitlement_workspace($plan,'multi_file')) return 0;
     $raw=trim((string)q("SELECT svalue FROM settings WHERE skey='workspace_multi_file_limit'")->fetchColumn());
     return preg_match('/^[0-9]{1,3}$/D',$raw) && (int)$raw>0 ? (int)$raw : null;
@@ -206,13 +207,11 @@ function entitlement_run_budget(?array $user,int $userId): array {
 }
 
 // --- Version history -----------------------------------------------------
-// Free and Bronze keep no version history at all. Silver is limited and Gold
-// and Titanium are full. Neither limit for Silver has been decided, so both
-// live in the central settings table and an unset key means "not set yet":
-// no version is recorded for Silver until an operator configures it, rather
-// than falling back to a number this code invented.
-const VERSION_LIMITED_PLAN = 'silver';
-const VERSION_FULL_PLAN = 'gold';
+// Free keeps no version history at all and Pro has it in full. The limited
+// tier constants are kept so any operator-configured ceiling still resolves,
+// but no active plan sits between Free and Pro today.
+const VERSION_LIMITED_PLAN = 'pro';
+const VERSION_FULL_PLAN = 'pro';
 function entitlement_version_setting(string $key): ?string {
     $raw=trim((string)q("SELECT svalue FROM settings WHERE skey=?",[$key])->fetchColumn());
     return $raw==='' ? null : $raw;
@@ -259,13 +258,11 @@ function entitlement_restore_enabled(?array $user): bool {
 }
 
 // --- Terminal sessions ----------------------------------------------------
-// Free and Bronze have no terminal. Silver is limited and Gold/Titanium are
-// full. "Limited" has no approved numbers yet, so every Silver ceiling is a
-// central setting: an unset key means the limit is not configured, and a
-// Silver account without it is shown the terminal as unavailable rather than
-// getting a value this code invented.
-const TERMINAL_LIMITED_PLAN = 'silver';
-const TERMINAL_FULL_PLAN = 'gold';
+// Free has no terminal and Pro has it in full. The limited tier constant is
+// kept so any operator-configured ceiling still resolves; no active plan sits
+// between Free and Pro today.
+const TERMINAL_LIMITED_PLAN = 'pro';
+const TERMINAL_FULL_PLAN = 'pro';
 function entitlement_terminal_enabled(?array $user): bool {
     $plan=entitlement_effective_plan($user);
     return entitlement_at_least($plan,TERMINAL_LIMITED_PLAN) && (bool)entitlement_workspace($plan,'terminal');
@@ -292,9 +289,9 @@ function entitlement_terminal_detail(?array $user): array {
 
 // --- Project categories --------------------------------------------------
 // Basic categories (create, view, delete) are open to Free. Renaming and
-// assigning a project to a category need Bronze or above. The numeric cap is a
-// central setting, not a plan value, so it is never invented here.
-const PROJECT_CATEGORY_FULL_PLAN = 'bronze';
+// assigning a project to a category need Pro. The numeric cap is a central
+// setting, not a plan value, so it is never invented here.
+const PROJECT_CATEGORY_FULL_PLAN = 'pro';
 function entitlement_can_customize_categories(?array $user): bool {
     if (!$user || empty($user['id'])) return false;
     return entitlement_at_least(entitlement_effective_plan($user),PROJECT_CATEGORY_FULL_PLAN);
@@ -302,12 +299,12 @@ function entitlement_can_customize_categories(?array $user): bool {
 
 // --- Glossary ------------------------------------------------------------
 function entitlement_can_glossary_specialized(?array $user): bool {
-    return entitlement_at_least(entitlement_effective_plan($user),'bronze');
+    return entitlement_at_least(entitlement_effective_plan($user),'pro');
 }
 
 // --- The دریچه feature ---------------------------------------------------
-// Silver and above; the threshold is configuration, not a hardcoded name.
-const DARYCHEH_MIN_PLAN = 'silver';
+// Pro only; the threshold is configuration, not a hardcoded name.
+const DARYCHEH_MIN_PLAN = 'pro';
 function entitlement_can_darycheh(?array $user): bool {
     if (!$user || empty($user['id'])) return false;
     return entitlement_at_least(entitlement_effective_plan($user),DARYCHEH_MIN_PLAN);

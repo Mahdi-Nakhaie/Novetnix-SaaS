@@ -27,13 +27,13 @@ function head_page(string $title,string $description='',bool $panel=false,bool $
     echo '<div class="noventix-loading" id="noventix-loading" role="status" aria-live="polite" hidden><div class="noventix-loading-card"><span class="noventix-loading-mark" aria-hidden="true">N</span><strong>Noventix</strong><span class="noventix-loading-track" aria-hidden="true"><span></span></span><p>در حال آماده‌سازی فضای یادگیری...</p></div></div>';
     if ($panel) { panel_nav(); return; }
     echo '<header class="site-header"><div class="container header-inner"><a href="/" class="brand" aria-label="Noventix، صفحه اصلی"><img src="/assets/noventix-logo.webp?v=2" alt="Noventix" width="72" height="72"><span class="brand-name" lang="en" dir="ltr">Noventix</span></a><nav class="main-nav" aria-label="ناوبری اصلی">';
-    foreach ([''=>'خانه','course/'.FREE_COURSE_SLUG=>'دوره‌ها','articles'=>'مقاله‌ها','projects'=>'پروژه‌ها','pricing'=>'قیمت‌گذاری','learners'=>'جامعه','community'=>'انجمن','glossary'=>'لغت‌نامه','about'=>'درباره ما','contact'=>'تماس با ما'] as $href=>$label) linkto($href,$label,trim(($path===$href?'active ':'').($href==='course/'.FREE_COURSE_SLUG?'nav-free-course':'')));
+    foreach ([''=>'خانه','course/'.FREE_COURSE_SLUG=>'دوره‌ها','articles'=>'مقاله‌ها','projects'=>'پروژه‌ها','articles#plans'=>'پلن‌ها','learners'=>'جامعه','community'=>'انجمن','glossary'=>'لغت‌نامه','about'=>'درباره ما','contact'=>'تماس با ما'] as $href=>$label) linkto($href,$label,trim(($path===$href?'active ':'').($href==='course/'.FREE_COURSE_SLUG?'nav-free-course':'')));
     echo '</nav><div class="header-actions">';
     echo '<a class="btn btn-small btn-outline cart-button" href="'.h(url('cart')).'" aria-label="سبد خرید"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 4h2l2.1 10.2a2 2 0 0 0 2 1.6h7.8a2 2 0 0 0 1.9-1.4L20 8H6"/><circle cx="10" cy="19" r="1.2"/><circle cx="17" cy="19" r="1.2"/></svg><span>سبد خرید</span></a>';
     if ($me) linkto('dashboard','پنل من','btn btn-small btn-outline'); else linkto('login','ورود','btn btn-small btn-outline');
     linkto($me?'dashboard':'register','ثبت‌نام رایگان','btn btn-small btn-primary');
     echo '</div><button class="menu-toggle" type="button" aria-label="باز کردن فهرست" aria-expanded="false" aria-controls="mobile-nav">☰</button></div><nav id="mobile-nav" class="mobile-nav" aria-label="ناوبری موبایل">';
-    foreach ([''=>'خانه','course/'.FREE_COURSE_SLUG=>'دوره‌ها','articles'=>'مقاله‌ها','projects'=>'پروژه‌ها','pricing'=>'قیمت‌گذاری','learners'=>'جامعه','community'=>'انجمن','glossary'=>'لغت‌نامه','about'=>'درباره ما','contact'=>'تماس با ما','dashboard'=>'پنل من'] as $href=>$label) linkto($href,$label,trim(($path===$href?'active ':'').($href==='course/'.FREE_COURSE_SLUG?'nav-free-course':'')));
+    foreach ([''=>'خانه','course/'.FREE_COURSE_SLUG=>'دوره‌ها','articles'=>'مقاله‌ها','projects'=>'پروژه‌ها','articles#plans'=>'پلن‌ها','learners'=>'جامعه','community'=>'انجمن','glossary'=>'لغت‌نامه','about'=>'درباره ما','contact'=>'تماس با ما','dashboard'=>'پنل من'] as $href=>$label) linkto($href,$label,trim(($path===$href?'active ':'').($href==='course/'.FREE_COURSE_SLUG?'nav-free-course':'')));
     if (!$me) { linkto('login','ورود به حساب'); linkto('register','ثبت‌نام'); }
     echo '<a class="btn btn-small btn-outline cart-button mobile-cart-link" href="'.h(url('cart')).'" aria-label="سبد خرید"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 4h2l2.1 10.2a2 2 0 0 0 2 1.6h7.8a2 2 0 0 0 1.9-1.4L20 8H6"/><circle cx="10" cy="19" r="1.2"/><circle cx="17" cy="19" r="1.2"/></svg><span>سبد خرید</span></a>';
     echo '</nav></header>';
@@ -240,7 +240,7 @@ function foot_page(bool $panel=false): void {
     echo '<footer class="footer" dir="rtl"><div class="container footer-shell"><div class="footer-main"><div class="footer-intro"><a href="'.h(url('')).'" class="footer-brand" aria-label="Noventix، صفحه اصلی"><img class="footer-mark" src="/assets/noventix-logo.webp?v=2" alt="Noventix" width="64" height="64"><span class="footer-brand-name" lang="en" dir="ltr">Noventix</span></a><p>یادگیری پروژه‌محور پایتون و هوش مصنوعی به زبان فارسی؛ از فهم مفهوم تا ساختن پروژه.</p><p class="footer-message">هر مفهوم، یک قدم برای ساختن بهتر</p></div><nav class="footer-links" aria-label="راهنمای پایین صفحه"><section class="footer-column"><h2>یادگیری و منابع</h2>';
     linkto('articles','مقاله‌های آموزشی'); if (in_array(FREE_COURSE_SLUG,array_column(published_courses(),'slug'),true)) linkto('course/'.FREE_COURSE_SLUG,'دوره‌ها'); linkto('cart','سبد خرید'); linkto('projects','پروژه‌های عملی'); linkto('glossary','واژه‌نامهٔ هوش مصنوعی'); linkto('community','انجمن یادگیری');
     echo '</section><section class="footer-column"><h2>دربارهٔ نوونتیکس</h2>';
-    linkto('about','دربارهٔ ما'); linkto('learners','جامعهٔ یادگیرندگان'); linkto('pricing','پلن‌ها و امکانات');
+    linkto('about','دربارهٔ ما'); linkto('learners','جامعهٔ یادگیرندگان'); linkto('articles#plans','پلن‌ها و امکانات');
     echo '</section><section class="footer-column"><h2>ارتباط و راهنما</h2>';
     linkto('contact','تماس با ما'); linkto('help','مرکز راهنما'); linkto('dashboard/support','پشتیبانی حساب');
     echo '<div class="footer-socials"><a href="https://instagram.com/noventix.ir" lang="en" dir="ltr">Instagram</a><a href="https://t.me/noventix_ir" lang="en" dir="ltr">Telegram</a><a href="https://www.aparat.com/noventix.ir">آپارات</a></div></section></nav></div><div class="footer-bottom"><div class="footer-trust">'."<a referrerpolicy='origin' target='_blank' href='https://trustseal.enamad.ir/?id=8641030&Code=P20i20MkqQZQ188j2OBeA3QHoZHurpL1'><img referrerpolicy='origin' src='https://trustseal.enamad.ir/logo.aspx?id=8641030&Code=P20i20MkqQZQ188j2OBeA3QHoZHurpL1' alt='' style='cursor:pointer' code='P20i20MkqQZQ188j2OBeA3QHoZHurpL1'></a>".'</div><small>© '.fa(date('Y')).' نوونتیکس؛ تمامی حقوق محفوظ است.</small><nav class="footer-bottom-links" aria-label="قوانین استفاده">';
@@ -257,22 +257,17 @@ function available_plan_ids(): array {
     return array_values(array_filter(array_keys(PLANS),static fn(string $id): bool=>plan_is_available($id)));
 }
 function upcoming_plan_cards(): void {
-    $plans=[
-        'bronze'=>['برنزی',[]],
-        'silver'=>['نقره‌ای',[]],
-        'gold'=>['طلایی',[]],
-        'titanium'=>['تیتانیومی',[]]
-    ];
     echo '<div class="upcoming-plans">';
-    foreach ($plans as $id=>[$name]) {
+    foreach (['free','pro'] as $id) {
         $p=PLANS[$id];
         $available=plan_is_available($id);
-        echo '<article class="upcoming-plan plan-'.h($id).'" aria-label="پلن '.h($name).'">';
-        echo '<span class="eyebrow">'.h($p['tag']).'</span><h2>پلن '.h($name).'</h2><p class="plan-description">'.h($p['summary']).'</p><ul class="plan-focus">';
+        echo '<article class="upcoming-plan plan-'.h($id).'" aria-label="پلن '.h($p['name']).'">';
+        echo '<span class="eyebrow">'.h($p['tag']).'</span><h2>پلن '.h($p['name']).'</h2><p class="plan-description">'.h($p['summary']).'</p><ul class="plan-focus">';
         foreach (array_slice($p['features'],0,3) as $item) echo '<li>'.h($item).'</li>';
-        echo '</ul><div class="plan-price">'.money((int)$p['price']).'<small>/ ۳۰ روز</small></div>';
-        if ($available) plan_purchase_button($id,'btn btn-primary full');
-        else linkto('pricing','دیدن جزئیات پلن','btn btn-outline full');
+        echo '</ul><div class="plan-price">'.($p['price']?money((int)$p['price']):'رایگان').'<small>'.($p['price']?'/ ۳۰ روز':'برای همیشه').'</small></div>';
+        if ($id==='free') linkto('register','شروع رایگان','btn btn-outline full');
+        elseif ($available) plan_purchase_button($id,'btn btn-primary full');
+        else linkto('articles#plans','دیدن جزئیات پلن','btn btn-outline full');
         echo '</article>';
     }
     echo '</div>';
@@ -282,15 +277,44 @@ function plan_cards(bool $short=false): void {
     echo '<div class="pricing-grid pricing-grid-active">';
     foreach ($available as $id) {
         $p=PLANS[$id];
-        echo '<article class="price-card '.($id==='gold'?'featured':'').'" data-plan="'.h($id).'"'.($id==='gold'?' aria-label="پیشنهاد ویژه"':'').'><div class="card-top"><span class="pill">'.h($p['tag']).'</span>'.($id==='gold'?'<span class="popular">پیشنهاد ما</span>':'').'</div><h3>'.h($p['name']).'</h3><p class="muted">'.h($p['summary']).'</p><div class="price">'.($p['price']?money($p['price']):'رایگان').'<small>'.($p['price']?'/ ماه':'برای همیشه').'</small></div><div class="card-divider"></div><ul class="check-list">';
+        $featured=$id==='pro';
+        echo '<article class="price-card '.($featured?'featured':'').'" data-plan="'.h($id).'"'.($featured?' aria-label="پیشنهاد ما"':'').'><div class="card-top"><span class="pill">'.h($p['tag']).'</span>'.($featured?'<span class="popular">پیشنهاد ما</span>':'').'</div><h3>'.h($p['name']).'</h3><p class="muted">'.h($p['summary']).'</p><div class="price">'.($p['price']?money($p['price']):'رایگان').'<small>'.($p['price']?'/ ماه':'برای همیشه').'</small></div><div class="card-divider"></div><ul class="check-list">';
         foreach (array_slice($p['features'],0,$short?3:count($p['features'])) as $feature) echo '<li>'.h($feature).'</li>';
         echo '</ul>';
         if (!$short && !empty($p['limits'])) { echo '<div class="plan-limits"><span class="eyebrow">سقف دقیق این پلن</span><table><tbody>'; foreach ($p['limits'] as [$label,$value]) echo '<tr><th scope="row">'.h($label).'</th><td>'.h($value).'</td></tr>'; echo '</tbody></table></div>'; }
-        if ($id==='free') linkto('course/'.FREE_COURSE_SLUG,'شروع دورهٔ رایگان','btn btn-outline full');
-        else plan_purchase_button($id,'btn '.($id==='gold'?'btn-gold':'btn-outline').' full');
+        if ($id==='free') linkto('register','ساخت حساب رایگان','btn btn-outline full');
+        else plan_purchase_button($id,'btn '.($featured?'btn-primary':'btn-outline').' full');
         echo '</article>';
     }
     echo '</div>';
+}
+// The plan cards and the two-column comparison now live on the courses page,
+// where the standalone pricing page used to be. Every row comes from COMPARISON
+// so the table and the backend ceilings cannot disagree.
+function plan_section(): void {
+    echo '<section class="section container" id="plans" aria-labelledby="plans-title"><div class="section-header"><span class="eyebrow">پلن‌های Noventix</span><h2 id="plans-title">دو پلن ساده برای شروع و کار جدی</h2><p>پلن رایگان برای شروع و پلن حرفه‌ای برای دسترسی کامل به میزکار، پروژه‌های تخصصی و ترمینال. خرید اشتراک، دوره‌های پولی را باز نمی‌کند؛ آن‌ها جدا خریداری می‌شوند.</p></div>';
+    plan_cards();
+    echo '</section>';
+    echo '<section class="section container" id="plan-features" aria-labelledby="plan-features-title"><div class="section-header"><span class="eyebrow">امکانات پلن‌ها</span><h2 id="plan-features-title">مقایسهٔ کامل رایگان و حرفه‌ای</h2><p>هر ردیف از همان سقف‌هایی می‌آید که سرور اعمال می‌کند؛ چیزی بیش از امکانات واقعی وعده داده نمی‌شود.</p></div><div class="plan-comparison-shell"><div class="plan-comparison-scroll" role="region" tabindex="0" aria-label="جدول مقایسهٔ پلن رایگان و حرفه‌ای"><table class="plan-comparison-table"><caption>مقایسهٔ امکانات پلن رایگان و حرفه‌ای</caption><thead><tr><th scope="col">امکانات</th><th scope="col">رایگان</th><th scope="col">حرفه‌ای</th></tr></thead><tbody>';
+    foreach (COMPARISON_GROUPS as $group=>$rows) {
+        echo '<tr class="plan-comparison-group"><th scope="rowgroup" colspan="3">'.h($group).'</th></tr>';
+        foreach ($rows as $label) {
+            if (!isset(COMPARISON[$label])) continue;
+            echo '<tr><th scope="row">'.h($label).'</th>';
+            foreach (array_slice(COMPARISON[$label],0,2) as $value) echo '<td>'.h($value).'</td>';
+            echo '</tr>';
+        }
+    }
+    echo '</tbody></table></div></div></section>';
+    echo '<section class="section container"><div class="pricing-terms"><div class="section-header"><span class="eyebrow">شرایط پرداخت</span><h2>پیش از خرید بدان</h2></div><div class="pricing-terms-grid">';
+    foreach ([
+        ['مدت اشتراک','هر پرداخت یک دورهٔ ۳۰ روزهٔ پلن حرفه‌ای فعال می‌کند.'],
+        ['تمدید','تمدید همان پلن به زمان باقی‌مانده اضافه می‌شود.'],
+        ['دوره‌های پولی','خرید اشتراک، دوره‌های پولی را باز نمی‌کند؛ هر دوره جدا خریداری می‌شود.'],
+        ['فعال‌سازی','دسترسی فقط پس از تأیید پرداخت باز می‌شود.'],
+        ['پایان دوره','با پایان اشتراک، حساب و پروژه‌ها حذف نمی‌شوند.'],
+    ] as [$title,$text]) echo '<article class="pricing-term"><h3>'.h($title).'</h3><p>'.h($text).'</p></article>';
+    echo '</div></div><div class="pricing-start"><div><h2>پلن مناسب مسیرت را انتخاب کن</h2><p>با پلن رایگان شروع کن و هر وقت به منابع بیشتر نیاز داشتی به حرفه‌ای ارتقا بده.</p></div>'; linkto('register','ساخت حساب و شروع ←','btn btn-primary'); echo '</div></section>';
 }
 function community_post_controls(array $post,?array $viewer,string $returnTo): void {
     $id=(int)$post['id'];
@@ -342,7 +366,7 @@ function home(array $courses): void {
     echo '<section class="section container"><div class="section-row home-section-row">'; section_header('یادگیری در عمل','پروژه‌هایی برای دنیای واقعی','از مسئله‌های کوچک شروع کن و به ساختن راه‌حل‌های قابل ارائه برس.'); linkto('projects','همه پروژه‌ها ←','btn btn-outline home-section-link'); echo '</div>'; project_cards(3); echo '</section>';
     echo '<section class="section dark-band"><div class="container band-inner"><div><span class="eyebrow">یادگیری که به عمل می‌رسد</span><h2>هر مفهوم،<br>یک قدم برای ساختن.</h2><p>مسئله را بفهم، راه‌حل را امتحان کن و مهارتی بساز که در موقعیت‌های تازه هم به کارت بیاید.</p>'; linkto('about','درباره رویکرد ما ←','btn btn-light'); echo '</div><div class="band-steps"><div><span>01</span><strong>درک مفهوم</strong><small>با سؤال درست شروع کن</small></div><div><span>02</span><strong>ساخت پروژه</strong><small>راه‌حل را امتحان کن</small></div><div><span>03</span><strong>انتقال مهارت</strong><small>در مسئله تازه مستقل باش</small></div></div></div></section>';
     echo '<section class="section container"><div class="section-header"><span class="eyebrow">برای شروع، نه وعدهٔ استخدام</span><h2>می‌دانی، اما هنوز نمی‌سازی؟</h2><p>Noventix برای مبتدی‌هایی است که می‌خواهند برنامه‌نویسی و هوش مصنوعی را با حل مسئله و تمرین واقعی یاد بگیرند.</p></div><div class="features-grid"><article class="feature"><h3>۱. حساب بساز</h3><p>نام، شماره و رمز را ثبت کن و همان‌جا وارد سایت شو.</p></article><article class="feature"><h3>۲. دورهٔ رایگان را شروع کن</h3><p>از صفحهٔ دوره، ثبت‌نام کن؛ جلسه‌ها و آزمون‌های موجود در پنل در دسترس‌اند. تکمیل درس به پاسخ آزمون وابسته است، نه صرفاً بازکردن ویدئو.</p></article><article class="feature"><h3>۳. تمرین کن و برگرد</h3><p>فایل‌های تمرینت را در میزکار خصوصی ذخیره کن. اجرای کد به اتصال سرویس ایزوله وابسته است؛ پخش آپارات به‌تنهایی پیشرفت خودکار ثبت نمی‌کند.</p></article></div></section>';
-    echo '<section class="section container"><div class="section-header"><span class="eyebrow">پلن‌های Noventix</span><h2>پلن مناسب مسیرت</h2><p>برنزی، نقره‌ای، طلایی و تیتانیومی؛ چهار مسیر برای شروع هدفمند، تمرین کاربردی و رشد حرفه‌ای در دنیای برنامه‌نویسی.</p></div>'; upcoming_plan_cards(); echo '<div class="home-plans-link">'; linkto('pricing#plan-features','مشاهدهٔ امکانات پلن‌ها','btn btn-outline'); echo '</div></section>';
+    echo '<section class="section container"><div class="section-header"><span class="eyebrow">پلن‌های Noventix</span><h2>پلن مناسب مسیرت</h2><p>دو پلن ساده: رایگان برای شروع و حرفه‌ای برای کار جدی؛ هر کدام با منابع اجرا و سقف پروژهٔ خودش.</p></div>'; upcoming_plan_cards(); echo '<div class="home-plans-link">'; linkto('articles#plans','مشاهدهٔ امکانات پلن‌ها','btn btn-outline'); echo '</div></section>';
     echo '<section class="section container"><div class="cta-panel"><span class="eyebrow">آینده از همین قدم شروع می‌شود</span><h2>پروژه بعدی‌ات منتظر توست.</h2><p>مسیرت را انتخاب کن، یاد بگیر و چیزی بساز که بتوانی به آن افتخار کنی.</p>'; linkto('login','رایگان شروع کن ←','btn btn-light'); echo '</div></section></main>';
 }
 function panel_head(string $title,string $sub): void { echo '<div class="panel-heading"><h1>'.h($title).'</h1><p>'.h($sub).'</p></div>'; }
@@ -844,10 +868,10 @@ function admin_panel(string $sub): void {
         echo '<div class="panel-card"><h2>توزیع پلن‌ها</h2><div class="table-wrap"><table><thead><tr><th>پلن</th><th>اشتراک فعال</th></tr></thead><tbody>'; foreach (PLANS as $id=>$p) echo '<tr><td>'.h($p['name']).'</td><td>'.fa((int)q("SELECT COUNT(*) FROM subscriptions WHERE plan=? AND status='active' AND expires_at>?",[$id,gmdate('Y-m-d H:i:s')])->fetchColumn()).'</td></tr>'; echo '</tbody></table></div></div>';
     } elseif ($sub==='subscriptions') {
         $active=(int)q("SELECT COUNT(*) FROM subscriptions WHERE status='active' AND expires_at>?",[gmdate('Y-m-d H:i:s')])->fetchColumn();
-        $limit=PLANS['titanium']['nova']; $used=min($limit,(int)$active);
+        $limit=(int)$active; $used=$limit;
         panel_head('مدیریت اشتراک‌ها','وضعیت پلن‌ها و مصرف ظرفیت.');
         echo '<div class="sub-layout"><section class="panel-card"><h2>Usage</h2><div class="usage-row"><span>AI Credits</span><strong>'.fa($used).' از '.fa($limit).'∞</strong></div><div class="progress"><span style="width:'.max(2,round($used/$limit*100)).'%"></span></div><div class="usage-row"><span>Projects</span><strong>نامحدود</strong></div></section>';
-        echo '<section class="plan-tile"><span class="eyebrow">Current Plan</span><h2>'.h(PLANS[$plan]['name']).'</h2><p>تمدید: '.jdate(gmdate('Y-m-d H:i:s',time()+30*86400)).'</p>'; linkto('pricing','ارتقای پلن','btn btn-gold'); echo '</section></div>';
+        echo '<section class="plan-tile"><span class="eyebrow">Current Plan</span><h2>'.h(PLANS[$plan]['name']).'</h2><p>تمدید: '.jdate(gmdate('Y-m-d H:i:s',time()+30*86400)).'</p>'; linkto('articles#plans','ارتقای پلن','btn btn-gold'); echo '</section></div>';
         echo '<div class="panel-card narrow"><h2>فعال‌سازی اشتراک ۳۰ روزه</h2>'; form_start('admin/activate','stack-form'); echo '<label>شماره موبایل کاربر<input name="phone" type="tel" dir="ltr" placeholder="09123456789" required></label><label>پلن<select name="plan">'; foreach (PLANS as $id=>$p) if($id!=='free') echo '<option value="'.h($id).'">'.h($p['name']).'</option>'; echo '</select></label><button class="btn btn-primary">فعال‌سازی پس از تأیید پرداخت</button></form></div>';
         echo '<div class="panel-card"><h2>اشتراک‌های اخیر</h2><div class="table-wrap"><table><thead><tr><th>شماره</th><th>پلن</th><th>وضعیت</th><th>پایان</th></tr></thead><tbody>'; foreach (q('SELECT u.phone,s.plan,s.status,s.expires_at FROM subscriptions s JOIN users u ON u.id=s.user_id ORDER BY s.id DESC LIMIT 50')->fetchAll() as $r) echo '<tr><td dir="ltr">'.h($r['phone']).'</td><td>'.h(PLANS[$r['plan']]['name'] ?? $r['plan']).'</td><td>'.h($r['status']).'</td><td>'.h(jdate($r['expires_at'])).'</td></tr>'; echo '</tbody></table></div></div>';
     } elseif ($sub==='support') {
@@ -895,7 +919,7 @@ function page_landing(): void {
     global $me;
     $courses=published_courses();
     $paid=array_filter(PLANS,static fn(array $p): bool=>$p['price']>0);
-    $planOrder=['bronze','silver','gold','titanium'];
+    $planOrder=['free','pro'];
 
     echo '<main class="lp">';
 
@@ -1017,18 +1041,18 @@ function page_landing(): void {
     echo '</div></div></section>';
 
     // 9 — Pricing (real PLANS data)
-    echo '<section class="lp__section" id="lp-plans" aria-labelledby="lp-plans-title">'.$floatLayer().'<div class="lp__container"><div class="lp__head lp__head--center"><span class="lp__eyebrow">پلن‌ها</span><h2 class="lp__title" id="lp-plans-title">برای هر هدف، یک مسیر رشد</h2><p class="lp__lede">برنزی، نقره‌ای، طلایی و تیتانیومی؛ هر پلن منابع اجرا، سقف پروژه و امکانات بیشتری را باز می‌کند.</p></div><div class="lp-pricing__grid">';
+    echo '<section class="lp__section" id="lp-plans" aria-labelledby="lp-plans-title">'.$floatLayer().'<div class="lp__container"><div class="lp__head lp__head--center"><span class="lp__eyebrow">پلن‌ها</span><h2 class="lp__title" id="lp-plans-title">برای هر هدف، یک مسیر رشد</h2><p class="lp__lede">دو پلن ساده: رایگان برای شروع و حرفه‌ای برای کار جدی؛ هر پلن منابع اجرا و سقف پروژهٔ خودش را دارد.</p></div><div class="lp-pricing__grid">';
     foreach ($planOrder as $id) {
         $p=PLANS[$id];
-        $featured=$id==='gold';
+        $featured=$id==='pro';
         echo '<article class="lp-plan'.($featured?' lp-plan--featured':'').'" data-plan="'.h($id).'"><span class="lp-plan__tag">'.h($p['tag']).'</span><h3 class="lp-plan__name">پلن '.h($p['name']).'</h3><div class="lp-plan__price">'.money((int)$p['price']).'<small> / ماه</small></div><p class="lp-plan__desc">'.h($p['summary']).'</p><ul class="lp-plan__list">';
         foreach (array_slice($p['features'],0,4) as $feature) echo '<li>'.h($feature).'</li>';
         echo '</ul><div class="lp-plan__cta">';
         if (plan_is_available($id)) { plan_purchase_button($id,'lp__btn '.($featured?'lp__btn--gold':'lp__btn--primary').' lp__btn--sm lp__btn--block'); }
-        else linkto('pricing','دیدن جزئیات پلن','lp__btn lp__btn--ghost lp__btn--sm lp__btn--block');
+        else linkto('articles#plans','دیدن جزئیات پلن','lp__btn lp__btn--ghost lp__btn--sm lp__btn--block');
         echo '</div></article>';
     }
-    echo '</div><div class="center-link" style="margin-top:2rem">'; linkto('pricing','مقایسهٔ کامل امکانات پلن‌ها ←','btn btn-outline'); echo '</div></div></section>';
+    echo '</div><div class="center-link" style="margin-top:2rem">'; linkto('articles#plans','مقایسهٔ کامل امکانات پلن‌ها ←','btn btn-outline'); echo '</div></div></section>';
 
     // 9 — FAQ
     echo '<section class="lp__section lp__section--tinted" aria-labelledby="lp-faq-title">'.$floatLayer().'<div class="lp__container"><div class="lp__head lp__head--center"><span class="lp__eyebrow">پرسش‌های پرتکرار</span><h2 class="lp__title" id="lp-faq-title">پیش از شروع، بدان</h2></div><div class="lp-faq">';
@@ -1048,7 +1072,7 @@ function page_landing(): void {
     // 10 — Final CTA
     echo '<section class="lp__section"><div class="lp__container"><div class="lp-cta">'.$floatLayer().'<h2>پروژهٔ بعدی‌ات منتظر توست</h2><p>مسیرت را انتخاب کن، یاد بگیر و چیزی بساز که بتوانی به آن افتخار کنی.</p><div class="lp-cta__actions">';
     linkto($me?'dashboard':'register',$me?'ورود به پنل':'رایگان شروع کن ←','lp__btn lp__btn--gold');
-    linkto('pricing','مشاهدهٔ پلن‌ها','lp__btn lp__btn--ghost');
+    linkto('articles#plans','مشاهدهٔ پلن‌ها','lp__btn lp__btn--ghost');
     echo '</div></div></div></section>';
 
     echo '</main>';

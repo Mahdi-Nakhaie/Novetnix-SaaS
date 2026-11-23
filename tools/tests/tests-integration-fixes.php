@@ -38,7 +38,7 @@ function thrower(callable $fn,string $what): Throwable {
 }
 
 echo "F1 — compare a stored version against the live state\n";
-$gold=account('09993000001','gold');
+$gold=account('09993000001','pro');
 $pid=ws_create($gold,0,'cmp-test');
 // A version stores the state being replaced, so the a.py state is only
 // recorded by the next save; both saves are needed before comparing.
@@ -70,7 +70,7 @@ same($s2['a.py'] ?? null,'added','a.py absent from the initial state is added');
 same(array_key_exists('main.py',$s2),true,'initial main.py removed in comparison');
 
 echo "F1 — ownership and plan gates\n";
-$other=account('09993000004','gold');
+$other=account('09993000004','pro');
 $otherPid=ws_create($other,0,'cmp-other');
 save($other,$otherPid,['o.py'=>textfile("print(0)\n")]);
 $foreign=(int)q('SELECT MAX(id) FROM workspace_versions WHERE project_id=?',[$otherPid])->fetchColumn();
@@ -81,7 +81,7 @@ $fpid=ws_create($free,0,'cmp-free');
 thrower(fn()=>ws_version_compare($free,$fpid,1,0),'free plan compare refused');
 
 echo "F2 — imported datasets count towards storage\n";
-$titan=account('09993000003','titanium');
+$titan=account('09993000003','pro');
 $tpid=ws_create($titan,0,'ds-owner');
 $base=ws_usage_storage($titan)['used'];
 function import_job(string $id,int $pid,int $owner,int $bytes,string $state,int $created): void {
@@ -108,7 +108,7 @@ project_category_create($free,$rules,str_repeat('ب',60),'');
 ok('60-character name accepted');
 
 echo "F6 — a concurrency slot is taken per live run and stale ones are swept\n";
-$silver=account('09993000005','silver');
+$silver=account('09993000005','pro');
 $spid=ws_create($silver,0,'run-slots');
 $ceiling=entitlement_quota(entitlement_effective_plan(['id'=>$silver]),'concurrent_runs');
 function run_row(int $pid,string $key,string $state,string $created): void {
@@ -131,6 +131,6 @@ q("UPDATE workspace_runs SET state='infrastructure_error' WHERE project_id=? AND
 same(ws_usage_concurrent($silver),3,'stale submitting/queued swept, fresh and running kept');
 
 echo "F5 — output is full on every plan\n";
-foreach (PLANS as $plan=>$def) same($def['features']['output'],'full',"output full on $plan");
+foreach (PLANS as $plan=>$def) same($def['levels']['output'],'full',"output full on $plan");
 
 echo "\nALL FIX TESTS PASSED\n";

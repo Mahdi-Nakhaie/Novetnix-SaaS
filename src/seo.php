@@ -9,7 +9,7 @@ function seo_origin(): ?string {
     return $value;
 }
 function seo_public_path(string $path): bool {
-    return in_array($path,['','articles','projects','pricing','about','contact','terms','privacy','glossary'],true)
+    return in_array($path,['','articles','projects','about','contact','terms','privacy','glossary'],true)
         || (bool)preg_match('~^(course/[a-z0-9-]+|project/[0-9]+|glossary/[a-z0-9-]+)$~D',$path)
         || (str_starts_with($path,'articles/') && article_entry(substr($path,9))!==null);
 }
@@ -62,7 +62,7 @@ function seo_head(string $title,string $description,bool $panel,bool $indexable)
     }
 }
 function seo_routes(): array {
-    $paths=['','articles','projects','pricing','about','contact','terms','privacy','glossary'];
+    $paths=['','articles','projects','about','contact','terms','privacy','glossary'];
     foreach (articles() as $article) $paths[]='articles/'.$article['slug'];
     foreach (published_courses() as $course) $paths[]='course/'.$course['slug'];
     foreach (array_keys(PROJECTS) as $index) $paths[]='project/'.$index;

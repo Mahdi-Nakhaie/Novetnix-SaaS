@@ -56,18 +56,11 @@ function put_files(int $uid,int $pid,array $files): void {
 function rows(int $pid): array { return q("SELECT * FROM workspace_versions WHERE project_id=? ORDER BY seq",[$pid])->fetchAll(); }
 
 // ---- Access by plan -------------------------------------------------------
-foreach (['free'=>false,'bronze'=>false,'silver'=>null,'gold'=>true,'titanium'=>true] as $plan=>$expect) {
+foreach (['free'=>false,'pro'=>true] as $plan=>$expect) {
     [$uid,$pid]=seed($plan);
     $got=entitlement_restore_enabled(['id'=>$uid]);
-    if ($expect===null) ok($got===false,'silver بدون تنظیم مرکزی: بدون بازیابی');
-    else ok($got===$expect,($expect?'':'بدون ')."بازیابی برای $plan");
+    ok($got===$expect,($expect?'':'بدون ')."بازیابی برای $plan");
 }
-[$suid,$spid]=seed('silver');
-q("INSERT INTO settings(skey,svalue) VALUES('workspace_version_limit','5'),('workspace_version_retention_days','30'),('workspace_version_restore','1') ON CONFLICT(skey) DO UPDATE SET svalue=excluded.svalue");
-ok(entitlement_restore_enabled(['id'=>$suid])===true,'silver با تنظیمات مرکزی و کلید restore: مجاز');
-q("UPDATE settings SET svalue='0' WHERE skey='workspace_version_restore'");
-ok(entitlement_restore_enabled(['id'=>$suid])===false,'silver با کلید restore خاموش: بدون بازیابی');
-q("UPDATE settings SET svalue='1' WHERE skey='workspace_version_restore'");
 
 // ---- Success path runs in this process -----------------------------------
 
@@ -93,7 +86,7 @@ function child_refusal(string $case,array $args=[]): array {
 
 if ($mode==='main') {
     // ---- Successful restore ----------------------------------------------
-    [$uid,$pid]=seed('gold');
+    [$uid,$pid]=seed('pro');
     ws_version_record($uid,q('SELECT * FROM project_workspaces WHERE project_id=?',[$pid])->fetch(),'save');
     $v1=rows($pid)[0];
     put_files($uid,$pid,['main.py'=>['kind'=>'file','data'=>base64_encode("print('v2')\n")],'extra.py'=>['kind'=>'file','data'=>base64_encode("# extra\n")]]);
@@ -135,7 +128,7 @@ if ($mode==='main') {
     [$fuid,$fpid]=seed('free');
     $free=ws_version_panel($fuid,$fpid);
     ok($free['policy']['enabled']===false && $free['versions']===[],'Free: پنل لیست نسخه نمی‌دهد');
-    [$guid,$gpid]=seed('gold');
+    [$guid,$gpid]=seed('pro');
     ws_version_record($guid,q('SELECT * FROM project_workspaces WHERE project_id=?',[$gpid])->fetch(),'save');
     $goldPanel=ws_version_panel($guid,$gpid);
     ok($goldPanel['policy']['enabled']===true && count($goldPanel['versions'])===1,'Gold: فهرست کامل نسخه‌ها');
@@ -146,7 +139,7 @@ if ($mode==='main') {
 
 // ---- Child cases ----------------------------------------------------------
 if ($mode==='stale' || $mode==='missing' || $mode==='foreign') {
-    [$uid,$pid]=seed('gold');
+    [$uid,$pid]=seed('pro');
     ws_version_record($uid,q('SELECT * FROM project_workspaces WHERE project_id=?',[$pid])->fetch(),'save');
     $v1=rows($pid)[0];
     $rev=(int)q('SELECT revision FROM project_workspaces WHERE project_id=?',[$pid])->fetchColumn();
@@ -155,7 +148,7 @@ if ($mode==='stale' || $mode==='missing' || $mode==='foreign') {
         if ($mode==='stale') ws_version_restore($uid,$pid,$rev-1,(int)$v1['id']);
         if ($mode==='missing') ws_version_restore($uid,$pid,$rev,999999);
         if ($mode==='foreign') {
-            [$ouid,$opid]=seed('gold');
+            [$ouid,$opid]=seed('pro');
             ws_version_record($ouid,q('SELECT * FROM project_workspaces WHERE project_id=?',[$opid])->fetch(),'save');
             $foreign=rows($opid)[0];
             ws_version_restore($uid,$pid,$rev,(int)$foreign['id']);

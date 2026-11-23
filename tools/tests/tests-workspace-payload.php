@@ -36,7 +36,7 @@ if ($cliMode === 'child') {
     ws_get('workspace/data');
 }
 
-foreach (['free','bronze','silver','gold','titanium'] as $index=>$plan) {
+foreach (['free','pro'] as $index=>$plan) {
     $phone='099930001'.str_pad((string)$index,2,'0',STR_PAD_LEFT);
     q('INSERT INTO users(name,phone) VALUES (?,?)',[$plan,$phone]);
     $uid=(int)db()->lastInsertId();
@@ -64,10 +64,10 @@ foreach (['free','bronze','silver','gold','titanium'] as $index=>$plan) {
 
 // A plan without terminal must not advertise one, and a plan with it must.
 $free=q('SELECT * FROM users WHERE phone=?',['09993000100'])->fetch();
-$gold=q('SELECT * FROM users WHERE phone=?',['09993000103'])->fetch();
+$pro=q('SELECT * FROM users WHERE phone=?',['09993000101'])->fetch();
 same(entitlement_terminal_detail($free)['enabled'],false,'the free plan has no terminal');
-same(entitlement_terminal_detail($gold)['enabled'],true,'the gold plan has a terminal');
+same(entitlement_terminal_detail($pro)['enabled'],true,'the pro plan has a terminal');
 same(entitlement_versions_detail($free)['enabled'],false,'the free plan keeps no version history');
-same(entitlement_versions_detail($gold)['enabled'],true,'the gold plan keeps version history');
+same(entitlement_versions_detail($pro)['enabled'],true,'the pro plan keeps version history');
 
 echo "\nALL PAYLOAD CASES PASSED\n";

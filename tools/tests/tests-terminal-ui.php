@@ -68,31 +68,31 @@ function ui_terminal(string $label,int $project,string $command): array {
 }
 
 // ── cases ───────────────────────────────────────────────────────────────────
-foreach (['gold','silvercfg','free'] as $label) t_login($label);
+foreach (['pro','free'] as $label) t_login($label);
 
-$gold=t_project('gold');
-$silver=t_project('silvercfg');
+$pro=t_project('pro');
+
 $free=t_project('free');
 
 echo "page markup\n";
-ui_assert_markup(ui_page('gold',$gold),'gold');
+ui_assert_markup(ui_page('pro',$pro),'pro');
 
 echo "\nplan policy the panel reads\n";
-[$status,$open,$raw]=t_post('gold','workspace/terminal-open',['id'=>$gold,'revision'=>t_revision($gold)]);
+[$status,$open,$raw]=t_post('pro','workspace/terminal-open',['id'=>$pro,'revision'=>t_revision($pro)]);
 if ($status!==201 || !isset($open['id'],$open['state'],$open['policy'])) ui_bad("open: $status $raw");
-if ($open['policy']['enabled']!==true || $open['policy']['full']!==true) ui_bad('gold is not full: '.$raw);
+if ($open['policy']['enabled']!==true || $open['policy']['full']!==true) ui_bad('pro is not full: '.$raw);
 if (!array_key_exists('seconds',$open['policy']) || !array_key_exists('remaining',$open)) ui_bad('open lacks seconds/remaining: '.$raw);
 // A full plan reports no ceiling (null) rather than an invented number.
 if ($open['policy']['full'] && ($open['policy']['seconds']!==null || $open['remaining']!==null)) ui_bad('full plan must not invent limits: '.$raw);
-ui_ok('gold open → 201 with state, remaining and policy (enabled, full, seconds)');
+ui_ok('pro open → 201 with state, remaining and policy (enabled, full, seconds)');
 $session=$open['id'];
 $GLOBALS['session']=$session;
 
-[$status,$state,$raw]=t_post('gold','workspace/terminal-state',['id'=>$gold,'session'=>$session]);
+[$status,$state,$raw]=t_post('pro','workspace/terminal-state',['id'=>$pro,'session'=>$session]);
 if ($status!==200 || $state['id']!==$session || !isset($state['commands'],$state['policy'])) ui_bad("state: $status $raw");
 ui_ok('terminal-state returns the session the panel shows');
 
-[$status,$closed,$raw]=t_post('gold','workspace/terminal-close',['id'=>$gold,'session'=>$session]);
+[$status,$closed,$raw]=t_post('pro','workspace/terminal-close',['id'=>$pro,'session'=>$session]);
 if ($status!==200 || $closed['state']==='open') ui_bad("close: $status $raw");
 ui_ok('terminal-close reports the closed state');
 
@@ -103,38 +103,38 @@ if (isset($deny['policy'])) ui_bad('free refusal must not claim a policy: '.$raw
 ui_ok('free refusal is a 422 message the panel shows in the lock box');
 
 echo "\ncommands through the panel pipeline\n";
-[$status,$reopen,$raw]=t_post('gold','workspace/terminal-open',['id'=>$gold,'revision'=>t_revision($gold)]);
+[$status,$reopen,$raw]=t_post('pro','workspace/terminal-open',['id'=>$pro,'revision'=>t_revision($pro)]);
 if ($status!==201) ui_bad("reopen: $status $raw");
 $GLOBALS['session']=$reopen['id'];
-$out=ui_terminal('gold',$gold,'python -c "print(6*7)"');
+$out=ui_terminal('pro',$pro,'python -c "print(6*7)"');
 if (($out['stdout'] ?? '')!=='' && trim((string)$out['stdout'])!=='42') ui_bad('stdout: '.json_encode($out));
 if (($out['state'] ?? '')!=='succeeded' || ($out['exit_code'] ?? null)!==0) ui_bad('state/exit: '.json_encode($out));
 ui_ok('python -c prints 42, state succeeded, exit 0 (panel shows output + exit line)');
 
-$err=ui_terminal('gold',$gold,'python -c "import sys; sys.exit(4)"');
+$err=ui_terminal('pro',$pro,'python -c "import sys; sys.exit(4)"');
 if (($err['exit_code'] ?? null)!==4) ui_bad('exit code: '.json_encode($err));
 ui_ok('non-zero exit code reaches the panel unchanged');
 
-$bad=ui_terminal('gold',$gold,'rm -rf /');
+$bad=ui_terminal('pro',$pro,'rm -rf /');
 if (trim((string)($bad['stderr'] ?? ''))==='' || str_contains((string)$bad['stderr'],'Traceback')) ui_bad('stderr: '.json_encode($bad));
 ui_ok('refused command returns one clean stderr line for the error styling');
 
 echo "\nstop and timeout states\n";
-$run=t_run('gold',$gold,$GLOBALS['session'],'python -c "import time; time.sleep(30)"');
+$run=t_run('pro',$pro,$GLOBALS['session'],'python -c "import time; time.sleep(30)"');
 usleep(1500000);
-[$status,$cancel,$raw]=t_post('gold','workspace/cancel',['id'=>$gold,'revision'=>t_revision($gold),'run_id'=>(int)$run['local_id']]);
+[$status,$cancel,$raw]=t_post('pro','workspace/cancel',['id'=>$pro,'revision'=>t_revision($pro),'run_id'=>(int)$run['local_id']]);
 if ($status!==200) ui_bad("cancel: $status $raw");
-$done=t_wait('gold',(int)$run['local_id']);
+$done=t_wait('pro',(int)$run['local_id']);
 if (!in_array($done['state'],['cancelled','program_error'],true)) ui_bad('stop state: '.json_encode($done));
 if (($done['exit_code'] ?? null)!==1) ui_bad('stopped run must report exit 1: '.json_encode($done));
 ui_ok('stop via workspace/cancel → '.$done['state'].' with exit 1');
 
 echo "\nresilience of the panel inputs\n";
-[$status,$json,$raw]=t_post('gold','workspace/run',['id'=>$gold,'revision'=>t_revision($gold),'request_key'=>t_uuid(),'entrypoint'=>'main.py','terminal_command'=>'pwd','terminal_session'=>'00000000-0000-4000-8000-000000000000']);
+[$status,$json,$raw]=t_post('pro','workspace/run',['id'=>$pro,'revision'=>t_revision($pro),'request_key'=>t_uuid(),'entrypoint'=>'main.py','terminal_command'=>'pwd','terminal_session'=>'00000000-0000-4000-8000-000000000000']);
 if ($status!==422) ui_bad("unknown session: $status $raw");
 ui_ok('a stale session id is refused, never run unowned');
 
-[$status,$json,$raw]=t_get('gold','workspace/terminal-state',['id'=>$gold,'session'=>$GLOBALS['session']]);
+[$status,$json,$raw]=t_get('pro','workspace/terminal-state',['id'=>$pro,'session'=>$GLOBALS['session']]);
 if ($status!==404 && $status!==422) ui_bad("state guard: $status $raw");
 ui_ok('terminal-state requires POST with a session, as the panel sends it');
 

@@ -59,7 +59,7 @@ for p in catalog.PLANS:
     if not row:
         failures.append(f"plan row not found in PHP: {p['id']}"); continue
     body = row.group(1)
-    for field in ("price", "projects", "nova"):
+    for field in ("price", "projects"):
         m = re.search(r"'"+field+r"'=>(<?-?\d+)", body)
         if not m:
             failures.append(f"plan {p['id']}.{field} not found in PHP"); continue

@@ -14,7 +14,7 @@ $user = q('SELECT * FROM users WHERE phone=?',[$phone])->fetch();
 if (!$user) {
     q('INSERT INTO users(name,phone) VALUES (?,?)',['fixture',$phone]);
     $uid=(int)db()->lastInsertId();
-    q("INSERT INTO subscriptions(user_id,plan,status,starts_at,expires_at) VALUES (?,?,'active',?,?)",[$uid,'gold',gmdate('Y-m-d H:i:s',time()-60),gmdate('Y-m-d H:i:s',time()+86400)]);
+    q("INSERT INTO subscriptions(user_id,plan,status,starts_at,expires_at) VALUES (?,?,'active',?,?)",[$uid,'pro',gmdate('Y-m-d H:i:s',time()-60),gmdate('Y-m-d H:i:s',time()+86400)]);
     $user = q('SELECT * FROM users WHERE id=?',[$uid])->fetch();
 }
 $uid = (int)$user['id'];
