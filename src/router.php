@@ -31,7 +31,7 @@ function route(): void {
         if (!entitlement_can_darycheh($u)) {
             head_page('دریچه','این بخش در پلن حرفه‌ای در دسترس است.',true); notice();
             echo '<main class="panel-content"><div class="empty-state"><span class="eyebrow">دسترسی محدود</span><h1>دریچه برای پلن شما فعال نیست</h1><p>دریچه فقط در پلن حرفه‌ای در دسترس است. برای استفاده از این بخش، پلن خود را ارتقا دهید.</p><div class="hero-actions">';
-            linkto('articles#plans','مشاهدهٔ پلن‌ها ←','btn btn-primary'); linkto('dashboard/subscription','وضعیت اشتراک من','btn btn-outline');
+            linkto('courses#plans','مشاهدهٔ پلن‌ها ←','btn btn-primary'); linkto('dashboard/subscription','وضعیت اشتراک من','btn btn-outline');
             echo '</div></div></main>'; foot_page(true); return;
         }
         head_page('دریچه','تمرین تصمیم‌گیری و حل مسئله',true); notice();
@@ -57,7 +57,7 @@ function route(): void {
     if ($path==='' ) { head_page('یادگیری پایتون و هوش مصنوعی با پروژهٔ واقعی','Noventix؛ میزکار کد آنلاین، دوره‌های پروژه‌محور پایتون و هوش مصنوعی و مسیر یادگیری گام‌به‌گام به زبان فارسی. بدون نصب، مستقیم در مرورگر شروع کن.',false,true); notice(); page_landing(); foot_page(); return; }
     if ($path==='landing') { header('Location: '.url(''),true,301); return; }
     if ($path==='cart') { head_page('سبد خرید','سبد خرید دوره‌های آموزشی و پلن‌های Noventix.'); notice(); cart_page(); foot_page(); return; }
-    if ($path==='courses') { header('Location: '.url('articles'),true,301); return; }
+    if ($path==='courses') { page_courses(); return; }
     if ($path==='articles') { page_articles(); return; }
     if (preg_match('~^articles/([a-z0-9-]+)$~D',$path,$articleMatch)) {
         $article=article_entry($articleMatch[1]);
@@ -69,7 +69,7 @@ function route(): void {
     if (str_starts_with($path,'project/')) { page_project(substr($path,8)); return; }
     // The standalone pricing page is retired; plans now live on the courses
     // page. A permanent redirect keeps old links and search results working.
-    if ($path==='pricing') { header('Location: '.url('articles#plans'),true,301); return; }
+    if ($path==='pricing') { header('Location: '.url('courses#plans'),true,301); return; }
     if ($path==='about') { head_page('درباره ما','فلسفهٔ آموزشی Noventix: تبدیل تلاش یادگیری به پیشرفت واقعی؛ داستان، مأموریت، روش یادگیری و ارزش‌های ما.',false,true); notice(); page_about(); foot_page(); return; }
     if ($path==='contact') { head_page('تماس با ما','فرم ارسال پیام به تیم پشتیبانی Noventix.'); notice(); page_contact(); foot_page(); return; }
     if ($path==='community') { page_community(); return; }
@@ -205,16 +205,6 @@ function route(): void {
 }
 
 
-// Kept as the canonical "courses" view even though /courses redirects to the
-// articles page today; the listing markup lives here so the two never diverge.
-function page_courses(array $courses): void {
-    echo '<main><section class="page-hero container"><span class="eyebrow">مسیر یادگیری</span><h1>قدم‌به‌قدم تا توانایی ساختن</h1><p>هر دوره یک مفهوم کاربردی را با تمرین واقعی ترکیب می‌کند؛ از پایتون تا یادگیری عمیق.</p></section>';
-    echo '<section class="section container" aria-labelledby="courses-list-title"><div class="section-header"><span class="eyebrow">دوره‌ها</span><h2 id="courses-list-title">دوره‌های منتشرشده</h2></div>';
-    course_cards($courses);
-    echo '</section>';
-    plan_section();
-    echo '</main>';
-}
 
 function course_start_action(array $course,?array $me,bool $enrolled,string $class): void {
     if (!$me || trim($me['name'])==='') { linkto('login','برای شروع وارد شوید ←',$class); return; }
@@ -350,7 +340,7 @@ function page_about(): void {
     // 10 — Closing.
     echo '<section class="ab-close"><div class="ab-wrap"><h2 class="ab-close__title">مسیر پیشرفت، از یک قدم واقعی آغاز می‌شود.</h2><p>یک دوره انتخاب کن و اولین پروژه را بساز؛ پیشرفتت را با خروجی واقعی بسنج، نه با ساعتی که صرف تماشا کرده‌ای.</p><div class="ab-close__actions">';
     linkto('course/'.FREE_COURSE_SLUG,'شروع یادگیری ←','ab-btn ab-btn--primary');
-    linkto('articles#plans','مشاهدهٔ پلن‌ها','ab-btn ab-btn--ghost');
+    linkto('courses#plans','مشاهدهٔ پلن‌ها','ab-btn ab-btn--ghost');
     echo '</div></div></section>';
 
     echo '</main>';

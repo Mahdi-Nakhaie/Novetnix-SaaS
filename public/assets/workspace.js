@@ -1329,7 +1329,7 @@
       title.textContent = 'تاریخچهٔ نسخه‌ها در پلن رایگان فعال نیست';
       const text = document.createElement('p');
       text.textContent = 'با پلن حرفه‌ای، تاریخچه و بازیابی کامل نسخه‌های پروژه در دسترس است.';
-      const link = document.createElement('a'); link.href = '/articles#plans'; link.className = 'ws-text-link'; link.textContent = 'مشاهدهٔ پلن‌ها و ارتقا';
+      const link = document.createElement('a'); link.href = '/courses#plans'; link.className = 'ws-text-link'; link.textContent = 'مشاهدهٔ پلن‌ها و ارتقا';
       box.append(title, text, link); locked.append(box);
       setStatus('', null);
     }

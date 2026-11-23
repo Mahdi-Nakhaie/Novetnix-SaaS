@@ -17,6 +17,7 @@ require_once __DIR__.'/course_admin.php';
 require_once __DIR__.'/lesson_video.php';
 require_once __DIR__.'/skill_profile.php';
 require_once __DIR__.'/subscription_views.php';
+require_once __DIR__.'/courses_views.php';
 require_once __DIR__.'/messaging.php';
 require_once __DIR__.'/profile_views.php';
 require_once __DIR__.'/message_views.php';
@@ -519,7 +520,7 @@ function handle_post(string $path): void {
     if ($path==='cart/clear') cart_clear();
     if ($path==='payment/start' && !user()) {
         $selected=(string)($_POST['plan'] ?? ''); $key=(string)($_POST['request_key'] ?? '');
-        if (!plan_is_available($selected) || $selected==='free' || !preg_match('/^[a-f0-9]{32}$/D',$key)) { flash('این پلن فعلاً برای خرید در دسترس نیست.','error'); redirect('articles#plans'); }
+        if (!plan_is_available($selected) || $selected==='free' || !preg_match('/^[a-f0-9]{32}$/D',$key)) { flash('این پلن فعلاً برای خرید در دسترس نیست.','error'); redirect('courses#plans'); }
         $_SESSION['pending_plan_purchase']=['plan'=>$selected,'request_key'=>$key,'expires_at'=>time()+900];
         $_SESSION['auth_return_to']='payment/continue';
         redirect('login');

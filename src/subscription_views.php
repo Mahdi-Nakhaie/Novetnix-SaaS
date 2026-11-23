@@ -40,10 +40,10 @@ function subscription_panel(array $u): void {
     if ($state['state']==='pro_active') {
         linkto('dashboard/payment-history','تاریخچهٔ پرداخت‌ها','btn btn-outline');
     } elseif ($state['state']==='expired') {
-        linkto('articles#plans','تمدید پلن حرفه‌ای ←','btn btn-primary');
+        linkto('courses#plans','تمدید پلن حرفه‌ای ←','btn btn-primary');
         linkto('dashboard/payment-history','تاریخچهٔ پرداخت‌ها','btn btn-outline');
     } else {
-        linkto('articles#plans','مشاهدهٔ پلن‌ها و ارتقا ←','btn btn-primary');
+        linkto('courses#plans','مشاهدهٔ پلن‌ها و ارتقا ←','btn btn-primary');
     }
     echo '</div></section>';
 }

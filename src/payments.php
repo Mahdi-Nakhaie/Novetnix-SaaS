@@ -53,7 +53,7 @@ function payment_resume(): never {
     $u=require_user();
     $pending=$_SESSION['pending_plan_purchase'] ?? null;
     unset($_SESSION['pending_plan_purchase']);
-    if (!is_array($pending) || (int)($pending['expires_at'] ?? 0)<time()) redirect('articles#plans');
+    if (!is_array($pending) || (int)($pending['expires_at'] ?? 0)<time()) redirect('courses#plans');
     $_POST=['plan'=>$pending['plan'],'request_key'=>$pending['request_key']];
     payment_start($u);
 }
@@ -224,7 +224,7 @@ function payment_checkout(): void {
         ['بازگشت وجه','اگر پرداخت تأیید نشود، مبلغی به حساب شما اضافه نمی‌شود. برای پیگیری از تاریخچهٔ پرداخت استفاده کنید.'],
         ['پایان دوره','با پایان دوره دسترسی به محتوای همان پلن متوقف می‌شود؛ حساب و پروژه‌های شما حذف نمی‌شوند.'],
     ] as [$title,$text]) echo '<article class="sub-term"><h3>'.h($title).'</h3><p>'.h($text).'</p></article>';
-    echo '</div><div class="sub-terms-actions">'; linkto('dashboard/payment-history','تاریخچه و بررسی مجدد پرداخت‌ها','btn btn-outline'); linkto('articles#plans','مشاهدهٔ پلن‌ها','btn btn-outline'); echo '</div></section>';
+    echo '</div><div class="sub-terms-actions">'; linkto('dashboard/payment-history','تاریخچه و بررسی مجدد پرداخت‌ها','btn btn-outline'); linkto('courses#plans','مشاهدهٔ پلن‌ها','btn btn-outline'); echo '</div></section>';
 }
 function payment_history(array $u,bool $admin=false): void {
     $rows=q('SELECT * FROM payment_orders'.($admin?'':' WHERE user_id=?').' ORDER BY id DESC LIMIT 100',$admin?[]:[$u['id']])->fetchAll();
