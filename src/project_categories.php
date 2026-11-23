@@ -37,7 +37,7 @@ function project_category_normalize_name(string $name): string {
     return mb_strtolower(trim(preg_replace('/\s+/u',' ',$name) ?? ''));
 }
 function project_category_require_paid(array $rules,string $field): void {
-    if (!$rules['paid']) throw new InvalidArgumentException('برای '.$field.' به پلن برنزی یا بالاتر نیاز دارید.');
+    if (!$rules['paid']) throw new InvalidArgumentException('برای '.$field.' به پلن حرفه‌ای نیاز دارید.');
 }
 function project_category_validate(int $userId,array $rules,mixed $name,mixed $description,?int $ignoreId=null): array {
     if (!is_string($name) || !is_string($description)) throw new InvalidArgumentException('نام و توضیحات دسته‌بندی باید متنی باشند.');

@@ -16,6 +16,7 @@ require_once __DIR__.'/seo.php';
 require_once __DIR__.'/course_admin.php';
 require_once __DIR__.'/lesson_video.php';
 require_once __DIR__.'/skill_profile.php';
+require_once __DIR__.'/subscription_views.php';
 require_once __DIR__.'/messaging.php';
 require_once __DIR__.'/profile_views.php';
 require_once __DIR__.'/message_views.php';

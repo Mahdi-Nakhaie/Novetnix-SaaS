@@ -67,6 +67,34 @@ function entitlement_account_summary(?array $user): array {
         'period_days'=>entitlement_period_days($current['plan']),
     ];
 }
+// The full picture a subscription screen needs: the effective plan, the stored
+// subscription row (plan, status, start and end) when one exists, and an
+// explicit state the UI can branch on. `expires_at` is only present when a real
+// subscription row exists, so the panel never shows an invented date.
+function entitlement_subscription_state(?array $user): array {
+    $plan=entitlement_effective_plan($user);
+    $row=null;
+    if ($user && !empty($user['id'])) {
+        $row=q('SELECT plan,status,starts_at,expires_at FROM subscriptions WHERE user_id=? ORDER BY expires_at DESC, id DESC LIMIT 1',[(int)$user['id']])->fetch() ?: null;
+    }
+    if ($row && !isset(PLANS[$row['plan']])) { $row['plan_known']=false; } elseif ($row) { $row['plan_known']=true; }
+    $activeRow=null; $expiredRow=null;
+    if ($row && ($row['status']??'')==='active') {
+        if ((string)$row['expires_at']>gmdate('Y-m-d H:i:s')) $activeRow=$row; else $expiredRow=$row;
+    } elseif ($row) { $expiredRow=$row; }
+    $state = $activeRow ? ($plan==='pro' ? 'pro_active' : 'free_active')
+        : ($expiredRow ? 'expired' : 'none');
+    $expiry=$activeRow['expires_at'] ?? null;
+    return [
+        'plan'=>$plan,
+        'state'=>$state,
+        'subscription'=>$activeRow ? ['plan'=>$activeRow['plan'],'status'=>$activeRow['status'],'starts_at'=>$activeRow['starts_at'],'expires_at'=>$activeRow['expires_at']] : null,
+        'expired'=>$expiredRow ? ['plan'=>$expiredRow['plan'],'status'=>$expiredRow['status'],'expires_at'=>$expiredRow['expires_at']] : null,
+        'expires_at'=>($expiry!==null && $expiry>gmdate('Y-m-d H:i:s')) ? $expiry : null,
+        'period_days'=>entitlement_period_days($plan),
+        'grant'=>entitlement_grant($user),
+    ];
+}
 
 // --- Capability levels ----------------------------------------------------
 // The pricing table describes features as levels (پایه/کامل/محدود/ندارد). The

@@ -23,7 +23,7 @@ function head_page(string $title,string $description='',bool $panel=false,bool $
     $darychehAssets=($path==='dashboard/darycheh' || str_starts_with($path,'dashboard/darycheh/')) ? '<link rel="stylesheet" href="/assets/darycheh.css?v=1"><script src="/assets/darycheh.js?v=1" defer></script>' : '';
     if (!$panel) echo '<link rel="stylesheet" href="/assets/header.css?v=10">';
     $adminPanel=$panel && ($me['role'] ?? '')==='admin';
-    echo '<link rel="stylesheet" href="/assets/style.css?v=39">'.($adminPanel?'<link rel="stylesheet" href="/assets/design-system.css?v=1"><link rel="stylesheet" href="/assets/admin.css?v=1">':($panel?'<link rel="stylesheet" href="/assets/design-system.css?v=1"><link rel="stylesheet" href="/assets/panel.css?v=21"><script src="/assets/panel.js?v=4" defer></script>':'')).'<script src="/assets/app.js?v=5" defer></script><script src="/assets/playback-events.js" defer></script>'.$darychehAssets.'</head><body class="'.($panel?'is-panel':'').($adminPanel?' is-admin':'').'"'.($panel && !$adminPanel?' data-pn-spa="'.h(implode(',',PANEL_SPA_SECTIONS)).'"':'').'>';
+    echo '<link rel="stylesheet" href="/assets/style.css?v=40">'.($adminPanel?'<link rel="stylesheet" href="/assets/design-system.css?v=1"><link rel="stylesheet" href="/assets/admin.css?v=1">':($panel?'<link rel="stylesheet" href="/assets/design-system.css?v=1"><link rel="stylesheet" href="/assets/panel.css?v=21"><script src="/assets/panel.js?v=4" defer></script>':'')).'<script src="/assets/app.js?v=5" defer></script><script src="/assets/playback-events.js" defer></script>'.$darychehAssets.'</head><body class="'.($panel?'is-panel':'').($adminPanel?' is-admin':'').'"'.($panel && !$adminPanel?' data-pn-spa="'.h(implode(',',PANEL_SPA_SECTIONS)).'"':'').'>';
     echo '<div class="noventix-loading" id="noventix-loading" role="status" aria-live="polite" hidden><div class="noventix-loading-card"><span class="noventix-loading-mark" aria-hidden="true">N</span><strong>Noventix</strong><span class="noventix-loading-track" aria-hidden="true"><span></span></span><p>در حال آماده‌سازی فضای یادگیری...</p></div></div>';
     if ($panel) { panel_nav(); return; }
     echo '<header class="site-header"><div class="container header-inner"><a href="/" class="brand" aria-label="Noventix، صفحه اصلی"><img src="/assets/noventix-logo.webp?v=2" alt="Noventix" width="72" height="72"><span class="brand-name" lang="en" dir="ltr">Noventix</span></a><nav class="main-nav" aria-label="ناوبری اصلی">';
@@ -260,19 +260,35 @@ function upcoming_plan_cards(): void {
     echo '<div class="upcoming-plans">';
     foreach (['free','pro'] as $id) {
         $p=PLANS[$id];
-        $available=plan_is_available($id);
         echo '<article class="upcoming-plan plan-'.h($id).'" aria-label="پلن '.h($p['name']).'">';
         echo '<span class="eyebrow">'.h($p['tag']).'</span><h2>پلن '.h($p['name']).'</h2><p class="plan-description">'.h($p['summary']).'</p><ul class="plan-focus">';
         foreach (array_slice($p['features'],0,3) as $item) echo '<li>'.h($item).'</li>';
         echo '</ul><div class="plan-price">'.($p['price']?money((int)$p['price']):'رایگان').'<small>'.($p['price']?'/ ۳۰ روز':'برای همیشه').'</small></div>';
-        if ($id==='free') linkto('register','شروع رایگان','btn btn-outline full');
-        elseif ($available) plan_purchase_button($id,'btn btn-primary full');
-        else linkto('articles#plans','دیدن جزئیات پلن','btn btn-outline full');
+        plan_cta($id,$id==='pro',$GLOBALS['me'] ?? null);
         echo '</article>';
     }
     echo '</div>';
 }
+// The CTA a plan card shows depends on who is looking and what they already
+// have: a guest is invited to register, an active Pro sees it as current, a
+// lapsed Pro is invited to renew, and everyone else can upgrade.
+function plan_cta(string $id,bool $featured,?array $viewer): void {
+    $state=$viewer ? entitlement_subscription_state($viewer) : null;
+    $current=$state['state'] ?? null;
+    if ($id==='free') {
+        // "Current" only when the account's effective plan really is free and a
+        // subscription (or none) is not a lapsed Pro, which reads as expired.
+        if ($state && $state['plan']==='free' && $current!=='expired') { echo '<span class="pricing-cta-note btn btn-outline full" aria-disabled="true">پلن فعلی شما</span>'; return; }
+        linkto($viewer?'dashboard/subscription':'register',$viewer?'ورود به پنل من':'ساخت حساب رایگان','btn btn-outline full');
+        return;
+    }
+    if ($current==='pro_active' && ($state['plan'] ?? null)==='pro') { echo '<span class="pricing-cta-note btn btn-outline full" aria-disabled="true">پلن فعلی شما</span>'; return; }
+    if ($current==='expired' && $state && ($state['expired']['plan'] ?? '')==='pro') { linkto('articles#plans','تمدید پلن حرفه‌ای','btn btn-primary full'); return; }
+    if (plan_is_available($id)) plan_purchase_button($id,'btn '.($featured?'btn-primary':'btn-outline').' full');
+    else linkto('articles#plans','دیدن جزئیات پلن','btn btn-outline full');
+}
 function plan_cards(bool $short=false): void {
+    global $me;
     $available=available_plan_ids();
     echo '<div class="pricing-grid pricing-grid-active">';
     foreach ($available as $id) {
@@ -282,8 +298,7 @@ function plan_cards(bool $short=false): void {
         foreach (array_slice($p['features'],0,$short?3:count($p['features'])) as $feature) echo '<li>'.h($feature).'</li>';
         echo '</ul>';
         if (!$short && !empty($p['limits'])) { echo '<div class="plan-limits"><span class="eyebrow">سقف دقیق این پلن</span><table><tbody>'; foreach ($p['limits'] as [$label,$value]) echo '<tr><th scope="row">'.h($label).'</th><td>'.h($value).'</td></tr>'; echo '</tbody></table></div>'; }
-        if ($id==='free') linkto('register','ساخت حساب رایگان','btn btn-outline full');
-        else plan_purchase_button($id,'btn '.($featured?'btn-primary':'btn-outline').' full');
+        plan_cta($id,$featured,$me ?? null);
         echo '</article>';
     }
     echo '</div>';
@@ -656,8 +671,12 @@ function panel(string $sub): void {
         panel_head('Nova AI','به‌زودی');
         echo '<div class="panel-card"><h2>به‌زودی</h2><p>Nova AI فعلاً غیرفعال است.</p></div>';
     } elseif ($sub==='subscription' && $role!=='admin') {
-        panel_head('اشتراک من','پلن فعلی: '.PLANS[$plan]['name']);
+        $st=entitlement_subscription_state($me);
+        panel_head('اشتراک من','پلن فعلی: '.PLANS[$st['plan']]['name']);
+        subscription_panel($me);
+        echo '<section class="section">'; echo '<div class="section-header"><span class="eyebrow">خرید و تمدید</span><h2>پلن مناسب مسیرت</h2></div>';
         payment_checkout();
+        echo '</section>';
     } elseif ($sub==='learning' && $role!=='admin') {
         echo '<div class="panel-heading"><h1>مسیر یادگیری من</h1><p>دوره‌هایی که برای یادگیری انتخاب کرده‌اید.</p></div><div class="panel-list">';
         $rows=q('SELECT course_slug FROM enrollments WHERE user_id=? ORDER BY created_at DESC',[$me['id']])->fetchAll();

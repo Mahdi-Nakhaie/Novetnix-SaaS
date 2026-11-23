@@ -29,8 +29,8 @@ function route(): void {
     if ($path==='dashboard/darycheh' || preg_match('~^dashboard/darycheh/([1-9][0-9]*)$~D',$path,$darychehMatch)) {
         $u=require_user();
         if (!entitlement_can_darycheh($u)) {
-            head_page('دریچه','این بخش از پلن نقره‌ای به بالا در دسترس است.',true); notice();
-            echo '<main class="panel-content"><div class="empty-state"><span class="eyebrow">دسترسی محدود</span><h1>دریچه برای پلن شما فعال نیست</h1><p>دریچه از پلن نقره‌ای به بالا در دسترس است. برای استفاده از این بخش، پلن خود را ارتقا دهید.</p><div class="hero-actions">';
+            head_page('دریچه','این بخش در پلن حرفه‌ای در دسترس است.',true); notice();
+            echo '<main class="panel-content"><div class="empty-state"><span class="eyebrow">دسترسی محدود</span><h1>دریچه برای پلن شما فعال نیست</h1><p>دریچه فقط در پلن حرفه‌ای در دسترس است. برای استفاده از این بخش، پلن خود را ارتقا دهید.</p><div class="hero-actions">';
             linkto('articles#plans','مشاهدهٔ پلن‌ها ←','btn btn-primary'); linkto('dashboard/subscription','وضعیت اشتراک من','btn btn-outline');
             echo '</div></div></main>'; foot_page(true); return;
         }
@@ -91,7 +91,7 @@ function route(): void {
         // A JSON client gets a JSON 401, not an HTML login redirect.
         $u=user();
         if (!$u || empty($u['id'])) { http_response_code(401); echo json_encode(['error'=>'ورود لازم است.'],JSON_UNESCAPED_UNICODE); return; }
-        echo json_encode(entitlement_account_summary($u),JSON_UNESCAPED_UNICODE|JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT);
+        echo json_encode(entitlement_subscription_state($u),JSON_UNESCAPED_UNICODE|JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT);
         return;
     }
     if ($path==='glossary/suggest') {

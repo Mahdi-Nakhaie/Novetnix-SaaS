@@ -887,7 +887,7 @@
   // toast. The server sends the message; the plan shown is the one the account
   // already had, never guessed here.
   function setPlanLock(error) {
-    if (!/فعال نیست|نقره‌ای|ارتقا|سقف/.test(error.message || '')) return;
+    if (!/فعال نیست|حرفه‌ای|ارتقا|سقف/.test(error.message || '')) return;
     const locked = termEl('locked');
     if (!locked) return;
     locked.hidden = false;
@@ -1809,7 +1809,7 @@
       status.textContent = snapshot.notice || 'این اعداد از سرور خوانده می‌شوند؛ سقف هر مورد را همان پلنی تعیین می‌کند که در Backend اعمال می‌شود.';
     }
   }
-  const PLAN_NAMES = {free: 'رایگان', bronze: 'برنزی', silver: 'نقره‌ای', gold: 'طلایی', titanium: 'تیتانیومی'};
+  const PLAN_NAMES = {free: 'رایگان', pro: 'حرفه‌ای'};
   const planLabel = key => PLAN_NAMES[key] || key || '—';
   function stampFa(value) {
     if (!value) return '—';
