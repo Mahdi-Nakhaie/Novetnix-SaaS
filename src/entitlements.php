@@ -25,6 +25,48 @@ function entitlement_workspace(string $plan, string $capability): mixed {
 function entitlement_sla_hours(string $plan): int {
     return (int)(PLANS[$plan]['sla_hours'] ?? 0);
 }
+// The paid period every new subscription gets, in days. One definition feeds
+// both the expiry writer and the plan API.
+function entitlement_period_days(?string $plan=null): int {
+    return $plan!==null && $plan==='free' ? 0 : BILLING_PERIOD_DAYS;
+}
+// UTC timestamp a subscription bought now would expire at.
+function entitlement_period_end(int $fromTimestamp): string {
+    return gmdate('Y-m-d H:i:s',$fromTimestamp+BILLING_PERIOD_DAYS*86400);
+}
+
+// --- Public plan catalogue ------------------------------------------------
+// The shape the storefront and any client reads: only the plans that are for
+// sale, with price, currency and period coming from the backend constants, so
+// no frontend has to hardcode a figure or a duration.
+function entitlement_plan_catalogue(): array {
+    $out=[];
+    foreach (['free','pro'] as $id) {
+        if (!isset(PLANS[$id])) continue;
+        $plan=PLANS[$id];
+        $out[]=[
+            'id'=>$id,
+            'name'=>$plan['name'],
+            'price'=>['amount'=>(int)$plan['price'],'currency'=>'IRR','display_unit'=>'toman'],
+            'period_days'=>entitlement_period_days($id),
+            'purchasable'=>function_exists('plan_is_purchasable') ? plan_is_purchasable($id) : false,
+            'summary'=>$plan['summary'],
+            'features'=>array_values($plan['features']),
+            'quotas'=>$plan['quotas'],
+        ];
+    }
+    return $out;
+}
+// The signed-in account's own state; never carries another user's data.
+function entitlement_account_summary(?array $user): array {
+    $current=entitlement_current($user);
+    return [
+        'plan'=>$current['plan'],
+        'subscription'=>$current['subscription'],
+        'grant'=>$current['grant'],
+        'period_days'=>entitlement_period_days($current['plan']),
+    ];
+}
 
 // --- Capability levels ----------------------------------------------------
 // The pricing table describes features as levels (پایه/کامل/محدود/ندارد). The

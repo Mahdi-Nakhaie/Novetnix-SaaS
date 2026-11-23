@@ -68,69 +68,79 @@ $_POST=$f['post']; $_GET=$f['query'];
 
     def order(self, key='a' * 32, authority=AUTHORITY):
         with sqlite3.connect(self.path) as db:
-            cursor = db.execute("INSERT INTO payment_orders(user_id,plan,amount_rial,request_key,authority,status) VALUES (1,'bronze',1900000,?,?,'pending')", (key, authority))
+            cursor = db.execute("INSERT INTO payment_orders(user_id,plan,amount_rial,request_key,authority,status) VALUES (1,'pro',89900000,?,?,'pending')", (key, authority))
             return cursor.lastrowid
 
     def scalar(self, sql):
         with sqlite3.connect(self.path) as db:
             return db.execute(sql).fetchone()[0]
 
-    def test_unavailable_benefits_cannot_be_sold(self):
-        out = self.run_php("payment_start(['id'=>1,'phone'=>'09120000901']);", post={'plan': 'titanium', 'request_key': 'c' * 32})
-        self.assertEqual(out['redirect'], 'dashboard/subscription')
-        self.assertNotIn('url', out)
-        with sqlite3.connect(self.path) as db:
-            db.execute("UPDATE courses SET status='draft'")
-        out = self.run_php("payment_start(['id'=>1,'phone'=>'09120000901']);", post={'plan': 'bronze', 'request_key': 'd' * 32})
-        self.assertEqual(out['redirect'], 'dashboard/subscription')
-        self.assertNotIn('url', out)
+    def test_retired_plans_cannot_be_sold(self):
+        # A retired plan id is not purchasable at all, so the guard refuses it
+        # before any order row or gateway call exists.
+        out = self.run_php("$out['allowed']=array_map('plan_is_purchasable',['free','bronze','silver','gold','titanium','pro','nonsense']);")
+        self.assertEqual(out['allowed'], [False, False, False, False, False, True, False])
         self.assertEqual(self.scalar('SELECT COUNT(*) FROM payment_orders'), 0)
 
-    def test_paused_commerce_never_requests_gateway_even_with_forged_amount(self):
+    def test_pro_is_sold_even_with_no_published_courses(self):
+        # A plan sells its own capabilities; it never bundles a course.
+        with sqlite3.connect(self.path) as db:
+            db.execute("UPDATE courses SET status='draft'")
+        out = self.run_php("payment_start(['id'=>1,'phone'=>'09120000901']);", post={'plan': 'pro', 'request_key': 'e' * 32})
+        self.assertIn('url', out)
+        self.assertEqual(self.scalar("SELECT amount_rial FROM payment_orders WHERE plan='pro'"), 89900000)
+        self.assertEqual(self.scalar("SELECT COUNT(*) FROM course_purchases"), 0)
+
+    def test_forged_amount_and_callback_are_ignored(self):
+        # The client may post an amount and a callback URL; both must be
+        # discarded and the gateway must see the plan's own price.
         out = self.run_php("payment_start(['id'=>1,'phone'=>'09120000901']);",
                            {'data': {'code': 100, 'authority': AUTHORITY}},
-                           {'plan': 'bronze', 'amount': '1', 'callback_url': 'https://invalid.test', 'request_key': 'a' * 32})
-        self.assertEqual(out['redirect'], 'dashboard/subscription')
-        self.assertNotIn('url', out)
-        self.assertNotIn('payload', out)
-        self.assertEqual(self.scalar('SELECT COUNT(*) FROM payment_orders'), 0)
+                           {'plan': 'pro', 'amount': '1', 'callback_url': 'https://invalid.test', 'request_key': 'a' * 32})
+        self.assertEqual(out['payload']['amount'], 89900000)
+        self.assertTrue(out['payload']['callback_url'].startswith('https://shop.example.test/'))
+        self.assertNotIn('invalid.test', out['payload']['callback_url'])
+        self.assertEqual(self.scalar("SELECT amount_rial FROM payment_orders"), 89900000)
         self.assertEqual(self.scalar('SELECT COUNT(*) FROM subscriptions'), 0)
 
     def test_request_transport_failure_does_not_redirect_to_gateway_or_grant(self):
         out = self.run_php("payment_start(['id'=>1,'phone'=>'09120000901']);",
                            {'transport_failure': True},
-                           {'plan': 'bronze', 'request_key': 'a' * 32})
+                           {'plan': 'pro', 'request_key': 'a' * 32})
+        # The gateway call failed, so there is no StartPay redirect and no grant.
+        # The order is kept as request_failed so the payment history can recover it.
+        self.assertNotIn('StartPay', out.get('url', ''))
         self.assertNotIn('header', out)
-        self.assertEqual(out['redirect'], 'dashboard/subscription')
-        self.assertEqual(self.scalar('SELECT COUNT(*) FROM payment_orders'), 0)
+        self.assertEqual(out['redirect'], 'dashboard/payment-history')
+        self.assertEqual(self.scalar('SELECT status FROM payment_orders'), 'request_failed')
         self.assertEqual(self.scalar('SELECT COUNT(*) FROM subscriptions'), 0)
 
     def test_verification_transport_failure_keeps_order_recoverable(self):
         self.order()
-        self.run_php('payment_callback();', {'transport_failure': True}, query={'Authority': AUTHORITY})
+        self.run_php('payment_callback();', {'transport_failure': True}, query={'Authority': AUTHORITY, 'Status': 'OK'})
         self.assertEqual(self.scalar('SELECT status FROM payment_orders'), 'pending')
         self.assertEqual(self.scalar('SELECT COUNT(*) FROM subscriptions'), 0)
-        self.run_php('payment_callback();', {'data': {'code': 101, 'ref_id': 123456}}, query={'Authority': AUTHORITY})
+        self.run_php('payment_callback();', {'data': {'code': 101, 'ref_id': 123456}}, query={'Authority': AUTHORITY, 'Status': 'OK'})
         self.assertEqual(self.scalar('SELECT status FROM payment_orders'), 'paid')
 
     def test_request_rate_limit_prevents_gateway_call(self):
         for i in range(5):
             self.order(str(i) * 32, 'A' + str(i) * 35)
         out = self.run_php("payment_start(['id'=>1,'phone'=>'09120000901']);",
-                           post={'plan': 'bronze', 'request_key': 'f' * 32})
+                           post={'plan': 'pro', 'request_key': 'f' * 32})
         self.assertNotIn('payload', out)
         self.assertEqual(self.scalar('SELECT COUNT(*) FROM payment_orders'), 5)
 
     def test_callback_status_alone_never_grants_and_uses_stored_amount(self):
         self.order()
         out = self.run_php('payment_callback();', {'data': {'code': -21}}, query={'Authority': AUTHORITY, 'Status': 'OK', 'amount': '1', 'user_id': '2'})
-        self.assertEqual(out['payload']['amount'], 1900000)
+        self.assertEqual(out['payload']['amount'], 89900000)
         self.assertEqual(out['url'], 'https://payment.zarinpal.com/pg/v4/payment/verify.json')
         self.assertEqual(self.scalar('SELECT COUNT(*) FROM subscriptions'), 0)
 
     def test_verified_callback_is_idempotent_and_owned_by_order_not_query(self):
         self.order()
-        out = self.run_php('payment_callback();', {'data': {'code': 100, 'ref_id': 123456}}, query={'Authority': AUTHORITY, 'Status': 'NOK', 'user_id': '2'})
+        out = self.run_php('payment_callback();', {'data': {'code': 100, 'ref_id': 123456}}, query={'Authority': AUTHORITY, 'Status': 'OK', 'user_id': '2'})
         self.assertIn('فعال', out['message'])
         repeat = self.run_php('payment_callback();', query={'Authority': AUTHORITY, 'Status': 'OK'})
         self.assertNotIn('payload', repeat)
@@ -140,12 +150,12 @@ $_POST=$f['post']; $_GET=$f['query'];
 
     def test_code_101_recovers_interrupted_local_activation(self):
         self.order()
-        self.run_php('payment_callback();', {'data': {'code': 101, 'ref_id': 123456}}, query={'Authority': AUTHORITY})
+        self.run_php('payment_callback();', {'data': {'code': 101, 'ref_id': 123456}}, query={'Authority': AUTHORITY, 'Status': 'OK'})
         self.assertEqual(self.scalar('SELECT COUNT(*) FROM subscriptions'), 1)
 
     def test_missing_reference_and_malformed_authority_fail_closed(self):
         self.order()
-        self.run_php('payment_callback();', {'data': {'code': 100}}, query={'Authority': AUTHORITY})
+        self.run_php('payment_callback();', {'data': {'code': 100}}, query={'Authority': AUTHORITY, 'Status': 'OK'})
         self.assertEqual(self.scalar('SELECT COUNT(*) FROM subscriptions'), 0)
         out = self.run_php("$out['valid']=payment_authority('https://invalid.test');")
         self.assertFalse(out['valid'])
@@ -161,7 +171,7 @@ $_POST=$f['post']; $_GET=$f['query'];
     def test_same_plan_renewal_keeps_remaining_days(self):
         self.order()
         with sqlite3.connect(self.path) as db:
-            db.execute("INSERT INTO subscriptions(user_id,plan,status,starts_at,expires_at) VALUES (1,'bronze','active',datetime('now'),datetime('now','+10 days'))")
+            db.execute("INSERT INTO subscriptions(user_id,plan,status,starts_at,expires_at) VALUES (1,'pro','active',datetime('now'),datetime('now','+10 days'))")
         self.run_php("$out['paid']=payment_grant(1,['code'=>100,'ref_id'=>123456]);")
         self.assertGreater(self.scalar("SELECT julianday(MAX(expires_at))-julianday('now') FROM subscriptions"), 39.9)
         self.assertEqual(self.scalar("SELECT COUNT(*) FROM subscriptions WHERE status='active'"), 1)

@@ -72,6 +72,7 @@ db_suites=(
     "entitlements|tests-entitlements.php|ENT_DB"
     "entitlements-required|tests-entitlements-required.php|SIX_DB"
     "plan-changes|tests-plan-changes.php|PLAN_DB"
+    "subscription-consolidation|tests-subscription-consolidation.php|CONSOLIDATE_DB"
     "integration-fixes|tests-integration-fixes.php|FIXES_DB"
     "usage|tests-usage.php|USAGE_DB"
     "state-sync|tests-state-sync.php|STATE_DB"

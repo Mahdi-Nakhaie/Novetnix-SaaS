@@ -251,7 +251,7 @@ function notice(): void { if (!empty($_SESSION['flash'])) { $f=$_SESSION['flash'
 function section_header(string $eyebrow,string $title,string $body=''): void { echo '<div class="section-header"><span class="eyebrow">'.h($eyebrow).'</span><h2>'.h($title).'</h2>'; if ($body) echo '<p>'.h($body).'</p>'; echo '</div>'; }
 function plan_is_available(string $id): bool {
     if ($id==='free') return true;
-    return COMMERCE_ENABLED && payment_available() && payment_plan_courses($id)!==[];
+    return plan_is_purchasable($id);
 }
 function available_plan_ids(): array {
     return array_values(array_filter(array_keys(PLANS),static fn(string $id): bool=>plan_is_available($id)));
@@ -308,7 +308,7 @@ function plan_section(): void {
     echo '</tbody></table></div></div></section>';
     echo '<section class="section container"><div class="pricing-terms"><div class="section-header"><span class="eyebrow">شرایط پرداخت</span><h2>پیش از خرید بدان</h2></div><div class="pricing-terms-grid">';
     foreach ([
-        ['مدت اشتراک','هر پرداخت یک دورهٔ ۳۰ روزهٔ پلن حرفه‌ای فعال می‌کند.'],
+        ['مدت اشتراک','هر پرداخت یک دورهٔ '.fa(BILLING_PERIOD_DAYS).' روزهٔ پلن حرفه‌ای فعال می‌کند.'],
         ['تمدید','تمدید همان پلن به زمان باقی‌مانده اضافه می‌شود.'],
         ['دوره‌های پولی','خرید اشتراک، دوره‌های پولی را باز نمی‌کند؛ هر دوره جدا خریداری می‌شود.'],
         ['فعال‌سازی','دسترسی فقط پس از تأیید پرداخت باز می‌شود.'],
@@ -871,7 +871,7 @@ function admin_panel(string $sub): void {
         $limit=(int)$active; $used=$limit;
         panel_head('مدیریت اشتراک‌ها','وضعیت پلن‌ها و مصرف ظرفیت.');
         echo '<div class="sub-layout"><section class="panel-card"><h2>Usage</h2><div class="usage-row"><span>AI Credits</span><strong>'.fa($used).' از '.fa($limit).'∞</strong></div><div class="progress"><span style="width:'.max(2,round($used/$limit*100)).'%"></span></div><div class="usage-row"><span>Projects</span><strong>نامحدود</strong></div></section>';
-        echo '<section class="plan-tile"><span class="eyebrow">Current Plan</span><h2>'.h(PLANS[$plan]['name']).'</h2><p>تمدید: '.jdate(gmdate('Y-m-d H:i:s',time()+30*86400)).'</p>'; linkto('articles#plans','ارتقای پلن','btn btn-gold'); echo '</section></div>';
+        echo '<section class="plan-tile"><span class="eyebrow">Current Plan</span><h2>'.h(PLANS[$plan]['name']).'</h2><p>تمدید: '.jdate(entitlement_period_end(time())).'</p>'; linkto('articles#plans','ارتقای پلن','btn btn-gold'); echo '</section></div>';
         echo '<div class="panel-card narrow"><h2>فعال‌سازی اشتراک ۳۰ روزه</h2>'; form_start('admin/activate','stack-form'); echo '<label>شماره موبایل کاربر<input name="phone" type="tel" dir="ltr" placeholder="09123456789" required></label><label>پلن<select name="plan">'; foreach (PLANS as $id=>$p) if($id!=='free') echo '<option value="'.h($id).'">'.h($p['name']).'</option>'; echo '</select></label><button class="btn btn-primary">فعال‌سازی پس از تأیید پرداخت</button></form></div>';
         echo '<div class="panel-card"><h2>اشتراک‌های اخیر</h2><div class="table-wrap"><table><thead><tr><th>شماره</th><th>پلن</th><th>وضعیت</th><th>پایان</th></tr></thead><tbody>'; foreach (q('SELECT u.phone,s.plan,s.status,s.expires_at FROM subscriptions s JOIN users u ON u.id=s.user_id ORDER BY s.id DESC LIMIT 50')->fetchAll() as $r) echo '<tr><td dir="ltr">'.h($r['phone']).'</td><td>'.h(PLANS[$r['plan']]['name'] ?? $r['plan']).'</td><td>'.h($r['status']).'</td><td>'.h(jdate($r['expires_at'])).'</td></tr>'; echo '</tbody></table></div></div>';
     } elseif ($sub==='support') {

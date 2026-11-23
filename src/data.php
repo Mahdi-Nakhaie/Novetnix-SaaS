@@ -24,6 +24,10 @@ const FREE_COURSE_TITLE = 'مقدمه‌ای بر هوش مصنوعی برای �
 //          entitlement_feature() in src/entitlements.php.
 //   run_per_5h: Python command runs allowed per rolling 5-hour window.
 const WORKSPACE_WINDOW_SECONDS = 5*3600;
+// Billing period for a paid plan, in days. Every place that writes an
+// `expires_at` reads this instead of repeating "30 days", and the plan API
+// reports it, so the period is defined once in the backend.
+const BILLING_PERIOD_DAYS = 30;
 // The product sells exactly two plans: Free and Pro. The Pro ceiling follows the
 // retired Titanium tier; the Free ceilings are the former Bronze ones so the
 // entry plan is a little more open than it used to be. Each plan carries a

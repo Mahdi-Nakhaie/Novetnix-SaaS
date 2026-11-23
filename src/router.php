@@ -76,6 +76,24 @@ function route(): void {
     if ($path==='help') { head_page('مرکز راهنما','راهنمای شروع حساب، مسیر یادگیری، میزکار کد، انجمن و پشتیبانی Noventix.'); notice(); page_help(); foot_page(); return; }
     if ($path==='terms') { head_page('قوانین و مقررات','شرایط استفاده از سایت، پنل، میزکار کد و انجمن Noventix به زبان ساده.'); notice(); page_terms(); foot_page(); return; }
     if ($path==='privacy') { head_page('حریم خصوصی','نحوه نگهداری و استفاده از اطلاعات شما در Noventix.'); notice(); page_privacy(); foot_page(); return; }
+    // Public plan catalogue: price, currency and period come from the backend
+    // so no client hardcodes them. The account endpoint is signed-in only.
+    if ($path==='api/plans') {
+        header('Content-Type: application/json; charset=utf-8');
+        header('Cache-Control: public, max-age=60');
+        try { echo json_encode(['plans'=>entitlement_plan_catalogue()],JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE|JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT); }
+        catch (Throwable $e) { http_response_code(503); echo json_encode(['error'=>'اطلاعات پلن‌ها موقتاً در دسترس نیست.'],JSON_UNESCAPED_UNICODE); }
+        return;
+    }
+    if ($path==='api/subscription') {
+        header('Content-Type: application/json; charset=utf-8');
+        header('Cache-Control: private, no-store');
+        // A JSON client gets a JSON 401, not an HTML login redirect.
+        $u=user();
+        if (!$u || empty($u['id'])) { http_response_code(401); echo json_encode(['error'=>'ورود لازم است.'],JSON_UNESCAPED_UNICODE); return; }
+        echo json_encode(entitlement_account_summary($u),JSON_UNESCAPED_UNICODE|JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT);
+        return;
+    }
     if ($path==='glossary/suggest') {
         header('Content-Type: application/json; charset=utf-8');
         $query=trim((string)($_GET['q'] ?? ''));

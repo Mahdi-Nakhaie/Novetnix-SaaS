@@ -586,8 +586,8 @@ function handle_post(string $path): void {
         $target=q('SELECT id FROM users WHERE phone=?',[$phone])->fetch();
         if (!$target) { flash('کاربر باید ابتدا با شماره خود ثبت‌نام کرده باشد.','error'); redirect('dashboard/subscriptions'); }
         q("UPDATE subscriptions SET status='expired' WHERE user_id=? AND status='active'",[$target['id']]);
-        q('INSERT INTO subscriptions(user_id,plan,status,starts_at,expires_at) VALUES (?,?,\'active\',?,?)',[$target['id'],$selected,gmdate('Y-m-d H:i:s'),gmdate('Y-m-d H:i:s',time()+30*86400)]);
-        flash('اشتراک ۳۰ روزه فعال شد.'); redirect('dashboard/subscriptions');
+        q('INSERT INTO subscriptions(user_id,plan,status,starts_at,expires_at) VALUES (?,?,\'active\',?,?)',[$target['id'],$selected,gmdate('Y-m-d H:i:s'),entitlement_period_end(time())]);
+        flash('اشتراک '.fa(BILLING_PERIOD_DAYS).' روزه فعال شد.'); redirect('dashboard/subscriptions');
     }
     if ($path==='challenges/start') {
         $index=filter_var($_POST['index'] ?? '',FILTER_VALIDATE_INT);
