@@ -26,6 +26,31 @@
     }
   }
 
+  // ---- learning path: highlight follows the pointer ----------------------
+  // The route is drawn once; as the pointer travels across the section the lit
+  // part of the curve grows toward it, from stage one to stage three. Nothing
+  // in the layout moves, and touch screens keep the full route from CSS.
+  const pathway = root.querySelector("[data-pathway]");
+  if (pathway) {
+    const trail = pathway.querySelector(".pathway__trail");
+    if (trail) {
+      pathway.addEventListener("pointermove", function (event) {
+        if (reduceMotion.matches) return;
+        const rect = pathway.getBoundingClientRect();
+        if (!rect.width) return;
+        // The page is right-to-left: stage one sits at the right edge, so
+        // progress grows as the pointer moves leftwards.
+        const progress = Math.min(1, Math.max(0, (rect.right - event.clientX) / rect.width));
+        trail.style.transition = "none";
+        trail.style.strokeDashoffset = String(100 - 100 * progress);
+      });
+      pathway.addEventListener("pointerleave", function () {
+        trail.style.transition = "";
+        trail.style.strokeDashoffset = "";
+      });
+    }
+  }
+
   // ---- exclusive FAQ ----------------------------------------------------
   // One shared value holds whichever question is open. Opening a question
   // closes the previous one; opening the open question closes it.

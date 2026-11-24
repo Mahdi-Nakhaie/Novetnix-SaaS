@@ -32,6 +32,10 @@ q("INSERT INTO courses(id,slug,title,description,status,estimated_duration_minut
 q("INSERT INTO courses(id,slug,title,description,status) VALUES (12,'draft-course','دورهٔ پیش‌نویس','نباید دیده شود','draft')");
 for ($i=1;$i<=3;$i++) q("INSERT INTO lessons(course_id,title,content,position,status) VALUES (10,?,?,?,'published')",['جلسه '.$i,'متن',$i]);
 q("INSERT INTO lessons(course_id,title,content,position,status) VALUES (11,'جلسهٔ رایگان','متن',1,'published')");
+// Real engagement for the two engagement-driven sort orders.
+q("INSERT INTO users(id,phone) VALUES (90,'09000000001')");
+q("INSERT INTO enrollments(user_id,course_slug) VALUES (90,'paid-course')");
+q("INSERT INTO course_purchases(user_id,course_slug) VALUES (90,'paid-course')");
 
 $GLOBALS['me']=null;
 $GLOBALS['path']='courses';
@@ -41,7 +45,7 @@ echo "the route renders the page itself\n";
     $src=file_get_contents(ROOT.'/src/router.php');
     ok(str_contains($src,"if (\$path==='courses') { page_courses(); return; }"),'the route calls page_courses() instead of redirecting');
     $html=with_query([],fn()=>page_courses());
-    foreach ([['courses-hero','hero'],['data-course-search','search'],['course-catalog','catalog'],['id="plans"','plans anchor'],['id="plan-features"','comparison anchor'],['courses-faq','faq'],['courses-final','final cta'],['courses-benefits','benefits'],['courses-philosophy','philosophy'],['courses-education','education']] as [$needle,$label]) {
+    foreach ([['courses-hero','hero'],['data-course-search','search'],['course-catalog','catalog'],['id="plans"','plans anchor'],['id="plan-features"','comparison anchor'],['courses-faq','faq'],['courses-final','final cta'],['courses-benefits','benefits'],['courses-philosophy','philosophy'],['id="learning-path"','learning path']] as [$needle,$label]) {
         ok(str_contains($html,$needle),"the page renders the $label section");
     }
     ok(substr_count($html,'<h1')===1,'exactly one h1 on the page');
@@ -57,11 +61,26 @@ echo "\nhero carries no unverified claim\n";
     ok(str_contains($html,'courses-hero__object'),'the hero has a visual composition');
     ok(str_contains($html,'chip'),'the hero visual is the course chip');
     ok(!str_contains($html,'cc-cover-float'),'the old drifting card visual is gone');
-    ok(str_contains($html,'<dt>جلسه</dt><dd>۳</dd>'),'the hero quotes the real lesson count');
-    ok(str_contains($html,'<dt>دقیقه</dt><dd>۱۲۰</dd>'),'the hero quotes the real duration');
+    ok(!str_contains($html,'courses-hero__facts'),'the over-full fact list is gone from the hero');
+    foreach (['<dt>جلسه</dt>','<dt>دقیقه</dt>','<dt>سطح دسترسی</dt>'] as $fact) {
+        ok(!str_contains($html,$fact),"the hero no longer repeats the section facts: $fact");
+    }
     $css=file_get_contents(ROOT.'/public/assets/landing.css');
     ok(str_contains($css,'.courses-hero__copy .lp-hero__title { margin-block-end: 1.15rem; }'),'the hero spacing is set per element, not uniformly');
     ok(str_contains($css,'.courses-hero__copy .lp-hero__lede { margin-block-end: 2rem;'),'the description-to-CTA step is its own value');
+}
+
+echo "\nno decorative badge sits above a section title\n";
+{
+    $html=with_query([],fn()=>page_courses());
+    ok(!str_contains($html,'lp__eyebrow'),'no section carries a small badge above its heading');
+    foreach (['کتابخانهٔ دوره‌ها','مسیر یادگیری NOVENTIX','آنچه NOVENTIX را متفاوت می‌کند','باور برند','نتیجهٔ جست‌وجو'] as $badge) {
+        ok(!str_contains($html,$badge),"the decorative label is gone: $badge");
+    }
+    foreach (['مسیرت را انتخاب کن','یادگیری از تماشا جدا می‌شود','مقایسه پلن‌ها','سؤالات متداول','از همین امروز شروع کن'] as $title) {
+        ok(str_contains($html,$title),"the real section heading remains: $title");
+    }
+    ok(str_contains($html,'cc-tag--free">رایگان'),'the real course-state badge is kept');
 }
 
 echo "\nsearch is a real, labelled control\n";
@@ -121,15 +140,13 @@ echo "\nsearch results are a real, shareable view\n";
     ok(str_contains($none,'پاک‌کردن همهٔ فیلترها'),'the empty state offers a way back');
 }
 
-echo "\nfilters and sorting only offer what the data can do\n";
+echo "\nfilters and sorting are one row of real operations\n";
 {
-    ok(array_keys(COURSE_SORTS)===['newest','shortest','longest','cheapest','title'],'only operations the rows support are offered');
-    $src=file_get_contents(ROOT.'/src/courses_views.php');
-    foreach (['محبوب‌ترین','پرفروش‌ترین','تخفیف‌دار','بدون پیش‌نیاز','پیشرفته'] as $fake) {
-        ok(!str_contains($src,"'".$fake."'"),"no unimplemented sort is offered: $fake");
-    }
+    ok(array_keys(COURSE_SORTS)===['popular','newest','discount','no-prerequisite','advanced','best-selling'],'the six requested options are offered in the required order');
+    ok(array_values(COURSE_SORTS)===['محبوب‌ترین','دوره‌های جدید','تخفیف‌دار','بدون پیش‌نیاز','پیشرفته','پرفروش‌ترین'],'their labels are exactly the requested ones');
     $html=with_query([],fn()=>page_courses());
-    ok(str_contains($html,'<span>مرتب‌سازی:</span>'),'the sort control carries the required label');
+    ok(str_contains($html,'<span>مرتب‌سازی:</span>'),'the sort control carries its label inside the box');
+    ok(str_contains($html,'class="cf__line"'),'the chips and the sort menu share one line');
     ok(str_contains($html,'data-course-filter'),'the controls are hooked for in-place updates');
     ok(!str_contains($html,'name="instructor"'),'no instructor filter is rendered while the schema has no instructor to filter');
     ok(!str_contains($html,'name="topic"'),'no topic filter is rendered while the schema has no topic to filter');
@@ -137,14 +154,19 @@ echo "\nfilters and sorting only offer what the data can do\n";
 
     $_GET=['sort'=>'newest'];
     ok(array_column(courses_filter(courses_index_rows(),courses_query_state()),'slug')===['python-foundations','paid-course'],'newest first uses the real creation date');
-    $_GET=['sort'=>'cheapest'];
-    ok(array_column(courses_filter(courses_index_rows(),courses_query_state()),'slug')===['python-foundations','paid-course'],'cheapest first uses the real price');
+    $_GET=['sort'=>'popular'];
+    ok(array_column(courses_filter(courses_index_rows(),courses_query_state()),'slug')[0]==='paid-course','popular first puts the course with real enrolments on top');
+    $_GET=['sort'=>'best-selling'];
+    ok(array_column(courses_filter(courses_index_rows(),courses_query_state()),'slug')[0]==='paid-course','best-selling first uses the real purchase count');
     $_GET=['access'=>'free'];
     $free=courses_filter(courses_index_rows(),courses_query_state());
     ok(count($free)===1 && $free[0]['free']===true,'the free filter returns only free courses');
     $_GET=['sort'=>'nonsense'];
     ok(courses_query_state()['sort']==='newest','an unknown sort falls back to the default');
     $_GET=[];
+    $css=file_get_contents(ROOT.'/public/assets/landing.css');
+    ok(preg_match('/\.cf__line \{[^}]*flex-wrap: nowrap/',$css)===1,'the option line never wraps');
+    ok(preg_match('/\.cf__line \{[^}]*overflow-x: auto/',$css)===1,'narrow screens scroll the line horizontally instead of breaking it');
 }
 
 echo "\ncourse cards are the reusable component\n";
@@ -225,7 +247,13 @@ echo "\nthe five benefit cards use exactly the supplied artwork\n";
     }
     $css=file_get_contents(ROOT.'/public/assets/landing.css');
     ok(str_contains($css,'object-fit: contain'),'the illustrations keep their aspect ratio');
-    ok(str_contains($css,'.bc:hover { transform: translateY(-4px)'),'the benefit hover is a restrained lift');
+    ok(preg_match('/\.bc:hover \{[^}]*transform: translateY\(-6px\)/',$css)===1,'the benefit hover is a restrained lift');
+    ok(str_contains($css,'.bc:hover .bc__art img { transform: scale(1.06) rotateX(4deg) rotateY(-5deg); }'),'the illustration grows and tilts slightly on hover');
+    ok(str_contains($css,'.bc:hover .bc__art { overflow: hidden'),'the growing art is clipped so it cannot reach a neighbour');
+    ok(preg_match('/\.bc \{[^}]*transition: transform/',$css)===1,'the lift is transitioned, not a layout change');
+    ok(str_contains($css,'@media (hover: none)')&&str_contains($css,'.bc:hover .bc__art img { transform: none; }'),'touch devices never depend on the hover effect');
+    ok(preg_match('/@media \(prefers-reduced-motion: reduce\) \{.*?\n  \.bc__art img,/s',$css)===1,'reduced motion disables the illustration transition');
+    ok(preg_match('/\.bc:hover \{[^}]*inline-size:/',$css)===0,'hover never changes the card box');
 }
 
 echo "\nbrand philosophy uses the approved wording\n";
@@ -246,7 +274,7 @@ echo "\nplans are exactly Free and Pro\n";
     foreach (['برنزی','نقره‌ای','طلایی','تیتانیومی','Bronze','Silver','Gold','Titanium'] as $legacy) {
         ok(!str_contains($html,$legacy),"no legacy plan name: $legacy");
     }
-    ok(!str_contains($html,'پلن‌های NOVENTIX')||!str_contains($html,'<span class="lp__eyebrow">پلن‌های NOVENTIX</span>'),'the small plans label is gone');
+    ok(!str_contains($html,'<span class="lp__eyebrow">پلن‌های NOVENTIX</span>'),'the small plans label is gone');
     ok(str_contains($html,money(8990000)),'the pro price comes from PLANS');
     ok(str_contains($html,'ساخت حساب رایگان'),'the free CTA is the registration flow');
     ok(str_contains($html,'ارتقا به این پلن'),'the pro CTA is the upgrade flow');
@@ -284,18 +312,29 @@ echo "\nthe comparison table shows real entitlements\n";
     ok(!str_contains($src,'پیش از خرید بدان'),'the old pre-purchase block is gone');
 }
 
-echo "\nthe educational section replaces the pre-purchase block\n";
+echo "\nthe featured-course advert becomes a three-step learning path\n";
 {
     $html=with_query([],fn()=>page_courses());
-    ok(str_contains($html,'courses-education'),'the educational section renders');
-    ok(str_contains($html,'دورهٔ درست، آن است که به کارت بیاید'),'it has its own heading');
-    ok(str_contains($html,'edu__steps'),'the visual side shows a real learning path');
-    ok(str_contains($html,'جلسه 1'),'the path is built from real lesson titles');
-    ok(!str_contains($html,'پیش از خرید بدان'),'the old section is not on the page');
-    ok(!str_contains($html,'پلن مناسب مسیرت رو هم پیدا کن'),'the removed prompt is gone');
-    foreach (['تضمین استخدام','تضمین درآمد'] as $claim) {
-        ok(!str_contains($html,$claim),"the section promises no outcome: $claim");
+    ok(str_contains($html,'courses-path'),'the learning-path section renders');
+    ok(str_contains($html,'دورهٔ درست، آن است که به کارت بیاید'),'it keeps the section heading');
+    ok(!str_contains($html,'edu__steps')&&!str_contains($html,'edu__card'),'the course advert panel is gone');
+    ok(!str_contains($html,'ورود به دنیای هوش مصنوعی از صفر'),'the promoted course copy is gone');
+    ok(substr_count($html,'class="pathway__step')===3,'exactly three stages render');
+    foreach (['انتخاب هدف و دوره مناسب','یادگیری مفاهیم و تمرین عملی','اجرای آموخته‌ها و رشد مهارت'] as $step) {
+        ok(str_contains($html,h($step)),"the required stage text is present: $step");
     }
+    ok(str_contains($html,'pathway__curve')&&str_contains($html,'pathway__base'),'a continuous curve joins the stages');
+    ok(str_contains($html,'pathway__trail'),'a highlight element rides the curve');
+    ok(str_contains($html,'pathway__node'),'each stage sits inside a circular element');
+    ok(!str_contains($html,'تضمین استخدام')&&!str_contains($html,'تضمین درآمد'),'the section promises no outcome');
+    $js=file_get_contents(ROOT.'/public/assets/courses.js');
+    ok(str_contains($js,'pointermove')&&str_contains($js,'strokeDashoffset'),'the highlight follows the pointer along the path');
+    $css=file_get_contents(ROOT.'/public/assets/landing.css');
+    ok(str_contains($css,'.pathway__base')&&str_contains($css,'.pathway__trail'),'the path has its own drawable styles');
+    ok(preg_match('/\.pathway__curve \{[^}]*transform: scaleX\(-1\)/',$css)===1,'the path is mirrored so it reads from stage one in RTL');
+    ok(str_contains($css,'.pathway:hover .pathway__trail'),'hover brightens the route');
+    ok(str_contains($css,'.pathway__trail { stroke-dashoffset: 0; }'),'touch and reduced-motion users see the full route');
+    ok(!str_contains($html,'پیش از خرید بدان'),'the old section is not on the page');
 }
 
 echo "\nthe FAQ is an exclusive single-open accordion\n";
@@ -358,6 +397,31 @@ echo "\nthe page does not touch other routes\n";
     ok(!str_contains($articles,'plan_section()'),'the articles page no longer hosts the plans section');
     $router=file_get_contents(ROOT.'/src/router.php');
     ok(str_contains($router,"if (\$path==='pricing')"),'the pricing redirect is still in place');
+}
+
+echo "\nthe Plans item leaves only the Courses header\n";
+{
+    $html=with_query([],fn()=>page_courses());
+    ok(!str_contains($html,'>پلن‌ها<'),'the Plans item is gone from the Courses header');
+    foreach (['>دوره‌ها<','>مقاله‌ها<','>پروژه‌ها<','>جامعه<','>انجمن<','>لغت‌نامه<','>درباره ما<','>تماس با ما<'] as $item) {
+        ok(str_contains($html,$item),"the other header items are intact: $item");
+    }
+    ok(str_contains($html,'id="plans"'),'the plans section itself stays on the page');
+    $src=file_get_contents(ROOT.'/src/views.php');
+    ok(str_contains($src,"if (\$path==='courses') unset(\$mainNav['courses#plans']);"),'the removal is scoped to the courses path');
+    ok(str_contains($src,"if (\$path==='courses') unset(\$mobileNav['courses#plans']);"),'the mobile menu is scoped the same way');
+}
+
+echo "\nheadings are never hidden behind the scroll observer\n";
+{
+    $css=file_get_contents(ROOT.'/public/assets/landing.css');
+    ok(str_contains($css,'.lp--motion.courses-page .lp__head,
+.lp--motion.courses-page .courses-result-head { opacity: 1; transform: none; transition: none; }'),'the courses page overrides the shared heading-hiding rule');
+    ok(preg_match('/\.courses-page \.lp-hero__copy > \*,\n\.courses-page \.lp-hero__visual \{ animation-duration: 380ms; \}/',$css)===1,'the hero entrance is short');
+    ok(str_contains($css,'.courses-page .lp-hero__lede { animation-delay: 40ms; }'),'the hero title is not delayed');
+    $js=file_get_contents(ROOT.'/public/assets/courses.js');
+    ok(!str_contains($js,'.lp__head'),'the script does not wait to reveal headings');
+    ok(str_contains($js,'"IntersectionObserver" in window'),'the reveal still degrades when unsupported');
 }
 
 echo "\n----------------------------------------\n";

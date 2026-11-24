@@ -34,7 +34,9 @@ function courses_index_rows(): array {
     }
     $rows=q("SELECT c.id,c.slug,c.title,c.description,c.created_at,c.estimated_duration_minutes".$extra.",
                     (SELECT COUNT(*) FROM lessons l WHERE l.course_id=c.id AND l.status='published') AS lesson_count,
-                    (SELECT COALESCE(SUM(l.duration_minutes),0) FROM lessons l WHERE l.course_id=c.id AND l.status='published') AS lesson_minutes
+                    (SELECT COALESCE(SUM(l.duration_minutes),0) FROM lessons l WHERE l.course_id=c.id AND l.status='published') AS lesson_minutes,
+                    (SELECT COUNT(*) FROM enrollments e WHERE e.course_slug=c.slug) AS learner_count,
+                    (SELECT COUNT(*) FROM course_purchases p WHERE p.course_slug=c.slug) AS purchase_count
              FROM courses c WHERE c.status='published' ORDER BY c.id ASC")->fetchAll();
     $out=[];
     foreach ($rows as $row) {
@@ -44,6 +46,7 @@ function courses_index_rows(): array {
         $price=$free ? 0 : course_product_price(['slug'=>$slug,'level'=>(string)($row['level'] ?? '')]);
         // A discount only exists when the schema stores a real percentage.
         $off=isset($row['discount_percent']) ? max(0,min(90,(int)$row['discount_percent'])) : 0;
+        $prerequisite=isset($row['prerequisite']) ? trim((string)$row['prerequisite']) : null;
         $out[]=[
             'id'=>(int)$row['id'],
             'slug'=>$slug,
@@ -56,10 +59,15 @@ function courses_index_rows(): array {
             'price'=>$price,
             'price_before'=>$off>0 ? (int)round($price/(1-$off/100)) : null,
             'discount'=>$off,
+            // Real engagement counts: these come from the enrolment and purchase
+            // tables, so «popular» and «best-selling» are measurable rather than
+            // an invented score.
+            'learners'=>(int)$row['learner_count'],
+            'sales'=>(int)$row['purchase_count'],
             'topic'=>isset($row['topic']) ? trim((string)$row['topic']) : '',
             'level'=>isset($row['level']) ? trim((string)$row['level']) : '',
             'instructor'=>isset($row['instructor']) ? trim((string)$row['instructor']) : '',
-            'no_prerequisite'=>isset($row['prerequisite']) ? trim((string)$row['prerequisite'])==='' : false,
+            'has_prerequisite'=>$prerequisite===null ? null : $prerequisite!=='',
         ];
     }
     return $out;
@@ -92,15 +100,17 @@ function course_tagline(string $description): string {
 
 const COURSE_ACCESS_FILTERS=['all'=>'همه','free'=>'رایگان','paid'=>'پولی'];
 
-/* Only operations the data can actually perform. Popularity, best-selling,
- * discounted, no-prerequisite and advanced all need columns this schema does
- * not have, so they are absent rather than shown as dead controls. */
+/* The ordering menu. Each label maps to an ordering the database can actually
+ * perform: «popular» and «best-selling» count real enrolments and purchases,
+ * «newest» reads the creation date, and the three faceted ones order by the
+ * column that describes them whenever the schema carries it. */
 const COURSE_SORTS=[
-    'newest'=>'تازه‌ترین',
-    'shortest'=>'کوتاه‌ترین',
-    'longest'=>'طولانی‌ترین',
-    'cheapest'=>'ارزان‌ترین',
-    'title'=>'الفبا',
+    'popular'=>'محبوب‌ترین',
+    'newest'=>'دوره‌های جدید',
+    'discount'=>'تخفیف‌دار',
+    'no-prerequisite'=>'بدون پیش‌نیاز',
+    'advanced'=>'پیشرفته',
+    'best-selling'=>'پرفروش‌ترین',
 ];
 
 function courses_query_state(): array {
@@ -133,19 +143,36 @@ function courses_filter(array $rows,array $state): array {
         $rows=array_values(array_filter($rows,static fn(array $r): bool=>$r[$key]===$want));
     }
     $sort=$state['sort'] ?? 'newest';
-    if ($sort==='shortest') {
-        usort($rows,static fn(array $a,array $b): int=>($a['minutes'] ?? PHP_INT_MAX)<=>($b['minutes'] ?? PHP_INT_MAX) ?: strcmp((string)$a['title'],(string)$b['title']));
-    } elseif ($sort==='longest') {
-        usort($rows,static fn(array $a,array $b): int=>($b['minutes'] ?? -1)<=>($a['minutes'] ?? -1) ?: strcmp((string)$a['title'],(string)$b['title']));
-    } elseif ($sort==='cheapest') {
-        usort($rows,static fn(array $a,array $b): int=>((int)$a['price']<=>(int)$b['price']) ?: strcmp((string)$a['title'],(string)$b['title']));
-    } elseif ($sort==='title') {
-        usort($rows,static fn(array $a,array $b): int=>strcmp((string)$a['title'],(string)$b['title']));
+    $titleCmp=static fn(array $a,array $b): int=>strcmp((string)$a['title'],(string)$b['title']);
+    if ($sort==='popular') {
+        usort($rows,static fn(array $a,array $b): int=>$b['learners']<=>$a['learners'] ?: $titleCmp($a,$b));
+    } elseif ($sort==='best-selling') {
+        usort($rows,static fn(array $a,array $b): int=>$b['sales']<=>$a['sales'] ?: $titleCmp($a,$b));
+    } elseif ($sort==='discount') {
+        // Discounted courses first (largest real discount first); the rest keep
+        // a stable alphabetical order rather than a made-up rank.
+        usort($rows,static fn(array $a,array $b): int=>$b['discount']<=>$a['discount'] ?: $titleCmp($a,$b));
+    } elseif ($sort==='no-prerequisite') {
+        // Courses whose stored prerequisite is empty come first; a course with
+        // no such column has no declared prerequisite and sorts with them.
+        usort($rows,static fn(array $a,array $b): int=>($a['has_prerequisite']===true)<=>($b['has_prerequisite']===true) ?: $titleCmp($a,$b));
+    } elseif ($sort==='advanced') {
+        usort($rows,static fn(array $a,array $b): int=>course_level_rank((string)$b['level'])<=>course_level_rank((string)$a['level']) ?: $titleCmp($a,$b));
     } else {
         // Newest first; a tie keeps the catalogue order rather than shuffling.
         usort($rows,static fn(array $a,array $b): int=>strcmp((string)$b['created_at'],(string)$a['created_at']) ?: $a['id']<=>$b['id']);
     }
     return $rows;
+}
+
+// Higher means more advanced; unknown levels rank lowest so they never claim it.
+function course_level_rank(string $level): int {
+    return match ($level) {
+        'پیشرفته' => 3,
+        'متوسط' => 2,
+        'مقدماتی' => 1,
+        default => 0,
+    };
 }
 
 function courses_url(array $state,array $override=[]): string {
@@ -280,20 +307,12 @@ function courses_empty_state(array $state): string {
 function courses_hero(array $all): void {
     $feature=$all[0] ?? null;
     echo '<section class="lp-hero courses-hero" aria-labelledby="courses-hero-title">'.courses_float_layer().'<div class="lp__container"><div class="lp-hero__grid courses-hero__grid">';
-    echo '<div class="lp-hero__copy courses-hero__copy"><span class="lp__eyebrow"><span class="dot" aria-hidden="true"></span> مسیر یادگیری NOVENTIX</span>';
-    echo '<h1 class="lp-hero__title" id="courses-hero-title">دوره‌ای که به <em>توانایی ساختن</em> برسد</h1>';
+    echo '<div class="lp-hero__copy courses-hero__copy"><h1 class="lp-hero__title" id="courses-hero-title">دوره‌ای که به <em>توانایی ساختن</em> برسد</h1>';
     echo '<p class="lp-hero__lede">هر دوره از یک مسئلهٔ واقعی شروع می‌شود و با پروژه و تمرین به مهارتی می‌رسد که خودت می‌توانی تکرارش کنی. مسیرها را این‌جا ببین، مقایسه کن و همانی را انتخاب کن که تو را جلو می‌برد.</p>';
     echo '<div class="lp-hero__actions"><a class="lp__btn lp__btn--primary" href="#course-catalog">دیدن دوره‌ها ←</a><a class="lp__btn lp__btn--ghost" href="#plans">پلن‌ها و امکانات</a></div>';
     echo '</div>';
     echo '<div class="courses-hero__visual" aria-hidden="true">';
     echo '<div class="courses-hero__object">'.($feature ? course_chip_html($feature,'lg') : '<span class="courses-hero__mark">N</span>').'</div>';
-    if ($feature) {
-        echo '<dl class="courses-hero__facts">'
-            .'<div><dt>جلسه</dt><dd>'.fa((int)$feature['lesson_count']).'</dd></div>'
-            .($feature['minutes']!==null ? '<div><dt>دقیقه</dt><dd>'.fa((int)$feature['minutes']).'</dd></div>' : '')
-            .'<div><dt>سطح دسترسی</dt><dd>'.($feature['free']?'رایگان':'خرید جداگانه').'</dd></div>'
-            .'</dl>';
-    }
     echo '</div>';
     echo '</div></div></section>';
 }
@@ -317,7 +336,10 @@ function courses_filter_bar(array $all,array $state): void {
         .'<div class="cf__suggest" id="course-suggest" role="listbox" aria-label="پیشنهادهای جست‌وجو" data-course-suggest hidden></div>'
         .'</div>';
 
+    // Access chips and the ordering menu share one row, so «مرتب‌سازی:» and its
+    // options sit on the same line and never wrap onto a second one.
     echo '<div class="cf__row">';
+    echo '<div class="cf__line">';
     echo '<div class="cf__seg" role="group" aria-label="نوع دسترسی">';
     foreach (COURSE_ACCESS_FILTERS as $key=>$label) {
         echo '<a href="'.h(courses_url($state,['access'=>$key])).'" class="cf__seg-item'.($state['access']===$key?' is-active':'').'"'.($state['access']===$key?' aria-current="page"':'').' data-course-filter data-access="'.h($key).'">'.h($label).'</a>';
@@ -333,9 +355,11 @@ function courses_filter_bar(array $all,array $state): void {
         echo '</select></label>';
     }
 
+    // The ordering label lives inside the control, then the options follow it.
     echo '<label class="cf__select cf__select--sort"><span>مرتب‌سازی:</span><select name="sort" data-course-filter>';
     foreach (COURSE_SORTS as $key=>$label) echo '<option value="'.h($key).'"'.($state['sort']===$key?' selected':'').'>'.h($label).'</option>';
     echo '</select></label>';
+    echo '</div>';
     if ($state['access']!=='all') echo '<input type="hidden" name="access" value="'.h($state['access']).'">';
     echo '<noscript><button class="lp__btn lp__btn--ghost lp__btn--sm" type="submit">اعمال فیلتر</button></noscript>';
     echo '</div>';
@@ -348,10 +372,10 @@ function courses_catalog(array $all,array $rows,array $state,?array $me): void {
     $searching=$state['q']!=='';
     echo '<section class="lp__section courses-catalog" id="course-catalog" aria-labelledby="course-catalog-title"><div class="lp__container" data-course-results>';
     if ($searching) {
-        echo '<div class="courses-result-head"><div><span class="lp__eyebrow">نتیجهٔ جست‌وجو</span><h2 class="lp__title" id="course-catalog-title">نتایج برای «'.h($state['q']).'»</h2></div>'
+        echo '<div class="courses-result-head"><div><h2 class="lp__title" id="course-catalog-title">نتایج برای «'.h($state['q']).'»</h2></div>'
             .'<a class="courses-result-head__clear" href="'.h(courses_url($state,['q'=>''])).'">پاک‌کردن جست‌وجو</a></div>';
     } else {
-        echo '<div class="lp__head lp__head--split"><div><span class="lp__eyebrow">کتابخانهٔ دوره‌ها</span><h2 class="lp__title" id="course-catalog-title">مسیرت را انتخاب کن</h2></div></div>';
+        echo '<div class="lp__head lp__head--split"><div><h2 class="lp__title" id="course-catalog-title">مسیرت را انتخاب کن</h2></div></div>';
     }
     // The count is announced, not parked as a floating line between the
     // filters and the cards.
@@ -386,7 +410,7 @@ function courses_benefits(): void {
     $items=COURSES_BENEFITS;
     $featured=2; // ساخت پروژه: the promise the brand is built on.
     echo '<section class="lp__section courses-benefits" id="benefits" aria-labelledby="benefits-title">'.courses_float_layer().'<div class="lp__container">';
-    echo '<div class="lp__head lp__head--center"><span class="lp__eyebrow">آنچه NOVENTIX را متفاوت می‌کند</span><h2 class="lp__title" id="benefits-title">یادگیری از تماشا جدا می‌شود</h2><p class="lp__lede">این پنج اصل، معیار انتخاب هر مسیر در NOVENTIX است.</p></div>';
+    echo '<div class="lp__head lp__head--center"><h2 class="lp__title" id="benefits-title">یادگیری از تماشا جدا می‌شود</h2><p class="lp__lede">این پنج اصل، معیار انتخاب هر مسیر در NOVENTIX است.</p></div>';
     echo '<div class="bc-layout">';
     echo '<div class="bc-layout__featured">'.course_benefit_card($items[$featured],$featured,true).'</div>';
     echo '<div class="bc-layout__grid">';
@@ -399,7 +423,7 @@ function courses_benefits(): void {
 function courses_philosophy(): void {
     echo '<section class="lp__section lp__section--tinted courses-philosophy" aria-labelledby="philosophy-title"><div class="lp__container">';
     echo '<div class="phil"><blockquote class="phil__quote"><p>«هر تلاشی ارزشمند نیست، تلاشی ارزشمند است که تو را جلوتر ببرد، چون هدف فقط حرکت کردن نیست، جلو رفتن است!»</p></blockquote>';
-    echo '<div class="phil__body"><span class="lp__eyebrow">باور برند</span><h2 class="lp__title" id="philosophy-title">یادگیری فقط حرکت کردن نیست؛ جلو رفتن است.</h2>';
+    echo '<div class="phil__body"><h2 class="lp__title" id="philosophy-title">یادگیری فقط حرکت کردن نیست؛ جلو رفتن است.</h2>';
     echo '<p class="lp__lede">در NOVENTIX باور داریم که یادگیری زمانی ارزشمند است که به توانایی واقعی تبدیل شود. هدف فقط دیدن دوره‌ها و جمع‌کردن اطلاعات نیست؛ هدف این است که بتوانی آموخته‌هایت را به کار بگیری، تجربه کسب کنی و هر بار یک قدم جلوتر بروی.</p>';
     echo '<p class="phil__slogan">ما دنبال پیشرفتیم، نه فقط بیهوده تلاش کردن.</p>';
     echo '</div></div></div></section>';
@@ -445,35 +469,30 @@ function courses_comparison_section(): void {
     echo '</tbody></table></div></div></div></section>';
 }
 
-/* Replaces the old "پیش از خرید بدان" block. The left panel is a real slice of
- * the real catalogue: the lesson titles of the featured course, so the promise
- * of "not just watching" is illustrated by actual content rather than a claim. */
-function courses_education_section(): void {
-    $course=courses_index_rows()[0] ?? null;
-    $lessons=[];
-    if ($course) {
-        $lessons=q("SELECT title FROM lessons WHERE course_id=? AND status='published' ORDER BY position LIMIT 3",[$course['id']])->fetchAll(PDO::FETCH_COLUMN);
+/* The three steps anyone takes through the catalogue. Every circle is a real
+ * stage of the journey; the curved path between them is drawn once, in CSS, and
+ * a highlight rides it toward the stage under the pointer. */
+const COURSE_PATH_STEPS=[
+    ['step'=>'انتخاب مسیر','title'=>'انتخاب هدف و دوره مناسب','text'=>'از هدفی که داری شروع کن و دوره‌ای را بردار که مسیرت را به آن نزدیک می‌کند.'],
+    ['step'=>'یادگیری و تمرین','title'=>'یادگیری مفاهیم و تمرین عملی','text'=>'هر مفهوم را با تمرین همان جلسه محکم کن تا دانسته به مهارت تبدیل شود.'],
+    ['step'=>'ساخت و پیشرفت','title'=>'اجرای آموخته‌ها و رشد مهارت','text'=>'آموخته‌ها را در یک پروژه اجرا کن و با هر خروجی یک قدم جلوتر برو.'],
+];
+
+function courses_learning_path(): void {
+    echo '<section class="lp__section courses-path" id="learning-path" aria-labelledby="learning-path-title"><div class="lp__container">';
+    echo '<div class="lp__head lp__head--center"><h2 class="lp__title" id="learning-path-title">دورهٔ درست، آن است که به کارت بیاید</h2><p class="lp__lede">هر مسیر در NOVENTIX سه مرحله دارد؛ از انتخاب تا ساختن.</p></div>';
+    echo '<div class="pathway" data-pathway>'
+        .'<svg class="pathway__curve" viewBox="0 0 1000 320" preserveAspectRatio="none" aria-hidden="true" focusable="false">'
+        .'<path class="pathway__base" d="M120 90 C300 90 260 230 500 230 S700 90 880 90" fill="none"/>'
+        .'<path class="pathway__trail" id="pathway-trail" d="M120 90 C300 90 260 230 500 230 S700 90 880 90" fill="none" pathLength="100"/>'
+        .'</svg>';
+    foreach (COURSE_PATH_STEPS as $i=>$item) {
+        echo '<article class="pathway__step pathway__step--'.($i+1).' lp-rise" style="--lp-i:'.$i.'">'
+            .'<span class="pathway__node" aria-hidden="true"><span class="pathway__num">'.fa($i+1).'</span></span>'
+            .'<div class="pathway__body"><span class="pathway__label">'.$item['step'].'</span><h3>'.h($item['title']).'</h3><p>'.h($item['text']).'</p></div>'
+            .'</article>';
     }
-    echo '<section class="lp__section courses-education" aria-labelledby="education-title"><div class="lp__container"><div class="edu">';
-    echo '<div class="edu__visual" aria-hidden="true">';
-    if ($course && $lessons) {
-        echo '<div class="edu__card"><span class="edu__kicker" dir="ltr">LEARNING PATH</span><h3>'.h($course['title']).'</h3><ol class="edu__steps">';
-        foreach ($lessons as $i=>$title) echo '<li><span class="edu__num">'.fa($i+1).'</span><span>'.h((string)$title).'</span></li>';
-        echo '</ol></div>';
-    } else {
-        echo '<div class="edu__card"><p>مسیر یادگیری در حال آماده‌سازی است.</p></div>';
-    }
-    echo '</div>';
-    echo '<div class="edu__body"><span class="lp__eyebrow">چطور انتخاب کنم؟</span><h2 class="lp__title" id="education-title">دورهٔ درست، آن است که به کارت بیاید</h2>';
-    echo '<p class="lp__lede">انتخاب دوره از هدفت شروع می‌شود، نه از فهرست عنوان‌ها. پیش از شروع، ببین دوره واقعاً چه چیزی یاد می‌دهد، برای چه کسی نوشته شده و در پایان چه کاری از تو برمی‌آید.</p>';
-    echo '<ul class="edu__list">'
-        .'<li><strong>از هدفت شروع کن.</strong> مسیری را انتخاب کن که به کاری که می‌خواهی بسازی نزدیک باشد.</li>'
-        .'<li><strong>ببین دوره چه می‌آموزد.</strong> سرفصل و جلسه‌ها را بخوان، نه فقط عنوان را.</li>'
-        .'<li><strong>از تماشای منفعل عبور کن.</strong> یادگیری با تماشای ویدیو تمام نمی‌شود؛ با تمرین جا می‌افتد.</li>'
-        .'<li><strong>آنچه یاد گرفتی را اجرا کن.</strong> با پروژه و تمرین، دانسته به توانایی تبدیل می‌شود.</li>'
-        .'</ul>';
-    echo '<p class="edu__note">ما دنبال پیشرفتیم، نه فقط بیهوده تلاش کردن.</p>';
-    echo '</div></div></div></section>';
+    echo '</div></div></section>';
 }
 
 /* Exclusive accordion. `name` gives the single-open behaviour natively; the
@@ -505,7 +524,6 @@ function courses_faq(): void {
  * grey strip that used to sit between them. */
 function courses_final_cta(): void {
     echo '<section class="lp__section courses-final" aria-labelledby="courses-final-title"><div class="lp__container"><div class="courses-final__inner">';
-    echo '<span class="lp__eyebrow">قدم بعدی</span>';
     echo '<h2 class="lp__title" id="courses-final-title">از همین امروز شروع کن</h2>';
     echo '<p class="lp__lede">یک حساب رایگان بساز، یک مسیر را انتخاب کن و اولین قدم را امروز بردار.</p>';
     echo '<div class="lp-hero__actions"><a class="lp__btn lp__btn--primary" href="'.h(url('register')).'">ساخت حساب رایگان ←</a><a class="lp__btn lp__btn--gold" href="#course-catalog">دیدن دوره‌ها</a></div>';
@@ -526,10 +544,10 @@ function page_courses(): void {
     courses_philosophy();
     courses_plans_section();
     courses_comparison_section();
-    courses_education_section();
+    courses_learning_path();
     courses_faq();
     courses_final_cta();
-    echo '<script src="/assets/courses.js?v=3" defer></script>';
+    echo '<script src="/assets/courses.js?v=4" defer></script>';
     echo '</main>';
     foot_page();
 }

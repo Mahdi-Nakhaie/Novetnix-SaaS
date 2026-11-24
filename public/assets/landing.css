@@ -2238,6 +2238,14 @@
 .lp-hero__proof { animation-delay: 180ms; }
 .lp-hero__visual { animation-delay: 80ms; }
 
+/* The Courses hero is the page's first paint, so its entrance is short and the
+   title starts immediately: the heading is never held behind a long delay. */
+.courses-page .lp-hero__copy > *,
+.courses-page .lp-hero__visual { animation-duration: 380ms; }
+.courses-page .lp-hero__lede { animation-delay: 40ms; }
+.courses-page .lp-hero__actions { animation-delay: 80ms; }
+.courses-page .lp-hero__visual { animation-delay: 30ms; }
+
 /* Scroll reveal: only active once landing.js confirms support, so the page
    stays fully readable when JavaScript is unavailable. Cards that ride a
    moving rail are never listed here — a reveal translate would fight the
@@ -2252,12 +2260,17 @@
   transition:
     opacity 560ms var(--lp-ease) var(--lp-delay, 0ms),
     transform 560ms var(--lp-ease) var(--lp-delay, 0ms);
-}
-
-.lp--motion .is-visible {
+}.lp--motion .is-visible {
   opacity: 1;
   transform: none;
 }
+
+/* The Courses page never gates its headings behind the scroll observer. Its
+   section titles render with their content; only the cards below them rise in.
+   (Before this rule the shared `.lp--motion .lp__head` left every heading at
+   opacity 0, because the Courses script observes cards, not headings.) */
+.lp--motion.courses-page .lp__head,
+.lp--motion.courses-page .courses-result-head { opacity: 1; transform: none; transition: none; }
 
 /* ==========================================================================
    Accessibility: reduced motion
@@ -2358,25 +2371,6 @@
   font-size: 2.4rem; font-weight: 800;
 }
 
-/* Real facts about the featured course. No count, no claim that is not read
-   from the database. */
-.courses-hero__facts {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 0.5rem clamp(1rem, 2.4vw, 1.8rem);
-  margin: 0;
-  padding: 0.65rem 1.1rem;
-  border: 1px solid var(--lp-border);
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.72);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  box-shadow: 0 18px 40px -34px rgba(40, 18, 62, 0.55);
-}
-.courses-hero__facts > div { display: flex; align-items: baseline; gap: 0.4rem; }
-.courses-hero__facts dt { font-size: 0.78rem; color: var(--lp-text-muted); }
-.courses-hero__facts dd { margin: 0; font-size: 0.95rem; font-weight: 800; color: var(--lp-text); }
 
 /* ---- Course chip --------------------------------------------------------
    One reusable identity token: a dimensional slab carrying the course's own
@@ -2529,23 +2523,24 @@
   background: #fff;
   box-shadow: 0 0 0 4px rgba(106, 13, 173, 0.12);
 }
-/* Clear control: far left in a right-to-left field, purple, comfortably large. */
+/* Clear control: far left in a right-to-left field. Only the cross is drawn —
+ * no disc behind it — but the 44px hit area is kept for touch. */
 .cf__clear {
   position: absolute;
-  inset-inline-end: 0.5rem;
+  inset-inline-end: 0.35rem;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   inline-size: 44px;
   block-size: 44px;
-  border-radius: 50%;
+  border-radius: 12px;
   color: var(--brand);
-  background: rgba(106, 13, 173, 0.07);
+  background: none;
   text-decoration: none;
-  transition: background var(--lp-duration) var(--lp-ease), color var(--lp-duration) var(--lp-ease);
+  transition: color var(--lp-duration) var(--lp-ease), transform var(--lp-duration) var(--lp-ease);
 }
-.cf__clear svg { inline-size: 20px; block-size: 20px; }
-.cf__clear:hover { background: rgba(106, 13, 173, 0.14); color: var(--brand-2); }
+.cf__clear svg { inline-size: 22px; block-size: 22px; }
+.cf__clear:hover { color: var(--brand-2); transform: scale(1.06); }
 .cf__clear:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 .cf__clear[hidden] { display: none; }
 
@@ -2584,7 +2579,19 @@
 .cf__suggest-meta { font-size: 0.78rem; color: var(--lp-text-muted); white-space: nowrap; }
 .cf__suggest-state { padding: 0.85rem 0.9rem; font-size: 0.88rem; color: var(--lp-text-muted); }
 
-.cf__row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.7rem clamp(0.75rem, 2vw, 1.15rem); }
+.cf__row { display: flex; flex-direction: column; gap: 0.7rem; }
+/* One line: chips, then «مرتب‌سازی:» and its options, all on the same row. */
+.cf__line {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 0.7rem clamp(0.75rem, 2vw, 1.15rem);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+  padding-block-end: 2px;
+}
+.cf__line > * { flex: 0 0 auto; }
 .cf__seg {
   display: inline-flex;
   padding: 3px;
@@ -2609,7 +2616,7 @@
 .cf__seg-item:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 .cf__seg-item.is-active { background: var(--brand); color: #fff; box-shadow: 0 8px 16px -12px rgba(40, 18, 62, 0.8); }
 
-.cf__select { display: inline-flex; align-items: center; gap: 0.45rem; font-size: 0.9rem; color: var(--lp-text-muted); }
+.cf__select { display: inline-flex; align-items: center; gap: 0.45rem; font-size: 0.9rem; color: var(--lp-text-muted); white-space: nowrap; }
 .cf__select > span { white-space: nowrap; font-weight: 700; color: var(--lp-text); }
 .cf__select select {
   min-block-size: 42px;
@@ -2627,7 +2634,10 @@
 /* ---- Catalog ------------------------------------------------------------
    The filter bar and the first card sit close together: the gap that used to
    separate them was a full section pad. */
-.courses-catalog { padding-block-start: clamp(1rem, 2.2vw, 1.6rem); }
+.courses-catalog { padding-block-start: clamp(1rem, 2.2vw, 1.6rem); padding-block-end: clamp(1.8rem, 3.4vw, 2.6rem); }
+/* The catalogue and the benefits meet at a deliberate, modest distance instead
+   of two full section pads stacking into one oversized gap. */
+.courses-benefits { padding-block-start: clamp(2rem, 4vw, 3rem); }
 .courses-result-head {
   display: flex;
   flex-wrap: wrap;
@@ -2804,8 +2814,15 @@
   background: var(--lp-surface);
   box-shadow: 0 26px 54px -50px rgba(40, 18, 62, 0.7);
   transition: transform var(--lp-duration) var(--lp-ease), box-shadow var(--lp-duration) var(--lp-ease), border-color var(--lp-duration) var(--lp-ease);
+  will-change: transform;
 }
-.bc:hover { transform: translateY(-4px); border-color: var(--brand-line); box-shadow: 0 34px 62px -46px rgba(40, 18, 62, 0.6); }
+/* Lift is purely visual: the card's box never changes, so neighbours never move. */
+.bc:hover {
+  transform: translateY(-6px);
+  border-color: var(--brand-line);
+  box-shadow: 0 42px 70px -44px rgba(40, 18, 62, 0.55);
+  z-index: 1;
+}
 .bc__index {
   position: absolute;
   inset-block-start: 0.9rem;
@@ -2816,7 +2833,7 @@
   color: var(--brand);
   opacity: 0.55;
 }
-.bc__art { display: grid; place-items: center; padding-block: 0.4rem 0.2rem; }
+.bc__art { display: grid; place-items: center; padding-block: 0.4rem 0.2rem; perspective: 700px; }
 .bc__art img {
   display: block;
   inline-size: 100%;
@@ -2824,6 +2841,8 @@
   max-inline-size: clamp(7.5rem, 15vw, 10rem);
   aspect-ratio: 1;
   object-fit: contain;
+  transition: transform 420ms var(--lp-ease);
+  transform-origin: 50% 60%;
 }
 .bc h3 { margin: 0; font-size: 1.02rem; line-height: 1.6; }
 .bc p { margin: 0; color: var(--lp-text-muted); font-size: 0.88rem; line-height: 1.9; }
@@ -2832,6 +2851,87 @@
 .bc--featured .bc__art img { max-inline-size: clamp(10rem, 22vw, 15rem); }
 .bc--featured h3 { font-size: 1.2rem; }
 .bc--featured p { font-size: 0.94rem; }
+
+/* Hover: the illustration grows a touch and tilts in place; overflow is clipped
+   to the art box so it never reaches a neighbour. */
+.bc:hover .bc__art { overflow: hidden; border-radius: 14px; }
+.bc:hover .bc__art img { transform: scale(1.06) rotateX(4deg) rotateY(-5deg); }
+.bc--featured:hover .bc__art img { transform: scale(1.04) rotateX(3deg) rotateY(-4deg); }
+
+/* ---- Learning path: three circles joined by one continuous curve --------- */
+.courses-path .lp__container { position: relative; z-index: 1; }
+.pathway {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(1rem, 3vw, 2rem);
+  align-items: start;
+  padding-block: 1rem 2rem;
+}
+.pathway__curve {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline: 0;
+  inline-size: 100%;
+  block-size: clamp(160px, 24vw, 320px);
+  z-index: 0;
+  pointer-events: none;
+  overflow: visible;
+  /* Mirrored for the right-to-left page, so the path reads from stage one. */
+  transform: scaleX(-1);
+}
+.pathway__base {
+  stroke: rgba(106, 13, 173, 0.22);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+.pathway__trail {
+  stroke: var(--gold, #b8860b);
+  stroke-width: 3.2;
+  stroke-linecap: round;
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+  vector-effect: non-scaling-stroke;
+  transition: stroke-dashoffset 720ms var(--lp-ease);
+}
+.pathway__step {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.9rem;
+  text-align: center;
+  padding-inline: 0.25rem;
+}
+.pathway__step--2 { margin-block-start: clamp(1.4rem, 4vw, 3.4rem); }
+.pathway__node {
+  display: grid;
+  place-items: center;
+  inline-size: clamp(64px, 9vw, 88px);
+  block-size: clamp(64px, 9vw, 88px);
+  border-radius: 50%;
+  border: 2px solid var(--brand-line);
+  background: radial-gradient(circle at 50% 32%, #ffffff, #f3ebfb);
+  color: var(--brand);
+  font-weight: 800;
+  font-size: 1.3rem;
+  box-shadow: 0 18px 34px -24px rgba(106, 13, 173, 0.6);
+  transition: border-color var(--lp-duration) var(--lp-ease), box-shadow var(--lp-duration) var(--lp-ease), transform var(--lp-duration) var(--lp-ease);
+}
+.pathway__step--1 .pathway__node { border-color: rgba(184, 134, 11, 0.5); color: var(--gold-deep, #9a6f09); }
+.pathway__body { display: flex; flex-direction: column; gap: 0.35rem; max-width: 32ch; }
+.pathway__label { font-size: 0.76rem; font-weight: 800; letter-spacing: 0.02em; color: var(--brand); }
+.pathway__body h3 { margin: 0; font-size: clamp(1rem, 1.6vw, 1.15rem); line-height: 1.6; }
+.pathway__body p { margin: 0; color: var(--lp-text-muted); font-size: 0.9rem; line-height: 1.9; }
+/* Pointer over the path brightens the whole route and runs the highlight along
+   it toward the third stage; nothing in the layout moves. */
+.pathway:hover .pathway__trail,
+.pathway:focus-within .pathway__trail { stroke-dashoffset: 0; }
+.pathway:hover .pathway__node,
+.pathway:focus-within .pathway__node { border-color: rgba(106, 13, 173, 0.55); box-shadow: 0 22px 40px -22px rgba(106, 13, 173, 0.55); }
+.pathway:hover .pathway__step--2 .pathway__node { transform: scale(1.04); }
 
 /* ---- Brand philosophy --------------------------------------------------- */
 .courses-philosophy .lp__container { position: relative; z-index: 1; }
@@ -2953,83 +3053,6 @@
 .cmp--lim { color: #7a5606; }
 .cmp--val { color: var(--lp-text); }
 
-/* ---- Educational value -------------------------------------------------- */
-.edu {
-  display: grid;
-  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
-  gap: clamp(1.4rem, 4vw, 3rem);
-  align-items: center;
-}
-.edu__card {
-  padding: clamp(1.4rem, 3vw, 2rem);
-  border-radius: 22px;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  background: linear-gradient(165deg, #24143b 0%, #3c1563 68%, #2a1145 100%);
-  color: #fff;
-  box-shadow: 0 40px 80px -54px rgba(40, 18, 62, 0.95);
-}
-.edu__kicker {
-  display: inline-block;
-  font-family: ui-monospace, "SF Mono", "Cascadia Code", monospace;
-  font-size: 0.62rem;
-  letter-spacing: 0.22em;
-  color: rgba(255, 255, 255, 0.6);
-}
-.edu__card h3 { margin: 0.5rem 0 0; font-size: 1.05rem; line-height: 1.7; color: #fff; }
-.edu__steps { list-style: none; margin: 1rem 0 0; padding: 0; display: grid; gap: 0.5rem; }
-.edu__steps li {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: 0.65rem;
-  align-items: start;
-  padding: 0.65rem 0.8rem;
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.07);
-  font-size: 0.86rem;
-  line-height: 1.8;
-  color: rgba(255, 255, 255, 0.92);
-}
-.edu__num {
-  display: grid;
-  place-items: center;
-  inline-size: 1.5rem;
-  block-size: 1.5rem;
-  border-radius: 50%;
-  background: rgba(184, 134, 11, 0.22);
-  color: #f0d9a2;
-  font-size: 0.74rem;
-  font-weight: 800;
-}
-.edu__list { list-style: none; margin: 1.2rem 0 0; padding: 0; display: grid; gap: 0.6rem; }
-.edu__list li {
-  position: relative;
-  padding-inline-start: 1.6rem;
-  color: var(--lp-text-muted);
-  font-size: 0.92rem;
-  line-height: 1.95;
-}
-.edu__list li strong { color: var(--lp-text); }
-.edu__list li::before {
-  content: "";
-  position: absolute;
-  inset-inline-start: 0.15rem;
-  inset-block-start: 0.68rem;
-  inline-size: 0.62rem;
-  block-size: 0.36rem;
-  border-inline-start: 2px solid var(--brand);
-  border-block-end: 2px solid var(--brand);
-  transform: rotate(-45deg);
-}
-.edu__note {
-  margin: 1.2rem 0 0;
-  padding-inline-start: 0.9rem;
-  border-inline-start: 2px solid var(--gold);
-  color: var(--lp-text);
-  font-weight: 800;
-  font-size: 0.95rem;
-  line-height: 1.9;
-}
-
 /* ---- FAQ ---------------------------------------------------------------- */
 .courses-faq-band .lp__head { margin-block-end: clamp(1.2rem, 2.6vw, 1.8rem); }
 .faq { display: grid; gap: 0.6rem; max-inline-size: 900px; margin-inline: auto; }
@@ -3058,14 +3081,12 @@
 .faq__item summary::-webkit-details-marker { display: none; }
 .faq__item summary:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; border-radius: 14px; }
 .faq__q { min-inline-size: 0; }
+/* Only the plus/minus is drawn — no disc behind it — at a larger, clearer size. */
 .faq__mark {
   position: relative;
   flex: 0 0 auto;
-  inline-size: 20px;
-  block-size: 20px;
-  border-radius: 50%;
-  background: var(--brand-soft);
-  border: 1px solid var(--brand-line);
+  inline-size: 22px;
+  block-size: 22px;
 }
 .faq__mark::before,
 .faq__mark::after {
@@ -3073,13 +3094,15 @@
   position: absolute;
   inset-block-start: 50%;
   inset-inline-start: 50%;
-  inline-size: 9px;
-  block-size: 2px;
+  inline-size: 15px;
+  block-size: 2.4px;
   border-radius: 2px;
   background: var(--brand);
   transform: translate(-50%, -50%);
   transition: transform var(--lp-duration) var(--lp-ease), opacity var(--lp-duration) var(--lp-ease);
 }
+.faq__item[open] .faq__mark::before,
+.faq__item[open] .faq__mark::after { background: var(--brand-2); }
 .faq__mark::after { transform: translate(-50%, -50%) rotate(90deg); }
 .faq__item[open] .faq__mark::after { transform: translate(-50%, -50%) rotate(0deg); opacity: 0; }
 .faq__body { padding: 0 1.15rem 1.15rem; }
@@ -3130,23 +3153,23 @@ body:has(.courses-page) .footer { margin-top: 0; }
   .bc-layout { grid-template-columns: 1fr; }
   .bc-layout__featured { justify-content: center; }
   .phil { grid-template-columns: 1fr; }
-  .edu { grid-template-columns: 1fr; }
-  .edu__visual { order: 2; }
 }
 @media (max-width: 767px) {
   .cc-grid { grid-template-columns: 1fr; }
-  .cf__row { flex-direction: column; align-items: stretch; }
-  .cf__seg { width: 100%; }
-  .cf__seg-item { flex: 1; padding: 0.5rem 0.4rem; font-size: 0.86rem; }
-  .cf__select { justify-content: space-between; }
-  .cf__select select { flex: 1; max-inline-size: none; }
-  .cf__select--sort { margin-inline-start: 0; }
+  .cf__seg-item { padding: 0.5rem 0.85rem; font-size: 0.86rem; }
+  .cf__select { font-size: 0.86rem; }
   .cf__input { min-block-size: 54px; font-size: 0.96rem; }
+  /* The path keeps all three stages on one continuous line, stacked in order,
+     so touch users see every stage without needing a hover. */
+  .pathway { grid-template-columns: 1fr; gap: 1.4rem; padding-block: 0.5rem 1rem; }
+  .pathway__curve { display: none; }
+  .pathway__step { flex-direction: row; align-items: center; text-align: start; gap: 0.9rem; }
+  .pathway__step--2 { margin-block-start: 0; }
+  .pathway__body { max-width: none; }
   .bc-layout__grid { grid-template-columns: 1fr; }
   .plans-band__grid { grid-template-columns: 1fr; }
   .courses-hero__copy .lp-hero__actions { margin-block-start: 0.25rem; }
   .lp-hero__actions .lp__btn { flex: 1 1 100%; justify-content: center; }
-  .courses-hero__facts { border-radius: 16px; }
 }
 @media (max-width: 560px) {
   .cc-body { padding: 1rem 1rem 1.15rem; }
@@ -3159,15 +3182,21 @@ body:has(.courses-page) .footer { margin-top: 0; }
 @media (prefers-reduced-motion: reduce) {
   .chip__face,
   .bc,
+  .bc__art img,
   .cc,
   .cc-cta,
   .cf__clear,
   .faq__mark::before,
-  .faq__mark::after { transition: none; }
+  .faq__mark::after,
+  .pathway__trail,
+  .pathway__node { transition: none; }
   .cc:hover .chip__face,
   .bc:hover { transform: none; }
+  .bc:hover .bc__art img { transform: none; }
   .faq__item[open] .faq__body { animation: none; }
   .lp--motion .lp-rise { opacity: 1; transform: none; }
+  /* The route is still drawn in full; only the travelling highlight is gone. */
+  .pathway__trail { stroke-dashoffset: 0; }
 }
 
 /* A touch screen never needs hover to read anything: the chip is already
@@ -3175,6 +3204,8 @@ body:has(.courses-page) .footer { margin-top: 0; }
 @media (hover: none) {
   .cc:hover .chip__face { transform: rotateX(11deg) rotateY(-15deg); }
   .bc:hover { transform: none; }
+  .bc:hover .bc__art img { transform: none; }
+  .pathway__trail { stroke-dashoffset: 0; }
 }
 
 /* ==========================================================================
