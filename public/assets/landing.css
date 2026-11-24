@@ -2858,59 +2858,60 @@
 .bc:hover .bc__art img { transform: scale(1.06) rotateX(4deg) rotateY(-5deg); }
 .bc--featured:hover .bc__art img { transform: scale(1.04) rotateX(3deg) rotateY(-4deg); }
 
-/* ---- Learning path: three circles joined by one continuous curve --------- */
+/* ---- Learning path: a vertical rail joining three circles ----------------
+   The rail lives in its own middle column, so it is attached to the circles
+   and never runs underneath a line of text. Each stage's copy sits on the
+   opposite side of the rail from the one before it. */
 .courses-path .lp__container { position: relative; z-index: 1; }
 .pathway {
+  --pw-gap: clamp(1.4rem, 3vw, 2.2rem);
+  --pw-node: clamp(56px, 7vw, 76px);
   position: relative;
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: clamp(1rem, 3vw, 2rem);
-  align-items: start;
-  padding-block: 1rem 2rem;
-}
-.pathway__curve {
-  position: absolute;
-  inset-block-start: 0;
-  inset-inline: 0;
-  inline-size: 100%;
-  block-size: clamp(160px, 24vw, 320px);
-  z-index: 0;
-  pointer-events: none;
-  overflow: visible;
-  /* Mirrored for the right-to-left page, so the path reads from stage one. */
-  transform: scaleX(-1);
-}
-.pathway__base {
-  stroke: rgba(106, 13, 173, 0.22);
-  stroke-width: 2.4;
-  stroke-linecap: round;
-  vector-effect: non-scaling-stroke;
-}
-.pathway__trail {
-  stroke: var(--gold, #b8860b);
-  stroke-width: 3.2;
-  stroke-linecap: round;
-  stroke-dasharray: 100;
-  stroke-dashoffset: 100;
-  vector-effect: non-scaling-stroke;
-  transition: stroke-dashoffset 720ms var(--lp-ease);
+  gap: var(--pw-gap);
+  max-inline-size: 940px;
+  margin-inline: auto;
+  padding-block: 0.5rem 1rem;
 }
 .pathway__step {
   position: relative;
-  z-index: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.9rem;
-  text-align: center;
-  padding-inline: 0.25rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--pw-node) minmax(0, 1fr);
+  column-gap: clamp(1rem, 2.4vw, 2rem);
+  align-items: start;
 }
-.pathway__step--2 { margin-block-start: clamp(1.4rem, 4vw, 3.4rem); }
+/* The rail between this circle and the next one: it starts at the circle's
+   centre and ends at the top of the next circle, including the row gap. */
+.pathway__step:not(:last-child)::before,
+.pathway__step:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  inset-inline-start: calc(50% - 1px);
+  inline-size: 2px;
+  inset-block-start: calc(var(--pw-node) / 2);
+  block-size: calc(100% - var(--pw-node) / 2 + var(--pw-gap));
+  border-radius: 2px;
+  pointer-events: none;
+}
+.pathway__step:not(:last-child)::before { background: rgba(106, 13, 173, 0.22); }
+.pathway__step:not(:last-child)::after {
+  background: var(--gold, #b8860b);
+  transform: scaleY(var(--pw-fill, 0));
+  transform-origin: top;
+  transition: transform 180ms linear;
+}
+.pathway__step--start .pathway__body { grid-column: 1; grid-row: 1; text-align: end; justify-self: end; }
+.pathway__step--end .pathway__body { grid-column: 3; grid-row: 1; text-align: start; justify-self: start; }
 .pathway__node {
+  grid-column: 2;
+  grid-row: 1;
+  position: relative;
+  z-index: 1;
+  justify-self: center;
   display: grid;
   place-items: center;
-  inline-size: clamp(64px, 9vw, 88px);
-  block-size: clamp(64px, 9vw, 88px);
+  inline-size: var(--pw-node);
+  block-size: var(--pw-node);
   border-radius: 50%;
   border: 2px solid var(--brand-line);
   background: radial-gradient(circle at 50% 32%, #ffffff, #f3ebfb);
@@ -2921,17 +2922,12 @@
   transition: border-color var(--lp-duration) var(--lp-ease), box-shadow var(--lp-duration) var(--lp-ease), transform var(--lp-duration) var(--lp-ease);
 }
 .pathway__step--1 .pathway__node { border-color: rgba(184, 134, 11, 0.5); color: var(--gold-deep, #9a6f09); }
-.pathway__body { display: flex; flex-direction: column; gap: 0.35rem; max-width: 32ch; }
+.pathway__body { display: flex; flex-direction: column; gap: 0.35rem; max-width: 34ch; }
 .pathway__label { font-size: 0.76rem; font-weight: 800; letter-spacing: 0.02em; color: var(--brand); }
 .pathway__body h3 { margin: 0; font-size: clamp(1rem, 1.6vw, 1.15rem); line-height: 1.6; }
 .pathway__body p { margin: 0; color: var(--lp-text-muted); font-size: 0.9rem; line-height: 1.9; }
-/* Pointer over the path brightens the whole route and runs the highlight along
-   it toward the third stage; nothing in the layout moves. */
-.pathway:hover .pathway__trail,
-.pathway:focus-within .pathway__trail { stroke-dashoffset: 0; }
 .pathway:hover .pathway__node,
 .pathway:focus-within .pathway__node { border-color: rgba(106, 13, 173, 0.55); box-shadow: 0 22px 40px -22px rgba(106, 13, 173, 0.55); }
-.pathway:hover .pathway__step--2 .pathway__node { transform: scale(1.04); }
 
 /* ---- Brand philosophy --------------------------------------------------- */
 .courses-philosophy .lp__container { position: relative; z-index: 1; }
@@ -3159,13 +3155,14 @@ body:has(.courses-page) .footer { margin-top: 0; }
   .cf__seg-item { padding: 0.5rem 0.85rem; font-size: 0.86rem; }
   .cf__select { font-size: 0.86rem; }
   .cf__input { min-block-size: 54px; font-size: 0.96rem; }
-  /* The path keeps all three stages on one continuous line, stacked in order,
-     so touch users see every stage without needing a hover. */
-  .pathway { grid-template-columns: 1fr; gap: 1.4rem; padding-block: 0.5rem 1rem; }
-  .pathway__curve { display: none; }
-  .pathway__step { flex-direction: row; align-items: center; text-align: start; gap: 0.9rem; }
-  .pathway__step--2 { margin-block-start: 0; }
-  .pathway__body { max-width: none; }
+  /* On a narrow screen the rail moves to the start edge and every stage's copy
+     sits beside its circle; all three stages stay on the same line. */
+  .pathway { --pw-node: 44px; max-inline-size: none; }
+  .pathway__step { grid-template-columns: var(--pw-node) minmax(0, 1fr); column-gap: 1rem; }
+  .pathway__node { grid-column: 1; inline-size: var(--pw-node); block-size: var(--pw-node); }
+  .pathway__step .pathway__body { grid-column: 2; grid-row: 1; text-align: start; justify-self: start; }
+  .pathway__step:not(:last-child)::before,
+  .pathway__step:not(:last-child)::after { inset-inline-start: calc(var(--pw-node) / 2 - 1px); }
   .bc-layout__grid { grid-template-columns: 1fr; }
   .plans-band__grid { grid-template-columns: 1fr; }
   .courses-hero__copy .lp-hero__actions { margin-block-start: 0.25rem; }
@@ -3188,7 +3185,7 @@ body:has(.courses-page) .footer { margin-top: 0; }
   .cf__clear,
   .faq__mark::before,
   .faq__mark::after,
-  .pathway__trail,
+  .pathway__step::after,
   .pathway__node { transition: none; }
   .cc:hover .chip__face,
   .bc:hover { transform: none; }
@@ -3196,7 +3193,7 @@ body:has(.courses-page) .footer { margin-top: 0; }
   .faq__item[open] .faq__body { animation: none; }
   .lp--motion .lp-rise { opacity: 1; transform: none; }
   /* The route is still drawn in full; only the travelling highlight is gone. */
-  .pathway__trail { stroke-dashoffset: 0; }
+  .pathway__step:not(:last-child)::after { transform: scaleY(1); }
 }
 
 /* A touch screen never needs hover to read anything: the chip is already
@@ -3205,7 +3202,7 @@ body:has(.courses-page) .footer { margin-top: 0; }
   .cc:hover .chip__face { transform: rotateX(11deg) rotateY(-15deg); }
   .bc:hover { transform: none; }
   .bc:hover .bc__art img { transform: none; }
-  .pathway__trail { stroke-dashoffset: 0; }
+  .pathway__step:not(:last-child)::after { transform: scaleY(1); }
 }
 
 /* ==========================================================================

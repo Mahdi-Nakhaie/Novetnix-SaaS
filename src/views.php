@@ -20,9 +20,9 @@ function head_page(string $title,string $description='',bool $panel=false,bool $
     if ($path==='') echo '<link rel="stylesheet" href="/assets/landing.css?v=22"><script src="/assets/three.min.js?v=1" defer></script><script src="/assets/three-scene.js?v=1" defer></script><script src="/assets/landing.js?v=7" defer></script>';
     // The courses page reuses the landing's visual language (surfaces, hero
     // rhythm, drifting chips, 3D cover) but not its WebGL scene or rail script.
-    if ($path==='courses') echo '<link rel="stylesheet" href="/assets/landing.css?v=23"><script src="/assets/courses.js?v=4" defer></script>';
+    if ($path==='courses') echo '<link rel="stylesheet" href="/assets/landing.css?v=24"><script src="/assets/courses.js?v=5" defer></script>';
     // A single course page shares the landing styles but not the catalog script.
-    if (str_starts_with($path,'course/')) echo '<link rel="stylesheet" href="/assets/landing.css?v=23">';
+    if (str_starts_with($path,'course/')) echo '<link rel="stylesheet" href="/assets/landing.css?v=24">';
     if ($path==='about') echo '<link rel="stylesheet" href="/assets/about.css?v=4"><script src="/assets/about.js?v=3" defer></script>';
     if ($path==='contact') echo '<link rel="stylesheet" href="/assets/landing.css?v=22"><link rel="stylesheet" href="/assets/contact.css?v=3"><script src="/assets/contact.js?v=1" defer></script>';
     $darychehAssets=($path==='dashboard/darycheh' || str_starts_with($path,'dashboard/darycheh/')) ? '<link rel="stylesheet" href="/assets/darycheh.css?v=1"><script src="/assets/darycheh.js?v=1" defer></script>' : '';
@@ -32,9 +32,9 @@ function head_page(string $title,string $description='',bool $panel=false,bool $
     echo '<div class="noventix-loading" id="noventix-loading" role="status" aria-live="polite" hidden><div class="noventix-loading-card"><span class="noventix-loading-mark" aria-hidden="true">N</span><strong>Noventix</strong><span class="noventix-loading-track" aria-hidden="true"><span></span></span><p>در حال آماده‌سازی فضای یادگیری...</p></div></div>';
     if ($panel) { panel_nav(); return; }
     echo '<header class="site-header"><div class="container header-inner"><a href="/" class="brand" aria-label="Noventix، صفحه اصلی"><img src="/assets/noventix-logo.webp?v=2" alt="Noventix" width="72" height="72"><span class="brand-name" lang="en" dir="ltr">Noventix</span></a><nav class="main-nav" aria-label="ناوبری اصلی">';
-    // Plans are already a section of this page, so the Courses navigation drops
-    // the anchor; every other page keeps the full menu unchanged.
-    $mainNav=[''=>'خانه','courses'=>'دوره‌ها','articles'=>'مقاله‌ها','projects'=>'پروژه‌ها','courses#plans'=>'پلن‌ها','learners'=>'جامعه','community'=>'انجمن','glossary'=>'لغت‌نامه','about'=>'درباره ما','contact'=>'تماس با ما'];
+    // Community and the forum live in the footer only; the header keeps the
+    // learning sections and the site pages.
+    $mainNav=[''=>'خانه','courses'=>'دوره‌ها','articles'=>'مقاله‌ها','projects'=>'پروژه‌ها','courses#plans'=>'پلن‌ها','glossary'=>'لغت‌نامه','about'=>'درباره ما','contact'=>'تماس با ما'];
     if ($path==='courses') unset($mainNav['courses#plans']);
     foreach ($mainNav as $href=>$label) linkto($href,$label,trim(($path===$href?'active ':'')));
     echo '</nav><div class="header-actions">';
@@ -42,7 +42,7 @@ function head_page(string $title,string $description='',bool $panel=false,bool $
     if ($me) linkto('dashboard','پنل من','btn btn-small btn-outline'); else linkto('login','ورود','btn btn-small btn-outline');
     linkto($me?'dashboard':'register','ثبت‌نام رایگان','btn btn-small btn-primary');
     echo '</div><button class="menu-toggle" type="button" aria-label="باز کردن فهرست" aria-expanded="false" aria-controls="mobile-nav">☰</button></div><nav id="mobile-nav" class="mobile-nav" aria-label="ناوبری موبایل">';
-    $mobileNav=[''=>'خانه','courses'=>'دوره‌ها','articles'=>'مقاله‌ها','projects'=>'پروژه‌ها','courses#plans'=>'پلن‌ها','learners'=>'جامعه','community'=>'انجمن','glossary'=>'لغت‌نامه','about'=>'درباره ما','contact'=>'تماس با ما','dashboard'=>'پنل من'];
+    $mobileNav=[''=>'خانه','courses'=>'دوره‌ها','articles'=>'مقاله‌ها','projects'=>'پروژه‌ها','courses#plans'=>'پلن‌ها','glossary'=>'لغت‌نامه','about'=>'درباره ما','contact'=>'تماس با ما','dashboard'=>'پنل من'];
     if ($path==='courses') unset($mobileNav['courses#plans']);
     foreach ($mobileNav as $href=>$label) linkto($href,$label,trim(($path===$href?'active ':'')));
     if (!$me) { linkto('login','ورود به حساب'); linkto('register','ثبت‌نام'); }
@@ -251,7 +251,7 @@ function foot_page(bool $panel=false): void {
     echo '<footer class="footer" dir="rtl"><div class="container footer-shell"><div class="footer-main"><div class="footer-intro"><a href="'.h(url('')).'" class="footer-brand" aria-label="Noventix، صفحه اصلی"><img class="footer-mark" src="/assets/noventix-logo.webp?v=2" alt="Noventix" width="64" height="64"><span class="footer-brand-name" lang="en" dir="ltr">Noventix</span></a><p>یادگیری پروژه‌محور پایتون و هوش مصنوعی به زبان فارسی؛ از فهم مفهوم تا ساختن پروژه.</p><p class="footer-message">هر مفهوم، یک قدم برای ساختن بهتر</p></div><nav class="footer-links" aria-label="راهنمای پایین صفحه"><section class="footer-column"><h2>یادگیری و منابع</h2>';
     linkto('articles','مقاله‌های آموزشی'); if (in_array(FREE_COURSE_SLUG,array_column(published_courses(),'slug'),true)) linkto('course/'.FREE_COURSE_SLUG,'دوره‌ها'); linkto('cart','سبد خرید'); linkto('projects','پروژه‌های عملی'); linkto('glossary','واژه‌نامهٔ هوش مصنوعی'); linkto('community','انجمن یادگیری');
     echo '</section><section class="footer-column"><h2>دربارهٔ نوونتیکس</h2>';
-    linkto('about','دربارهٔ ما'); linkto('learners','جامعهٔ یادگیرندگان'); linkto('courses#plans','پلن‌ها و امکانات');
+    linkto('about','دربارهٔ ما'); linkto('learners','شهر برنامه‌نویس‌ها'); linkto('courses#plans','پلن‌ها و امکانات');
     echo '</section><section class="footer-column"><h2>ارتباط و راهنما</h2>';
     linkto('contact','تماس با ما'); linkto('help','مرکز راهنما'); linkto('dashboard/support','پشتیبانی حساب');
     echo '<div class="footer-socials"><a href="https://instagram.com/noventix.ir" lang="en" dir="ltr">Instagram</a><a href="https://t.me/noventix_ir" lang="en" dir="ltr">Telegram</a><a href="https://www.aparat.com/noventix.ir">آپارات</a></div></section></nav></div><div class="footer-bottom"><div class="footer-trust">'."<a referrerpolicy='origin' target='_blank' href='https://trustseal.enamad.ir/?id=8641030&Code=P20i20MkqQZQ188j2OBeA3QHoZHurpL1'><img referrerpolicy='origin' src='https://trustseal.enamad.ir/logo.aspx?id=8641030&Code=P20i20MkqQZQ188j2OBeA3QHoZHurpL1' alt='' style='cursor:pointer' code='P20i20MkqQZQ188j2OBeA3QHoZHurpL1'></a>".'</div><small>© '.fa(date('Y')).' نوونتیکس؛ تمامی حقوق محفوظ است.</small><nav class="footer-bottom-links" aria-label="قوانین استفاده">';

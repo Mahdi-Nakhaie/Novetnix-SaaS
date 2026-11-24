@@ -7,7 +7,7 @@ const COMMERCE_ENABLED = true;
 const SMS_VERIFICATION_ENABLED = false;
 // The flagship course is sold on its own, independent of any plan. The price
 // lives here so the sales page, the cart and the order row all read one value.
-const COURSE_PRICES = ['ai-foundations'=>4900000];
+const COURSE_PRICES = ['ai-foundations'=>3490000];
 // The flagship course slug. It is no longer free: access needs a purchase or a
 // plan tier, so nothing may treat this slug as an automatic grant.
 const FREE_COURSE_SLUG = 'ai-foundations';

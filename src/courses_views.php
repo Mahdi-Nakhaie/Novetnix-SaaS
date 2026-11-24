@@ -481,15 +481,14 @@ const COURSE_PATH_STEPS=[
 function courses_learning_path(): void {
     echo '<section class="lp__section courses-path" id="learning-path" aria-labelledby="learning-path-title"><div class="lp__container">';
     echo '<div class="lp__head lp__head--center"><h2 class="lp__title" id="learning-path-title">دورهٔ درست، آن است که به کارت بیاید</h2><p class="lp__lede">هر مسیر در NOVENTIX سه مرحله دارد؛ از انتخاب تا ساختن.</p></div>';
-    echo '<div class="pathway" data-pathway>'
-        .'<svg class="pathway__curve" viewBox="0 0 1000 320" preserveAspectRatio="none" aria-hidden="true" focusable="false">'
-        .'<path class="pathway__base" d="M120 90 C300 90 260 230 500 230 S700 90 880 90" fill="none"/>'
-        .'<path class="pathway__trail" id="pathway-trail" d="M120 90 C300 90 260 230 500 230 S700 90 880 90" fill="none" pathLength="100"/>'
-        .'</svg>';
+    // The route runs vertically through the circles; each stage's text sits to
+    // one side of it, alternating, so the line never crosses a word.
+    echo '<div class="pathway" data-pathway>';
     foreach (COURSE_PATH_STEPS as $i=>$item) {
-        echo '<article class="pathway__step pathway__step--'.($i+1).' lp-rise" style="--lp-i:'.$i.'">'
-            .'<span class="pathway__node" aria-hidden="true"><span class="pathway__num">'.fa($i+1).'</span></span>'
+        $side=$i%2===0?'start':'end';
+        echo '<article class="pathway__step pathway__step--'.($i+1).' pathway__step--'.$side.' lp-rise" style="--lp-i:'.$i.'">'
             .'<div class="pathway__body"><span class="pathway__label">'.$item['step'].'</span><h3>'.h($item['title']).'</h3><p>'.h($item['text']).'</p></div>'
+            .'<span class="pathway__node" aria-hidden="true"><span class="pathway__num">'.fa($i+1).'</span></span>'
             .'</article>';
     }
     echo '</div></div></section>';
@@ -547,7 +546,7 @@ function page_courses(): void {
     courses_learning_path();
     courses_faq();
     courses_final_cta();
-    echo '<script src="/assets/courses.js?v=4" defer></script>';
+    echo '<script src="/assets/courses.js?v=5" defer></script>';
     echo '</main>';
     foot_page();
 }

@@ -27,26 +27,33 @@
   }
 
   // ---- learning path: highlight follows the pointer ----------------------
-  // The route is drawn once; as the pointer travels across the section the lit
-  // part of the curve grows toward it, from stage one to stage three. Nothing
-  // in the layout moves, and touch screens keep the full route from CSS.
+  // The rail runs down the middle and is drawn once; as the pointer travels
+  // down the section, each segment between two circles fills toward the next
+  // stage. The rail sits beside the copy, never under it, so no text is
+  // covered and nothing in the layout moves. Touch screens keep the full rail
+  // from CSS.
   const pathway = root.querySelector("[data-pathway]");
   if (pathway) {
-    const trail = pathway.querySelector(".pathway__trail");
-    if (trail) {
+    const steps = Array.from(pathway.querySelectorAll(".pathway__step"));
+    if (steps.length > 1) {
+      const paint = function (clientY) {
+        steps.forEach(function (step, index) {
+          const next = steps[index + 1];
+          if (!next) return;
+          const node = step.querySelector(".pathway__node");
+          const radius = node ? node.offsetHeight / 2 : 0;
+          const start = step.getBoundingClientRect().top + radius;
+          const end = next.getBoundingClientRect().top;
+          const fill = end > start ? Math.min(1, Math.max(0, (clientY - start) / (end - start))) : 0;
+          step.style.setProperty("--pw-fill", String(fill));
+        });
+      };
       pathway.addEventListener("pointermove", function (event) {
         if (reduceMotion.matches) return;
-        const rect = pathway.getBoundingClientRect();
-        if (!rect.width) return;
-        // The page is right-to-left: stage one sits at the right edge, so
-        // progress grows as the pointer moves leftwards.
-        const progress = Math.min(1, Math.max(0, (rect.right - event.clientX) / rect.width));
-        trail.style.transition = "none";
-        trail.style.strokeDashoffset = String(100 - 100 * progress);
+        paint(event.clientY);
       });
       pathway.addEventListener("pointerleave", function () {
-        trail.style.transition = "";
-        trail.style.strokeDashoffset = "";
+        steps.forEach(function (step) { step.style.removeProperty("--pw-fill"); });
       });
     }
   }

@@ -323,17 +323,17 @@ echo "\nthe featured-course advert becomes a three-step learning path\n";
     foreach (['انتخاب هدف و دوره مناسب','یادگیری مفاهیم و تمرین عملی','اجرای آموخته‌ها و رشد مهارت'] as $step) {
         ok(str_contains($html,h($step)),"the required stage text is present: $step");
     }
-    ok(str_contains($html,'pathway__curve')&&str_contains($html,'pathway__base'),'a continuous curve joins the stages');
-    ok(str_contains($html,'pathway__trail'),'a highlight element rides the curve');
+    ok(!str_contains($html,'pathway__curve'),'the old curve that crossed the copy is gone');
     ok(str_contains($html,'pathway__node'),'each stage sits inside a circular element');
+    ok(substr_count($html,'pathway__step--start')===2&&substr_count($html,'pathway__step--end')===1,'the copy alternates side to side');
     ok(!str_contains($html,'تضمین استخدام')&&!str_contains($html,'تضمین درآمد'),'the section promises no outcome');
     $js=file_get_contents(ROOT.'/public/assets/courses.js');
-    ok(str_contains($js,'pointermove')&&str_contains($js,'strokeDashoffset'),'the highlight follows the pointer along the path');
+    ok(str_contains($js,'pointermove')&&str_contains($js,'--pw-fill'),'the highlight follows the pointer down the rail');
     $css=file_get_contents(ROOT.'/public/assets/landing.css');
-    ok(str_contains($css,'.pathway__base')&&str_contains($css,'.pathway__trail'),'the path has its own drawable styles');
-    ok(preg_match('/\.pathway__curve \{[^}]*transform: scaleX\(-1\)/',$css)===1,'the path is mirrored so it reads from stage one in RTL');
-    ok(str_contains($css,'.pathway:hover .pathway__trail'),'hover brightens the route');
-    ok(str_contains($css,'.pathway__trail { stroke-dashoffset: 0; }'),'touch and reduced-motion users see the full route');
+    ok(str_contains($css,'.pathway__step:not(:last-child)::before'),'the rail is attached to each circle');
+    ok(str_contains($css,'.pathway__step--start .pathway__body')&&str_contains($css,'.pathway__step--end .pathway__body'),'the copy sits on alternating sides of the rail');
+    ok(preg_match('/\.pathway__step:not\(:last-child\)::after \{[^}]*scaleY\(var\(--pw-fill/',$css)===1,'the lit part of the rail grows as it moves down');
+    ok(str_contains($css,'.pathway__step:not(:last-child)::after { transform: scaleY(1); }'),'touch and reduced-motion users see the full rail');
     ok(!str_contains($html,'پیش از خرید بدان'),'the old section is not on the page');
 }
 
@@ -399,16 +399,20 @@ echo "\nthe page does not touch other routes\n";
     ok(str_contains($router,"if (\$path==='pricing')"),'the pricing redirect is still in place');
 }
 
-echo "\nthe Plans item leaves only the Courses header\n";
+echo "\nthe header keeps its learning links and leaves the community to the footer\n";
 {
     $html=with_query([],fn()=>page_courses());
     ok(!str_contains($html,'>پلن‌ها<'),'the Plans item is gone from the Courses header');
-    foreach (['>دوره‌ها<','>مقاله‌ها<','>پروژه‌ها<','>جامعه<','>انجمن<','>لغت‌نامه<','>درباره ما<','>تماس با ما<'] as $item) {
+    foreach (['>دوره‌ها<','>مقاله‌ها<','>پروژه‌ها<','>لغت‌نامه<','>درباره ما<','>تماس با ما<'] as $item) {
         ok(str_contains($html,$item),"the other header items are intact: $item");
     }
+    $nav=preg_match('/<nav class="main-nav".*?<\/nav>/s',$html,$m)===1 ? $m[0] : '';
+    ok($nav!==''&&!str_contains($nav,'>جامعه<')&&!str_contains($nav,'>انجمن<'),'community and forum are not in the header');
+    ok(str_contains($html,'شهر برنامه‌نویس‌ها'),'the community is named in the footer');
+    ok(str_contains($html,'>انجمن یادگیری<'),'the forum still lives in the footer');
     ok(str_contains($html,'id="plans"'),'the plans section itself stays on the page');
     $src=file_get_contents(ROOT.'/src/views.php');
-    ok(str_contains($src,"if (\$path==='courses') unset(\$mainNav['courses#plans']);"),'the removal is scoped to the courses path');
+    ok(str_contains($src,"if (\$path==='courses') unset(\$mainNav['courses#plans']);"),'the plans removal is scoped to the courses path');
     ok(str_contains($src,"if (\$path==='courses') unset(\$mobileNav['courses#plans']);"),'the mobile menu is scoped the same way');
 }
 
@@ -422,6 +426,12 @@ echo "\nheadings are never hidden behind the scroll observer\n";
     $js=file_get_contents(ROOT.'/public/assets/courses.js');
     ok(!str_contains($js,'.lp__head'),'the script does not wait to reveal headings');
     ok(str_contains($js,'"IntersectionObserver" in window'),'the reveal still degrades when unsupported');
+}
+
+echo "\nthe flagship course is priced at 3,490,000 toman\n";
+{
+    ok((COURSE_PRICES[FREE_COURSE_SLUG] ?? null)===3490000,'the one source of truth carries the new price');
+    ok(str_contains(money(3490000),'۳٬۴۹۰٬۰۰۰'),'the price prints with the toman suffix once');
 }
 
 echo "\n----------------------------------------\n";
