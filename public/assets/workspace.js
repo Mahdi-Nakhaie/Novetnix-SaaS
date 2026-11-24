@@ -855,7 +855,7 @@
     const blocked = termEl('locked');
     if (blocked) blocked.hidden = !!termPolicy.enabled;
     if (!termPolicy.enabled) {
-      if (termEl('lockedText')) termEl('lockedText').textContent = 'ترمینال اختصاصی Python در پلن حرفه‌ای فعال است. با ارتقا به پلن حرفه‌ای، ترمینال در همین صفحه باز می‌شود.';
+      if (termEl('lockedText')) termEl('lockedText').textContent = 'ترمینال اختصاصی Python در پلن پرو فعال است. با ارتقا به پلن پرو، ترمینال در همین صفحه باز می‌شود.';
     }
     termQuota();
   }
@@ -887,7 +887,7 @@
   // toast. The server sends the message; the plan shown is the one the account
   // already had, never guessed here.
   function setPlanLock(error) {
-    if (!/فعال نیست|حرفه‌ای|ارتقا|سقف/.test(error.message || '')) return;
+    if (!/فعال نیست|پرو|ارتقا|سقف/.test(error.message || '')) return;
     const locked = termEl('locked');
     if (!locked) return;
     locked.hidden = false;
@@ -1328,7 +1328,7 @@
       const title = document.createElement('h3');
       title.textContent = 'تاریخچهٔ نسخه‌ها در پلن رایگان فعال نیست';
       const text = document.createElement('p');
-      text.textContent = 'با پلن حرفه‌ای، تاریخچه و بازیابی کامل نسخه‌های پروژه در دسترس است.';
+      text.textContent = 'با پلن پرو، تاریخچه و بازیابی کامل نسخه‌های پروژه در دسترس است.';
       const link = document.createElement('a'); link.href = '/courses#plans'; link.className = 'ws-text-link'; link.textContent = 'مشاهدهٔ پلن‌ها و ارتقا';
       box.append(title, text, link); locked.append(box);
       setStatus('', null);
@@ -1809,7 +1809,7 @@
       status.textContent = snapshot.notice || 'این اعداد از سرور خوانده می‌شوند؛ سقف هر مورد را همان پلنی تعیین می‌کند که در Backend اعمال می‌شود.';
     }
   }
-  const PLAN_NAMES = {free: 'رایگان', pro: 'حرفه‌ای'};
+  const PLAN_NAMES = {free: 'رایگان', pro: 'پرو'};
   const planLabel = key => PLAN_NAMES[key] || key || '—';
   function stampFa(value) {
     if (!value) return '—';

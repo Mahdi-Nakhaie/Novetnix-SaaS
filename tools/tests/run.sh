@@ -75,6 +75,7 @@ db_suites=(
     "subscription-consolidation|tests-subscription-consolidation.php|CONSOLIDATE_DB"
     "subscription-ui|tests-subscription-ui.php|SUB_UI_DB"
     "courses-page|tests-courses-page.php|COURSES_DB"
+    "course-page|tests-course-page.php|COURSE_PAGE_DB"
     "integration-fixes|tests-integration-fixes.php|FIXES_DB"
     "usage|tests-usage.php|USAGE_DB"
     "state-sync|tests-state-sync.php|STATE_DB"
@@ -91,6 +92,17 @@ done
 
 if wanted restore-ui; then
     run_suite restore-ui "$TESTS/tests-restore-ui.php" ""
+fi
+
+# The exclusive-FAQ behaviour is a plain unit test of the shipped script, run
+# where a JavaScript engine exists. It never opens a browser.
+if wanted courses-faq; then
+    if command -v node >/dev/null 2>&1; then
+        printf '\n== courses-faq\n'
+        if node "$TESTS/tests-courses-faq.js"; then PASSED=$((PASSED+1)); else FAILED=$((FAILED+1)); say "  FAILED: courses-faq"; fi
+    else
+        say "  SKIP courses-faq — no JavaScript engine on this host."
+    fi
 fi
 
 # --- terminal suites ------------------------------------------------------

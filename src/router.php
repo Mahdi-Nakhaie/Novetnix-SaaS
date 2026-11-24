@@ -29,8 +29,8 @@ function route(): void {
     if ($path==='dashboard/darycheh' || preg_match('~^dashboard/darycheh/([1-9][0-9]*)$~D',$path,$darychehMatch)) {
         $u=require_user();
         if (!entitlement_can_darycheh($u)) {
-            head_page('دریچه','این بخش در پلن حرفه‌ای در دسترس است.',true); notice();
-            echo '<main class="panel-content"><div class="empty-state"><span class="eyebrow">دسترسی محدود</span><h1>دریچه برای پلن شما فعال نیست</h1><p>دریچه فقط در پلن حرفه‌ای در دسترس است. برای استفاده از این بخش، پلن خود را ارتقا دهید.</p><div class="hero-actions">';
+            head_page('دریچه','این بخش در پلن پرو در دسترس است.',true); notice();
+            echo '<main class="panel-content"><div class="empty-state"><span class="eyebrow">دسترسی محدود</span><h1>دریچه برای پلن شما فعال نیست</h1><p>دریچه فقط در پلن پرو در دسترس است. برای استفاده از این بخش، پلن خود را ارتقا دهید.</p><div class="hero-actions">';
             linkto('courses#plans','مشاهدهٔ پلن‌ها ←','btn btn-primary'); linkto('dashboard/subscription','وضعیت اشتراک من','btn btn-outline');
             echo '</div></div></main>'; foot_page(true); return;
         }
@@ -92,6 +92,42 @@ function route(): void {
         $u=user();
         if (!$u || empty($u['id'])) { http_response_code(401); echo json_encode(['error'=>'ورود لازم است.'],JSON_UNESCAPED_UNICODE); return; }
         echo json_encode(entitlement_subscription_state($u),JSON_UNESCAPED_UNICODE|JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT);
+        return;
+    }
+    // Live search for the courses page. Both endpoints read the same rows the
+    // listing renders, so a suggestion or a result fragment can never name a
+    // course the page would not show.
+    if ($path==='api/courses/suggest') {
+        header('Content-Type: application/json; charset=utf-8');
+        header('Cache-Control: public, max-age=30');
+        try {
+            $query=(string)($_GET['q'] ?? '');
+            echo json_encode(['suggestions'=>courses_suggestions($query)],JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE|JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT);
+        } catch (Throwable $e) {
+            http_response_code(503);
+            echo json_encode(['error'=>'جست‌وجو موقتاً در دسترس نیست.'],JSON_UNESCAPED_UNICODE);
+        }
+        return;
+    }
+    if ($path==='api/courses/results') {
+        header('Content-Type: application/json; charset=utf-8');
+        // The fragment carries the viewer's own access state, so it is never shared.
+        header('Cache-Control: private, no-store');
+        try {
+            global $me;
+            $state=courses_query_state();
+            $rows=courses_filter(courses_index_rows(),$state);
+            $html=$rows ? courses_grid($rows,$me,courses_enrollments($me)) : courses_empty_state($state);
+            echo json_encode([
+                'total'=>count($rows),
+                'count'=>($rows ? fa(count($rows)).' دوره' : 'دوره‌ای پیدا نشد'),
+                'html'=>$html,
+                'url'=>courses_url($state),
+            ],JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE|JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT);
+        } catch (Throwable $e) {
+            http_response_code(503);
+            echo json_encode(['error'=>'فهرست دوره‌ها موقتاً در دسترس نیست.'],JSON_UNESCAPED_UNICODE);
+        }
         return;
     }
     if ($path==='glossary/suggest') {
@@ -219,24 +255,13 @@ function course_start_action(array $course,?array $me,bool $enrolled,string $cla
     form_start('courses/enroll');
     echo '<input type="hidden" name="slug" value="'.h($course['slug']).'"><button class="'.h($class).'">شروع یادگیری دوره ←</button></form>';
 }
+// Every course is rendered by one template; nothing about a specific course
+// lives here.
 function page_course(string $slug): void {
     global $me;
     $course=q("SELECT id,slug,title,description,estimated_duration_minutes FROM courses WHERE slug=? AND status='published'",[$slug])->fetch();
     if (!$course) { page_not_found(); return; }
-    if ($slug===FREE_COURSE_SLUG) { page_free_course($course); return; }
-    $lessons=q("SELECT title,position,duration_minutes,status FROM lessons WHERE course_id=? AND status='published' ORDER BY position ASC",[$course['id']])->fetchAll();
-    $duration=$course['estimated_duration_minutes'];
-    if ($duration===null) {
-        $lessonDurations=array_column($lessons,'duration_minutes');
-        $duration=$lessonDurations && !in_array(null,$lessonDurations,true) ? array_sum($lessonDurations) : null;
-    }
-    $durationLabel=$duration===null ? 'مدت ثبت نشده' : fa((int)$duration).' دقیقه';
-    $enrolled=$me && trim($me['name'])!=='' && (bool)q('SELECT 1 FROM enrollments WHERE user_id=? AND course_slug=?',[$me['id'],$course['slug']])->fetchColumn();
-    $owned=$enrolled || ($me && entitlement_can_course($me,$course['slug']));
-    head_page($course['title'],$course['description']); notice(); echo '<main class="course-overview"><section class="course-overview-hero"><div class="container narrow-container"><span class="eyebrow">مسیر یادگیری · دوره</span><h1>'.h($course['title']).'</h1><p class="lead">'.h($course['description']).'</p><div class="article-meta"><span>'.$durationLabel.'</span><span>'.fa(count($lessons)).' جلسه</span><span>'.($owned?'دسترسی فعال':'دورهٔ پولی').'</span><span>یادگیری پروژه‌محور</span></div><div class="course-hero-actions">'; course_start_action($course,$me,$enrolled,'btn btn-primary'); echo '</div></div></section><section class="section container narrow-container"><div class="course-overview-grid"><div><span class="eyebrow">برای چه کسی؟</span><h2>شروعی روشن برای ساختن با AI</h2><p class="muted">برای مبتدی‌هایی که می‌خواهند مفاهیم هوش مصنوعی را با یک مسیر عملی و قابل فهم یاد بگیرند.</p></div><div class="course-audience-list"><span>مبتدی و علاقه‌مند به AI</span><span>یادگیری همراه با پروژه</span><span>حرکت از مفهوم به اجرا</span></div></div></section><section class="section alt-section"><div class="container"><div class="section-header"><span class="eyebrow">خروجی دوره</span><h2>چه چیزهایی یاد می‌گیری؟</h2></div><div class="features-grid course-benefits"><article class="feature"><h3>مفاهیم پایه AI</h3><p>درک اصولی مفاهیم مهم بدون پیچیده‌گویی.</p></article><article class="feature"><h3>روند ساخت پروژه</h3><p>آشنایی با مسیر تبدیل ایده به یک نمونه عملی.</p></article><article class="feature"><h3>تمرین واقعی</h3><p>یادگیری با مثال‌هایی که به ساختن کمک می‌کنند.</p></article><article class="feature"><h3>حرکت به اجرا</h3><p>اتصال دانسته‌ها به یک تجربه قابل ارائه.</p></article></div></div></section><section class="section container narrow-container"><div class="section-header"><span class="eyebrow">Curriculum</span><h2>مسیر جلسات</h2><p>جلسه‌ها از محتوای منتشرشدهٔ همین Course ساخته می‌شوند.</p></div>';
-    if (!$lessons) echo '<div class="empty-state">هنوز جلسه‌ای برای این دوره منتشر نشده است.</div>';
-    else { echo '<div class="lesson-list">'; foreach ($lessons as $lesson) { echo '<article class="lesson-card"><div class="lesson-number">'.fa((int)$lesson['position']).'</div><div><div class="meta-row"><span class="pill">منتشرشده</span><span>'.($lesson['duration_minutes']===null?'مدت ثبت نشده':fa((int)$lesson['duration_minutes']).' دقیقه').'</span></div><h3>'.h($lesson['title']).'</h3></div></article>'; } echo '</div>'; }
-    echo '<div class="cta-panel course-final-cta"><span class="eyebrow">قدم بعدی</span><h2>آماده‌ای شروع کنی؟</h2><p>'.($owned?'از اولین جلسه شروع کن و قدم‌به‌قدم جلو برو.':'دوره را به سبد خرید اضافه کن و پس از پرداخت، به همهٔ جلسه‌ها دسترسی پیدا کن.').'</p>'; course_start_action($course,$me,$enrolled,'btn btn-light'); echo '</div></section></main>'; foot_page();
+    render_course_page($course,$me);
 }
 function page_projects(): void {
     echo '<main><section class="page-hero container projects-hero"><span class="eyebrow">پروژه‌ها</span><h1>یادگیری با ساختن، نه فقط خواندن</h1><p>'.fa(count(PROJECTS)).' پروژه؛ از ۲۴ تمرین پایتون مقدماتی تا یادگیری ماشین، با پیش‌نیاز، ورودی، خروجی و ارزیابی واقعی.</p>';

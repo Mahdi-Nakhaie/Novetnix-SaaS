@@ -17,12 +17,14 @@ function head_page(string $title,string $description='',bool $panel=false,bool $
         if ($me && trim($me['name'])!=='') echo '<script src="/assets/free-course.js?v=2" defer></script>';
     }
     if ($path==='' || $path==='articles' || str_starts_with($path,'articles/')) echo '<link rel="stylesheet" href="/assets/articles.css?v=4">';
-    if ($path==='') echo '<link rel="stylesheet" href="/assets/landing.css?v=20"><script src="/assets/three.min.js?v=1" defer></script><script src="/assets/three-scene.js?v=1" defer></script><script src="/assets/landing.js?v=7" defer></script>';
+    if ($path==='') echo '<link rel="stylesheet" href="/assets/landing.css?v=22"><script src="/assets/three.min.js?v=1" defer></script><script src="/assets/three-scene.js?v=1" defer></script><script src="/assets/landing.js?v=7" defer></script>';
     // The courses page reuses the landing's visual language (surfaces, hero
     // rhythm, drifting chips, 3D cover) but not its WebGL scene or rail script.
-    if ($path==='courses') echo '<link rel="stylesheet" href="/assets/landing.css?v=20"><script src="/assets/courses.js?v=2" defer></script>';
+    if ($path==='courses') echo '<link rel="stylesheet" href="/assets/landing.css?v=22"><script src="/assets/courses.js?v=3" defer></script>';
+    // A single course page shares the landing styles but not the catalog script.
+    if (str_starts_with($path,'course/')) echo '<link rel="stylesheet" href="/assets/landing.css?v=22">';
     if ($path==='about') echo '<link rel="stylesheet" href="/assets/about.css?v=4"><script src="/assets/about.js?v=3" defer></script>';
-    if ($path==='contact') echo '<link rel="stylesheet" href="/assets/landing.css?v=20"><link rel="stylesheet" href="/assets/contact.css?v=3"><script src="/assets/contact.js?v=1" defer></script>';
+    if ($path==='contact') echo '<link rel="stylesheet" href="/assets/landing.css?v=22"><link rel="stylesheet" href="/assets/contact.css?v=3"><script src="/assets/contact.js?v=1" defer></script>';
     $darychehAssets=($path==='dashboard/darycheh' || str_starts_with($path,'dashboard/darycheh/')) ? '<link rel="stylesheet" href="/assets/darycheh.css?v=1"><script src="/assets/darycheh.js?v=1" defer></script>' : '';
     if (!$panel) echo '<link rel="stylesheet" href="/assets/header.css?v=10">';
     $adminPanel=$panel && ($me['role'] ?? '')==='admin';
@@ -286,13 +288,36 @@ function plan_cta(string $id,bool $featured,?array $viewer): void {
         return;
     }
     if ($current==='pro_active' && ($state['plan'] ?? null)==='pro') { echo '<span class="pricing-cta-note btn btn-outline full" aria-disabled="true">پلن فعلی شما</span>'; return; }
-    if ($current==='expired' && $state && ($state['expired']['plan'] ?? '')==='pro') { linkto('courses#plans','تمدید پلن حرفه‌ای','btn btn-primary full'); return; }
-    if (plan_is_available($id)) plan_purchase_button($id,'btn '.($featured?'btn-primary':'btn-outline').' full');
+    if ($current==='expired' && $state && ($state['expired']['plan'] ?? '')==='pro') { linkto('courses#plans','تمدید پلن پرو','btn btn-primary full'); return; }
+    if (plan_is_available($id)) plan_purchase_button($id,'btn '.($featured?'btn-primary':'btn-outline').' full','ارتقا به این پلن');
     else linkto('courses#plans','دیدن جزئیات پلن','btn btn-outline full');
 }
-function plan_cards(bool $short=false): void {
+/* The plan cards are shared by the dashboard and the courses page. The dark
+ * variant is the one the courses page shows; it carries only what the plan
+ * table can prove: name, price, one-line description, four real features and
+ * the CTA that matches the viewer's state. */
+function plan_cards(bool $short=false,string $variant='light'): void {
     global $me;
     $available=available_plan_ids();
+    if ($variant==='dark') {
+        echo '<div class="plans-band__grid">';
+        foreach ($available as $id) {
+            $p=PLANS[$id];
+            $featured=$id==='pro';
+            echo '<article class="planx'.($featured?' planx--pro':'').'" data-plan="'.h($id).'">';
+            echo '<h3 class="planx__name">'.h($p['name']).'</h3>';
+            echo '<p class="planx__price">'.($p['price']?money((int)$p['price']):'رایگان').($p['price']?'<small>تومان / هر '.fa(BILLING_PERIOD_DAYS).' روز</small>':'<small>برای همیشه</small>').'</p>';
+            echo '<p class="planx__desc">'.h($p['summary']).'</p>';
+            echo '<ul class="planx__list">';
+            foreach (array_slice($p['features'],0,4) as $feature) echo '<li>'.h($feature).'</li>';
+            echo '</ul>';
+            echo '<div class="planx__cta">';
+            plan_cta($id,$featured,$me ?? null);
+            echo '</div></article>';
+        }
+        echo '</div>';
+        return;
+    }
     echo '<div class="pricing-grid pricing-grid-active">';
     foreach ($available as $id) {
         $p=PLANS[$id];
@@ -306,33 +331,13 @@ function plan_cards(bool $short=false): void {
     }
     echo '</div>';
 }
-// The plan cards and the two-column comparison now live on the courses page,
-// where the standalone pricing page used to be. Every row comes from COMPARISON
-// so the table and the backend ceilings cannot disagree.
+// The plans section, its comparison table and the educational block are built
+// by the courses page module. This wrapper stays so any caller that only wants
+// the plans still gets the same three sections in the same order.
 function plan_section(): void {
-    echo '<section class="section container" id="plans" aria-labelledby="plans-title"><div class="section-header"><span class="eyebrow">پلن‌های Noventix</span><h2 id="plans-title">دو پلن ساده برای شروع و کار جدی</h2><p>پلن رایگان برای شروع و پلن حرفه‌ای برای دسترسی کامل به میزکار، پروژه‌های تخصصی و ترمینال. خرید اشتراک، دوره‌های پولی را باز نمی‌کند؛ آن‌ها جدا خریداری می‌شوند.</p></div>';
-    plan_cards();
-    echo '</section>';
-    echo '<section class="section container" id="plan-features" aria-labelledby="plan-features-title"><div class="section-header"><span class="eyebrow">امکانات پلن‌ها</span><h2 id="plan-features-title">مقایسهٔ کامل رایگان و حرفه‌ای</h2><p>هر ردیف از همان سقف‌هایی می‌آید که سرور اعمال می‌کند؛ چیزی بیش از امکانات واقعی وعده داده نمی‌شود.</p></div><div class="plan-comparison-shell"><div class="plan-comparison-scroll" role="region" tabindex="0" aria-label="جدول مقایسهٔ پلن رایگان و حرفه‌ای"><table class="plan-comparison-table"><caption>مقایسهٔ امکانات پلن رایگان و حرفه‌ای</caption><thead><tr><th scope="col">امکانات</th><th scope="col">رایگان</th><th scope="col">حرفه‌ای</th></tr></thead><tbody>';
-    foreach (COMPARISON_GROUPS as $group=>$rows) {
-        echo '<tr class="plan-comparison-group"><th scope="rowgroup" colspan="3">'.h($group).'</th></tr>';
-        foreach ($rows as $label) {
-            if (!isset(COMPARISON[$label])) continue;
-            echo '<tr><th scope="row">'.h($label).'</th>';
-            foreach (array_slice(COMPARISON[$label],0,2) as $value) echo '<td>'.h($value).'</td>';
-            echo '</tr>';
-        }
-    }
-    echo '</tbody></table></div></div></section>';
-    echo '<section class="section container"><div class="pricing-terms"><div class="section-header"><span class="eyebrow">شرایط پرداخت</span><h2>پیش از خرید بدان</h2></div><div class="pricing-terms-grid">';
-    foreach ([
-        ['مدت اشتراک','هر پرداخت یک دورهٔ '.fa(BILLING_PERIOD_DAYS).' روزهٔ پلن حرفه‌ای فعال می‌کند.'],
-        ['تمدید','تمدید همان پلن به زمان باقی‌مانده اضافه می‌شود.'],
-        ['دوره‌های پولی','خرید اشتراک، دوره‌های پولی را باز نمی‌کند؛ هر دوره جدا خریداری می‌شود.'],
-        ['فعال‌سازی','دسترسی فقط پس از تأیید پرداخت باز می‌شود.'],
-        ['پایان دوره','با پایان اشتراک، حساب و پروژه‌ها حذف نمی‌شوند.'],
-    ] as [$title,$text]) echo '<article class="pricing-term"><h3>'.h($title).'</h3><p>'.h($text).'</p></article>';
-    echo '</div></div><div class="pricing-start"><div><h2>پلن مناسب مسیرت را انتخاب کن</h2><p>با پلن رایگان شروع کن و هر وقت به منابع بیشتر نیاز داشتی به حرفه‌ای ارتقا بده.</p></div>'; linkto('register','ساخت حساب و شروع ←','btn btn-primary'); echo '</div></section>';
+    courses_plans_section();
+    courses_comparison_section();
+    courses_education_section();
 }
 function community_post_controls(array $post,?array $viewer,string $returnTo): void {
     $id=(int)$post['id'];
@@ -384,61 +389,13 @@ function home(array $courses): void {
     echo '<section class="section container"><div class="section-row home-section-row">'; section_header('یادگیری در عمل','پروژه‌هایی برای دنیای واقعی','از مسئله‌های کوچک شروع کن و به ساختن راه‌حل‌های قابل ارائه برس.'); linkto('projects','همه پروژه‌ها ←','btn btn-outline home-section-link'); echo '</div>'; project_cards(3); echo '</section>';
     echo '<section class="section dark-band"><div class="container band-inner"><div><span class="eyebrow">یادگیری که به عمل می‌رسد</span><h2>هر مفهوم،<br>یک قدم برای ساختن.</h2><p>مسئله را بفهم، راه‌حل را امتحان کن و مهارتی بساز که در موقعیت‌های تازه هم به کارت بیاید.</p>'; linkto('about','درباره رویکرد ما ←','btn btn-light'); echo '</div><div class="band-steps"><div><span>01</span><strong>درک مفهوم</strong><small>با سؤال درست شروع کن</small></div><div><span>02</span><strong>ساخت پروژه</strong><small>راه‌حل را امتحان کن</small></div><div><span>03</span><strong>انتقال مهارت</strong><small>در مسئله تازه مستقل باش</small></div></div></div></section>';
     echo '<section class="section container"><div class="section-header"><span class="eyebrow">برای شروع، نه وعدهٔ استخدام</span><h2>می‌دانی، اما هنوز نمی‌سازی؟</h2><p>Noventix برای مبتدی‌هایی است که می‌خواهند برنامه‌نویسی و هوش مصنوعی را با حل مسئله و تمرین واقعی یاد بگیرند.</p></div><div class="features-grid"><article class="feature"><h3>۱. حساب بساز</h3><p>نام، شماره و رمز را ثبت کن و همان‌جا وارد سایت شو.</p></article><article class="feature"><h3>۲. دورهٔ رایگان را شروع کن</h3><p>از صفحهٔ دوره، ثبت‌نام کن؛ جلسه‌ها و آزمون‌های موجود در پنل در دسترس‌اند. تکمیل درس به پاسخ آزمون وابسته است، نه صرفاً بازکردن ویدئو.</p></article><article class="feature"><h3>۳. تمرین کن و برگرد</h3><p>فایل‌های تمرینت را در میزکار خصوصی ذخیره کن. اجرای کد به اتصال سرویس ایزوله وابسته است؛ پخش آپارات به‌تنهایی پیشرفت خودکار ثبت نمی‌کند.</p></article></div></section>';
-    echo '<section class="section container"><div class="section-header"><span class="eyebrow">پلن‌های Noventix</span><h2>پلن مناسب مسیرت</h2><p>دو پلن ساده: رایگان برای شروع و حرفه‌ای برای کار جدی؛ هر کدام با منابع اجرا و سقف پروژهٔ خودش.</p></div>'; upcoming_plan_cards(); echo '<div class="home-plans-link">'; linkto('courses#plans','مشاهدهٔ امکانات پلن‌ها','btn btn-outline'); echo '</div></section>';
+    echo '<section class="section container"><div class="section-header"><span class="eyebrow">پلن‌های Noventix</span><h2>پلن مناسب مسیرت</h2><p>دو پلن ساده: رایگان برای شروع و پرو برای کار جدی؛ هر کدام با منابع اجرا و سقف پروژهٔ خودش.</p></div>'; upcoming_plan_cards(); echo '<div class="home-plans-link">'; linkto('courses#plans','مشاهدهٔ امکانات پلن‌ها','btn btn-outline'); echo '</div></section>';
     echo '<section class="section container"><div class="cta-panel"><span class="eyebrow">آینده از همین قدم شروع می‌شود</span><h2>پروژه بعدی‌ات منتظر توست.</h2><p>مسیرت را انتخاب کن، یاد بگیر و چیزی بساز که بتوانی به آن افتخار کنی.</p>'; linkto('login','رایگان شروع کن ←','btn btn-light'); echo '</div></section></main>';
 }
 function panel_head(string $title,string $sub): void { echo '<div class="panel-heading"><h1>'.h($title).'</h1><p>'.h($sub).'</p></div>'; }
 function course_workspace_duration(?int $minutes): string { return $minutes===null ? 'مدت ثبت نشده' : fa($minutes).' دقیقه'; }
 function course_workspace_lesson_link(string $slug,array $lesson): string { return h(url('dashboard/course/'.$slug.'?lesson='.(int)$lesson['id'])); }
-function page_free_course(array $course): void {
-    global $me;
-    $signedIn=$me && trim($me['name'])!=='';
-    $owned=$signedIn && user_can_course($me,$course['slug']);
-    $lessons=q("SELECT id,title,content,position,duration_minutes FROM lessons WHERE course_id=? AND status='published' ORDER BY position ASC",[(int)$course['id']])->fetchAll();
-    $total=count($lessons);
-    $duration=$course['estimated_duration_minutes'];
-    if ($duration===null && $lessons) {
-        $durations=array_column($lessons,'duration_minutes');
-        $duration=!in_array(null,$durations,true) ? array_sum($durations) : null;
-    }
-    $durationLabel=$duration===null ? 'مدت ثبت نشده' : fa((int)$duration).' دقیقه';
-    $price=course_product_price($course);
-    $cartKey='course:'.$course['slug'];
-    $inCart=isset($_SESSION['cart'][$cartKey]);
-    $quizzes=0;
-    foreach ($lessons as $lesson) if (lesson_quiz_for_lesson((int)$lesson['id'])!==null) $quizzes++;
-    $passPercent=null;
-    foreach ($lessons as $lesson) { $quiz=lesson_quiz_for_lesson((int)$lesson['id']); if ($quiz!==null) { $passPercent=(int)$quiz['pass_percent']; break; } }
-    head_page($course['title'],$course['description'],false,true);
-    notice();
-    echo '<main class="course-sales"><section class="course-sales-hero"><div class="container course-sales-hero-grid"><div class="course-sales-intro"><nav class="fc-breadcrumb" aria-label="مسیر صفحه">';
-    linkto('','خانه'); echo '<span aria-hidden="true">/</span>'; linkto('courses','دوره‌ها'); echo '<span aria-hidden="true">/</span><span aria-current="page">'.h($course['title']).'</span></nav><span class="fc-eyebrow"><span aria-hidden="true"></span>دورهٔ پروژه‌محور · هوش مصنوعی</span><h1>'.h($course['title']).'</h1><p class="fc-lead">'.h($course['description']).'</p><ul class="fc-facts"><li>'.fa($total).' جلسه</li><li>'.h($durationLabel).'</li><li>آزمون پایان هر جلسه</li><li>دسترسی دائمی پس از خرید</li></ul><div class="course-sales-actions">';
-    if ($owned) linkto('dashboard/course/'.$course['slug'],'ورود به فضای یادگیری ←','btn btn-primary');
-    elseif ($inCart) linkto('cart','مشاهدهٔ سبد خرید ←','btn btn-primary');
-    else { form_start('cart/add'); echo '<input type="hidden" name="key" value="'.h($cartKey).'"><button class="btn btn-primary">افزودن به سبد خرید · '.money($price).'</button></form>'; }
-    echo '<a href="#course-sessions" class="fc-text-link">دیدن سرفصل‌ها</a></div></div><aside class="course-sales-card" aria-label="خرید دوره"><span class="course-sales-badge">دسترسی کامل به دوره</span><div class="course-sales-price">'.money($price).'</div><ul class="course-sales-includes"><li>'.fa($total).' جلسهٔ ویدیویی و متن درس</li><li>آزمون پایان هر جلسه با بازخورد نمره</li><li>فایل‌های تمرین و نوت‌بوک جلسه‌ها</li><li>دسترسی به فضای یادگیری و پیشرفت</li></ul>';
-    if ($owned) linkto('dashboard/course/'.$course['slug'],'ادامهٔ یادگیری ←','btn btn-primary full');
-    elseif ($inCart) linkto('cart','تکمیل خرید از سبد ←','btn btn-primary full');
-    else { form_start('cart/add'); echo '<input type="hidden" name="key" value="'.h($cartKey).'"><button class="btn btn-primary full">افزودن به سبد و خرید</button></form>'; }
-    echo '<p class="course-sales-note">پس از تأیید پرداخت، دسترسی به همهٔ جلسه‌ها در حساب شما فعال می‌شود.</p></aside></div></section>';
-    echo '<section class="section container course-sales-body"><div class="course-sales-main"><section class="course-sales-block"><span class="eyebrow">دربارهٔ دوره</span><h2>این دوره چه مسئله‌ای را حل می‌کند؟</h2><p>بیشتر کسانی که یادگیری هوش مصنوعی را شروع می‌کنند، چند هفته بعد وسط مسیر رها می‌کنند: فایل‌ها و ویدیوهای آموزشی این‌ور و آن‌ور پراکنده‌اند، معلوم نیست بعد از «مفاهیم پایه» چه باید خواند، و هیچ‌جا سنجیده نمی‌شود که آیا واقعاً چیزی یاد گرفته‌ای یا فقط ویدیو تماشا کرده‌ای.</p><p>این دوره با شش جلسهٔ پیوسته، این فاصله را با ترتیب مشخص پر می‌کند: از مفهوم اولیهٔ هوش مصنوعی و نصب پایتون شروع می‌شود، تا پروژه‌های واقعی تشخیص چهره، پیش‌بینی CO۲، تشخیص دیابت و خوشه‌بندی ارقام دست‌نویس جلو می‌رود. هر جلسه با آزمونی بر اساس همان محتوا بسته می‌شود و جلسهٔ بعد تا قبولی در آن آزمون باز نمی‌شود؛ بنابراین پیشرفت شما به تماشاکردن ویدیو وابسته نیست.</p><p>در پایان دوره نه فقط چند مفهوم را شنیده‌اید، بلکه با کد و دادهٔ واقعی کار کرده‌اید: داده را خوانده و پاک‌سازی کرده‌اید، یک مدل را آموزش داده‌اید، نتیجه‌اش را با معیارهای درست سنجیده‌اید و تصمیم گرفته‌اید کدام مدل برای مسئله بهتر است. همین مهارت است که در پروژه بعدی هم به کارتان می‌آید.</p></section>';
-    echo '<section class="course-sales-block"><span class="eyebrow">این دوره برای چه کسی است</span><h2>برای این افراد ساخته شده است</h2><div class="course-sales-grid"><article><h3>تازه‌کار در هوش مصنوعی</h3><p>هیچ پیش‌زمینه‌ای در هوش مصنوعی نداری و می‌خواهی از صفر، با ترتیب درست و بدون پراکندگی شروع کنی.</p></article><article><h3>دانشجو و کارآموز</h3><p>دانشگاه یا منابع پراکنده را خوانده‌ای، اما وقتی می‌خواهی خودت کد بزنی، نمی‌دانی از کدام مفهوم شروع کنی و چطور ارزیابی کنی.</p></article><article><h3>علاقه‌مند به پایتون</h3><p>پایتون را در حد مقدماتی می‌شناسی و می‌خواهی آن را در پروژه‌های واقعی داده و مدل به کار ببری.</p></article></div><p class="muted">اگر فقط دنبال تماشا کردن ویدیو بدون تمرین هستید، این دوره ممکن است برای شما مناسب نباشد؛ هر جلسه به یک تمرین و آزمون عملی ختم می‌شود.</p></section>';
-    echo '<section class="course-sales-block"><span class="eyebrow">پیش‌نیازها</span><h2>پیش از شروع چه چیزی لازم است؟</h2><ul class="course-sales-list"><li>یک کامپیوتر با اینترنت برای تماشای جلسه‌ها و اجرای تمرین‌ها</li><li>آشنایی مقدماتی با کامپیوتر و نصب نرم‌افزار</li><li>نیازی به دانش قبلی از هوش مصنوعی نیست؛ جلسهٔ اول از مفاهیم پایه آغاز می‌شود</li><li>نیازی به پیش‌زمینهٔ برنامه‌نویسی نیست؛ جلسهٔ دوم نصب پایتون و محیط مجازی را قدم‌به‌قدم توضیح می‌دهد</li></ul></section>';
-    echo '<section class="course-sales-block"><span class="eyebrow">خروجی دوره</span><h2>پس از تکمیل دوره چه توانایی‌هایی به دست می‌آوری؟</h2><div class="course-sales-grid"><article><h3>تفکیک مفاهیم</h3><p>تفاوت هوش مصنوعی، یادگیری ماشین و یادگیری عمیق، و تفاوت یادگیری نظارت‌شده با بدون نظارت را دقیق توضیح می‌دهی.</p></article><article><h3>کار با داده</h3><p>داده را با pandas می‌خوانی، مقادیر گمشده و تکراری را بررسی می‌کنی، توزیع و همبستگی را با هیستوگرام و heatmap می‌بینی.</p></article><article><h3>ساخت و ارزیابی مدل</h3><p>مدل‌های رگرسیون و دسته‌بندی را آموزش می‌دهی و با MAE، RMSE، R² و دقت مقایسه می‌کنی؛ می‌دانی چه وقت کدام معیار را ببینی.</p></article><article><h3>کار با تصویر</h3><p>تصویر را با OpenCV می‌خوانی، رنگ را تبدیل می‌کنی، تغییر اندازه و آستانه‌گذاری می‌دهی و چهره را با Haar Cascade پیدا می‌کنی.</p></article><article><h3>یادگیری بدون نظارت</h3><p>داده بدون برچسب را با KMeans خوشه‌بندی می‌کنی، با PCA بُعد را کم می‌کنی و کیفیت خوشه‌ها را با Silhouette، NMI و ARI می‌سنجی.</p></article><article><h3>انتخاب مدل</h3><p>بین LinearRegression، KNN، درخت تصمیم، RandomForest، XGBoost و SVM بر اساس معیار، نه حدس، تصمیم می‌گیری.</p></article></div></section>';
-    echo '<section id="course-sessions" class="course-sales-block"><span class="eyebrow">سرفصل‌ها</span><h2>محتوای جلسه‌ها</h2><p class="muted">'.fa($total).' جلسه، هر جلسه '.fa($quizzes).' آزمون دارد؛ جلسهٔ بعد پس از قبولی در آزمون جلسهٔ قبل باز می‌شود.</p><ol class="course-sales-sessions">';
-    foreach ($lessons as $lesson) echo '<li><span class="course-sales-session-n">'.fa(str_pad((string)((int)$lesson['position']),2,'0',STR_PAD_LEFT)).'</span><div><h3>'.h($lesson['title']).'</h3><p>'.h(mb_substr(trim(strip_tags((string)$lesson['content'])),0,150)).'…</p></div><small>'.($lesson['duration_minutes']===null?'—':fa((int)$lesson['duration_minutes']).' دقیقه').'</small></li>';
-    if (!$lessons) echo '<li><span class="course-sales-session-n">—</span><div><h3>جلسه‌ای منتشر نشده</h3><p>به‌زودی.</p></div></li>';
-    echo '</ol></section>';
-    echo '<section class="course-sales-block"><span class="eyebrow">پروژه‌ها و تمرین‌ها</span><h2>در طول دوره چه چیزی می‌سازی؟</h2><ul class="course-sales-list"><li>پروژهٔ تشخیص چهره با OpenCV و Haar Cascade — خواندن تصویر، تبدیل رنگ، تغییر اندازه و کشیدن کادر دور چهره</li><li>پیش‌بینی دی‌اکسید کربن خودرو با پنج مدل رگرسیون و مقایسه با MAE و RMSE</li><li>تشخیص دیابت با هشت مدل دسته‌بندی پس از مقیاس‌بندی داده</li><li>خوشه‌بندی ارقام دست‌نویس با KMeans و PCA، انتخاب تعداد خوشه با روش Elbow و Silhouette</li></ul></section>';
-    echo '<section class="course-sales-block"><span class="eyebrow">روش آموزش و ارزیابی</span><h2>چطور یاد می‌گیری؟</h2><p>هر جلسه یک ویدیو و متن درس دارد که همان موضوع را با کد و دادهٔ واقعی پیش می‌برد. در پایان هر جلسه یک آزمون '.fa($passPercent ?? 80).' درصدی از همان محتوا برگزار می‌شود؛ اگر قبول شوی، جلسه تکمیل و جلسهٔ بعد باز می‌شود. اگر قبول نشوی، نمره و پاسخ‌هایت ثبت می‌شود تا بدانی کدام بخش را باید مرور کنی و می‌توانی دوباره تلاش کنی.</p><p>این ساختار سه چیز را تضمین می‌کند: هر جلسه را واقعاً بفهمی، جایی برای جا ماندن بی‌صدا نباشد و پیشرفتت قابل مشاهده باشد. نمرهٔ هر آزمون و وضعیت هر جلسه در حساب شما ذخیره می‌شود.</p></section>';
-    echo '<section class="course-sales-block"><span class="eyebrow">چرا این دوره؟</span><h2>مزیت این دوره نسبت به یادگیری پراکنده</h2><div class="course-sales-grid"><article><h3>مسیر پیوسته</h3><p>جلسه‌ها به ترتیب و با پیش‌نیاز مشخص چیده شده‌اند؛ لازم نیست ترتیب یادگیری را خودت حدس بزنی.</p></article><article><h3>تمرین واقعی</h3><p>هر مفهوم با کد و دادهٔ واقعی همراه است، نه فقط اسلاید و تعریف.</p></article><article><h3>ارزیابی مرحله‌ای</h3><p>آزمون هر جلسه نشان می‌دهد کجا را فهمیده‌ای و کجا باید مرور کنی.</p></article><article><h3>پیشرفت قابل مشاهده</h3><p>وضعیت هر جلسه و نمرهٔ آزمون‌ها در پنل ذخیره می‌شود.</p></article></div><h3 class="course-sales-subhead">این دوره برای چه کسی مناسب نیست</h3><ul class="course-sales-list"><li>اگر به دنبال مدرک دانشگاهی یا گواهی رسمی هستید؛ این دوره یک مسیر آموزشی عملی است، نه مدرک رسمی.</li><li>اگر فقط می‌خواهید چند مفهوم را تماشا کنید و وقت تمرین و آزمون را ندارید.</li><li>اگر انتظار پشتیبانی اختصاصی یک‌به‌یک دارید؛ پشتیبانی آموزشی از طریق مرکز پشتیبانی و انجمن انجام می‌شود.</li></ul></section></div>';
-    echo '<aside class="course-sales-side"><section class="course-sales-buy"><span class="eyebrow">خرید دوره</span><div class="course-sales-price">'.money($price).'</div><p>دسترسی به همهٔ جلسه‌ها، آزمون‌ها و فایل‌های تمرین پس از تأیید پرداخت فعال می‌شود.</p>';
-    if ($owned) linkto('dashboard/course/'.$course['slug'],'ورود به فضای یادگیری ←','btn btn-primary full');
-    elseif ($inCart) linkto('cart','تکمیل خرید از سبد ←','btn btn-primary full');
-    else { form_start('cart/add'); echo '<input type="hidden" name="key" value="'.h($cartKey).'"><button class="btn btn-primary full">افزودن به سبد خرید</button></form>'; }
-    echo '</section><section class="course-sales-faq"><h2>پرسش‌های متداول</h2><details><summary>آیا برای دیدن دوره باید پلن بخرم؟</summary><p>نه. خرید این دوره مستقل از پلن‌های اشتراکی است و با یک پرداخت، دسترسی دائمی به دوره فعال می‌شود.</p></details><details><summary>اگر در آزمون قبول نشوم چه می‌شود؟</summary><p>نمره‌ات ثبت می‌شود و می‌توانی دوباره تلاش کنی؛ جلسهٔ بعد پس از قبولی باز می‌شود.</p></details><details><summary>دسترسی چقدر باقی می‌ماند؟</summary><p>دسترسی خریداری‌شده به حساب شما متصل است و با پایان اشتراک پلن‌ها حذف نمی‌شود.</p></details></section></aside></section></main>';
-    foot_page();
-}
+
 function page_course_workspace(?array $course,string $requestedLesson): void {
     if (!$course) { http_response_code(404); echo '<main class="panel-content workspace-error"><div class="empty-state"><span class="eyebrow">404</span><h1>Course پیدا نشد.</h1><p>این Course منتشر نشده یا دیگر در دسترس نیست.</p>'; linkto('dashboard','بازگشت به پنل ←','btn btn-primary'); echo '</div></main>'; return; }
     $selection=course_workspace_selection($course,$requestedLesson); $current=$selection['current']; $duration=course_duration_minutes($course);
@@ -994,7 +951,6 @@ function page_landing(): void {
 
     echo '</div></div></section>';
 
-
     // 4 — Feature loop: the cards ride a continuous rail that never stops,
     // duplicating the set so the loop has no seam. Hovering pauses it.
     $features=[
@@ -1063,7 +1019,7 @@ function page_landing(): void {
     echo '</div></div></section>';
 
     // 9 — Pricing (real PLANS data)
-    echo '<section class="lp__section" id="lp-plans" aria-labelledby="lp-plans-title">'.$floatLayer().'<div class="lp__container"><div class="lp__head lp__head--center"><span class="lp__eyebrow">پلن‌ها</span><h2 class="lp__title" id="lp-plans-title">برای هر هدف، یک مسیر رشد</h2><p class="lp__lede">دو پلن ساده: رایگان برای شروع و حرفه‌ای برای کار جدی؛ هر پلن منابع اجرا و سقف پروژهٔ خودش را دارد.</p></div><div class="lp-pricing__grid">';
+    echo '<section class="lp__section" id="lp-plans" aria-labelledby="lp-plans-title">'.$floatLayer().'<div class="lp__container"><div class="lp__head lp__head--center"><span class="lp__eyebrow">پلن‌ها</span><h2 class="lp__title" id="lp-plans-title">برای هر هدف، یک مسیر رشد</h2><p class="lp__lede">دو پلن ساده: رایگان برای شروع و پرو برای کار جدی؛ هر پلن منابع اجرا و سقف پروژهٔ خودش را دارد.</p></div><div class="lp-pricing__grid">';
     foreach ($planOrder as $id) {
         $p=PLANS[$id];
         $featured=$id==='pro';

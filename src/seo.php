@@ -19,7 +19,7 @@ function seo_head(string $title,string $description,bool $panel,bool $indexable)
     echo '<meta name="robots" content="'.($indexable?'index,follow':'noindex,follow').'">';
     $full=$title==='خانه' ? 'Noventix | از یادگیری تا ساختن' : $title.' | Noventix';
     $article=str_starts_with($path,'articles/') ? article_entry(substr($path,9)) : null;
-    foreach (['og:title'=>$full,'og:description'=>$description,'og:type'=>$article?'article':'website','og:locale'=>'fa_IR','og:site_name'=>'Noventix'] as $property=>$value) echo '<meta property="'.h($property).'" content="'.h($value).'">';
+    foreach (['og:title'=>$full,'og:description'=>$description,'og:type'=>($article||str_starts_with($path,'course/'))?'article':'website','og:locale'=>'fa_IR','og:site_name'=>'Noventix'] as $property=>$value) echo '<meta property="'.h($property).'" content="'.h($value).'">';
     foreach (['twitter:card'=>'summary','twitter:title'=>$full,'twitter:description'=>$description] as $name=>$value) echo '<meta name="'.h($name).'" content="'.h($value).'">';
     $origin=seo_origin();
     if ($origin && $indexable) {

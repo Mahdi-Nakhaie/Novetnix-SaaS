@@ -13,6 +13,7 @@ putenv('DB_DSN=sqlite:'.(getenv('SUB_UI_DB') ?: '/tmp/nv-sub-ui/db.sqlite'));
 require ROOT.'/src/app.php';
 require_once ROOT.'/src/views.php';
 require_once ROOT.'/src/subscription_views.php';
+require_once ROOT.'/src/courses_views.php';
 
 $pass=0; $fail=0;
 function ok(bool $c,string $l): void { global $pass,$fail; if ($c) { $pass++; echo "  ok  $l\n"; } else { $fail++; echo "  FAIL $l\n"; } }
@@ -38,7 +39,7 @@ echo "plan cards show only Free and Pro\n";
     $html=render(fn()=>plan_cards());
     ok(substr_count($html,'price-card')>=2,'both plan cards render');
     ok(str_contains($html,'رایگان'),'the free card renders');
-    ok(str_contains($html,'حرفه‌ای'),'the pro card renders');
+    ok(str_contains($html,'پرو'),'the pro card renders');
     foreach (['برنزی','نقره‌ای','طلایی','تیتانیومی','Bronze','Silver','Gold','Titanium'] as $legacy) {
         ok(!str_contains($html,$legacy),"no legacy plan name: $legacy");
     }
@@ -60,7 +61,7 @@ echo "\ncurrent-plan CTA follows the account state\n";
     // free card is the current plan; the Pro card is what can still be bought.
     $freeUser=render(fn()=>plan_cards());
     ok(str_contains($freeUser,'پلن فعلی شما'),'a signed-in free user sees free as the current plan');
-    ok(str_contains($freeUser,'خرید پلن'),'the pro card still offers a purchase');
+    ok(str_contains($freeUser,'ارتقا به این پلن'),'the pro card still offers a purchase');
 
     $GLOBALS['me']=null;
     $guest=render(fn()=>plan_cards());
@@ -75,7 +76,7 @@ echo "\ncurrent-plan CTA follows the account state\n";
 
     set_sub($uid,'pro','active',-5);
     $expired=render(fn()=>plan_cards());
-    ok(str_contains($expired,'تمدید پلن حرفه‌ای'),'a lapsed pro is invited to renew');
+    ok(str_contains($expired,'تمدید پلن پرو'),'a lapsed pro is invited to renew');
     ok(!str_contains($expired,'پلن فعلی شما'),'an expired plan is not shown as current');
 }
 
@@ -105,7 +106,7 @@ echo "\nsubscription panel states\n";
 
     set_sub($uid,'pro');
     $pro=render(fn()=>subscription_panel($GLOBALS['me']));
-    ok(str_contains($pro,'پلن حرفه‌ای فعال'),'pro active state renders');
+    ok(str_contains($pro,'پلن پرو فعال'),'pro active state renders');
     ok(preg_match('/[۰-۹]+/',$pro)===1,'the expiry date is shown in Persian digits when a real row exists');
 
     set_sub($uid,'pro','active',-3);

@@ -43,7 +43,7 @@ const PLANS = [
             'project_create'=>'full','project_manage'=>'full','project_organize'=>'full','project_categories'=>'full','file_storage'=>'full','project_notes'=>'full','project_status'=>'full','project_priority'=>'limited','project_tasks'=>'full','project_archive'=>'full','project_history'=>'none','project_restore'=>'none','active_projects'=>'full'],
         'sla_hours'=>72,
         'limits'=>[['پروژهٔ فعال','۳ پروژه'],['حافظهٔ هر اجرا','۲۵۶ مگابایت'],['حجم هر فایل','۱۰ مگابایت'],['فضای هر پروژه','۵۰ مگابایت'],['زمان اجرا','۱۰ ثانیه'],['پاسخ اولیهٔ پشتیبانی','۷۲ ساعت کاری']]],
-    'pro' => ['name'=>'حرفه‌ای','price'=>8990000,'rank'=>1,'projects'=>50,'tag'=>'پیشنهاد ما','summary'=>'دسترسی حرفه‌ای به میزکار، پروژه‌های تخصصی و بیشترین منابع اجرا',
+    'pro' => ['name'=>'پرو','price'=>8990000,'rank'=>1,'projects'=>50,'tag'=>'پیشنهاد ما','summary'=>'دسترسی کامل به میزکار، پروژه‌های تخصصی و بیشترین منابع اجرا',
         'features'=>['همهٔ امکانات رایگان','ترمینال و تاریخچهٔ نسخه‌ها','پروژه‌های تخصصی هوش مصنوعی','۵۰ پروژهٔ فعال هم‌زمان'],
         'quotas'=>['projects'=>50,'ram_mb'=>2048,'file_mb'=>100,'project_mb'=>1024,'storage_mb'=>5000,'exec_seconds'=>60,'cpu_millis'=>2000,'concurrent_runs'=>4,'run_per_5h'=>2000,'run_history'=>1000,'run_history_mb'=>128],
         'workspace'=>['editor'=>'professional','terminal'=>true,'execution'=>true,'history'=>true,'multi_file'=>true],
@@ -138,9 +138,8 @@ const COMPARISON = [
     // Productivity & Knowledge Management
     'گزارش پیشرفت و فعالیت'=>['ندارد','دارد'],
     'دریچه (محیط تمرین پیشرفته)'=>['ندارد','دارد'],
-    // Achievements & Motivation
-    'نشان‌های دستاورد'=>['دارد','دارد'],
-    'گواهی تکمیل دوره'=>['دارد','دارد'],
+    // Achievements and course certificates are deliberately absent: neither is
+    // implemented, and the comparison may only list what the product delivers.
     // Security & Account
     'مدیریت حساب کاربری'=>['دارد','دارد'],
     'مدیریت امنیت حساب'=>['دارد','دارد'],
@@ -159,7 +158,6 @@ const COMPARISON_GROUPS = [
     'میزکار و مدیریت پروژه'=>['مدیریت فایل و پوشه','ذخیرهٔ خودکار','چند فایلی در یک پروژه','تاریخچه و بازیابی نسخه‌ها','دسته‌بندی و سازمان‌دهی پروژه','حجم هر فایل','فضای هر پروژه','فضای ذخیره‌سازی'],
     'پروفایل و شخصی‌سازی'=>['پروفایل مهارتی پایه','پروفایل مهارتی پیشرفته'],
     'بهره‌وری و مدیریت دانش'=>['گزارش پیشرفت و فعالیت','دریچه (محیط تمرین پیشرفته)'],
-    'دستاورد و انگیزه'=>['نشان‌های دستاورد','گواهی تکمیل دوره'],
     'امنیت و حساب'=>['مدیریت حساب کاربری','مدیریت امنیت حساب'],
     'پشتیبانی'=>['تیکت پشتیبانی','پاسخ اولیهٔ پشتیبانی'],
 ];

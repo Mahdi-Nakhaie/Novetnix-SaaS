@@ -11,9 +11,9 @@ declare(strict_types=1);
 
 function subscription_state_label(string $state): array {
     return match ($state) {
-        'pro_active'  => ['پلن حرفه‌ای فعال', 'is-pro', 'پلن حرفه‌ای شما فعال است و همهٔ امکانات این پلن در دسترس است.'],
-        'free_active' => ['پلن رایگان', 'is-free', 'روی پلن رایگان هستید؛ با ارتقا به حرفه‌ای، ترمینال و پروژه‌های تخصصی باز می‌شوند.'],
-        'expired'     => ['اشتراک منقضی شده', 'is-expired', 'اشتراک پلن حرفه‌ای شما به پایان رسیده است. پروژه‌ها و اطلاعات شما حفظ شده‌اند؛ برای استفادهٔ دوباره از امکانات حرفه‌ای، پلن را تمدید کنید.'],
+        'pro_active'  => ['پلن پرو فعال', 'is-pro', 'پلن پرو شما فعال است و همهٔ امکانات این پلن در دسترس است.'],
+        'free_active' => ['پلن رایگان', 'is-free', 'روی پلن رایگان هستید؛ با ارتقا به پرو، ترمینال و پروژه‌های تخصصی باز می‌شوند.'],
+        'expired'     => ['اشتراک منقضی شده', 'is-expired', 'اشتراک پلن پرو شما به پایان رسیده است. پروژه‌ها و اطلاعات شما حفظ شده‌اند؛ برای استفادهٔ دوباره از امکانات حرفه‌ای، پلن را تمدید کنید.'],
         default       => ['بدون اشتراک', 'is-none', 'هنوز اشتراکی ندارید و از امکانات پلن رایگان استفاده می‌کنید.'],
     };
 }
@@ -40,7 +40,7 @@ function subscription_panel(array $u): void {
     if ($state['state']==='pro_active') {
         linkto('dashboard/payment-history','تاریخچهٔ پرداخت‌ها','btn btn-outline');
     } elseif ($state['state']==='expired') {
-        linkto('courses#plans','تمدید پلن حرفه‌ای ←','btn btn-primary');
+        linkto('courses#plans','تمدید پلن پرو ←','btn btn-primary');
         linkto('dashboard/payment-history','تاریخچهٔ پرداخت‌ها','btn btn-outline');
     } else {
         linkto('courses#plans','مشاهدهٔ پلن‌ها و ارتقا ←','btn btn-primary');
