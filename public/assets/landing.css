@@ -3742,6 +3742,7 @@ body:has(.courses-page) .footer { margin-top: 0; }
   transform: rotate(-135deg);
 }
 .cp-reveal__toggle:hover { color: var(--brand-2); border-color: var(--brand); }
+.cp-reveal__toggle:active { transform: translateY(1px); }
 .cp-reveal__toggle:focus-visible { outline: 2px solid var(--brand); outline-offset: 3px; border-radius: 4px; }
 
 /* ---- Details table ------------------------------------------------------- */
@@ -3838,46 +3839,112 @@ body:has(.courses-page) .footer { margin-top: 0; }
 .cp-social__label { font-weight: 700; }
 .cp-social__handle { color: var(--cp-muted); font-size: 0.76rem; }
 
-/* ---- FAQ ----------------------------------------------------------------- */
+/* ---- FAQ -----------------------------------------------------------------
+   A button-triggered accordion: the card surfaces, lifts and tints while open,
+   the mark turns from a plus to a minus, and the answer grows instead of
+   appearing. */
 
-.cp-faq { display: grid; gap: 0.55rem; }
+.cp-faq { display: grid; gap: 0.6rem; }
+
 .cp-faq__item {
+  position: relative;
   border: 1px solid var(--lp-border);
   border-radius: var(--lp-radius-sm);
-  background: var(--lp-surface);
-  overflow: hidden;
-  transition: border-color var(--lp-duration) var(--lp-ease);
+  background: linear-gradient(180deg, #fff 0%, var(--lp-surface-raised) 100%);
+  box-shadow: inset 0 1px 0 #fff, 0 4px 12px -10px rgba(40, 18, 62, 0.35);
+  transition: border-color var(--lp-duration) var(--lp-ease),
+    box-shadow var(--lp-duration) var(--lp-ease),
+    background-color var(--lp-duration) var(--lp-ease);
 }
-.cp-faq__item:hover,
-.cp-faq__item[open] { border-color: var(--brand-line); }
-.cp-faq__item summary {
+.cp-faq__item:hover { border-color: var(--brand-line); }
+.cp-faq__item.is-open {
+  border-color: var(--brand-line);
+  background: #fff;
+  box-shadow: inset 0 1px 0 #fff, 0 14px 28px -20px rgba(40, 18, 62, 0.45);
+}
+
+.cp-faq__heading { margin: 0; font-size: inherit; line-height: inherit; }
+
+.cp-faq__trigger {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
-  padding: 0.95rem 1.1rem;
+  width: 100%;
+  padding: 1rem 1.1rem;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 0.96rem;
   font-weight: 700;
-  font-size: 0.95rem;
   line-height: 1.8;
+  text-align: start;
   cursor: pointer;
-  list-style: none;
 }
-.cp-faq__item summary::-webkit-details-marker { display: none; }
-.cp-faq__item summary::after {
-  content: "";
-  flex: none;
-  width: 0.55rem; height: 0.55rem;
-  border-inline-end: 2px solid var(--lp-text-muted);
-  border-block-end: 2px solid var(--lp-text-muted);
-  transform: rotate(45deg);
-  transition: transform var(--lp-duration) var(--lp-ease);
+.cp-faq__trigger:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: -2px;
+  border-radius: var(--lp-radius-sm);
 }
-.cp-faq__item[open] summary::after { transform: rotate(-135deg); }
-.cp-faq__item summary:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
-.cp-faq__body { padding: 0 1.1rem 1rem; }
-.cp-faq__body p { margin: 0; font-size: 0.9rem; line-height: 1.95; color: var(--cp-muted); }
+.cp-faq__question { min-width: 0; }
 
-/* ---- Reviews panel ------------------------------------------------------- */
+/* The mark: a filled disc with two rules that turns into a plus/minus. */
+.cp-faq__mark {
+  position: relative;
+  flex: none;
+  width: 1.6rem;
+  height: 1.6rem;
+  border-radius: 50%;
+  background: var(--brand-soft);
+  color: var(--brand);
+  transition: background-color var(--lp-duration) var(--lp-ease),
+    transform var(--lp-duration) var(--lp-ease);
+}
+.cp-faq__mark::before,
+.cp-faq__mark::after {
+  content: "";
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-start: 50%;
+  width: 0.62rem;
+  height: 2px;
+  border-radius: 2px;
+  background: currentColor;
+  transform: translate(-50%, -50%);
+  transition: transform var(--lp-duration) var(--lp-ease),
+    opacity var(--lp-duration) var(--lp-ease);
+}
+.cp-faq__mark::after { transform: translate(-50%, -50%) rotate(90deg); }
+.cp-faq__item.is-open .cp-faq__mark {
+  background: var(--brand);
+  color: #fff;
+  transform: rotate(180deg);
+}
+.cp-faq__item.is-open .cp-faq__mark::after { opacity: 0; }
+.cp-faq__trigger:active { transform: translateY(1px); }
+
+.cp-faq__body { padding: 0 1.1rem 1.05rem; }
+.cp-faq__body p {
+  margin: 0;
+  padding-block-start: 0.15rem;
+  font-size: 0.91rem;
+  line-height: 2;
+  color: var(--cp-muted);
+}
+
+/* ---- Scroll reveal -------------------------------------------------------
+   Elements start a few pixels low and settle once. If the script never runs,
+   or the visitor prefers reduced motion, they are simply in place. */
+
+.cp-reveal-item {
+  opacity: 0;
+  transform: translateY(10px);
+  transition: opacity 420ms var(--lp-ease), transform 420ms var(--lp-ease);
+}
+.cp-reveal-item.is-revealed { opacity: 1; transform: none; }
+
+/* ---- Reviews panel/* ---- Reviews panel ------------------------------------------------------- */
 
 .cp-reviews__panel {
   display: flex;
@@ -4172,14 +4239,16 @@ body:has(.courses-page) .footer { margin-top: 0; }
   margin-inline: auto;
 }
 .cp-bar__lead { display: flex; align-items: center; gap: 0.7rem; min-width: 0; }
-.cp-bar__thumb {
-  width: 34px;
-  height: auto;
-  aspect-ratio: 898 / 1122;
+.cp-bar__icon {
+  display: grid;
+  place-items: center;
   flex: none;
-  border-radius: 6px;
-  border: 1px solid var(--lp-border);
-  object-fit: cover;
+  width: 46px;
+  height: 46px;
+  border-radius: 12px;
+  background: var(--brand-soft);
+  color: var(--brand);
+  border: 1px solid var(--brand-line);
 }
 .cp-bar__text { display: grid; min-width: 0; line-height: 1.5; }
 .cp-bar__title {
@@ -4246,6 +4315,9 @@ body:has(.cp-bar) footer.footer { padding-block-end: calc(2.5rem + 72px); }
   .course-preview__poster img,
   .course-preview__play,
   .cp-faq__item,
+  .cp-faq__trigger,
+  .cp-faq__mark,
+  .cp-reveal-item,
   .cp-social a,
   .cp-buy,
   .cp-outcomes li,

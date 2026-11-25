@@ -66,26 +66,6 @@ function course_page_data(array $course,?array $me): array {
     ];
 }
 
-// The call to action, chosen from what the viewer actually holds. Buying a plan
-// is never offered here as a way to get the course, because a subscription does
-// not unlock a paid course.
-function course_page_cta(array $course,array $d,string $class='btn btn-primary'): string {
-    $slug=(string)$course['slug'];
-    if (!$d['signed_in']) {
-        return '<a class="'.h($class).'" href="'.h(url('login')).'">برای شروع وارد شوید ←</a>';
-    }
-    if ($d['owned']) {
-        return '<a class="'.h($class).'" href="'.h(url('dashboard/course/'.$slug)).'">ورود به فضای یادگیری ←</a>';
-    }
-    if ($d['in_cart']) {
-        return '<a class="'.h($class).'" href="'.h(url('cart')).'">مشاهدهٔ سبد خرید ←</a>';
-    }
-    ob_start();
-    form_start('cart/add');
-    echo '<input type="hidden" name="csrf" value="'.h(csrf()).'"><input type="hidden" name="key" value="'.h('course:'.$slug).'"><button class="'.h($class).'">افزودن به سبد خرید · '.money((int)$d['price']).'</button></form>';
-    return (string)ob_get_clean();
-}
-
 // Learning outcomes are the published lesson titles themselves — the only
 // truthful statement this data supports about what the course teaches.
 function course_page_outcomes(array $lessons): array {
@@ -171,8 +151,9 @@ function course_page_access_note(array $course,array $d): string {
 }
 
 // The CTA labels per state. The action itself stays in course_page_cta(), so the
-// label and the destination can never drift apart.
-function course_page_cta_main(array $course,array $d,string $class): string {
+// label and the destination can never drift apart. $withPrice is off inside the
+// purchase card, where the amount already sits above the button.
+function course_page_cta_main(array $course,array $d,string $class,bool $withPrice=true): string {
     $slug=(string)$course['slug'];
     if ($d['owned']) {
         $label=$d['purchased'] ? 'ادامهٔ یادگیری' : 'ورود به فضای یادگیری';
@@ -190,7 +171,11 @@ function course_page_cta_main(array $course,array $d,string $class): string {
     if ($d['free']) {
         return '<a class="'.h($class).'" href="'.h(url('register')).'">ثبت‌نام رایگان و شروع ←</a>';
     }
-    return course_page_cta($course,$d,$class);
+    ob_start();
+    form_start('cart/add');
+    echo '<input type="hidden" name="csrf" value="'.h(csrf()).'"><input type="hidden" name="key" value="'.h('course:'.$slug).'">'
+        .'<button class="'.h($class).'">افزودن به سبد خرید'.($withPrice ? ' · '.money((int)$d['price']) : '').'</button></form>';
+    return (string)ob_get_clean();
 }
 
 // One inline mark per account. They are drawn here rather than loaded as files
@@ -203,6 +188,17 @@ function course_social_icon(string $name): string {
     ];
     $body=$paths[$name] ?? '<circle cx="12" cy="12" r="4" fill="currentColor"/>';
     return '<svg class="cp-social__icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false">'.$body.'</svg>';
+}
+
+// The bottom bar's mark: a course tile rather than the cover in miniature, so
+// the bar reads as one control at a glance and costs no extra request.
+function course_bar_icon(): string {
+    return '<svg viewBox="0 0 32 32" width="30" height="30" focusable="false">'
+        .'<rect x="3.5" y="6.5" width="25" height="19" rx="4" fill="currentColor" fill-opacity=".1" stroke="currentColor" stroke-width="1.8"/>'
+        .'<path d="M3.5 12.5h25" stroke="currentColor" stroke-width="1.6" stroke-opacity=".55"/>'
+        .'<circle cx="7.6" cy="9.5" r="1" fill="currentColor"/>'
+        .'<path d="M12 17.2h8M12 21h5.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>'
+        .'</svg>';
 }
 
 // ---- The page ------------------------------------------------------------
@@ -283,7 +279,7 @@ function render_course_page(array $course,?array $me): void {
     }
 
     echo '<p class="cp-buy__note">'.h(course_page_access_note($course,$d)).'</p>';
-    echo '<div class="cp-buy__cta">'.course_page_cta_main($course,$d,$ctaClass).'</div>';
+    echo '<div class="cp-buy__cta">'.course_page_cta_main($course,$d,$ctaClass,false).'</div>';
 
     echo '<ul class="cp-buy__list">';
     echo '<li>'.fa($lessonCount).' جلسهٔ منتشرشده</li>';
@@ -458,10 +454,20 @@ function render_course_page(array $course,?array $me): void {
         }
     }
 
-    // FAQ
+    // FAQ: a button-driven accordion rather than <details>, because a closing
+    // <details> cannot animate its height and the panel would snap shut. The
+    // button keeps aria-expanded and aria-controls, so keyboard and screen
+    // readers get the same state the animation shows.
     echo '<section class="cp-section" aria-labelledby="course-faq-title"><h2 class="cp-section__title" id="course-faq-title">پرسش‌های متداول</h2><div class="cp-faq">';
     foreach (course_page_faq($course,$d) as $i=>[$q,$a]) {
-        echo '<details class="cp-faq__item" style="--lp-i:'.$i.'"><summary>'.h($q).'</summary><div class="cp-faq__body"><p>'.h($a).'</p></div></details>';
+        $panelId='cp-faq-panel-'.$i;
+        echo '<div class="cp-faq__item" style="--lp-i:'.$i.'">'
+            .'<h3 class="cp-faq__heading"><button type="button" class="cp-faq__trigger" aria-expanded="false" aria-controls="'.$panelId.'">'
+            .'<span class="cp-faq__question">'.h($q).'</span>'
+            .'<span class="cp-faq__mark" aria-hidden="true"></span>'
+            .'</button></h3>'
+            .'<div class="cp-faq__body" id="'.$panelId.'" role="region" hidden><p>'.h($a).'</p></div>'
+            .'</div>';
     }
     echo '</div></section>';
 
@@ -485,12 +491,12 @@ function render_course_page(array $course,?array $me): void {
     echo '<div class="cp-bar" hidden>'
         .'<div class="cp-bar__inner">'
         .'<div class="cp-bar__lead">'
-        .(!empty($profile['cover']) ? '<img class="cp-bar__thumb" src="'.h(url($profile['cover']['src'])).'" alt="" width="48" height="60" loading="lazy" decoding="async">' : '')
+        .'<span class="cp-bar__icon" aria-hidden="true">'.course_bar_icon().'</span>'
         .'<span class="cp-bar__text"><span class="cp-bar__title">'.h($course['title']).'</span><span class="cp-bar__sub">'.h($profile['level'] ?? 'دوره‌ای از Noventix').' · '.fa($lessonCount).' جلسه</span></span>'
         .'</div>'
         .'<div class="cp-bar__action">'
         .'<span class="cp-bar__price">'.($d['owned'] ? 'دسترسی فعال' : ($d['free'] ? 'رایگان' : money((int)$d['price']))).'</span>'
-        .course_page_cta_main($course,$d,'lp__btn lp__btn--primary cp-bar__cta')
+        .course_page_cta_main($course,$d,'lp__btn lp__btn--primary cp-bar__cta',false)
         .'</div></div></div>';
 
     foot_page();

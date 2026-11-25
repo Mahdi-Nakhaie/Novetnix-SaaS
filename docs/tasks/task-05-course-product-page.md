@@ -113,3 +113,25 @@ entry carries those five answers.
 ### Not verified
 Browser rendering at 1440/1024/768/390 (browser automation prohibited here).
 Toggle logic was exercised against a stub DOM (open and collapse paths).
+
+## Third pass — A–H completion
+
+| Part | Status | Note |
+|---|---|---|
+| A. Page structure | PASS | Two columns (reading / purchase), sticky sidebar, collapses to `intro → aside → body` below 1120px |
+| B. Summary + «مشاهده بیشتر» | PASS | Collapsed by default, height/opacity transition, label swaps to «نمایش کمتر», `aria-expanded` |
+| C. Purchase card | PASS | Cover → centred title → price → CTA, in that order; layered shadow; hover and press states; no access-policy sentences |
+| D. Course details | PASS | Only fields with real values; no invented statistics |
+| E. FAQ accordion | PASS | Button-driven (a `<details>` cannot animate closed), height transition, rotating plus→minus mark, open state tinted and raised, keyboard + `aria-expanded`/`aria-controls` |
+| F. Video | PARTIAL | Cover + centred play + real Aparat embed; playback **not** verified in a browser |
+| G. Sticky bottom bar | PASS | Icon, title, 3-word subtitle, price, access-aware CTA; appears only after the sidebar leaves; footer reserves its height |
+| H. 3D + motion | PASS | Layered shadows with a top highlight, hover/press states, one-shot scroll reveal, accordion motion, reduced-motion coverage |
+
+### Refinements this pass
+- FAQ moved from `<details>` to a button accordion so closing animates at all.
+- Bottom bar takes a purpose-drawn tile icon instead of a cropped cover thumbnail.
+- Scroll reveal added for outcome rows, curriculum rows, FAQ cards, details rows,
+  the instructor card, the reviews panel and the purchase card.
+- The buy card and bottom bar no longer repeat the price inside the button label;
+  the amount above the button is the single source.
+- Removed the now-unused `course_page_cta()` helper.
