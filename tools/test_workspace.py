@@ -9,6 +9,7 @@ import sqlite3
 import subprocess
 import sys
 import tempfile
+import threading
 import unittest
 from unittest import mock
 import uuid
@@ -93,13 +94,104 @@ class PolicyTests(unittest.TestCase):
     def test_container_plan_has_mandatory_isolation_and_no_host_mount(self):
         image = 'noventix/python@sha256:' + 'a' * 64
         command = runner.docker_command(image, 'noventix-' + str(uuid.uuid4()))
-        for required in ('--runtime=runsc', '--network=none', '--read-only', '--user=65532:65532', '--cap-drop=ALL', '--security-opt=no-new-privileges', '--pids-limit=64', '--memory=512m', '--memory-swap=512m', '--cpus=1', '--ulimit=cpu=20:21', '--pull=never', '--log-driver=none'):
+        limits = runner.DEFAULT_LIMITS
+        for required in ('--runtime=runsc', '--network=none', '--read-only', '--user=65532:65532', '--cap-drop=ALL', '--security-opt=no-new-privileges', '--pids-limit=64', '--memory=%dm' % limits['memory_mb'], '--memory-swap=%dm' % limits['memory_mb'], '--cpus=1', '--ulimit=cpu=%d:%d' % (limits['seconds'], limits['seconds'] + 1), '--pull=never', '--log-driver=none'):
             self.assertIn(required, command)
         for prohibited in ('--privileged', '--volume', '-v', '--mount', '--env-file', '--pid=host', '--network=host'):
             self.assertNotIn(prohibited, command)
         with self.assertRaises(ValueError):
             runner.docker_command('python:latest', 'noventix-' + str(uuid.uuid4()))
         self.assertNotIn('shell=True', (RUNNER / 'server.py').read_text())
+
+    def test_plan_limits_are_clamped_to_the_host_ceiling(self):
+        # A caller cannot raise the sandbox's own ceilings by asking for more.
+        clamped = runner.job_limits({'limits': {'memory_mb': 999_999, 'cpu_millis': 999_999, 'seconds': 999_999, 'concurrent_runs': 999}})
+        self.assertEqual(clamped, {'memory_mb': runner.MAX_MEMORY_MB, 'cpu_millis': runner.MAX_CPU_MILLIS,
+                                   'seconds': runner.MAX_SECONDS, 'concurrent_runs': runner.MAX_CONCURRENT})
+        image = 'noventix/python@sha256:' + 'a' * 64
+        command = runner.docker_command(image, 'noventix-' + str(uuid.uuid4()), clamped)
+        self.assertIn('--memory=2048m', command)
+        self.assertIn('--cpus=2', command)
+        self.assertIn('--ulimit=cpu=120:121', command)
+        for invalid in ({'memory_mb': 0, 'cpu_millis': 1000, 'seconds': 10, 'concurrent_runs': 1},
+                        {'memory_mb': 512, 'cpu_millis': 1000, 'seconds': 10},
+                        {'memory_mb': 512, 'cpu_millis': 1000, 'seconds': 10, 'concurrent_runs': 1, 'extra': 1}):
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                runner.job_limits({'limits': invalid})
+
+    def test_sandbox_wall_clock_comes_from_the_plan(self):
+        # The sandbox used to stop every program at a fixed 25 s, so a plan that
+        # buys more was silently cut short. The runner now sends the plan's
+        # ceiling and the sandbox honours it.
+        self.assertIn("'seconds': wall_clock", (RUNNER / 'server.py').read_text())
+        # The runner's own deadline is a backstop, not the primary cutoff, so
+        # the sandbox can still report its timeout with the captured output.
+        self.assertIn('> wall_clock + REPORT_GRACE_SECONDS', (RUNNER / 'server.py').read_text())
+        bootstrap = (RUNNER / 'bootstrap.py').read_text()
+        self.assertIn("wall_clock = request.get('seconds')", bootstrap)
+        self.assertIn('time.monotonic() - started > wall_clock', bootstrap)
+        self.assertNotIn('time.monotonic() - started > 25', bootstrap)
+
+
+class WorkerReliabilityTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory(dir=ROOT / 'tools')
+        self.queue = runner.Queue(Path(self.tmp.name) / 'queue.sqlite')
+        self.image = 'noventix/python@sha256:' + 'a' * 64
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def run_worker(self, stop, seconds=5):
+        with mock.patch.object(runner, 'execute', return_value={'state': 'succeeded', 'stdout': '', 'stderr': '', 'files': {}}):
+            thread = threading.Thread(target=runner.worker, args=(self.queue, self.image, stop), daemon=True)
+            thread.start()
+            thread.join(seconds)
+        return thread
+
+    def test_cleanup_failure_is_infrastructure_not_a_program_error(self):
+        # A Docker CLI error or timeout means the sandbox's fate is unknown, so
+        # it must pause the runner exactly like a failed `docker rm`.
+        for failure in (subprocess.CalledProcessError(1, 'docker ps'), subprocess.TimeoutExpired('docker ps', 10)):
+            with self.subTest(failure=type(failure).__name__), mock.patch.object(runner.subprocess, 'check_output', side_effect=failure):
+                with self.assertRaises(runner.CleanupFailure):
+                    runner.remove_container('noventix-' + str(uuid.uuid4()))
+
+    def test_finish_refuses_an_unknown_final_state(self):
+        first = self.queue.submit(payload())
+        job = self.queue.claim()
+        self.assertEqual(job['id'], first['id'])
+        self.queue.finish(job, {'state': 'done', 'stdout': 'lost', 'files': {}})
+        state = self.queue.state(job['id'], 1)
+        self.assertEqual(state['state'], 'infrastructure_error')
+        self.assertEqual(state['stdout'], '')
+
+    def test_failed_result_write_does_not_kill_the_worker(self):
+        first = self.queue.submit(payload())
+        stop = threading.Event()
+        with mock.patch.object(self.queue, 'finish', side_effect=RuntimeError('database is locked')):
+            thread = self.run_worker(stop, seconds=2)
+        # The worker is still waiting for work rather than having died, and the
+        # job it could not record reached a terminal state instead of 'running'.
+        self.assertTrue(thread.is_alive())
+        self.assertFalse(stop.is_set())
+        self.assertEqual(self.queue.state(first['id'], 1)['state'], 'infrastructure_error')
+        stop.set()
+        thread.join(5)
+        self.assertFalse(thread.is_alive())
+
+    def test_unusable_queue_pauses_instead_of_accepting_jobs(self):
+        self.queue.submit(payload())
+        for patches in ({'claim': mock.Mock(side_effect=sqlite3.OperationalError('disk I/O error'))},
+                        {'finish': mock.Mock(side_effect=RuntimeError('locked')),
+                         'fail': mock.Mock(side_effect=RuntimeError('locked'))}):
+            with self.subTest(patches=sorted(patches)):
+                stop = threading.Event()
+                with mock.patch.multiple(self.queue, **patches):
+                    self.run_worker(stop, seconds=2)
+                # Paused, so the HTTP layer answers 503 instead of queueing
+                # work that can never be claimed or recorded.
+                self.assertTrue(stop.is_set())
 
 
 class QueueTests(unittest.TestCase):
@@ -173,12 +265,19 @@ class QueueTests(unittest.TestCase):
         self.assertEqual(state['state'], 'cancelled')
         self.assertEqual(state['stdout'], '')
 
-    def test_rate_limit_persists_after_cancellation(self):
+    def test_cancelled_runs_keep_history_and_free_the_slot(self):
+        # The fixed ten-per-minute limit that used to live here was replaced by
+        # the plan's simultaneous-run ceiling plus the account's five-hour
+        # allowance, which PHP enforces. Cancelling must still free the runner
+        # slot while the run stays in history, because that history is what the
+        # account allowance counts.
         for _ in range(10):
             job = self.queue.submit(payload())
-            self.queue.cancel(job['id'], 1)
-        with self.assertRaises(OverflowError):
-            self.queue.submit(payload())
+            self.assertEqual(self.queue.cancel(job['id'], 1)['state'], 'cancelled')
+        with self.queue.connect() as db:
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM jobs WHERE state='cancelled'").fetchone()[0], 10)
+        fresh = self.queue.submit(payload())
+        self.assertEqual(fresh['state'], 'queued')
 
     def test_global_queue_capacity(self):
         for owner in range(1, 33):

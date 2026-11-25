@@ -35,6 +35,11 @@ MAX_MEMORY_MB = 2048
 MAX_CPU_MILLIS = 2000
 MAX_SECONDS = 60
 MAX_CONCURRENT = 4
+# The sandbox enforces the plan's wall clock itself and reports that timeout
+# with the output it captured. The runner's own deadline is only a backstop for
+# a container that stops responding, so it allows the sandbox a few seconds to
+# write its result before the container is removed.
+REPORT_GRACE_SECONDS = 5
 DEFAULT_LIMITS = {'memory_mb': 512, 'cpu_millis': 1000, 'seconds': 40, 'concurrent_runs': 1}
 
 
@@ -78,15 +83,22 @@ class CleanupFailure(RuntimeError):
 
 
 def remove_container(name):
-    existing = subprocess.check_output(['docker', 'ps', '-a', '--filter', 'name=^/' + name + '$', '--format', '{{.Names}}'], env=DOCKER_ENV, timeout=10).decode().strip()
-    if not existing:
-        return
-    if existing != name:
-        raise CleanupFailure('Unexpected sandbox identity.')
-    completed = subprocess.run(['docker', 'rm', '-f', name], env=DOCKER_ENV,
-                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=15)
-    if completed.returncode:
-        raise CleanupFailure('Sandbox cleanup failed; execution must stop.')
+    # Every way of failing here means the same thing: it is not known whether
+    # the sandbox is gone. A Docker CLI error or timeout is therefore cleanup
+    # failure, not a user fault, and must pause the runner like any other
+    # unconfirmed removal.
+    try:
+        existing = subprocess.check_output(['docker', 'ps', '-a', '--filter', 'name=^/' + name + '$', '--format', '{{.Names}}'], env=DOCKER_ENV, timeout=10).decode().strip()
+        if not existing:
+            return
+        if existing != name:
+            raise CleanupFailure('Unexpected sandbox identity.')
+        completed = subprocess.run(['docker', 'rm', '-f', name], env=DOCKER_ENV,
+                                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=15)
+        if completed.returncode:
+            raise CleanupFailure('Sandbox cleanup failed; execution must stop.')
+    except (OSError, subprocess.SubprocessError) as error:
+        raise CleanupFailure('Sandbox cleanup could not be confirmed.') from error
 
 
 def execute(job, image, cancelled):
@@ -121,7 +133,7 @@ def execute(job, image, cancelled):
     # A separate writer avoids blocking timeout/cancellation while Docker consumes stdin.
     def feed():
         try:
-            process.stdin.write(json.dumps({'files': files, 'entrypoint': job['entrypoint']}).encode())
+            process.stdin.write(json.dumps({'files': files, 'entrypoint': job['entrypoint'], 'seconds': wall_clock}).encode())
             process.stdin.close()
         except (BrokenPipeError, OSError):
             pass
@@ -133,7 +145,7 @@ def execute(job, image, cancelled):
             while True:
                 if cancelled():
                     state = 'cancelled'; break
-                if time.monotonic() - started > wall_clock:
+                if time.monotonic() - started > wall_clock + REPORT_GRACE_SECONDS:
                     state = 'timeout'; break
                 ready = selector.select(0.1)
                 if ready:
@@ -306,6 +318,11 @@ class Queue:
             return None
 
     def finish(self, job, result):
+        # The queue only ever stores a terminal state. A result whose state is
+        # missing or outside the known set would leave the job unrecoverable for
+        # every poller, so it is recorded as a runner fault instead.
+        if not isinstance(result, dict) or result.get('state') not in TERMINAL:
+            result = {'state': 'infrastructure_error', 'stdout': '', 'stderr': 'Runner could not determine the final state.', 'files': {}}
         if job.get('dataset_paths') and isinstance(result.get('files'), dict):
             result = {**result, 'files': {p: f for p, f in result['files'].items() if not p.startswith('datasets/')}}
         with self.connect() as db:
@@ -318,10 +335,26 @@ class Queue:
                        (result['state'], json.dumps(result), '{}', job['id']))
         self.remove_input(job['id'])
 
+    def fail(self, identifier):
+        # Used only when finish() itself raised: the job still holds the
+        # 'running' state and would otherwise never reach a terminal one. The
+        # state guard keeps a result that was already written untouched.
+        with self.connect() as db:
+            db.execute("UPDATE jobs SET state='infrastructure_error',result=?,payload='{}' WHERE id=? AND state='running'",
+                       (json.dumps({'state': 'infrastructure_error', 'stdout': '', 'stderr': 'Runner could not record the result.', 'files': {}}), identifier))
+        self.remove_input(identifier)
+
 
 def worker(queue, image, stop):
     while not stop.is_set():
-        job = queue.claim()
+        try:
+            job = queue.claim()
+        except Exception:
+            # The queue cannot be read, so no job could ever be claimed.
+            # Continuing would keep accepting HTTP submissions that never run;
+            # pausing makes that visible as 503 until the runner is restarted.
+            stop.set()
+            return
         if not job:
             stop.wait(0.2)
             continue
@@ -333,7 +366,18 @@ def worker(queue, image, stop):
             result = {'state': 'infrastructure_error', 'stdout': '', 'stderr': 'Sandbox cleanup failed; runner paused.', 'files': {}}
         except Exception:
             result = {'state': 'infrastructure_error', 'stdout': '', 'stderr': 'Runner infrastructure failed.', 'files': {}}
-        queue.finish(job, result)
+        try:
+            queue.finish(job, result)
+        except Exception:
+            # One job failing to record its result must not kill the only
+            # worker; close it directly so it still reaches a terminal state.
+            # If even that fails the queue is unusable, so pause instead of
+            # leaving every later job unclaimed.
+            try:
+                queue.fail(job['id'])
+            except Exception:
+                stop.set()
+                return
 
 
 class Handler(BaseHTTPRequestHandler):

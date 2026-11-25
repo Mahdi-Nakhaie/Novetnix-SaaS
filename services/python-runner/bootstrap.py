@@ -22,6 +22,11 @@ def child_limits():
 def main():
     request = json.loads(sys.stdin.buffer.read(7_500_001))
     files = manifest(request['files'])
+    # The wall clock is the plan's execution ceiling, sent by the runner and
+    # already clamped there. The sandbox uses it so a plan that bought 60 s is
+    # not cut off at a fixed number; the runner keeps its own outer deadline.
+    wall_clock = request.get('seconds')
+    wall_clock = wall_clock if isinstance(wall_clock, int) and wall_clock > 0 else 25
     root = Path('/workspace')
     for name, item in files.items():
         path = root / name
@@ -46,7 +51,7 @@ def main():
         while process.poll() is None:
             if os.fstat(out.fileno()).st_size + os.fstat(err.fileno()).st_size > 131_072:
                 state = 'output_limit'
-            elif time.monotonic() - started > 25:
+            elif time.monotonic() - started > wall_clock:
                 state = 'timeout'
             if state:
                 try:
@@ -107,5 +112,7 @@ if __name__ == '__main__':
     try:
         result = main()
     except Exception:
-        result = {'state': 'artifact_limit', 'stdout': '', 'stderr': 'Sandbox result could not be collected.', 'files': {}}
+        # The sandbox itself failed to build or collect a result; that is an
+        # infrastructure fault, not a user artifact that broke a size policy.
+        result = {'state': 'infrastructure_error', 'stdout': '', 'stderr': 'Sandbox result could not be collected.', 'files': {}}
     sys.stdout.write(json.dumps(result))
