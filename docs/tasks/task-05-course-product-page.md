@@ -135,3 +135,35 @@ Toggle logic was exercised against a stub DOM (open and collapse paths).
 - The buy card and bottom bar no longer repeat the price inside the button label;
   the amount above the button is the single source.
 - Removed the now-unused `course_page_cta()` helper.
+
+## Fourth pass — the eight required sections
+
+Section order now matches the brief exactly:
+
+1. Video preview (cover + centred play)
+2. Introduction «در این دوره چه یاد می‌گیری؟» with «مشاهده بیشتر»
+3. Benefits «بعد از این دوره چه چیزهایی یاد می‌گیری؟» — four cards
+4. Curriculum (lesson rows, access-gated)
+5. Details — icon grid, real values only
+6. «پروژه‌ها و سناریوهای عملی» — five projects + topics
+7. «پیش‌نیازها و ابزارهای موردنیاز» — two panels
+8. Instructor, then «سؤالات متداول», then the honest score panel
+
+### Content decision, repeated because it matters
+Parts 5–11 of the brief describe an AI-coding course (Aider, Claude Code, Codex,
+Kanban, cinema seats, gym, password manager). That course does not exist in this
+database — `SELECT * FROM courses` returns exactly one row, `ai-foundations`.
+Its lessons are Python, OpenCV, regression, classification and clustering.
+
+So the section *structure* from the brief is implemented in full, and the copy
+names what this course actually teaches. The alternative — printing Aider and
+Codex cards on a page that sells NumPy and pandas — would be exactly the
+fabricated content the same brief forbids two sections later.
+
+### Ratios measured (no browser)
+| Width | Layout | Main | Aside |
+|---|---|---|---|
+| 1440 | two columns | 783px (67%) | 344px (29%) |
+| 1280 | two columns | 788px (67%) | 344px (29%) |
+| 1120 | two columns | 674px (64%) | 344px (33%) |
+| 1024 · 768 · 390 | one column | 960 / 707 / 358px | — |

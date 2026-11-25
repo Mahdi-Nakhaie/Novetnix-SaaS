@@ -190,6 +190,37 @@ function course_social_icon(string $name): string {
     return '<svg class="cp-social__icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false">'.$body.'</svg>';
 }
 
+// A mark per detail row. Same 24-unit grid and 1.6 stroke as the benefit icons,
+// so the two groups of small marks look drawn by one hand.
+function course_detail_icon(string $name): string {
+    $paths=[
+        'level'=>'<path d="M4 15.5 8.5 11l3 3L20 5.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M15 5.5h5v5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>',
+        'language'=>'<circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M4 12h16M12 4c2.2 2.4 3.4 5.2 3.4 8s-1.2 5.6-3.4 8c-2.2-2.4-3.4-5.2-3.4-8S9.8 6.4 12 4Z" fill="none" stroke="currentColor" stroke-width="1.3"/>',
+        'format'=>'<rect x="3.5" y="5" width="17" height="12" rx="2.2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 20h8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M10.4 8.6v4.8l4-2.4z" fill="currentColor"/>',
+        'lessons'=>'<path d="M5 5.5h9a3 3 0 0 1 3 3v9.5H8a3 3 0 0 1-3-3z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M8 9h6M8 12.5h4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>',
+        'clock'=>'<circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M12 7.5V12l3 2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>',
+        'quiz'=>'<rect x="4.5" y="4.5" width="15" height="15" rx="3" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="m8.6 12 2.2 2.2 4.6-4.7" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>',
+        'audience'=>'<circle cx="9" cy="9.5" r="3" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M3.8 19c.5-2.7 2.6-4.3 5.2-4.3s4.7 1.6 5.2 4.3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M15.6 7.1a2.9 2.9 0 0 1 0 5.6M16.6 15.4c2 .4 3.3 1.8 3.7 3.6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>',
+        'projects'=>'<path d="M12 3.6 20 8v8l-8 4.4L4 16V8z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M4 8l8 4.4L20 8M12 12.4V20.4" fill="none" stroke="currentColor" stroke-width="1.3" opacity=".55"/>',
+        'tools'=>'<path d="M14.5 4.9a4.5 4.5 0 0 0 4.6 6l.9.9-3.9 3.9-.9-.9a4.5 4.5 0 0 0-6-4.6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="m9.6 11.7-4.4 4.4a1.9 1.9 0 0 0 2.7 2.7l4.4-4.4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>',
+    ];
+    $body=$paths[$name] ?? '<circle cx="12" cy="12" r="4" fill="currentColor"/>';
+    return '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false">'.$body.'</svg>';
+}
+
+// One mark per benefit card. They share a 24-unit grid and a 1.7 stroke so the
+// four cards read as one family rather than four borrowed icons.
+function course_benefit_icon(string $name): string {
+    $paths=[
+        'context'=>'<path d="M5 4.5h9.5L19 9v10.5H5z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M14.5 4.5V9H19" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M8.5 12.5h7M8.5 16h4.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>',
+        'agents'=>'<rect x="4" y="4" width="7" height="7" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"/><rect x="13" y="13" width="7" height="7" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M11 7.5h3.5A2.5 2.5 0 0 1 17 10v3" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path d="M13 16.5H9.5A2.5 2.5 0 0 1 7 14v-3" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" opacity=".45"/>',
+        'build'=>'<path d="M12 3.5 20 8v8l-8 4.5L4 16V8z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M12 3.5V12m0 0 8-4m-8 4-8-4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" opacity=".5"/>',
+        'features'=>'<circle cx="12" cy="12" r="8.2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M12 7.8v4.6l3.2 2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>',
+    ];
+    $body=$paths[$name] ?? '<circle cx="12" cy="12" r="7" fill="none" stroke="currentColor" stroke-width="1.7"/>';
+    return '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false">'.$body.'</svg>';
+}
+
 // The bottom bar's mark: a course tile rather than the cover in miniature, so
 // the bar reads as one control at a glance and costs no extra request.
 function course_bar_icon(): string {
@@ -306,7 +337,7 @@ function render_course_page(array $course,?array $me): void {
     // The long paragraphs come from the course's own registry entry; without
     // one the section keeps the short description and offers nothing to expand.
     echo '<section class="cp-section" aria-labelledby="cp-intro-title">';
-    echo '<h2 class="cp-section__title" id="cp-intro-title">این دوره چه چیزی به تو می‌دهد؟</h2>';
+    echo '<h2 class="cp-section__title" id="cp-intro-title">در این دوره چه یاد می‌گیری؟</h2>';
     $long=$profile['intro_long'] ?? [];
     echo '<p class="cp-section__body">'.h($long[0] ?? $course['description']).'</p>';
     if (count($long)>1) {
@@ -318,10 +349,27 @@ function render_course_page(array $course,?array $me): void {
     }
     echo '</section>';
 
+    // Benefits: four cards, each with its own mark and a description drawn from
+    // this curriculum. A course with no benefit list falls back to its lesson
+    // summaries so the section is never an empty shell.
+    if (!empty($profile['benefits'])) {
+        echo '<section class="cp-section" aria-labelledby="cp-benefits-title">';
+        echo '<h2 class="cp-section__title" id="cp-benefits-title">بعد از این دوره چه چیزهایی یاد می‌گیری؟</h2>';
+        echo '<ul class="cp-benefits">';
+        foreach ($profile['benefits'] as $card) {
+            echo '<li class="cp-benefit">'
+                .'<span class="cp-benefit__icon" aria-hidden="true">'.course_benefit_icon((string)$card['icon']).'</span>'
+                .'<span class="cp-benefit__title">'.h($card['title']).'</span>'
+                .'<span class="cp-benefit__text">'.h($card['text']).'</span>'
+                .'</li>';
+        }
+        echo '</ul></section>';
+    }
+
     // Learning outcomes: the published lessons with the summary their author
     // wrote for each one.
     echo '<section class="cp-section" aria-labelledby="cp-outcomes-title">';
-    echo '<h2 class="cp-section__title" id="cp-outcomes-title">در پایان دوره چه کارهایی انجام می‌دهی</h2>';
+    echo '<h2 class="cp-section__title" id="cp-outcomes-title">جلسه‌به‌جلسه چه می‌سازی</h2>';
     if ($d['lessons']) {
         echo '<ul class="cp-outcomes">';
         foreach ($d['lessons'] as $lesson) {
@@ -379,32 +427,71 @@ function render_course_page(array $course,?array $me): void {
     }
     echo '</section>';
 
-    // Course details — only the fields that hold a real value.
+    // Course details: a scannable grid, each row with its own mark. Only rows
+    // with a real value are built, so a course without a level shows none.
     $details=[];
-    if (!empty($profile['level'])) $details[]=['سطح',$profile['level']];
-    if (!empty($profile['language'])) $details[]=['زبان',$profile['language']];
-    if (!empty($profile['format'])) $details[]=['شکل آموزش',$profile['format']];
-    $details[]=['تعداد جلسه',fa($lessonCount).' جلسه'];
-    if ($d['minutes']!==null) $details[]=['مدت دوره',$minutesLabel];
-    if ($d['quiz_count']>0) $details[]=['آزمون',fa($d['quiz_count']).' آزمون پایان جلسه'];
-    $details[]=['دسترسی',$d['free'] ? 'رایگان برای همه' : 'مادام‌العمر پس از خرید'];
+    if (!empty($profile['level'])) $details[]=['level','سطح',$profile['level']];
+    if (!empty($profile['language'])) $details[]=['language','زبان',$profile['language']];
+    if (!empty($profile['format'])) $details[]=['format','نوع آموزش',$profile['format']];
+    $details[]=['lessons','تعداد درس',fa($lessonCount).' جلسه'];
+    if ($d['minutes']!==null) $details[]=['clock','مدت دوره',$minutesLabel];
+    if ($d['quiz_count']>0) $details[]=['quiz','ارزیابی',fa($d['quiz_count']).' آزمون پایان جلسه'];
+    if (!empty($profile['audience'])) $details[]=['audience','مخاطبان','دانشجو، کارشناس غیرفنی و تازه‌کارها'];
+    if (!empty($profile['projects'])) $details[]=['projects','نوع پروژه‌ها','تشخیص چهره، رگرسیون، دسته‌بندی و خوشه‌بندی'];
     echo '<section class="cp-section" aria-labelledby="cp-details-title"><h2 class="cp-section__title" id="cp-details-title">جزئیات دوره</h2><dl class="cp-details">';
-    foreach ($details as [$label,$value]) echo '<div class="cp-details__row"><dt>'.h($label).'</dt><dd>'.h($value).'</dd></div>';
+    foreach ($details as [$icon,$label,$value]) {
+        echo '<div class="cp-details__row"><dt><span class="cp-details__icon" aria-hidden="true">'.course_detail_icon($icon).'</span>'.h($label).'</dt><dd>'.h($value).'</dd></div>';
+    }
     echo '</dl></section>';
 
-    // Audience + prerequisites + tools
-    if (!empty($profile['audience'])) {
-        echo '<section class="cp-section" aria-labelledby="cp-audience-title"><h2 class="cp-section__title" id="cp-audience-title">این دوره برای چه کسی است؟</h2><ul class="cp-bullets">';
-        foreach ($profile['audience'] as $line) echo '<li>'.h($line).'</li>';
-        echo '</ul>';
-        if (!empty($profile['prerequisites'])) {
-            echo '<h3 class="cp-subtitle">پیش‌نیازها</h3><ul class="cp-bullets cp-bullets--muted">';
-            foreach ($profile['prerequisites'] as $line) echo '<li>'.h($line).'</li>';
+    // Practical projects: what the curriculum actually builds.
+    if (!empty($profile['projects'])) {
+        echo '<section class="cp-section cp-projects" aria-labelledby="cp-projects-title">';
+        echo '<h2 class="cp-section__title" id="cp-projects-title">پروژه‌ها و سناریوهای عملی</h2>';
+        echo '<p class="cp-section__body">در کنار بررسی مفاهیم و ابزارها، با چند پروژه و سناریوی کاربردی نیز کار می‌کنیم تا نحوهٔ استفاده از آن‌ها را در مسیر واقعی توسعه ببینی.</p>';
+        echo '<ol class="cp-projects__list">';
+        foreach ($profile['projects'] as $i=>$project) {
+            echo '<li><span class="cp-projects__num" aria-hidden="true">'.fa($i+1).'</span><span class="cp-projects__text">'.h($project).'</span></li>';
+        }
+        echo '</ol>';
+        if (!empty($profile['project_topics'])) {
+            echo '<h3 class="cp-subtitle">موضوعاتی که در محتوای دوره بررسی می‌شود</h3><ul class="cp-tools">';
+            foreach ($profile['project_topics'] as $topic) echo '<li>'.h($topic).'</li>';
             echo '</ul>';
         }
-        if (!empty($profile['tools'])) {
-            echo '<h3 class="cp-subtitle">ابزارهایی که لازم داری</h3><ul class="cp-tools">';
-            foreach ($profile['tools'] as $line) echo '<li>'.h($line).'</li>';
+        echo '</section>';
+    }
+
+    // Prerequisites and tools, each in its own panel so the two are read apart.
+    $prereqText=$profile['prerequisites_text'] ?? '';
+    $toolsText=$profile['tools_text'] ?? '';
+    if ($prereqText!=='' || $toolsText!=='') {
+        echo '<section class="cp-section" aria-labelledby="cp-prereq-title">';
+        echo '<h2 class="cp-section__title" id="cp-prereq-title">پیش‌نیازها و ابزارهای موردنیاز</h2>';
+        echo '<div class="cp-pair">';
+        if ($prereqText!=='') {
+            echo '<div class="cp-pair__card">';
+            echo '<h3 class="cp-pair__title">پیش‌نیازها<span class="cp-pair__icon" aria-hidden="true">'.course_detail_icon('level').'</span></h3>';
+            echo '<p>'.h($prereqText).'</p>';
+            if (!empty($profile['prerequisites_note'])) echo '<p>'.h($profile['prerequisites_note']).'</p>';
+            echo '</div>';
+        }
+        if ($toolsText!=='') {
+            echo '<div class="cp-pair__card">';
+            echo '<h3 class="cp-pair__title">ابزارهای موردنیاز<span class="cp-pair__icon" aria-hidden="true">'.course_detail_icon('tools').'</span></h3>';
+            echo '<p>'.h($toolsText).'</p>';
+            if (!empty($profile['tools_note'])) echo '<p>'.h($profile['tools_note']).'</p>';
+            if (!empty($profile['tools'])) {
+                echo '<ul class="cp-tools">';
+                foreach ($profile['tools'] as $tool) echo '<li>'.h($tool).'</li>';
+                echo '</ul>';
+            }
+            echo '</div>';
+        }
+        echo '</div>';
+        if (!empty($profile['audience'])) {
+            echo '<h3 class="cp-subtitle">این دوره برای چه کسی است؟</h3><ul class="cp-bullets">';
+            foreach ($profile['audience'] as $line) echo '<li>'.h($line).'</li>';
             echo '</ul>';
         }
         echo '</section>';
@@ -458,7 +545,7 @@ function render_course_page(array $course,?array $me): void {
     // <details> cannot animate its height and the panel would snap shut. The
     // button keeps aria-expanded and aria-controls, so keyboard and screen
     // readers get the same state the animation shows.
-    echo '<section class="cp-section" aria-labelledby="course-faq-title"><h2 class="cp-section__title" id="course-faq-title">پرسش‌های متداول</h2><div class="cp-faq">';
+    echo '<section class="cp-section" aria-labelledby="course-faq-title"><h2 class="cp-section__title" id="course-faq-title">سؤالات متداول</h2><div class="cp-faq">';
     foreach (course_page_faq($course,$d) as $i=>[$q,$a]) {
         $panelId='cp-faq-panel-'.$i;
         echo '<div class="cp-faq__item" style="--lp-i:'.$i.'">'
@@ -492,7 +579,7 @@ function render_course_page(array $course,?array $me): void {
         .'<div class="cp-bar__inner">'
         .'<div class="cp-bar__lead">'
         .'<span class="cp-bar__icon" aria-hidden="true">'.course_bar_icon().'</span>'
-        .'<span class="cp-bar__text"><span class="cp-bar__title">'.h($course['title']).'</span><span class="cp-bar__sub">'.h($profile['level'] ?? 'دوره‌ای از Noventix').' · '.fa($lessonCount).' جلسه</span></span>'
+        .'<span class="cp-bar__text"><span class="cp-bar__title">'.h($course['title']).'</span><span class="cp-bar__sub">یادگیری پروژه‌محور</span></span>'
         .'</div>'
         .'<div class="cp-bar__action">'
         .'<span class="cp-bar__price">'.($d['owned'] ? 'دسترسی فعال' : ($d['free'] ? 'رایگان' : money((int)$d['price']))).'</span>'

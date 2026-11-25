@@ -94,6 +94,31 @@ const COURSE_PROFILES = [
         ],
         'prerequisites'=>['آشنایی مقدماتی با رایانه و کار با فایل‌ها','پیگیری جلسه‌ها به ترتیب، چون هر جلسه بر جلسهٔ قبل بنا می‌شود'],
         'tools'=>['پایتون ۳','محیط اجرای پایتون (Jupyter یا VS Code)','کتابخانه‌های پایه: NumPy، pandas، matplotlib، OpenCV'],
+        // The four benefit cards. Each names what this curriculum actually
+        // covers, and the icon key is drawn by the template, not chosen per card
+        // at random.
+        'benefits'=>[
+            ['icon'=>'context','title'=>'کار با Concept و داده','text'=>'یاد می‌گیری داده‌ای که یک پروژه لازم دارد را بشناسی، بخوانی و برای مدل آماده کنی؛ از پاک‌سازی مقادیر گمشده تا مقیاس‌بندی ویژگی‌ها.'],
+            ['icon'=>'agents','title'=>'کار با کتابخانه‌های یادگیری ماشین','text'=>'با scikit-learn، pandas و NumPy کار می‌کنی و می‌بینی هر مدل در چه مرحله‌ای از یک پروژه به کار می‌آید.'],
+            ['icon'=>'build','title'=>'توسعهٔ پروژهٔ واقعی','text'=>'یاد می‌گیری چطور از مرحلهٔ خواندن داده تا ارزیابی نتیجه، یک پروژهٔ کامل را مرحله‌به‌مرحله جلو ببری و انتخاب‌هایت را توضیح دهی.'],
+            ['icon'=>'features','title'=>'پیاده‌سازی قابلیت‌های کاربردی','text'=>'با ساخت قابلیت‌هایی مثل تشخیص چهره، پیش‌بینی مقدار و دسته‌بندی، همان کارهایی را انجام می‌دهی که در پروژه‌های واقعی لازم می‌شود.'],
+        ],
+        // Practical projects this course actually walks through, drawn from its
+        // own lesson list. No demo is claimed that the repository does not have.
+        'projects'=>[
+            'تشخیص چهره در تصویر با OpenCV و Haar Cascade',
+            'پیش‌بینی دی‌اکسید کربن خودرو با رگرسیون و مقایسهٔ چند مدل',
+            'تشخیص دیابت با دسته‌بندی و مقیاس‌بندی داده',
+            'خوشه‌بندی ارقام دست‌نویس با KMeans و کاهش ابعاد با PCA',
+            'ارزیابی مدل‌ها با MAE، RMSE، R2، accuracy، Silhouette، NMI و ARI',
+        ],
+        'project_topics'=>['توسعهٔ پروژه با دادهٔ واقعی','پیاده‌سازی تشخیص چهره','پیاده‌سازی پیش‌بینی عددی','پیاده‌سازی دسته‌بندی'],
+        // The prerequisites and tools prose, kept verbatim per course because the
+        // wording is a product decision, not a derived field.
+        'prerequisites_text'=>'برای استفاده بهتر از دوره، آشنایی مقدماتی با اصول برنامه‌نویسی و حداقل یک زبان، مثل JavaScript یا Python، توصیه می‌شود.',
+        'prerequisites_note'=>'نیازی به دانش قبلی دربارهٔ هوش مصنوعی نداری؛ مفاهیم موردنیاز را از پایه بررسی می‌کنیم. این دوره به فرانت‌اند محدود نیست و توسعه‌دهندگان بک‌اند، موبایل و فول‌استک هم می‌توانند از مفاهیم و ابزارهای آن استفاده کنند.',
+        'tools_text'=>'برای شروع به یک کامپیوتر و اینترنت نیاز داری. در طول دوره ابزارهای موردنیاز، روش نصب و نحوهٔ استفاده از آن‌ها معرفی می‌شوند.',
+        'tools_note'=>'بعضی ابزارها گزینه‌های رایگان دارند و برای استفاده از برخی قابلیت‌ها یا سرویس‌ها ممکن است به اشتراک نیاز داشته باشی.',
         // Questions a course page answers for its own subject. They are kept
         // per course: the answers name the tools and projects this curriculum
         // actually covers, so a page can never borrow another course's claims.

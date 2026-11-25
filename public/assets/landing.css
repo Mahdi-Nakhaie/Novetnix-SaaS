@@ -3707,6 +3707,134 @@ body:has(.courses-page) .footer { margin-top: 0; }
 
 .cp-empty { color: var(--cp-muted); line-height: 1.95; margin: 0; }
 
+/* ---- Benefit cards -------------------------------------------------------
+   Four cards on one grid, each with its own mark in a tinted tile. The tile is
+   the only coloured area, so the cards read as a set without four different
+   looks competing. */
+
+.cp-benefits {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.7rem;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.cp-benefit {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.15rem 0.85rem;
+  align-content: start;
+  padding: 1rem 1.05rem 1.1rem;
+  border: 1px solid var(--lp-border);
+  border-radius: var(--lp-radius-sm);
+  background: linear-gradient(180deg, #fff 0%, var(--lp-surface-raised) 100%);
+  box-shadow: inset 0 1px 0 #fff, 0 8px 18px -16px rgba(40, 18, 62, 0.4);
+  transition: border-color var(--lp-duration) var(--lp-ease),
+    transform var(--lp-duration) var(--lp-ease),
+    box-shadow var(--lp-duration) var(--lp-ease);
+}
+.cp-benefit:hover {
+  border-color: var(--brand-line);
+  transform: translateY(-2px);
+  box-shadow: inset 0 1px 0 #fff, 0 16px 28px -20px rgba(40, 18, 62, 0.45);
+}
+.cp-benefit:active { transform: translateY(0); }
+.cp-benefit__icon {
+  grid-row: span 2;
+  display: grid;
+  place-items: center;
+  width: 2.3rem;
+  height: 2.3rem;
+  border-radius: 10px;
+  background: var(--brand-soft);
+  border: 1px solid var(--brand-line);
+  color: var(--brand);
+}
+.cp-benefit__title { font-weight: 800; font-size: 0.94rem; line-height: 1.7; align-self: center; }
+.cp-benefit__text {
+  grid-column: 2;
+  font-size: 0.87rem;
+  line-height: 1.95;
+  color: var(--cp-muted);
+}
+
+/* ---- Practical projects -------------------------------------------------- */
+
+.cp-projects__list {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0;
+  margin: 0 0 0.4rem;
+  list-style: none;
+  counter-reset: none;
+}
+.cp-projects__list li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: baseline;
+  gap: 0.7rem;
+  padding: 0.6rem 0.85rem;
+  border: 1px solid var(--lp-border);
+  border-radius: 10px;
+  background: var(--lp-surface);
+}
+.cp-projects__num {
+  display: grid;
+  place-items: center;
+  width: 1.55rem;
+  height: 1.55rem;
+  flex: none;
+  border-radius: 50%;
+  background: var(--gold-soft);
+  color: #8a5a00;
+  font-size: 0.76rem;
+  font-weight: 800;
+  align-self: center;
+}
+.cp-projects__text { font-size: 0.9rem; line-height: 1.8; }
+
+/* ---- Prerequisites and tools: two panels side by side -------------------- */
+
+.cp-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+.cp-pair__card {
+  padding: 1.05rem 1.1rem 1.15rem;
+  border: 1px solid var(--lp-border);
+  border-radius: var(--lp-radius-sm);
+  background: var(--lp-surface);
+  box-shadow: inset 0 1px 0 #fff, 0 6px 16px -16px rgba(40, 18, 62, 0.35);
+}
+.cp-pair__title {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0 0 0.7rem;
+  font-size: 1rem;
+  font-weight: 800;
+}
+.cp-pair__icon {
+  display: grid;
+  place-items: center;
+  width: 1.85rem;
+  height: 1.85rem;
+  border-radius: 8px;
+  background: var(--brand-soft);
+  color: var(--brand);
+  border: 1px solid var(--brand-line);
+}
+.cp-pair__card p {
+  margin: 0 0 0.6rem;
+  font-size: 0.9rem;
+  line-height: 2;
+  color: var(--cp-muted);
+}
+.cp-pair__card p:last-of-type { margin-block-end: 0; }
+.cp-pair__card .cp-tools { margin-block-start: 0.7rem; }
+
 /* ---- Expandable introduction -------------------------------------------- */
 
 .cp-reveal { display: grid; }
@@ -3761,7 +3889,23 @@ body:has(.courses-page) .footer { margin-top: 0; }
   padding: 0.5rem 0;
   border-block-end: 1px dashed var(--lp-border);
 }
-.cp-details dt { font-size: 0.85rem; color: var(--cp-muted); }
+.cp-details dt {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.85rem;
+  color: var(--cp-muted);
+}
+.cp-details__icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 1.6rem;
+  height: 1.6rem;
+  border-radius: 7px;
+  background: var(--brand-soft);
+  color: var(--brand);
+}
 .cp-details dd { margin: 0; font-size: 0.9rem; font-weight: 700; text-align: end; }
 
 /* ---- Instructor ----------------------------------------------------------
@@ -4293,6 +4437,8 @@ body:has(.cp-bar) footer.footer { padding-block-end: calc(2.5rem + 72px); }
 }
 
 @media (max-width: 767px) {
+  .cp-benefits,
+  .cp-pair { grid-template-columns: minmax(0, 1fr); }
   .cp-instructor { grid-template-columns: 108px minmax(0, 1fr); gap: 1rem; }
   .course-lesson > summary { grid-template-columns: auto minmax(0, 1fr) auto; row-gap: 0.35rem; }
   .course-curriculum__num { grid-column: 1; grid-row: 1; }
@@ -4321,6 +4467,7 @@ body:has(.cp-bar) footer.footer { padding-block-end: calc(2.5rem + 72px); }
   .cp-social a,
   .cp-buy,
   .cp-outcomes li,
+  .cp-benefit,
   .course-lesson > summary::after,
   .cp-faq__item summary::after,
   .cp-reveal__toggle,
@@ -4329,6 +4476,7 @@ body:has(.cp-bar) footer.footer { padding-block-end: calc(2.5rem + 72px); }
   .course-preview__poster:hover img,
   .course-preview__poster:hover .course-preview__play,
   .cp-outcomes li:hover,
+  .cp-benefit:hover,
   .cp-social a:hover { transform: none; }
   /* The bar still has to appear; it just does so without sliding. */
   .cp-bar { transform: none; }
