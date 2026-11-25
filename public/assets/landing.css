@@ -2270,7 +2270,7 @@
    (Before this rule the shared `.lp--motion .lp__head` left every heading at
    opacity 0, because the Courses script observes cards, not headings.) */
 .lp--motion.courses-page .lp__head,
-.lp--motion.courses-page .courses-result-head { opacity: 1; transform: none; transition: none; }
+.lp--motion.courses-page .ccp__head { opacity: 1; transform: none; transition: none; }
 
 /* ==========================================================================
    Accessibility: reduced motion
@@ -2476,8 +2476,6 @@
 .chip--lg .chip__serial { font-size: 0.56rem; }
 
 /* ---- Filter bar --------------------------------------------------------- */
-.courses-tools-section { padding-block: clamp(1.25rem, 2.6vw, 2rem) 0; }
-
 .cf {
   display: grid;
   gap: 0.9rem;
@@ -2487,6 +2485,7 @@
   background: var(--lp-surface);
   box-shadow: 0 30px 70px -62px rgba(40, 18, 62, 0.7);
 }
+.cf--search { display: flex; align-items: stretch; gap: 0.6rem; }
 
 .cf__search { position: relative; display: flex; align-items: center; }
 .cf__icon {
@@ -2579,19 +2578,61 @@
 .cf__suggest-meta { font-size: 0.78rem; color: var(--lp-text-muted); white-space: nowrap; }
 .cf__suggest-state { padding: 0.85rem 0.9rem; font-size: 0.88rem; color: var(--lp-text-muted); }
 
-.cf__row { display: flex; flex-direction: column; gap: 0.7rem; }
-/* One line: chips, then «مرتب‌سازی:» and its options, all on the same row. */
-.cf__line {
-  display: flex;
-  flex-wrap: nowrap;
+/* The search field and its submit action share one row. The button is the
+   visible "clear search action"; the field keeps the room. */
+.cf--search { display: flex; align-items: stretch; gap: 0.6rem; }
+.cf--search .cf__search { flex: 1 1 auto; min-inline-size: 0; }
+.cf__submit {
+  display: inline-flex;
   align-items: center;
-  gap: 0.7rem clamp(0.75rem, 2vw, 1.15rem);
-  overflow-x: auto;
-  overscroll-behavior-x: contain;
-  scrollbar-width: thin;
-  padding-block-end: 2px;
+  justify-content: center;
+  gap: 0.45rem;
+  flex: none;
+  min-block-size: 52px;
+  padding-inline: clamp(1rem, 2.4vw, 1.6rem);
+  border: 0;
+  border-radius: 14px;
+  background: var(--brand);
+  color: #fff;
+  font: inherit;
+  font-size: 0.95rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background var(--lp-duration) var(--lp-ease);
 }
-.cf__line > * { flex: 0 0 auto; }
+.cf__submit svg { inline-size: 20px; block-size: 20px; }
+.cf__submit:hover { background: var(--brand-2); }
+.cf__submit:focus-visible { outline: 2px solid var(--brand); outline-offset: 3px; }
+
+/* The catalogue toolbar: the price filter and the six ordering options in one
+   row on wide screens. It wraps rather than hiding an option behind a menu. */
+.cct__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.7rem clamp(0.8rem, 2vw, 1.15rem);
+}
+.cct__sort { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; margin-inline-start: auto; }
+.cct__label { font-size: 0.9rem; font-weight: 800; color: var(--lp-text); white-space: nowrap; }
+.cct__chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-block-size: 38px;
+  padding: 0.4rem 0.85rem;
+  border: 1px solid var(--lp-border-strong);
+  border-radius: 999px;
+  background: var(--lp-surface);
+  color: var(--lp-text-muted);
+  font-size: 0.85rem;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background var(--lp-duration) var(--lp-ease), color var(--lp-duration) var(--lp-ease), border-color var(--lp-duration) var(--lp-ease);
+}
+.cct__chip:hover { background: rgba(106, 13, 173, 0.07); color: var(--brand); border-color: var(--brand-line); }
+.cct__chip:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+.cct__chip.is-active { background: var(--brand); border-color: var(--brand); color: #fff; }
 .cf__seg {
   display: inline-flex;
   padding: 3px;
@@ -2629,31 +2670,11 @@
   font-size: 0.9rem;
 }
 .cf__select select:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
-.cf__select--sort { margin-inline-start: auto; }
 
 /* ---- Catalog ------------------------------------------------------------
-   The filter bar and the first card sit close together: the gap that used to
-   separate them was a full section pad. */
-.courses-catalog { padding-block-start: clamp(1rem, 2.2vw, 1.6rem); padding-block-end: clamp(1.8rem, 3.4vw, 2.6rem); }
-/* The catalogue and the benefits meet at a deliberate, modest distance instead
+   The catalogue and the benefits meet at a deliberate, modest distance instead
    of two full section pads stacking into one oversized gap. */
 .courses-benefits { padding-block-start: clamp(2rem, 4vw, 3rem); }
-.courses-result-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: end;
-  justify-content: space-between;
-  gap: 0.6rem 1.2rem;
-  margin-block-end: 0.4rem;
-}
-.courses-result-head__clear {
-  color: var(--brand);
-  font-size: 0.9rem;
-  font-weight: 700;
-  text-decoration: none;
-  padding-block: 0.4rem;
-}
-.courses-result-head__clear:hover { text-decoration: underline; text-underline-offset: 4px; }
 
 .cc-grid {
   display: grid;
@@ -2789,6 +2810,107 @@
 }
 .courses-empty h3 { margin: 0 0 0.6rem; font-size: 1.14rem; }
 .courses-empty p { margin: 0 auto 1.2rem; max-width: 44ch; color: var(--lp-text-muted); line-height: 1.95; }
+
+/* ---- Discovery: the curated track --------------------------------------
+   The cards sit in a horizontal track inside their own section. The track
+   scrolls; the page never does. Three cards are visible on a desktop, two on a
+   tablet, and one with a peek of the next on a phone. */
+.courses-search-section { padding-block: clamp(1.1rem, 2.4vw, 1.7rem) 0; }
+.courses-featured { padding-block: clamp(1.5rem, 3.2vw, 2.3rem) clamp(2rem, 4vw, 3rem); }
+.courses-featured__actions { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+.cf-nav { display: inline-flex; align-items: center; gap: 0.4rem; }
+.cf-nav__btn {
+  display: inline-grid;
+  place-items: center;
+  inline-size: 42px;
+  block-size: 42px;
+  border: 1px solid var(--lp-border-strong);
+  border-radius: 50%;
+  background: var(--lp-surface);
+  color: var(--brand);
+  font: inherit;
+  font-size: 1.05rem;
+  cursor: pointer;
+  transition: border-color var(--lp-duration) var(--lp-ease), background var(--lp-duration) var(--lp-ease);
+}
+.cf-nav__btn:hover:not(:disabled) { border-color: var(--brand); background: var(--brand-soft); }
+.cf-nav__btn:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+.cf-nav__btn:disabled { opacity: 0.35; cursor: default; }
+.cf-nav[hidden] { display: none; }
+.courses-featured__track {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: calc((100% - 2 * clamp(1rem, 2.2vw, 1.5rem)) / 3);
+  gap: clamp(1rem, 2.2vw, 1.5rem);
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: thin;
+  padding-block-end: 0.4rem;
+}
+.courses-featured__track:focus-visible { outline: 2px solid var(--brand); outline-offset: 4px; border-radius: calc(var(--lp-radius) + 4px); }
+.courses-featured__track > * { scroll-snap-align: start; }
+
+/* ---- All Courses catalogue --------------------------------------------- */
+.ccp__intro { padding-block: clamp(1.3rem, 2.8vw, 2rem) 0; }
+.ccp__intro .lp__lede { margin-block-start: 0.6rem; }
+.ccp__total { margin: 0.9rem 0 0; font-size: 0.9rem; font-weight: 800; color: var(--brand); }
+.cct-section { padding-block: clamp(1rem, 2.2vw, 1.5rem) 0; }
+.ccp { padding-block: clamp(1.2rem, 2.6vw, 1.8rem) clamp(2rem, 4vw, 3rem); }
+.ccp__head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.6rem 1.5rem;
+  flex-wrap: wrap;
+  margin-block-end: 1.1rem;
+}
+.ccp__head .lp__title { margin: 0; }
+.ccp__status { margin: 0.35rem 0 0; font-size: 0.92rem; color: var(--lp-text-muted); }
+.ccp__page { margin: 0; font-size: 0.92rem; font-weight: 800; color: var(--brand); }
+.cpg { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.4rem; }
+.ccp__pager { margin-block-start: clamp(1.6rem, 3vw, 2.2rem); }
+.cpg__item, .cpg__nav {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: 42px;
+  min-block-size: 42px;
+  padding-inline: 0.6rem;
+  border: 1px solid var(--lp-border-strong);
+  border-radius: 12px;
+  background: var(--lp-surface);
+  color: var(--lp-text);
+  font-size: 0.9rem;
+  font-weight: 700;
+  text-decoration: none;
+  transition: border-color var(--lp-duration) var(--lp-ease), color var(--lp-duration) var(--lp-ease);
+}
+.cpg__item:hover, .cpg__nav:hover { border-color: var(--brand); color: var(--brand); }
+.cpg__item:focus-visible, .cpg__nav:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+.cpg__item.is-active { background: var(--brand); border-color: var(--brand); color: #fff; }
+.cpg__nav.is-disabled { opacity: 0.4; }
+.cpg__gap { padding-inline: 0.25rem; color: var(--lp-text-muted); }
+
+/* In-place updates keep the current cards in place and only dim them, so no
+   skeleton has to guess the height of the next result set. */
+[data-catalog-results] { position: relative; }
+[data-catalog-results].is-loading .cc-grid { opacity: 0.45; transition: opacity 0.15s linear; }
+[data-catalog-results].is-loading::after {
+  content: "";
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline: 0;
+  block-size: 3px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, transparent, var(--brand), transparent);
+  animation: cct-loading 1s linear infinite;
+}
+@keyframes cct-loading {
+  from { transform: translateX(-40%); }
+  to { transform: translateX(40%); }
+}
 
 /* ---- Five benefits ------------------------------------------------------
    One featured card beside a 2×2 field. Every card carries exactly one of the
@@ -3144,6 +3266,7 @@ body:has(.courses-page) .footer { margin-top: 0; }
 /* ---- Responsive --------------------------------------------------------- */
 @media (max-width: 1023px) {
   .cc-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .courses-featured__track { grid-auto-columns: calc((100% - clamp(1rem, 2.2vw, 1.5rem)) / 2); }
   .courses-hero__grid { grid-template-columns: 1fr; }
   .courses-hero__visual { order: -1; min-block-size: 0; padding-block-start: 0.5rem; }
   .bc-layout { grid-template-columns: 1fr; }
@@ -3152,6 +3275,14 @@ body:has(.courses-page) .footer { margin-top: 0; }
 }
 @media (max-width: 767px) {
   .cc-grid { grid-template-columns: 1fr; }
+  /* One card plus a peek of the next; the track is scrolled by touch, so the
+     arrow buttons step aside instead of crowding the heading. */
+  .courses-featured__track { grid-auto-columns: minmax(0, 82%); }
+  .cf-nav { display: none; }
+  .courses-featured__actions .lp__btn { width: 100%; justify-content: center; }
+  .cct__sort { margin-inline-start: 0; }
+  .ccp__head { align-items: flex-start; }
+  .cpg__item, .cpg__nav { min-inline-size: 40px; min-block-size: 40px; }
   .cf__seg-item { padding: 0.5rem 0.85rem; font-size: 0.86rem; }
   .cf__select { font-size: 0.86rem; }
   .cf__input { min-block-size: 54px; font-size: 0.96rem; }
@@ -3171,6 +3302,10 @@ body:has(.courses-page) .footer { margin-top: 0; }
 @media (max-width: 560px) {
   .cc-body { padding: 1rem 1rem 1.15rem; }
   .plan-comparison-table th[scope="row"] { min-inline-size: 9.5rem; }
+  /* The search action keeps its icon and drops the word so the field keeps the
+     width it needs on a 360px screen. */
+  .cf__submit span { display: none; }
+  .cf__submit { inline-size: 52px; padding-inline: 0; }
 }
 @media (min-width: 1440px) {
   .lp__container { max-width: 1240px; }
@@ -3192,6 +3327,7 @@ body:has(.courses-page) .footer { margin-top: 0; }
   .bc:hover .bc__art img { transform: none; }
   .faq__item[open] .faq__body { animation: none; }
   .lp--motion .lp-rise { opacity: 1; transform: none; }
+  [data-catalog-results].is-loading::after { animation: none; }
   /* The route is still drawn in full; only the travelling highlight is gone. */
   .pathway__step:not(:last-child)::after { transform: scaleY(1); }
 }

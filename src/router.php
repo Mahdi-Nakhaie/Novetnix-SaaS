@@ -57,7 +57,17 @@ function route(): void {
     if ($path==='' ) { head_page('یادگیری پایتون و هوش مصنوعی با پروژهٔ واقعی','Noventix؛ میزکار کد آنلاین، دوره‌های پروژه‌محور پایتون و هوش مصنوعی و مسیر یادگیری گام‌به‌گام به زبان فارسی. بدون نصب، مستقیم در مرورگر شروع کن.',false,true); notice(); page_landing(); foot_page(); return; }
     if ($path==='landing') { header('Location: '.url(''),true,301); return; }
     if ($path==='cart') { head_page('سبد خرید','سبد خرید دوره‌های آموزشی و پلن‌های Noventix.'); notice(); cart_page(); foot_page(); return; }
-    if ($path==='courses') { page_courses(); return; }
+    if ($path==='courses/all') { page_courses_catalog(); return; }
+    if ($path==='courses') {
+        // Filtered links that used to live on the discovery page now belong to
+        // the catalogue. Only the catalogue's own keys are forwarded.
+        $keep=[];
+        foreach (['q','access','sort','page','topic','instructor','level'] as $key) {
+            if (isset($_GET[$key]) && is_string($_GET[$key]) && $_GET[$key]!=='') $keep[$key]=$_GET[$key];
+        }
+        if ($keep) { redirect('courses/all?'.http_build_query($keep)); }
+        page_courses(); return;
+    }
     if ($path==='articles') { page_articles(); return; }
     if (preg_match('~^articles/([a-z0-9-]+)$~D',$path,$articleMatch)) {
         $article=article_entry($articleMatch[1]);
@@ -116,12 +126,16 @@ function route(): void {
         try {
             global $me;
             $state=courses_query_state();
-            $rows=courses_filter(courses_index_rows(),$state);
-            $html=$rows ? courses_grid($rows,$me,courses_enrollments($me)) : courses_empty_state($state);
+            $page=courses_paginate(courses_filter(courses_index_rows(),$state),(int)$state['page']);
+            $html=$page['rows'] ? courses_grid($page['rows'],$me,courses_enrollments($me)) : courses_empty_state($state);
             echo json_encode([
-                'total'=>count($rows),
-                'count'=>($rows ? fa(count($rows)).' دوره' : 'دوره‌ای پیدا نشد'),
+                'total'=>$page['total'],
+                'count'=>($page['total']>0 ? fa($page['total']).' دوره' : 'دوره‌ای پیدا نشد'),
                 'html'=>$html,
+                'page'=>$page['page'],
+                'pages'=>$page['pages'],
+                'indicator'=>$page['pages']>1 ? 'صفحه '.fa($page['page']).' از '.fa($page['pages']) : '',
+                'pagination'=>$page['pages']>1 ? courses_pager($state,$page['page'],$page['pages']) : '',
                 'url'=>courses_url($state),
             ],JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE|JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT);
         } catch (Throwable $e) {

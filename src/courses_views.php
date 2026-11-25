@@ -100,18 +100,25 @@ function course_tagline(string $description): string {
 
 const COURSE_ACCESS_FILTERS=['all'=>'همه','free'=>'رایگان','paid'=>'پولی'];
 
-/* The ordering menu. Each label maps to an ordering the database can actually
- * perform: «popular» and «best-selling» count real enrolments and purchases,
- * «newest» reads the creation date, and the three faceted ones order by the
- * column that describes them whenever the schema carries it. */
+/* The six options of the catalogue toolbar, in the order the product asks for.
+ * Three of them reorder the catalogue; the other three are criteria and narrow
+ * it. Both behaviours read the same real rows, so no option can produce a
+ * course the database does not describe. */
 const COURSE_SORTS=[
     'popular'=>'محبوب‌ترین',
-    'newest'=>'دوره‌های جدید',
-    'discount'=>'تخفیف‌دار',
     'no-prerequisite'=>'بدون پیش‌نیاز',
+    'newest'=>'دوره‌های جدید',
     'advanced'=>'پیشرفته',
+    'discount'=>'تخفیف‌دار',
     'best-selling'=>'پرفروش‌ترین',
 ];
+
+// The options that filter rather than reorder. Declared once so the toolbar and
+// the query can never disagree about which option does what.
+const COURSE_CRITERIA=['no-prerequisite','advanced','discount'];
+
+// The catalogue never renders more than this many cards in one page.
+const COURSE_PAGE_SIZE=9;
 
 function courses_query_state(): array {
     $q=trim((string)($_GET['q'] ?? ''));
@@ -120,7 +127,11 @@ function courses_query_state(): array {
     if (!isset(COURSE_ACCESS_FILTERS[$access])) $access='all';
     $sort=(string)($_GET['sort'] ?? 'newest');
     if (!isset(COURSE_SORTS[$sort])) $sort='newest';
-    $state=['q'=>$q,'access'=>$access,'sort'=>$sort];
+    // A page number is a small positive integer or it is page one. It is never
+    // taken from a string that could carry anything else.
+    $page=(int)($_GET['page'] ?? 1);
+    if ($page<1 || $page>9999) $page=1;
+    $state=['q'=>$q,'access'=>$access,'sort'=>$sort,'page'=>$page];
     foreach (['topic','instructor','level'] as $key) {
         $value=trim((string)($_GET[$key] ?? ''));
         if ($value!=='' && mb_strlen($value)<=60) $state[$key]=$value;
@@ -143,26 +154,48 @@ function courses_filter(array $rows,array $state): array {
         $rows=array_values(array_filter($rows,static fn(array $r): bool=>$r[$key]===$want));
     }
     $sort=$state['sort'] ?? 'newest';
+    // The three criteria narrow the catalogue instead of reordering it. A
+    // course whose schema has no such column cannot claim the criterion, so
+    // «پیشرفته» and «تخفیف‌دار» honestly return nothing until the data exists.
+    if ($sort==='discount') {
+        $rows=array_values(array_filter($rows,static fn(array $r): bool=>(int)$r['discount']>0));
+        $sort='newest';
+    } elseif ($sort==='no-prerequisite') {
+        $rows=array_values(array_filter($rows,static fn(array $r): bool=>$r['has_prerequisite']!==true));
+        $sort='newest';
+    } elseif ($sort==='advanced') {
+        $rows=array_values(array_filter($rows,static fn(array $r): bool=>course_level_rank((string)$r['level'])===3));
+        $sort='newest';
+    }
     $titleCmp=static fn(array $a,array $b): int=>strcmp((string)$a['title'],(string)$b['title']);
     if ($sort==='popular') {
         usort($rows,static fn(array $a,array $b): int=>$b['learners']<=>$a['learners'] ?: $titleCmp($a,$b));
     } elseif ($sort==='best-selling') {
         usort($rows,static fn(array $a,array $b): int=>$b['sales']<=>$a['sales'] ?: $titleCmp($a,$b));
-    } elseif ($sort==='discount') {
-        // Discounted courses first (largest real discount first); the rest keep
-        // a stable alphabetical order rather than a made-up rank.
-        usort($rows,static fn(array $a,array $b): int=>$b['discount']<=>$a['discount'] ?: $titleCmp($a,$b));
-    } elseif ($sort==='no-prerequisite') {
-        // Courses whose stored prerequisite is empty come first; a course with
-        // no such column has no declared prerequisite and sorts with them.
-        usort($rows,static fn(array $a,array $b): int=>($a['has_prerequisite']===true)<=>($b['has_prerequisite']===true) ?: $titleCmp($a,$b));
-    } elseif ($sort==='advanced') {
-        usort($rows,static fn(array $a,array $b): int=>course_level_rank((string)$b['level'])<=>course_level_rank((string)$a['level']) ?: $titleCmp($a,$b));
     } else {
         // Newest first; a tie keeps the catalogue order rather than shuffling.
         usort($rows,static fn(array $a,array $b): int=>strcmp((string)$b['created_at'],(string)$a['created_at']) ?: $a['id']<=>$b['id']);
     }
     return $rows;
+}
+
+/* One page of the already-filtered catalogue. A page number outside the real
+ * range falls back to the first page, so a filter that shrinks the result set
+ * can never leave the visitor on an empty page 4. */
+function courses_paginate(array $rows,int $page,int $perPage=COURSE_PAGE_SIZE): array {
+    $total=count($rows);
+    $pages=max(1,(int)ceil($total/$perPage));
+    if ($page<1 || $page>$pages) $page=1;
+    $offset=($page-1)*$perPage;
+    return [
+        'page'=>$page,
+        'pages'=>$pages,
+        'total'=>$total,
+        'per_page'=>$perPage,
+        'from'=>$total>0 ? $offset+1 : 0,
+        'to'=>min($total,$offset+$perPage),
+        'rows'=>array_slice($rows,$offset,$perPage),
+    ];
 }
 
 // Higher means more advanced; unknown levels rank lowest so they never claim it.
@@ -175,14 +208,41 @@ function course_level_rank(string $level): int {
     };
 }
 
-function courses_url(array $state,array $override=[]): string {
+function courses_url(array $state,array $override=[],string $base='courses/all'): string {
     $state=array_merge($state,$override);
     $params=[];
     if (($state['q'] ?? '')!=='') $params['q']=$state['q'];
     if (($state['access'] ?? 'all')!=='all') $params['access']=$state['access'];
     if (($state['sort'] ?? 'newest')!=='newest') $params['sort']=$state['sort'];
     foreach (['topic','instructor','level'] as $key) if (($state[$key] ?? '')!=='') $params[$key]=$state[$key];
-    return url('courses'.($params?'?'.http_build_query($params):''));
+    if ((int)($state['page'] ?? 1)>1) $params['page']=(int)$state['page'];
+    return url($base.($params?'?'.http_build_query($params):''));
+}
+
+/* The curated slice the discovery page shows. Half the slots go to the courses
+ * with the most real enrolments, the other half to the most recently created
+ * ones; duplicates collapse and any leftover slot is filled in catalogue order.
+ * Nothing is ranked by an invented score, and a catalogue smaller than the
+ * slice simply shows every course it has. */
+function courses_featured(array $rows,int $limit=6): array {
+    if (count($rows)<=$limit) return $rows;
+    $byPopular=$rows;
+    usort($byPopular,static fn(array $a,array $b): int=>$b['learners']<=>$a['learners'] ?: $b['sales']<=>$a['sales'] ?: $a['id']<=>$b['id']);
+    $byNewest=$rows;
+    usort($byNewest,static fn(array $a,array $b): int=>strcmp((string)$b['created_at'],(string)$a['created_at']) ?: $a['id']<=>$b['id']);
+    $picked=[]; $seen=[];
+    $take=static function(array $list,int $slots) use (&$picked,&$seen): void {
+        foreach ($list as $row) {
+            if ($slots<=0) break;
+            if (isset($seen[$row['slug']])) continue;
+            $seen[$row['slug']]=true; $picked[]=$row; $slots--;
+        }
+    };
+    $half=(int)ceil($limit/2);
+    $take($byPopular,$half);
+    $take($byNewest,$limit-count($picked));
+    $take($rows,$limit-count($picked));
+    return $picked;
 }
 
 /* Live suggestions over the real catalogue. Same rows the listing uses, so a
@@ -294,12 +354,58 @@ function courses_grid(array $rows,?array $me,array $enrolled): string {
     return $html.'</div>';
 }
 
-function courses_empty_state(array $state): string {
-    $hasFilters=$state['q']!=='' || ($state['access'] ?? 'all')!=='all' || array_intersect_key($state,array_flip(['topic','instructor','level']));
-    return '<div class="courses-empty"><h3>'.($state['q']!==''?'دوره‌ای با این عبارت پیدا نشد':'با این فیلترها دوره‌ای پیدا نشد').'</h3>'
-        .'<p>'.($hasFilters?'عبارت جست‌وجو یا فیلترها را تغییر بده تا دوره‌های بیشتری ببینی.':'به‌زودی دوره‌های تازه‌ای منتشر می‌شود.').'</p>'
-        .($hasFilters?'<a class="lp__btn lp__btn--ghost" href="'.h(url('courses')).'">پاک‌کردن همهٔ فیلترها</a>':'')
+function courses_empty_state(array $state,?string $resetUrl=null): string {
+    $criteria=in_array((string)($state['sort'] ?? ''),COURSE_CRITERIA,true);
+    $hasFilters=$state['q']!=='' || ($state['access'] ?? 'all')!=='all' || $criteria || (bool)array_intersect_key($state,array_flip(['topic','instructor','level']));
+    if ($state['q']!=='') {
+        $title='دوره‌ای با این عبارت پیدا نشد';
+        $text='عبارت جست‌وجو را کوتاه‌تر کن یا املای آن را بررسی کن.';
+    } elseif ($criteria) {
+        $title='دوره‌ای با این معیار در فهرست نیست';
+        $text='هیچ دورهٔ منتشرشده‌ای این معیار را ندارد؛ یکی از گزینه‌های دیگر مرتب‌سازی را انتخاب کن.';
+    } elseif ($hasFilters) {
+        $title='با این فیلترها دوره‌ای پیدا نشد';
+        $text='فیلتر قیمت را تغییر بده تا دوره‌های بیشتری ببینی.';
+    } else {
+        $title='هنوز دوره‌ای منتشر نشده';
+        $text='به‌زودی دوره‌های تازه‌ای منتشر می‌شود.';
+    }
+    return '<div class="courses-empty" role="status"><h3>'.h($title).'</h3>'
+        .'<p>'.h($text).'</p>'
+        .($hasFilters?'<a class="lp__btn lp__btn--ghost" href="'.h($resetUrl ?? url('courses/all')).'">پاک‌کردن همهٔ فیلترها</a>':'')
         .'</div>';
+}
+
+/* The page controls under the catalogue. Every control is a real link that
+ * carries the current search, filter and sort state, so it works with the
+ * browser alone and stays shareable; the script only makes it swap in place. */
+function courses_pager(array $state,int $page,int $pages): string {
+    if ($pages<2) return '';
+    $item=static function(int $number,string $label,bool $current=false) use ($state): string {
+        if ($current) return '<span class="cpg__item is-active" aria-current="page">'.h($label).'</span>';
+        return '<a class="cpg__item" href="'.h(courses_url($state,['page'=>$number])).'" data-catalog-link data-page="'.$number.'" aria-label="'.h('صفحهٔ '.fa($number)).'">'.h($label).'</a>';
+    };
+    $html='<nav class="cpg" aria-label="صفحه‌بندی دوره‌ها">';
+    if ($page>1) $html.='<a class="cpg__nav" href="'.h(courses_url($state,['page'=>$page-1])).'" rel="prev" data-catalog-link data-page="'.($page-1).'" aria-label="صفحهٔ قبل"><span aria-hidden="true">→</span><span class="sr-only">صفحهٔ قبل</span></a>';
+    else $html.='<span class="cpg__nav is-disabled" aria-disabled="true" aria-label="صفحهٔ قبل"><span aria-hidden="true">→</span></span>';
+    // With few pages every number is shown; with many, the first, the last and
+    // the neighbourhood of the current page are, with a gap in between.
+    $numbers=[];
+    if ($pages<=7) { $numbers=range(1,$pages); }
+    else {
+        $numbers=[1];
+        if ($page>3) $numbers[]=0;
+        for ($n=max(2,$page-1);$n<=min($pages-1,$page+1);$n++) $numbers[]=$n;
+        if ($page<$pages-2) $numbers[]=0;
+        $numbers[]=$pages;
+    }
+    foreach ($numbers as $number) {
+        if ($number===0) { $html.='<span class="cpg__gap" aria-hidden="true">…</span>'; continue; }
+        $html.=$item($number,fa($number),$number===$page);
+    }
+    if ($page<$pages) $html.='<a class="cpg__nav" href="'.h(courses_url($state,['page'=>$page+1])).'" rel="next" data-catalog-link data-page="'.($page+1).'" aria-label="صفحهٔ بعد"><span aria-hidden="true">←</span><span class="sr-only">صفحهٔ بعد</span></a>';
+    else $html.='<span class="cpg__nav is-disabled" aria-disabled="true" aria-label="صفحهٔ بعد"><span aria-hidden="true">←</span></span>';
+    return $html.'</nav>';
 }
 
 // ---- Sections ------------------------------------------------------------
@@ -309,7 +415,7 @@ function courses_hero(array $all): void {
     echo '<section class="lp-hero courses-hero" aria-labelledby="courses-hero-title">'.courses_float_layer().'<div class="lp__container"><div class="lp-hero__grid courses-hero__grid">';
     echo '<div class="lp-hero__copy courses-hero__copy"><h1 class="lp-hero__title" id="courses-hero-title">دوره‌ای که به <em>توانایی ساختن</em> برسد</h1>';
     echo '<p class="lp-hero__lede">هر دوره از یک مسئلهٔ واقعی شروع می‌شود و با پروژه و تمرین به مهارتی می‌رسد که خودت می‌توانی تکرارش کنی. مسیرها را این‌جا ببین، مقایسه کن و همانی را انتخاب کن که تو را جلو می‌برد.</p>';
-    echo '<div class="lp-hero__actions"><a class="lp__btn lp__btn--primary" href="#course-catalog">دیدن دوره‌ها ←</a><a class="lp__btn lp__btn--ghost" href="#plans">پلن‌ها و امکانات</a></div>';
+    echo '<div class="lp-hero__actions"><a class="lp__btn lp__btn--primary" href="'.h(url('courses/all')).'">دیدن همهٔ دوره‌ها ←</a><a class="lp__btn lp__btn--ghost" href="#plans">پلن‌ها و امکانات</a></div>';
     echo '</div>';
     echo '<div class="courses-hero__visual" aria-hidden="true">';
     echo '<div class="courses-hero__object">'.($feature ? course_chip_html($feature,'lg') : '<span class="courses-hero__mark">N</span>').'</div>';
@@ -317,70 +423,61 @@ function courses_hero(array $all): void {
     echo '</div></div></section>';
 }
 
-function courses_filter_bar(array $all,array $state): void {
-    $facets=courses_facets($all);
-    echo '<section class="lp__section courses-tools-section" aria-labelledby="courses-filters-title"><div class="lp__container">';
-    echo '<h2 class="sr-only" id="courses-filters-title">جست‌وجو و فیلتر دوره‌ها</h2>';
-    echo '<form class="cf" method="get" action="'.h(url('courses')).'" role="search" aria-label="جست‌وجو و فیلتر دوره‌ها">';
-
-    // Search field. The clear control sits at the inline-end edge, which is the
-    // left side of a right-to-left field.
-    echo '<div class="cf__search">'
+/* The search field. Both pages render the same control so the visitor never
+ * meets two different search boxes; only where a submit leads changes. On the
+ * catalogue it is embedded in the toolbar's own form, because a form inside a
+ * form is invalid HTML. */
+function courses_search_field(array $state,string $action,?string $clearUrl=null,bool $asForm=true): string {
+    $clearUrl=$clearUrl ?? url($action);
+    $field='<div class="cf__search">'
         .'<svg class="cf__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="10.5" cy="10.5" r="6.4" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M15.4 15.4 20.4 20.4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>'
         .'<label class="sr-only" for="course-q">جست‌وجوی دوره</label>'
         .'<input id="course-q" class="cf__input" type="search" name="q" value="'.h($state['q']).'" placeholder="دنبال چه موضوعی هستی؟ مثلاً هوش مصنوعی" autocomplete="off" '
         .'role="combobox" aria-autocomplete="list" aria-controls="course-suggest" aria-expanded="false" data-course-search>'
-        .'<a class="cf__clear"'.($state['q']===''?' hidden':'').' href="'.h(courses_url($state,['q'=>''])).'" aria-label="پاک‌کردن جست‌وجو" data-course-clear>'
+        .'<a class="cf__clear"'.($state['q']===''?' hidden':'').' href="'.h($clearUrl).'" aria-label="پاک‌کردن جست‌وجو" data-course-clear>'
         .'<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 7l10 10M17 7 7 17" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/></svg>'
         .'</a>'
         .'<div class="cf__suggest" id="course-suggest" role="listbox" aria-label="پیشنهادهای جست‌وجو" data-course-suggest hidden></div>'
-        .'</div>';
+        .'</div>'
+        .'<button class="cf__submit" type="submit"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="10.5" cy="10.5" r="6.4" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M15.4 15.4 20.4 20.4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg><span>جست‌وجو</span></button>';
+    if (!$asForm) return '<div class="cf--search">'.$field.'</div>';
+    return '<form class="cf cf--search" method="get" action="'.h(url($action)).'" role="search" aria-label="جست‌وجوی دوره">'.$field.'</form>';
+}
 
-    // Access chips and the ordering menu share one row, so «مرتب‌سازی:» and its
-    // options sit on the same line and never wrap onto a second one.
-    echo '<div class="cf__row">';
-    echo '<div class="cf__line">';
-    echo '<div class="cf__seg" role="group" aria-label="نوع دسترسی">';
-    foreach (COURSE_ACCESS_FILTERS as $key=>$label) {
-        echo '<a href="'.h(courses_url($state,['access'=>$key])).'" class="cf__seg-item'.($state['access']===$key?' is-active':'').'"'.($state['access']===$key?' aria-current="page"':'').' data-course-filter data-access="'.h($key).'">'.h($label).'</a>';
-    }
-    echo '</div>';
-
-    // Real facets only: a control with no value in the catalogue is not shown.
-    foreach ([['topic','حوزه و تخصص'],['instructor','مدرس'],['level','سطح']] as [$key,$label]) {
-        if (!$facets[$key]) continue;
-        echo '<label class="cf__select"><span>'.h($label).'</span><select name="'.h($key).'" data-course-filter>';
-        echo '<option value="">همه</option>';
-        foreach ($facets[$key] as $value) echo '<option value="'.h($value).'"'.(($state[$key] ?? '')===$value?' selected':'').'>'.h($value).'</option>';
-        echo '</select></label>';
-    }
-
-    // The ordering label lives inside the control, then the options follow it.
-    echo '<label class="cf__select cf__select--sort"><span>مرتب‌سازی:</span><select name="sort" data-course-filter>';
-    foreach (COURSE_SORTS as $key=>$label) echo '<option value="'.h($key).'"'.($state['sort']===$key?' selected':'').'>'.h($label).'</option>';
-    echo '</select></label>';
-    echo '</div>';
-    if ($state['access']!=='all') echo '<input type="hidden" name="access" value="'.h($state['access']).'">';
-    echo '<noscript><button class="lp__btn lp__btn--ghost lp__btn--sm" type="submit">اعمال فیلتر</button></noscript>';
-    echo '</div>';
-    echo '</form>';
+function courses_discovery_search(): void {
+    $state=['q'=>trim((string)($_GET['q'] ?? '')),'access'=>'all','sort'=>'newest','page'=>1];
+    echo '<section class="lp__section courses-search-section" aria-labelledby="courses-search-title"><div class="lp__container">';
+    echo '<h2 class="sr-only" id="courses-search-title">جست‌وجوی دوره‌ها</h2>';
+    echo courses_search_field($state,'courses/all',url('courses'));
     echo '</div></section>';
 }
 
-function courses_catalog(array $all,array $rows,array $state,?array $me): void {
+/* The discovery page shows a curated slice, not the whole catalogue. The title
+ * and the way to the full catalogue share one heading row: the title on the
+ * right, the «همه دوره‌ها» button on the left. The cards live in a horizontal
+ * track, so adding courses lengthens the track instead of the page. */
+function courses_featured_section(array $all,?array $me): void {
+    $featured=courses_featured($all);
     $enrolled=courses_enrollments($me);
-    $searching=$state['q']!=='';
-    echo '<section class="lp__section courses-catalog" id="course-catalog" aria-labelledby="course-catalog-title"><div class="lp__container" data-course-results>';
-    if ($searching) {
-        echo '<div class="courses-result-head"><div><h2 class="lp__title" id="course-catalog-title">نتایج برای «'.h($state['q']).'»</h2></div>'
-            .'<a class="courses-result-head__clear" href="'.h(courses_url($state,['q'=>''])).'">پاک‌کردن جست‌وجو</a></div>';
+    echo '<section class="lp__section courses-featured" id="featured-courses" aria-labelledby="featured-title"><div class="lp__container">';
+    echo '<div class="lp__head lp__head--split"><div class="lp__head-row">';
+    echo '<div class="lp__head-copy"><h2 class="lp__title" id="featured-title">مسیرت رو انتخاب کن</h2>'
+        .'<p class="lp__lede">منتخبی از دوره‌های تازه و پرطرفدار. اگر دنبال موضوع دیگری هستی، فهرست کامل دوره‌ها یک صفحهٔ جداگانه دارد.</p></div>';
+    echo '<div class="courses-featured__actions">';
+    echo '<div class="cf-nav" role="group" aria-label="پیمایش دوره‌های منتخب" data-featured-nav'.(count($featured)<2?' hidden':'').'>';
+    echo '<button class="cf-nav__btn" type="button" data-featured-prev aria-label="دوره‌های قبلی" disabled><span aria-hidden="true">→</span></button>';
+    echo '<button class="cf-nav__btn" type="button" data-featured-next aria-label="دوره‌های بعدی"><span aria-hidden="true">←</span></button>';
+    echo '</div>';
+    echo '<a class="lp__btn lp__btn--primary lp__btn--sm" href="'.h(url('courses/all')).'">همه دوره‌ها ←</a>';
+    echo '</div>';
+    echo '</div></div>';
+    if ($featured) {
+        echo '<div class="courses-featured__track" data-featured-track tabindex="0" role="region" aria-label="دوره‌های منتخب">';
+        foreach ($featured as $i=>$row) echo course_card_html($row,$me,isset($enrolled[$row['slug']]),$i);
+        echo '</div>';
     } else {
-        echo '<div class="lp__head lp__head--split"><div><h2 class="lp__title" id="course-catalog-title">مسیرت را انتخاب کن</h2></div></div>';
+        echo courses_empty_state(['q'=>'','access'=>'all','sort'=>'newest']);
     }
-    // The count is announced, not parked as a floating line between the
-    // filters and the cards.
-    echo '<p class="sr-only" role="status" data-course-count>'.($rows ? fa(count($rows)).' دوره' : 'دوره‌ای پیدا نشد').'</p>';
-    echo '<div class="courses-results" data-course-grid>'.($rows ? courses_grid($rows,$me,$enrolled) : courses_empty_state($state)).'</div>';
     echo '</div></section>';
 }
 
@@ -525,20 +622,18 @@ function courses_final_cta(): void {
     echo '<section class="lp__section courses-final" aria-labelledby="courses-final-title"><div class="lp__container"><div class="courses-final__inner">';
     echo '<h2 class="lp__title" id="courses-final-title">از همین امروز شروع کن</h2>';
     echo '<p class="lp__lede">یک حساب رایگان بساز، یک مسیر را انتخاب کن و اولین قدم را امروز بردار.</p>';
-    echo '<div class="lp-hero__actions"><a class="lp__btn lp__btn--primary" href="'.h(url('register')).'">ساخت حساب رایگان ←</a><a class="lp__btn lp__btn--gold" href="#course-catalog">دیدن دوره‌ها</a></div>';
+    echo '<div class="lp-hero__actions"><a class="lp__btn lp__btn--primary" href="'.h(url('register')).'">ساخت حساب رایگان ←</a><a class="lp__btn lp__btn--gold" href="'.h(url('courses/all')).'">دیدن همهٔ دوره‌ها</a></div>';
     echo '</div></div></section>';
 }
 
 function page_courses(): void {
     global $me;
-    $state=courses_query_state();
     $all=courses_index_rows();
-    $rows=courses_filter($all,$state);
     head_page('دوره‌ها','دوره‌های Noventix؛ از پایتون و هوش مصنوعی تا علم داده، با پروژهٔ واقعی، تمرین و مسیر مشخص برای رسیدن به توانایی ساختن.',false,true);
     echo '<main class="lp courses-page">';
     courses_hero($all);
-    courses_filter_bar($all,$state);
-    courses_catalog($all,$rows,$state,$me);
+    courses_discovery_search();
+    courses_featured_section($all,$me);
     courses_benefits();
     courses_philosophy();
     courses_plans_section();
@@ -546,7 +641,7 @@ function page_courses(): void {
     courses_learning_path();
     courses_faq();
     courses_final_cta();
-    echo '<script src="/assets/courses.js?v=5" defer></script>';
+    echo '<script src="/assets/courses.js?v=6" defer></script>';
     echo '</main>';
     foot_page();
 }

@@ -75,6 +75,7 @@ db_suites=(
     "subscription-consolidation|tests-subscription-consolidation.php|CONSOLIDATE_DB"
     "subscription-ui|tests-subscription-ui.php|SUB_UI_DB"
     "courses-page|tests-courses-page.php|COURSES_DB"
+    "courses-catalog|tests-courses-catalog.php|COURSES_CATALOG_DB"
     "course-page|tests-course-page.php|COURSE_PAGE_DB"
     "integration-fixes|tests-integration-fixes.php|FIXES_DB"
     "usage|tests-usage.php|USAGE_DB"

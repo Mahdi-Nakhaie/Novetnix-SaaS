@@ -43,11 +43,15 @@ $GLOBALS['path']='courses';
 echo "the route renders the page itself\n";
 {
     $src=file_get_contents(ROOT.'/src/router.php');
-    ok(str_contains($src,"if (\$path==='courses') { page_courses(); return; }"),'the route calls page_courses() instead of redirecting');
+    ok(str_contains($src,"if (\$path==='courses') {") && str_contains($src,'page_courses(); return;'),'the route calls page_courses() instead of redirecting');
+    ok(str_contains($src,"if (\$path==='courses/all') { page_courses_catalog(); return; }"),'the full catalogue is a separate route');
     $html=with_query([],fn()=>page_courses());
-    foreach ([['courses-hero','hero'],['data-course-search','search'],['course-catalog','catalog'],['id="plans"','plans anchor'],['id="plan-features"','comparison anchor'],['courses-faq','faq'],['courses-final','final cta'],['courses-benefits','benefits'],['courses-philosophy','philosophy'],['id="learning-path"','learning path']] as [$needle,$label]) {
+    foreach ([['courses-hero','hero'],['data-course-search','search'],['featured-courses','featured courses'],['id="plans"','plans anchor'],['id="plan-features"','comparison anchor'],['courses-faq','faq'],['courses-final','final cta'],['courses-benefits','benefits'],['courses-philosophy','philosophy'],['id="learning-path"','learning path']] as [$needle,$label]) {
         ok(str_contains($html,$needle),"the page renders the $label section");
     }
+    ok(!str_contains($html,'data-course-grid'),'the discovery page no longer renders the whole catalogue');
+    ok(str_contains($html,'href="'.h(url('courses/all')).'"'),'the way to the full catalogue is a real route');
+    ok(str_contains($html,'data-featured-track'),'the featured courses sit in a horizontal track');
     ok(substr_count($html,'<h1')===1,'exactly one h1 on the page');
     ok(str_contains($html,'<main'),'the page has a main landmark');
 }
@@ -77,7 +81,7 @@ echo "\nno decorative badge sits above a section title\n";
     foreach (['کتابخانهٔ دوره‌ها','مسیر یادگیری NOVENTIX','آنچه NOVENTIX را متفاوت می‌کند','باور برند','نتیجهٔ جست‌وجو'] as $badge) {
         ok(!str_contains($html,$badge),"the decorative label is gone: $badge");
     }
-    foreach (['مسیرت را انتخاب کن','یادگیری از تماشا جدا می‌شود','مقایسه پلن‌ها','سؤالات متداول','از همین امروز شروع کن'] as $title) {
+    foreach (['مسیرت رو انتخاب کن','یادگیری از تماشا جدا می‌شود','مقایسه پلن‌ها','سؤالات متداول','از همین امروز شروع کن'] as $title) {
         ok(str_contains($html,$title),"the real section heading remains: $title");
     }
     ok(str_contains($html,'cc-tag--free">رایگان'),'the real course-state badge is kept');
@@ -87,11 +91,12 @@ echo "\nsearch is a real, labelled control\n";
 {
     $html=with_query([],fn()=>page_courses());
     ok(str_contains($html,'role="search"'),'the search form keeps its search role');
-    ok(str_contains($html,'aria-label="جست‌وجو و فیلتر دوره‌ها"'),'the form is labelled');
+    ok(str_contains($html,'aria-label="جست‌وجوی دوره"'),'the form is labelled');
     ok(str_contains($html,'<label class="sr-only" for="course-q">'),'the input has a real label');
     ok(str_contains($html,'role="combobox"') && str_contains($html,'aria-controls="course-suggest"'),'the field is wired to the suggestion listbox');
     ok(str_contains($html,'role="listbox"'),'a suggestion listbox exists');
     ok(str_contains($html,'data-course-search'),'the script hook is present');
+    ok(str_contains($html,'class="cf__submit"')&&str_contains($html,'<span>جست‌وجو</span>'),'a visible search action submits the form');
     ok(str_contains($html,'class="cf__clear" hidden'),'the clear control is hidden while the field is empty');
     $q=with_query(['q'=>'رایگان'],fn()=>page_courses());
     ok(!str_contains($q,'class="cf__clear" hidden'),'the clear control appears once there is a query');
@@ -128,29 +133,36 @@ echo "\nlive suggestions come from the same rows as the listing\n";
 
 echo "\nsearch results are a real, shareable view\n";
 {
-    $html=with_query(['q'=>'پولی'],fn()=>page_courses());
+    $GLOBALS['path']='courses/all';
+    $html=with_query(['q'=>'پولی'],fn()=>page_courses_catalog());
     ok(str_contains($html,'نتایج برای «پولی»'),'the current query is displayed');
     ok(str_contains($html,'paid-course'),'a matching course is listed');
     ok(!str_contains($html,'python-foundations'),'a non-matching course is not listed');
     ok(str_contains($html,'۱ دوره'),'the result count is real');
-    ok(str_contains($html,'class="sr-only" role="status" data-course-count'),'the count is announced, not parked as a standalone line');
-    ok(!str_contains($html,'courses-status'),'the standalone result line is gone');
-    $none=with_query(['q'=>'ناموجود-هیچ'],fn()=>page_courses());
+    ok(str_contains($html,'role="status" data-catalog-count'),'the count is announced');
+    $none=with_query(['q'=>'ناموجود-هیچ'],fn()=>page_courses_catalog());
     ok(str_contains($none,'دوره‌ای با این عبارت پیدا نشد'),'the empty state is specific to the query');
     ok(str_contains($none,'پاک‌کردن همهٔ فیلترها'),'the empty state offers a way back');
+    $GLOBALS['path']='courses';
 }
 
 echo "\nfilters and sorting are one row of real operations\n";
 {
-    ok(array_keys(COURSE_SORTS)===['popular','newest','discount','no-prerequisite','advanced','best-selling'],'the six requested options are offered in the required order');
-    ok(array_values(COURSE_SORTS)===['محبوب‌ترین','دوره‌های جدید','تخفیف‌دار','بدون پیش‌نیاز','پیشرفته','پرفروش‌ترین'],'their labels are exactly the requested ones');
-    $html=with_query([],fn()=>page_courses());
-    ok(str_contains($html,'<span>مرتب‌سازی:</span>'),'the sort control carries its label inside the box');
-    ok(str_contains($html,'class="cf__line"'),'the chips and the sort menu share one line');
-    ok(str_contains($html,'data-course-filter'),'the controls are hooked for in-place updates');
+    ok(array_keys(COURSE_SORTS)===['popular','no-prerequisite','newest','advanced','discount','best-selling'],'the six requested options are offered in the required order');
+    ok(array_values(COURSE_SORTS)===['محبوب‌ترین','بدون پیش‌نیاز','دوره‌های جدید','پیشرفته','تخفیف‌دار','پرفروش‌ترین'],'their labels are exactly the requested ones');
+    ok(COURSE_CRITERIA===['no-prerequisite','advanced','discount'],'the three criteria are declared as filters, not orderings');
+    $GLOBALS['path']='courses/all';
+    $html=with_query([],fn()=>page_courses_catalog());
+    ok(str_contains($html,'<span class="cct__label" id="catalog-sort-label">مرتب‌سازی:</span>'),'the sort control carries its label inline');
+    ok(substr_count($html,'data-facet="sort"')===6,'all six options are visible inline controls');
+    ok(!str_contains($html,'<select name="sort"'),'the options are never hidden in a select');
+    ok(substr_count($html,'data-facet="access"')===3,'the price filter offers three single-choice options');
+    ok(str_contains($html,'class="cct__bar"'),'both groups share one toolbar');
+    ok(str_contains($html,'data-catalog-link'),'the controls are hooked for in-place updates');
     ok(!str_contains($html,'name="instructor"'),'no instructor filter is rendered while the schema has no instructor to filter');
     ok(!str_contains($html,'name="topic"'),'no topic filter is rendered while the schema has no topic to filter');
     ok(str_contains($html,'<noscript>'),'a no-script submit path exists');
+    $GLOBALS['path']='courses';
 
     $_GET=['sort'=>'newest'];
     ok(array_column(courses_filter(courses_index_rows(),courses_query_state()),'slug')===['python-foundations','paid-course'],'newest first uses the real creation date');
@@ -161,12 +173,18 @@ echo "\nfilters and sorting are one row of real operations\n";
     $_GET=['access'=>'free'];
     $free=courses_filter(courses_index_rows(),courses_query_state());
     ok(count($free)===1 && $free[0]['free']===true,'the free filter returns only free courses');
+    $_GET=['sort'=>'no-prerequisite'];
+    ok(count(courses_filter(courses_index_rows(),courses_query_state()))===2,'the no-prerequisite criterion keeps courses without a declared prerequisite');
+    $_GET=['sort'=>'advanced'];
+    ok(courses_filter(courses_index_rows(),courses_query_state())===[],'the advanced criterion returns nothing while no course declares that level');
+    $_GET=['sort'=>'discount'];
+    ok(courses_filter(courses_index_rows(),courses_query_state())===[],'the discount criterion returns nothing while no course carries a discount');
     $_GET=['sort'=>'nonsense'];
     ok(courses_query_state()['sort']==='newest','an unknown sort falls back to the default');
     $_GET=[];
     $css=file_get_contents(ROOT.'/public/assets/landing.css');
-    ok(preg_match('/\.cf__line \{[^}]*flex-wrap: nowrap/',$css)===1,'the option line never wraps');
-    ok(preg_match('/\.cf__line \{[^}]*overflow-x: auto/',$css)===1,'narrow screens scroll the line horizontally instead of breaking it');
+    ok(preg_match('/\.cct__bar \{[^}]*flex-wrap: wrap/',$css)===1,'the toolbar wraps instead of hiding an option');
+    ok(str_contains($css,'.cct__chip.is-active'),'the active option has a visible state');
 }
 
 echo "\ncourse cards are the reusable component\n";
@@ -362,7 +380,7 @@ echo "\nthe final call to action is readable and real\n";
     ok(str_contains($html,'courses-final__inner')||str_contains($html,'courses-final'),'the final section renders');
     ok(str_contains($html,'از همین امروز شروع کن'),'the heading is kept');
     ok(str_contains($html,'href="'.h(url('register')).'"'),'the primary CTA opens the real registration flow');
-    ok(str_contains($html,'#course-catalog'),'the secondary CTA returns to the catalogue');
+    ok(str_contains($html,'href="'.h(url('courses/all')).'"'),'the secondary CTA opens the full catalogue');
     $css=file_get_contents(ROOT.'/public/assets/landing.css');
     ok(str_contains($css,'.courses-final__inner .lp__title { color: #fff; }'),'the heading is white on the dark band');
     ok(str_contains($css,'.courses-final .lp__btn--gold { color: #231134; }'),'gold buttons use a dark label so the text stays readable');
@@ -379,7 +397,7 @@ echo "\nthe gap before the footer is removed at its source\n";
 echo "\nresponsive and accessibility guards\n";
 {
     $css=file_get_contents(ROOT.'/public/assets/landing.css');
-    ok(str_contains($css,'.courses-catalog { padding-block-start:'),'the filter-to-cards gap is set deliberately');
+    ok(str_contains($css,'.ccp { padding-block:'),'the catalogue spacing is set deliberately');
     ok(str_contains($css,'@media (max-width: 1023px)'),'a tablet breakpoint exists');
     ok(str_contains($css,'@media (max-width: 767px)'),'a phone breakpoint exists');
     ok(str_contains($css,'@media (max-width: 560px)'),'the narrow phone layout is its own case');
@@ -420,7 +438,7 @@ echo "\nheadings are never hidden behind the scroll observer\n";
 {
     $css=file_get_contents(ROOT.'/public/assets/landing.css');
     ok(str_contains($css,'.lp--motion.courses-page .lp__head,
-.lp--motion.courses-page .courses-result-head { opacity: 1; transform: none; transition: none; }'),'the courses page overrides the shared heading-hiding rule');
+.lp--motion.courses-page .ccp__head { opacity: 1; transform: none; transition: none; }'),'the courses page overrides the shared heading-hiding rule');
     ok(preg_match('/\.courses-page \.lp-hero__copy > \*,\n\.courses-page \.lp-hero__visual \{ animation-duration: 380ms; \}/',$css)===1,'the hero entrance is short');
     ok(str_contains($css,'.courses-page .lp-hero__lede { animation-delay: 40ms; }'),'the hero title is not delayed');
     $js=file_get_contents(ROOT.'/public/assets/courses.js');

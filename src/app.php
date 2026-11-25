@@ -18,6 +18,7 @@ require_once __DIR__.'/lesson_video.php';
 require_once __DIR__.'/skill_profile.php';
 require_once __DIR__.'/subscription_views.php';
 require_once __DIR__.'/courses_views.php';
+require_once __DIR__.'/courses_catalog_views.php';
 require_once __DIR__.'/course_page_views.php';
 require_once __DIR__.'/messaging.php';
 require_once __DIR__.'/profile_views.php';

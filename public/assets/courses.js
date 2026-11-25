@@ -1,6 +1,6 @@
 // Courses page behaviour. Every piece here is an enhancement: with scripting
-// off the page still searches, filters and expands its FAQ through the server
-// and the native <details> element.
+// off the page still searches, filters, paginates and expands its FAQ through
+// the server and native links.
 (function () {
   "use strict";
   const root = document.querySelector(".courses-page");
@@ -91,9 +91,6 @@
   const input = root.querySelector("[data-course-search]");
   const suggest = root.querySelector("[data-course-suggest]");
   const clear = root.querySelector("[data-course-clear]");
-  const grid = root.querySelector("[data-course-grid]");
-  const count = root.querySelector("[data-course-count]");
-  if (!form || !input || !grid) return;
 
   const DEBOUNCE = 180;
   const MIN_QUERY = 2;
@@ -103,26 +100,13 @@
   let activeIndex = -1;
   let items = [];
 
-  if (clear) {
-    // Without script this is a link that reloads the page with the query
-    // cleared; with script it clears the field in place.
-    clear.addEventListener("click", function (event) {
-      event.preventDefault();
-      input.value = "";
-      toggleClear();
-      closeSuggest();
-      load();
-      input.focus();
-    });
-  }
-
   function toggleClear() {
-    if (!clear) return;
+    if (!clear || !input) return;
     clear.hidden = input.value.trim() === "";
   }
 
   function closeSuggest() {
-    if (!suggest) return;
+    if (!suggest || !input) return;
     suggest.hidden = true;
     suggest.innerHTML = "";
     input.setAttribute("aria-expanded", "false");
@@ -146,7 +130,7 @@
   }
 
   function renderSuggest(list, query, state) {
-    if (!suggest) return;
+    if (!suggest || !input) return;
     suggest.innerHTML = "";
 
     if (state) {
@@ -193,7 +177,7 @@
   }
 
   function move(delta) {
-    if (!items.length) return;
+    if (!items.length || !suggest || !input) return;
     activeIndex = (activeIndex + delta + items.length) % items.length;
     Array.prototype.forEach.call(suggest.children, function (row, index) {
       const selected = index === activeIndex;
@@ -228,148 +212,257 @@
       });
   }
 
-  input.addEventListener("input", function () {
-    toggleClear();
-    const query = input.value.trim();
-    window.clearTimeout(timer);
-    if (query.length < MIN_QUERY) {
-      lastQuery = null;
-      closeSuggest();
-      return;
-    }
-    timer = window.setTimeout(function () { fetchSuggest(query); }, DEBOUNCE);
-  });
-
-  input.addEventListener("keydown", function (event) {
-    const open = suggest && !suggest.hidden;
-    if (event.key === "ArrowDown") {
-      if (!open) return;
-      event.preventDefault();
-      move(1);
-      return;
-    }
-    if (event.key === "ArrowUp") {
-      if (!open) return;
-      event.preventDefault();
-      move(-1);
-      return;
-    }
-    if (event.key === "Enter") {
-      // Enter on an active suggestion follows it; otherwise the form submits
-      // to the server exactly as it does without script.
-      if (open && activeIndex >= 0 && items[activeIndex]) {
-        event.preventDefault();
-        window.location.assign(items[activeIndex].url);
-      }
-      return;
-    }
-    if (event.key === "Escape") {
-      if (open) {
-        event.preventDefault();
+  if (input && suggest) {
+    input.addEventListener("input", function () {
+      toggleClear();
+      const query = input.value.trim();
+      window.clearTimeout(timer);
+      if (query.length < MIN_QUERY) {
+        lastQuery = null;
         closeSuggest();
         return;
       }
-      if (input.value !== "") {
-        event.preventDefault();
-        input.value = "";
-        toggleClear();
-        lastQuery = null;
-      }
-    }
-  });
+      timer = window.setTimeout(function () { fetchSuggest(query); }, DEBOUNCE);
+    });
 
-  if (suggest) {
+    input.addEventListener("keydown", function (event) {
+      const open = !suggest.hidden;
+      if (event.key === "ArrowDown") {
+        if (!open) return;
+        event.preventDefault();
+        move(1);
+        return;
+      }
+      if (event.key === "ArrowUp") {
+        if (!open) return;
+        event.preventDefault();
+        move(-1);
+        return;
+      }
+      if (event.key === "Enter") {
+        // Enter on an active suggestion follows it; otherwise the form submits
+        // to the server exactly as it does without script.
+        if (open && activeIndex >= 0 && items[activeIndex]) {
+          event.preventDefault();
+          window.location.assign(items[activeIndex].url);
+        }
+        return;
+      }
+      if (event.key === "Escape") {
+        if (open) {
+          event.preventDefault();
+          closeSuggest();
+          return;
+        }
+        if (input.value !== "") {
+          event.preventDefault();
+          input.value = "";
+          toggleClear();
+          lastQuery = null;
+        }
+      }
+    });
+
     suggest.addEventListener("click", function () {
       // Navigation is the browser's job; just close the panel.
       window.setTimeout(closeSuggest, 0);
     });
-  }
 
-  document.addEventListener("click", function (event) {
-    if (!suggest || suggest.hidden) return;
-    if (form.contains(event.target)) return;
-    closeSuggest();
-  });
-
-  // ---- results without a reload -----------------------------------------
-  // Filter changes swap the grid in place and keep the URL shareable. Any
-  // failure falls back to a normal navigation.
-  function collect() {
-    const query = new URLSearchParams();
-    const q = input.value.trim();
-    if (q !== "") query.set("q", q);
-    form.querySelectorAll("select[name]").forEach(function (select) {
-      if (select.value !== "") query.set(select.name, select.value);
+    document.addEventListener("click", function (event) {
+      if (suggest.hidden || !form) return;
+      if (form.contains(event.target)) return;
+      closeSuggest();
     });
-    const active = form.querySelector(".cf__seg-item.is-active");
-    const access = active ? active.dataset.access : "all";
-    if (access && access !== "all") query.set("access", access);
-    return query;
   }
 
+  if (clear && input) {
+    // Without script this is a link that reloads the page with the query
+    // cleared; with script it clears the field in place.
+    clear.addEventListener("click", function (event) {
+      event.preventDefault();
+      input.value = "";
+      toggleClear();
+      closeSuggest();
+      input.focus();
+      if (root.querySelector("[data-catalog-results]")) {
+        catalogNavigate("/courses/all", true, true);
+      }
+    });
+  }
+
+  // ---- featured track: horizontal, controlled, touch friendly ------------
+  // The track scrolls sideways inside its own section. The buttons step one
+  // card at a time; on touch screens the track itself is the control and the
+  // buttons are hidden by CSS.
+  const track = root.querySelector("[data-featured-track]");
+  if (track) {
+    const cards = Array.from(track.querySelectorAll(".cc"));
+    const nav = root.querySelector("[data-featured-nav]");
+    const prev = root.querySelector("[data-featured-prev]");
+    const next = root.querySelector("[data-featured-next]");
+    let index = 0;
+
+    const overflowing = function () { return track.scrollWidth - track.clientWidth > 4; };
+
+    const sync = function () {
+      if (nav) nav.hidden = !overflowing();
+      if (prev) prev.disabled = index <= 0;
+      if (next) next.disabled = index >= cards.length - 1;
+    };
+
+    const go = function (target) {
+      index = Math.max(0, Math.min(cards.length - 1, target));
+      const card = cards[index];
+      if (!card) return;
+      card.scrollIntoView({ block: "nearest", inline: "start", behavior: reduceMotion.matches ? "auto" : "smooth" });
+      sync();
+    };
+
+    if (prev) prev.addEventListener("click", function () { go(index - 1); });
+    if (next) next.addEventListener("click", function () { go(index + 1); });
+
+    let frame = 0;
+    track.addEventListener("scroll", function () {
+      if (frame) return;
+      frame = window.requestAnimationFrame(function () {
+        frame = 0;
+        const origin = track.getBoundingClientRect().left;
+        let best = 0;
+        let bestGap = Infinity;
+        cards.forEach(function (card, i) {
+          const gap = Math.abs(card.getBoundingClientRect().left - origin);
+          if (gap < bestGap) { bestGap = gap; best = i; }
+        });
+        index = best;
+        sync();
+      });
+    }, { passive: true });
+
+    sync();
+    window.addEventListener("resize", sync);
+  }
+
+  // ---- catalogue: swap the results without a reload ----------------------
+  // Every filter, sort option and page control is a real link. With script the
+  // link's own URL is fetched as a fragment, the grid and pager are replaced,
+  // and the URL is pushed so refresh, back and forward all keep working. Any
+  // failure falls back to a normal navigation.
+  const results = root.querySelector("[data-catalog-results]");
+  const catalogForm = root.querySelector("[data-catalog-form]");
   let resultsController = null;
-  function load() {
+
+  function apiFor(url) {
+    const parsed = new URL(url, window.location.origin);
+    const query = parsed.searchParams.toString();
+    return "/api/courses/results" + (query ? "?" + query : "");
+  }
+
+  function applyResults(data) {
+    const grid = results.querySelector("[data-course-grid]");
+    const count = results.querySelector("[data-catalog-count]");
+    const indicator = results.querySelector("[data-catalog-page-indicator]");
+    const pager = results.querySelector("[data-catalog-pagination]");
+    if (grid && typeof data.html === "string") grid.innerHTML = data.html;
+    if (count && typeof data.count === "string") count.textContent = data.count;
+    if (indicator) {
+      indicator.textContent = data.indicator || "";
+      indicator.hidden = !data.indicator;
+    }
+    if (pager) pager.innerHTML = data.pagination || "";
+    if (grid) {
+      Array.prototype.forEach.call(grid.querySelectorAll(".lp-rise"), function (el) {
+        el.classList.add("is-visible");
+      });
+    }
+    root.classList.remove("lp--motion");
+  }
+
+  function syncChips() {
+    const params = new URLSearchParams(window.location.search);
+    const state = { access: params.get("access") || "all", sort: params.get("sort") || "newest" };
+    Array.prototype.forEach.call(root.querySelectorAll("[data-facet]"), function (chip) {
+      const active = state[chip.dataset.facet] === chip.dataset.value;
+      chip.classList.toggle("is-active", active);
+      if (active) chip.setAttribute("aria-current", "page");
+      else chip.removeAttribute("aria-current");
+    });
+    if (!catalogForm) return;
+    const access = catalogForm.querySelector('input[type="hidden"][name="access"]');
+    if (access) access.value = state.access;
+    const sort = catalogForm.querySelector('input[type="hidden"][name="sort"]');
+    if (sort) sort.value = state.sort;
+  }
+
+  function catalogNavigate(url, push, scroll) {
+    if (!results) return;
     if (resultsController) resultsController.abort();
     resultsController = new AbortController();
-    const query = collect();
-    fetch("/api/courses/results?" + query.toString(), {
-      signal: resultsController.signal,
-      headers: { Accept: "application/json" }
-    })
+    results.classList.add("is-loading");
+    results.setAttribute("aria-busy", "true");
+    fetch(apiFor(url), { signal: resultsController.signal, headers: { Accept: "application/json" } })
       .then(function (response) {
         if (!response.ok) throw new Error("bad status");
         return response.json();
       })
       .then(function (data) {
-        if (!data || typeof data.html !== "string") return;
-        grid.innerHTML = data.html;
-        if (count && data.count) count.textContent = data.count;
-        Array.prototype.forEach.call(grid.querySelectorAll(".lp-rise"), function (el) {
-          el.classList.add("is-visible");
-        });
-        root.classList.remove("lp--motion");
-        syncHistory();
+        if (!data || typeof data.html !== "string") throw new Error("bad payload");
+        applyResults(data);
+        if (push) window.history.pushState({}, "", url);
+        syncChips();
+        if (scroll) results.scrollIntoView({ block: "start", behavior: reduceMotion.matches ? "auto" : "smooth" });
       })
       .catch(function (error) {
         if (error && error.name === "AbortError") return;
-        // Leave the server-rendered grid in place: it still shows the page the
-        // visitor asked for, just without the in-place update.
+        // The server-rendered view is the fallback: a normal navigation works.
+        window.location.assign(url);
+      })
+      .finally(function () {
+        results.classList.remove("is-loading");
+        results.removeAttribute("aria-busy");
       });
   }
 
-  function syncHistory() {
-    const next = collect().toString();
-    window.history.replaceState({}, "", "/courses" + (next ? "?" + next : ""));
-  }
-
-  form.addEventListener("change", function (event) {
-    const target = event.target;
-    if (!target || !target.matches("[data-course-filter]")) return;
-    load();
-  });
-
-  // An access chip is a real link, so it works without script; with script it
-  // filters in place instead of reloading the page.
-  form.addEventListener("click", function (event) {
-    const chip = event.target.closest ? event.target.closest(".cf__seg-item") : null;
-    if (!chip || !form.contains(chip)) return;
-    if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
-    event.preventDefault();
-    form.querySelectorAll(".cf__seg-item").forEach(function (el) {
-      el.classList.toggle("is-active", el === chip);
-      if (el === chip) el.setAttribute("aria-current", "page");
-      else el.removeAttribute("aria-current");
+  if (results) {
+    root.addEventListener("click", function (event) {
+      const link = event.target.closest ? event.target.closest("a[data-catalog-link]") : null;
+      if (!link || !root.contains(link)) return;
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
+      event.preventDefault();
+      catalogNavigate(link.getAttribute("href"), true, link.hasAttribute("data-page"));
     });
-    const hidden = form.querySelector("input[type=hidden][name=access]");
-    if (hidden) hidden.value = chip.dataset.access || "all";
-    load();
-  });
 
-  form.addEventListener("submit", function (event) {
-    event.preventDefault();
-    closeSuggest();
-    load();
-  });
+    if (catalogForm) {
+      catalogForm.addEventListener("submit", function (event) {
+        event.preventDefault();
+        closeSuggest();
+        const query = new URLSearchParams();
+        new FormData(catalogForm).forEach(function (value, key) {
+          const text = String(value).trim();
+          if (text === "") return;
+          if (key === "access" && text === "all") return;
+          if (key === "sort" && text === "newest") return;
+          query.set(key, text);
+        });
+        const qs = query.toString();
+        catalogNavigate("/courses/all" + (qs ? "?" + qs : ""), true, true);
+      });
+
+      catalogForm.addEventListener("change", function (event) {
+        const target = event.target;
+        if (target && target.matches && target.matches("[data-catalog-filter]")) {
+          if (catalogForm.requestSubmit) catalogForm.requestSubmit();
+        }
+      });
+    }
+
+    window.addEventListener("popstate", function () {
+      if (window.location.pathname !== "/courses/all") {
+        window.location.reload();
+        return;
+      }
+      catalogNavigate(window.location.pathname + window.location.search, false, false);
+    });
+  }
 
   toggleClear();
 })();
