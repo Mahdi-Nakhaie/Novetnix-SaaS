@@ -316,6 +316,10 @@ function ws_op(int $userId,int $projectId,int $revision,string $operation,string
         return ['revision'=>$revision+1,'files'=>(object)hf_materialize($projectId,$manifest['files']+$refs)];
     } catch (Throwable $e) { if ($ownsTransaction && $pdo->inTransaction()) $pdo->rollBack(); throw $e; }
 }
+// The runner keeps a job for a day; once it no longer has one, no poll can ever
+// return its state. That is a missing job, not a transport outage.
+final class WsRunnerMissing extends RuntimeException {}
+
 function ws_runner_ready(): bool {
     return extension_loaded('curl') && (bool)config_value('PYTHON_RUNNER_URL') && (bool)config_value('PYTHON_RUNNER_TOKEN');
 }
@@ -328,6 +332,11 @@ function ws_runner(string $method,string $path,?array $payload=null): array {
     curl_setopt_array($curl,[CURLOPT_CUSTOMREQUEST=>$method,CURLOPT_RETURNTRANSFER=>true,CURLOPT_FOLLOWLOCATION=>false,CURLOPT_PROTOCOLS=>CURLPROTO_HTTPS,CURLOPT_CONNECTTIMEOUT=>2,CURLOPT_TIMEOUT=>5,CURLOPT_HTTPHEADER=>['Authorization: Bearer '.config_value('PYTHON_RUNNER_TOKEN'),'Content-Type: application/json'],CURLOPT_WRITEFUNCTION=>static function($ch,string $chunk) use (&$response): int { $response=($response ?? '').$chunk; return strlen($response)>8388608?0:strlen($chunk); }]);
     if ($payload!==null) curl_setopt($curl,CURLOPT_POSTFIELDS,json_encode($payload,JSON_THROW_ON_ERROR));
     $response=''; $ok=curl_exec($curl); $status=(int)curl_getinfo($curl,CURLINFO_RESPONSE_CODE); curl_close($curl);
+    if ($status===404) throw new WsRunnerMissing('The runner no longer holds this job.');
+    // 422 is the runner refusing the payload itself (path, entrypoint, limits
+    // or the project size the sandbox accepts), which is the caller's input,
+    // not an outage; reporting it as 503 would hide a fixable problem.
+    if ($status===422) ws_fail('سرویس اجرا این درخواست را نپذیرفت؛ فایل‌های پروژه یا مشخصات اجرا با محدودیت‌های محیط ایزوله سازگار نیستند.',422);
     if ($ok===false || $status<200 || $status>=300) ws_fail($status===429?'صف یا سهمیه اجرا تکمیل است؛ بعداً تلاش کنید.':'ارتباط با سرویس اجرا ناموفق بود؛ درخواست یکسان را دوباره بررسی کنید.',$status===429?429:503);
     $result=json_decode($response,true,512,JSON_THROW_ON_ERROR);
     if (!is_array($result)) throw new RuntimeException('Invalid runner response.');
@@ -338,9 +347,23 @@ function ws_run_owned(int $userId,int $runId): array {
     if (!$run) ws_fail('اجرا پیدا نشد.',404);
     ws_owned($userId,(int)$run['project_id']); return $run;
 }
+// The runner keeps a job for a day. Once it no longer holds one, no poll can
+// ever return a state for it, so the local run is closed instead of being
+// polled forever, and its reservation is settled like any other failed run.
+function ws_run_abandon(array $run,int $userId): array {
+    $result=['state'=>'infrastructure_error','stdout'=>'','stderr'=>'','files'=>[]];
+    q('UPDATE workspace_runs SET state=?,result_json=? WHERE id=?',[$result['state'],json_encode($result,JSON_THROW_ON_ERROR),$run['id']]);
+    $reserved=ws_usage_row($userId,'run',(string)$run['request_key']);
+    $reserve=$reserved!==null?(int)$reserved['reserved_seconds']:0;
+    ws_usage_settle($userId,'run',(string)$run['request_key'],USAGE_STATE_FAILED,$reserve,$reserve);
+    return $result;
+}
 function ws_run_sync(array $run,int $userId): array {
     if (!$run['remote_id']) ws_fail('ارسال اجرا کامل نشده؛ با همان شناسه درخواست دوباره تلاش کنید.',409);
-    $result=ws_runner('GET','/jobs/'.$run['remote_id'].'?owner='.$userId);
+    try { $result=ws_runner('GET','/jobs/'.$run['remote_id'].'?owner='.$userId); }
+    catch (WsRunnerMissing $e) {
+        return array_replace(ws_run_abandon($run,$userId),['local_id'=>(int)$run['id'],'revision'=>(int)$run['revision'],'xp_awarded'=>false]);
+    }
     $states=['queued','running','cancelling','cancelled','succeeded','program_error','timeout','output_limit','artifact_limit','dependency_error','memory_limit','cpu_limit','infrastructure_error'];
     if (!in_array($result['state'] ?? '',$states,true)) throw new RuntimeException('Invalid run state.');
     if ($run['entrypoint']==='noventix_terminal.py' && isset($result['files'])) unset($result['files']['noventix_terminal.py']);
@@ -350,8 +373,10 @@ function ws_run_sync(array $run,int $userId): array {
     // so it is reported as a failure and the state names the reason.
     if ($run['entrypoint']==='noventix_terminal.py') {
         $code=$result['exit_code'] ?? null;
+        // A negative code is a signal, not an exit status; reporting it as 0
+        // would show a program the sandbox killed as a clean success.
         $result['exit_code']=$result['state']==='succeeded' || $result['state']==='program_error'
-            ? (is_int($code) && $code>0 ? $code : 0) : 1;
+            ? (is_int($code) && $code!==0 ? ($code>0?$code:1) : 0) : 1;
     }
     if (isset($result['files'])) $result['files']=ws_manifest(hf_local($result['files'],(int)$run['project_id']))['files'];
     q('UPDATE workspace_runs SET state=?,result_json=? WHERE id=?',[$result['state'],json_encode($result,JSON_THROW_ON_ERROR),$run['id']]);
@@ -502,7 +527,11 @@ function ws_post(string $path): never {
                 // Attempts abandoned before reaching the runner would hold a
                 // concurrency slot forever. They are closed under the account
                 // lock, so a parallel request's fresh row is never touched.
-                q("UPDATE workspace_runs SET state='infrastructure_error' WHERE project_id=? AND state IN ('submitting','queued') AND created_at<?",[$id,$stale]);
+                // A job in 'queued' is not swept by age: it already reached the
+                // runner, and the runner's single execution slot can leave it
+                // waiting far longer than one run's ceiling — closing it here
+                // would report a waiting job as failed while it still runs.
+                q("UPDATE workspace_runs SET state='infrastructure_error' WHERE project_id=? AND state='submitting' AND created_at<?",[$id,$stale]);
                 $run=q('SELECT * FROM workspace_runs WHERE project_id=? AND request_key=?',[$id,$key])->fetch();
                 if ($run && (($run['assessment_key']!==null)!==$assessment || ($run['assessment_key']!==null && $run['assessment_key']!==$definition['key']))) throw new InvalidArgumentException('شناسه درخواست قبلاً برای اجرای متفاوت استفاده شده است.');
                 if (!$run) {
@@ -586,7 +615,8 @@ function ws_post(string $path): never {
             if ((int)$run['project_id']!==$id) ws_fail('اجرا متعلق به پروژه نیست.',404);
             if ($path==='workspace/cancel') {
                 if (!$run['remote_id']) ws_fail('ارسال اجرا هنوز کامل نشده است.',409);
-                $cancelled=ws_runner('DELETE','/jobs/'.$run['remote_id'].'?owner='.$userId);
+                try { $cancelled=ws_runner('DELETE','/jobs/'.$run['remote_id'].'?owner='.$userId); }
+                catch (WsRunnerMissing $e) { ws_reply(200,ws_run_abandon($run,$userId)); }
                 // A queued job is cancelled outright; a running one returns
                 // 'cancelling' and is settled later by ws_run_sync.
                 if (($cancelled['state'] ?? '')==='cancelled') {

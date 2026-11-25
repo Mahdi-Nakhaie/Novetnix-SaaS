@@ -127,8 +127,29 @@ same(ws_usage_concurrent($silver),5,'a finished run frees its slot');
 same(ws_usage_concurrent($silver)>=$ceiling,true,'the live count reaches the plan ceiling');
 // The route sweeps abandoned attempts before counting, using this cutoff.
 $stale=gmdate('Y-m-d H:i:s',time()-max(60,entitlement_quota(entitlement_effective_plan(['id'=>$silver]),'exec_seconds')+60));
-q("UPDATE workspace_runs SET state='infrastructure_error' WHERE project_id=? AND state IN ('submitting','queued') AND created_at<?",[$spid,$stale]);
-same(ws_usage_concurrent($silver),3,'stale submitting/queued swept, fresh and running kept');
+q("UPDATE workspace_runs SET state='infrastructure_error' WHERE project_id=? AND state='submitting' AND created_at<?",[$spid,$stale]);
+same(ws_usage_concurrent($silver),4,'an abandoned submitting attempt is swept, fresh and running kept');
+// A queued job already reached the runner, where one execution slot can leave
+// it waiting far longer than a single run's ceiling. Closing it by age here
+// would report a job that still runs as failed, so it is never swept.
+same((string)q('SELECT state FROM workspace_runs WHERE project_id=? AND request_key=?',[$spid,'old-queued'])->fetchColumn(),'queued','a long-waiting queued job keeps its slot and its state');
+
+echo "F7 — a job the runner no longer holds is closed, not polled forever\n";
+$gone=account('09993000006','pro');
+$gid=ws_create($gone,0,'gone-run');
+q('INSERT INTO workspace_runs(project_id,request_key,revision,entrypoint,snapshot_json,state,remote_id) VALUES (?,?,1,?,?,?,?)',[$gid,'gone-1','main.py','{}','running','0b6f3c1e-2b7d-4b4a-9a5e-0f2b9c1d3e4f']);
+$run=q('SELECT * FROM workspace_runs WHERE project_id=? AND request_key=?',[$gid,'gone-1'])->fetch();
+$ceiling=entitlement_quota(entitlement_effective_plan(['id'=>$gone]),'exec_seconds');
+ws_usage_operation($gone,'run','gone-1',$ceiling,512);
+$closed=ws_run_abandon($run,$gone);
+same($closed['state'],'infrastructure_error','a missing job is closed as an infrastructure failure');
+same((string)q('SELECT state FROM workspace_runs WHERE id=?',[$run['id']])->fetchColumn(),'infrastructure_error','the local run stops claiming to be running');
+same((string)q("SELECT state FROM workspace_usage WHERE owner_id=? AND operation_key='gone-1'",[$gone])->fetchColumn(),USAGE_STATE_FAILED,'its reservation is settled as failed');
+same((int)q("SELECT charged_seconds FROM workspace_usage WHERE owner_id=? AND operation_key='gone-1'",[$gone])->fetchColumn(),$ceiling,'it is charged the ceiling it held, never more');
+ws_run_abandon($run,$gone);
+same((int)q('SELECT COUNT(*) FROM workspace_usage WHERE owner_id=? AND operation_key=?',[$gone,'gone-1'])->fetchColumn(),1,'closing it again writes no second ledger row');
+same((int)q("SELECT charged_seconds FROM workspace_usage WHERE owner_id=? AND operation_key='gone-1'",[$gone])->fetchColumn(),$ceiling,'closing it again charges nothing extra');
+same(ws_usage_concurrent($gone),0,'the dead run no longer holds a concurrency slot');
 
 echo "F5 — output is full on every plan\n";
 foreach (PLANS as $plan=>$def) same($def['levels']['output'],'full',"output full on $plan");
