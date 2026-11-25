@@ -1,8 +1,12 @@
-// The course clip shows its own cover; the Aparat player is only built when the
-// viewer presses it, so the page never loads a player just to render a cover.
+// Course page behaviour that a stylesheet cannot express:
+//   1. the clip shows its own cover and builds the Aparat player on press;
+//   2. the introduction expands and collapses with a real height transition;
+//   3. the bottom bar appears only once the sidebar purchase panel is off
+//      screen, so two price-and-buy blocks are never visible at the same time.
 (function () {
   'use strict';
 
+  // ---- Video ------------------------------------------------------------
   var covers = document.querySelectorAll('[data-aparat-video]');
   Array.prototype.forEach.call(covers, function (cover) {
     cover.addEventListener('click', function () {
@@ -23,4 +27,89 @@
       frame.focus();
     }, { once: true });
   });
+
+  // ---- Expandable introduction ------------------------------------------
+  var reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  function setExpanded(panel, toggle, open) {
+    var startHeight = panel.getBoundingClientRect().height;
+
+    if (open) panel.hidden = false;
+    var endHeight = open ? panel.scrollHeight : 0;
+
+    toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+    toggle.textContent = open ? 'نمایش کمتر' : 'مشاهده بیشتر';
+
+    if (reduceMotion) {
+      panel.hidden = !open;
+      return;
+    }
+
+    // Animate from the measured height to the target one, then hand the box
+    // back to the layout so later reflows are not pinned to a stale value.
+    panel.style.overflow = 'hidden';
+    panel.style.height = startHeight + 'px';
+    panel.getBoundingClientRect();
+
+    panel.style.transition = 'height 260ms cubic-bezier(0.22, 0.61, 0.36, 1), opacity 180ms ease';
+    panel.style.opacity = open ? '1' : '0';
+    panel.style.height = endHeight + 'px';
+
+    var done = function () {
+      panel.style.transition = '';
+      panel.style.height = '';
+      panel.style.overflow = '';
+      panel.style.opacity = '';
+      if (!open) panel.hidden = true;
+      panel.removeEventListener('transitionend', done);
+    };
+    panel.addEventListener('transitionend', done);
+
+    // A tab switch or an interrupted click can drop the transition event, so
+    // the end state is also applied after the longest expected duration.
+    window.setTimeout(function () {
+      if (panel.style.height === '') return;
+      done();
+    }, 340);
+  }
+
+  var toggles = document.querySelectorAll('.cp-reveal__toggle');
+  Array.prototype.forEach.call(toggles, function (toggle) {
+    var panel = document.getElementById(toggle.getAttribute('aria-controls') || '');
+    if (!panel) return;
+    panel.style.opacity = '0';
+    toggle.addEventListener('click', function () {
+      var open = toggle.getAttribute('aria-expanded') !== 'true';
+      if (!open) panel.style.opacity = '1';
+      setExpanded(panel, toggle, open);
+    });
+  });
+
+  // ---- Sticky bottom bar ------------------------------------------------
+  var bar = document.querySelector('.cp-bar');
+  var buy = document.querySelector('.cp-buy');
+  if (!bar || !buy || !('IntersectionObserver' in window)) return;
+
+  var visible = false;
+  var observer = new IntersectionObserver(function (entries) {
+    var entry = entries[0];
+    // Only after the sidebar has scrolled up out of view; never while the panel
+    // is still on screen, so there are never two price blocks at once.
+    var shouldShow = !entry.isIntersecting && entry.boundingClientRect.top < 0;
+    if (shouldShow === visible) return;
+    visible = shouldShow;
+    if (shouldShow) {
+      bar.hidden = false;
+      if (reduceMotion) { bar.classList.add('is-visible'); return; }
+      window.requestAnimationFrame(function () { bar.classList.add('is-visible'); });
+    } else if (reduceMotion) {
+      bar.classList.remove('is-visible');
+      bar.hidden = true;
+    } else {
+      bar.classList.remove('is-visible');
+      window.setTimeout(function () { if (!visible) bar.hidden = true; }, 220);
+    }
+  }, { threshold: 0 });
+
+  observer.observe(buy);
 })();

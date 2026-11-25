@@ -108,14 +108,17 @@ function course_page_related(string $slug): array {
 }
 
 function course_page_faq(array $course,array $d): array {
-    $items=[
-        ['آیا برای دیدن این دوره باید پلن بخرم؟','نه. خرید دوره مستقل از اشتراک است و با یک پرداخت، دسترسی به دوره فعال می‌شود.'],
-        ['دسترسی به دوره چقدر باقی می‌ماند؟','دسترسی خریداری‌شده مادام‌العمر است و به پایان اشتراک وابسته نیست.'],
-    ];
+    // The subject-specific questions come from the course's own registry entry,
+    // so they describe what this curriculum teaches and nothing else.
+    $profile=COURSE_PROFILES[(string)$course['slug']] ?? [];
+    $items=$profile['faq'] ?? [];
+    // These two are about the purchase rules every course shares, so they are
+    // built from the access flags rather than copied per course.
+    $items[]=['آیا برای دیدن این دوره باید پلن بخرم؟','نه. خرید دوره مستقل از اشتراک است و با یک پرداخت، دسترسی به دوره فعال می‌شود.'];
+    $items[]=['دسترسی به دوره چقدر باقی می‌ماند؟','دسترسی خریداری‌شده مادام‌العمر است و به پایان اشتراک وابسته نیست.'];
     if ($d['quiz_count']>0) {
         $items[]=['اگر در آزمون جلسه قبول نشوم چه می‌شود؟','نمره‌ات ثبت می‌شود و می‌توانی دوباره تلاش کنی؛ جلسهٔ بعد پس از قبولی در آزمون جلسهٔ قبل باز می‌شود.'];
     }
-    $items[]=['محتوای دوره چه شکلی است؟','هر جلسه یک ویدیو و متن درس دارد و در پایان آن '.($d['quiz_count']>0 ? 'آزمون کوتاه' : 'تمرین').' برگزار می‌شود.'];
     return $items;
 }
 
@@ -156,14 +159,15 @@ function course_score_display(array $score): string {
     return $html;
 }
 
-// The access state as one sentence, from the same flags the CTA uses.
+// The access state as one sentence, from the same flags the CTA uses. The
+// purchase card is not the place for access-policy explanations, so each line
+// only says where the reader stands and what happens next.
 function course_page_access_note(array $course,array $d): string {
     if ($d['in_cart'] && !$d['owned']) return 'این دوره در سبد خرید شماست؛ برای تکمیل خرید به سبد بروید.';
-    if ($d['free']) return $d['signed_in'] ? 'این دوره رایگان است و برای همهٔ کاربران باز می‌شود.' : 'این دوره رایگان است؛ با ثبت‌نام همین حالا شروع می‌کنید.';
-    if ($d['owned'] && $d['purchased']) return 'این دوره را خریده‌اید؛ دسترسی مادام‌العمر و مستقل از اشتراک است.';
-    if ($d['owned']) return 'دسترسی شما به این دوره فعال است.';
+    if ($d['free']) return $d['signed_in'] ? 'این دوره رایگان است و می‌توانید همین حالا شروع کنید.' : 'این دوره رایگان است؛ با ثبت‌نام همین حالا شروع می‌کنید.';
+    if ($d['owned']) return 'این دوره را خریده‌اید و همهٔ جلسه‌ها برایتان باز است.';
     if (!$d['signed_in']) return 'برای خرید، ابتدا وارد حساب خود شوید.';
-    return 'با یک پرداخت، دسترسی مادام‌العمر به همهٔ جلسه‌ها و آزمون‌ها فعال می‌شود.';
+    return 'با یک پرداخت، همهٔ جلسه‌ها و آزمون‌های دوره برایتان باز می‌شود.';
 }
 
 // The CTA labels per state. The action itself stays in course_page_cta(), so the
@@ -187,6 +191,18 @@ function course_page_cta_main(array $course,array $d,string $class): string {
         return '<a class="'.h($class).'" href="'.h(url('register')).'">ثبت‌نام رایگان و شروع ←</a>';
     }
     return course_page_cta($course,$d,$class);
+}
+
+// One inline mark per account. They are drawn here rather than loaded as files
+// so the profile card has no extra requests and the icons stay one weight.
+function course_social_icon(string $name): string {
+    $paths=[
+        'instagram'=>'<rect x="4" y="4" width="16" height="16" rx="4.6" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="12" cy="12" r="3.5" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="16.9" cy="7.1" r="1.05" fill="currentColor"/>',
+        'telegram'=>'<path d="M20.4 5.1 3.9 11.4c-.9.3-.9 1.1-.1 1.35l4.1 1.3 1.6 4.9c.2.6.5.75 1 .3l2.4-2.3 4.1 3c.7.4 1.2.2 1.4-.7l2.6-12c.2-.9-.4-1.3-1.1-1.05Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M8.1 12.9 17 7.2l-6.6 6.2-.3 3.2" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>',
+        'bale'=>'<path d="M12 4.2c-4.3 0-7.8 3.2-7.8 7.2 0 2.3 1.1 4.3 2.9 5.6v3.1l2.7-1.6c.7.15 1.45.23 2.2.23 4.3 0 7.8-3.2 7.8-7.2S16.3 4.2 12 4.2Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="m8.9 12.1 2.2 2.1 3.9-4.1" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>',
+    ];
+    $body=$paths[$name] ?? '<circle cx="12" cy="12" r="4" fill="currentColor"/>';
+    return '<svg class="cp-social__icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false">'.$body.'</svg>';
 }
 
 // ---- The page ------------------------------------------------------------
@@ -261,7 +277,9 @@ function render_course_page(array $course,?array $me): void {
     } elseif ($d['free']) {
         echo '<p class="cp-buy__price">'.course_pin().'رایگان</p>';
     } else {
-        echo '<p class="cp-buy__price">'.course_pin().money((int)$d['price']).'</p>';
+        // The price is the loudest type in the card: it is what the reader is
+        // deciding about, so the amount is set apart from the surrounding copy.
+        echo '<p class="cp-buy__price">'.course_pin().'<span class="cp-buy__amount">'.money((int)$d['price']).'</span></p>';
     }
 
     echo '<p class="cp-buy__note">'.h(course_page_access_note($course,$d)).'</p>';
@@ -271,11 +289,9 @@ function render_course_page(array $course,?array $me): void {
     echo '<li>'.fa($lessonCount).' جلسهٔ منتشرشده</li>';
     if ($d['minutes']!==null) echo '<li>'.$minutesLabel.' محتوا</li>';
     if ($d['quiz_count']>0) echo '<li>آزمون پایان هر جلسه</li>';
-    echo '<li>'.($d['free'] ? 'دسترسی رایگان برای همه' : 'دسترسی مادام‌العمر پس از خرید').'</li>';
     if (!empty($profile['format'])) echo '<li>'.h($profile['format']).'</li>';
     echo '</ul>';
 
-    if (!$d['owned'] && !$d['free']) echo '<p class="cp-buy__fineprint">خرید اشتراک، این دوره را باز نمی‌کند؛ دوره جداگانه خریداری می‌شود.</p>';
     echo '</div>';
 
     if (!empty($profile['instructor'])) {
@@ -290,20 +306,20 @@ function render_course_page(array $course,?array $me): void {
 
     echo '<div class="cp__body">';
 
-    // Introduction: what the course is and how it is taught, from the real
-    // lesson summaries.
+    // Introduction: a scannable summary first, the full text behind a control.
+    // The long paragraphs come from the course's own registry entry; without
+    // one the section keeps the short description and offers nothing to expand.
     echo '<section class="cp-section" aria-labelledby="cp-intro-title">';
     echo '<h2 class="cp-section__title" id="cp-intro-title">این دوره چه چیزی به تو می‌دهد؟</h2>';
-    echo '<p class="cp-section__body">'.h($course['description']).'</p>';
-    // The second paragraph is assembled from what the row actually holds: a
-    // lesson count, a length, and whether each lesson is graded.
-    $shape='دوره '.fa($lessonCount).' جلسه دارد';
-    if ($d['minutes']!==null) $shape.=' و '.$minutesLabel.' محتوا';
-    $shape.='. ';
-    $shape.=$d['quiz_count']>0
-        ? 'هر جلسه یک ویدیو و متن درس دارد و با یک آزمون کوتاه بسته می‌شود؛ جلسهٔ بعد تا قبولی در آزمون جلسهٔ قبل باز نمی‌شود.'
-        : 'هر جلسه یک ویدیو و متن درس دارد و به ترتیب منتشر می‌شود.';
-    echo '<p class="cp-section__body">'.h($shape).'</p>';
+    $long=$profile['intro_long'] ?? [];
+    echo '<p class="cp-section__body">'.h($long[0] ?? $course['description']).'</p>';
+    if (count($long)>1) {
+        $id='cp-intro-more';
+        echo '<div class="cp-reveal" id="'.$id.'" hidden>';
+        foreach (array_slice($long,1) as $paragraph) echo '<p class="cp-section__body">'.h($paragraph).'</p>';
+        echo '</div>';
+        echo '<button type="button" class="cp-reveal__toggle" aria-expanded="false" aria-controls="'.$id.'">مشاهده بیشتر</button>';
+    }
     echo '</section>';
 
     // Learning outcomes: the published lessons with the summary their author
@@ -398,15 +414,29 @@ function render_course_page(array $course,?array $me): void {
         echo '</section>';
     }
 
-    // Instructor
+    // Instructor: portrait centred above the name, the introduction under it,
+    // then the accounts the brand actually runs. Nothing is claimed about
+    // qualifications the project does not record.
     if (!empty($profile['instructor'])) {
         $ins=$profile['instructor'];
         echo '<section class="cp-section cp-instructor" aria-labelledby="cp-instructor-title">';
+        echo '<div class="cp-instructor__card">';
         echo '<div class="cp-instructor__photo"><img src="'.h(url($ins['photo'])).'" alt="'.h('پرترهٔ '.$ins['name'].'، مدرس دوره').'" width="'.(int)$ins['width'].'" height="'.(int)$ins['height'].'" loading="lazy" decoding="async"></div>';
-        echo '<div class="cp-instructor__body"><span class="cp-eyebrow">مدرس دوره</span>';
+        echo '<span class="cp-eyebrow">مدرس دوره</span>';
         echo '<h2 class="cp-section__title" id="cp-instructor-title">'.h($ins['name']).'</h2>';
-        echo '<p class="cp-section__body">'.h($ins['intro']).'</p>';
         echo '<p class="cp-instructor__meta">'.h($ins['role']).' · Noventix</p>';
+        echo '<p class="cp-section__body">'.h($ins['intro']).'</p>';
+        if (!empty($ins['social'])) {
+            echo '<ul class="cp-social" aria-label="شبکه‌های اجتماعی Noventix">';
+            foreach ($ins['social'] as $link) {
+                echo '<li><a href="'.h($link['href']).'" target="_blank" rel="noopener noreferrer" aria-label="'.h($link['label'].'، '.$link['handle']).'">'
+                    .course_social_icon((string)$link['icon'])
+                    .'<span class="cp-social__label">'.h($link['label']).'</span>'
+                    .'<span class="cp-social__handle" dir="ltr">'.h($link['handle']).'</span>'
+                    .'</a></li>';
+            }
+            echo '</ul>';
+        }
         echo '</div></section>';
     }
 
@@ -448,5 +478,20 @@ function render_course_page(array $course,?array $me): void {
     echo '</div>';
 
     echo '</div></main>';
+
+    // The bottom bar carries the same decision as the sidebar, for a reader who
+    // has scrolled past it. It is the only bar of its kind on the page, and it
+    // is hidden until the sidebar is out of view, so the two never compete.
+    echo '<div class="cp-bar" hidden>'
+        .'<div class="cp-bar__inner">'
+        .'<div class="cp-bar__lead">'
+        .(!empty($profile['cover']) ? '<img class="cp-bar__thumb" src="'.h(url($profile['cover']['src'])).'" alt="" width="48" height="60" loading="lazy" decoding="async">' : '')
+        .'<span class="cp-bar__text"><span class="cp-bar__title">'.h($course['title']).'</span><span class="cp-bar__sub">'.h($profile['level'] ?? 'دوره‌ای از Noventix').' · '.fa($lessonCount).' جلسه</span></span>'
+        .'</div>'
+        .'<div class="cp-bar__action">'
+        .'<span class="cp-bar__price">'.($d['owned'] ? 'دسترسی فعال' : ($d['free'] ? 'رایگان' : money((int)$d['price']))).'</span>'
+        .course_page_cta_main($course,$d,'lp__btn lp__btn--primary cp-bar__cta')
+        .'</div></div></div>';
+
     foot_page();
 }
