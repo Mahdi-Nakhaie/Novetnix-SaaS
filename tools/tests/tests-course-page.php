@@ -129,6 +129,40 @@ echo "\nrelated courses appear only when another course exists\n";
     ok(!array_filter($only,fn(array $r): bool=>$r['slug']==='sparse-course'),'a lone course has no self-link');
 }
 
+echo "\nthe curriculum is an accordion that respects access\n";
+{
+    $guest=render(fn()=>render_course_page($paid,null));
+    ok(substr_count($guest,'<details class="course-lesson"')===2,'every lesson is an expandable row');
+    ok(str_contains($guest,'course-badge--lock'),'a visitor without the course sees the locked state');
+    ok(!str_contains($guest,'این جلسه مفهوم داده را توضیح می‌دهد'),'lesson text is not sent to a visitor without access');
+    ok(str_contains($guest,'course-badge--preview'),'the lesson whose video is public is marked as a preview');
+
+    q('INSERT INTO course_purchases(user_id,course_slug) VALUES (?,?)',[1,'paid-course']);
+    $owned=render(fn()=>render_course_page($paid,['id'=>1,'name'=>'کاربر']));
+    ok(!str_contains($owned,'course-badge--lock'),'a buyer sees no lock badges');
+    ok(str_contains($owned,'این جلسه مفهوم داده را توضیح می‌دهد'),'a buyer sees the lesson text');
+    ok(str_contains($owned,'course-lesson__link'),'a buyer gets a link into each lesson');
+    q('DELETE FROM course_purchases WHERE user_id=?',[1]);
+}
+
+echo "\ncourse files are listed only for a viewer who holds the course\n";
+{
+    q("INSERT INTO courses(id,slug,title,description,status) VALUES (14,'ai-foundations','دورهٔ همراه فایل','توضیح','published')");
+    foreach ([1,2,3] as $position) q("INSERT INTO lessons(course_id,title,content,position,status,duration_minutes) VALUES (14,?,?,?,'published',10)",['جلسه '.$position,'متن جلسه '.$position,$position]);
+    $withFiles=['id'=>14,'slug'=>'ai-foundations','title'=>'دورهٔ همراه فایل','description'=>'توضیح','estimated_duration_minutes'=>null];
+
+    $guest=render(fn()=>render_course_page($withFiles,null));
+    ok(!str_contains($guest,'course-resources'),'a visitor without the course gets no file list');
+    ok(!str_contains($guest,'haarcascade_frontalface_default.xml'),'a locked course file is not linked');
+
+    q('INSERT INTO course_purchases(user_id,course_slug) VALUES (?,?)',[1,'ai-foundations']);
+    $owned=render(fn()=>render_course_page($withFiles,['id'=>1,'name'=>'کاربر']));
+    ok(str_contains($owned,'course-resources'),'the buyer sees the files section');
+    ok(str_contains($owned,'haarcascade_frontalface_default.xml'),'the real file is linked for the buyer');
+    ok(str_contains($owned,'session3_b69258c4.ipynb'),'and so is the second file of that lesson');
+    q('DELETE FROM course_purchases WHERE user_id=?',[1]);
+}
+
 echo "\nwrong slugs fall through to a 404, not a blank page\n";
 {
     $src=file_get_contents(ROOT.'/src/router.php');
@@ -146,6 +180,8 @@ echo "\nresponsive and accessible structure\n";
 {
     $css=file_get_contents(ROOT.'/public/assets/landing.css');
     ok(str_contains($css,'.course-curriculum__item'),'the curriculum has styles');
+    ok(str_contains($css,'.course-lesson > summary'),'the accordion rows have styles');
+    ok(str_contains($css,'summary:focus-visible'),'the accordion row has a visible focus state');
     ok(str_contains($css,'aspect-ratio: 16 / 9'),'the preview keeps a stable 16:9 box');
     ok(str_contains($css,'@media (max-width: 767px)'),'a phone breakpoint exists');
     ok(str_contains($css,'padding-inline-start'),'logical properties are used for RTL');
