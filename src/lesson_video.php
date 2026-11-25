@@ -25,6 +25,12 @@ function lesson_aparat_frame(string $hash): string {
     return sprintf(LESSON_APARAT_FRAME,rawurlencode($hash));
 }
 
+// The responsive embed address a course clip is played from once the viewer
+// presses its cover. Only the hash reaches the URL, same as the lesson frame.
+function course_preview_embed(string $hash): string {
+    return 'https://www.aparat.com/embed/'.rawurlencode($hash).'?data[responsive]=yes&titleShow=true';
+}
+
 function lesson_aparat_watch(string $hash): string {
     return sprintf(LESSON_APARAT_WATCH,rawurlencode($hash));
 }

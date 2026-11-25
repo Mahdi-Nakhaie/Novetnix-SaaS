@@ -52,6 +52,17 @@ const AI_FOUNDATIONS_LESSONS = [
     ['frzh61x','پروژهٔ عملی یادگیری بدون نظارت و پروژهٔ خوشه‌بندی ارقام دست‌نویس',51,'خوشه‌بندی با KMeans، کاهش ابعاد با PCA، روش Elbow، Silhouette و ارزیابی خوشه‌ها با NMI و ARI روی مجموعهٔ ارقام دست‌نویس.','یادگیری بدون نظارت یعنی داده‌ها برچسب ندارند و مدل خودش الگو و گروه پیدا می‌کند. در این پروژه ارقام دست‌نویس را با KMeans خوشه‌بندی می‌کنیم.\nمجموعه‌دادهٔ load_digits شامل تصاویر ۸×۸ است. داده را با StandardScaler مقیاس‌بندی می‌کنیم و با PCA ابعاد را کاهش می‌دهیم؛ پارامتر n_components=0.90 مؤلفه‌هایی را نگه می‌دارد که ۹۰٪ واریانس را توضیح می‌دهند و نمودار مجموع تجمعی واریانس (np.cumsum) این انتخاب را نشان می‌دهد.\nتعداد مناسب خوشه را با روش Elbow (نمودار inertia) و Silhouette بررسی می‌کنیم. سپس KMeans را با ۱۰ خوشه اجرا می‌کنیم و کیفیت خوشه‌بندی را با silhouette_score، NMI و ARI می‌سنجیم. در پایان با PCA دوبعدی خوشه‌ها را روی نمودار می‌بینیم و مراکز خوشه را با inverse_transform به تصویر ۸×۸ برمی‌گردانیم.'],
 ];
 
+// The course-level introduction clip. It is not one of the lessons, so it is
+// kept here with the cover that replaces the player's own default frame; a
+// course without an entry keeps previewing its first lesson that has a video.
+const COURSE_INTRO_VIDEOS = [
+    'ai-foundations'=>[
+        'hash'=>'lhu79lu',
+        'poster'=>'assets/images/courses/ai-foundations/intro-to-ai-video-poster.webp',
+        'title'=>'دوره را در یک ویدیو ببین',
+    ],
+];
+
 // Downloadable files per session, served from public/assets/course/.
 const AI_FOUNDATIONS_ATTACHMENTS = [
     1=>[],

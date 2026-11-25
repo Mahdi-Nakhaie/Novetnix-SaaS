@@ -34,11 +34,20 @@ function course_page_data(array $course,?array $me): array {
     $free=entitlement_course_tier((string)$course['slug'])==='free';
     $price=$free ? 0 : course_product_price($course);
     $inCart=isset($_SESSION['cart']['course:'.$course['slug']]);
-    $preview=null;
+    $lessonPreview=null;
     foreach ($lessons as $lesson) {
         $hash=lesson_aparat_hash($lesson['video_url'] ?? null);
-        if ($hash!==null) { $preview=['id'=>(int)$lesson['id'],'hash'=>$hash,'title'=>$lesson['title']]; break; }
+        if ($hash!==null) { $lessonPreview=['id'=>(int)$lesson['id'],'hash'=>$hash,'title'=>$lesson['title']]; break; }
     }
+    // The course introduction clip wins over the first lesson's video; when the
+    // registry has none, the preview is that lesson, played without a cover of
+    // its own. A course with a clip has no lesson marked as previewed, because
+    // the clip is not a lesson and the outline must not promise otherwise.
+    $introRow=COURSE_INTRO_VIDEOS[(string)$course['slug']] ?? null;
+    $intro=$introRow!==null
+        ? ['hash'=>$introRow['hash'],'title'=>$introRow['title'],'poster'=>$introRow['poster']]
+        : ($lessonPreview!==null ? ['hash'=>$lessonPreview['hash'],'title'=>$lessonPreview['title'],'poster'=>null] : null);
+    $preview=$introRow===null ? $lessonPreview : null;
 
     return [
         'lessons'=>$lessons,
@@ -53,6 +62,7 @@ function course_page_data(array $course,?array $me): array {
         'price'=>$price,
         'in_cart'=>$inCart,
         'preview'=>$preview,
+        'intro'=>$intro,
     ];
 }
 
@@ -144,10 +154,25 @@ function render_course_page(array $course,?array $me): void {
     if (!$d['owned'] && !$d['free']) echo '<p class="course-buy-card__note">خرید اشتراک، این دوره را باز نمی‌کند؛ دوره جداگانه خریداری می‌شود.</p>';
     echo '</aside></div></div></section>';
 
-    // Preview media, only when a lesson actually carries a video
-    if ($d['preview']!==null) {
-        echo '<section class="lp__section course-preview" aria-labelledby="course-preview-title"><div class="lp__container"><div class="lp__head lp__head--center"><span class="lp__eyebrow">پیش‌نمایش</span><h2 class="lp__title" id="course-preview-title">'.h($d['preview']['title']).'</h2></div>';
-        echo '<div class="course-preview__frame"><iframe src="'.h(lesson_aparat_frame($d['preview']['hash'])).'" title="پیش‌نمایش '.h($d['preview']['title']).'" loading="lazy" allowfullscreen></iframe></div></div></section>';
+    // Preview media: the course clip when there is one, otherwise the first
+    // lesson that carries a video. A clip with its own cover shows that cover
+    // and only builds the player after the viewer asks for it, so the player's
+    // own opening frame never stands in for the course artwork.
+    if ($d['intro']!==null) {
+        $video=$d['intro'];
+        echo '<section class="lp__section course-preview" aria-labelledby="course-preview-title"><div class="lp__container"><div class="lp__head lp__head--center"><span class="lp__eyebrow">پیش‌نمایش</span><h2 class="lp__title" id="course-preview-title">'.h($video['title']).'</h2></div>';
+        if ($video['poster']!==null) {
+            echo '<div class="course-preview__frame course-preview__frame--poster">'
+                .'<button type="button" class="course-preview__poster" data-aparat-video="'.h(course_preview_embed($video['hash'])).'" aria-label="'.h('پخش '.$video['title']).'">'
+                .'<img src="'.h(url($video['poster'])).'" alt="'.h('کاور '.$video['title'].' — '.$course['title']).'" width="1338" height="753" loading="lazy" decoding="async">'
+                .'<span class="course-preview__play" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M8 5.5v13l11-6.5z"/></svg></span>'
+                .'</button>'
+                .'<noscript><a class="course-preview__fallback" href="'.h(lesson_aparat_watch($video['hash'])).'">دیدن ویدیو در آپارات</a></noscript>'
+                .'</div>';
+        } else {
+            echo '<div class="course-preview__frame"><iframe src="'.h(lesson_aparat_frame($video['hash'])).'" title="پیش‌نمایش '.h($video['title']).'" loading="lazy" allowfullscreen></iframe></div>';
+        }
+        echo '</div></section>';
     }
 
     // Learning outcomes + description

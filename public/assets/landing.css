@@ -3434,6 +3434,66 @@ body:has(.courses-page) .footer { margin-top: 0; }
 }
 .course-preview__frame iframe { width: 100%; height: 100%; border: 0; }
 
+/* The cover of a course clip: the artwork fills the 16:9 box and the player is
+   built only after the viewer presses it, so the cover is what the page shows. */
+.course-preview__poster {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: #120a1c;
+  color: #fff;
+  cursor: pointer;
+  isolation: isolate;
+}
+.course-preview__poster img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 420ms var(--lp-ease);
+}
+.course-preview__poster::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(200deg, rgba(18, 10, 28, 0) 55%, rgba(18, 10, 28, 0.38) 100%);
+  pointer-events: none;
+}
+.course-preview__play {
+  position: absolute;
+  inset-inline-start: 1.15rem;
+  inset-block-end: 1.15rem;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: #fff;
+  color: var(--brand);
+  box-shadow: 0 10px 26px -12px rgba(18, 10, 28, 0.6);
+  transition: transform 220ms var(--lp-ease), background-color 220ms var(--lp-ease);
+}
+.course-preview__play svg { width: 20px; height: 20px; fill: currentColor; margin-inline-start: 2px; }
+.course-preview__poster:hover img { transform: scale(1.015); }
+.course-preview__poster:hover .course-preview__play { transform: scale(1.06); }
+.course-preview__poster:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
+.course-preview__fallback {
+  position: absolute;
+  inset-block-start: 0.75rem;
+  inset-inline-end: 0.75rem;
+  padding: 0.4rem 0.8rem;
+  border-radius: 999px;
+  background: rgba(18, 10, 28, 0.75);
+  color: #fff;
+  font-size: 0.78rem;
+  text-decoration: none;
+}
+
 /* Outcomes: the lesson titles as a two-column checklist. */
 .course-outcomes {
   display: grid;
@@ -3600,4 +3660,8 @@ body:has(.courses-page) .footer { margin-top: 0; }
 
 @media (prefers-reduced-motion: reduce) {
   .course-curriculum__item { transition: none; }
+  .course-preview__poster img,
+  .course-preview__play { transition: none; }
+  .course-preview__poster:hover img,
+  .course-preview__poster:hover .course-preview__play { transform: none; }
 }
