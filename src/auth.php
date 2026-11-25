@@ -140,6 +140,15 @@ function delete_account(int $userId): bool {
         q('DELETE FROM darycheh_attempts WHERE user_id=?',[$userId]);
         q('DELETE FROM project_completions WHERE user_id=?',[$userId]);
         q('DELETE FROM workspace_dataset_imports WHERE owner=?',[$userId]);
+        // Spaces that hold a running job are refused above, so every open
+        // reservation here belongs to an account that is leaving; it goes with
+        // the runs it paid for instead of blocking the account deletion.
+        q('DELETE FROM workspace_usage WHERE owner_id=?',[$userId]);
+        q('DELETE FROM project_tag_links WHERE owner_id=?',[$userId]);
+        q('DELETE FROM project_tags WHERE user_id=?',[$userId]);
+        q('DELETE FROM project_notes WHERE owner_id=?',[$userId]);
+        q('DELETE FROM project_tasks WHERE owner_id=?',[$userId]);
+        q('DELETE FROM project_categories WHERE user_id=?',[$userId]);
         q('DELETE FROM workspace_versions WHERE owner_id=? OR project_id IN (SELECT id FROM projects WHERE user_id=?)',[$userId,$userId]);
         q('DELETE FROM workspace_terminal_sessions WHERE owner_id=? OR project_id IN (SELECT id FROM projects WHERE user_id=?)',[$userId,$userId]);
         q('DELETE FROM workspace_runs WHERE project_id IN (SELECT id FROM projects WHERE user_id=?)',[$userId]);
@@ -153,7 +162,10 @@ function delete_account(int $userId): bool {
         q('DELETE FROM community_posts WHERE user_id=?',[$userId]);
         q('DELETE FROM user_follows WHERE follower_id=? OR followed_id=?',[$userId,$userId]);
         foreach (['direct_messages','message_requests'] as $table) q('DELETE FROM '.$table.' WHERE sender_id=? OR recipient_id=?',[$userId,$userId]);
-        foreach (['payment_orders','subscriptions','enrollments','lesson_progress','activities','nova_messages','nova_usage','challenge_progress'] as $table) q('DELETE FROM '.$table.' WHERE user_id=?',[$userId]);
+        foreach (['payment_orders','subscriptions','enrollments','lesson_progress','activities','nova_messages','nova_usage','challenge_progress','course_purchases','quiz_attempts'] as $table) q('DELETE FROM '.$table.' WHERE user_id=?',[$userId]);
+        // Admin-built drafts keep their last editor only while that account
+        // exists; the draft itself belongs to the curriculum, not to the editor.
+        q('DELETE FROM darycheh_drafts WHERE updated_by=?',[$userId]);
         foreach (['otp_codes','otp_requests','leads'] as $table) q('DELETE FROM '.$table.' WHERE phone=(SELECT phone FROM users WHERE id=?)',[$userId]);
         q('UPDATE glossary_revisions SET editor_id=NULL WHERE editor_id=?',[$userId]);
         q('DELETE FROM users WHERE id=?',[$userId]);
