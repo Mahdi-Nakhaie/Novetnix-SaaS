@@ -119,52 +119,123 @@ function course_page_faq(array $course,array $d): array {
     return $items;
 }
 
+// ---- Presentation helpers -------------------------------------------------
+
+// The brand pin: a page-level marker used only next to the price and the score,
+// never everywhere. It is its own element so the value beside it stays real,
+// selectable HTML rather than part of an image.
+function course_pin(string $class=''): string {
+    return '<img class="cp-pin'.($class!=='' ? ' '.h($class) : '').'" src="/assets/icons/noventix-pin-marker.svg" alt="" width="14" height="14" aria-hidden="true">';
+}
+
+// The course score display. It reads the rating table only when that table
+// exists; with no rating backend in this schema it states that honestly instead
+// of printing a number nobody entered.
+function course_page_score(array $course): array {
+    static $hasTable=null;
+    if ($hasTable===null) {
+        $hasTable=(bool)q("SELECT 1 FROM sqlite_master WHERE type='table' AND name='course_ratings'")->fetchColumn();
+    }
+    if (!$hasTable) return ['supported'=>false];
+    $row=q('SELECT COUNT(*) AS total,AVG(score) AS avg FROM course_ratings WHERE course_id=? AND status=?',[(int)$course['id'],'approved'])->fetch();
+    $total=(int)($row['total'] ?? 0);
+    if ($total===0) return ['supported'=>true,'total'=>0,'average'=>null];
+    return ['supported'=>true,'total'=>$total,'average'=>round((float)$row['avg'],1)];
+}
+
+function course_score_display(array $score): string {
+    $hasValue=$score['supported'] && $score['total']>0;
+    $value=$hasValue ? fa(number_format((float)$score['average'],1,'.','')) : '—';
+    $count=$hasValue ? fa($score['total']).' امتیاز' : 'هنوز امتیازی ثبت نشده';
+    $html='<div class="cp-score" role="group" aria-label="'.h($hasValue ? 'میانگین امتیاز دوره' : 'امتیاز دوره').'">'
+        .'<span class="cp-score__frame" aria-hidden="true"><span class="cp-score__screen">'
+        .'<span class="cp-score__value">'.$value.'</span><span class="cp-score__of">/ ۵٫۰</span>'
+        .'</span></span>'
+        .'<span class="cp-score__meta"><span class="cp-score__label">'.course_pin().'امتیاز دوره</span>'
+        .'<span class="cp-score__count">'.h($count).'</span></span></div>';
+    return $html;
+}
+
+// The access state as one sentence, from the same flags the CTA uses.
+function course_page_access_note(array $course,array $d): string {
+    if ($d['in_cart'] && !$d['owned']) return 'این دوره در سبد خرید شماست؛ برای تکمیل خرید به سبد بروید.';
+    if ($d['free']) return $d['signed_in'] ? 'این دوره رایگان است و برای همهٔ کاربران باز می‌شود.' : 'این دوره رایگان است؛ با ثبت‌نام همین حالا شروع می‌کنید.';
+    if ($d['owned'] && $d['purchased']) return 'این دوره را خریده‌اید؛ دسترسی مادام‌العمر و مستقل از اشتراک است.';
+    if ($d['owned']) return 'دسترسی شما به این دوره فعال است.';
+    if (!$d['signed_in']) return 'برای خرید، ابتدا وارد حساب خود شوید.';
+    return 'با یک پرداخت، دسترسی مادام‌العمر به همهٔ جلسه‌ها و آزمون‌ها فعال می‌شود.';
+}
+
+// The CTA labels per state. The action itself stays in course_page_cta(), so the
+// label and the destination can never drift apart.
+function course_page_cta_main(array $course,array $d,string $class): string {
+    $slug=(string)$course['slug'];
+    if ($d['owned']) {
+        $label=$d['purchased'] ? 'ادامهٔ یادگیری' : 'ورود به فضای یادگیری';
+        return '<a class="'.h($class).'" href="'.h(url('dashboard/course/'.$slug)).'">'.$label.' ←</a>';
+    }
+    if ($d['in_cart']) {
+        return '<a class="'.h($class).'" href="'.h(url('cart')).'">مشاهدهٔ سبد خرید ←</a>';
+    }
+    if ($d['free'] && $d['signed_in']) {
+        return '<a class="'.h($class).'" href="'.h(url('dashboard/course/'.$slug)).'">شروع دورهٔ رایگان ←</a>';
+    }
+    if (!$d['signed_in']) {
+        return '<a class="'.h($class).'" href="'.h(url('login')).'">'.($d['free'] ? 'ورود و شروع رایگان' : 'برای خرید وارد شوید').'</a>';
+    }
+    if ($d['free']) {
+        return '<a class="'.h($class).'" href="'.h(url('register')).'">ثبت‌نام رایگان و شروع ←</a>';
+    }
+    return course_page_cta($course,$d,$class);
+}
+
 // ---- The page ------------------------------------------------------------
 
 function render_course_page(array $course,?array $me): void {
     $d=course_page_data($course,$me);
     $slug=(string)$course['slug'];
+    $profile=COURSE_PROFILES[$slug] ?? [];
+    $score=course_page_score($course);
     $minutesLabel=$d['minutes']!==null ? fa($d['minutes']).' دقیقه' : 'مدت ثبت نشده';
     $lessonCount=count($d['lessons']);
 
     head_page($course['title'],$course['description'],false,true);
     notice();
 
-    echo '<main class="lp course-page">';
+    echo '<main class="lp course-page"><div class="lp__container cp">';
 
-    // Hero
-    echo '<section class="lp-hero course-hero"><div class="lp__container"><div class="lp-hero__grid"><div class="lp-hero__copy">';
+    // -------- Main column -------------------------------------------------
+    // Four children in one grid: the opening block (breadcrumb, title,
+    // video) spans the reading column and the purchase panel sits beside
+    // it; everything after the video is the reading column again. On one
+    // column the DOM order puts the price and its action right under the
+    // video, so the buy panel never ends up below the whole page.
+    echo '<div class="cp__intro">';
+
     echo '<nav class="course-breadcrumb" aria-label="مسیر صفحه"><a href="'.h(url('')).'">خانه</a><span aria-hidden="true">/</span><a href="'.h(url('courses')).'">دوره‌ها</a><span aria-hidden="true">/</span><span aria-current="page">'.h($course['title']).'</span></nav>';
-    echo '<span class="lp__eyebrow"><span class="dot" aria-hidden="true"></span> '.($d['free'] ? 'دورهٔ رایگان' : 'دورهٔ پروژه‌محور').'</span>';
-    echo '<h1 class="lp-hero__title" id="course-title">'.h($course['title']).'</h1>';
-    echo '<p class="lp-hero__lede">'.h($course['description']).'</p>';
-    echo '<ul class="course-facts"><li><span>'.$minutesLabel.'</span><small>مدت دوره</small></li><li><span>'.fa($lessonCount).' جلسه</span><small>محتوای منتشرشده</small></li>';
-    if ($d['quiz_count']>0) echo '<li><span>'.fa($d['quiz_count']).' آزمون</span><small>ارزیابی هر جلسه</small></li>';
-    echo '</ul>';
-    echo '<div class="lp-hero__actions">'.course_page_cta($course,$d,'lp__btn lp__btn--primary');
-    if ($d['lessons']) echo '<a class="lp__btn lp__btn--ghost" href="#course-curriculum">دیدن سرفصل‌ها</a>';
-    echo '</div></div>';
-    echo '<aside class="course-buy-card" aria-label="دسترسی به دوره"><div class="course-buy-card__price">'.($d['free'] ? 'رایگان' : money((int)$d['price'])).'</div>';
-    echo '<ul class="course-buy-card__list">';
-    echo '<li>'.fa($lessonCount).' جلسهٔ منتشرشده</li>';
-    if ($d['minutes']!==null) echo '<li>'.$minutesLabel.' محتوا</li>';
-    if ($d['quiz_count']>0) echo '<li>آزمون پایان هر جلسه</li>';
-    echo '<li>'.($d['free'] ? 'دسترسی رایگان برای همه' : 'دسترسی مادام‌العمر پس از خرید').'</li>';
-    echo '</ul><div class="course-buy-card__cta">'.course_page_cta($course,$d,'lp__btn lp__btn--primary lp__btn--block').'</div>';
-    if (!$d['owned'] && !$d['free']) echo '<p class="course-buy-card__note">خرید اشتراک، این دوره را باز نمی‌کند؛ دوره جداگانه خریداری می‌شود.</p>';
-    echo '</aside></div></div></section>';
 
-    // Preview media: the course clip when there is one, otherwise the first
-    // lesson that carries a video. A clip with its own cover shows that cover
-    // and only builds the player after the viewer asks for it, so the player's
-    // own opening frame never stands in for the course artwork.
+    echo '<header class="cp-hero">';
+    echo '<ul class="cp-chips" aria-label="مشخصات کوتاه دوره">';
+    echo '<li class="cp-chip cp-chip--brand">'.($d['free'] ? 'دورهٔ رایگان' : 'دورهٔ پروژه‌محور').'</li>';
+    if (!empty($profile['level'])) echo '<li class="cp-chip">سطح: '.h($profile['level']).'</li>';
+    echo '<li class="cp-chip">'.fa($lessonCount).' جلسه</li>';
+    if ($d['minutes']!==null) echo '<li class="cp-chip">'.$minutesLabel.'</li>';
+    echo '</ul>';
+    echo '<h1 class="cp-hero__title" id="course-title">'.h($course['title']).'</h1>';
+    echo '<p class="cp-hero__lede">'.h($course['description']).'</p>';
+    // A score with no records says nothing useful here; the reviews section
+    // further down states the empty case once, so the page never repeats it.
+    if ($score['supported'] && $score['total']>0) echo course_score_display($score);
+    echo '</header>';
+
+    // Media: the course clip behind its own cover, or the first lesson video.
     if ($d['intro']!==null) {
         $video=$d['intro'];
-        echo '<section class="lp__section course-preview" aria-labelledby="course-preview-title"><div class="lp__container"><div class="lp__head lp__head--center"><span class="lp__eyebrow">پیش‌نمایش</span><h2 class="lp__title" id="course-preview-title">'.h($video['title']).'</h2></div>';
+        echo '<section class="cp-media" aria-labelledby="course-preview-title"><h2 class="cp-sr" id="course-preview-title">'.h($video['title']).'</h2>';
         if ($video['poster']!==null) {
             echo '<div class="course-preview__frame course-preview__frame--poster">'
                 .'<button type="button" class="course-preview__poster" data-aparat-video="'.h(course_preview_embed($video['hash'])).'" aria-label="'.h('پخش '.$video['title']).'">'
-                .'<img src="'.h(url($video['poster'])).'" alt="'.h('کاور '.$video['title'].' — '.$course['title']).'" width="1338" height="753" loading="lazy" decoding="async">'
+                .'<img src="'.h(url($video['poster'])).'" alt="'.h('کاور '.$video['title'].' — '.$course['title']).'" width="1338" height="753" loading="eager" decoding="async">'
                 .'<span class="course-preview__play" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M8 5.5v13l11-6.5z"/></svg></span>'
                 .'</button>'
                 .'<noscript><a class="course-preview__fallback" href="'.h(lesson_aparat_watch($video['hash'])).'">دیدن ویدیو در آپارات</a></noscript>'
@@ -172,24 +243,91 @@ function render_course_page(array $course,?array $me): void {
         } else {
             echo '<div class="course-preview__frame"><iframe src="'.h(lesson_aparat_frame($video['hash'])).'" title="پیش‌نمایش '.h($video['title']).'" loading="lazy" allowfullscreen></iframe></div>';
         }
-        echo '</div></section>';
+        echo '</section>';
+    }
+    echo '</div>';
+
+    $ctaClass='lp__btn lp__btn--primary lp__btn--block';
+    echo '<aside class="cp__aside" aria-label="خرید و دسترسی">';
+    echo '<div class="cp-buy">';
+    if (!empty($profile['cover'])) {
+        $cover=$profile['cover'];
+        echo '<div class="cp-buy__cover"><img src="'.h(url($cover['src'])).'" alt="'.h($cover['alt']).'" width="'.(int)$cover['width'].'" height="'.(int)$cover['height'].'" loading="eager" decoding="async"></div>';
+    }
+    echo '<h2 class="cp-buy__title">'.h($course['title']).'</h2>';
+
+    if ($d['owned']) {
+        echo '<p class="cp-buy__price cp-buy__price--owned">'.course_pin().'دسترسی فعال</p>';
+    } elseif ($d['free']) {
+        echo '<p class="cp-buy__price">'.course_pin().'رایگان</p>';
+    } else {
+        echo '<p class="cp-buy__price">'.course_pin().money((int)$d['price']).'</p>';
     }
 
-    // Learning outcomes + description
-    echo '<section class="lp__section lp__section--tinted" aria-labelledby="outcomes-title"><div class="lp__container"><div class="lp__head lp__head--center"><span class="lp__eyebrow">آنچه در این دوره می‌آموزی</span><h2 class="lp__title" id="outcomes-title">سرفصل‌های دوره</h2><p class="lp__lede">'.h($course['description']).'</p></div>';
+    echo '<p class="cp-buy__note">'.h(course_page_access_note($course,$d)).'</p>';
+    echo '<div class="cp-buy__cta">'.course_page_cta_main($course,$d,$ctaClass).'</div>';
+
+    echo '<ul class="cp-buy__list">';
+    echo '<li>'.fa($lessonCount).' جلسهٔ منتشرشده</li>';
+    if ($d['minutes']!==null) echo '<li>'.$minutesLabel.' محتوا</li>';
+    if ($d['quiz_count']>0) echo '<li>آزمون پایان هر جلسه</li>';
+    echo '<li>'.($d['free'] ? 'دسترسی رایگان برای همه' : 'دسترسی مادام‌العمر پس از خرید').'</li>';
+    if (!empty($profile['format'])) echo '<li>'.h($profile['format']).'</li>';
+    echo '</ul>';
+
+    if (!$d['owned'] && !$d['free']) echo '<p class="cp-buy__fineprint">خرید اشتراک، این دوره را باز نمی‌کند؛ دوره جداگانه خریداری می‌شود.</p>';
+    echo '</div>';
+
+    if (!empty($profile['instructor'])) {
+        $ins=$profile['instructor'];
+        echo '<div class="cp-aside-card">';
+        echo '<img class="cp-aside-card__photo" src="'.h(url($ins['photo'])).'" alt="'.h($ins['name']).'" width="64" height="64" loading="lazy" decoding="async">';
+        echo '<span class="cp-aside-card__label">مدرس</span><span class="cp-aside-card__name">'.h($ins['name']).'</span>';
+        echo '<a class="cp-aside-card__link" href="#cp-instructor-title">معرفی مدرس ←</a>';
+        echo '</div>';
+    }
+    echo '</aside>';
+
+    echo '<div class="cp__body">';
+
+    // Introduction: what the course is and how it is taught, from the real
+    // lesson summaries.
+    echo '<section class="cp-section" aria-labelledby="cp-intro-title">';
+    echo '<h2 class="cp-section__title" id="cp-intro-title">این دوره چه چیزی به تو می‌دهد؟</h2>';
+    echo '<p class="cp-section__body">'.h($course['description']).'</p>';
+    // The second paragraph is assembled from what the row actually holds: a
+    // lesson count, a length, and whether each lesson is graded.
+    $shape='دوره '.fa($lessonCount).' جلسه دارد';
+    if ($d['minutes']!==null) $shape.=' و '.$minutesLabel.' محتوا';
+    $shape.='. ';
+    $shape.=$d['quiz_count']>0
+        ? 'هر جلسه یک ویدیو و متن درس دارد و با یک آزمون کوتاه بسته می‌شود؛ جلسهٔ بعد تا قبولی در آزمون جلسهٔ قبل باز نمی‌شود.'
+        : 'هر جلسه یک ویدیو و متن درس دارد و به ترتیب منتشر می‌شود.';
+    echo '<p class="cp-section__body">'.h($shape).'</p>';
+    echo '</section>';
+
+    // Learning outcomes: the published lessons with the summary their author
+    // wrote for each one.
+    echo '<section class="cp-section" aria-labelledby="cp-outcomes-title">';
+    echo '<h2 class="cp-section__title" id="cp-outcomes-title">در پایان دوره چه کارهایی انجام می‌دهی</h2>';
     if ($d['lessons']) {
-        echo '<ul class="course-outcomes">';
-        foreach (course_page_outcomes($d['lessons']) as $title) echo '<li>'.h($title).'</li>';
+        echo '<ul class="cp-outcomes">';
+        foreach ($d['lessons'] as $lesson) {
+            $summary=trim(strip_tags((string)$lesson['content']));
+            $short=preg_split('/\R/u',$summary)[0] ?? $summary;
+            echo '<li><span class="cp-outcomes__title">'.h($lesson['title']).'</span>';
+            if ($short!=='') echo '<span class="cp-outcomes__desc">'.h($short).'</span>';
+            echo '</li>';
+        }
         echo '</ul>';
     } else {
-        echo '<p class="course-empty-line">جلسه‌ای برای این دوره منتشر نشده است.</p>';
+        echo '<p class="cp-empty">جلسه‌ای برای این دوره منتشر نشده است.</p>';
     }
-    echo '</div></section>';
+    echo '</section>';
 
-    // Curriculum: one expandable row per published lesson, in backend order.
-    // The lesson text is only rendered once access is real; a visitor who has
-    // not bought the course sees the title and length, not the content.
-    echo '<section class="lp__section" id="course-curriculum" aria-labelledby="curriculum-title"><div class="lp__container"><div class="lp__head lp__head--center"><span class="lp__eyebrow">برنامهٔ درسی</span><h2 class="lp__title" id="curriculum-title">'.fa($lessonCount).' جلسه، به ترتیب</h2>'.($d['quiz_count']>0 ? '<p class="lp__lede">هر جلسه آزمون دارد؛ جلسهٔ بعد پس از قبولی در آزمون جلسهٔ قبل باز می‌شود.</p>' : '').'</div>';
+    // Curriculum
+    echo '<section class="cp-section cp-curriculum" id="course-curriculum" aria-labelledby="curriculum-title">';
+    echo '<div class="cp-section__head"><h2 class="cp-section__title" id="curriculum-title">سرفصل‌ها</h2><p class="cp-section__meta">'.fa($lessonCount).' جلسه · '.$minutesLabel.'</p></div>';
     if ($d['lessons']) {
         $canOpen=$d['owned']||$d['free'];
         $previewId=$d['preview']['id'] ?? 0;
@@ -199,7 +337,7 @@ function render_course_page(array $course,?array $me): void {
             $isPreview=$id===$previewId;
             $files=course_lesson_attachments($slug,(int)$lesson['position']);
             $summary=trim(strip_tags((string)$lesson['content']));
-            if (mb_strlen($summary)>160) $summary=mb_substr($summary,0,160).'…';
+            if (mb_strlen($summary)>180) $summary=mb_substr($summary,0,180).'…';
             echo '<li class="course-curriculum__item"><details class="course-lesson"'.($index===0 ? ' open' : '').'>';
             echo '<summary class="course-lesson__head"><span class="course-curriculum__num" aria-hidden="true">'.fa(str_pad((string)(int)$lesson['position'],2,'0',STR_PAD_LEFT)).'</span>';
             echo '<span class="course-lesson__title">'.h($lesson['title']).'</span>';
@@ -227,11 +365,52 @@ function render_course_page(array $course,?array $me): void {
     } else {
         echo '<div class="courses-empty"><h3>هنوز جلسه‌ای منتشر نشده</h3><p>به‌محض انتشار جلسه‌ها، همین‌جا و به ترتیب دیده می‌شوند.</p></div>';
     }
-    echo '</div></section>';
+    echo '</section>';
 
-    // Resources: the files that ship with the course, grouped by the lesson they
-    // belong to. They are course material, so the list is only shown to a viewer
-    // who already holds the course.
+    // Course details — only the fields that hold a real value.
+    $details=[];
+    if (!empty($profile['level'])) $details[]=['سطح',$profile['level']];
+    if (!empty($profile['language'])) $details[]=['زبان',$profile['language']];
+    if (!empty($profile['format'])) $details[]=['شکل آموزش',$profile['format']];
+    $details[]=['تعداد جلسه',fa($lessonCount).' جلسه'];
+    if ($d['minutes']!==null) $details[]=['مدت دوره',$minutesLabel];
+    if ($d['quiz_count']>0) $details[]=['آزمون',fa($d['quiz_count']).' آزمون پایان جلسه'];
+    $details[]=['دسترسی',$d['free'] ? 'رایگان برای همه' : 'مادام‌العمر پس از خرید'];
+    echo '<section class="cp-section" aria-labelledby="cp-details-title"><h2 class="cp-section__title" id="cp-details-title">جزئیات دوره</h2><dl class="cp-details">';
+    foreach ($details as [$label,$value]) echo '<div class="cp-details__row"><dt>'.h($label).'</dt><dd>'.h($value).'</dd></div>';
+    echo '</dl></section>';
+
+    // Audience + prerequisites + tools
+    if (!empty($profile['audience'])) {
+        echo '<section class="cp-section" aria-labelledby="cp-audience-title"><h2 class="cp-section__title" id="cp-audience-title">این دوره برای چه کسی است؟</h2><ul class="cp-bullets">';
+        foreach ($profile['audience'] as $line) echo '<li>'.h($line).'</li>';
+        echo '</ul>';
+        if (!empty($profile['prerequisites'])) {
+            echo '<h3 class="cp-subtitle">پیش‌نیازها</h3><ul class="cp-bullets cp-bullets--muted">';
+            foreach ($profile['prerequisites'] as $line) echo '<li>'.h($line).'</li>';
+            echo '</ul>';
+        }
+        if (!empty($profile['tools'])) {
+            echo '<h3 class="cp-subtitle">ابزارهایی که لازم داری</h3><ul class="cp-tools">';
+            foreach ($profile['tools'] as $line) echo '<li>'.h($line).'</li>';
+            echo '</ul>';
+        }
+        echo '</section>';
+    }
+
+    // Instructor
+    if (!empty($profile['instructor'])) {
+        $ins=$profile['instructor'];
+        echo '<section class="cp-section cp-instructor" aria-labelledby="cp-instructor-title">';
+        echo '<div class="cp-instructor__photo"><img src="'.h(url($ins['photo'])).'" alt="'.h('پرترهٔ '.$ins['name'].'، مدرس دوره').'" width="'.(int)$ins['width'].'" height="'.(int)$ins['height'].'" loading="lazy" decoding="async"></div>';
+        echo '<div class="cp-instructor__body"><span class="cp-eyebrow">مدرس دوره</span>';
+        echo '<h2 class="cp-section__title" id="cp-instructor-title">'.h($ins['name']).'</h2>';
+        echo '<p class="cp-section__body">'.h($ins['intro']).'</p>';
+        echo '<p class="cp-instructor__meta">'.h($ins['role']).' · Noventix</p>';
+        echo '</div></section>';
+    }
+
+    // Files hold the course material itself, so the list is access-gated.
     if ($d['owned']||$d['free']) {
         $groups=[];
         foreach ($d['lessons'] as $lesson) {
@@ -239,34 +418,35 @@ function render_course_page(array $course,?array $me): void {
             if ($files) $groups[]=['title'=>$lesson['title'],'files'=>$files];
         }
         if ($groups) {
-            echo '<section class="lp__section lp__section--tinted course-resources" aria-labelledby="course-resources-title"><div class="lp__container"><div class="lp__head lp__head--center"><span class="lp__eyebrow">فایل‌های دوره</span><h2 class="lp__title" id="course-resources-title">داده‌ها و نوت‌بوک‌های همراه</h2><p class="lp__lede">هر فایل به همان جلسه‌ای تعلق دارد که در آن به کار می‌رود.</p></div><div class="course-resources__grid">';
+            echo '<section class="cp-section" aria-labelledby="course-resources-title"><h2 class="cp-section__title" id="course-resources-title">فایل‌های همراه دوره</h2><p class="cp-section__meta">هر فایل به همان جلسه‌ای تعلق دارد که در آن به کار می‌رود.</p><div class="course-resources__grid">';
             foreach ($groups as $group) {
                 echo '<div class="course-resources__group"><h3>'.h($group['title']).'</h3><ul>';
                 foreach ($group['files'] as [$file,$label]) echo '<li><a href="'.h(url('assets/course/'.$file)).'" download><span>'.h($label).'</span><small dir="ltr">'.h($file).'</small></a></li>';
                 echo '</ul></div>';
             }
-            echo '</div></div></section>';
+            echo '</div></section>';
         }
     }
 
     // FAQ
-    echo '<section class="lp__section lp__section--tinted" aria-labelledby="course-faq-title"><div class="lp__container"><div class="lp__head lp__head--center"><span class="lp__eyebrow">پرسش‌های متداول</span><h2 class="lp__title" id="course-faq-title">پیش از شروع بدان</h2></div><div class="lp-faq">';
+    echo '<section class="cp-section" aria-labelledby="course-faq-title"><h2 class="cp-section__title" id="course-faq-title">پرسش‌های متداول</h2><div class="cp-faq">';
     foreach (course_page_faq($course,$d) as $i=>[$q,$a]) {
-        echo '<details class="lp-faq__item" style="--lp-i:'.$i.'"><summary>'.h($q).'</summary><div class="lp-faq__body"><p>'.h($a).'</p></div></details>';
+        echo '<details class="cp-faq__item" style="--lp-i:'.$i.'"><summary>'.h($q).'</summary><div class="cp-faq__body"><p>'.h($a).'</p></div></details>';
     }
-    echo '</div></div></section>';
+    echo '</div></section>';
 
-    // Related courses — only when another published course really exists
-    $related=course_page_related($slug);
-    if ($related) {
-        echo '<section class="lp__section" aria-labelledby="related-title"><div class="lp__container"><div class="lp__head lp__head--center"><span class="lp__eyebrow">دوره‌های دیگر</span><h2 class="lp__title" id="related-title">مسیرهای دیگر یادگیری</h2></div><div class="cc-grid">';
-        foreach (array_slice($related,0,3) as $i=>$row) echo course_card_html($row,$me,false,$i);
-        echo '</div></div></section>';
-    }
+    // Rating & reviews: the backend has neither, so the page says so in the
+    // score display and does not dress up an empty section as social proof.
+    echo '<section class="cp-section cp-reviews" aria-labelledby="cp-reviews-title">';
+    echo '<h2 class="cp-section__title" id="cp-reviews-title">تجربه و نظرات شما</h2>';
+    echo '<div class="cp-reviews__panel">'.course_score_display($score);
+    echo '<p class="cp-reviews__note">'.($score['supported'] && $score['total']>0
+        ? 'میانگین از '.fa($score['total']).' امتیاز ثبت‌شدهٔ تأییدشده محاسبه شده است.'
+        : 'سامانهٔ امتیازدهی دوره هنوز راه‌اندازی نشده است؛ به‌جای نمایش عدد ساختگی، اینجا خالی می‌ماند.').'</p></div>';
+    echo '</section>';
 
-    // Final CTA
-    echo '<section class="lp__section"><div class="lp__container"><div class="lp-cta courses-final__card"><span class="lp__eyebrow">قدم بعدی</span><h2 class="lp__title">'.($d['owned'] ? 'ادامهٔ مسیرت را از همین‌جا شروع کن' : 'همین امروز شروع کن').'</h2><p class="lp__lede">'.($d['owned'] ? 'جلسه‌های دوره در فضای یادگیری منتظرند.' : 'با یک پرداخت، دسترسی به همهٔ جلسه‌ها و آزمون‌ها فعال می‌شود.').'</p><div class="lp-hero__actions">'.course_page_cta($course,$d,'lp__btn lp__btn--gold').'<a class="lp__btn lp__btn--ghost" href="'.h(url('courses')).'">دیدن همهٔ دوره‌ها</a></div></div></div></section>';
+    echo '</div>';
 
-    echo '</main>';
+    echo '</div></main>';
     foot_page();
 }

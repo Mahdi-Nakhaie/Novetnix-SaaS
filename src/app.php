@@ -52,6 +52,36 @@ const AI_FOUNDATIONS_LESSONS = [
     ['frzh61x','پروژهٔ عملی یادگیری بدون نظارت و پروژهٔ خوشه‌بندی ارقام دست‌نویس',51,'خوشه‌بندی با KMeans، کاهش ابعاد با PCA، روش Elbow، Silhouette و ارزیابی خوشه‌ها با NMI و ARI روی مجموعهٔ ارقام دست‌نویس.','یادگیری بدون نظارت یعنی داده‌ها برچسب ندارند و مدل خودش الگو و گروه پیدا می‌کند. در این پروژه ارقام دست‌نویس را با KMeans خوشه‌بندی می‌کنیم.\nمجموعه‌دادهٔ load_digits شامل تصاویر ۸×۸ است. داده را با StandardScaler مقیاس‌بندی می‌کنیم و با PCA ابعاد را کاهش می‌دهیم؛ پارامتر n_components=0.90 مؤلفه‌هایی را نگه می‌دارد که ۹۰٪ واریانس را توضیح می‌دهند و نمودار مجموع تجمعی واریانس (np.cumsum) این انتخاب را نشان می‌دهد.\nتعداد مناسب خوشه را با روش Elbow (نمودار inertia) و Silhouette بررسی می‌کنیم. سپس KMeans را با ۱۰ خوشه اجرا می‌کنیم و کیفیت خوشه‌بندی را با silhouette_score، NMI و ARI می‌سنجیم. در پایان با PCA دوبعدی خوشه‌ها را روی نمودار می‌بینیم و مراکز خوشه را با inverse_transform به تصویر ۸×۸ برمی‌گردانیم.'],
 ];
 
+// Per-course presentation the schema does not carry: the cover artwork, the
+// instructor, and the honest prose a page can only say about one course. The
+// course table has no level, topic, prerequisite or instructor column, so this
+// registry is the smallest place to state those facts instead of inventing a
+// column the product never asked for. A course with no entry simply renders
+// without those sections.
+const COURSE_PROFILES = [
+    'ai-foundations'=>[
+        'cover'=>['src'=>'assets/images/courses/intro-to-ai/intro-to-ai-course-cover.webp','width'=>898,'height'=>1122,'alt'=>'کاور دورهٔ ورود به دنیای هوش مصنوعی از صفر'],
+        'level'=>'مقدماتی',
+        'language'=>'فارسی',
+        'format'=>'ویدیو + متن درس + آزمون',
+        'instructor'=>[
+            'name'=>'مهدی نخعی',
+            'role'=>'مدرس دوره',
+            'photo'=>'assets/images/instructors/instructor-mahdi-nakhaie.webp',
+            'width'=>1086,
+            'height'=>1448,
+            'intro'=>'دوره‌های Noventix را از دل کار واقعی می‌سازم: هر جلسه یک قدم مشخص است که در پایانش چیزی قابل اجرا در دست داری.',
+        ],
+        'audience'=>[
+            'کسانی که تازه می‌خواهند بدانند هوش مصنوعی در عمل چگونه ساخته می‌شود.',
+            'دانشجو یا کارشناس غیرفنی که می‌خواهد اولین پروژه‌ها را خودش اجرا کند.',
+            'کسی که چند ویدیو پراکنده دیده و حالا مسیر منظم می‌خواهد.',
+        ],
+        'prerequisites'=>['آشنایی مقدماتی با رایانه و کار با فایل‌ها','پیگیری جلسه‌ها به ترتیب، چون هر جلسه بر جلسهٔ قبل بنا می‌شود'],
+        'tools'=>['پایتون ۳','محیط اجرای پایتون (Jupyter یا VS Code)','کتابخانه‌های پایه: NumPy، pandas، matplotlib، OpenCV'],
+    ],
+];
+
 // The course-level introduction clip. It is not one of the lessons, so it is
 // kept here with the cover that replaces the player's own default frame; a
 // course without an entry keeps previewing its first lesson that has a video.
