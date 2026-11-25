@@ -86,3 +86,30 @@ sit directly under the video instead of at the bottom of a long page.
 | Adjacent routes `/`, `/courses`, `/contact`, `/about`, `/projects`, `/articles` → 200 | PASS |
 | Contrast: body ink 8.92:1, small type moved to ink-2, gold-on-dark score 5.75:1 | PASS (gold button 3.25:1 is a shared component, left untouched) |
 | Browser visual QA at 1440/1024/768/390 | BLOCKED — browser automation prohibited in this environment |
+
+## Second pass — motion, sticky bar, instructor card
+
+| Requested | State |
+|---|---|
+| Expandable introduction with «مشاهده بیشتر» | done — height/opacity transition, label swaps, `aria-expanded`, instant under reduced-motion |
+| Centred play control | done — `inset:0; margin:auto` against the 16:9 frame box |
+| Sticky bottom bar | done — appears only when the sidebar panel leaves the view; footer reserves room |
+| Instructor card, portrait centred | done — round portrait, name, intro, 3 real accounts |
+| FAQ per course | done — this course answers its own curriculum; purchase-rule questions stay shared |
+| Card depth | done — layered shadows, top highlight, hover lift on outcome cards |
+| Reduced motion | done — all new transitions disabled, bar still appears |
+
+### Decision recorded: the FAQ copy in the brief describes a different course
+
+The brief's five FAQ answers describe an AI-coding course (Aider, Claude Code,
+Codex, Kanban, cinema-seat booking, gym and password-manager projects). No such
+course exists in this repository — the only published course is
+«ورود به دنیای هوش مصنوعی از صفر» with Python/OpenCV/regression/classification
+lessons. Copying those answers onto this page would have described a course the
+visitor cannot buy, so the page keeps subject-accurate answers and the FAQ text
+lives per course in `COURSE_PROFILES`. When the AI-coding course is created, its
+entry carries those five answers.
+
+### Not verified
+Browser rendering at 1440/1024/768/390 (browser automation prohibited here).
+Toggle logic was exercised against a stub DOM (open and collapse paths).
