@@ -3,8 +3,8 @@
 -- user's session. The runner remains the only place a command executes.
 CREATE TABLE IF NOT EXISTS workspace_terminal_sessions (
     id VARCHAR(36) PRIMARY KEY,
-    project_id BIGINT NOT NULL,
-    owner_id BIGINT NOT NULL,
+    project_id BIGINT UNSIGNED NOT NULL,
+    owner_id BIGINT UNSIGNED NOT NULL,
     revision INT NOT NULL,
     commands INT NOT NULL DEFAULT 0,
     state VARCHAR(16) NOT NULL DEFAULT 'open',

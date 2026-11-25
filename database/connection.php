@@ -185,6 +185,24 @@ function db(): PDO {
         // stay as they are and keep counting as completed lessons.
         $examMigration=$driver==='mysql' ? '/database/migrations/012_quiz_attempts.mysql.sql' : '/database/migrations/012_quiz_attempts.sqlite.sql';
         try { $db->exec(file_get_contents(dirname(__DIR__).$examMigration)); } catch (Throwable $e) { }
+        if ($driver==='mysql') {
+            // Early MySQL databases created workspace_versions before its keys
+            // were defined. The repair runs only while the keys are missing, so
+            // a database that is already correct never rebuilds the table.
+            try {
+                $keys=(int)$db->query("SELECT COUNT(*) FROM information_schema.TABLE_CONSTRAINTS WHERE CONSTRAINT_SCHEMA=DATABASE() AND TABLE_NAME='workspace_versions' AND CONSTRAINT_TYPE='FOREIGN KEY'")->fetchColumn();
+                if ($keys===0) $db->exec(file_get_contents(dirname(__DIR__).'/database/migrations/014_workspace_versions_mysql_repair.mysql.sql'));
+            } catch (Throwable $e) { }
+        }
+        // Productivity rows name a project and a tag through their owner, so
+        // both parent tables need a unique key on (owner,id) for the composite
+        // foreign keys in migration 013 to be accepted. SQLite creates that
+        // index inside the migration file; MySQL has no IF NOT EXISTS for keys.
+        if ($driver==='mysql') {
+            try { $db->exec('ALTER TABLE projects ADD UNIQUE KEY uq_projects_owner (user_id,id)'); } catch (Throwable $e) { }
+        }
+        $productivityMigration=$driver==='mysql' ? '/database/migrations/013_project_productivity.mysql.sql' : '/database/migrations/013_project_productivity.sqlite.sql';
+        try { $db->exec(file_get_contents(dirname(__DIR__).$productivityMigration)); } catch (Throwable $e) { }
         glossary_backfill_legacy($db);
         glossary_seed_initial_drafts($db);
         glossary_expand_categories($db);
