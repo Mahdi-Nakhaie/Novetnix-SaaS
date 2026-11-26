@@ -10,6 +10,19 @@ function ws_assets(): void {
 function ws_form(string $action): void {
     echo '<form action="/workspace/'.h($action).'" method="post" enctype="multipart/form-data" class="stack-form" data-ws-form><input type="hidden" name="csrf" value="'.h(csrf()).'">';
 }
+// Lifecycle forms are plain posts on purpose: the server answers with a
+// redirect and a flash, so renaming and erasing work with the page's own
+// confirmation prompt and need no state kept in the browser.
+function ws_lifecycle_form(string $action,array $hidden,string $fields,string $button,string $class,string $confirm=''): void {
+    echo '<form class="stack-form" action="'.h(url($action)).'" method="post"><input type="hidden" name="csrf" value="'.h(csrf()).'">';
+    foreach ($hidden as $name=>$value) echo '<input type="hidden" name="'.h($name).'" value="'.h((string)$value).'">';
+    echo $fields,'<button class="',$class,'"',($confirm!==''?' data-confirm="'.h($confirm).'"':''),'>',$button,'</button></form>';
+}
+function ws_rename_form(array $row): void {
+    echo '<details class="pn-category__edit"><summary>تغییر نام</summary>';
+    ws_lifecycle_form('workspace/rename',['id'=>(int)$row['project_id'],'revision'=>(int)$row['revision']],'<label>نام پروژه<input name="title" required maxlength="180" value="'.h($row['title']).'" autocomplete="off"></label>','ذخیرهٔ نام','pn-btn pn-btn--ghost');
+    echo '</details>';
+}
 function ws_category_assign_form(array $row,array $categories,array $rules): void {
     $current=$row['category_id']===null ? '' : (string)(int)$row['category_id'];
     echo '<form class="pn-project__category" action="/workspace/category/assign" method="post" data-ws-form><input type="hidden" name="csrf" value="'.h(csrf()).'"><input type="hidden" name="project_id" value="'.(int)$row['project_id'].'"><label>دسته‌بندی<select name="category_id"'.($rules['assignable']?'':' disabled').'>';
@@ -148,6 +161,7 @@ function ws_index(array $u): void {
             if ($def) linkto('project/'.(int)$index,'راهنمای پروژه','pn-btn pn-btn--ghost');
             echo '</div>';
             if ($categories) ws_category_assign_form($row,$categories,$rules);
+            ws_rename_form($row);
             echo '</article>';
             $cardIndex++;
         }
@@ -156,11 +170,13 @@ function ws_index(array $u): void {
     echo '</div>';
 
     if ($trash>0) {
-        echo '<details class="pn-projects__trash"><summary>سطل بازیافت · '.fa($trash).' پروژه</summary><p>پروژه‌های حذف‌شده تا بازیابی، سهمیهٔ پروژه‌های فعال شما را اشغال نمی‌کنند.</p><div class="pn-projects__grid">';
+        echo '<details class="pn-projects__trash"><summary>سطل بازیافت · '.fa($trash).' پروژه</summary><p>پروژه‌های حذف‌شده تا بازیابی، سهمیهٔ پروژه‌های فعال شما را اشغال نمی‌کنند. حذف دائمی، فایل‌ها، نسخه‌ها و تاریخچهٔ اجرای پروژه را پاک می‌کند و بازگشتی ندارد.</p><div class="pn-projects__grid">';
         foreach ($wsRows as $row) {
             if ($row['deleted_at']===null) continue;
             echo '<article class="pn-project is-trashed"><h3>'.h($row['title']).'</h3><p class="pn-project__desc">حذف‌شده در '.h(jdate((string)$row['deleted_at'])).'</p><dl class="pn-project__meta"><div><dt>فایل</dt><dd>'.fa($row['bytes']).' بایت</dd></div><div><dt>نسخه</dt><dd>'.fa($row['revision']).'</dd></div></dl><div class="pn-project__foot">';
-            ws_form('restore'); echo '<input type="hidden" name="id" value="'.(int)$row['project_id'].'"><input type="hidden" name="revision" value="'.(int)$row['revision'].'"><button class="pn-btn pn-btn--ghost">بازیابی پروژه</button></form></div></article>';
+            ws_form('restore'); echo '<input type="hidden" name="id" value="'.(int)$row['project_id'].'"><input type="hidden" name="revision" value="'.(int)$row['revision'].'"><button class="pn-btn pn-btn--ghost">بازیابی پروژه</button></form>';
+            ws_lifecycle_form('workspace/purge',['id'=>(int)$row['project_id'],'revision'=>(int)$row['revision'],'confirm'=>'delete'],'','حذف دائمی','pn-btn pn-btn--ghost pn-btn--danger','«'.$row['title'].'» برای همیشه حذف شود؟ فایل‌ها، نسخه‌ها و تاریخچهٔ اجرای این پروژه پاک می‌شوند و بازگشتی نیست. اگر چالش آن تأیید شده باشد، امتیازش هم برداشته می‌شود.');
+            echo '</div></article>';
         }
         echo '</div></details>';
     }
@@ -328,7 +344,7 @@ function ws_editor(array $u,int $id): void {
 
     echo '<details class="ws-datasets" data-ws-datasets><summary id="ws-datasets-title"><span class="ws-dataset-heading"><span class="ws-micro-label">DATA LIBRARY</span><span>کتابخانهٔ دیتاست</span><small>جست‌وجو، بررسی و افزودن داده به پروژه</small></span></summary><div class="ws-dataset-body"><form data-hf-search class="ws-dataset-search"><label for="ws-dataset-query">چه داده‌ای نیاز داری؟<input id="ws-dataset-query" data-hf-query minlength="2" maxlength="80" required placeholder="مثلاً iris یا sales" dir="auto"></label><button class="btn btn-primary" type="submit">جست‌وجوی دیتاست</button></form><div class="ws-dataset-hints"><span>منابع عمومی Hugging Face</span><span>CSV · JSON · TXT</span><span>بدون نیاز به توکن</span></div><details class="ws-dataset-policy"><summary>سهمیه و شرایط دریافت</summary><p>هر فایل حداکثر ۱ مگابایت؛ هر دریافت حداکثر ۱۰ فایل و ۲ مگابایت. دیتاست خصوصی، نیازمند تأیید دسترسی، آرشیو و انتقال به CDN خارجی پشتیبانی نمی‌شود.</p></details><p role="status" aria-live="polite" data-hf-message>نام یا موضوع دیتاست را جست‌وجو کن؛ قبل از دریافت می‌توانی فایل‌ها و مجوز را بررسی کنی.</p><div data-hf-results class="ws-dataset-results"></div><section data-hf-detail hidden aria-label="جزئیات دیتاست"></section><div class="ws-section-heading"><h3>داده‌های این پروژه</h3><button class="btn btn-outline" type="button" data-hf-refresh>به‌روزرسانی وضعیت</button></div><div data-hf-imports></div></div></details>';
 
-    echo '<details class="ws-danger"><summary>حذف پروژه</summary><p>حذف به سطل بازیافت منتقل می‌کند؛ بازیابی از فهرست پروژه‌ها ممکن است.</p><button type="button" class="ws-tool ws-tool--danger" data-ws-action="delete" disabled>انتقال پروژه به سطل بازیافت</button></details>';
+    echo '<details class="ws-danger"><summary>حذف پروژه</summary><p>حذف به سطل بازیافت منتقل می‌کند؛ بازیابی از فهرست پروژه‌ها ممکن است. حذف دائمی هم از همان فهرست، روی پروژه‌های سطل بازیافت انجام می‌شود.</p><button type="button" class="ws-tool ws-tool--danger" data-ws-action="delete" disabled>انتقال پروژه به سطل بازیافت</button></details>';
     echo '<nav class="ws-mobilebar" aria-label="جابه‌جایی بین پنل‌ها"><button type="button" data-ws-mobile-view="explorer" aria-pressed="false"><span class="ws-icon" aria-hidden="true">▤</span>فایل‌ها</button><button type="button" data-ws-mobile-view="editor" aria-pressed="true"><span class="ws-icon" aria-hidden="true">⌨</span>ویرایشگر</button><button type="button" data-ws-mobile-view="bottom" aria-pressed="false"><span class="ws-icon" aria-hidden="true">▭</span>پنل پایین</button></nav>';
     echo '<noscript><p class="ws-noscript">ویرایشگر پایتون برای ذخیره، اجرا و مدیریت فایل به JavaScript نیاز دارد.</p></noscript>';
     echo '</main>';
