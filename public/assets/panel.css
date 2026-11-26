@@ -1079,10 +1079,12 @@ a.pn-stat:focus-visible {
 
 /* ==========================================================================
    Workspace canvas (Projects · Challenges · Project Library)
-   One shared layer under both pages, borrowed from the homepage's tinted
-   sections: a dotted field, two wide brand washes and a single perspective
-   plane, all static and masked so the cards stay the loudest surface. It sits
-   inside the section box, so it can never widen the page on a phone.
+   The page sits on three static layers, borrowed from the homepage's tinted
+   bands: a fine perspective grid that fades out before it reaches any text, a
+   purple wash behind the first screen and a gold wash at the end of the page,
+   and one soft vignette that keeps the edges from floating. Nothing moves, and
+   the whole thing is painted by a single pseudo-element, so it cannot widen the
+   page on a phone or sit above a card.
    ========================================================================== */
 body.is-panel:not(.is-admin) :is(.pn-projects,.pn-challenges) {
   position: relative;
@@ -1092,17 +1094,193 @@ body.is-panel:not(.is-admin) :is(.pn-projects,.pn-challenges) {
 body.is-panel:not(.is-admin) :is(.pn-projects,.pn-challenges)::after {
   content: "";
   position: absolute;
-  inset: -1rem 0;
+  inset: -1.25rem 0;
   z-index: -1;
   pointer-events: none;
   background-image:
-    radial-gradient(58% 40% at 92% 0%, rgb(106 13 173 / 0.07), transparent 72%),
-    radial-gradient(52% 36% at 4% 100%, rgb(184 134 11 / 0.07), transparent 74%),
-    radial-gradient(rgb(40 18 62 / 0.1) 1px, transparent 1px);
-  background-size: auto, auto, 22px 22px;
-  background-position: 0 0, 0 0, 0 0;
-  mask-image: radial-gradient(126% 96% at 50% 34%, rgb(0 0 0 / 0.95) 30%, transparent 92%);
+    linear-gradient(180deg, rgb(106 13 173 / 0.055) 0 1px, transparent 1px),
+    linear-gradient(90deg, rgb(106 13 173 / 0.055) 0 1px, transparent 1px),
+    radial-gradient(64% 34% at 88% -2%, rgb(106 13 173 / 0.16), transparent 70%),
+    radial-gradient(56% 30% at 2% 102%, rgb(184 134 11 / 0.13), transparent 72%),
+    radial-gradient(90% 60% at 50% 0%, rgb(255 255 255 / 0.9), transparent 78%);
+  background-size: 96px 96px, 96px 96px, auto, auto, auto;
+  background-position: 0 0, 0 0, 0 0, 0 0, 0 0;
+  mask-image: radial-gradient(120% 88% at 50% 30%, rgb(0 0 0 / 0.9) 24%, transparent 88%);
+  opacity: 0.9;
 }
+
+/* A thin gold rule under the page lead, so the canvas has one sharp accent
+   instead of another glow. */
+body.is-panel:not(.is-admin) .pn-canvas-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--nv-s4);
+  flex-wrap: wrap;
+  padding-block-end: var(--nv-s3);
+  border-block-end: 1px solid var(--nv-border);
+}
+
+body.is-panel:not(.is-admin) .pn-canvas-head__copy {
+  display: flex;
+  flex-direction: column;
+  gap: var(--nv-s2);
+  min-width: 0;
+}
+
+body.is-panel:not(.is-admin) .pn-canvas-head .pn-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--nv-s2);
+  color: var(--nv-gold-strong);
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+
+body.is-panel:not(.is-admin) .pn-canvas-head .pn-eyebrow svg { width: 14px; height: 14px; }
+
+body.is-panel:not(.is-admin) .pn-canvas-head h2 {
+  margin: 0;
+  color: var(--nv-text);
+  font-size: clamp(1.15rem, 1.4vw, 1.4rem);
+  font-weight: 800;
+  line-height: 1.5;
+  letter-spacing: -0.01em;
+}
+
+body.is-panel:not(.is-admin) .pn-canvas-head p {
+  margin: 0;
+  max-width: 68ch;
+  color: var(--nv-text-2);
+  font-size: 0.92rem;
+  line-height: 1.95;
+}
+
+body.is-panel:not(.is-admin) .pn-canvas-head__count {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--nv-s2);
+  padding: 0.4rem 0.85rem;
+  border: 1px solid var(--nv-border-strong);
+  border-radius: var(--nv-r-full);
+  background: #fff;
+  color: var(--nv-text-2);
+  font-size: 0.82rem;
+  font-weight: 700;
+  white-space: nowrap;
+  box-shadow: var(--nv-shadow-sm);
+}
+
+/* The command bar: search, two selects, the reset and — on a phone — the
+   button that opens the same choices as a sheet. One row on a desk, stacked
+   fields on a narrow screen, never a horizontal scroller. */
+body.is-panel:not(.is-admin) .pn-command {
+  display: grid;
+  grid-template-columns: minmax(0, 1.9fr) repeat(2, minmax(0, 1fr)) auto auto;
+  align-items: end;
+  gap: var(--nv-s3);
+  padding: var(--nv-s3);
+  border: 1px solid var(--nv-border);
+  border-radius: var(--nv-r-xl);
+  background: #fff;
+  box-shadow: var(--nv-shadow-sm);
+}
+
+body.is-panel:not(.is-admin) .pn-command__search {
+  position: relative;
+  display: block;
+  min-width: 0;
+}
+
+body.is-panel:not(.is-admin) .pn-command__search-icon {
+  position: absolute;
+  inset-inline-start: 0.9rem;
+  inset-block-start: 50%;
+  transform: translateY(-50%);
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  color: var(--nv-slate);
+  pointer-events: none;
+}
+
+body.is-panel:not(.is-admin) .pn-command__search input {
+  width: 100%;
+  min-height: 48px;
+  padding-inline: 2.6rem 1rem;
+  border: 1px solid var(--nv-border-strong);
+  border-radius: var(--nv-r-md);
+  background: #fff;
+  color: var(--nv-text);
+  font: inherit;
+  font-size: 0.95rem;
+  transition: border-color var(--nv-t-fast) var(--nv-ease), box-shadow var(--nv-t-fast) var(--nv-ease);
+}
+
+body.is-panel:not(.is-admin) .pn-command__field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  min-width: 0;
+}
+
+body.is-panel:not(.is-admin) .pn-command__field > span {
+  padding-inline-start: 0.15rem;
+  color: var(--nv-text-2);
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+
+body.is-panel:not(.is-admin) .pn-command__field select {
+  width: 100%;
+  min-height: 48px;
+  padding-inline: 0.9rem 2.1rem;
+  border: 1px solid var(--nv-border-strong);
+  border-radius: var(--nv-r-md);
+  background: #fff;
+  color: var(--nv-text);
+  font: inherit;
+  font-size: 0.92rem;
+  cursor: pointer;
+  appearance: none;
+  background-image: linear-gradient(45deg, transparent 50%, var(--nv-slate) 50%), linear-gradient(135deg, var(--nv-slate) 50%, transparent 50%);
+  background-position: calc(0% + 1rem) calc(50% + 1px), calc(0% + 1.3rem) calc(50% + 1px);
+  background-size: 6px 6px, 6px 6px;
+  background-repeat: no-repeat;
+  /* Background positions are physical: in this RTL panel the chevron sits one
+     rem in from the left edge, which `padding-inline-end` already reserved. */
+  background-position: calc(0% + 1rem) calc(50% + 1px), calc(0% + 1.3rem) calc(50% + 1px);
+}
+
+body.is-panel:not(.is-admin) .pn-command :is(input, select):hover { border-color: var(--nv-purple-line); }
+
+body.is-panel:not(.is-admin) .pn-command :is(input, select):focus-visible {
+  outline: none;
+  border-color: var(--nv-purple);
+  box-shadow: 0 0 0 3px rgb(106 13 173 / 0.14);
+}
+
+body.is-panel:not(.is-admin) .pn-command__sheet {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  gap: var(--nv-s2);
+  min-height: 48px;
+  padding-inline: var(--nv-s4);
+  border: 1px solid var(--nv-border-strong);
+  border-radius: var(--nv-r-md);
+  background: var(--nv-surface-2);
+  color: var(--nv-text);
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+body.is-panel:not(.is-admin) .pn-command__sheet:hover { border-color: var(--nv-purple-line); color: var(--nv-purple-strong); }
 
 /* A section note sits under a shared section head; both pages use it the same
    way, so the eye always meets heading → one sentence → content. */
@@ -1532,7 +1710,7 @@ body.is-panel:not(.is-admin) .pn-projects__scope {
   display: flex;
   flex-wrap: wrap;
   gap: var(--nv-s2);
-  margin: 0;
+  margin: 0 0 0.4rem;
 }
 
 body.is-panel:not(.is-admin) .pn-projects__scope a {
@@ -1594,14 +1772,37 @@ body.is-panel:not(.is-admin) .pn-project {
   flex-direction: column;
   gap: var(--nv-s3);
   min-width: 0;
-  padding: var(--nv-s6);
-  border: 1px solid var(--pn-line);
-  border-radius: var(--nv-r-xl);
-  background: var(--pn-surface);
+  padding: var(--nv-s5) var(--nv-s5) var(--nv-s4);
+  border: 1px solid var(--nv-border);
+  border-radius: var(--nv-r-lg);
+  background: #fff;
   box-shadow: var(--nv-shadow-sm);
   transition: border-color var(--nv-t-medium) var(--nv-ease),
     box-shadow var(--nv-t-medium) var(--nv-ease),
     transform var(--nv-t-medium) var(--nv-ease);
+}
+
+/* The state spine. A card's condition is readable from the grid edge before any
+   word is read: purple while it is in flight, green once it is verified, gold
+   once it is only in the recycle bin. */
+body.is-panel:not(.is-admin) .pn-project::after {
+  content: "";
+  position: absolute;
+  inset-block: var(--nv-s4);
+  inset-inline-start: 0;
+  width: 3px;
+  border-start-end-radius: var(--nv-r-full);
+  border-end-end-radius: var(--nv-r-full);
+  background: linear-gradient(180deg, var(--nv-purple), #8b3fc0);
+  pointer-events: none;
+}
+
+body.is-panel:not(.is-admin) .pn-project.is-done::after {
+  background: linear-gradient(180deg, #1f7a4a, #2f9c62);
+}
+
+body.is-panel:not(.is-admin) .pn-project.is-trashed::after {
+  background: linear-gradient(180deg, var(--nv-gold), #d3a52a);
 }
 
 /* A hairline in brand purple and gold that draws itself on hover. */
@@ -1723,17 +1924,28 @@ body.is-panel:not(.is-admin) .pn-project__desc {
 body.is-panel:not(.is-admin) .pn-project__meta {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--nv-s2) var(--nv-s5);
+  gap: var(--nv-s2) var(--nv-s4);
   margin: 0;
-  padding-block: var(--nv-s3);
-  border-block: 1px dashed var(--pn-line);
+  padding: var(--nv-s3);
+  border: 1px solid var(--nv-border);
+  border-radius: var(--nv-r-md);
+  background: var(--nv-surface-2);
+  overflow: hidden;
 }
 
 body.is-panel:not(.is-admin) .pn-project__meta > div {
   display: flex;
   flex-direction: column;
   gap: 1px;
+  flex: 1 1 auto;
   min-width: 0;
+  padding-inline-start: var(--nv-s3);
+  border-inline-start: 1px solid var(--nv-border-strong);
+}
+
+body.is-panel:not(.is-admin) .pn-project__meta > div:first-child {
+  padding-inline-start: var(--nv-s3);
+  border-inline-start: 0;
 }
 
 body.is-panel:not(.is-admin) .pn-project__meta dt {
@@ -1757,7 +1969,8 @@ body.is-panel:not(.is-admin) .pn-project__foot {
   flex-wrap: wrap;
   gap: var(--nv-s2);
   margin-block-start: auto;
-  padding-block-start: var(--nv-s1);
+  padding-block-start: var(--nv-s3);
+  border-block-start: 1px solid var(--nv-border);
 }
 
 body.is-panel:not(.is-admin) .pn-project__foot .stack-form {
@@ -2347,62 +2560,43 @@ body.is-panel:not(.is-admin) .pn-challenges__kpis dd small {
   letter-spacing: 0;
 }
 
-/* The filter row is a toolbar in its own raised surface, a sibling of the
-   hero copy so it always keeps the full width. The search takes the largest
-   share, each select a column wide enough for its longest option, and the
-   reset control only exists once something is actually filtered. Icons are
-   drawn on the inline-start (right in RTL) side. */
+/* The challenge filter row is the same command bar as the workspace list, so
+   both pages are searched and narrowed by identical controls. The search holds
+   the largest share; each select keeps a caption above it; the reset only
+   appears once something is filtered, and the sheet button belongs to a phone. */
 body.is-panel:not(.is-admin) .pn-challenge-filters {
   display: grid;
-  grid-template-columns: minmax(min(100%, 240px), 2.2fr) repeat(3, minmax(0, 1fr)) auto;
+  grid-template-columns: minmax(min(100%, 260px), 1.7fr) repeat(4, minmax(0, 1fr)) auto auto;
   gap: var(--nv-s3);
-  align-items: center;
+  align-items: end;
   margin: 0;
   padding: var(--nv-s3);
-  border: 1px solid var(--pn-line);
-  border-radius: var(--nv-r-lg);
-  background: rgb(255 255 255 / 0.9);
+  border: 1px solid var(--nv-border);
+  border-radius: var(--nv-r-xl);
+  background: #fff;
   box-shadow: var(--nv-shadow-sm);
 }
 
-body.is-panel:not(.is-admin) .pn-challenge-filters:focus-within {
-  border-color: var(--nv-purple-line);
-}
+/* The project library reuses this row for its search, its two selects and the
+   sheet trigger; its own rules live beside the library section below. */
 
-body.is-panel:not(.is-admin) .pn-challenge-filters input,
-body.is-panel:not(.is-admin) .pn-challenge-filters select {
+body.is-panel:not(.is-admin) .pn-challenge-filters.is-library > select {
   width: 100%;
   min-width: 0;
-  height: 48px;
-  padding-inline: 2.5rem 1rem;
+  min-height: 48px;
+  padding-inline: 0.9rem 2.1rem;
   border: 1px solid var(--nv-border-strong);
   border-radius: var(--nv-r-md);
-  color: var(--pn-ink);
+  background: #fff;
+  color: var(--nv-text);
   font: inherit;
-  font-size: 0.95rem;
-  font-weight: 600;
-  text-overflow: ellipsis;
-  box-shadow: none;
-  transition: border-color var(--nv-t-fast) var(--nv-ease), box-shadow var(--nv-t-fast) var(--nv-ease);
-  background: #fff no-repeat right 0.9rem center / 18px;
-}
-
-body.is-panel:not(.is-admin) .pn-challenge-filters input {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238a8499' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.6-3.6'/%3E%3C/svg%3E");
-}
-
-body.is-panel:not(.is-admin) .pn-challenge-filters select {
-  appearance: none;
-  white-space: nowrap;
+  font-size: 0.92rem;
   cursor: pointer;
-  padding-inline: 2.3rem 0.9rem;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238a8499' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
-  background-size: 16px;
-}
-
-body.is-panel:not(.is-admin) .pn-challenge-filters input::placeholder {
-  color: var(--pn-muted);
-  font-weight: 500;
+  appearance: none;
+  background-image: linear-gradient(45deg, transparent 50%, var(--nv-slate) 50%), linear-gradient(135deg, var(--nv-slate) 50%, transparent 50%);
+  background-position: calc(0% + 1rem) calc(50% + 1px), calc(0% + 1.3rem) calc(50% + 1px);
+  background-size: 6px 6px, 6px 6px;
+  background-repeat: no-repeat;
 }
 
 body.is-panel:not(.is-admin) .pn-challenge-filters :is(input, select):hover {
@@ -2411,7 +2605,7 @@ body.is-panel:not(.is-admin) .pn-challenge-filters :is(input, select):hover {
 
 body.is-panel:not(.is-admin) .pn-challenge-filters :is(input, select):focus-visible {
   outline: none;
-  border-color: var(--pn-brand);
+  border-color: var(--nv-purple);
   box-shadow: 0 0 0 3px rgb(106 13 173 / 0.14);
 }
 
@@ -2584,10 +2778,10 @@ body.is-panel:not(.is-admin) .pn-challenge {
   flex-direction: column;
   gap: var(--nv-s3);
   min-width: 0;
-  padding: var(--nv-s6);
-  border: 1px solid var(--pn-line);
-  border-radius: var(--nv-r-xl);
-  background: var(--pn-surface);
+  padding: var(--nv-s5) var(--nv-s5) var(--nv-s4);
+  border: 1px solid var(--nv-border);
+  border-radius: var(--nv-r-lg);
+  background: #fff;
   box-shadow: var(--nv-shadow-sm);
   scroll-margin-block-start: 1rem;
   overflow: hidden;
@@ -2600,10 +2794,12 @@ body.is-panel:not(.is-admin) .pn-challenge {
 body.is-panel:not(.is-admin) .pn-challenge::before {
   content: "";
   position: absolute;
-  inset-block: 0;
+  inset-block: var(--nv-s4);
   inset-inline-start: 0;
   width: 3px;
-  background: var(--pn-line);
+  border-start-end-radius: var(--nv-r-full);
+  border-end-end-radius: var(--nv-r-full);
+  background: var(--nv-border-strong);
   transition: opacity var(--nv-t-fast) var(--nv-ease);
 }
 
@@ -2637,7 +2833,7 @@ body.is-panel:not(.is-admin) .pn-challenge:target {
 /* A finished challenge keeps its green rail and a whisper of tint, but never
    turns into a different card. */
 body.is-panel:not(.is-admin) .pn-challenge.is-done {
-  background: linear-gradient(180deg, rgb(31 122 74 / 0.05) 0, var(--pn-surface) 46%);
+  background: linear-gradient(180deg, rgb(31 122 74 / 0.045) 0, #fff 42%);
 }
 
 body.is-panel:not(.is-admin) .pn-challenge__top {
@@ -2731,19 +2927,30 @@ body.is-panel:not(.is-admin) .pn-challenge__goal span {
 
 body.is-panel:not(.is-admin) .pn-challenge__meta {
   display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem 1.1rem;
+  align-items: stretch;
+  gap: 0;
   margin: 0.15rem 0 0;
-  padding-block: 0.85rem;
-  border-block: 1px dashed var(--pn-line);
+  padding: var(--nv-s2) 0;
+  border: 1px solid var(--nv-border);
+  border-radius: var(--nv-r-md);
+  background: var(--nv-surface-2);
+  overflow: hidden;
 }
 
+/* Two real figures, divided by a hairline rather than spaced apart. */
 body.is-panel:not(.is-admin) .pn-challenge__meta > div {
   display: flex;
   align-items: baseline;
   gap: 0.3rem;
+  flex: 1 1 0;
+  min-width: 0;
+  padding-inline: var(--nv-s3);
   font-size: 0.9rem;
   line-height: 1.9;
+}
+
+body.is-panel:not(.is-admin) .pn-challenge__meta > div + div {
+  border-inline-start: 1px solid var(--nv-border-strong);
 }
 
 body.is-panel:not(.is-admin) .pn-challenge__meta dt { color: var(--pn-muted); font-weight: 700; }
@@ -2762,6 +2969,8 @@ body.is-panel:not(.is-admin) .pn-challenge__foot {
   gap: 0.5rem;
   flex-wrap: wrap;
   margin-block-start: auto;
+  padding-block-start: var(--nv-s3);
+  border-block-start: 1px solid var(--nv-border);
 }
 
 body.is-panel:not(.is-admin) .pn-challenge__foot .stack-form { margin: 0; display: flex; }
@@ -2800,15 +3009,20 @@ body.is-panel:not(.is-admin) .pn-challenges__grid > .pn-challenge:nth-child(5n) 
   to { opacity: 1; transform: none; }
 }
 
+/* The two toolbars share one responsive ladder: two rows on a tablet, then a
+   search field and a single «فیلترها» button on a phone, where the same choices
+   open as a sheet from the bottom of the screen. */
 @media (max-width: 1080px) {
-  body.is-panel:not(.is-admin) .pn-challenge-filters {
-    grid-template-columns: minmax(0, 1fr) repeat(3, minmax(0, 1fr));
+  body.is-panel:not(.is-admin) :is(.pn-command,.pn-challenge-filters) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: var(--nv-s2);
   }
 
-  body.is-panel:not(.is-admin) .pn-challenge-filters input { grid-column: 1 / -1; }
+  body.is-panel:not(.is-admin) :is(.pn-command,.pn-challenge-filters) > .pn-command__search {
+    grid-column: 1 / -1;
+  }
 
-  body.is-panel:not(.is-admin) .pn-challenge-filters .pn-filter-reset {
+  body.is-panel:not(.is-admin) :is(.pn-command,.pn-challenge-filters) > .pn-filter-reset {
     grid-column: 1 / -1;
     min-height: 44px;
   }
@@ -2831,29 +3045,38 @@ body.is-panel:not(.is-admin) .pn-challenges__grid > .pn-challenge:nth-child(5n) 
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  body.is-panel:not(.is-admin) .pn-challenge-filters {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+  /* One search row and one button: the selects move into the sheet, so the
+     toolbar never becomes a stack of six full-width controls. */
+  body.is-panel:not(.is-admin) :is(.pn-command,.pn-challenge-filters) {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
   }
 
-  body.is-panel:not(.is-admin) .pn-challenge-filters :is(input, select) {
-    grid-column: auto;
-    height: 50px;
-    font-size: 16px;
+  body.is-panel:not(.is-admin) :is(.pn-command,.pn-challenge-filters) > .pn-command__field { display: none; }
+
+  body.is-panel:not(.is-admin) :is(.pn-command,.pn-challenge-filters) > .pn-command__search { grid-column: 1; }
+
+  body.is-panel:not(.is-admin) :is(.pn-command,.pn-challenge-filters) > .pn-command__sheet {
+    display: inline-flex;
+    grid-column: 2;
   }
 
-  body.is-panel:not(.is-admin) .pn-challenge-filters input { grid-column: 1 / -1; }
+  body.is-panel:not(.is-admin) :is(.pn-command,.pn-challenge-filters) > .pn-filter-reset {
+    grid-column: 1 / -1;
+    min-height: 44px;
+  }
 
-  body.is-panel:not(.is-admin) .pn-challenge-filters :is(input, select) { padding-inline-start: 2.2rem; }
+  body.is-panel:not(.is-admin) .pn-command__search input { font-size: 16px; }
 }
 
 @media (max-width: 460px) {
-  body.is-panel:not(.is-admin) .pn-challenge-filters {
-    grid-template-columns: minmax(0, 1fr);
-  }
+  body.is-panel:not(.is-admin) .pn-canvas-head { align-items: flex-start; }
 
-  body.is-panel:not(.is-admin) .pn-challenge-filters :is(input, select),
-  body.is-panel:not(.is-admin) .pn-challenge-filters .pn-filter-reset {
-    grid-column: 1 / -1;
+  body.is-panel:not(.is-admin) .pn-canvas-head__count { font-size: 0.78rem; }
+
+  body.is-panel:not(.is-admin) :is(.pn-command,.pn-challenge-filters) {
+    padding: var(--nv-s2);
+    border-radius: var(--nv-r-lg);
   }
 }
 
@@ -3245,10 +3468,9 @@ body.is-panel:not(.is-admin) .pn-projects__lead {
   line-height: 1.95;
 }
 
-body.is-panel:not(.is-admin) .pn-projects__scope { margin-block-end: 0.4rem; }
-
 body.is-panel:not(.is-admin) .pn-challenge-filters.is-library {
-  grid-template-columns: minmax(min(100%, 240px), 2.2fr) repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(min(100%, 240px), 2.4fr) minmax(0, 1fr) auto;
+  align-items: end;
   margin-block-start: 0.9rem;
 }
 
@@ -3273,10 +3495,6 @@ body.is-panel:not(.is-admin) .pn-challenge.is-archived::before {
   }
 
   body.is-panel:not(.is-admin) .pn-challenge-filters.is-library input { grid-column: 1 / -1; }
-}
-
-@media (max-width: 640px) {
-  body.is-panel:not(.is-admin) .pn-challenge-filters.is-library { grid-template-columns: minmax(0, 1fr); }
 }
 
 body.is-panel:not(.is-admin) .ws-library [data-library-message]:empty { display: none; }
@@ -3329,6 +3547,14 @@ body.is-panel:not(.is-admin) .pn-library-filters__count {
 }
 
 body.is-panel:not(.is-admin) .pn-library-filters__count[hidden] { display: none; }
+
+@media (max-width: 760px) {
+  body.is-panel:not(.is-admin) .pn-challenge-filters.is-library { grid-template-columns: minmax(0, 1fr) auto; }
+
+  body.is-panel:not(.is-admin) .pn-challenge-filters.is-library > select { display: none; }
+
+  body.is-panel:not(.is-admin) .pn-library-filters { display: inline-flex; }
+}
 
 body.is-panel:not(.is-admin) .pn-sheet {
   position: fixed;
@@ -3525,17 +3751,16 @@ body.is-panel:not(.is-admin) .pn-sheet__foot {
 
 body.is-panel:not(.is-admin) .pn-sheet__foot .pn-btn { min-height: 46px; justify-content: center; }
 
+/* The filter sheet has exactly two actions, so they share a row as soon as the
+   phone is wide enough; below that they stack and keep their full target. */
+@media (min-width: 420px) {
+  body.is-panel:not(.is-admin) .pn-filter-sheet .pn-sheet__foot { flex-direction: row; }
+  body.is-panel:not(.is-admin) .pn-filter-sheet .pn-sheet__foot .pn-btn { flex: 1 1 0; }
+}
+
 /* Closing without applying keeps the current list: the script drops the draft,
    so the only state that survives is the one the user confirmed. */
 body.has-sheet { overflow: hidden; }
-
-@media (max-width: 760px) {
-  body.is-panel:not(.is-admin) .pn-challenge-filters.is-library { grid-template-columns: minmax(0, 1fr); }
-
-  body.is-panel:not(.is-admin) .pn-challenge-filters.is-library > select { display: none; }
-
-  body.is-panel:not(.is-admin) .pn-library-filters { display: inline-flex; }
-}
 
 @media (prefers-reduced-motion: reduce) {
   body.is-panel:not(.is-admin) .pn-sheet__panel,

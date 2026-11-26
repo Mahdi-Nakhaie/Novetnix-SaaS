@@ -70,10 +70,10 @@ echo "\nthe four figures are real\n";
 
 echo "\ncards carry their own state\n";
 {
-    ok(substr_count($html, 'class="pn-project"') === 2, 'both live workspaces are rendered');
+    ok(substr_count($html, 'data-project data-state=') === 2, 'both live workspaces are rendered');
     ok(substr_count($html, 'pn-project__index') === 2, 'each card shows its catalogue number');
     ok(preg_match_all('/aria-label="شمارهٔ پروژه در کاتالوگ: [۰-۹]+"/u', $html) === 2, 'the catalogue number is described, not just coloured');
-    ok(preg_match('/class="pn-project" style="--i:0"/', $html) === 1, 'the first card starts the stagger');
+    ok(preg_match('/<article class="pn-project[^"]*" id="project-\d+" data-project data-state="[a-z]+" data-name="[^"]*" data-updated="\d+" data-search="[^"]*" style="--i:0"/', $html) === 1, 'the first card starts the stagger and carries the data the filter reads');
     ok(str_contains($html, 'pn-status pn-status--done">تأییدشده'), 'an approved project is marked as approved');
     ok(str_contains($html, 'pn-status pn-status--run">در جریان'), 'an open workspace is marked as in progress');
     ok(str_contains($html, '/dashboard/workspace/11'), 'every card links to its real workspace');

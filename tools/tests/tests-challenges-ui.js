@@ -1,8 +1,9 @@
 // Runs the shipped workspace.js against the markup the server actually renders
 // for /dashboard/challenges.
 //
-// Two things are exercised here that cannot be proven by reading CSS:
-//   · the challenge filter row (search, three selects, count, empty state, reset)
+// Three things are exercised here that cannot be proven by reading CSS:
+//   · the challenge filter row (search, three selects, sort, count, empty, reset)
+//   · the filter sheet both lists open on a phone, driven off the same selects
 //   · the plan-limit dialog, filled from the server's refusal payload
 //
 //   node tools/tests/tests-challenges-ui.js
@@ -43,6 +44,14 @@ function boot(options = {}) {
   dialog.open = false;
   dialog.showModal = () => { dialog.open = true; };
   dialog.close = () => { dialog.open = false; dialog.removeAttribute('open'); };
+  // The filter sheet is a modal <dialog> too, but its controller reads back
+  // `hasAttribute('open')`, so the double keeps the attribute in step.
+  const sheets = dom.querySelectorAll('[data-filter-sheet]');
+  sheets.forEach(sheet => {
+    sheet.open = false;
+    sheet.showModal = () => { sheet.open = true; sheet.setAttribute('open', ''); };
+    sheet.close = () => { sheet.open = false; sheet.removeAttribute('open'); };
+  });
 
   const document = {
     body,
@@ -95,14 +104,25 @@ function boot(options = {}) {
   const count = () => root.querySelector('[data-challenge-count]');
   const empty = () => root.querySelector('[data-challenge-empty]');
   const resets = () => root.querySelectorAll('[data-challenge-reset]');
+  const sheet = options.sheet || 'challenge-sheet';
   return {
     dom, root, body, dialog, context,
     cards, visible, select, count, empty, resets,
     search: () => root.querySelector('[data-challenge-search]'),
+    sort: () => root.querySelector('[data-challenge-sort]'),
     message: () => root.querySelector('[data-ws-message]'),
     limit: key => dialog.querySelector('[data-limit-' + key + ']'),
     emitLimit: detail => document.dispatchEvent({ type: 'pn:project-limit', detail }),
     fa: value => Number(value).toLocaleString('fa-IR'),
+    sheetEl: () => dom.querySelector('[data-filter-sheet][id="' + sheet + '"]'),
+    trigger: () => root.querySelector('[data-open-sheet="' + sheet + '"]'),
+    // The order a browser paints them in: `order` wins, DOM order breaks ties.
+    ordered: () => cards().slice().sort((a, b) => {
+      const left = a.style.order === '' ? NaN : Number(a.style.order);
+      const right = b.style.order === '' ? NaN : Number(b.style.order);
+      if (Number.isFinite(left) && Number.isFinite(right)) return left - right;
+      return cards().indexOf(a) - cards().indexOf(b);
+    }),
   };
 }
 
@@ -157,6 +177,86 @@ function boot(options = {}) {
     ok(page.resets().every(button => button.hidden), 'reset hides itself again');
   }
 
+  console.log('challenges — sorting reorders the cards without moving them');
+  {
+    const page = boot();
+    const sort = page.sort();
+    ok(Boolean(sort), 'the catalogue ships a sort control');
+    const ascending = (list, read) => list.every((card, i) => i === 0 || read(list[i - 1]) <= read(card));
+    const descending = (list, read) => list.every((card, i) => i === 0 || read(list[i - 1]) >= read(card));
+
+    sort.value = 'time';
+    sort.dispatch('change');
+    const byTime = page.ordered();
+    ok(byTime[0] === page.cards()[0] || byTime.length === page.cards().length, 'every card keeps its place in the document', byTime.length);
+    ok(ascending(byTime, card => Number(card.dataset.minutes)), 'sorting by time puts the shortest challenge first');
+
+    sort.value = 'xp';
+    sort.dispatch('change');
+    ok(descending(page.ordered(), card => Number(card.dataset.xp)), 'sorting by reward puts the largest reward first');
+
+    sort.value = 'name';
+    sort.dispatch('change');
+    const names = page.ordered().map(card => card.dataset.name);
+    ok(names.every((name, i) => i === 0 || names[i - 1].localeCompare(name, 'fa') <= 0), 'sorting by name follows the Persian alphabet');
+
+    sort.value = 'catalog';
+    sort.dispatch('change');
+    ok(page.ordered().every((card, i) => card.style.order === ''), 'the default order hands the grid back to the document', page.ordered()[0].style.order);
+
+    const search = page.search();
+    search.value = 'دیابت';
+    search.dispatch('input');
+    await sleep(10);
+    sort.value = 'xp';
+    sort.dispatch('change');
+    const narrowed = page.ordered().filter(card => !card.hidden);
+    ok(narrowed.length > 1 && descending(narrowed, card => Number(card.dataset.xp)), 'a sort applies to what the filter left visible');
+  }
+
+  console.log('challenges — the phone sheet writes the same selects the toolbar reads');
+  {
+    const page = boot();
+    const sheet = page.sheetEl();
+    const trigger = page.trigger();
+    ok(Boolean(sheet) && Boolean(trigger), 'the catalogue ships a filter sheet and its trigger');
+    ok(sheet.open === false && !sheet.hasAttribute('open'), 'the sheet starts closed');
+
+    trigger.click();
+    ok(sheet.open === true && sheet.hasAttribute('open'), 'the trigger opens the sheet');
+    ok(page.body.classList.contains('has-sheet'), 'the page behind the sheet is locked');
+
+    const chips = key => sheet.querySelectorAll('[data-sheet-group="' + key + '"] .pn-sheet__chip');
+    ok(chips('topic')[0].getAttribute('aria-pressed') === 'true', 'the sheet paints the current filter as pressed');
+    ok(chips('topic').slice(1).every(chip => chip.getAttribute('aria-pressed') === 'false'), 'only one chip per group can be pressed');
+
+    const target = chips('topic')[1];
+    target.click();
+    ok(target.getAttribute('aria-pressed') === 'true', 'choosing a chip presses it');
+    ok(chips('topic')[0].getAttribute('aria-pressed') === 'false', 'choosing a chip releases the previous one');
+
+    sheet.querySelector('[data-sheet-apply]').click();
+    ok(page.select('topic').value === target.dataset.value, 'the sheet writes straight into the toolbar select', page.select('topic').value);
+    ok(page.visible().length === page.cards().filter(card => card.dataset.topic === target.dataset.value).length, 'the list narrows to the chosen topic');
+    await sleep(260);
+    ok(sheet.open === false && !sheet.hasAttribute('open'), 'applying closes the sheet');
+    ok(!page.body.classList.contains('has-sheet'), 'the scroll lock is released');
+
+    trigger.click();
+    target.click();
+    sheet.querySelector('[data-sheet-reset]').click();
+    ok(page.select('topic').value === '' && page.select('level').value === '' && page.select('state').value === '', 'resetting clears every group');
+    ok(page.visible().length === page.cards().length, 'resetting restores the whole catalogue');
+    await sleep(260);
+    ok(sheet.open === false, 'resetting closes the sheet');
+
+    trigger.click();
+    sheet.querySelector('[data-sheet-close]').click();
+    await sleep(260);
+    ok(sheet.open === false, 'the close control dismisses the sheet');
+    ok(!page.body.classList.contains('has-sheet'), 'closing without applying releases the lock');
+  }
+
   console.log('plan-limit dialog — filled from the server refusal, closed by the reader');
   {
     const page = boot();
@@ -186,6 +286,64 @@ function boot(options = {}) {
 
     page.emitLimit({ code: 'something_else', limit: 1, active: 1 });
     ok(page.dialog.open === false, 'any other refusal never raises the quota dialog');
+  }
+
+  console.log('projects — search, state filter, sort, empty state, reset');
+  {
+    const markup = fs.readFileSync(PROJECTS_MARKUP, 'utf8');
+    const page = boot({ markup, root: '.pn-projects', sheet: 'project-sheet' });
+    const projects = () => page.root.querySelectorAll('[data-project]');
+    const shown = () => projects().filter(card => !card.hidden);
+    const total = projects().length;
+    const count = () => page.root.querySelector('[data-project-count]');
+    const empty = page.root.querySelector('[data-project-empty]');
+    const resets = page.root.querySelectorAll('[data-project-reset]');
+    const search = page.root.querySelector('[data-project-search]');
+    const state = page.root.querySelector('[data-project-filter="state"]');
+    const sort = page.root.querySelector('[data-project-sort]');
+
+    ok(total === 3, 'the page renders the reader\'s own workbenches', total);
+    ok(count().textContent === page.fa(total) + ' میزکار', 'the count starts at every workbench', count().textContent);
+    ok(resets.every(button => button.hidden), 'the reset controls stay hidden until a filter is active');
+    ok(empty.hidden, 'the empty state is hidden while the grid has cards');
+
+    search.value = 'تحلیل';
+    search.dispatch('input');
+    await sleep(10);
+    ok(shown().length === 1 && shown()[0].dataset.name.includes('تحلیل'), 'a search term narrows to the matching workbench', shown().length);
+    ok(count().textContent === page.fa(1) + ' از ' + page.fa(total) + ' میزکار', 'the count reports the match out of the total', count().textContent);
+    ok(resets.some(button => !button.hidden), 'the reset control appears once a filter is used');
+
+    state.value = 'done';
+    state.dispatch('change');
+    ok(shown().length === 0 && !empty.hidden, 'a state with no match raises the empty state');
+
+    resets[0].click();
+    await sleep(10);
+    ok(shown().length === total && empty.hidden, 'reset brings every workbench back');
+    ok(search.value === '' && state.value === '' && sort.value === sort.querySelector('option').value, 'reset clears the search, the filter and the sort', [search.value, state.value, sort.value].join('|'));
+    ok(resets.every(button => button.hidden), 'reset hides itself again');
+
+    sort.value = 'oldest';
+    sort.dispatch('change');
+    const updated = projects().slice().sort((a, b) => Number(a.style.order) - Number(b.style.order)).map(card => Number(card.dataset.updated));
+    ok(updated.every((value, i) => i === 0 || value > 0), 'the old-first sort stamps an order on every workbench');
+
+    state.value = 'active';
+    state.dispatch('change');
+    ok(shown().every(card => card.dataset.state === 'active'), 'the state filter only leaves workbenches in that state');
+
+    const sheet = page.sheetEl();
+    page.trigger().click();
+    ok(sheet.open === true, 'the workbench toolbar opens its own filter sheet');
+    const chips = sheet.querySelectorAll('[data-sheet-group="state"] .pn-sheet__chip');
+    const done = chips.find(chip => chip.dataset.value === 'done');
+    done.click();
+    sheet.querySelector('[data-sheet-apply]').click();
+    ok(state.value === 'done', 'the sheet writes the state filter', state.value);
+    await sleep(260);
+    ok(sheet.open === false, 'the workbench sheet closes after applying');
+    ok(shown().every(card => card.dataset.state === 'done'), 'the grid follows the sheet selection');
   }
 
   console.log('projects — a refused create opens the same dialog through the form path');

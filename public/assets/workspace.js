@@ -2063,60 +2063,201 @@
     if (error.transport) { root.dataset.wsConnection = 'offline'; setSync('offline', error.message); }
   });
 })();
-
-/* Challenges index: client-side filtering over the catalogue that is already
-   rendered on the page. Nothing is fetched; counts come from the DOM. The
-   search text is the card's own data-search, so a Persian goal or topic matches
-   just like the title, and the reset control is the single way back. */
+/* Project lists: one controller behind both the workspace list and the
+   challenge catalogue. Search, the selects, the ordering and the mobile sheet
+   all write into the same three controls, so a desk and a phone run one
+   filtering path and can never disagree. Nothing is fetched: every row is
+   already in the markup, and hiding one is a `hidden` attribute. */
 (() => {
-  const root = document.querySelector('.pn-challenges');
-  if (!root) return;
-  const search = root.querySelector('[data-challenge-search]');
-  const selects = Array.from(root.querySelectorAll('[data-challenge-filter]'));
-  const cards = Array.from(root.querySelectorAll('[data-challenge]'));
-  const count = root.querySelector('[data-challenge-count]');
-  const empty = root.querySelector('[data-challenge-empty]');
-  const resets = Array.from(root.querySelectorAll('[data-challenge-reset]'));
-  if (!search || !cards.length) return;
-
-  const total = cards.length;
   const norm = value => (value || '').toString().trim().toLowerCase();
-  const fa = value => value.toLocaleString('fa-IR');
-  const termCount = shown => (shown === total ? fa(total) + ' چالش' : fa(shown) + ' از ' + fa(total) + ' چالش');
+  const fa = value => Number(value).toLocaleString('fa-IR');
+  const keyOf = select => select.dataset.challengeFilter || select.dataset.projectFilter || select.dataset.filterKey || '';
 
-  const apply = () => {
-    const query = norm(search.value);
-    const picks = selects.map(select => [select.dataset.challengeFilter, norm(select.value)]);
-    let shown = 0;
-    cards.forEach(card => {
-      let match = query === '' || (card.dataset.search || '').includes(query);
-      picks.forEach(([key, value]) => {
-        if (!match || value === '') return;
-        match = norm(card.dataset[key]) === value;
+  function mountSheet(name, sync) {
+    const sheet = document.querySelector('[data-filter-sheet][id="' + name + '"]');
+    const trigger = document.querySelector('[data-open-sheet="' + name + '"]');
+    if (!sheet || !trigger) return null;
+    const groups = Array.from(sheet.querySelectorAll('[data-sheet-group]'));
+    let closing = false;
+
+    const paint = () => {
+      groups.forEach(group => {
+        const key = group.dataset.sheetGroup;
+        const current = sync.read(key);
+        group.querySelectorAll('.pn-sheet__chip').forEach(chip => {
+          chip.setAttribute('aria-pressed', chip.dataset.value === current ? 'true' : 'false');
+        });
       });
-      card.hidden = !match;
-      if (match) shown++;
+    };
+
+    const open = () => {
+      if (closing) return;
+      paint();
+      if (typeof sheet.showModal === 'function') sheet.showModal();
+      else sheet.setAttribute('open', '');
+      document.body.classList.add('has-sheet');
+    };
+
+    const close = restore => {
+      if (!sheet.hasAttribute('open') || closing) return;
+      const finish = () => {
+        closing = false;
+        sheet.classList.remove('is-closing');
+        // The sheet is a real <dialog>: dropping the attribute would leave the
+        // modal session running, so the exit goes through the element's API.
+        if (typeof sheet.close === 'function') sheet.close();
+        else sheet.removeAttribute('open');
+        document.body.classList.remove('has-sheet');
+        if (restore) trigger.focus();
+      };
+      closing = true;
+      sheet.classList.add('is-closing');
+      const done = () => { if (sheet.classList.contains('is-closing')) finish(); };
+      sheet.addEventListener('animationend', done, { once: true });
+      setTimeout(done, 220);
+    };
+
+    trigger.addEventListener('click', open);
+    const closeButton = sheet.querySelector('[data-sheet-close]');
+    if (closeButton) closeButton.addEventListener('click', () => close(true));
+    sheet.addEventListener('click', event => { if (event.target === sheet) close(true); });
+    sheet.addEventListener('cancel', event => { event.preventDefault(); close(true); });
+    groups.forEach(group => {
+      group.querySelectorAll('.pn-sheet__chip').forEach(chip => {
+        chip.addEventListener('click', () => {
+          group.querySelectorAll('.pn-sheet__chip').forEach(other => other.setAttribute('aria-pressed', 'false'));
+          chip.setAttribute('aria-pressed', 'true');
+        });
+      });
     });
-    if (count) count.textContent = termCount(shown);
-    if (empty) empty.hidden = shown !== 0;
-    const active = query !== '' || picks.some(([, value]) => value !== '');
-    resets.forEach(button => { button.hidden = !active; });
-  };
+    const chosen = key => {
+      const group = groups.find(node => node.dataset.sheetGroup === key);
+      const chip = group && group.querySelector('.pn-sheet__chip[aria-pressed="true"]');
+      return chip ? chip.dataset.value : '';
+    };
+    const applyButton = sheet.querySelector('[data-sheet-apply]');
+    if (applyButton) applyButton.addEventListener('click', () => { sync.write(chosen); close(true); });
+    const resetButton = sheet.querySelector('[data-sheet-reset]');
+    if (resetButton) resetButton.addEventListener('click', () => { sync.clear(); close(true); });
+    return { close };
+  }
 
-  const clearAll = () => {
-    search.value = '';
-    selects.forEach(select => { select.value = ''; });
+  function mountList(options) {
+    const root = document.querySelector(options.root);
+    if (!root) return;
+    const search = root.querySelector(options.search);
+    const selects = Array.from(root.querySelectorAll(options.filter));
+    const sort = options.sort ? root.querySelector(options.sort) : null;
+    const cards = Array.from(root.querySelectorAll(options.card));
+    const count = root.querySelector(options.count);
+    const empty = options.empty ? root.querySelector(options.empty) : null;
+    const resets = Array.from(root.querySelectorAll(options.reset));
+    if (!search || !cards.length) return;
+
+    const total = cards.length;
+    const label = shown => (shown === total ? fa(total) + ' ' + options.unit : fa(shown) + ' از ' + fa(total) + ' ' + options.unit);
+
+    // Ordering never moves a node: each card carries its rank, so focus, the
+    // details it holds and every event listener stay attached.
+    const order = () => {
+      const rule = sort ? (options.compare || {})[sort.value] : null;
+      if (!rule) { cards.forEach(card => { card.style.order = ''; }); return; }
+      cards.slice().sort(rule).forEach((card, index) => { card.style.order = String(index); });
+    };
+
+    const apply = () => {
+      const query = norm(search.value);
+      const picks = selects.map(select => [keyOf(select), norm(select.value)]);
+      let shown = 0;
+      cards.forEach(card => {
+        let match = query === '' || (card.dataset.search || '').includes(query);
+        picks.forEach(([key, value]) => {
+          if (match && value !== '') match = norm(card.dataset[key]) === value;
+        });
+        card.hidden = !match;
+        if (match) shown++;
+      });
+      order();
+      if (count) count.textContent = label(shown);
+      if (empty) empty.hidden = shown !== 0;
+      const active = query !== '' || picks.some(([, value]) => value !== '');
+      resets.forEach(button => { button.hidden = !active; });
+    };
+
+    const clearAll = focus => {
+      search.value = '';
+      selects.forEach(select => { select.value = ''; });
+      // «تازه‌ترین» / «کاتالوگ» is whatever the server rendered first, so the
+      // reset returns the list to the order it arrived in.
+      if (sort) { const first = sort.querySelector('option'); if (first) sort.value = first.value; }
+      apply();
+      if (focus) search.focus();
+    };
+
+    let frame = 0;
+    const schedule = () => {
+      if (frame) return;
+      frame = requestAnimationFrame(() => { frame = 0; apply(); });
+    };
+    search.addEventListener('input', schedule);
+    selects.forEach(select => select.addEventListener('change', apply));
+    if (sort) sort.addEventListener('change', apply);
+    resets.forEach(button => button.addEventListener('click', () => clearAll(true)));
+
+    if (options.sheet) {
+      mountSheet(options.sheet, {
+        read: key => { const select = selects.find(node => keyOf(node) === key); return select ? select.value : ''; },
+        write: chosen => {
+          selects.forEach(select => {
+            if (chosen(keyOf(select)) !== undefined) select.value = chosen(keyOf(select));
+          });
+          apply();
+        },
+        clear: () => clearAll(false),
+      });
+    }
+
     apply();
-    search.focus();
-  };
+  }
 
-  let frame = 0;
-  const schedule = () => {
-    if (frame) return;
-    frame = requestAnimationFrame(() => { frame = 0; apply(); });
-  };
-  search.addEventListener('input', schedule);
-  selects.forEach(select => select.addEventListener('change', apply));
-  resets.forEach(button => button.addEventListener('click', clearAll));
-  apply();
+  const byText = (a, b) => (a.dataset.name || '').localeCompare(b.dataset.name || '', 'fa');
+  const num = key => (a, b) => (Number(a.dataset[key]) || 0) - (Number(b.dataset[key]) || 0);
+
+  mountList({
+    root: '.pn-challenges',
+    search: '[data-challenge-search]',
+    filter: '[data-challenge-filter]',
+    sort: '[data-challenge-sort]',
+    card: '[data-challenge]',
+    count: '[data-challenge-count]',
+    empty: '[data-challenge-empty]',
+    reset: '[data-challenge-reset]',
+    sheet: 'challenge-sheet',
+    unit: 'چالش',
+    // Every rule is a real field of the catalogue entry, never an estimate.
+    compare: {
+      time: num('minutes'),
+      xp: (a, b) => (Number(b.dataset.xp) || 0) - (Number(a.dataset.xp) || 0),
+      name: byText,
+    },
+  });
+
+  mountList({
+    root: '.pn-projects',
+    search: '[data-project-search]',
+    filter: '[data-project-filter]',
+    sort: '[data-project-sort]',
+    card: '[data-project]',
+    count: '[data-project-count]',
+    empty: '[data-project-empty]',
+    reset: '[data-project-reset]',
+    sheet: 'project-sheet',
+    unit: 'میزکار',
+    compare: {
+      recent: (a, b) => (Number(b.dataset.updated) || 0) - (Number(a.dataset.updated) || 0),
+      oldest: (a, b) => (Number(a.dataset.updated) || 0) - (Number(b.dataset.updated) || 0),
+      name: byText,
+      state: (a, b) => (a.dataset.state === b.dataset.state ? 0 : (a.dataset.state === 'active' ? -1 : 1)),
+    },
+  });
 })();

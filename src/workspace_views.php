@@ -5,7 +5,7 @@ declare(strict_types=1);
 require_once __DIR__.'/library_views.php';
 
 function ws_assets(): void {
-    echo '<link rel="stylesheet" href="/assets/workspace.css?v=26"><script src="/assets/workspace.js?v=26" defer></script>';
+    echo '<link rel="stylesheet" href="/assets/workspace.css?v=27"><script src="/assets/workspace.js?v=27" defer></script>';
 }
 function ws_form(string $action): void {
     echo '<form action="/workspace/'.h($action).'" method="post" enctype="multipart/form-data" class="stack-form" data-ws-form><input type="hidden" name="csrf" value="'.h(csrf()).'">';
@@ -36,6 +36,23 @@ function ws_limit_dialog(): void {
     echo '<p class="pn-limit__next">پروژه‌های سطل بازیافت سهمیه را آزاد می‌کنند و هر زمان بخواهی از همان فهرست برمی‌گردند. حذف دائمی هم فقط از سطل بازیافت انجام می‌شود.</p>';
     echo '<div class="pn-limit__actions"><button type="button" class="pn-btn pn-btn--primary" data-limit-dismiss>متوجه شدم</button><a class="pn-btn pn-btn--ghost" data-limit-upgrade href="/courses#plans" hidden>مشاهدهٔ پلن‌ها</a></div>';
     echo '</div></dialog>';
+}
+/* The mobile filter sheet both pages use. It is a native <dialog>, so Escape,
+ * focus trapping and the top layer come from the platform; the script only
+ * mirrors the chips into the same controls the desktop bar uses, so both widths
+ * run one filtering path. $groups maps a control key to [label, [value=>text]]. */
+function ws_filter_sheet(string $id,string $title,string $hint,array $groups): void {
+    echo '<dialog class="pn-sheet pn-filter-sheet" id="'.h($id).'" data-filter-sheet aria-labelledby="'.h($id).'-title"><div class="pn-sheet__panel">';
+    echo '<header class="pn-sheet__head"><div class="pn-sheet__heading"><h2 id="'.h($id).'-title">'.h($title).'</h2><p>'.h($hint).'</p></div><button type="button" class="pn-sheet__close" data-sheet-close aria-label="بستن فیلترها">✕</button></header><div class="pn-sheet__body">';
+    foreach ($groups as $key => $group) {
+        [$label, $options] = $group;
+        echo '<section class="pn-sheet__group"><h3>'.h($label).'</h3><div class="pn-sheet__chips" data-sheet-group="'.h($key).'" role="group" aria-label="'.h($label).'">';
+        foreach ($options as $value => $text) {
+            echo '<button type="button" class="pn-sheet__chip" data-value="'.h((string)$value).'" aria-pressed="'.($value===''?'true':'false').'">'.h($text).'</button>';
+        }
+        echo '</div></section>';
+    }
+    echo '</div><footer class="pn-sheet__foot"><button type="button" class="pn-btn pn-btn--primary" data-sheet-apply>اعمال فیلترها</button><button type="button" class="pn-btn pn-btn--ghost" data-sheet-reset>پاک‌کردن فیلترها</button></footer></div></dialog>';
 }
 function ws_category_assign_form(array $row,array $categories,array $rules): void {
     $current=$row['category_id']===null ? '' : (string)(int)$row['category_id'];
@@ -136,7 +153,16 @@ function ws_index(array $u): void {
     if ($categoryFilter!=='uncategorized' && !(ctype_digit($categoryFilter) && in_array((int)$categoryFilter,$categoryIds,true))) $categoryFilter='';
     echo '<div class="pn-projects__section" data-category-section>';
 
-    echo '<div class="pn-projects__head"><span class="pn-projects__head-icon" aria-hidden="true">'.panel_icon('window',18).'</span><h2>میزکارهای فعال</h2><span class="pn-projects__count">'.fa($live).' میزکار</span></div>';
+    // The workspace list opens with a masthead and one command bar: search,
+    // status, order and reset. Everything here is applied on the client to the
+    // rows the server already sent, so a filter never costs a round trip.
+    echo '<div class="pn-canvas-head"><div class="pn-canvas-head__copy"><span class="pn-eyebrow">'.panel_icon('window',14).' میزکارهای فعال</span><h2>پروژه‌هایی که در جریان داری</h2><p>هر میزکار با فایل‌ها، نسخه‌ها و تاریخچهٔ اجرای خودش همین‌جاست. با جست‌وجو یا وضعیت، فهرست را باریک کن.</p></div><span class="pn-canvas-head__count" data-project-count>'.fa($live).' میزکار</span></div>';
+    echo '<div class="pn-command" role="group" aria-label="جست‌وجو، فیلتر و ترتیب میزکارها"><label class="pn-command__search"><span class="sr-only">جست‌وجوی میزکار</span><span class="pn-command__search-icon" aria-hidden="true">'.panel_icon('search',18).'</span><input type="search" id="pn-project-search" placeholder="جست‌وجوی نام، موضوع یا دسته…" autocomplete="off" maxlength="80" data-project-search></label>';
+    echo '<label class="pn-command__field"><span>وضعیت</span><select data-project-filter="state"><option value="">همه</option><option value="active">در جریان</option><option value="done">تأییدشده</option></select></label>';
+    echo '<label class="pn-command__field"><span>ترتیب</span><select data-project-sort><option value="recent">تازه‌ترین</option><option value="oldest">قدیمی‌ترین</option><option value="name">نام (الفبا)</option><option value="state">وضعیت</option></select></label>';
+    echo '<button type="button" class="pn-filter-reset" data-project-reset hidden>پاک‌کردن فیلترها</button>';
+    echo '<button type="button" class="pn-command__sheet" data-open-sheet="project-sheet" aria-haspopup="dialog" aria-controls="project-sheet">فیلترها</button></div>';
+
     $activeRows=array_values(array_filter($wsRows,fn(array $row): bool=>$row['deleted_at']===null));
     if ($categories) {
         echo '<nav class="pn-projects__scope" aria-label="فیلتر بر اساس دسته‌بندی"><a href="/dashboard/projects"'.($categoryFilter===''?' aria-current="page"':'').'>همه <span>'.fa($live).'</span></a>';
@@ -161,15 +187,16 @@ function ws_index(array $u): void {
         echo '<div class="pn-projects__empty"><strong>هنوز میزکاری نداری</strong><p>یک چالش را از کاتالوگ انتخاب کن یا پروژهٔ خالی بساز؛ فایل‌ها و تاریخچهٔ اجرا در حساب خودت ذخیره می‌شوند.</p>';
         linkto('dashboard/challenges','انتخاب از چالش‌ها','pn-btn pn-btn--primary'); echo '</div>';
     } else {
-        echo '<div class="pn-projects__grid">';
+        echo '<div class="pn-projects__grid" data-project-grid>';
         $cardIndex=0;
         foreach ($activeRows as $row) {
             $index=(int)$row['catalog_index']-100; $def=$index>=0 ? (PROJECTS[$index] ?? null) : null;
             $done=$def && isset($doneSet[$def['key']]);
             $currentCategory=$row['category_id']===null ? null : (int)$row['category_id'];
+            $searchText=implode(' ', array_filter([(string)$row['title'],$def['topic'] ?? 'میزکار آزاد',$currentCategory!==null && isset($categoryNames[$currentCategory]) ? $categoryNames[$currentCategory] : '',$def['goal'] ?? '']));
             // --i staggers the entrance; the number is the project's own place
             // in the catalogue, not a made-up sequence.
-            echo '<article class="pn-project" style="--i:'.($cardIndex>12?12:$cardIndex).'"><div class="pn-project__top"><span class="pn-project__topic">'.h($def['topic'] ?? 'میزکار آزاد').($currentCategory!==null && isset($categoryNames[$currentCategory]) ? ' · '.h($categoryNames[$currentCategory]) : '').'</span>'.($def?'<span class="pn-project__index" aria-label="'.h('شمارهٔ پروژه در کاتالوگ: '.fa($index+1)).'">'.fa($index+1).'</span>':'').'<span class="pn-status '.($done?'pn-status--done':'pn-status--run').'">'.($done?'تأییدشده':'در جریان').'</span></div><h3>'.h($row['title']).'</h3>';
+            echo '<article class="pn-project' . ($done ? ' is-done' : '') . '" id="project-'.(int)$row['project_id'].'" data-project data-state="'.($done?'done':'active').'" data-name="'.h((string)$row['title']).'" data-updated="'.(int)strtotime((string)$row['updated_at']).'" data-search="'.h($searchText).'" style="--i:'.($cardIndex>12?12:$cardIndex).'"><div class="pn-project__top"><span class="pn-project__topic">'.h($def['topic'] ?? 'میزکار آزاد').($currentCategory!==null && isset($categoryNames[$currentCategory]) ? ' · '.h($categoryNames[$currentCategory]) : '').'</span>'.($def?'<span class="pn-project__index" aria-label="'.h('شمارهٔ پروژه در کاتالوگ: '.fa($index+1)).'">'.fa($index+1).'</span>':'').'<span class="pn-status '.($done?'pn-status--done':'pn-status--run').'">'.($done?'تأییدشده':'در جریان').'</span></div><h3>'.h($row['title']).'</h3>';
             if ($def) echo '<p class="pn-project__desc">'.h($def['goal']).'</p>';
             echo '<dl class="pn-project__meta"><div><dt>فایل</dt><dd>'.fa($row['bytes']).' بایت</dd></div><div><dt>نسخه</dt><dd>'.fa($row['revision']).'</dd></div><div><dt>آخرین تغییر</dt><dd>'.h(jdate((string)$row['updated_at'])).'</dd></div></dl><div class="pn-project__foot">';
             linkto('dashboard/workspace/'.(int)$row['project_id'],'بازکردن میزکار','pn-btn pn-btn--primary');
@@ -181,6 +208,9 @@ function ws_index(array $u): void {
             $cardIndex++;
         }
         echo '</div>';
+        // Only the client-side filters can produce this state, so it ships hidden
+        // and the script reveals it when nothing matches.
+        echo '<div class="pn-empty" data-project-empty hidden><span class="pn-empty__icon">'.panel_icon('search',24).'</span><h3>میزکاری با این فیلتر پیدا نشد</h3><p>جست‌وجو را کوتاه‌تر کن یا وضعیت را روی «همه» بگذار؛ میزکارهایت حذف نشده‌اند.</p><button type="button" class="pn-btn pn-btn--ghost" data-project-reset>پاک‌کردن فیلترها</button></div>';
     }
     echo '</div>';
 
@@ -237,6 +267,9 @@ function ws_index(array $u): void {
         echo '</div></article>';
     }
     echo '</div></details>';
+    ws_filter_sheet('project-sheet','فیلتر میزکارها','وضعیت میزکار را انتخاب کن و «اعمال فیلترها» را بزن؛ همان فهرست دسکتاپ به‌روز می‌شود.',[
+        'state'=>['وضعیت',[''=> 'همه','active'=>'در جریان','done'=>'تأییدشده']],
+    ]);
     echo '</section>';
 }
 
@@ -247,7 +280,7 @@ function ws_challenge_card(array $p,int $index,?array $workspace,bool $done): vo
     // The searchable text is rendered with the card, so filtering never has to
     // read the DOM: title, goal, description, topic and level are one string.
     $search=implode(' ', [$p['title'],$p['goal'],$p['description'],$p['topic'],$level]);
-    echo '<article class="pn-challenge is-'.$state.'" id="challenge-'.$index.'" data-challenge data-topic="'.h($p['topic']).'" data-level="'.h($level).'" data-state="'.$state.'" data-search="'.h($search).'">';
+    echo '<article class="pn-challenge is-'.$state.'" id="challenge-'.$index.'" data-challenge data-topic="'.h($p['topic']).'" data-level="'.h($level).'" data-state="'.$state.'" data-name="'.h($p['title']).'" data-minutes="'.(int)$p['minutes'].'" data-xp="'.(int)$p['xp'].'" data-search="'.h($search).'">';
     echo '<div class="pn-challenge__top"><span class="pn-challenge__index" aria-hidden="true">'.fa($index+1).'</span><span class="pn-challenge__topic">'.h($p['topic']).'</span><span class="pn-challenge__level">'.h($level).'</span><span class="pn-status '.$labels[$state][0].'">'.$labels[$state][1].'</span></div>';
     echo '<h3 class="pn-challenge__title"><a href="/project/'.$index.'">'.h($p['title']).'</a></h3>';
     echo '<p class="pn-challenge__desc">'.h($p['description']).'</p>';
@@ -279,19 +312,21 @@ function ws_challenges(array $u): void {
     $weeklyDone=isset($doneSet[PROJECTS[$weeklyIndex]['key'] ?? '']);
     $weeklyWs=$workspaces[$weeklyIndex] ?? null;
     $topics=[]; $levels=[];
-    foreach (PROJECTS as $p) { $topics[$p['topic']]=true; $levels[$p['level']]=true; }
+    foreach (PROJECTS as $p) { $topics[$p['topic']]=($topics[$p['topic']] ?? 0)+1; $levels[$p['level']]=($levels[$p['level']] ?? 0)+1; }
 
     echo '<section class="pn-challenges ws-challenges">';
     echo '<header class="pn-challenges__hero"><div class="pn-challenges__intro"><div class="pn-challenges__title"><span class="pn-eyebrow">تمرین، اجرا، پیشرفت</span><h1>چالش‌های پایتون و داده</h1><p>'.$total.' مسئلهٔ واقعی با هدف، معیار موفقیت و دیتاست مشخص. داخل میزکار بنویس، ارزیابی کن و XP واقعی بگیر — هر مسئله فقط یک‌بار امتیاز دارد.</p></div><dl class="pn-challenges__kpis"><div><dt>تأییدشده</dt><dd>'.fa($doneCount).' <small>از '.fa($total).'</small></dd></div><div><dt>در جریان</dt><dd>'.fa($activeCount).'</dd></div><div><dt>XP چالش‌ها</dt><dd>'.fa($totalXp).'</dd></div><div><dt>پیشرفت</dt><dd>'.fa($total>0?(int)round($doneCount/$total*100):0).'٪</dd></div></dl></div>';
     // The filter row is a sibling of the intro, so it keeps the hero's full
     // width instead of being squeezed into the copy column.
-    echo '<div class="pn-challenge-filters" role="group" aria-label="فیلتر چالش‌ها"><input type="search" id="pn-challenge-search" placeholder="جست‌وجوی عنوان، هدف یا موضوع…" aria-label="جست‌وجوی چالش" autocomplete="off" maxlength="80" data-challenge-search>';
-    echo '<select data-challenge-filter="topic" aria-label="موضوع"><option value="">همهٔ موضوع‌ها</option>';
+    echo '<div class="pn-challenge-filters" role="group" aria-label="جست‌وجو، فیلتر و ترتیب چالش‌ها"><label class="pn-command__search"><span class="sr-only">جست‌وجوی چالش</span><span class="pn-command__search-icon" aria-hidden="true">'.panel_icon('search',18).'</span><input type="search" id="pn-challenge-search" placeholder="جست‌وجوی عنوان، هدف یا موضوع…" autocomplete="off" maxlength="80" data-challenge-search></label>';
+    echo '<label class="pn-command__field"><span>موضوع</span><select data-challenge-filter="topic"><option value="">همه</option>';
     foreach (array_keys($topics) as $topic) echo '<option value="'.h($topic).'">'.h($topic).'</option>';
-    echo '</select><select data-challenge-filter="level" aria-label="سطح"><option value="">همهٔ سطح‌ها</option>';
+    echo '</select></label><label class="pn-command__field"><span>سطح</span><select data-challenge-filter="level"><option value="">همه</option>';
     foreach (array_keys($levels) as $level) echo '<option value="'.h($level).'">'.h($level).'</option>';
-    echo '</select><select data-challenge-filter="state" aria-label="وضعیت"><option value="">همهٔ وضعیت‌ها</option><option value="new">شروع‌نشده</option><option value="active">در جریان</option><option value="done">تأییدشده</option></select>';
-    echo '<button type="button" class="pn-filter-reset" data-challenge-reset hidden>پاک‌کردن فیلترها</button></div></header>';
+    echo '</select></label><label class="pn-command__field"><span>وضعیت</span><select data-challenge-filter="state"><option value="">همه</option><option value="new">شروع‌نشده</option><option value="active">در جریان</option><option value="done">تأییدشده</option></select></label>';
+    echo '<label class="pn-command__field"><span>ترتیب</span><select data-challenge-sort><option value="catalog">کاتالوگ</option><option value="time">کم‌زمان‌ترین</option><option value="xp">بیشترین جایزه</option><option value="name">نام (الفبا)</option></select></label>';
+    echo '<button type="button" class="pn-filter-reset" data-challenge-reset hidden>پاک‌کردن فیلترها</button>';
+    echo '<button type="button" class="pn-command__sheet" data-open-sheet="challenge-sheet" aria-haspopup="dialog" aria-controls="challenge-sheet">فیلترها</button></div></header>';
     echo '<p role="status" aria-live="polite" data-ws-message></p>';
     ws_limit_dialog();
 
@@ -302,10 +337,20 @@ function ws_challenges(array $u): void {
     else { ws_form('create'); echo '<input type="hidden" name="challenge_index" value="'.$weeklyIndex.'"><button class="pn-btn pn-btn--primary">شروع چالش هفته</button></form>'; }
     echo '<a class="pn-weekly__link" href="#challenge-'.$weeklyIndex.'">دیدن در فهرست</a></div></article>';
 
-    echo '<div class="pn-projects__section"><div class="pn-projects__head"><span class="pn-projects__head-icon" aria-hidden="true">'.panel_icon('spark',18).'</span><h2>همهٔ چالش‌ها</h2><span class="pn-projects__count" data-challenge-count>'.fa($total).' چالش</span></div><p class="pn-section-note">امتیاز هر مسئله فقط یک بار ثبت می‌شود؛ شروع یا اجرای عادی جایزه ندارد و پایان هفته دسترسی تمرین را نمی‌بندد.</p></div>';
+    echo '<div class="pn-projects__section"><div class="pn-canvas-head"><div class="pn-canvas-head__copy"><span class="pn-eyebrow">'.panel_icon('spark',14).' کتابخانهٔ چالش‌ها</span><h2>همهٔ چالش‌ها</h2><p>امتیاز هر مسئله فقط یک بار ثبت می‌شود؛ شروع یا اجرای عادی جایزه ندارد و پایان هفته دسترسی تمرین را نمی‌بندد.</p></div><span class="pn-canvas-head__count" data-challenge-count>'.fa($total).' چالش</span></div></div>';
     echo '<div class="pn-challenges__grid">';
     foreach (PROJECTS as $index=>$p) ws_challenge_card($p,(int)$index,$workspaces[$index] ?? null,isset($doneSet[$p['key']]));
-    echo '</div><div class="pn-empty" data-challenge-empty hidden><span class="pn-empty__icon" aria-hidden="true">'.panel_icon('search',24).'</span><h3>چالشی با این فیلتر پیدا نشد</h3><p>فیلترها را پاک کن تا همهٔ '.fa($total).' چالش را ببینی.</p><button type="button" class="pn-btn pn-btn--ghost" data-challenge-reset>پاک‌کردن فیلترها</button></div></section>';
+    echo '</div><div class="pn-empty" data-challenge-empty hidden><span class="pn-empty__icon" aria-hidden="true">'.panel_icon('search',24).'</span><h3>چالشی با این فیلتر پیدا نشد</h3><p>فیلترها را پاک کن تا همهٔ '.fa($total).' چالش را ببینی.</p><button type="button" class="pn-btn pn-btn--ghost" data-challenge-reset>پاک‌کردن فیلترها</button></div>';
+    $topicOptions=[''=> 'همه'];
+    foreach ($topics as $topic=>$count) $topicOptions[$topic]=$topic.' ('.fa($count).')';
+    $levelOptions=[''=> 'همه'];
+    foreach ($levels as $level=>$count) $levelOptions[$level]=$level.' ('.fa($count).')';
+    ws_filter_sheet('challenge-sheet','فیلتر چالش‌ها','موضوع، سطح و وضعیت را انتخاب کن و «اعمال فیلترها» را بزن؛ نتیجه همان فهرست این صفحه است.',[
+        'topic'=>['موضوع',$topicOptions],
+        'level'=>['سطح دشواری',$levelOptions],
+        'state'=>['وضعیت',[''=> 'همه','new'=>'شروع‌نشده','active'=>'در جریان','done'=>'تأییدشده']],
+    ]);
+    echo '</section>';
 }
 function ws_editor(array $u,int $id): void {
     $row=ws_owned((int)$u['id'],$id); $definition=lp_definition((int)$row['catalog_index']); ws_assets();
