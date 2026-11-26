@@ -812,13 +812,22 @@
 
   /* ---------- Task filters ---------- */
   const search = hub.querySelector('[data-pp-task-search]');
+  const searchClear = hub.querySelector('[data-pp-task-clear]');
   const statusFilter = hub.querySelector('[data-pp-task-filter="status"]');
   const priorityFilter = hub.querySelector('[data-pp-task-filter="priority"]');
   const reset = hub.querySelector('[data-pp-task-reset]');
   const none = hub.querySelector('[data-pp-tasks-none]');
 
+  // The clear control is part of the search field, not a second one: it shows
+  // only while there is something to clear and puts the caret back in the box.
+  function syncSearchClear() {
+    if (!search || !searchClear) return;
+    searchClear.hidden = search.value === '';
+  }
+
   function applyTaskFilter() {
     if (!search) return;
+    syncSearchClear();
     const term = search.value.trim().toLowerCase();
     const statusValue = statusFilter ? statusFilter.value : '';
     const priorityValue = priorityFilter ? priorityFilter.value : '';
@@ -842,6 +851,13 @@
     control.addEventListener('input', applyTaskFilter);
     control.addEventListener('change', applyTaskFilter);
   });
+  searchClear?.addEventListener('click', () => {
+    if (!search) return;
+    search.value = '';
+    applyTaskFilter();
+    if (typeof search.focus === 'function') search.focus();
+  });
+  syncSearchClear();
   reset?.addEventListener('click', () => {
     if (search) search.value = '';
     if (statusFilter) statusFilter.value = '';

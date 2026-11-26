@@ -133,8 +133,21 @@ ok(preg_match('~<span data-pp-task-due-label>[^<]*[۰-۹]~u', $proPage['body']) 
 ok(substr_count($proPage['body'], '<details class="pp-task__edit"') >= 1, 'each task keeps its edit form in a native disclosure');
 ok(str_contains($proPage['body'], 'class="pp-task__row"'), 'inside a row that is read, not typed into');
 ok(str_contains($proPage['body'], 'data-pp-task-due-label'), 'with its deadline stated in words');
+// R2: the three things that were measurably wrong on the rendered page.
+ok(substr_count($proPage['body'], 'data-pp-task-search') === 1, 'the task search renders exactly one field');
+preg_match('~<div class="pp-task-bar"[^>]*>(.*?)</div>\s*<div class="pp-select~s', $proPage['body'], $bar);
+ok(substr_count($bar[1] ?? '', '<input') === 1, 'inside one search component, not a field inside a field');
+ok(str_contains($proPage['body'], 'data-pp-task-clear'), 'with its own clear control in the markup');
+ok(str_contains($proPage['body'], 'class="pp-card pp-meta"'), 'the project figures share one metadata card');
+ok(!str_contains($proPage['body'], 'pp-head__meta'), 'and are no longer scattered in the header strip');
+ok(str_contains($proPage['body'], 'pp-meta__row') && str_contains($proPage['body'], '>حجم فایل<'), 'which states the file size');
+ok(str_contains($proPage['body'], '>نسخه<') && str_contains($proPage['body'], '>آخرین تغییر<'), 'the version and the last change');
+preg_match('~<span class="pp-task__box"[^>]*>.*?<svg.*?</svg>~s', $proPage['body'], $tick);
+ok(isset($tick[0]), 'the completion control contains a drawn tick, not a coloured square');
+ok(str_contains($tick[0] ?? '', 'M5 12.6'), 'which is the tick path itself');
 ok(str_contains($proPage['body'], 'pp-lock__list') === false, 'a Pro owner gets no lock list');
-ok(str_contains($proPage['body'], 'productivity.js?v=2'), 'and the page loads the script that upgrades these controls');
+preg_match('~productivity\.js\?v=(\d+)~', $proPage['body'], $ver);
+ok(isset($ver[1]) && (int)$ver[1] > 1000, 'and the page loads the script, cache-keyed by its own file stamp', $ver[1] ?? '');
 
 $freePage = req('GET', $freePath, [], $free['sid']);
 ok($freePage['status'] === 200, 'the hub answers 200 for a Free owner', (string)$freePage['status']);

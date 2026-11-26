@@ -28,7 +28,16 @@ function head_page(string $title,string $description='',bool $panel=false,bool $
     $darychehAssets=($path==='dashboard/darycheh' || str_starts_with($path,'dashboard/darycheh/')) ? '<link rel="stylesheet" href="/assets/darycheh.css?v=1"><script src="/assets/darycheh.js?v=1" defer></script>' : '';
     if (!$panel) echo '<link rel="stylesheet" href="/assets/header.css?v=10">';
     $adminPanel=$panel && ($me['role'] ?? '')==='admin';
-    echo '<link rel="stylesheet" href="/assets/style.css?v=41">'.($adminPanel?'<link rel="stylesheet" href="/assets/design-system.css?v=1"><link rel="stylesheet" href="/assets/admin.css?v=1">':($panel?'<link rel="stylesheet" href="/assets/design-system.css?v=1"><link rel="stylesheet" href="/assets/panel.css?v=31"><script src="/assets/panel.js?v=5" defer></script>':'')).'<script src="/assets/app.js?v=5" defer></script><script src="/assets/playback-events.js" defer></script>'.$darychehAssets.'</head><body class="'.($panel?'is-panel':'').($adminPanel?' is-admin':'').'"'.($panel && !$adminPanel?' data-pn-spa="'.h(implode(',',PANEL_SPA_SECTIONS)).'"':'').'>';
+    // The panel's stylesheet and script change far more often than a hand-kept
+    // ?v= number gets bumped, and a stale cache hides every fix at once. Their
+    // cache key is therefore the file's own modification time: a deploy is a
+    // new URL, with nobody having to remember to edit a constant.
+    $assetVer=static function(string $file): string {
+        $path=__DIR__.'/../public/assets/'.$file;
+        $stamp=@filemtime($path);
+        return $stamp===false ? '1' : (string)$stamp;
+    };
+    echo '<link rel="stylesheet" href="/assets/style.css?v=41">'.($adminPanel?'<link rel="stylesheet" href="/assets/design-system.css?v=1"><link rel="stylesheet" href="/assets/admin.css?v=1">':($panel?'<link rel="stylesheet" href="/assets/design-system.css?v=1"><link rel="stylesheet" href="/assets/panel.css?v='.$assetVer('panel.css').'"><script src="/assets/panel.js?v=5" defer></script>':'')).'<script src="/assets/app.js?v=5" defer></script><script src="/assets/playback-events.js" defer></script>'.$darychehAssets.'</head><body class="'.($panel?'is-panel':'').($adminPanel?' is-admin':'').'"'.($panel && !$adminPanel?' data-pn-spa="'.h(implode(',',PANEL_SPA_SECTIONS)).'"':'').'>';
     echo '<div class="noventix-loading" id="noventix-loading" role="status" aria-live="polite" hidden><div class="noventix-loading-card"><span class="noventix-loading-mark" aria-hidden="true">N</span><strong>Noventix</strong><span class="noventix-loading-track" aria-hidden="true"><span></span></span><p>در حال آماده‌سازی فضای یادگیری...</p></div></div>';
     if ($panel) { panel_nav(); return; }
     echo '<header class="site-header"><div class="container header-inner"><a href="/" class="brand" aria-label="Noventix، صفحه اصلی"><img src="/assets/noventix-logo.webp?v=2" alt="Noventix" width="72" height="72"><span class="brand-name" lang="en" dir="ltr">Noventix</span></a><nav class="main-nav" aria-label="ناوبری اصلی">';
@@ -93,6 +102,13 @@ function panel_icon(string $name,int $size=20): string {
         'check'=>'<rect x="3.5" y="4" width="17" height="16" rx="3"/><path d="M7.6 12.2l2.9 2.9 5.9-6.2"/>',
         'plus'=>'<path d="M12 5v14M5 12h14"/>',
         'clock'=>'<circle cx="12" cy="12" r="8.4"/><path d="M12 7.5V12l3.2 2"/>',
+        'close'=>'<path d="M6.8 6.8l10.4 10.4M17.2 6.8 6.8 17.2"/>',
+        // A bare tick, for a box that already draws its own outline. The shape
+        // carries the state; the colour only reinforces it.
+        'tick'=>'<path d="M5 12.6 9.7 17.3 19 7.4"/>',
+        'file'=>'<path d="M7 3.5h6.6L18 7.9V19a1.5 1.5 0 0 1-1.5 1.5H7A1.5 1.5 0 0 1 5.5 19V5A1.5 1.5 0 0 1 7 3.5Z"/><path d="M13.3 4v4.2h4.4"/>',
+        'version'=>'<path d="M12 3.2 20 7.6v8.8L12 20.8 4 16.4V7.6z"/><path d="M4 7.6 12 12l8-4.4M12 12v8.8"/>',
+        'measures'=>'<path d="M4 9.2h16M4 14.8h16M8 6.4v5.6M15 6.4v5.6M11 12.4v5.6M19 12.4v5.6"/>',
     ];
     $body=$paths[$name] ?? $paths['grid'];
     return '<svg viewBox="0 0 24 24" width="'.$size.'" height="'.$size.'" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'.$body.'</svg>';

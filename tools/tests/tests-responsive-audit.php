@@ -467,11 +467,12 @@ echo "\na blank note cannot grow into a column of empty paper\n";
 echo "\nthe deadline label and the chips never push the row apart\n";
 foreach ($widths as $width) {
     $row = effective($rules, $panel.' .pp-task__row', 'grid-template-columns', $width) ?? '';
-    ok($row === 'auto minmax(0, 1fr) auto', "{$width}px: the task row keeps check / body / actions", $row);
+    $want = $width <= 560 ? 'auto minmax(0, 1fr)' : 'auto minmax(0, 1fr) auto';
+    ok($row === $want, "{$width}px: the task row keeps check, body and actions in that order", $row);
     $bar = effective($rules, $panel.' .pp-task-bar', 'grid-template-columns', $width) ?? '';
     if ($width > 1180) ok(substr_count($bar, 'minmax') === 1 && substr_count($bar, 'auto') >= 1,
         "{$width}px: search, two filters and the reset share one line");
-    elseif ($width > 760) ok(str_contains($bar, 'minmax(0, 1fr)') && str_contains($bar, '9rem'), "{$width}px: the toolbar keeps its three fields");
+    elseif ($width > 760) ok(str_contains($bar, 'minmax(0, 1fr)') && str_contains($bar, '11rem'), "{$width}px: the toolbar keeps its three fields");
     elseif ($width > 460) ok(substr_count($bar, 'minmax') === 2, "{$width}px: the toolbar becomes search plus one filter row");
     else ok(substr_count($bar, 'minmax') === 1, "{$width}px: the toolbar is one full-width column");
     $controls = effective($rules, $panel.' .pp-form-grid--controls', 'grid-template-columns', $width) ?? '';
@@ -483,32 +484,40 @@ foreach ($widths as $width) {
         "{$width}px: a description is clamped to two lines");
 }
 
-echo "\nthe header states its own shape at every width\n";
+echo "\nthe header and the metadata card each state their own shape at every width\n";
 foreach ($widths as $width) {
-    $areas = effective($rules, $panel.' .pp-head', 'grid-template-areas', $width) ?? '';
-    ok(str_contains($areas, 'copy') && str_contains($areas, 'actions') && str_contains($areas, 'meta'),
-        "{$width}px: copy, actions and figures each have a home");
+    $top = effective($rules, $panel.' .pp-top', 'grid-template-columns', $width) ?? '';
+    if ($width > 1180) ok(substr_count($top, 'minmax') === 2,
+        "{$width}px: the title and the figures sit in two tracks", $top);
+    else ok($top === 'minmax(0, 1fr)', "{$width}px: the figures move under the title rather than squeeze", $top);
     $columns = effective($rules, $panel.' .pp-head', 'grid-template-columns', $width) ?? '';
-    if ($width > 900) ok(substr_count($columns, 'minmax') === 1 && str_contains($columns, 'auto'),
-        "{$width}px: the actions sit beside the title, not under a stretched copy");
-    else ok($columns === 'minmax(0, 1fr)', "{$width}px: the header becomes one column");
-    $title = effective($rules, $panel.' .pp-head h1', 'font-size', $width) ?? '';
-    ok(str_starts_with($title, 'var(--nv-h'), "{$width}px: the page title uses the system's heading scale", $title);
-    $meta = effective($rules, $panel.' .pp-head__meta', 'flex-wrap', $width) ?? '';
-    ok($meta === 'wrap', "{$width}px: the figures wrap rather than shrink");
+    if ($width > 1080) ok(substr_count($columns, 'minmax') === 1 && str_contains($columns, 'auto'),
+        "{$width}px: the actions sit beside the title, not under a stretched copy", $columns);
+    else ok($columns === 'minmax(0, 1fr)', "{$width}px: the header becomes one column", $columns);
+    // The title is stated in rem on purpose: the design system lowers its
+    // heading tokens below 768px, and a page title must not shrink there.
+    $title = size_of($rules, $panel.' .pp-head h1', $width);
+    ok($title >= 30.0, "{$width}px: the page title stays a title (".round($title).'px)');
+    ok($title <= 34.0, "{$width}px: and does not outgrow the heading it sits in (".round($title).'px)');
+    $figureColumns = effective($rules, $panel.' .pp-meta__list', 'grid-template-columns', $width) ?? '';
+    if ($width > 1180) ok($figureColumns === 'minmax(0, 1fr)', "{$width}px: the figures stack inside their own card", $figureColumns);
+    elseif ($width > 760) ok(str_contains($figureColumns, 'repeat(2') || substr_count($figureColumns, 'minmax') === 2,
+        "{$width}px: the figures pair up in a compact grid", $figureColumns);
+    else ok($figureColumns === 'minmax(0, 1fr)', "{$width}px: the figures take one row each", $figureColumns);
 }
 
 echo "\nthe controls are one language, at one touch size\n";
 foreach ($widths as $width) {
     foreach ([
-        ['.pp-btn', 'a button'],
-        ['.pp-select__trigger', 'a select'],
-        ['.pp-date__trigger', 'a date field'],
-        ['.pp-search', 'the search field'],
-    ] as [$selector, $label]) {
+        ['.pp-btn', 'a button', 48.0],
+        ['.pp-select__trigger', 'a select', 48.0],
+        ['.pp-date__trigger', 'a date field', 48.0],
+        ['.pp-search', 'the search field', 48.0],
+        ['.pp-chip-btn', 'an icon action', 44.0],
+    ] as [$selector, $label, $min]) {
         $prefix = $selector === '.pp-select__trigger' || $selector === '.pp-date__trigger' ? 'body.pp-js.is-panel:not(.is-admin) ' : $panel.' ';
         $height = px(effective($rules, $prefix.$selector, 'min-height', $width) ?? '') ?? 0.0;
-        ok($height >= 44.0, "{$width}px: {$label} keeps a 44px target (".round($height).'px)');
+        ok($height >= $min, "{$width}px: {$label} keeps a ".round($min).'px target ('.round($height).'px)');
     }
     $radius = effective($rules, $panel.' .pp-btn', 'border-radius', $width) ?? '';
     $field = effective($rules, $panel.' .pp-hub input[type="text"]', 'border-radius', $width) ?? '';
@@ -521,15 +530,18 @@ echo "\nthe screen's text is larger than the screen it replaced\n";
 {
     foreach ([320, 768, 1440] as $width) {
         $floors = [
-            '.pp-task__title'   => [16.0, 'a task title'],
-            '.pp-note__title input' => [16.0, 'a note title'],
-            '.pp-note__body textarea' => [15.0, 'note text'],
-            '.pp-task__desc'    => [15.0, 'a task description'],
-            '.pp-field__label'  => [13.0, 'a field label'],
-            '.pp-card__head h2' => [17.0, 'a card heading'],
-            '.pp-task__meta'    => [13.0, 'task metadata'],
-            '.pp-save-state'    => [13.0, 'the save indicator'],
-            '.pp-tag'           => [13.0, 'a tag chip'],
+            '.pp-task__title'   => [18.0, 'a task title'],
+            '.pp-note__title input' => [17.0, 'a note title'],
+            '.pp-note__body textarea' => [17.0, 'note text'],
+            '.pp-task__desc'    => [17.0, 'a task description'],
+            '.pp-field__label'  => [17.0, 'a field label'],
+            '.pp-card__head h2' => [20.0, 'a card heading'],
+            '.pp-task__meta'    => [15.0, 'task metadata'],
+            '.pp-save-state'    => [14.0, 'the save indicator'],
+            '.pp-tag'           => [15.0, 'a tag chip'],
+            '.pp-card__head p'  => [17.0, 'a card lead'],
+            '.pp-meta__row dd'  => [16.0, 'a metadata value'],
+            '.pp-meta__row dt'  => [15.0, 'a metadata label'],
         ];
         $small = [];
         foreach ($floors as $selector => [$min, $label]) {
@@ -559,6 +571,41 @@ echo "\nthe popup layer is a layer, not a card overflow\n";
         'the native select is only hidden once the script can answer a click');
     ok(preg_match('~body\.is-panel:not\(\.is-admin\) \.pp-select__trigger\s*\{\s*display:\s*none~s', $css) === 1,
         'and its styled trigger stays hidden until then');
+}
+
+echo "\nno browser default can reach the screen, with or without the script\n";
+{
+    // The styled trigger is only revealed once script can answer a click, so
+    // the native control must already look native to NOVENTIX — otherwise a
+    // failed script leaves a raw OS dropdown on a designed page.
+    $appearance = effective($rules, $panel.' .pp-select select', 'appearance', 1366) ?? '';
+    ok($appearance === 'none', 'the native select draws no OS chrome', $appearance);
+    $arrow = effective($rules, $panel.' .pp-select select', 'background-image', 1366) ?? '';
+    ok(str_contains($arrow, 'svg'), 'and carries the system chevron instead', substr($arrow, 0, 40));
+    $selectText = size_of($rules, $panel.' .pp-select select', 1366);
+    ok($selectText >= 17.0, 'a select reads at field size ('.round($selectText).'px)');
+    $selectHeight = px(effective($rules, $panel.' .pp-select select', 'min-height', 1366) ?? '') ?? 0.0;
+    ok($selectHeight >= 48.0, 'and keeps a field-height box ('.round($selectHeight).'px)');
+    // The search field is one surface: the input inside it draws nothing.
+    $searchBorder = effective($rules, $panel.' .pp-search input[type="search"]', 'border', 1366) ?? '';
+    $searchBg = effective($rules, $panel.' .pp-search input[type="search"]', 'background', 1366)
+        ?? (effective($rules, $panel.' .pp-search input[type="search"]', 'background-color', 1366) ?? '');
+    ok(str_starts_with(trim($searchBorder), '0'), 'the search input has no edge of its own', $searchBorder);
+    ok($searchBg === 'transparent', 'and no surface of its own', $searchBg);
+    ok(effective($rules, $panel.' .pp-search input[type="search"]', 'padding-inline-start', 1366) === '0'
+        || effective($rules, $panel.' .pp-search input[type="search"]', 'padding', 1366) === '0',
+        'nor padding that would rebuild the box');
+    // The browser's own clear glyph is the blue X that was never themed.
+    ok(preg_match('~input\[type="search"\]::-webkit-search-cancel-button[^{]*\{[^}]*display:\s*none~s', $css) === 1,
+        "the browser's own clear glyph is removed");
+    ok(str_contains($css, '.pp-search__clear'), 'and replaced by one this page draws itself');
+    // A selected option is marked by a shape, not only by its surface.
+    ok(preg_match('~\.pp-select__option\[aria-selected="true"\]::after\s*\{[^}]*border-radius~s', $css) === 1,
+        'a chosen option carries a mark of its own');
+    // The tick is an icon, so completion never depends on the fill colour.
+    ok(preg_match('~\.pp-task__box\s*\{[^}]*place-items:\s*center~s', $css) === 1, 'the tick is drawn inside its box');
+    ok(preg_match('~input:checked \+ \.pp-task__box svg\s*\{[^}]*opacity:\s*1~s', $css) === 1,
+        'and only appears once the box is checked');
 }
 
 echo "\n----------------------------------------\n{$pass} passed, {$fail} failed\n";

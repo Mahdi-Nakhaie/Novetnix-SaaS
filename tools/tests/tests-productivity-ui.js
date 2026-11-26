@@ -276,6 +276,18 @@ function pressSubmit(form) {
     search.dispatch('input');
     ok(visible() === 3, 'clearing the term brings them back');
 
+    // One field, one icon, one clear control — and the clear control belongs
+    // to the field rather than sitting beside it.
+    ok(root.querySelectorAll('.pp-search input').length === 1, 'the search component holds exactly one input');
+    search.value = 'نمودار';
+    search.dispatch('input');
+    const clear = root.querySelector('[data-pp-task-clear]');
+    ok(clear.hidden === false, 'the clear control appears once there is a term');
+    clear.dispatch('click');
+    ok(search.value === '', 'it empties the field');
+    ok(visible() === 3, 'and the whole list comes back');
+    ok(clear.hidden === true, 'then the clear control steps out of the way');
+
     const statusFilter = root.querySelector('[data-pp-task-filter="status"]');
     statusFilter.value = 'overdue';
     statusFilter.dispatch('change');
