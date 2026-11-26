@@ -35,7 +35,7 @@ function ws_library(array $u): void {
     foreach (array_keys($topics) as $topic) echo '<option value="'.h($topic).'">'.h($topic).'</option>';
     echo '</select><select data-library-filter="level" aria-label="سطح دشواری"><option value="">همهٔ سطح‌ها</option>';
     foreach (array_keys($levels) as $level) echo '<option value="'.h($level).'">'.h($level).'</option>';
-    echo '</select></div>';
+    echo '</select><button type="button" class="pn-library-filters" data-library-open-sheet aria-haspopup="dialog" aria-controls="library-sheet">فیلترها <span class="pn-library-filters__count" data-library-filter-count hidden></span></button></div>';
     echo '<p class="pn-challenges__note" role="status" aria-live="polite" data-library-message></p>';
     echo '<div class="pn-challenges__grid" data-library-grid>';
     foreach (PROJECTS as $index=>$p) {
@@ -55,5 +55,18 @@ function ws_library(array $u): void {
     }
     echo '</div>';
     echo '<p class="pn-challenges__empty" data-library-empty hidden>پروژه‌ای با این فیلتر پیدا نشد. عبارت جست‌وجو یا دسته و سطح را تغییر بده، یا فیلترها را پاک کن.</p>';
+
+    // Mobile filter sheet. It is a native <dialog>, so Escape, focus trapping
+    // and the overlay come from the platform; the script only animates it and
+    // writes the chosen values back into the same selects the desktop row uses,
+    // so both layouts share one filter state instead of two implementations.
+    echo '<dialog class="pn-sheet" id="library-sheet" data-library-sheet aria-labelledby="library-sheet-title"><div class="pn-sheet__panel"><header class="pn-sheet__head"><div class="pn-sheet__heading"><h2 id="library-sheet-title">فیلتر پروژه‌ها</h2><p>دسته و سطح دشواری را انتخاب کن؛ فهرست پس از «اعمال فیلترها» به‌روز می‌شود.</p></div><button type="button" class="pn-sheet__close" data-library-sheet-close aria-label="بستن فیلترها">✕</button></header><div class="pn-sheet__body">';
+    echo '<section class="pn-sheet__group"><h3>دسته</h3><div class="pn-sheet__chips" data-library-sheet-group="category" role="group" aria-label="دستهٔ پروژه">';
+    echo '<button type="button" class="pn-sheet__chip" data-value="" aria-pressed="true">همه</button>';
+    foreach (array_keys($topics) as $topic) echo '<button type="button" class="pn-sheet__chip" data-value="'.h($topic).'" aria-pressed="false">'.h($topic).' <span>'.fa($topics[$topic]).'</span></button>';
+    echo '</div></section><section class="pn-sheet__group is-level"><h3>سطح دشواری</h3><div class="pn-sheet__chips" data-library-sheet-group="level" role="group" aria-label="سطح دشواری">';
+    echo '<button type="button" class="pn-sheet__chip" data-value="" aria-pressed="true">همه</button>';
+    foreach (array_keys($levels) as $level) echo '<button type="button" class="pn-sheet__chip" data-value="'.h($level).'" aria-pressed="false">'.h($level).'</button>';
+    echo '</div></section></div><footer class="pn-sheet__foot"><button type="button" class="pn-btn pn-btn--primary" data-library-sheet-apply>اعمال فیلترها</button><button type="button" class="pn-btn pn-btn--ghost" data-library-sheet-reset>پاک‌کردن فیلترها</button></footer></div></dialog>';
     echo '</section>';
 }
