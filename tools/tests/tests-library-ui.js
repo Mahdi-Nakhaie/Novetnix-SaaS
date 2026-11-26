@@ -264,6 +264,9 @@ function expected(cards, title, category, level) {
     page.sheet.querySelector('[data-library-sheet-close]').click();
     ok(!page.sheet.hasAttribute('open'), 'with reduced motion the sheet closes immediately');
     ok(!page.body.classList.contains('has-sheet'), 'the scroll lock is released as well');
+    page.open();
+    page.sheet.dispatch('cancel');
+    ok(!page.sheet.hasAttribute('open') && !page.body.classList.contains('has-sheet'), 'Escape releases the scroll lock without an animation');
   }
 
   console.log('save — loading state, success, failure, session loss, timeout, duplicate clicks');
@@ -340,6 +343,7 @@ function expected(cards, title, category, level) {
     await sleep(20);
     ok(page.requests[0].url.endsWith('/workspace/library/remove'), 'removing posts to the remove endpoint');
     ok(Boolean(card.querySelector('form[data-library-action="save"]')), 'the card returns to its save state');
+    ok(page.message().textContent.includes('سطل بازیافت'), 'removing explains that the files stay until restored');
     ok(card.querySelector('[data-library-badge]').textContent === 'در سطل بازیافت', 'the card is marked as archived');
     ok(page.navigations.length === 0, 'removing does not navigate');
   }

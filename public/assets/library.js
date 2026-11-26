@@ -158,7 +158,9 @@
     // A click that lands on the dialog itself is a click on the backdrop: the
     // panel is the only child that covers the dialog's own box.
     sheet.addEventListener('click', event => { if (event.target === sheet) closeSheet(true); });
-    sheet.addEventListener('cancel', event => { if (!reduceMotion()) { event.preventDefault(); closeSheet(true); } });
+    // Escape always takes the same exit path, so the scroll lock is released
+    // even when the motion is skipped.
+    sheet.addEventListener('cancel', event => { event.preventDefault(); closeSheet(true); });
     groups.forEach(group => {
       const key = group.dataset.librarySheetGroup;
       group.addEventListener('click', event => {
@@ -291,13 +293,14 @@
     if (!card || form.dataset.busy === '1') return;
     form.dataset.busy = '1';
     const label = button.textContent;
+    const action = form.dataset.libraryAction;
     button.disabled = true;
     button.setAttribute('aria-busy', 'true');
-    button.textContent = 'در حال ذخیره…';
+    button.textContent = action === 'save' ? 'در حال ذخیره…' : 'در حال برداشتن…';
     const title = card.querySelector('.pn-challenge__title')?.textContent?.trim() || 'پروژه';
     try {
       const body = await request(form);
-      if (form.dataset.libraryAction === 'save') {
+      if (action === 'save') {
         paint(card, true, body.id);
         // The workspace exists only once the server has answered with its id,
         // so navigation happens here and never before it.
