@@ -2885,3 +2885,55 @@ in the sheet, so it wins). */
   }
   body.is-panel:not(.is-admin) .pn-progress > span { animation: none; width: 100%; }
 }
+
+/* Project Library ---------------------------------------------------------
+   The library reuses the challenge cards and filter row; only the bookkeeping
+   under them is its own: a lead paragraph, a three-column filter row and the
+   reset control that appears once a filter is active. */
+body.is-panel:not(.is-admin) .pn-projects__lead {
+  margin: 0;
+  max-width: 72ch;
+  color: var(--pn-muted);
+  font-size: 0.95rem;
+  line-height: 1.95;
+}
+
+body.is-panel:not(.is-admin) .pn-projects__scope { margin-block-end: 0.4rem; }
+
+body.is-panel:not(.is-admin) .pn-challenge-filters.is-library {
+  grid-template-columns: minmax(240px, 2.2fr) repeat(2, minmax(0, 1fr));
+  margin-block-start: 0.9rem;
+}
+
+body.is-panel:not(.is-admin) .is-library-reset {
+  margin-inline-start: auto;
+  padding: 0.35rem 0.2rem;
+  border: 0;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+}
+
+body.is-panel:not(.is-admin) .pn-challenge.is-saved::before { background: var(--pn-brand); }
+
+body.is-panel:not(.is-admin) .pn-challenge.is-archived::before {
+  background: repeating-linear-gradient(180deg, #c9c1d8 0 6px, transparent 6px 12px);
+}
+
+@media (max-width: 1080px) {
+  body.is-panel:not(.is-admin) .pn-challenge-filters.is-library {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  body.is-panel:not(.is-admin) .pn-challenge-filters.is-library input { grid-column: 1 / -1; }
+}
+
+@media (max-width: 640px) {
+  body.is-panel:not(.is-admin) .pn-challenge-filters.is-library { grid-template-columns: minmax(0, 1fr); }
+}
+
+body.is-panel:not(.is-admin) .ws-library [data-library-message]:empty { display: none; }
+
+body.is-panel:not(.is-admin) .ws-library [data-library-message][data-state="error"] { color: #a3255f; }
+
+body.is-panel:not(.is-admin) .ws-library [data-library-message][data-state="error"] a { color: inherit; font-weight: 800; }

@@ -1,0 +1,167 @@
+<?php
+declare(strict_types=1);
+
+/* T03 acceptance: the educational Project Library launches every catalogue
+ * project into the workspace, saving and removing a library project keeps one
+ * personal copy per account, and the Free plan's three active projects are
+ * refused on the server — not only in the page.
+ */
+
+define('ROOT', getenv('APP_ROOT') ?: '/var/www/noventix');
+putenv('DB_DSN=sqlite:'.(getenv('LIBRARY_DB') ?: '/tmp/nv-library/db.sqlite'));
+require ROOT.'/src/app.php';
+require ROOT.'/src/views.php';
+require ROOT.'/src/workspace_views.php';
+
+$pass=0; $fail=0;
+function ok(bool $condition,string $label): void {
+    global $pass,$fail;
+    if ($condition) { $pass++; echo "  ok  $label\n"; }
+    else { $fail++; echo "  FAIL $label\n"; }
+}
+function account(string $phone,string $plan='pro'): int {
+    q('INSERT INTO users(name,phone) VALUES (?,?)',['library',$phone]);
+    $id=(int)db()->lastInsertId();
+    if ($plan!=='free') q("INSERT INTO subscriptions(user_id,plan,status,starts_at,expires_at) VALUES (?,?,'active',?,?)",[$id,$plan,gmdate('Y-m-d H:i:s',time()-60),gmdate('Y-m-d H:i:s',time()+86400)]);
+    return $id;
+}
+function archive(int $userId,int $projectId): void {
+    q('UPDATE project_workspaces SET deleted_at=? WHERE project_id=?',[gmdate('Y-m-d H:i:s'),$projectId]);
+}
+function activeCount(int $userId): int {
+    return (int)q('SELECT COUNT(*) FROM project_workspaces w JOIN projects p ON p.id=w.project_id WHERE p.user_id=? AND w.deleted_at IS NULL',[$userId])->fetchColumn();
+}
+function copies(int $userId,int $catalogIndex): int {
+    return (int)q('SELECT COUNT(*) FROM projects p JOIN project_workspaces w ON w.project_id=p.id WHERE p.user_id=? AND p.catalog_index=?',[$userId,$catalogIndex])->fetchColumn();
+}
+
+db()->exec(file_get_contents(ROOT.'/database/schema.sqlite.sql'));
+
+echo "launch — every catalogue project opens in the workspace\n";
+$launcher=account('09993000001');
+$failures=[];
+foreach (PROJECTS as $index=>$definition) {
+    try {
+        $id=ws_create($launcher,0,$definition['title'],100+(int)$index,lp_starter($definition));
+        $row=ws_owned($launcher,$id);
+        $files=json_decode((string)$row['files_json'],true,512,JSON_THROW_ON_ERROR);
+        if (!isset($files['main.py']) || !isset($files['request.json'])) $failures[]=$index.':starter files missing';
+    } catch (Throwable $e) { $failures[]=$index.': '.$e->getMessage(); }
+}
+ok($failures===[],'all '.count(PROJECTS).' catalogue projects create a workspace with their starter files'.($failures?': '.implode(' | ',array_slice($failures,0,3)):''));
+$total=0; foreach (PROJECTS as $index=>$definition) $total+=copies($launcher,100+(int)$index);
+ok($total===count(PROJECTS),'one personal project exists per catalogue index');
+
+echo "saving — a library project is saved once and never duplicated\n";
+$saver=account('09993000002');
+$first=ws_create($saver,0,PROJECTS[3]['title'],103,lp_starter(PROJECTS[3]));
+$again=ws_create($saver,0,PROJECTS[3]['title'],103,lp_starter(PROJECTS[3]));
+ok($first===$again,'saving the same project twice returns the same workspace');
+ok(copies($saver,103)===1,'the account holds exactly one copy of the project');
+$state=library_state($saver);
+ok(($state[3]['active'] ?? false)===true,'the saved project is reported as saved for its owner');
+archive($saver,$first);
+$state=library_state($saver);
+ok(($state[3]['active'] ?? true)===false,'a trashed project is reported as archived, not saved');
+$restored=ws_create($saver,0,PROJECTS[3]['title'],103,lp_starter(PROJECTS[3]));
+ok($restored===$first && ws_owned($saver,$first)['deleted_at']===null,'saving an archived project restores the same workspace with its files');
+ok(copies($saver,103)===1,'restoring does not create a second copy');
+$files=json_decode((string)ws_owned($saver,$first)['files_json'],true,512,JSON_THROW_ON_ERROR);
+ok(isset($files['main.py']),'the restored project keeps its starter files');
+
+echo "ownership — one account never sees or reaches another's projects\n";
+$other=account('09993000003');
+$state=library_state($other);
+ok($state===[],'another account sees none of these saved projects');
+// ws_owned() answers with a 404 and exits, so ownership is read from the rows
+// here; the refusal itself is covered by the workspace suites that issue HTTP.
+ok((int)q('SELECT COUNT(*) FROM projects WHERE id=? AND user_id=?',[$first,$other])->fetchColumn()===0,'the workspace is recorded under its creator only');
+ok($other!==(int)q('SELECT user_id FROM projects WHERE id=?',[$first])->fetchColumn(),'another account cannot claim the workspace');
+ws_create($other,0,PROJECTS[3]['title'],103,lp_starter(PROJECTS[3]));
+ok(copies($other,103)===1,'a second account saving the same catalogue project gets its own copy');
+
+echo "free plan — three active projects, refused on the server\n";
+$free=account('09993000004','free');
+$ids=[];
+foreach (array_slice(array_keys(PROJECTS),0,3) as $index) $ids[]=ws_create($free,0,PROJECTS[$index]['title'],100+(int)$index,lp_starter(PROJECTS[$index]));
+ok(activeCount($free)===3,'a Free account can hold three active projects');
+$refused=null;
+try { ws_create($free,0,PROJECTS[3]['title'],103,lp_starter(PROJECTS[3])); }
+catch (WsProjectLimit $e) { $refused=$e; }
+ok($refused instanceof WsProjectLimit,'a fourth active project is refused');
+ok($refused && $refused->limit===3 && $refused->active===3,'the refusal names the plan limit and the active count');
+ok($refused && str_contains($refused->getMessage(),'ارتقا'),'the refusal tells the user how to continue');
+ok(copies($free,103)===0 && activeCount($free)===3,'the refused save created nothing');
+$plain=false;
+try { ws_create($free,0,'پروژهٔ شخصی'); } catch (WsProjectLimit $e) { $plain=true; }
+ok($plain,'a plain new workspace is refused too, so the limit is not library-only');
+
+archive($free,$ids[0]);
+ok(activeCount($free)===2,'archiving frees an active slot');
+$fourth=ws_create($free,0,PROJECTS[3]['title'],103,lp_starter(PROJECTS[3]));
+ok(activeCount($free)===3,'the freed slot can be used');
+$full=null;
+try { ws_create($free,0,PROJECTS[0]['title'],100,lp_starter(PROJECTS[0])); } catch (WsProjectLimit $e) { $full=$e; }
+ok($full instanceof WsProjectLimit,'restoring an archived project while full is refused');
+ok(activeCount($free)===3 && ws_owned($free,$ids[0],true)['deleted_at']!==null,'nothing was deleted or replaced to make room');
+$pro=account('09993000005');
+$proRefused=false;
+for ($i=4;$i<8;$i++) { try { ws_create($pro,0,PROJECTS[$i]['title'],100+$i,lp_starter(PROJECTS[$i])); } catch (WsProjectLimit $e) { $proRefused=true; } }
+ok(!$proRefused && activeCount($pro)===4,'a Pro account keeps adding projects beyond the Free limit');
+
+echo "library view — cards carry title, description, difficulty and category\n";
+$viewer=account('09993000006');
+$viewerRow=q('SELECT * FROM users WHERE id=?',[$viewer])->fetch();
+ob_start(); ws_library($viewerRow); $html=(string)ob_get_clean();
+ok(substr_count($html,'data-library-card')===count(PROJECTS),'one card per catalogue project');
+ok(str_contains($html,'data-library-search') && str_contains($html,'data-library-filter="category"') && str_contains($html,'data-library-filter="level"'),'the search, category and difficulty controls are rendered');
+ok(str_contains($html,'data-library-topic') && str_contains($html,'data-library-reset') && str_contains($html,'data-library-empty'),'category navigation, reset and the empty state are rendered');
+$firstCard=PROJECTS[0];
+ok(str_contains($html,h($firstCard['title'])) && str_contains($html,h($firstCard['description'])),'the card shows the title and short description');
+ok(str_contains($html,'pn-challenge__level">'.h($firstCard['level'])) && str_contains($html,'pn-challenge__topic">'.h($firstCard['topic'])),'the card shows the difficulty level and category');
+ok(!str_contains($html,'pn-challenge__goal'),'the library does not repeat the project goal');
+ok(str_contains($html,'/workspace/library/save') && str_contains($html,'name="csrf"'),'the save action is a CSRF-protected form');
+ob_start(); ws_index($viewerRow); $page=(string)ob_get_clean();
+ok(str_contains($page,'data-library') && str_contains($page,'library.js'),'the projects page renders the library and its script');
+ok(str_contains($page,'pn-projects__picker'),'the existing catalogue picker is still rendered');
+
+echo "endpoints — the HTTP layer answers the library the same way\n";
+// The page is only a client of these endpoints; a hand-written POST must meet
+// the same checks. Each probe is its own process because a refusal ends it.
+function probe(int $userId,string $path,array $post,bool $csrf=true): array {
+    $db=(string)getenv('LIBRARY_DB');
+    $script="<?php\nputenv(".var_export('DB_DSN=sqlite:'.$db,true).");\n"
+        ."\$_SERVER['REQUEST_METHOD']='POST';\n\$_SERVER['REQUEST_URI']='/".$path."';\n"
+        ."require ".var_export(ROOT.'/src/app.php',true).";\n"
+        ."\$_SESSION['uid']=".$userId.";\n"
+        ."\$_POST=".var_export($post,true).";\n"
+        .($csrf ? "\$_POST['csrf']=csrf();\n" : '')
+        ."handle_post(".var_export($path,true).");\n";
+    $file=tempnam(sys_get_temp_dir(),'nvlib');
+    file_put_contents($file,$script);
+    exec(escapeshellarg(PHP_BINARY).' '.escapeshellarg($file).' 2>&1', $out, $status);
+    unlink($file);
+    $raw=implode("\n",$out);
+    $json=json_decode($raw,true);
+    return ['status'=>$status,'raw'=>$raw,'json'=>is_array($json)?$json:null];
+}
+$api=account('09993000007','free');
+$saved=probe($api,'workspace/library/save',['index'=>'5']);
+ok(($saved['json']['saved'] ?? null)===true && ($saved['json']['id'] ?? 0)>0,'a POST saves the project and answers with its id');
+$savedAgain=probe($api,'workspace/library/save',['index'=>'5']);
+ok(($savedAgain['json']['id'] ?? 0)===($saved['json']['id'] ?? -1),'posting the same project again returns the same workspace');
+ok((int)q('SELECT COUNT(*) FROM projects p JOIN project_workspaces w ON w.project_id=p.id WHERE p.user_id=? AND p.catalog_index=105',[$api])->fetchColumn()===1,'the repeated POST left one copy');
+$removed=probe($api,'workspace/library/remove',['index'=>'5']);
+ok(($removed['json']['saved'] ?? null)===false && (int)q('SELECT COUNT(*) FROM project_workspaces w JOIN projects p ON p.id=w.project_id WHERE p.user_id=? AND p.catalog_index=105 AND w.deleted_at IS NOT NULL',[$api])->fetchColumn()===1,'a POST removes the project from the list without deleting its files');
+$restored=probe($api,'workspace/library/save',['index'=>'5']);
+ok(($restored['json']['id'] ?? 0)===($saved['json']['id'] ?? -1),'restoring returns the original workspace');
+foreach (['6','7'] as $extra) probe($api,'workspace/library/save',['index'=>$extra]);
+$limited=probe($api,'workspace/library/save',['index'=>'8']);
+ok(($limited['json']['code'] ?? null)==='project_limit','a fourth active project is refused over HTTP');
+ok(($limited['json']['limit'] ?? null)===3 && ($limited['json']['active'] ?? null)===3 && !empty($limited['json']['upgrade']),'the refusal carries the limit, the active count and the upgrade plan');
+ok((int)q('SELECT COUNT(*) FROM projects p JOIN project_workspaces w ON w.project_id=p.id WHERE p.user_id=? AND p.catalog_index=108',[$api])->fetchColumn()===0,'the refused request stored nothing');
+$badCsrf=probe($api,'workspace/library/save',['index'=>'9'],false);
+ok($badCsrf['json']===null && !str_contains($badCsrf['raw'],'"saved":true'),'a request without a valid token is rejected before it reaches the library');
+
+echo "\n".($fail===0?'ALL PROJECT LIBRARY TESTS PASSED':"SOME SUITES FAILED ($fail failed)")."\n";
+exit($fail===0?0:1);

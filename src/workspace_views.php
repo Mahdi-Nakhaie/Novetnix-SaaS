@@ -1,6 +1,9 @@
 <?php
 declare(strict_types=1);
 
+// The library view renders inside this page (Plans > Projects).
+require_once __DIR__.'/library_views.php';
+
 function ws_assets(): void {
     echo '<link rel="stylesheet" href="/assets/workspace.css?v=26"><script src="/assets/workspace.js?v=25" defer></script>';
 }
@@ -153,7 +156,7 @@ function ws_index(array $u): void {
     echo '</div>';
 
     if ($trash>0) {
-        echo '<details class="pn-projects__trash"><summary>سطل بازیافت · '.fa($trash).' پروژه</summary><p>پروژه‌های حذف‌شده تا بازیابی، بخشی از سهمیهٔ شما را اشغال می‌کنند.</p><div class="pn-projects__grid">';
+        echo '<details class="pn-projects__trash"><summary>سطل بازیافت · '.fa($trash).' پروژه</summary><p>پروژه‌های حذف‌شده تا بازیابی، سهمیهٔ پروژه‌های فعال شما را اشغال نمی‌کنند.</p><div class="pn-projects__grid">';
         foreach ($wsRows as $row) {
             if ($row['deleted_at']===null) continue;
             echo '<article class="pn-project is-trashed"><h3>'.h($row['title']).'</h3><p class="pn-project__desc">حذف‌شده در '.h(jdate((string)$row['deleted_at'])).'</p><dl class="pn-project__meta"><div><dt>فایل</dt><dd>'.fa($row['bytes']).' بایت</dd></div><div><dt>نسخه</dt><dd>'.fa($row['revision']).'</dd></div></dl><div class="pn-project__foot">';
@@ -161,6 +164,10 @@ function ws_index(array $u): void {
         }
         echo '</div></details>';
     }
+
+    // The educational catalogue: browse, filter and save into the personal list.
+    echo '<script src="/assets/library.js?v=1" defer></script>';
+    ws_library($u);
 
     echo '<div class="pn-projects__section"><div class="pn-projects__head"><span class="pn-projects__head-icon" aria-hidden="true">'.panel_icon('badge',18).'</span><h2>تمرین‌های منتشرشده</h2><span class="pn-projects__count">'.fa(count($templates)).' تمرین در دسترس</span></div>';
     if (!$templates) {
