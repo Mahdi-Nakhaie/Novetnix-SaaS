@@ -203,6 +203,11 @@ function db(): PDO {
         }
         $productivityMigration=$driver==='mysql' ? '/database/migrations/013_project_productivity.mysql.sql' : '/database/migrations/013_project_productivity.sqlite.sql';
         try { $db->exec(file_get_contents(dirname(__DIR__).$productivityMigration)); } catch (Throwable $e) { }
+        // Course reviews carry the learner's rating and written review in one
+        // row per course; the unique (course_id,user_id) key is what stops a
+        // second submission, so the guard lives in the schema, not in the view.
+        $reviewMigration=$driver==='mysql' ? '/database/migrations/015_course_reviews.mysql.sql' : '/database/migrations/015_course_reviews.sqlite.sql';
+        try { $db->exec(file_get_contents(dirname(__DIR__).$reviewMigration)); } catch (Throwable $e) { }
         glossary_backfill_legacy($db);
         glossary_seed_initial_drafts($db);
         glossary_expand_categories($db);

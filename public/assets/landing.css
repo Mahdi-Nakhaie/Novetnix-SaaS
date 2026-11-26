@@ -2676,113 +2676,150 @@
    of two full section pads stacking into one oversized gap. */
 .courses-benefits { padding-block-start: clamp(2rem, 4vw, 3rem); }
 
+/* A course card is its own poster, then the name, one honest line about the
+   course, the two facts that matter, and the way in. The poster is the artwork
+   the project owner supplied, shown whole: it is contained in a 4:5 frame, the
+   proportion it was drawn in, so nothing is cropped and nothing is redrawn. */
+
 .cc-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: clamp(1rem, 2.2vw, 1.5rem);
+  gap: clamp(1rem, 2vw, 1.5rem);
 }
 
 .cc {
   position: relative;
   display: flex;
   flex-direction: column;
+  min-width: 0;
   border: 1px solid var(--lp-border);
-  border-radius: calc(var(--lp-radius) + 4px);
+  border-radius: calc(var(--lp-radius) + 2px);
   background: var(--lp-surface);
-  box-shadow: 0 30px 60px -54px rgba(40, 18, 62, 0.75);
+  box-shadow:
+    0 1px 2px rgba(40, 18, 62, 0.04),
+    0 20px 36px -32px rgba(40, 18, 62, 0.5);
   overflow: hidden;
-  transition: box-shadow var(--lp-duration) var(--lp-ease), border-color var(--lp-duration) var(--lp-ease);
+  transition:
+    border-color var(--lp-duration) var(--lp-ease),
+    box-shadow var(--lp-duration) var(--lp-ease);
 }
-.cc:hover { border-color: var(--brand-line); box-shadow: 0 34px 64px -46px rgba(40, 18, 62, 0.6); }
+.cc:hover {
+  border-color: var(--brand-line);
+  box-shadow:
+    0 1px 2px rgba(40, 18, 62, 0.05),
+    0 30px 54px -34px rgba(40, 18, 62, 0.55);
+}
 .cc:focus-within { border-color: var(--brand); }
 
-/* The chip sits on its own stage so hover motion never shifts the card. */
-.cc-stage {
-  position: relative;
-  display: grid;
-  place-items: center;
-  padding: clamp(1.4rem, 3vw, 2rem) 1rem clamp(1.1rem, 2.4vw, 1.6rem);
-  background:
-    radial-gradient(ellipse at 50% 20%, rgba(106, 13, 173, 0.10), transparent 66%),
-    var(--lp-surface-raised);
+/* The poster frame. Its tint is the brand wash, so a letterboxed edge reads as
+   part of the card rather than as a missing image. */
+.cc-cover {
+  display: block;
+  aspect-ratio: 4 / 5;
+  overflow: hidden;
+  background: radial-gradient(120% 80% at 50% 0%, #f4ebfa 0%, #fcf9fe 66%);
   border-block-end: 1px solid var(--lp-border);
-  perspective: 800px;
 }
-.cc-stage::before {
-  content: "";
-  position: absolute;
-  inset-block-end: 1.1rem;
-  inline-size: 46%;
-  block-size: 10px;
-  border-radius: 50%;
-  background: radial-gradient(ellipse, rgba(40, 18, 62, 0.16), transparent 72%);
-  filter: blur(4px);
+.cc-cover img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: center;
+  transition: transform 520ms var(--lp-ease);
 }
-.cc:hover .chip__face { transform: rotateX(7deg) rotateY(-7deg) scale(1.045); }
+.cc:hover .cc-cover img { transform: scale(1.025); }
 
-.cc-body { display: flex; flex-direction: column; gap: 0.5rem; padding: 1.15rem 1.25rem 1.3rem; text-align: center; }
-.cc-tags { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.4rem; }
-.cc-tag {
-  padding: 0.26rem 0.72rem;
-  border-radius: 999px;
-  font-size: 0.76rem;
+.cc-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  min-width: 0;
+  padding: 1.15rem 1.2rem 1.2rem;
+}
+
+.cc h3 {
+  margin: 0;
+  font-size: 1.1rem;
   font-weight: 800;
-  border: 1px solid transparent;
-  white-space: nowrap;
+  line-height: 1.6;
+  letter-spacing: -0.008em;
+  text-wrap: balance;
 }
-.cc-tag--free { background: rgba(31, 138, 83, 0.1); border-color: rgba(31, 138, 83, 0.26); color: #146b40; }
-.cc-tag--paid { background: var(--brand-soft); border-color: var(--brand-line); color: var(--brand); }
-.cc-tag--owned { background: rgba(184, 134, 11, 0.13); border-color: rgba(184, 134, 11, 0.32); color: #7a5606; }
-
-.cc h3 { margin: 0.15rem 0 0; font-size: 1.08rem; line-height: 1.6; text-wrap: balance; }
 .cc h3 a { color: var(--lp-text); text-decoration: none; }
 .cc h3 a:hover { color: var(--brand); }
 .cc h3 a:focus-visible { outline: 2px solid var(--brand); outline-offset: 3px; border-radius: 4px; }
-.cc-tagline { margin: 0; color: var(--lp-text-muted); font-size: 0.87rem; line-height: 1.85; }
 
-.cc-price { display: flex; align-items: baseline; justify-content: center; gap: 0.5rem; margin-block-start: 0.25rem; }
-.cc-price__now { font-size: 1.22rem; font-weight: 800; color: var(--brand); }
-.cc-price__free { font-size: 1.1rem; font-weight: 800; color: #146b40; }
+.cc-tagline {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: 0.88rem;
+  line-height: 1.95;
+  text-wrap: pretty;
+}
+
+.cc-facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.2rem 0.45rem;
+  margin: 0.1rem 0 0;
+  color: var(--ink-2);
+  font-size: 0.8rem;
+}
+.cc-facts > span:not([aria-hidden]) { font-variant-numeric: tabular-nums; }
+.cc-facts > span[aria-hidden] { color: var(--brand-line); }
+
+.cc-foot {
+  display: grid;
+  gap: 0.8rem;
+  margin-block-start: auto;
+  padding-block-start: 1rem;
+  border-block-start: 1px solid var(--lp-border);
+}
+
+.cc-price { display: flex; align-items: baseline; gap: 0.45rem; margin: 0; }
+.cc-price__now { font-size: 1.16rem; font-weight: 800; letter-spacing: -0.02em; color: var(--brand); font-variant-numeric: tabular-nums; }
+.cc-price__free { font-size: 1.04rem; font-weight: 800; color: #146b40; }
 .cc-price__old { font-size: 0.82rem; color: var(--lp-text-muted); text-decoration: line-through; }
 
-.cc-meta { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.3rem 0.9rem; color: var(--lp-text-muted); font-size: 0.82rem; }
-
-.cc-actions { display: flex; align-items: stretch; gap: 0.5rem; margin-block-start: auto; padding-block-start: 0.9rem; }
+.cc-actions { display: flex; align-items: stretch; gap: 0.55rem; }
 .cc-cta {
   flex: 1 1 auto;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-block-size: 44px;
+  min-block-size: 46px;
   padding: 0.6rem 1rem;
   border-radius: var(--lp-radius-sm);
   background: var(--brand);
   color: #fff;
-  font-size: 0.92rem;
+  font-size: 0.93rem;
   font-weight: 800;
   text-decoration: none;
   transition: background var(--lp-duration) var(--lp-ease), box-shadow var(--lp-duration) var(--lp-ease);
 }
-.cc-cta:hover { background: var(--brand-2); box-shadow: 0 14px 24px -18px rgba(106, 13, 173, 0.9); }
+.cc-cta:hover { background: var(--brand-2); box-shadow: 0 14px 24px -18px rgba(106, 13, 173, 0.85); }
 .cc-cta:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
-.cc-buy { margin: 0; }
+
+.cc-buy { margin: 0; display: flex; }
 .cc-buy__btn {
   position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  inline-size: 44px;
-  block-size: 44px;
+  inline-size: 46px;
+  block-size: 46px;
   padding: 0;
-  border: 1.5px solid var(--brand);
-  border-radius: 50%;
-  background: var(--lp-surface);
+  border: 1.5px solid var(--brand-line);
+  border-radius: var(--lp-radius-sm);
+  background: var(--brand-soft);
   color: var(--brand);
   cursor: pointer;
-  transition: background var(--lp-duration) var(--lp-ease), color var(--lp-duration) var(--lp-ease);
+  transition: border-color var(--lp-duration) var(--lp-ease), background var(--lp-duration) var(--lp-ease);
 }
 .cc-buy__btn svg { inline-size: 20px; block-size: 20px; }
-.cc-buy__btn:hover { background: var(--brand-soft); }
+.cc-buy__btn:hover { border-color: var(--brand); background: #ece0f6; }
 .cc-buy__btn:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 .cc-buy__plus {
   position: absolute;
@@ -2799,6 +2836,26 @@
   font-weight: 800;
   line-height: 1;
 }
+
+/* ---- The section head: one row, heading and the enlarged "all courses"
+   button on the same baseline, in RTL as well as LTR. */
+.courses-featured .lp__head-row {
+  align-items: center;
+  gap: 0.65rem 1.25rem;
+}
+.courses-featured .lp__head-row .lp__title { line-height: 1.45; }
+.courses-featured__all.lp__btn {
+  min-height: 52px;
+  padding-inline: 1.7rem;
+  font-size: 1rem;
+  border-radius: var(--lp-radius-sm);
+  box-shadow: 0 14px 28px -16px rgba(106, 13, 173, 0.85);
+}
+.courses-featured__all.lp__btn span[aria-hidden] {
+  font-size: 1.06em;
+  transition: transform var(--lp-duration) var(--lp-ease);
+}
+.courses-featured__all.lp__btn:hover span[aria-hidden] { transform: translateX(-3px); }
 
 /* Empty state */
 .courses-empty {
@@ -3279,7 +3336,17 @@ body:has(.courses-page) .footer { margin-top: 0; }
      arrow buttons step aside instead of crowding the heading. */
   .courses-featured__track { grid-auto-columns: minmax(0, 82%); }
   .cf-nav { display: none; }
-  .courses-featured__actions .lp__btn { width: 100%; justify-content: center; }
+  /* The section head keeps its order: the heading, then the enlarged "all
+     courses" button under it at its natural width, both on the start edge. */
+  .courses-featured.lp__head--split { text-align: start; }
+  .courses-featured.lp__head--split .lp__head-row { flex-direction: column; align-items: flex-start; gap: 0.7rem; }
+  .courses-featured.lp__head--split .lp__head-row .courses-featured__all.lp__btn { width: auto; }
+  /* One card per row: the poster becomes a portrait column beside the copy, so
+     a card stays a card instead of a full-screen poster. */
+  .cc { display: grid; grid-template-columns: minmax(92px, 27%) minmax(0, 1fr); align-items: stretch; }
+  .cc-cover { aspect-ratio: auto; border-block-end: 0; border-inline-end: 1px solid var(--lp-border); }
+  .cc-body { padding: 1rem 1.05rem 1.05rem; }
+  .cc-foot { gap: 0.6rem; padding-block-start: 0.8rem; }
   .cct__sort { margin-inline-start: 0; }
   .ccp__head { align-items: flex-start; }
   .cpg__item, .cpg__nav { min-inline-size: 40px; min-block-size: 40px; }
@@ -3300,7 +3367,12 @@ body:has(.courses-page) .footer { margin-top: 0; }
   .lp-hero__actions .lp__btn { flex: 1 1 100%; justify-content: center; }
 }
 @media (max-width: 560px) {
-  .cc-body { padding: 1rem 1rem 1.15rem; }
+  .cc { grid-template-columns: minmax(84px, 25%) minmax(0, 1fr); }
+  .cc-body { padding: 0.9rem 0.95rem 0.95rem; gap: 0.35rem; }
+  .cc h3 { font-size: 1.02rem; }
+  .cc-tagline { font-size: 0.84rem; line-height: 1.9; }
+  .cc-cta { min-block-size: 44px; font-size: 0.9rem; }
+  .cc-buy__btn { inline-size: 44px; block-size: 44px; }
   .plan-comparison-table th[scope="row"] { min-inline-size: 9.5rem; }
   /* The search action keeps its icon and drops the word so the field keeps the
      width it needs on a 360px screen. */
@@ -3322,7 +3394,6 @@ body:has(.courses-page) .footer { margin-top: 0; }
   .faq__mark::after,
   .pathway__step::after,
   .pathway__node { transition: none; }
-  .cc:hover .chip__face,
   .bc:hover { transform: none; }
   .bc:hover .bc__art img { transform: none; }
   .faq__item[open] .faq__body { animation: none; }
@@ -3335,184 +3406,47 @@ body:has(.courses-page) .footer { margin-top: 0; }
 /* A touch screen never needs hover to read anything: the chip is already
    tilted and every fact sits in the flow of the card. */
 @media (hover: none) {
-  .cc:hover .chip__face { transform: rotateX(11deg) rotateY(-15deg); }
   .bc:hover { transform: none; }
   .bc:hover .bc__art img { transform: none; }
   .pathway__step:not(:last-child)::after { transform: scaleY(1); }
 }
 /* ==========================================================================
-   Course product page — one template for every course
-   Layout: a reading column plus a purchase sidebar, inspired by the reference
-   product page but built on the NOVENTIX tokens. Only what a page needs is
-   drawn: the screen, the cover, the facts, the outline, the teacher, the FAQ.
+   Course product page — video first
+   The player opens the page, the purple editorial column makes the argument,
+   and the facts card underneath it holds the decision. Everything after that is
+   the reading column: syllabus, introduction, benefits, requirements, projects,
+   the teacher, the FAQ and the reviews.
    ========================================================================== */
 
-.cp {
+.course-page { background: linear-gradient(180deg, #fbf8fd 0%, var(--lp-surface) 520px); }
+
+.cpv {
   /* The page's small type uses the darker secondary ink, not slate: slate at
      11-13px on white measures 4.05:1, under the 4.5:1 the text needs. */
   --cp-muted: var(--ink-2);
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 344px);
+  grid-template-columns: minmax(0, 1fr) minmax(304px, 362px);
   grid-template-areas:
-    "intro aside"
-    "body  aside";
-  column-gap: clamp(1.75rem, 3.4vw, 3.25rem);
-  row-gap: 0;
+    "lead side"
+    "body side";
+  column-gap: clamp(1.5rem, 3vw, 2.75rem);
+  row-gap: clamp(1.5rem, 3vw, 2.25rem);
   align-items: start;
-  padding-block: clamp(1.5rem, 3vw, 2.75rem) clamp(2.5rem, 5vw, 4rem);
+  padding-block: clamp(1.25rem, 2.6vw, 2.25rem) clamp(2.5rem, 5vw, 4rem);
 }
 
-/* The opening block and the reading column share the first grid column; the
-   purchase panel owns the second and sticks while the rest of the page
-   scrolls past it. */
-.cp__intro { grid-area: intro; min-width: 0; }
-.cp__body { grid-area: body; min-width: 0; }
+.cpv__lead { grid-area: lead; min-width: 0; }
+.cpv__side { grid-area: side; min-width: 0; display: grid; gap: 0.9rem; align-content: start; }
+.cpv__body { grid-area: body; min-width: 0; }
 
-.cp-sr {
-  position: absolute;
-  width: 1px; height: 1px;
-  padding: 0; margin: -1px;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-  white-space: nowrap;
-  border: 0;
-}
+/* ---- Player -------------------------------------------------------------- */
 
-.course-breadcrumb {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.4rem;
-  margin-block-end: 1.15rem;
-  font-size: 0.83rem;
-  color: var(--lp-text-muted);
+.cpv-video .course-preview__frame {
+  border-radius: calc(var(--lp-radius) + 2px);
+  box-shadow:
+    0 1px 2px rgba(40, 18, 62, 0.07),
+    0 32px 60px -40px rgba(40, 18, 62, 0.6);
 }
-.course-breadcrumb a { color: var(--lp-text-muted); text-decoration: none; }
-.course-breadcrumb a:hover { color: var(--brand); }
-.course-breadcrumb a:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; border-radius: 4px; }
-.course-breadcrumb span[aria-current] { color: var(--lp-text); font-weight: 700; }
-
-/* ---- Hero ---------------------------------------------------------------- */
-
-.cp-hero { margin-block-end: 1.5rem; }
-
-.cp-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem;
-  padding: 0;
-  margin: 0 0 1rem;
-  list-style: none;
-}
-.cp-chip {
-  padding: 0.28rem 0.75rem;
-  border: 1px solid var(--lp-border);
-  border-radius: 999px;
-  background: var(--lp-surface-raised);
-  color: var(--cp-muted);
-  font-size: 0.78rem;
-  font-weight: 600;
-  white-space: nowrap;
-}
-.cp-chip--brand {
-  background: var(--brand-soft);
-  border-color: var(--brand-line);
-  color: var(--brand);
-}
-
-.cp-hero__title {
-  margin: 0 0 0.7rem;
-  font-size: clamp(1.75rem, 3.6vw, 2.55rem);
-  line-height: 1.32;
-  font-weight: 800;
-  letter-spacing: -0.022em;
-  text-wrap: balance;
-}
-
-.cp-hero__lede {
-  margin: 0 0 1.25rem;
-  max-width: 62ch;
-  font-size: clamp(0.98rem, 1.3vw, 1.06rem);
-  line-height: 1.95;
-  color: var(--cp-muted);
-  text-wrap: pretty;
-}
-
-/* ---- The score display ---------------------------------------------------
-   A small purple-framed screen, not a dashboard tile: the number is the one
-   gold-led element next to the price. */
-
-.cp-score {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.85rem;
-}
-
-.cp-score__frame {
-  position: relative;
-  display: grid;
-  place-items: center;
-  min-width: 108px;
-  padding: 0.5rem 0.75rem 0.62rem;
-  border: 1.5px solid var(--brand);
-  border-radius: 12px;
-  background: linear-gradient(160deg, #2c1040 0%, #1b0a29 100%);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 10px 22px -16px rgba(40, 18, 62, 0.7);
-}
-/* the two little feet that make it read as a screen and not a chip */
-.cp-score__frame::after {
-  content: "";
-  position: absolute;
-  inset-block-end: -5px;
-  inset-inline: 22%;
-  height: 5px;
-  border-radius: 0 0 4px 4px;
-  background: linear-gradient(180deg, var(--gold) 0%, #8f6800 100%);
-  opacity: 0.85;
-}
-.cp-score__screen {
-  display: flex;
-  align-items: baseline;
-  gap: 0.3rem;
-  direction: ltr;
-}
-.cp-score__value {
-  font-family: ui-monospace, "Cascadia Code", "Liberation Mono", monospace;
-  font-size: 1.5rem;
-  font-weight: 700;
-  line-height: 1;
-  color: var(--gold);
-  letter-spacing: -0.01em;
-}
-.cp-score__of {
-  font-size: 0.72rem;
-  color: rgba(255, 255, 255, 0.62);
-}
-.cp-score__meta { display: flex; flex-direction: column; gap: 0.15rem; line-height: 1.5; }
-.cp-score__label {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.3rem;
-  font-size: 0.8rem;
-  font-weight: 700;
-  color: var(--lp-text);
-}
-.cp-score__count { font-size: 0.76rem; color: var(--cp-muted); }
-
-/* The pin marker: one small mark wherever a value deserves it, never a
-   repeated decoration. */
-.cp-pin {
-  display: inline-block;
-  width: 13px;
-  height: 13px;
-  flex: none;
-  color: var(--gold);
-  vertical-align: -1px;
-}
-
-/* ---- Media --------------------------------------------------------------- */
-
-.cp-media { margin-block: 0.5rem 2rem; }
 
 .course-preview__frame {
   position: relative;
@@ -3522,9 +3456,8 @@ body:has(.courses-page) .footer { margin-top: 0; }
   border-radius: var(--lp-radius);
   overflow: hidden;
   background: #120a1c;
-  box-shadow: 0 26px 54px -44px rgba(40, 18, 62, 0.6);
 }
-.course-preview__frame iframe { width: 100%; height: 100%; border: 0; }
+.course-preview__frame iframe { display: block; width: 100%; height: 100%; border: 0; }
 
 .course-preview__poster {
   position: absolute;
@@ -3544,18 +3477,16 @@ body:has(.courses-page) .footer { margin-top: 0; }
   width: 100%;
   height: 100%;
   object-fit: cover;
-  transition: transform 420ms var(--lp-ease);
+  transition: transform 460ms var(--lp-ease);
 }
 .course-preview__poster::after {
   content: "";
   position: absolute;
   inset: 0;
-  background: linear-gradient(200deg, rgba(18, 10, 28, 0) 58%, rgba(18, 10, 28, 0.4) 100%);
+  background: linear-gradient(200deg, rgba(18, 10, 28, 0) 56%, rgba(18, 10, 28, 0.42) 100%);
   pointer-events: none;
 }
-/* The play control sits on the geometric centre of the 16:9 frame itself: it is
-   positioned against the frame's own box, not against the poster button's
-   content box, so padding or a caption can never pull it off-centre. */
+/* The play control sits on the geometric centre of the 16:9 frame. */
 .course-preview__play {
   position: absolute;
   inset: 0;
@@ -3588,138 +3519,367 @@ body:has(.courses-page) .footer { margin-top: 0; }
   text-decoration: none;
 }
 
-/* ---- Sections ------------------------------------------------------------ */
+/* The locked state: the course's own frame, dimmed, with the reason in front
+   of it. No source exists in the markup, so nothing can start playing. */
+.course-preview__frame--locked {
+  display: grid;
+  place-items: center;
+  isolation: isolate;
+  background: #24102f;
+}
+.cpv-video__poster {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.55;
+}
+.course-preview__frame--locked::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: radial-gradient(80% 80% at 50% 40%, rgba(43, 17, 62, 0.55), rgba(24, 11, 34, 0.92) 78%);
+}
+.cpv-video__lock {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  justify-items: center;
+  gap: 0.35rem;
+  max-width: 36ch;
+  padding: clamp(1rem, 4vw, 2rem);
+  text-align: center;
+  color: #fff;
+}
+.cpv-video__lock-icon {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  margin-block-end: 0.35rem;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  background: rgba(255, 255, 255, 0.1);
+}
+.cpv-video__lock-title { margin: 0; font-size: 1rem; font-weight: 800; line-height: 1.65; }
+.cpv-video__lock-text { margin: 0; font-size: 0.83rem; line-height: 1.9; color: rgba(255, 255, 255, 0.78); }
+.cpv-video__lock-link {
+  margin-block-start: 0.4rem;
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding-block-end: 1px;
+  border-block-end: 1px solid rgba(255, 255, 255, 0.45);
+  color: #fff;
+  font-size: 0.85rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+.cpv-video__lock-link:hover { border-color: var(--gold); color: #f1d79a; }
+.cpv-video__lock-link:focus-visible { outline: 2px solid #fff; outline-offset: 3px; border-radius: 4px; }
 
-.cp-section {
-  padding-block: clamp(1.6rem, 3vw, 2.3rem);
+.cpv-video--empty {
+  display: grid;
+  place-items: center;
+  min-height: 190px;
+  padding: 1.5rem;
+  border: 1px dashed var(--lp-border-strong);
+  border-radius: var(--lp-radius);
+  background: var(--lp-surface-raised);
+  text-align: center;
+}
+.cpv-video--empty p { margin: 0; max-width: 46ch; color: var(--ink-2); font-size: 0.9rem; line-height: 2; }
+
+/* ---- Purple editorial card ---------------------------------------------- */
+
+.cpv-editorial {
+  position: relative;
+  overflow: hidden;
+  padding: clamp(1.3rem, 2.4vw, 1.85rem);
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  border-radius: calc(var(--lp-radius) + 4px);
+  color: #fff;
+  background:
+    radial-gradient(130% 90% at 100% 0%, rgba(184, 134, 11, 0.17) 0%, rgba(184, 134, 11, 0) 62%),
+    linear-gradient(166deg, #4b0b7a 0%, #36095c 52%, #280745 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    0 1px 2px rgba(40, 18, 62, 0.2),
+    0 28px 52px -34px rgba(40, 18, 62, 0.8);
+  animation: cpv-rise 520ms var(--lp-ease) both;
+}
+/* One slow drift of light so the surface is not a flat block of colour. It
+   moves nothing and stops entirely under reduced motion. */
+.cpv-editorial::after {
+  content: "";
+  position: absolute;
+  inset-block-start: -40%;
+  inset-inline-end: -30%;
+  width: 240px;
+  height: 240px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.13), transparent 68%);
+  pointer-events: none;
+  animation: cpv-drift 14s ease-in-out infinite alternate;
+}
+.cpv-editorial > * { position: relative; z-index: 1; }
+
+.cpv-editorial__rule {
+  display: block;
+  width: 38px;
+  height: 3px;
+  margin-block-end: 1rem;
+  border-radius: 3px;
+  background: linear-gradient(90deg, var(--gold), #d8a63a);
+  transition: width 480ms var(--lp-ease);
+}
+.cpv-editorial:hover .cpv-editorial__rule { width: 62px; }
+
+.cpv-editorial p {
+  margin: 0 0 0.8rem;
+  font-size: 0.9rem;
+  line-height: 2.05;
+  color: rgba(255, 255, 255, 0.83);
+  text-wrap: pretty;
+}
+.cpv-editorial p:last-child { margin-block-end: 0; }
+.cpv-editorial .cpv-editorial__lead {
+  margin-block-end: 0.9rem;
+  font-size: clamp(1.14rem, 1.7vw, 1.36rem);
+  font-weight: 800;
+  line-height: 1.6;
+  letter-spacing: -0.011em;
+  color: #fff;
+  text-wrap: balance;
+}
+.cpv-editorial .cpv-editorial__close {
+  margin-block-end: 0;
+  padding-block-start: 0.9rem;
+  border-block-start: 1px solid rgba(255, 255, 255, 0.18);
+  color: #fff;
+  font-weight: 700;
+  line-height: 1.95;
+}
+
+@keyframes cpv-rise {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes cpv-drift {
+  from { transform: translate3d(0, 0, 0); }
+  to { transform: translate3d(-16px, 22px, 0); }
+}
+
+/* ---- Facts card ---------------------------------------------------------- */
+
+.cpv-facts {
+  padding: 1.05rem 1.1rem 1.15rem;
+  border: 1px solid var(--lp-border);
+  border-radius: calc(var(--lp-radius) + 2px);
+  background: linear-gradient(180deg, #ffffff 0%, var(--lp-surface-raised) 100%);
+  box-shadow:
+    inset 0 1px 0 #fff,
+    0 1px 2px rgba(40, 18, 62, 0.05),
+    0 18px 34px -28px rgba(40, 18, 62, 0.45);
+  scroll-margin-block-start: 90px;
+}
+.cpv-facts__head {
+  display: grid;
+  grid-template-columns: 66px minmax(0, 1fr);
+  align-items: center;
+  gap: 0.85rem;
+  margin-block-end: 0.85rem;
+}
+.cpv-facts__intro { min-width: 0; }
+.cpv-facts__cover {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 898 / 1122;
+  overflow: hidden;
+  border: 1px solid var(--lp-border);
+  border-radius: 10px;
+  background: radial-gradient(120% 100% at 50% 0%, #f1e7f9, #fbf8fd 70%);
+}
+.cpv-facts__cover img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.cpv-facts__title {
+  margin: 0 0 0.3rem;
+  font-size: 1.02rem;
+  font-weight: 800;
+  line-height: 1.65;
+  letter-spacing: -0.008em;
+  text-wrap: balance;
+}
+.cpv-facts__title:focus { outline: none; }
+.cpv-facts__price {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  margin: 0;
+  font-size: 0.96rem;
+  font-weight: 800;
+  color: var(--lp-text);
+}
+.cpv-facts__amount { font-size: clamp(1.15rem, 2vw, 1.3rem); color: var(--brand); font-variant-numeric: tabular-nums; }
+.cpv-facts__price--owned { color: var(--brand); font-size: 0.93rem; }
+.cpv-facts__note { margin: 0 0 0.8rem; font-size: 0.8rem; line-height: 1.85; color: var(--cp-muted); }
+.cpv-facts__cta form { margin: 0; }
+.cpv-facts__cta .lp__btn { width: 100%; justify-content: center; }
+
+/* Every row keeps one shape: the label on the right edge, the value on the
+   left edge. A long value wraps inside its own half instead of pushing out. */
+.cpv-facts__rows {
+  display: grid;
+  margin: 0.9rem 0 0;
+  padding: 0.3rem 0 0;
   border-block-start: 1px solid var(--lp-border);
 }
-.cp-section:first-of-type { border-block-start: 0; }
+.cpv-facts__row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.9rem;
+  padding-block: 0.48rem;
+  border-block-end: 1px dashed var(--lp-border);
+}
+.cpv-facts__row:last-child { padding-block-end: 0; border-block-end: 0; }
+.cpv-facts__row dt { flex: none; font-size: 0.78rem; color: var(--cp-muted); }
+.cpv-facts__row dd {
+  margin: 0;
+  min-width: 0;
+  font-size: 0.84rem;
+  font-weight: 700;
+  text-align: end;
+  overflow-wrap: anywhere;
+}
 
-.cp-section__head {
+/* The pin marker: one small mark wherever a value deserves it. */
+.cp-pin {
+  display: inline-block;
+  width: 13px;
+  height: 13px;
+  flex: none;
+  vertical-align: -1px;
+}
+
+/* ---- Reading column sections -------------------------------------------- */
+
+.cpv-section {
+  padding-block: clamp(1.7rem, 3vw, 2.3rem);
+  border-block-start: 1px solid var(--lp-border);
+}
+.cpv-section:first-child { border-block-start: 0; padding-block-start: 0; }
+
+.cpv-section__head {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 0.35rem 1rem;
-  margin-block-end: 1.1rem;
+  gap: 0.3rem 1rem;
+  margin-block-end: 1rem;
 }
-
-.cp-section__title {
+.cpv-section__title {
   margin: 0 0 0.85rem;
-  font-size: clamp(1.22rem, 2vw, 1.5rem);
+  font-size: clamp(1.16rem, 1.9vw, 1.38rem);
   font-weight: 800;
-  line-height: 1.5;
-  letter-spacing: -0.01em;
+  line-height: 1.55;
+  letter-spacing: -0.011em;
 }
-.cp-section__head .cp-section__title { margin-block-end: 0; }
-
-.cp-section__body {
-  margin: 0 0 0.9rem;
-  max-width: 68ch;
-  font-size: 0.97rem;
-  line-height: 2;
+.cpv-section__head .cpv-section__title { margin-block-end: 0; }
+.cpv-section__meta { margin: 0; font-size: 0.82rem; color: var(--cp-muted); white-space: nowrap; }
+.cpv-section__body {
+  margin: 0 0 0.85rem;
+  max-width: 66ch;
+  font-size: 0.94rem;
+  line-height: 2.05;
   color: var(--cp-muted);
+  text-wrap: pretty;
 }
-.cp-section__body:last-child { margin-block-end: 0; }
+.cpv-section__body:last-child { margin-block-end: 0; }
+.cpv-empty { margin: 0; color: var(--cp-muted); line-height: 1.95; }
+.cp-subtitle { margin: 1.4rem 0 0.6rem; font-size: 1rem; font-weight: 800; }
+.cp-eyebrow { display: inline-block; margin-block-end: 0.35rem; color: var(--brand); font-size: 0.78rem; font-weight: 800; }
 
-.cp-section__meta { margin: 0 0 0.9rem; font-size: 0.84rem; color: var(--cp-muted); }
-.cp-section__head .cp-section__meta { margin-block-end: 0; }
+/* ---- Syllabus ------------------------------------------------------------ */
 
-.cp-subtitle {
-  margin: 1.4rem 0 0.6rem;
-  font-size: 1rem;
-  font-weight: 700;
+.cpv-syllabus__list { display: grid; gap: 0.5rem; padding: 0; margin: 0; list-style: none; }
+.cpv-lesson {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--lp-border);
+  border-radius: var(--lp-radius-sm);
+  background: var(--lp-surface);
+  box-shadow: inset 0 1px 0 #fff;
+  transition:
+    border-color var(--lp-duration) var(--lp-ease),
+    background-color var(--lp-duration) var(--lp-ease),
+    box-shadow var(--lp-duration) var(--lp-ease);
 }
-
-.cp-eyebrow {
-  display: inline-block;
-  margin-block-end: 0.4rem;
+.cpv-lesson:hover {
+  border-color: var(--brand-line);
+  background: linear-gradient(180deg, #fff 0%, var(--lp-surface-raised) 100%);
+  box-shadow: inset 0 1px 0 #fff, 0 10px 20px -18px rgba(40, 18, 62, 0.45);
+}
+.cpv-lesson__text { display: grid; gap: 0.14rem; min-width: 0; }
+.cpv-lesson__title { font-size: 0.95rem; font-weight: 700; line-height: 1.7; }
+.cpv-lesson__time { font-size: 0.78rem; color: var(--cp-muted); }
+.cpv-lesson__action {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 38px;
+  padding: 0.3rem 0.8rem;
+  border: 1px solid var(--brand-line);
+  border-radius: 999px;
+  background: var(--brand-soft);
   color: var(--brand);
-  font-size: 0.78rem;
-  font-weight: 800;
+  font-size: 0.82rem;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+  transition:
+    background-color var(--lp-duration) var(--lp-ease),
+    color var(--lp-duration) var(--lp-ease),
+    border-color var(--lp-duration) var(--lp-ease);
 }
-
-/* ---- Outcomes ------------------------------------------------------------ */
-
-.cp-outcomes {
-  display: grid;
-  gap: 0.7rem;
-  padding: 0;
-  margin: 0;
-  list-style: none;
+.cpv-lesson__action:hover { background: var(--brand); border-color: var(--brand); color: #fff; }
+.cpv-lesson__action:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+/* The locked action is text, not a link: it has no href, it is muted, and the
+   lock sits beside the words. The workspace still decides, not this style. */
+.cpv-lesson__action.is-locked {
+  background: rgba(112, 103, 124, 0.08);
+  border-color: rgba(112, 103, 124, 0.2);
+  color: #6f6879;
+  cursor: not-allowed;
 }
+.cpv-lesson__action.is-locked svg { flex: none; opacity: 0.9; }
+
+/* ---- Session summaries --------------------------------------------------- */
+
+.cp-outcomes { display: grid; gap: 0.55rem; padding: 0; margin: 0; list-style: none; }
 .cp-outcomes li {
   display: grid;
   gap: 0.15rem;
-  padding: 0.8rem 0.95rem 0.85rem 0.95rem;
-  padding-inline-start: 1rem;
+  padding: 0.8rem 1rem;
   border: 1px solid var(--lp-border);
   border-inline-start: 3px solid var(--brand-line);
   border-radius: var(--lp-radius-sm);
-  background: linear-gradient(180deg, #fff 0%, var(--lp-surface-raised) 100%);
-  box-shadow: inset 0 1px 0 #fff, 0 6px 14px -12px rgba(40, 18, 62, 0.4);
-  transition: border-color var(--lp-duration) var(--lp-ease), transform var(--lp-duration) var(--lp-ease), box-shadow var(--lp-duration) var(--lp-ease);
+  background: var(--lp-surface);
+  transition: border-color var(--lp-duration) var(--lp-ease), box-shadow var(--lp-duration) var(--lp-ease);
 }
-.cp-outcomes li:hover {
-  border-color: var(--brand-line);
-  transform: translateY(-1px);
-  box-shadow: inset 0 1px 0 #fff, 0 12px 22px -16px rgba(40, 18, 62, 0.45);
-}
-.cp-outcomes__title { font-weight: 700; font-size: 0.95rem; line-height: 1.7; }
-.cp-outcomes__desc { font-size: 0.87rem; line-height: 1.85; color: var(--cp-muted); }
+.cp-outcomes li:hover { border-color: var(--brand-line); box-shadow: 0 12px 22px -20px rgba(40, 18, 62, 0.5); }
+.cp-outcomes__title { font-weight: 700; font-size: 0.94rem; line-height: 1.7; }
+.cp-outcomes__desc { font-size: 0.87rem; line-height: 1.9; color: var(--cp-muted); }
 
-.cp-bullets { display: grid; gap: 0.5rem; padding: 0; margin: 0; list-style: none; }
-.cp-bullets li {
-  position: relative;
-  padding-inline-start: 1.35rem;
-  font-size: 0.94rem;
-  line-height: 1.9;
-}
-.cp-bullets li::before {
-  content: "";
-  position: absolute;
-  inset-inline-start: 0.15rem;
-  inset-block-start: 0.78em;
-  width: 7px; height: 7px;
-  border-radius: 50%;
-  background: var(--brand);
-}
-.cp-bullets--muted li { color: var(--cp-muted); }
-.cp-bullets--muted li::before { background: var(--slate); }
+/* ---- Benefit cards ------------------------------------------------------- */
 
-.cp-tools {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.45rem;
-  padding: 0;
-  margin: 0;
-  list-style: none;
-}
-.cp-tools li {
-  padding: 0.32rem 0.7rem;
-  border: 1px solid var(--lp-border);
-  border-radius: 8px;
-  background: var(--lp-surface-raised);
-  font-size: 0.83rem;
-  color: var(--lp-text);
-}
-
-.cp-empty { color: var(--cp-muted); line-height: 1.95; margin: 0; }
-
-/* ---- Benefit cards -------------------------------------------------------
-   Four cards on one grid, each with its own mark in a tinted tile. The tile is
-   the only coloured area, so the cards read as a set without four different
-   looks competing. */
-
-.cp-benefits {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.7rem;
-  padding: 0;
-  margin: 0;
-  list-style: none;
-}
+.cp-benefits { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.65rem; padding: 0; margin: 0; list-style: none; }
 .cp-benefit {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
@@ -3728,18 +3888,10 @@ body:has(.courses-page) .footer { margin-top: 0; }
   padding: 1rem 1.05rem 1.1rem;
   border: 1px solid var(--lp-border);
   border-radius: var(--lp-radius-sm);
-  background: linear-gradient(180deg, #fff 0%, var(--lp-surface-raised) 100%);
-  box-shadow: inset 0 1px 0 #fff, 0 8px 18px -16px rgba(40, 18, 62, 0.4);
-  transition: border-color var(--lp-duration) var(--lp-ease),
-    transform var(--lp-duration) var(--lp-ease),
-    box-shadow var(--lp-duration) var(--lp-ease);
+  background: var(--lp-surface);
+  transition: border-color var(--lp-duration) var(--lp-ease), box-shadow var(--lp-duration) var(--lp-ease);
 }
-.cp-benefit:hover {
-  border-color: var(--brand-line);
-  transform: translateY(-2px);
-  box-shadow: inset 0 1px 0 #fff, 0 16px 28px -20px rgba(40, 18, 62, 0.45);
-}
-.cp-benefit:active { transform: translateY(0); }
+.cp-benefit:hover { border-color: var(--brand-line); box-shadow: 0 14px 26px -22px rgba(40, 18, 62, 0.45); }
 .cp-benefit__icon {
   grid-row: span 2;
   display: grid;
@@ -3751,30 +3903,43 @@ body:has(.courses-page) .footer { margin-top: 0; }
   border: 1px solid var(--brand-line);
   color: var(--brand);
 }
-.cp-benefit__title { font-weight: 800; font-size: 0.94rem; line-height: 1.7; align-self: center; }
-.cp-benefit__text {
-  grid-column: 2;
-  font-size: 0.87rem;
-  line-height: 1.95;
-  color: var(--cp-muted);
+.cp-benefit__title { font-weight: 800; font-size: 0.93rem; line-height: 1.7; align-self: center; }
+.cp-benefit__text { grid-column: 2; font-size: 0.87rem; line-height: 1.95; color: var(--cp-muted); }
+
+/* ---- Prerequisites and tools -------------------------------------------- */
+
+.cp-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.7rem; }
+.cp-pair__card {
+  padding: 1rem 1.05rem 1.1rem;
+  border: 1px solid var(--lp-border);
+  border-radius: var(--lp-radius-sm);
+  background: var(--lp-surface);
+}
+.cp-pair__title { margin: 0 0 0.55rem; font-size: 0.95rem; font-weight: 800; }
+.cp-pair__card p { margin: 0; font-size: 0.9rem; line-height: 2; color: var(--cp-muted); }
+.cp-pair__note { margin-block-start: 0.55rem !important; font-size: 0.84rem !important; }
+.cp-bullets { display: grid; gap: 0.45rem; padding: 0; margin: 0; list-style: none; }
+.cp-bullets li { position: relative; padding-inline-start: 1.3rem; font-size: 0.92rem; line-height: 1.95; }
+.cp-bullets li::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: 0.15rem;
+  inset-block-start: 0.8em;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--brand);
 }
 
 /* ---- Practical projects -------------------------------------------------- */
 
-.cp-projects__list {
-  display: grid;
-  gap: 0.5rem;
-  padding: 0;
-  margin: 0 0 0.4rem;
-  list-style: none;
-  counter-reset: none;
-}
+.cp-projects__list { display: grid; gap: 0.45rem; padding: 0; margin: 0; list-style: none; }
 .cp-projects__list li {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
-  align-items: baseline;
-  gap: 0.7rem;
-  padding: 0.6rem 0.85rem;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.55rem 0.8rem;
   border: 1px solid var(--lp-border);
   border-radius: 10px;
   background: var(--lp-surface);
@@ -3782,70 +3947,127 @@ body:has(.courses-page) .footer { margin-top: 0; }
 .cp-projects__num {
   display: grid;
   place-items: center;
-  width: 1.55rem;
-  height: 1.55rem;
+  width: 1.5rem;
+  height: 1.5rem;
   flex: none;
   border-radius: 50%;
   background: var(--gold-soft);
   color: #8a5a00;
-  font-size: 0.76rem;
+  font-size: 0.74rem;
   font-weight: 800;
-  align-self: center;
 }
-.cp-projects__text { font-size: 0.9rem; line-height: 1.8; }
+.cp-projects__text { font-size: 0.9rem; line-height: 1.85; }
 
-/* ---- Prerequisites and tools: two panels side by side -------------------- */
+/* ---- Instructor ---------------------------------------------------------- */
 
-.cp-pair {
+.cp-instructor__card {
+  position: relative;
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.75rem;
+  justify-items: center;
+  text-align: center;
+  gap: 0.15rem;
+  padding: clamp(1.4rem, 3vw, 2.1rem) clamp(1.1rem, 3vw, 2rem) clamp(1.3rem, 2.6vw, 1.8rem);
+  border: 1px solid var(--lp-border);
+  border-radius: calc(var(--lp-radius) + 4px);
+  background: linear-gradient(180deg, #ffffff 0%, var(--lp-surface-raised) 100%);
+  box-shadow: inset 0 1px 0 #fff, 0 1px 2px rgba(40, 18, 62, 0.04), 0 22px 44px -34px rgba(40, 18, 62, 0.5);
 }
-.cp-pair__card {
-  padding: 1.05rem 1.1rem 1.15rem;
+.cp-instructor__photo {
+  width: clamp(96px, 16vw, 132px);
+  aspect-ratio: 1;
+  margin-block-end: 0.9rem;
+  overflow: hidden;
+  border-radius: 50%;
+  border: 1px solid var(--lp-border);
+  background: var(--lp-surface-raised);
+  box-shadow: 0 0 0 6px #fff, 0 0 0 7px var(--brand-line), 0 14px 26px -18px rgba(40, 18, 62, 0.55);
+}
+.cp-instructor__photo img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 18%; }
+.cp-instructor__card .cpv-section__title { margin-block-end: 0.1rem; }
+.cp-instructor__meta { margin: 0 0 0.7rem; font-size: 0.84rem; color: var(--cp-muted); }
+.cp-instructor__card .cpv-section__body { max-width: 52ch; margin-inline: auto; }
+
+.cp-social { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.5rem; margin: 1.15rem 0 0; padding: 0; list-style: none; }
+.cp-social a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.42rem 0.78rem;
+  border: 1px solid var(--lp-border);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--lp-text);
+  font-size: 0.82rem;
+  text-decoration: none;
+  transition: border-color var(--lp-duration) var(--lp-ease), color var(--lp-duration) var(--lp-ease);
+}
+.cp-social a:hover { border-color: var(--brand-line); color: var(--brand); }
+.cp-social a:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+.cp-social__icon { flex: none; color: var(--brand); }
+.cp-social__label { font-weight: 700; }
+.cp-social__handle { color: var(--cp-muted); font-size: 0.76rem; }
+
+/* ---- FAQ ---------------------------------------------------------------- */
+
+.cp-faq { display: grid; gap: 0.55rem; }
+.cp-faq__item {
   border: 1px solid var(--lp-border);
   border-radius: var(--lp-radius-sm);
   background: var(--lp-surface);
-  box-shadow: inset 0 1px 0 #fff, 0 6px 16px -16px rgba(40, 18, 62, 0.35);
+  transition: border-color var(--lp-duration) var(--lp-ease), box-shadow var(--lp-duration) var(--lp-ease);
 }
-.cp-pair__title {
+.cp-faq__item:hover { border-color: var(--brand-line); }
+.cp-faq__item.is-open { border-color: var(--brand-line); box-shadow: 0 16px 30px -24px rgba(40, 18, 62, 0.5); }
+.cp-faq__heading { margin: 0; font-size: inherit; line-height: inherit; }
+.cp-faq__trigger {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
-  margin: 0 0 0.7rem;
-  font-size: 1rem;
-  font-weight: 800;
+  justify-content: space-between;
+  gap: 1rem;
+  width: 100%;
+  padding: 0.95rem 1.05rem;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 0.95rem;
+  font-weight: 700;
+  line-height: 1.8;
+  text-align: start;
+  cursor: pointer;
 }
-.cp-pair__icon {
+.cp-faq__trigger:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; border-radius: var(--lp-radius-sm); }
+.cp-faq__question { min-width: 0; }
+/* One chevron, pointing down when closed and up when open. No plus, no minus,
+   no cross: the mark never changes shape, only direction. */
+.cp-faq__mark {
+  flex: none;
   display: grid;
   place-items: center;
-  width: 1.85rem;
-  height: 1.85rem;
-  border-radius: 8px;
+  width: 1.7rem;
+  height: 1.7rem;
+  border-radius: 50%;
   background: var(--brand-soft);
   color: var(--brand);
-  border: 1px solid var(--brand-line);
+  transition:
+    transform var(--lp-duration) var(--lp-ease),
+    background-color var(--lp-duration) var(--lp-ease),
+    color var(--lp-duration) var(--lp-ease);
 }
-.cp-pair__card p {
-  margin: 0 0 0.6rem;
-  font-size: 0.9rem;
-  line-height: 2;
-  color: var(--cp-muted);
-}
-.cp-pair__card p:last-of-type { margin-block-end: 0; }
-.cp-pair__card .cp-tools { margin-block-start: 0.7rem; }
+.cp-faq__mark svg { display: block; }
+.cp-faq__item.is-open .cp-faq__mark { transform: rotate(180deg); background: var(--brand); color: #fff; }
+.cp-faq__body { padding: 0 1.05rem 1rem; }
+.cp-faq__body p { margin: 0; padding-block-start: 0.1rem; font-size: 0.9rem; line-height: 2; color: var(--cp-muted); }
 
 /* ---- Expandable introduction -------------------------------------------- */
 
-.cp-reveal { display: grid; }
-.cp-reveal > .cp-section__body:last-child { margin-block-end: 0.9rem; }
-
+.cp-reveal > .cpv-section__body:last-child { margin-block-end: 0.9rem; }
 .cp-reveal__toggle {
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
   margin-block-start: 0.15rem;
-  padding: 0.32rem 0.15rem;
+  padding: 0.3rem 0.1rem;
   border: 0;
   border-block-end: 1px solid var(--brand-line);
   background: none;
@@ -3858,506 +4080,139 @@ body:has(.courses-page) .footer { margin-top: 0; }
 }
 .cp-reveal__toggle::after {
   content: "";
-  width: 0.42rem; height: 0.42rem;
+  width: 0.42rem;
+  height: 0.42rem;
   margin-block-start: -0.18rem;
   border-inline-end: 2px solid currentColor;
   border-block-end: 2px solid currentColor;
   transform: rotate(45deg);
   transition: transform var(--lp-duration) var(--lp-ease);
 }
-.cp-reveal__toggle[aria-expanded="true"]::after {
-  margin-block-start: 0.16rem;
-  transform: rotate(-135deg);
-}
+.cp-reveal__toggle[aria-expanded="true"]::after { margin-block-start: 0.16rem; transform: rotate(-135deg); }
 .cp-reveal__toggle:hover { color: var(--brand-2); border-color: var(--brand); }
-.cp-reveal__toggle:active { transform: translateY(1px); }
 .cp-reveal__toggle:focus-visible { outline: 2px solid var(--brand); outline-offset: 3px; border-radius: 4px; }
 
-/* ---- Details table ------------------------------------------------------- */
+/* ---- Reviews ------------------------------------------------------------ */
 
-.cp-details {
+.crv-summary { display: inline-flex; align-items: center; gap: 0.4rem; }
+.crv-stars-icon { display: inline-flex; gap: 1px; color: var(--gold); }
+.crv-stars-icon svg { display: block; }
+.crv-summary__value { font-size: 1rem; font-weight: 800; color: var(--lp-text); }
+.crv-summary__of,
+.crv-summary__count { font-size: 0.78rem; color: var(--cp-muted); }
+.crv-summary__count::before { content: "·"; margin-inline-end: 0.35rem; opacity: 0.6; }
+
+.crv-form {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 0.6rem 1.5rem;
-  margin: 0;
-}
-.cp-details__row {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 0.75rem;
-  padding: 0.5rem 0;
-  border-block-end: 1px dashed var(--lp-border);
-}
-.cp-details dt {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.45rem;
-  font-size: 0.85rem;
-  color: var(--cp-muted);
-}
-.cp-details__icon {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 1.6rem;
-  height: 1.6rem;
-  border-radius: 7px;
-  background: var(--brand-soft);
-  color: var(--brand);
-}
-.cp-details dd { margin: 0; font-size: 0.9rem; font-weight: 700; text-align: end; }
-
-/* ---- Instructor ----------------------------------------------------------
-   A raised card with the portrait centred above the name, as the reference
-   composition does. Depth comes from a light top edge and one soft shadow, not
-   from a border alone. */
-
-.cp-instructor__card {
-  position: relative;
-  display: grid;
-  justify-items: center;
-  text-align: center;
-  gap: 0.15rem;
-  padding: clamp(1.4rem, 3vw, 2.1rem) clamp(1.1rem, 3vw, 2rem) clamp(1.3rem, 2.6vw, 1.8rem);
-  border: 1px solid var(--lp-border);
-  border-radius: calc(var(--lp-radius) + 4px);
-  background:
-    linear-gradient(180deg, #ffffff 0%, var(--lp-surface-raised) 100%);
-  box-shadow:
-    inset 0 1px 0 #fff,
-    0 1px 2px rgba(40, 18, 62, 0.04),
-    0 22px 44px -34px rgba(40, 18, 62, 0.5);
-}
-.cp-instructor__photo {
-  width: clamp(96px, 16vw, 132px);
-  aspect-ratio: 1;
-  margin-block-end: 0.9rem;
-  overflow: hidden;
-  border-radius: 50%;
-  border: 1px solid var(--lp-border);
-  background: var(--lp-surface-raised);
-  box-shadow: 0 0 0 6px #fff, 0 0 0 7px var(--brand-line), 0 14px 26px -18px rgba(40, 18, 62, 0.55);
-}
-.cp-instructor__photo img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: 50% 18%;
-}
-.cp-instructor__card .cp-section__title { margin-block-end: 0.1rem; }
-.cp-instructor__meta { margin: 0 0 0.7rem; font-size: 0.84rem; color: var(--cp-muted); }
-.cp-instructor__card .cp-section__body { max-width: 52ch; margin-inline: auto; }
-
-/* Accounts: one row of equal targets, label over handle. */
-.cp-social {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 0.5rem;
-  margin: 1.15rem 0 0;
-  padding: 0;
-  list-style: none;
-}
-.cp-social a {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  padding: 0.42rem 0.78rem;
-  border: 1px solid var(--lp-border);
-  border-radius: 999px;
-  background: #fff;
-  color: var(--lp-text);
-  font-size: 0.82rem;
-  text-decoration: none;
-  transition: border-color var(--lp-duration) var(--lp-ease), color var(--lp-duration) var(--lp-ease), transform var(--lp-duration) var(--lp-ease);
-}
-.cp-social a:hover {
-  border-color: var(--brand-line);
-  color: var(--brand);
-  transform: translateY(-1px);
-}
-.cp-social a:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
-.cp-social__icon { flex: none; color: var(--brand); }
-.cp-social__label { font-weight: 700; }
-.cp-social__handle { color: var(--cp-muted); font-size: 0.76rem; }
-
-/* ---- FAQ -----------------------------------------------------------------
-   A button-triggered accordion: the card surfaces, lifts and tints while open,
-   the mark turns from a plus to a minus, and the answer grows instead of
-   appearing. */
-
-.cp-faq { display: grid; gap: 0.6rem; }
-
-.cp-faq__item {
-  position: relative;
-  border: 1px solid var(--lp-border);
-  border-radius: var(--lp-radius-sm);
-  background: linear-gradient(180deg, #fff 0%, var(--lp-surface-raised) 100%);
-  box-shadow: inset 0 1px 0 #fff, 0 4px 12px -10px rgba(40, 18, 62, 0.35);
-  transition: border-color var(--lp-duration) var(--lp-ease),
-    box-shadow var(--lp-duration) var(--lp-ease),
-    background-color var(--lp-duration) var(--lp-ease);
-}
-.cp-faq__item:hover { border-color: var(--brand-line); }
-.cp-faq__item.is-open {
-  border-color: var(--brand-line);
-  background: #fff;
-  box-shadow: inset 0 1px 0 #fff, 0 14px 28px -20px rgba(40, 18, 62, 0.45);
-}
-
-.cp-faq__heading { margin: 0; font-size: inherit; line-height: inherit; }
-
-.cp-faq__trigger {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  width: 100%;
-  padding: 1rem 1.1rem;
-  border: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
-  font-size: 0.96rem;
-  font-weight: 700;
-  line-height: 1.8;
-  text-align: start;
-  cursor: pointer;
-}
-.cp-faq__trigger:focus-visible {
-  outline: 2px solid var(--brand);
-  outline-offset: -2px;
-  border-radius: var(--lp-radius-sm);
-}
-.cp-faq__question { min-width: 0; }
-
-/* The mark: a filled disc with two rules that turns into a plus/minus. */
-.cp-faq__mark {
-  position: relative;
-  flex: none;
-  width: 1.6rem;
-  height: 1.6rem;
-  border-radius: 50%;
-  background: var(--brand-soft);
-  color: var(--brand);
-  transition: background-color var(--lp-duration) var(--lp-ease),
-    transform var(--lp-duration) var(--lp-ease);
-}
-.cp-faq__mark::before,
-.cp-faq__mark::after {
-  content: "";
-  position: absolute;
-  inset-block-start: 50%;
-  inset-inline-start: 50%;
-  width: 0.62rem;
-  height: 2px;
-  border-radius: 2px;
-  background: currentColor;
-  transform: translate(-50%, -50%);
-  transition: transform var(--lp-duration) var(--lp-ease),
-    opacity var(--lp-duration) var(--lp-ease);
-}
-.cp-faq__mark::after { transform: translate(-50%, -50%) rotate(90deg); }
-.cp-faq__item.is-open .cp-faq__mark {
-  background: var(--brand);
-  color: #fff;
-  transform: rotate(180deg);
-}
-.cp-faq__item.is-open .cp-faq__mark::after { opacity: 0; }
-.cp-faq__trigger:active { transform: translateY(1px); }
-
-.cp-faq__body { padding: 0 1.1rem 1.05rem; }
-.cp-faq__body p {
-  margin: 0;
-  padding-block-start: 0.15rem;
-  font-size: 0.91rem;
-  line-height: 2;
-  color: var(--cp-muted);
-}
-
-/* ---- Scroll reveal -------------------------------------------------------
-   Elements start a few pixels low and settle once. If the script never runs,
-   or the visitor prefers reduced motion, they are simply in place. */
-
-.cp-reveal-item {
-  opacity: 0;
-  transform: translateY(10px);
-  transition: opacity 420ms var(--lp-ease), transform 420ms var(--lp-ease);
-}
-.cp-reveal-item.is-revealed { opacity: 1; transform: none; }
-
-/* ---- Reviews panel/* ---- Reviews panel ------------------------------------------------------- */
-
-.cp-reviews__panel {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 1.1rem 1.5rem;
-  padding: 1.15rem 1.25rem;
+  gap: 0.55rem;
+  margin-block-end: 1.1rem;
+  padding: 1rem 1.05rem 1.1rem;
   border: 1px solid var(--lp-border);
   border-radius: var(--lp-radius);
   background: var(--lp-surface-raised);
 }
-.cp-reviews__note {
-  flex: 1 1 260px;
-  margin: 0;
-  font-size: 0.87rem;
-  line-height: 1.9;
-  color: var(--cp-muted);
-}
-
-/* ---- Purchase sidebar ---------------------------------------------------- */
-
-.cp__aside {
-  grid-area: aside;
-  position: sticky;
-  inset-block-start: 1.25rem;
-  display: grid;
-  gap: 0.85rem;
-  min-width: 0;
-}
-
-.cp-buy {
+.crv-form__stars { margin: 0; padding: 0; border: 0; }
+.crv-form__stars legend { padding: 0; margin-block-end: 0.35rem; font-size: 0.83rem; font-weight: 700; }
+.crv-stars { display: flex; gap: 0.1rem; }
+.crv-star {
   position: relative;
-  padding: 1.05rem 1.15rem 1.15rem;
-  border: 1px solid var(--lp-border);
-  border-radius: calc(var(--lp-radius) + 2px);
-  background: linear-gradient(180deg, #fff 0%, var(--lp-surface-raised) 100%);
-  /* Three shallow layers read as depth; one heavy shadow reads as a drop. */
-  box-shadow:
-    inset 0 1px 0 #fff,
-    0 1px 2px rgba(40, 18, 62, 0.05),
-    0 10px 20px -16px rgba(40, 18, 62, 0.28),
-    0 30px 50px -42px rgba(40, 18, 62, 0.5);
-  transition: box-shadow var(--lp-duration) var(--lp-ease);
+  display: grid;
+  place-items: center;
+  width: 2.35rem;
+  height: 2.35rem;
+  border-radius: 9px;
+  color: var(--brand-line);
+  cursor: pointer;
+  transition: color 140ms var(--lp-ease), background-color 140ms var(--lp-ease);
 }
-.cp-buy:hover {
-  box-shadow:
-    inset 0 1px 0 #fff,
-    0 1px 2px rgba(40, 18, 62, 0.06),
-    0 14px 24px -16px rgba(40, 18, 62, 0.32),
-    0 34px 56px -42px rgba(40, 18, 62, 0.55);
-}
+.crv-star input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.crv-star__graphic { display: grid; place-items: center; }
+.crv-star__graphic svg { width: 24px; height: 24px; }
+.crv-star:has(input:checked),
+.crv-star:has(~ .crv-star input:checked) { color: var(--gold); }
+.crv-star:hover { background: rgba(184, 134, 11, 0.09); }
+.crv-star:has(input:focus-visible) { outline: 2px solid var(--brand); outline-offset: 1px; }
 
-.cp-buy__cover {
-  margin-block-end: 1rem;
-  border-radius: 12px;
-  overflow: hidden;
-  border: 1px solid var(--lp-border);
-  background: var(--lp-surface-raised);
-}
-.cp-buy__cover img {
-  display: block;
+.crv-form__label { font-size: 0.83rem; font-weight: 700; }
+.crv-form__input {
   width: 100%;
-  height: auto;
-  aspect-ratio: 898 / 1122;
-  object-fit: cover;
+  min-height: 96px;
+  padding: 0.7rem 0.8rem;
+  border: 1px solid var(--lp-border-strong);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--lp-text);
+  font: inherit;
+  font-size: 0.9rem;
+  line-height: 1.9;
+  resize: vertical;
 }
+.crv-form__input::placeholder { color: #8b8395; }
+.crv-form__input:focus-visible { outline: 2px solid var(--brand); outline-offset: 1px; border-color: var(--brand); }
+.crv-form__foot { display: flex; align-items: center; flex-wrap: wrap; gap: 0.65rem 0.9rem; }
+.crv-form__hint { font-size: 0.76rem; color: var(--cp-muted); }
 
-.cp-buy__title {
-  margin: 0 0 0.6rem;
-  font-size: 1.05rem;
-  font-weight: 800;
-  line-height: 1.7;
-  text-align: center;
-}
-
-.cp-buy__price {
+.crv-gate {
   display: flex;
   align-items: center;
-  justify-content: center;
-  gap: 0.35rem;
-  margin: 0 0 0.55rem;
-  font-size: 1.5rem;
-  font-weight: 800;
-  letter-spacing: -0.02em;
-  color: var(--lp-text);
-}
-/* The amount is the loudest line in the card. */
-.cp-buy__amount {
-  font-size: clamp(1.35rem, 2.4vw, 1.6rem);
-  font-weight: 800;
-  letter-spacing: -0.025em;
-  font-variant-numeric: tabular-nums;
-}
-.cp-buy__price--owned { font-size: 1.15rem; color: var(--brand); }
-
-.cp-buy__note {
-  margin: 0 0 0.9rem;
-  font-size: 0.83rem;
-  line-height: 1.85;
-  color: var(--cp-muted);
-}
-
-.cp-buy__cta form { margin: 0; }
-
-.cp-buy__list {
-  display: grid;
-  gap: 0.45rem;
-  padding: 0.9rem 0 0;
-  margin: 1rem 0 0;
-  border-block-start: 1px solid var(--lp-border);
-  list-style: none;
-  font-size: 0.87rem;
-  color: var(--cp-muted);
-}
-.cp-buy__list li { position: relative; padding-inline-start: 1.25rem; line-height: 1.75; }
-.cp-buy__list li::before {
-  content: "";
-  position: absolute;
-  inset-inline-start: 0;
-  inset-block-start: 0.55em;
-  width: 6px; height: 6px;
-  border-radius: 50%;
-  background: var(--brand);
-}
-
-.cp-aside-card {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: center;
-  gap: 0.2rem 0.7rem;
-  padding: 0.85rem 0.95rem;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem 1rem;
+  margin-block-end: 1.1rem;
+  padding: 0.9rem 1.05rem;
   border: 1px solid var(--lp-border);
   border-radius: var(--lp-radius-sm);
-  background: var(--lp-surface);
+  background: var(--lp-surface-raised);
 }
-.cp-aside-card__photo {
-  grid-row: span 3;
-  width: 52px;
-  height: 52px;
-  border-radius: 50%;
-  object-fit: cover;
-  object-position: 50% 22%;
-}
-.cp-aside-card__label { font-size: 0.72rem; color: var(--cp-muted); }
-.cp-aside-card__name { font-size: 0.9rem; font-weight: 700; }
-.cp-aside-card__link {
-  font-size: 0.79rem;
-  font-weight: 700;
-  color: var(--brand);
-  text-decoration: none;
-}
-.cp-aside-card__link:hover { text-decoration: underline; }
+.crv-gate__text { margin: 0; max-width: 52ch; font-size: 0.87rem; line-height: 1.9; color: var(--cp-muted); }
 
-/* ---- Existing curriculum pieces, scoped to the new column ---------------- */
-
-.course-curriculum {
-  display: grid;
-  gap: 0.55rem;
-  padding: 0;
-  margin: 0;
-  list-style: none;
-}
-.course-curriculum__item {
+.crv-list { display: grid; gap: 0.6rem; margin: 0; padding: 0; list-style: none; }
+.crv-item {
+  padding: 0.9rem 1rem 1rem;
   border: 1px solid var(--lp-border);
   border-radius: var(--lp-radius-sm);
   background: var(--lp-surface);
   transition: border-color var(--lp-duration) var(--lp-ease);
 }
-.course-curriculum__item:hover,
-.course-curriculum__item:has(.course-lesson[open]) { border-color: var(--brand-line); }
-.course-lesson > summary {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto auto;
-  align-items: center;
-  gap: 0.4rem 0.85rem;
-  padding: 0.9rem 1rem;
-  cursor: pointer;
-  list-style: none;
-}
-.course-lesson > summary::-webkit-details-marker { display: none; }
-.course-lesson > summary::after {
-  content: "";
-  grid-column: 4;
-  width: 0.5rem; height: 0.5rem;
-  border-inline-end: 2px solid var(--lp-text-muted);
-  border-block-end: 2px solid var(--lp-text-muted);
-  transform: rotate(45deg);
-  transition: transform var(--lp-duration) var(--lp-ease);
-}
-.course-lesson[open] > summary::after { transform: rotate(-135deg); }
-.course-lesson > summary:focus-visible {
-  outline: 2px solid var(--brand);
-  outline-offset: -2px;
-  border-radius: var(--lp-radius-sm);
-}
-.course-curriculum__num {
+.crv-item:hover { border-color: var(--brand-line); }
+.crv-item__head { display: flex; align-items: center; flex-wrap: wrap; gap: 0.55rem; }
+.crv-item__avatar {
   display: grid;
   place-items: center;
-  width: 2.05rem; height: 2.05rem;
-  border-radius: 10px;
+  width: 34px;
+  height: 34px;
+  flex: none;
+  border-radius: 50%;
   background: var(--brand-soft);
   color: var(--brand);
+  font-size: 0.85rem;
   font-weight: 800;
-  font-size: 0.84rem;
-  font-family: ui-monospace, "SF Mono", monospace;
 }
-.course-lesson__title { font-weight: 700; font-size: 0.96rem; line-height: 1.65; }
-.course-lesson__tags { display: flex; flex-wrap: wrap; gap: 0.3rem; }
-.course-badge {
-  padding: 0.13rem 0.5rem;
-  border-radius: 999px;
-  background: var(--brand-soft);
-  color: var(--brand);
-  font-size: 0.7rem;
-  font-weight: 700;
-  white-space: nowrap;
-}
-.course-badge--preview { background: var(--gold-soft); color: #8a5a00; }
-.course-badge--lock { background: rgba(120, 110, 130, 0.12); color: var(--lp-text-muted); }
-.course-curriculum__meta { color: var(--lp-text-muted); font-size: 0.79rem; white-space: nowrap; }
-.course-lesson__body { padding: 0 1rem 1rem; }
-.course-lesson__locked { color: var(--cp-muted); }
-.course-lesson__body p { margin: 0; color: var(--cp-muted); font-size: 0.89rem; line-height: 1.95; }
-.course-lesson__files { display: grid; gap: 0.4rem; margin: 0.8rem 0 0; padding: 0; list-style: none; }
-.course-lesson__files a {
-  display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.3rem 0.7rem;
-  padding: 0.55rem 0.8rem;
-  border: 1px solid var(--lp-border);
-  border-radius: 10px;
-  color: var(--lp-text);
-  text-decoration: none;
-  font-size: 0.87rem;
-}
-.course-lesson__files a:hover { border-color: var(--brand-line); }
-.course-lesson__files small { color: var(--lp-text-muted); font-size: 0.73rem; }
-.course-lesson__link {
-  display: inline-block;
-  margin-block-start: 0.85rem;
-  color: var(--brand);
-  font-weight: 700;
-  font-size: 0.89rem;
-  text-decoration: none;
-}
-.course-lesson__link:hover { text-decoration: underline; }
-
-.course-resources__grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-  gap: 0.8rem;
-}
-.course-resources__group {
-  padding: 0.95rem 1rem;
-  border: 1px solid var(--lp-border);
+.crv-item__who { display: grid; gap: 0.1rem; min-width: 0; }
+.crv-item__name { font-size: 0.86rem; font-weight: 700; }
+.crv-item__date { font-size: 0.74rem; color: var(--cp-muted); }
+.crv-item__stars { margin-inline-start: auto; }
+.crv-item__body { margin: 0.55rem 0 0; font-size: 0.9rem; line-height: 2; color: var(--cp-muted); overflow-wrap: anywhere; }
+.crv-empty {
+  margin: 0;
+  padding: 1.1rem;
+  border: 1px dashed var(--lp-border-strong);
   border-radius: var(--lp-radius-sm);
-  background: var(--lp-surface);
+  text-align: center;
+  font-size: 0.88rem;
+  color: var(--cp-muted);
 }
-.course-resources__group h3 { margin: 0 0 0.6rem; font-size: 0.9rem; line-height: 1.6; }
-.course-resources__group ul { display: grid; gap: 0.4rem; margin: 0; padding: 0; list-style: none; }
-.course-resources__group a {
-  display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 0.6rem;
-  color: var(--lp-text); text-decoration: none; font-size: 0.85rem;
-}
-.course-resources__group a:hover span { text-decoration: underline; }
-.course-resources__group small { color: var(--lp-text-muted); font-size: 0.71rem; }
+
+/* ---- Scroll reveal -------------------------------------------------------
+   Elements start a few pixels low and settle once. If the script never runs, or
+   the visitor prefers reduced motion, they are simply in place. */
+
+.cp-reveal-item { opacity: 0; transform: translateY(10px); transition: opacity 420ms var(--lp-ease), transform 420ms var(--lp-ease); }
+.cp-reveal-item.is-revealed { opacity: 1; transform: none; }
 
 /* ---- Sticky bottom bar ---------------------------------------------------
-   Appears only after the sidebar panel has scrolled away. It owns the bottom
-   edge while visible, so the page reserves room for it and nothing hides under
-   it. */
+   Appears only once the facts card has scrolled away, so two price blocks are
+   never on screen at the same time. */
 
 .cp-bar {
   position: fixed;
@@ -4366,13 +4221,14 @@ body:has(.courses-page) .footer { margin-top: 0; }
   z-index: 40;
   padding: 0.6rem clamp(0.75rem, 3vw, 1.5rem) calc(0.6rem + env(safe-area-inset-bottom, 0px));
   border-block-start: 1px solid var(--lp-border);
-  background: rgba(255, 255, 255, 0.94);
+  background: rgba(255, 255, 255, 0.95);
   -webkit-backdrop-filter: saturate(140%) blur(10px);
   backdrop-filter: saturate(140%) blur(10px);
   box-shadow: 0 -10px 30px -20px rgba(40, 18, 62, 0.45);
   transform: translateY(105%);
   transition: transform 220ms var(--lp-ease);
 }
+.cp-bar[hidden] { display: none; }
 .cp-bar.is-visible { transform: translateY(0); }
 .cp-bar__inner {
   display: flex;
@@ -4390,94 +4246,102 @@ body:has(.courses-page) .footer { margin-top: 0; }
   width: 46px;
   height: 46px;
   border-radius: 12px;
-  background: var(--brand-soft);
   color: var(--brand);
+  background: var(--brand-soft);
   border: 1px solid var(--brand-line);
 }
 .cp-bar__text { display: grid; min-width: 0; line-height: 1.5; }
-.cp-bar__title {
-  font-size: 0.9rem;
-  font-weight: 800;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
+.cp-bar__title { font-size: 0.9rem; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cp-bar__sub { font-size: 0.76rem; color: var(--cp-muted); }
 .cp-bar__action { display: flex; align-items: center; gap: 0.8rem; flex: none; }
 .cp-bar__price { font-size: 0.95rem; font-weight: 800; white-space: nowrap; }
 .cp-bar__cta.lp__btn { min-height: 42px; padding-inline: 1.1rem; font-size: 0.88rem; }
 .cp-bar form { margin: 0; }
 
-/* Room for the bar so it never covers the footer's last line. The bar sits
-   between the page's main and the shared footer, so the space is added to the
-   footer of any page that actually contains a bar. */
+/* Room for the bar so it never covers the last line of the footer. */
 body:has(.cp-bar) footer.footer { padding-block-end: calc(2.5rem + 72px); }
-
-@media (max-width: 560px) {
-  .cp-bar__price { display: none; }
-  .cp-bar__sub { max-width: 42vw; }
-}
 
 /* ---- Responsive ---------------------------------------------------------- */
 
 @media (max-width: 1119px) {
-  .cp {
+  /* One column in DOM order: player, then the editorial argument, then the
+     facts, then the reading column. Nothing is reordered away from the order a
+     keyboard user follows. */
+  .cpv {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-areas: "intro" "aside" "body";
-    row-gap: 1.25rem;
+    grid-template-areas: "lead" "side" "body";
+    row-gap: 1.1rem;
   }
-  .cp__aside { position: static; }
-  /* On one column the buy panel becomes a compact bar above the reading
-     column so the price and the action are still the first things read. */
-  .cp-buy { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 0.35rem 0.9rem; align-items: start; }
-  .cp-buy__cover { grid-row: span 5; margin-block-end: 0; }
-  .cp-buy__title { margin-block-end: 0.35rem; }
-  .cp-buy__list { grid-column: 1 / -1; }
-  .cp-aside-card { display: none; }
+  .cpv__side { gap: 0.85rem; }
+  .cpv-facts__head { grid-template-columns: 58px minmax(0, 1fr); }
 }
 
 @media (max-width: 767px) {
   .cp-benefits,
   .cp-pair { grid-template-columns: minmax(0, 1fr); }
-  .cp-instructor { grid-template-columns: 108px minmax(0, 1fr); gap: 1rem; }
-  .course-lesson > summary { grid-template-columns: auto minmax(0, 1fr) auto; row-gap: 0.35rem; }
-  .course-curriculum__num { grid-column: 1; grid-row: 1; }
-  .course-lesson__title { grid-column: 2; grid-row: 1; }
-  .course-lesson > summary::after { grid-column: 3; grid-row: 1; }
-  .course-lesson__tags { grid-column: 2 / 4; grid-row: 2; }
-  .course-curriculum__meta { grid-column: 2 / 4; grid-row: 3; }
+  .cpv-section__meta { white-space: normal; }
+  .cpv-editorial { padding: 1.2rem 1.15rem 1.3rem; }
+  .cpv-editorial p { font-size: 0.88rem; line-height: 2; }
+  .cpv-editorial .cpv-editorial__lead { font-size: 1.12rem; }
+  .cp-faq__trigger { font-size: 0.92rem; padding: 0.85rem 0.9rem; }
+  .cp-faq__body { padding: 0 0.9rem 0.9rem; }
+  .crv-form { padding: 0.9rem 0.95rem 1rem; }
 }
 
 @media (max-width: 560px) {
-  .cp-buy { grid-template-columns: 74px minmax(0, 1fr); }
-  .cp-buy__price { font-size: 1.3rem; }
-  .cp-score { width: 100%; }
-  .cp-details { grid-template-columns: 1fr; }
-  .cp-instructor { grid-template-columns: 84px minmax(0, 1fr); }
+  .cpv { padding-block-start: 0.85rem; }
+  .course-preview__play { width: 54px; height: 54px; }
+  .course-preview__play svg { width: 18px; height: 18px; }
+  .cpv-facts { padding: 0.95rem 0.95rem 1.05rem; }
+  .cpv-video__lock { padding: 0.9rem 1rem; }
+  .cpv-video__lock-text { font-size: 0.78rem; line-height: 1.8; }
+  .cpv-section__head { align-items: flex-start; }
+  .cp-bar__price { display: none; }
+  .cp-bar__sub { max-width: 40vw; }
+  .crv-item__stars { margin-inline-start: 0; width: 100%; }
+}
+
+@media (max-width: 430px) {
+  /* The syllabus action keeps its own line rather than being squeezed beside a
+     long Persian title; it stays anchored to the left edge of the row. */
+  .cpv-lesson { flex-wrap: wrap; gap: 0.5rem; padding: 0.8rem 0.85rem; }
+  .cpv-lesson__action { margin-inline-start: auto; }
+  .cpv-video__lock-title { font-size: 0.92rem; }
+  .cpv-facts__head { grid-template-columns: 52px minmax(0, 1fr); }
+  .cpv-facts__title { font-size: 0.96rem; }
+  .cp-bar__icon { display: none; }
+  .cp-bar__cta.lp__btn { padding-inline: 0.9rem; font-size: 0.84rem; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .course-curriculum__item,
   .course-preview__poster img,
   .course-preview__play,
+  .cpv-lesson,
+  .cpv-lesson__action,
+  .cpv-editorial__rule,
   .cp-faq__item,
   .cp-faq__trigger,
   .cp-faq__mark,
   .cp-reveal-item,
   .cp-social a,
-  .cp-buy,
   .cp-outcomes li,
   .cp-benefit,
-  .course-lesson > summary::after,
-  .cp-faq__item summary::after,
+  .cp-projects__list li,
+  .crv-star,
+  .crv-item,
   .cp-reveal__toggle,
   .cp-reveal__toggle::after,
-  .cp-bar { transition: none; }
+  .cp-bar,
+  .courses-featured__all.lp__btn span[aria-hidden] { transition: none; }
+  .cpv-editorial,
+  .cpv-editorial::after { animation: none; }
+  .cpv-editorial__rule,
+  .cpv-editorial:hover .cpv-editorial__rule { width: 38px; }
   .course-preview__poster:hover img,
   .course-preview__poster:hover .course-preview__play,
   .cp-outcomes li:hover,
   .cp-benefit:hover,
-  .cp-social a:hover { transform: none; }
-  /* The bar still has to appear; it just does so without sliding. */
+  .cp-social a:hover,
+  .courses-featured__all.lp__btn:hover span[aria-hidden] { transform: none; }
   .cp-bar { transform: none; }
 }

@@ -84,7 +84,21 @@ echo "\nno decorative badge sits above a section title\n";
     foreach (['مسیرت رو انتخاب کن','یادگیری از تماشا جدا می‌شود','مقایسه پلن‌ها','سؤالات متداول','از همین امروز شروع کن'] as $title) {
         ok(str_contains($html,$title),"the real section heading remains: $title");
     }
-    ok(str_contains($html,'cc-tag--free">رایگان'),'the real course-state badge is kept');
+    ok(str_contains($html,'cc-price__free">رایگان'),'the free state is still readable, as a price rather than a badge');
+    ok(preg_match('/class="[^"]*\bcc-tag\b/',$html)===0,'no card carries a badge any more');
+}
+
+echo "\nthe section head is one row: heading and the enlarged catalogue button\n";
+{
+    $html=with_query([],fn()=>page_courses());
+    ok(preg_match('/<div class="lp__head-row"><h2 class="lp__title" id="featured-title">مسیرت رو انتخاب کن<\/h2>/u',$html)===1,'the heading opens the row, with no description under it');
+    ok(!str_contains($html,'lp__head-copy'),'the descriptive block under the heading is gone');
+    ok(str_contains($html,'courses-featured__all'),'the catalogue button carries its own class');
+    ok(preg_match('/<a class="lp__btn lp__btn--primary courses-featured__all" href="[^"]*courses\/all"/u',$html)===1,'the button sits in the same row as the heading');
+    $css=file_get_contents(ROOT.'/public/assets/landing.css');
+    ok(preg_match('/\.courses-featured__all\.lp__btn \{[^}]*min-height: 52px/',$css)===1,'the button is enlarged over the default');
+    ok(preg_match('/\.courses-featured__all\.lp__btn \{[^}]*font-size: 1rem/',$css)===1,'and its label is enlarged with it');
+    ok(preg_match('/\.courses-featured \.lp__head-row \{[^}]*align-items: center/',$css)===1,'heading and button are aligned on one line in RTL');
 }
 
 echo "\nsearch is a real, labelled control\n";
@@ -194,33 +208,60 @@ echo "\ncourse cards are the reusable component\n";
     $free=array_values(array_filter($rows,fn(array $r): bool=>$r['slug']==='python-foundations'))[0];
     $card=course_card_html($paid,null,false);
     ok(str_contains($card,$paid['title']),'the card shows the real title');
-    ok(str_contains($card,'PAID COURSE'),'the chip carries the canonical English slug');
-    ok(str_contains($card,'C-10'),'the chip carries the real course serial');
+    ok(!str_contains($card,'chip__face'),'the decorative identity chip is no longer on a card');
+    ok(preg_match('/class="[^"]*\bcc-tag\b/',$card)===0,'no badge sits on a card');
     ok(str_contains($card,'توضیح دورهٔ پولی.'),'the tagline comes from the description');
     ok(!str_contains($card,'این جمله دوم'),'the tagline is one sentence, not the whole paragraph');
-    ok(str_contains($card,'شروع یادگیری'),'the primary CTA is the required label');
+    ok(str_contains($card,'مشاهده و خرید دوره'),'the primary CTA names the next step for a visitor without the course');
     ok(str_contains($card,'course/paid-course'),'the CTA navigates to the course page');
     ok(str_contains($card,'cart/add'),'a paid course offers the cart action');
     ok(str_contains($card,'cc-buy__plus'),'the cart action carries the plus indicator');
     ok(str_contains($card,money(9900000)),'the real price is shown');
-    ok(str_contains($card,'cc-tag--paid">خرید جداگانه'),'the paid badge names the access type instead of repeating the price');
-    ok(!str_contains($card,'cc-tag--paid">'.money(9900000)),'the price is printed once, in the price block');
     ok(!str_contains($card,'تومان تومان'),'the currency is printed once, not twice');
     ok(str_contains($card,'cc-price__now'),'the price is presented as a price, not a badge');
+    ok(str_contains($card,'cc-foot'),'the price and the action share one footer block');
+    ok(substr_count($card,'<p class="cc-price">')===1,'the price appears once, in one block');
     foreach (['امتیاز','ستاره','دانشجو','نظر','پرفروش','محبوب'] as $fake) {
         ok(!str_contains($card,$fake),"no invented metric on the card: $fake");
     }
     $freeCard=course_card_html($free,null,false);
+    ok(str_contains($freeCard,'شروع رایگان'),'a free course invites a start, not a purchase');
     ok(str_contains($freeCard,'رایگان'),'a free course says free');
     ok(!str_contains($freeCard,'پولی'),'a free course is never labelled paid');
     ok(!str_contains($freeCard,'cart/add'),'a free course is never put in a cart');
     $ownedHtml=course_card_html($paid,null,true);
     ok(!str_contains($ownedHtml,'cart/add'),'an owned course is not sold again');
-    ok(str_contains($ownedHtml,'ادامهٔ یادگیری'),'an owned course offers to continue');
-    ok(str_contains($ownedHtml,'دسترسی فعال'),'an owned course shows its access state');
+    ok(str_contains($ownedHtml,'ادامه یادگیری'),'an owned course offers to continue');
+    ok(str_contains($ownedHtml,'dashboard/course/paid-course'),'the continue action goes into the workspace');
 
     $user=['id'=>1,'name'=>'کاربر'];
     ok(str_contains(course_card_html($paid,$user,false),'cart/add'),'a signed-in learner can still add a paid course');
+}
+
+echo "\nthe supplied cover artwork is the card image\n";
+{
+    // The cover the project owner supplied is registered once, and the card
+    // takes it from there: no second path, no generated substitute.
+    $cover=COURSE_PROFILES['ai-foundations']['cover'] ?? null;
+    ok(is_array($cover),'the intro-to-AI course registers a cover');
+    $file=ROOT.'/public/'.ltrim((string)($cover['src'] ?? ''),'/');
+    ok(is_file($file),'the cover file exists at the registered path');
+    $size=is_file($file) ? @getimagesize($file) : false;
+    ok(is_array($size)&&$size[0]===(int)$cover['width']&&$size[1]===(int)$cover['height'],'the registered width and height are the file\'s own');
+    ok(str_contains(file_get_contents(ROOT.'/src/courses_views.php'),"\$cover=COURSE_PROFILES[\$slug]['cover'] ?? null"),'the listing rows carry the registered cover');
+    ok(str_contains(file_get_contents(ROOT.'/src/course_page_views.php'),"\$profile['cover']['src']") || str_contains(file_get_contents(ROOT.'/src/course_page_views.php'),"\$cover['src']"),'the product page draws the same cover');
+
+    $withCover=$paid;
+    $withCover['cover']=$cover;
+    $coverCard=course_card_html($withCover,null,false);
+    ok(str_contains($coverCard,'class="cc-cover"'),'the card renders a cover frame');
+    ok(str_contains($coverCard,h(url($cover['src']))),'the card points at the real file');
+    ok(str_contains($coverCard,'width="'.(int)$cover['width'].'" height="'.(int)$cover['height'].'"'),'the image carries its real dimensions');
+    ok(str_contains($coverCard,'alt=""'),'the decorative copy of the cover has an empty alt, the heading names the course');
+    ok(str_contains($coverCard,'aria-hidden="true"'),'and is hidden from assistive technology rather than read twice');
+    $css=file_get_contents(ROOT.'/public/assets/landing.css');
+    ok(preg_match('/\.cc-cover img \{[^}]*object-fit: contain/',$css)===1,'the cover is contained, never cropped');
+    ok(preg_match('/\.cc-cover \{[^}]*aspect-ratio: 4 \/ 5/',$css)===1,'the frame keeps the poster proportion');
 }
 
 echo "\nthe five benefit cards use exactly the supplied artwork\n";
@@ -429,9 +470,13 @@ echo "\nthe header keeps its learning links and leaves the community to the foot
     ok(str_contains($html,'شهر برنامه‌نویس‌ها'),'the community is named in the footer');
     ok(str_contains($html,'>انجمن یادگیری<'),'the forum still lives in the footer');
     ok(str_contains($html,'id="plans"'),'the plans section itself stays on the page');
+    // The entry is gone from the shared header on every page, not only here.
+    // The plans content, its route and the subscriptions behind it stay.
     $src=file_get_contents(ROOT.'/src/views.php');
-    ok(str_contains($src,"if (\$path==='courses') unset(\$mainNav['courses#plans']);"),'the plans removal is scoped to the courses path');
-    ok(str_contains($src,"if (\$path==='courses') unset(\$mobileNav['courses#plans']);"),'the mobile menu is scoped the same way');
+    ok(!str_contains($src,"'courses#plans'=>'پلن‌ها'"),'the Plans item is not in the shared header arrays at all');
+    ok(str_contains($src,"'دربارهٔ ما'"),'the header arrays still carry the other items');
+    ok(str_contains(file_get_contents(ROOT.'/src/router.php'),"if (\$path==='courses')"),'the courses route, and the plans section on it, still exist');
+    ok(str_contains(file_get_contents(ROOT.'/src/courses_views.php'),'function courses_plans_section'),'the plans component is untouched');
 }
 
 echo "\nheadings are never hidden behind the scroll observer\n";

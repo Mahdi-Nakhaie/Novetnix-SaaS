@@ -191,7 +191,7 @@ function route(): void {
     if (preg_match('~^member/([1-9][0-9]*)$~D',$path,$match)) { page_member((int)$match[1]); return; }
     if ($path==='login' || $path==='register') {
         $next=$_GET['next'] ?? null;
-        if ($next==='course/'.FREE_COURSE_SLUG || (is_string($next) && preg_match('~^dashboard/darycheh(?:/[1-9][0-9]*)?$~D',$next)) || in_array($next,['cart','cart/checkout'],true)) $_SESSION['auth_return_to']=$next;
+        if ($next==='course/'.FREE_COURSE_SLUG || (is_string($next) && preg_match('~^(?:course(?:/[a-z0-9-]+)?(?:#reviews)?|dashboard/darycheh(?:/[1-9][0-9]*)?)$~D',$next)) || in_array($next,['cart','cart/checkout'],true)) $_SESSION['auth_return_to']=$next;
         page_login($path==='register'); return;
     }
     if ($path==='verify') { page_verify(); return; }

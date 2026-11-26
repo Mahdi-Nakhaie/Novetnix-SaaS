@@ -20,9 +20,9 @@ function head_page(string $title,string $description='',bool $panel=false,bool $
     if ($path==='') echo '<link rel="stylesheet" href="/assets/landing.css?v=22"><script src="/assets/three.min.js?v=1" defer></script><script src="/assets/three-scene.js?v=1" defer></script><script src="/assets/landing.js?v=7" defer></script>';
     // The courses pages reuse the landing's visual language (surfaces, hero
     // rhythm, drifting chips, 3D cover) but not its WebGL scene or rail script.
-    if ($path==='courses' || $path==='courses/all') echo '<link rel="stylesheet" href="/assets/landing.css?v=26"><script src="/assets/courses.js?v=6" defer></script>';
+    if ($path==='courses' || $path==='courses/all') echo '<link rel="stylesheet" href="/assets/landing.css?v=27"><script src="/assets/courses.js?v=6" defer></script>';
     // A single course page shares the landing styles but not the catalog script.
-    if (str_starts_with($path,'course/')) echo '<link rel="stylesheet" href="/assets/landing.css?v=34"><script src="/assets/course-preview.js?v=4" defer></script>';
+    if (str_starts_with($path,'course/')) echo '<link rel="stylesheet" href="/assets/landing.css?v=35"><script src="/assets/course-preview.js?v=5" defer></script>';
     if ($path==='about') echo '<link rel="stylesheet" href="/assets/about.css?v=4"><script src="/assets/about.js?v=3" defer></script>';
     if ($path==='contact') echo '<link rel="stylesheet" href="/assets/landing.css?v=22"><link rel="stylesheet" href="/assets/contact.css?v=3"><script src="/assets/contact.js?v=1" defer></script>';
     $darychehAssets=($path==='dashboard/darycheh' || str_starts_with($path,'dashboard/darycheh/')) ? '<link rel="stylesheet" href="/assets/darycheh.css?v=1"><script src="/assets/darycheh.js?v=1" defer></script>' : '';
@@ -33,17 +33,18 @@ function head_page(string $title,string $description='',bool $panel=false,bool $
     if ($panel) { panel_nav(); return; }
     echo '<header class="site-header"><div class="container header-inner"><a href="/" class="brand" aria-label="Noventix، صفحه اصلی"><img src="/assets/noventix-logo.webp?v=2" alt="Noventix" width="72" height="72"><span class="brand-name" lang="en" dir="ltr">Noventix</span></a><nav class="main-nav" aria-label="ناوبری اصلی">';
     // Community and the forum live in the footer only; the header keeps the
-    // learning sections and the site pages.
-    $mainNav=[''=>'خانه','courses'=>'دوره‌ها','articles'=>'مقاله‌ها','projects'=>'پروژه‌ها','courses#plans'=>'پلن‌ها','glossary'=>'لغت‌نامه','about'=>'درباره ما','contact'=>'تماس با ما'];
-    if ($path==='courses') unset($mainNav['courses#plans']);
+    // learning sections and the site pages. Plans stay reachable from the
+    // Courses page's own pricing section and from every subscription route, but
+    // they are not a header entry: the header answers "where do I learn", not
+    // "what does it cost".
+    $mainNav=[''=>'خانه','courses'=>'دوره‌ها','articles'=>'مقاله‌ها','projects'=>'پروژه‌ها','glossary'=>'لغت‌نامه','about'=>'درباره ما','contact'=>'تماس با ما'];
     foreach ($mainNav as $href=>$label) linkto($href,$label,trim(($path===$href?'active ':'')));
     echo '</nav><div class="header-actions">';
     echo '<a class="btn btn-small btn-outline cart-button" href="'.h(url('cart')).'" aria-label="سبد خرید"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 4h2l2.1 10.2a2 2 0 0 0 2 1.6h7.8a2 2 0 0 0 1.9-1.4L20 8H6"/><circle cx="10" cy="19" r="1.2"/><circle cx="17" cy="19" r="1.2"/></svg><span>سبد خرید</span></a>';
     if ($me) linkto('dashboard','پنل من','btn btn-small btn-outline'); else linkto('login','ورود','btn btn-small btn-outline');
     linkto($me?'dashboard':'register','ثبت‌نام رایگان','btn btn-small btn-primary');
     echo '</div><button class="menu-toggle" type="button" aria-label="باز کردن فهرست" aria-expanded="false" aria-controls="mobile-nav">☰</button></div><nav id="mobile-nav" class="mobile-nav" aria-label="ناوبری موبایل">';
-    $mobileNav=[''=>'خانه','courses'=>'دوره‌ها','articles'=>'مقاله‌ها','projects'=>'پروژه‌ها','courses#plans'=>'پلن‌ها','glossary'=>'لغت‌نامه','about'=>'درباره ما','contact'=>'تماس با ما','dashboard'=>'پنل من'];
-    if ($path==='courses') unset($mobileNav['courses#plans']);
+    $mobileNav=[''=>'خانه','courses'=>'دوره‌ها','articles'=>'مقاله‌ها','projects'=>'پروژه‌ها','glossary'=>'لغت‌نامه','about'=>'درباره ما','contact'=>'تماس با ما','dashboard'=>'پنل من'];
     foreach ($mobileNav as $href=>$label) linkto($href,$label,trim(($path===$href?'active ':'')));
     if (!$me) { linkto('login','ورود به حساب'); linkto('register','ثبت‌نام'); }
     echo '<a class="btn btn-small btn-outline cart-button mobile-cart-link" href="'.h(url('cart')).'" aria-label="سبد خرید"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 4h2l2.1 10.2a2 2 0 0 0 2 1.6h7.8a2 2 0 0 0 1.9-1.4L20 8H6"/><circle cx="10" cy="19" r="1.2"/><circle cx="17" cy="19" r="1.2"/></svg><span>سبد خرید</span></a>';

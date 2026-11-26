@@ -171,7 +171,7 @@ echo "\nthe discovery page features a curated, real selection\n";
     ok(str_contains($html,'data-featured-track'),'the cards live in a horizontal track');
     ok(str_contains($html,'data-featured-prev')&&str_contains($html,'data-featured-next'),'desktop navigation controls exist');
     ok(str_contains($html,'data-featured-track tabindex="0" role="region"'),'the track is keyboard reachable and labelled as a region');
-    ok(str_contains($html,'>همه دوره‌ها ←</a>'),'the full catalogue button sits in the heading row');
+    ok(str_contains($html,'>همه دوره‌ها <span aria-hidden="true">←</span></a>'),'the full catalogue button sits in the heading row');
     $GLOBALS['path']='courses/all';
 }
 

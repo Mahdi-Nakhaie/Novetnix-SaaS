@@ -92,9 +92,7 @@ const COURSE_PROFILES = [
             'دانشجو یا کارشناس غیرفنی که می‌خواهد اولین پروژه‌ها را خودش اجرا کند.',
             'کسی که چند ویدیو پراکنده دیده و حالا مسیر منظم می‌خواهد.',
         ],
-        'prerequisites'=>['آشنایی مقدماتی با رایانه و کار با فایل‌ها','پیگیری جلسه‌ها به ترتیب، چون هر جلسه بر جلسهٔ قبل بنا می‌شود'],
-        'tools'=>['پایتون ۳','محیط اجرای پایتون (Jupyter یا VS Code)','کتابخانه‌های پایه: NumPy، pandas، matplotlib، OpenCV'],
-        // The four benefit cards. Each names what this curriculum actually
+        'prerequisites_text'=>'این دوره به پیش‌نیاز خاصی نیاز ندارد و برای شروع، آشنایی قبلی با هوش مصنوعی ضروری نیست.',        // The four benefit cards. Each names what this curriculum actually
         // covers, and the icon key is drawn by the template, not chosen per card
         // at random.
         'benefits'=>[
@@ -112,11 +110,11 @@ const COURSE_PROFILES = [
             'خوشه‌بندی ارقام دست‌نویس با KMeans و کاهش ابعاد با PCA',
             'ارزیابی مدل‌ها با MAE، RMSE، R2، accuracy، Silhouette، NMI و ARI',
         ],
-        'project_topics'=>['توسعهٔ پروژه با دادهٔ واقعی','پیاده‌سازی تشخیص چهره','پیاده‌سازی پیش‌بینی عددی','پیاده‌سازی دسته‌بندی'],
-        // The prerequisites and tools prose, kept verbatim per course because the
-        // wording is a product decision, not a derived field.
-        'prerequisites_text'=>'برای استفاده بهتر از دوره، آشنایی مقدماتی با اصول برنامه‌نویسی و حداقل یک زبان، مثل JavaScript یا Python، توصیه می‌شود.',
-        'prerequisites_note'=>'نیازی به دانش قبلی دربارهٔ هوش مصنوعی نداری؛ مفاهیم موردنیاز را از پایه بررسی می‌کنیم. این دوره به فرانت‌اند محدود نیست و توسعه‌دهندگان بک‌اند، موبایل و فول‌استک هم می‌توانند از مفاهیم و ابزارهای آن استفاده کنند.',
+        // The prerequisite and tools prose, kept verbatim per course because the
+        // wording is a product decision, not a derived field. The prerequisite
+        // sentence is the whole answer this course gives; it is shown on its own
+        // line, without badges or a second paragraph.
+        'prerequisites_text'=>'این دوره به پیش‌نیاز خاصی نیاز ندارد و برای شروع، آشنایی قبلی با هوش مصنوعی ضروری نیست.',
         'tools_text'=>'برای شروع به یک کامپیوتر و اینترنت نیاز داری. در طول دوره ابزارهای موردنیاز، روش نصب و نحوهٔ استفاده از آن‌ها معرفی می‌شوند.',
         'tools_note'=>'بعضی ابزارها گزینه‌های رایگان دارند و برای استفاده از برخی قابلیت‌ها یا سرویس‌ها ممکن است به اشتراک نیاز داشته باشی.',
         // Questions a course page answers for its own subject. They are kept
@@ -611,6 +609,20 @@ function handle_post(string $path): void {
     if ($path==='cart/add') cart_add((string)($_POST['key'] ?? ''));
     if ($path==='cart/remove') cart_remove((string)($_POST['key'] ?? ''));
     if ($path==='cart/clear') cart_clear();
+    if ($path==='course/review') {
+        // A signed-out author is sent through the existing sign-in flow and
+        // returns to the section they were writing in. The slug is checked
+        // against a published row before it is stored as a destination, so the
+        // login page can never be turned into an open redirect.
+        $reviewSlug=trim((string)($_POST['course'] ?? ''));
+        if (!user()) {
+            $known=preg_match('/^[a-z0-9-]+$/D',$reviewSlug) && q("SELECT 1 FROM courses WHERE slug=? AND status='published'",[$reviewSlug])->fetchColumn();
+            if ($known) $_SESSION['auth_return_to']='course/'.$reviewSlug.'#reviews';
+            flash('برای ثبت نظر و امتیاز ابتدا وارد حساب خود شو.','success');
+            redirect($known ? 'login?next='.rawurlencode('course/'.$reviewSlug) : 'login');
+        }
+        course_review_submit(require_user());
+    }
     if ($path==='payment/start' && !user()) {
         $selected=(string)($_POST['plan'] ?? ''); $key=(string)($_POST['request_key'] ?? '');
         if (!plan_is_available($selected) || $selected==='free' || !preg_match('/^[a-f0-9]{32}$/D',$key)) { flash('این پلن فعلاً برای خرید در دسترس نیست.','error'); redirect('courses#plans'); }

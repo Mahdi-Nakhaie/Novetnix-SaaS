@@ -47,11 +47,16 @@ function courses_index_rows(): array {
         // A discount only exists when the schema stores a real percentage.
         $off=isset($row['discount_percent']) ? max(0,min(90,(int)$row['discount_percent'])) : 0;
         $prerequisite=isset($row['prerequisite']) ? trim((string)$row['prerequisite']) : null;
+        // The cover the project owner supplied, taken from the course's own
+        // registry entry. A course without one renders no image rather than a
+        // stand-in, so a card can never show artwork for a course it is not.
+        $cover=COURSE_PROFILES[$slug]['cover'] ?? null;
         $out[]=[
             'id'=>(int)$row['id'],
             'slug'=>$slug,
             'title'=>(string)$row['title'],
             'description'=>(string)$row['description'],
+            'cover'=>$cover,
             'lesson_count'=>(int)$row['lesson_count'],
             'minutes'=>$minutes,
             'created_at'=>(string)$row['created_at'],
@@ -305,44 +310,65 @@ function course_chip_html(array $row,string $size='md'): string {
         .'</div>';
 }
 
-/* The two actions under a card. The primary one always goes to the course's
- * own page — that page owns the access decision — and the cart button appears
- * only where a purchase is actually possible. */
-function course_card_actions(array $row,?array $me,bool $owned): string {
+/* The action under a card. A learner who already holds the course (an
+ * enrolment or a purchase row) gets the way back into it; everyone else gets
+ * the course's own page, which owns the access decision, with a label that says
+ * what waits there. The cart button appears only where a purchase is actually
+ * possible, so no card offers a path the server would refuse. */
+function course_card_actions(array $row,?array $me,bool $holds): string {
+    $slug=(string)$row['slug'];
+    if ($holds) {
+        $label='ادامه یادگیری';
+        $href=url('dashboard/course/'.$slug);
+    } else {
+        $label=$row['free'] ? 'شروع رایگان' : 'مشاهده و خرید دوره';
+        $href=url('course/'.$slug);
+    }
     $cart='';
-    if (!$row['free'] && !$owned && (int)$row['price']>0 && COMMERCE_ENABLED) {
+    if (!$row['free'] && !$holds && (int)$row['price']>0 && COMMERCE_ENABLED) {
         $cart='<form class="cc-buy" method="post" action="'.h(url('cart/add')).'">'
             .'<input type="hidden" name="csrf" value="'.h(csrf()).'">'
-            .'<input type="hidden" name="key" value="'.h('course:'.$row['slug']).'">'
+            .'<input type="hidden" name="key" value="'.h('course:'.$slug).'">'
             .'<button class="cc-buy__btn" type="submit" aria-label="'.h('افزودن «'.$row['title'].'» به سبد خرید').'">'
             .'<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 4h2.1l.7 3.2A2 2 0 0 1 7.8 9h10.9a2 2 0 0 1 1.9 2.6l-1.3 5A2 2 0 0 1 17.4 18H8.9a2 2 0 0 1-1.9-1.5L4.6 5.4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="9.5" cy="20.2" r="1.3" fill="currentColor"/><circle cx="16.6" cy="20.2" r="1.3" fill="currentColor"/></svg>'
             .'<span class="cc-buy__plus" aria-hidden="true">+</span>'
             .'</button></form>';
     }
     return '<div class="cc-actions">'
-        .'<a class="cc-cta" href="'.h(url('course/'.$row['slug'])).'">'.($owned?'ادامهٔ یادگیری':'شروع یادگیری').'</a>'
+        .'<a class="cc-cta" href="'.h($href).'">'.h($label).'</a>'
         .$cart
         .'</div>';
 }
 
-function course_card_html(array $row,?array $me,bool $owned,int $index=0): string {
-    $status=$row['free']
-        ? '<span class="cc-tag cc-tag--free">رایگان</span>'
-        : '<span class="cc-tag cc-tag--paid">خرید جداگانه</span>';
-    if ($owned) $status.='<span class="cc-tag cc-tag--owned">دسترسی فعال</span>';
+/* A card is a cover, a title, one honest line about the course, and the way in.
+ * The cover is the artwork the project owner supplied for that course, shown
+ * whole: it is contained in its own frame rather than cropped, so the poster
+ * keeps the composition and the words it was drawn with. */
+function course_card_html(array $row,?array $me,bool $holds,int $index=0): string {
+    $slug=(string)$row['slug'];
     $price=$row['free'] ? '<span class="cc-price__free">رایگان</span>' : '<span class="cc-price__now">'.money((int)$row['price']).'</span>';
     if ($row['price_before']!==null) $price='<span class="cc-price__old">'.money((int)$row['price_before']).'</span>'.$price;
-    $meta='<span>'.($row['minutes']!==null ? fa((int)$row['minutes']).' دقیقه' : 'مدت ثبت نشده').'</span>';
-    $meta.='<span>'.($row['lesson_count']>0 ? fa((int)$row['lesson_count']).' جلسه' : 'بدون جلسه').'</span>';
+    $facts=[];
+    if ((int)$row['lesson_count']>0) $facts[]=fa((int)$row['lesson_count']).' جلسه';
+    if ($row['minutes']!==null) $facts[]=fa((int)$row['minutes']).' دقیقه';
+
+    $cover='';
+    if (!empty($row['cover'])) {
+        $image=$row['cover'];
+        $cover='<a class="cc-cover" href="'.h(url('course/'.$slug)).'" tabindex="-1" aria-hidden="true">'
+            .'<img src="'.h(url($image['src'])).'" alt="" width="'.(int)$image['width'].'" height="'.(int)$image['height'].'" loading="lazy" decoding="async">'
+            .'</a>';
+    }
     return '<article class="cc lp-rise" style="--lp-i:'.(int)$index.'">'
-        .'<div class="cc-stage">'.course_chip_html($row,'md').'</div>'
+        .$cover
         .'<div class="cc-body">'
-        .'<div class="cc-tags">'.$status.'</div>'
-        .'<h3><a href="'.h(url('course/'.$row['slug'])).'">'.h($row['title']).'</a></h3>'
+        .'<h3><a href="'.h(url('course/'.$slug)).'">'.h($row['title']).'</a></h3>'
         .'<p class="cc-tagline">'.h(course_tagline($row['description'])).'</p>'
-        .'<div class="cc-price">'.$price.'</div>'
-        .'<div class="cc-meta">'.$meta.'</div>'
-        .course_card_actions($row,$me,$owned)
+        .($facts ? '<p class="cc-facts">'.implode('<span aria-hidden="true">·</span>',array_map(static fn(string $f): string=>'<span>'.$f.'</span>',$facts)).'</p>' : '')
+        .'<div class="cc-foot">'
+        .'<p class="cc-price">'.$price.'</p>'
+        .course_card_actions($row,$me,$holds)
+        .'</div>'
         .'</div></article>';
 }
 
@@ -350,8 +376,16 @@ function courses_grid(array $rows,?array $me,array $enrolled): string {
     if (!$rows) return '';
     $html='<div class="cc-grid">';
     $i=0;
-    foreach ($rows as $row) { $html.=course_card_html($row,$me,isset($enrolled[$row['slug']]),$i); $i++; }
+    foreach ($rows as $row) { $html.=course_card_html($row,$me,course_card_holds($row,$me,$enrolled),$i); $i++; }
     return $html.'</div>';
+}
+
+// Holding a course means an enrolment or a purchase row. The free tier alone is
+// not an enrolment, so a free course still offers "start" until the learner
+// actually starts it.
+function course_card_holds(array $row,?array $me,array $enrolled): bool {
+    if (isset($enrolled[$row['slug']])) return true;
+    return $me && entitlement_course_purchased($me,(string)$row['slug']);
 }
 
 function courses_empty_state(array $state,?string $resetUrl=null): string {
@@ -454,26 +488,26 @@ function courses_discovery_search(): void {
 
 /* The discovery page shows a curated slice, not the whole catalogue. The title
  * and the way to the full catalogue share one heading row: the title on the
- * right, the «همه دوره‌ها» button on the left. The cards live in a horizontal
- * track, so adding courses lengthens the track instead of the page. */
+ * right, the «همه دوره‌ها» button on the left, both on the title's own baseline.
+ * The cards live in a horizontal track, so adding courses lengthens the track
+ * instead of the page. */
 function courses_featured_section(array $all,?array $me): void {
     $featured=courses_featured($all);
     $enrolled=courses_enrollments($me);
     echo '<section class="lp__section courses-featured" id="featured-courses" aria-labelledby="featured-title"><div class="lp__container">';
     echo '<div class="lp__head lp__head--split"><div class="lp__head-row">';
-    echo '<div class="lp__head-copy"><h2 class="lp__title" id="featured-title">مسیرت رو انتخاب کن</h2>'
-        .'<p class="lp__lede">منتخبی از دوره‌های تازه و پرطرفدار. اگر دنبال موضوع دیگری هستی، فهرست کامل دوره‌ها یک صفحهٔ جداگانه دارد.</p></div>';
+    echo '<h2 class="lp__title" id="featured-title">مسیرت رو انتخاب کن</h2>';
     echo '<div class="courses-featured__actions">';
     echo '<div class="cf-nav" role="group" aria-label="پیمایش دوره‌های منتخب" data-featured-nav'.(count($featured)<2?' hidden':'').'>';
     echo '<button class="cf-nav__btn" type="button" data-featured-prev aria-label="دوره‌های قبلی" disabled><span aria-hidden="true">→</span></button>';
     echo '<button class="cf-nav__btn" type="button" data-featured-next aria-label="دوره‌های بعدی"><span aria-hidden="true">←</span></button>';
     echo '</div>';
-    echo '<a class="lp__btn lp__btn--primary lp__btn--sm" href="'.h(url('courses/all')).'">همه دوره‌ها ←</a>';
+    echo '<a class="lp__btn lp__btn--primary courses-featured__all" href="'.h(url('courses/all')).'">همه دوره‌ها <span aria-hidden="true">←</span></a>';
     echo '</div>';
     echo '</div></div>';
     if ($featured) {
         echo '<div class="courses-featured__track" data-featured-track tabindex="0" role="region" aria-label="دوره‌های منتخب">';
-        foreach ($featured as $i=>$row) echo course_card_html($row,$me,isset($enrolled[$row['slug']]),$i);
+        foreach ($featured as $i=>$row) echo course_card_html($row,$me,course_card_holds($row,$me,$enrolled),$i);
         echo '</div>';
     } else {
         echo courses_empty_state(['q'=>'','access'=>'all','sort'=>'newest']);

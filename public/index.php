@@ -23,7 +23,9 @@ unset($_SESSION['verify_password_hash']);
 header('X-Content-Type-Options: nosniff');
 header('Referrer-Policy: strict-origin-when-cross-origin');
 header('X-Frame-Options: DENY');
-$aparatPolicy=($path==='course/ai-foundations' || preg_match('~^dashboard/course/[a-z0-9-]+$~D',$path)) ? ' https://www.aparat.com' : '';
+// The player is Aparat's own embed, so every course page and every lesson in
+// the workspace may frame it; no other page needs the origin.
+$aparatPolicy=preg_match('~^(?:course|dashboard/course)/[a-z0-9-]+$~D',$path) ? ' https://www.aparat.com' : '';
 $seoNonce=base64_encode(random_bytes(18));
 header("Content-Security-Policy: default-src 'self'; img-src 'self' data: https://trustseal.enamad.ir; style-src 'self'; script-src 'self' 'nonce-".$seoNonce."'".$aparatPolicy."; frame-src 'self'".$aparatPolicy."; font-src 'self'; form-action 'self'; base-uri 'self'; frame-ancestors 'none'");
 require_once dirname(__DIR__).'/src/app.php';

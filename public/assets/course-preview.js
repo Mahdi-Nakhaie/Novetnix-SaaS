@@ -135,7 +135,7 @@
   // each. Without IntersectionObserver, or with reduced motion, everything is
   // simply visible — the page never depends on the animation to show content.
   var revealTargets = document.querySelectorAll(
-    '.cp-outcomes li, .cp-details__row, .course-curriculum__item, .cp-faq__item, .cp-instructor__card, .cp-reviews__panel, .cp-buy'
+    '.cpv-lesson, .cpv-facts, .cp-outcomes li, .cp-faq__item, .cp-instructor__card, .crv-item'
   );
   if (!reduceMotion && 'IntersectionObserver' in window && revealTargets.length) {
     var revealObserver = new IntersectionObserver(function (entries) {
@@ -153,8 +153,10 @@
   }
 
   // ---- Sticky bottom bar ------------------------------------------------
+  // The facts card is the panel that carries the price, so it is what the bar
+  // watches: once the card has scrolled past the top edge, the bar takes over.
   var bar = document.querySelector('.cp-bar');
-  var buy = document.querySelector('.cp-buy');
+  var buy = document.querySelector('.cpv-facts');
   if (!bar || !buy || !('IntersectionObserver' in window)) return;
 
   var visible = false;
