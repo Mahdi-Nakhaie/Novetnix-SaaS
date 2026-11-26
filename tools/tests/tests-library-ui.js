@@ -41,6 +41,7 @@ function boot(options = {}) {
   const timeouts = [];
   const requests = [];
   const navigations = [];
+  const events = [];
   const focusLog = [];
   let hanging = null;
 
@@ -91,7 +92,11 @@ function boot(options = {}) {
       querySelectorAll: selector => dom.querySelectorAll(selector),
       createElement: tag => new Node(tag),
       createTextNode: textNode,
+      // The quota dialog lives in the workspace script, which listens on the
+      // document; the library only has to report the refusal to it.
+      dispatchEvent: event => { events.push(event); return true; },
     },
+    CustomEvent: class { constructor(type, init = {}) { this.type = type; this.detail = init.detail; } },
     navigator: { onLine: options.onLine !== false },
     fetch,
     FormData: class { constructor(form) { this.form = form; this.data = new Map(); } },
@@ -121,7 +126,7 @@ function boot(options = {}) {
   const chips = key => root.querySelectorAll('[data-library-sheet-group="' + key + '"] .pn-sheet__chip');
   const saveForm = card => card.querySelector('form[data-library-action]');
   return {
-    dom, root, body, sheet, requests, navigations, focusLog, timeouts,
+    dom, root, body, sheet, requests, navigations, events, focusLog, timeouts,
     hook, hooks, cards, visible, select, message, count, chips, saveForm,
     open: () => root.querySelector('[data-library-open-sheet]').click(),
     // The real page delegates chip clicks to the group, so the click is
@@ -298,7 +303,8 @@ function expected(cards, title, category, level) {
     await sleep(20);
     ok(failing.message().textContent.includes('سقف'), 'a refusal shows the server’s own message');
     ok(failing.message().dataset.state === 'error', 'the message is marked as an error');
-    ok(failing.message().textContent.includes('ارتقا به پلن پرو'), 'a plan-limit refusal offers the upgrade');
+    ok(failing.events.length === 1 && failing.events[0].type === 'pn:project-limit', 'a plan-limit refusal is reported to the page dialog', failing.events.length);
+    ok(failing.events[0] && failing.events[0].detail.code === 'project_limit' && failing.events[0].detail.upgrade === 'پرو', 'the dialog receives the server’s own quota payload');
     ok(failing.navigations.length === 0, 'a refused save does not navigate');
     ok(!failButton.disabled && failButton.textContent === failLabel && !failButton.hasAttribute('aria-busy'), 'a refused save restores the button', failButton.textContent);
 

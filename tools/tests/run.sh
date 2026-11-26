@@ -120,6 +120,17 @@ if wanted library-ui; then
     fi
 fi
 
+# The challenges page has the same kind of test: the filter row and the
+# plan-limit dialog are driven against the real rendered markup.
+if wanted challenges-ui; then
+    if command -v node >/dev/null 2>&1; then
+        printf '\n== challenges-ui\n'
+        if node "$TESTS/tests-challenges-ui.js"; then PASSED=$((PASSED+1)); else FAILED=$((FAILED+1)); say "  FAILED: challenges-ui"; fi
+    else
+        say "  SKIP challenges-ui — no JavaScript engine on this host."
+    fi
+fi
+
 # --- terminal suites ------------------------------------------------------
 TERM_ROOT=/tmp/noventix-terminal-test
 TERM_SERVER=""
