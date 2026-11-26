@@ -53,6 +53,14 @@ function route(): void {
     if ($path==='dashboard/workspace-templates') {
         require_admin(); head_page('مدیریت تمرین‌های پایتون','',true); notice(); ws_admin(); foot_page(true); return;
     }
+    // A personal project's organisation screen: categories and tags, notes and
+    // tasks. The project is resolved with the account's own id, so another
+    // account's id is a 404 here exactly as it is in the editor.
+    if (preg_match('~^dashboard/projects/([1-9][0-9]*)$~D',$path,$projectMatch)) {
+        $u=require_user(); $projectRow=pp_project_row((int)$u['id'],(int)$projectMatch[1]);
+        if (!$projectRow) { page_not_found(); return; }
+        head_page('سازمان پروژه · '.$projectRow['title'],'',true); notice(); pp_project_page($u,$projectRow); foot_page(true); return;
+    }
     $public=[''=>'home','courses'=>'courses','course'=>'course','projects'=>'projects','project'=>'project','about'=>'about','contact'=>'contact','community'=>'community','login'=>'login','verify'=>'verify'];
     if ($path==='' ) { head_page('یادگیری پایتون و هوش مصنوعی با پروژهٔ واقعی','Noventix؛ میزکار کد آنلاین، دوره‌های پروژه‌محور پایتون و هوش مصنوعی و مسیر یادگیری گام‌به‌گام به زبان فارسی. بدون نصب، مستقیم در مرورگر شروع کن.',false,true); notice(); page_landing(); foot_page(); return; }
     if ($path==='landing') { header('Location: '.url(''),true,301); return; }

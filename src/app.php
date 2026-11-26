@@ -7,6 +7,7 @@ require_once __DIR__.'/entitlements.php';
 require_once __DIR__.'/exam.php';
 require_once __DIR__.'/workspace.php';
 require_once __DIR__.'/project_categories.php';
+require_once __DIR__.'/project_productivity.php';
 require_once __DIR__.'/darycheh.php';
 require_once __DIR__.'/darycheh_admin.php';
 require_once __DIR__.'/learning_projects.php';
@@ -569,6 +570,10 @@ function handle_post(string $path): void {
     if (handle_auth_post($path)) return;
     validate_csrf();
     if (str_starts_with($path,'workspace/category/')) project_category_post($path);
+    // Tags, notes and tasks have their own handler: they answer JSON to the
+    // page's own script and a redirect-plus-flash to a plain form, so both
+    // paths run through the same validated operations.
+    if (in_array($path,['workspace/tags','workspace/notes','workspace/tasks'],true)) pp_post($path);
     if (str_starts_with($path,'darycheh/admin/')) dr_admin_post($path);
     if (str_starts_with($path,'darycheh/')) dr_api($path);
     if (str_starts_with($path,'workspace/')) ws_post($path);

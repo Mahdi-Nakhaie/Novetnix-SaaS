@@ -101,11 +101,16 @@ same(ws_usage_storage($titan)['dataset_bytes'],1000,'stale download no longer co
 
 echo "F3 — category name limit matches the column\n";
 same(PROJECT_CATEGORY_FREE_NAME_CHARS,60,'free name limit is 60');
+// Categorising is a Pro feature; the name rule is checked on an account that
+// may actually create a category, so the limit is still the thing under test.
 $rules=project_category_plan_rules(['id'=>$free]);
-$e=thrower(fn()=>project_category_validate($free,$rules,str_repeat('ب',61),''),'61-char name refused');
+$e=thrower(fn()=>project_category_create($free,$rules,str_repeat('ب',60),''),'a free account cannot create a category');
+same(str_contains($e->getMessage(),'پرو'),true,'the refusal names the plan that unlocks it');
+$paidRules=project_category_plan_rules(['id'=>$titan]);
+$e=thrower(fn()=>project_category_validate($titan,$paidRules,str_repeat('ب',61),''),'61-char name refused');
 same(str_contains($e->getMessage(),'۶۰'),true,'refusal names the 60-character limit');
-project_category_create($free,$rules,str_repeat('ب',60),'');
-ok('60-character name accepted');
+project_category_create($titan,$paidRules,str_repeat('ب',60),'');
+ok('60-character name accepted on a paid account');
 
 echo "F6 — a concurrency slot is taken per live run and stale ones are swept\n";
 $silver=account('09993000005','pro');

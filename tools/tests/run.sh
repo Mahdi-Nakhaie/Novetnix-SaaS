@@ -63,6 +63,20 @@ wanted() {
 fresh_db() {
     rm -rf "$1"; mkdir -p "$1"
     sqlite3 "$1/db.sqlite" < "$ROOT/database/schema.sqlite.sql"
+    # The base schema has never carried the later additions; a fresh database is
+    # built the same way production was, by applying the migrations in order, so
+    # the integrity suite tests the real end state instead of a fixture gap.
+    # A few migrations add a column the base schema already declares, and SQLite
+    # reports that as a duplicate; it is the expected no-op, not a broken file,
+    # so only that message is tolerated and anything else fails the build.
+    local migration out
+    for migration in $(ls "$ROOT"/database/migrations/*.sqlite.sql | sort); do
+        out=$(sqlite3 "$1/db.sqlite" < "$migration" 2>&1) && continue
+        if printf '%s\n' "$out" | grep -qvE 'duplicate column name|already exists'; then
+            printf '  migration %s: %s\n' "$(basename "$migration")" "$out" >&2
+            return 1
+        fi
+    done
 }
 
 mkdir -p "$WORK"
@@ -86,6 +100,7 @@ db_suites=(
     "data-integrity|tests-data-integrity.php|DATA_DB"
     "project-library|tests-project-library.php|LIBRARY_DB"
     "workspace-lifecycle|tests-workspace-lifecycle.php|LIFECYCLE_DB"
+    "project-productivity|tests-project-productivity.php|PRODUCTIVITY_DB"
 )
 for entry in "${db_suites[@]}"; do
     IFS='|' read -r name file var <<<"$entry"
@@ -134,6 +149,17 @@ if wanted challenges-ui; then
         if node "$TESTS/tests-challenges-ui.js"; then PASSED=$((PASSED+1)); else FAILED=$((FAILED+1)); say "  FAILED: challenges-ui"; fi
     else
         say "  SKIP challenges-ui — no JavaScript engine on this host."
+    fi
+fi
+
+# The project organisation page has the same kind of test: the real rendered
+# hub is driven against productivity.js, which only removes page reloads.
+if wanted productivity-ui; then
+    if command -v node >/dev/null 2>&1; then
+        printf '\n== productivity-ui\n'
+        if node "$TESTS/tests-productivity-ui.js"; then PASSED=$((PASSED+1)); else FAILED=$((FAILED+1)); say "  FAILED: productivity-ui"; fi
+    else
+        say "  SKIP productivity-ui — no JavaScript engine on this host."
     fi
 fi
 

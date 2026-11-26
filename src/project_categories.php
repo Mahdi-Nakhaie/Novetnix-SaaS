@@ -61,6 +61,7 @@ function project_category_list(int $userId): array {
     return q('SELECT c.*,(SELECT COUNT(*) FROM projects p WHERE p.category_id=c.id AND p.user_id=c.user_id) AS project_count FROM project_categories c WHERE c.user_id=? ORDER BY c.name',[$userId])->fetchAll();
 }
 function project_category_create(int $userId,array $rules,mixed $name,mixed $description): int {
+    project_category_require_paid($rules,'ساخت دسته‌بندی');
     $clean=project_category_validate($userId,$rules,$name,$description);
     $pdo=db(); $ownsTransaction=!$pdo->inTransaction();
     if ($ownsTransaction) $pdo->beginTransaction();
