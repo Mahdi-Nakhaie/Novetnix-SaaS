@@ -166,7 +166,7 @@ function ws_index(array $u): void {
     }
 
     // The educational catalogue: browse, filter and save into the personal list.
-    echo '<script src="/assets/library.js?v=2" defer></script>';
+    echo '<script src="/assets/library.js?v=3" defer></script>';
     ws_library($u);
 
     echo '<div class="pn-projects__section"><div class="pn-projects__head"><span class="pn-projects__head-icon" aria-hidden="true">'.panel_icon('badge',18).'</span><h2>تمرین‌های منتشرشده</h2><span class="pn-projects__count">'.fa(count($templates)).' تمرین در دسترس</span></div>';
