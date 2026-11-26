@@ -85,6 +85,7 @@ db_suites=(
     "panel-projects|tests-panel-projects.php|PANEL_PROJECTS_DB"
     "data-integrity|tests-data-integrity.php|DATA_DB"
     "project-library|tests-project-library.php|LIBRARY_DB"
+    "workspace-lifecycle|tests-workspace-lifecycle.php|LIFECYCLE_DB"
 )
 for entry in "${db_suites[@]}"; do
     IFS='|' read -r name file var <<<"$entry"
