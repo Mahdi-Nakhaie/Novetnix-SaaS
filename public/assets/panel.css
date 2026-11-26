@@ -33,6 +33,29 @@ body.is-panel:not(.is-admin) {
 
 body.is-panel.pn-collapsed:not(.is-admin) { --pn-side-w: var(--nv-sidebar-collapsed); }
 
+/* The panel's own type scale.
+   Persian loses its letter joins and its ascenders long before Latin does, so
+   the sizes this panel inherited — 12 to 14px for labels and 14px for body
+   copy — read as a grey smear rather than as text. These steps sit one notch
+   above the design-system defaults and are the only sizes the workspace,
+   category, recycle-bin, library and challenge rules use, so a card title can
+   never drift out of proportion with its description or its button. Body copy
+   and every label on a surface start at 15px; sentences start at 17px. The one
+   smaller step, 13px, belongs to the chrome alone: sidebar group names, the
+   account line in the top bar and the library's result count. */
+body.is-panel:not(.is-admin) {
+  --pn-text-micro: 0.8125rem;  /* 13px — chrome only: sidebar, top bar, counts */
+  --pn-text-plate: 0.875rem;   /* 14px — state plates, counts, figure labels */
+  --pn-text-small: 0.9375rem;  /* 15px — dates, notes, secondary links      */
+  --pn-text-body: 1.0625rem;   /* 17px — descriptions, fields, buttons      */
+  --pn-text-lead: 1.125rem;    /* 18px — section lead, inner heading        */
+  --pn-text-title: 1.3125rem;  /* 21px — card title                         */
+  --pn-text-head: 1.5rem;      /* 24px — section heading                    */
+  --pn-text-figure: 2rem;      /* 32px — the four figures                   */
+  --pn-lh-body: 1.9;
+  --pn-lh-title: 1.6;
+}
+
 /* ==========================================================================
    Sidebar
    ========================================================================== */
@@ -95,7 +118,7 @@ body.is-panel:not(.is-admin) .sidebar {
 }
 
 .pn-brand__text small {
-  font-size: 0.72rem;
+  font-size: var(--pn-text-micro);
   color: #a99cc4;
   font-weight: 600;
   white-space: nowrap;
@@ -144,7 +167,7 @@ body.is-panel:not(.is-admin) .pn-nav__group { display: grid; gap: 0.15rem; }
 
 body.is-panel:not(.is-admin) .pn-nav__label {
   padding: 0 0.7rem 0.35rem;
-  font-size: 0.7rem;
+  font-size: var(--pn-text-micro);
   font-weight: 700;
   letter-spacing: 0.04em;
   color: #8d80a8;
@@ -161,7 +184,7 @@ body.is-panel:not(.is-admin) .pn-nav__item {
   padding: 0.5rem 0.7rem;
   border-radius: 10px;
   color: #c9c0dd;
-  font-size: 0.88rem;
+  font-size: 0.875rem;
   font-weight: 600;
   text-decoration: none;
   transition: background-color 0.16s ease, color 0.16s ease;
@@ -245,7 +268,7 @@ body.is-panel:not(.is-admin) .pn-nav__text {
   background: transparent;
   color: #b3a8c9;
   font: inherit;
-  font-size: 0.84rem;
+  font-size: 0.875rem;
   font-weight: 600;
   text-align: start;
   text-decoration: none;
@@ -299,7 +322,7 @@ body.is-panel:not(.is-admin) .panel-top {
   top: 0;
   z-index: 20;
   font-weight: 600;
-  font-size: 0.9rem;
+  font-size: 0.9375rem;
 }
 
 .pn-crumb {
@@ -309,13 +332,13 @@ body.is-panel:not(.is-admin) .panel-top {
 }
 
 .pn-crumb span {
-  font-size: 0.72rem;
+  font-size: var(--pn-text-micro);
   font-weight: 600;
   color: var(--pn-muted);
 }
 
 .pn-crumb strong {
-  font-size: 0.98rem;
+  font-size: 1rem;
   font-weight: 800;
   color: var(--pn-ink);
   line-height: 1.5;
@@ -341,7 +364,7 @@ body.is-panel:not(.is-admin) .panel-top {
   border: 1px solid var(--pn-line);
   border-radius: 999px;
   color: var(--pn-ink-2);
-  font-size: 0.82rem;
+  font-size: 0.875rem;
   font-weight: 700;
   text-decoration: none;
   transition: border-color 0.18s ease, color 0.18s ease, background-color 0.18s ease;
@@ -369,7 +392,7 @@ body.is-panel:not(.is-admin) .panel-top {
 }
 
 .pn-account strong {
-  font-size: 0.85rem;
+  font-size: 0.9375rem;
   font-weight: 700;
   line-height: 1.5;
   overflow: hidden;
@@ -379,7 +402,7 @@ body.is-panel:not(.is-admin) .panel-top {
 }
 
 .pn-account span {
-  font-size: 0.72rem;
+  font-size: var(--pn-text-micro);
   color: var(--pn-muted);
 }
 
@@ -392,7 +415,7 @@ body.is-panel:not(.is-admin) .panel-avatar {
   background: var(--pn-brand-soft);
   color: var(--pn-brand);
   font-weight: 800;
-  font-size: 0.95rem;
+  font-size: 1rem;
 }
 
 body.is-panel:not(.is-admin) .panel-menu {
@@ -483,12 +506,12 @@ body.is-panel:not(.is-admin) .pn-progress > span {
   border-radius: 12px;
   background: #fff5f7;
   color: #8c1c33;
-  font-size: 0.9rem;
+  font-size: 0.9375rem;
   line-height: 1.9;
 }
 
 .pn-nav-error p { margin: 0; flex: 1 1 240px; }
-.pn-nav-error .pn-btn { min-height: 38px; padding: 0.35rem 1rem; font-size: 0.85rem; }
+.pn-nav-error .pn-btn { min-height: 38px; padding: 0.35rem 1rem; font-size: 0.875rem; }
 
 body.is-panel:not(.is-admin) .panel-heading {
   margin: 0;
@@ -515,7 +538,7 @@ body.is-panel:not(.is-admin) .panel-heading h1 {
 body.is-panel:not(.is-admin) .panel-heading p {
   margin: 0;
   color: var(--pn-muted);
-  font-size: 0.94rem;
+  font-size: 1rem;
   line-height: 1.9;
   max-width: 70ch;
 }
@@ -596,7 +619,7 @@ body.is-panel:not(.is-admin) .stat-card:hover {
 
 body.is-panel:not(.is-admin) .stat-card span {
   color: var(--pn-muted);
-  font-size: 0.8rem;
+  font-size: 0.875rem;
   font-weight: 700;
 }
 
@@ -617,7 +640,7 @@ body.is-panel:not(.is-admin) .list-item {
 }
 
 body.is-panel:not(.is-admin) .list-item h3 { font-size: 1.05rem; margin: 0.3rem 0; }
-body.is-panel:not(.is-admin) .list-item p { font-size: 0.92rem; line-height: 1.9; }
+body.is-panel:not(.is-admin) .list-item p { font-size: 1rem; line-height: 1.9; }
 
 body.is-panel:not(.is-admin) .empty-state {
   background: var(--pn-surface);
@@ -630,13 +653,13 @@ body.is-panel:not(.is-admin) .empty-state {
 
 body.is-panel:not(.is-admin) .empty-state a { color: var(--pn-brand); font-weight: 800; }
 
-body.is-panel:not(.is-admin) .panel-card table { font-size: 0.88rem; }
+body.is-panel:not(.is-admin) .panel-card table { font-size: 0.9375rem; }
 
 body.is-panel:not(.is-admin) .panel-card thead th {
   background: #faf8fd;
   color: var(--pn-ink-2);
   font-weight: 800;
-  font-size: 0.82rem;
+  font-size: 0.875rem;
   text-align: start;
   padding: 0.7rem 0.9rem;
   border-bottom: 1px solid var(--pn-line);
@@ -655,7 +678,7 @@ body.is-panel:not(.is-admin) .panel-card tbody td {
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
-  font-size: 0.8rem;
+  font-size: 0.875rem;
   font-weight: 800;
   letter-spacing: 0.02em;
   color: var(--pn-brand);
@@ -721,12 +744,13 @@ body.is-panel:not(.is-admin) .panel-card tbody td {
   align-items: center;
   justify-content: center;
   gap: var(--nv-s2);
-  min-height: var(--nv-touch);
+  min-height: 46px;
   padding: var(--nv-s3) var(--nv-s5);
   border: 1px solid transparent;
   border-radius: var(--nv-r-md);
   font: inherit;
-  font-size: var(--nv-body);
+  font-size: var(--pn-text-body);
+  line-height: 1.5;
   font-weight: 600;
   text-align: center;
   text-decoration: none;
@@ -809,7 +833,7 @@ body.is-panel:not(.is-admin) .panel-card tbody td {
 }
 
 .pn-ring__inner small {
-  font-size: 0.7rem;
+  font-size: var(--pn-text-micro);
   font-weight: 700;
   color: var(--pn-muted);
 }
@@ -823,7 +847,7 @@ body.is-panel:not(.is-admin) .panel-card tbody td {
   border-radius: 999px;
   background: var(--pn-brand-soft);
   color: var(--pn-brand);
-  font-size: 0.76rem;
+  font-size: 0.875rem;
   font-weight: 800;
 }
 
@@ -857,9 +881,9 @@ body.is-panel:not(.is-admin) .panel-card tbody td {
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
-  padding: 0.28rem 0.75rem;
+  padding: 0.32rem 0.8rem;
   border-radius: 999px;
-  font-size: 0.75rem;
+  font-size: var(--pn-text-plate);
   font-weight: 800;
   white-space: nowrap;
 }
@@ -884,7 +908,7 @@ body.is-panel:not(.is-admin) .panel-card tbody td {
 }
 
 .pn-continue__lesson span {
-  font-size: 0.76rem;
+  font-size: 0.875rem;
   font-weight: 700;
   color: var(--pn-muted);
 }
@@ -897,7 +921,7 @@ body.is-panel:not(.is-admin) .panel-card tbody td {
 }
 
 .pn-continue__lesson small {
-  font-size: 0.8rem;
+  font-size: 0.875rem;
   color: var(--pn-ink-2);
 }
 
@@ -923,7 +947,7 @@ body.is-panel:not(.is-admin) .panel-card tbody td {
   justify-content: space-between;
   gap: 0.75rem;
   flex-wrap: wrap;
-  font-size: 0.8rem;
+  font-size: 0.875rem;
   font-weight: 600;
   color: var(--pn-muted);
 }
@@ -987,7 +1011,7 @@ a.pn-stat:focus-visible {
 .pn-stat > div { display: grid; gap: 0.1rem; min-width: 0; }
 
 .pn-stat__label {
-  font-size: 0.78rem;
+  font-size: 0.875rem;
   font-weight: 700;
   color: var(--pn-muted);
 }
@@ -1000,7 +1024,7 @@ a.pn-stat:focus-visible {
 }
 
 .pn-stat small {
-  font-size: 0.74rem;
+  font-size: var(--pn-text-micro);
   color: var(--pn-muted);
   line-height: 1.7;
 }
@@ -1032,7 +1056,7 @@ a.pn-stat:focus-visible {
 .pn-card p {
   margin: 0;
   color: var(--pn-ink-2);
-  font-size: 0.92rem;
+  font-size: 1rem;
   line-height: 1.95;
 }
 
@@ -1064,14 +1088,14 @@ a.pn-stat:focus-visible {
 .pn-account-list > div:last-child { border-block-end: 0; }
 
 .pn-account-list dt {
-  font-size: 0.82rem;
+  font-size: 0.875rem;
   color: var(--pn-muted);
   font-weight: 600;
 }
 
 .pn-account-list dd {
   margin: 0;
-  font-size: 0.9rem;
+  font-size: 1rem;
   font-weight: 700;
   color: var(--pn-ink);
   overflow-wrap: anywhere;
@@ -1091,12 +1115,12 @@ a.pn-stat:focus-visible {
 body.is-panel:not(.is-admin) {
   background-color: var(--bg);
   background-image:
-    linear-gradient(180deg, rgb(106 13 173 / 0.045) 0 1px, transparent 1px),
-    linear-gradient(90deg, rgb(106 13 173 / 0.045) 0 1px, transparent 1px),
-    radial-gradient(120% 60% at 86% 0%, rgb(106 13 173 / 0.09), transparent 70%),
-    radial-gradient(110% 55% at 2% 100%, rgb(184 134 11 / 0.075), transparent 72%),
+    linear-gradient(180deg, rgb(106 13 173 / 0.03) 0 1px, transparent 1px),
+    linear-gradient(90deg, rgb(106 13 173 / 0.03) 0 1px, transparent 1px),
+    radial-gradient(120% 60% at 86% 0%, rgb(106 13 173 / 0.07), transparent 70%),
+    radial-gradient(110% 55% at 2% 100%, rgb(184 134 11 / 0.055), transparent 72%),
     linear-gradient(180deg, rgb(247 245 251), rgb(244 240 250));
-  background-size: 96px 96px, 96px 96px, 100% 100%, 100% 100%, 100% 100%;
+  background-size: 104px 104px, 104px 104px, 100% 100%, 100% 100%, 100% 100%;
   background-repeat: repeat, repeat, no-repeat, no-repeat, no-repeat;
   background-attachment: scroll;
 }
@@ -1125,7 +1149,7 @@ body.is-panel:not(.is-admin) .pn-canvas-head .pn-eyebrow {
   align-items: center;
   gap: var(--nv-s2);
   color: var(--nv-gold-strong);
-  font-size: 0.78rem;
+  font-size: var(--pn-text-small);
   font-weight: 800;
   letter-spacing: 0.04em;
 }
@@ -1135,7 +1159,7 @@ body.is-panel:not(.is-admin) .pn-canvas-head .pn-eyebrow svg { width: 14px; heig
 body.is-panel:not(.is-admin) .pn-canvas-head h2 {
   margin: 0;
   color: var(--nv-text);
-  font-size: clamp(1.15rem, 1.4vw, 1.4rem);
+  font-size: clamp(1.35rem, 1.6vw, 1.65rem);
   font-weight: 800;
   line-height: 1.5;
   letter-spacing: -0.01em;
@@ -1145,7 +1169,7 @@ body.is-panel:not(.is-admin) .pn-canvas-head p {
   margin: 0;
   max-width: 68ch;
   color: var(--nv-text-2);
-  font-size: 0.92rem;
+  font-size: var(--pn-text-body);
   line-height: 1.95;
 }
 
@@ -1158,7 +1182,7 @@ body.is-panel:not(.is-admin) .pn-canvas-head__count {
   border-radius: var(--nv-r-full);
   background: #fff;
   color: var(--nv-text-2);
-  font-size: 0.82rem;
+  font-size: var(--pn-text-plate);
   font-weight: 700;
   white-space: nowrap;
   box-shadow: var(--nv-shadow-sm);
@@ -1200,42 +1224,42 @@ body.is-panel:not(.is-admin) .pn-command__search-icon {
 
 body.is-panel:not(.is-admin) .pn-command__search input {
   width: 100%;
-  min-height: 48px;
-  padding-inline: 2.6rem 1rem;
+  min-height: 52px;
+  padding-inline: 2.75rem 1rem;
   border: 1px solid var(--nv-border-strong);
   border-radius: var(--nv-r-md);
   background: #fff;
   color: var(--nv-text);
   font: inherit;
-  font-size: 0.95rem;
+  font-size: var(--pn-text-body);
   transition: border-color var(--nv-t-fast) var(--nv-ease), box-shadow var(--nv-t-fast) var(--nv-ease);
 }
 
 body.is-panel:not(.is-admin) .pn-command__field {
   display: flex;
   flex-direction: column;
-  gap: 0.3rem;
+  gap: 0.35rem;
   min-width: 0;
 }
 
 body.is-panel:not(.is-admin) .pn-command__field > span {
   padding-inline-start: 0.15rem;
   color: var(--nv-text-2);
-  font-size: 0.72rem;
-  font-weight: 800;
-  letter-spacing: 0.02em;
+  font-size: var(--pn-text-plate);
+  font-weight: 700;
+  letter-spacing: 0;
 }
 
 body.is-panel:not(.is-admin) .pn-command__field select {
   width: 100%;
-  min-height: 48px;
-  padding-inline: 0.9rem 2.1rem;
+  min-height: 52px;
+  padding-inline: 0.9rem 2.2rem;
   border: 1px solid var(--nv-border-strong);
   border-radius: var(--nv-r-md);
   background: #fff;
   color: var(--nv-text);
   font: inherit;
-  font-size: 0.92rem;
+  font-size: var(--pn-text-body);
   cursor: pointer;
   appearance: none;
   background-image: linear-gradient(45deg, transparent 50%, var(--nv-slate) 50%), linear-gradient(135deg, var(--nv-slate) 50%, transparent 50%);
@@ -1260,14 +1284,14 @@ body.is-panel:not(.is-admin) .pn-command__sheet {
   align-items: center;
   justify-content: center;
   gap: var(--nv-s2);
-  min-height: 48px;
+  min-height: 52px;
   padding-inline: var(--nv-s4);
   border: 1px solid var(--nv-border-strong);
   border-radius: var(--nv-r-md);
   background: var(--nv-surface-2);
   color: var(--nv-text);
   font: inherit;
-  font-size: 0.9rem;
+  font-size: var(--pn-text-body);
   font-weight: 700;
   cursor: pointer;
 }
@@ -1278,10 +1302,10 @@ body.is-panel:not(.is-admin) .pn-command__sheet:hover { border-color: var(--nv-p
    way, so the eye always meets heading → one sentence → content. */
 body.is-panel:not(.is-admin) .pn-section-note {
   margin: 0;
-  max-width: 78ch;
-  color: var(--pn-muted);
-  font-size: 0.86rem;
-  line-height: 1.95;
+  max-width: 70ch;
+  color: var(--pn-ink-2);
+  font-size: var(--pn-text-small);
+  line-height: 1.9;
 }
 
 /* Empty state: one shape for "nothing here", whether the cause is an empty
@@ -1314,7 +1338,7 @@ body.is-panel:not(.is-admin) .pn-empty__icon {
 
 body.is-panel:not(.is-admin) .pn-empty h3 {
   margin: 0;
-  font-size: 1.05rem;
+  font-size: var(--pn-text-lead);
   font-weight: 800;
   line-height: 1.7;
 }
@@ -1323,7 +1347,7 @@ body.is-panel:not(.is-admin) .pn-empty p {
   margin: 0;
   max-width: 46ch;
   color: var(--pn-ink-2);
-  font-size: 0.92rem;
+  font-size: var(--pn-text-body);
   line-height: 1.95;
 }
 
@@ -1337,9 +1361,10 @@ body.is-panel:not(.is-admin) .pn-empty p {
    The learner's own workspaces, the published exercises, the recycle bin and
    the catalogue picker. The hero carries the page's real figures and one row of
    quick actions; the rest of the page works with elevation, hairline accents and
-   real values so text stays the loudest thing on screen. Type follows the
-   design-system scale — body 15px, nothing meaningful under 13px — and spacing
-   follows the 4pt scale.
+   real values so text stays the loudest thing on screen. Every size here comes
+   from the panel's own type scale: sentences at 17px, card titles at 21px, and
+   nothing meaningful under the 14px state plates. Spacing follows the 4pt
+   scale and grew with the type, so the page reads as calmer, not as denser.
    ========================================================================== */
 body.is-panel:not(.is-admin) .pn-projects {
   display: flex;
@@ -1380,18 +1405,18 @@ body.is-panel:not(.is-admin) .pn-projects__intro {
 
 body.is-panel:not(.is-admin) .pn-projects__intro h1 {
   margin: 0;
-  font-size: clamp(1.85rem, 3.1vw, 2.6rem);
-  line-height: 1.3;
+  font-size: clamp(2.05rem, 3.4vw, 2.9rem);
+  line-height: 1.25;
   font-weight: 800;
   letter-spacing: -0.015em;
 }
 
 body.is-panel:not(.is-admin) .pn-projects__intro p {
   margin: 0;
-  max-width: 56ch;
+  max-width: 48ch;
   color: var(--pn-ink-2);
-  font-size: 1.02rem;
-  line-height: 2.05;
+  font-size: var(--pn-text-lead);
+  line-height: var(--pn-lh-body);
 }
 
 /* --- Quick actions: their own second row, under the copy and the figures --
@@ -1427,24 +1452,24 @@ body.is-panel:not(.is-admin) .pn-projects__quick .pn-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 11.5rem;
-  min-height: 48px;
+  min-width: 12.75rem;
+  min-height: 52px;
   padding-inline: var(--nv-s5);
   white-space: nowrap;
-  font-size: 0.95rem;
+  font-size: var(--pn-text-body);
 }
 
 body.is-panel:not(.is-admin) .pn-projects__quick input {
   flex: 1 1 auto;
   min-width: 0;
-  min-height: 48px;
-  padding: 0.6rem 1rem;
+  min-height: 52px;
+  padding: 0.65rem 1.1rem;
   border: 1px solid var(--nv-border-strong);
   border-radius: var(--nv-r-md);
   background: #fff;
   color: var(--pn-ink);
   font: inherit;
-  font-size: 0.95rem;
+  font-size: var(--pn-text-body);
   transition: border-color var(--nv-t-fast) var(--nv-ease), box-shadow var(--nv-t-fast) var(--nv-ease);
 }
 
@@ -1481,7 +1506,7 @@ body.is-panel:not(.is-admin) .pn-projects__kpi {
   align-items: center;
   gap: 0 var(--nv-s3);
   min-width: 0;
-  padding: var(--nv-s4);
+  padding: var(--nv-s4) var(--nv-s5);
   border: 1px solid var(--pn-line);
   border-radius: var(--nv-r-lg);
   background: rgb(255 255 255 / 0.9);
@@ -1499,8 +1524,8 @@ body.is-panel:not(.is-admin) .pn-projects__kpi-icon {
   grid-area: icon;
   display: grid;
   place-items: center;
-  width: 38px;
-  height: 38px;
+  width: 42px;
+  height: 42px;
   flex: none;
   border-radius: var(--nv-r-md);
   background: var(--nv-purple-soft);
@@ -1526,7 +1551,7 @@ body.is-panel:not(.is-admin) .pn-projects__kpis dt {
   grid-area: label;
   min-width: 0;
   color: var(--pn-ink-2);
-  font-size: 0.86rem;
+  font-size: var(--pn-text-small);
   font-weight: 700;
   line-height: 1.6;
 }
@@ -1535,9 +1560,9 @@ body.is-panel:not(.is-admin) .pn-projects__kpis dd {
   grid-area: value;
   margin: 0;
   color: var(--pn-ink);
-  font-size: 1.7rem;
+  font-size: var(--pn-text-figure);
   font-weight: 800;
-  line-height: 1.25;
+  line-height: 1.15;
   font-variant-numeric: tabular-nums;
 }
 
@@ -1575,9 +1600,10 @@ body.is-panel:not(.is-admin) .pn-projects__head-icon {
 
 body.is-panel:not(.is-admin) .pn-projects__head h2 {
   margin: 0;
-  font-size: 1.35rem;
+  font-size: var(--pn-text-head);
   font-weight: 800;
-  line-height: 1.5;
+  line-height: 1.45;
+  letter-spacing: -0.01em;
 }
 
 body.is-panel:not(.is-admin) .pn-projects__head .pn-projects__count {
@@ -1587,7 +1613,7 @@ body.is-panel:not(.is-admin) .pn-projects__head .pn-projects__count {
   border-radius: var(--nv-r-full);
   background: var(--nv-surface-2);
   color: var(--pn-ink-2);
-  font-size: 0.86rem;
+  font-size: var(--pn-text-plate);
   font-weight: 700;
   line-height: 1.8;
   white-space: nowrap;
@@ -1605,8 +1631,8 @@ body.is-panel:not(.is-admin) .pn-projects__scope {
   gap: var(--nv-s1);
   max-width: 100%;
   min-width: 0;
-  margin: 0 0 0.4rem;
-  padding: 0.3rem;
+  margin: 0 0 0.5rem;
+  padding: 0.35rem;
   border: 1px solid var(--pn-line);
   border-radius: var(--nv-r-full);
   background: rgb(255 255 255 / 0.78);
@@ -1622,13 +1648,13 @@ body.is-panel:not(.is-admin) .pn-projects__scope a {
   align-items: center;
   gap: var(--nv-s2);
   flex: 0 0 auto;
-  min-height: 40px;
-  padding: var(--nv-s2) var(--nv-s4);
+  min-height: 44px;
+  padding: 0.45rem var(--nv-s4);
   border: 1px solid transparent;
   border-radius: var(--nv-r-full);
   background: transparent;
   color: var(--pn-ink-2);
-  font-size: 0.92rem;
+  font-size: var(--pn-text-small);
   font-weight: 700;
   white-space: nowrap;
   text-decoration: none;
@@ -1669,7 +1695,7 @@ body.is-panel:not(.is-admin) .pn-projects__scope a span {
   border-radius: var(--nv-r-full);
   background: var(--nv-surface-2);
   color: var(--pn-muted);
-  font-size: 0.8125rem;
+  font-size: var(--pn-text-plate);
   font-weight: 800;
   font-variant-numeric: tabular-nums;
 }
@@ -1691,7 +1717,7 @@ body.is-panel:not(.is-admin) .pn-projects__scope a[aria-current="page"] span {
 /* --- Cards --------------------------------------------------------------- */
 body.is-panel:not(.is-admin) .pn-projects__grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 360px), 1fr));
   gap: var(--nv-s6);
   margin: 0;
   padding: 0;
@@ -1704,7 +1730,7 @@ body.is-panel:not(.is-admin) .pn-project {
   flex-direction: column;
   gap: var(--nv-s3);
   min-width: 0;
-  padding: var(--nv-s5) var(--nv-s5) var(--nv-s4);
+  padding: var(--nv-s5);
   border: 1px solid var(--nv-border);
   border-radius: var(--nv-r-lg);
   background: #fff;
@@ -1785,7 +1811,7 @@ body.is-panel:not(.is-admin) .pn-project__topic {
   min-width: 0;
   overflow: hidden;
   color: var(--nv-gold-strong);
-  font-size: 0.86rem;
+  font-size: var(--pn-text-plate);
   font-weight: 800;
   letter-spacing: 0.01em;
   white-space: nowrap;
@@ -1815,7 +1841,7 @@ body.is-panel:not(.is-admin) .pn-project__index {
   border-radius: var(--nv-r-md);
   background: linear-gradient(160deg, var(--nv-purple-soft), #fff);
   color: var(--nv-purple-strong);
-  font-size: 0.86rem;
+  font-size: var(--pn-text-plate);
   font-weight: 800;
   font-variant-numeric: tabular-nums;
   box-shadow: inset 0 1px 0 #fff;
@@ -1824,8 +1850,8 @@ body.is-panel:not(.is-admin) .pn-project__index {
 body.is-panel:not(.is-admin) .pn-projects .pn-status {
   gap: var(--nv-s2);
   flex: none;
-  padding: 0.32rem 0.8rem;
-  font-size: 0.8125rem;
+  padding: 0.34rem 0.85rem;
+  font-size: var(--pn-text-plate);
   white-space: nowrap;
 }
 
@@ -1845,12 +1871,12 @@ body.is-panel:not(.is-admin) .pn-project h3 {
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   margin: 0;
-  min-height: 3.5em;
+  min-height: 3.2em;
   overflow: hidden;
   overflow-wrap: anywhere;
-  font-size: 1.15rem;
+  font-size: var(--pn-text-title);
   font-weight: 800;
-  line-height: 1.75;
+  line-height: var(--pn-lh-title);
 }
 
 body.is-panel:not(.is-admin) .pn-project h3 a {
@@ -1867,8 +1893,8 @@ body.is-panel:not(.is-admin) .pn-project h3 a:hover {
 body.is-panel:not(.is-admin) .pn-project__desc {
   margin: 0;
   color: var(--pn-ink-2);
-  font-size: 0.95rem;
-  line-height: 1.9;
+  font-size: var(--pn-text-body);
+  line-height: var(--pn-lh-body);
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
@@ -1881,14 +1907,19 @@ body.is-panel:not(.is-admin) .pn-project__desc {
    live card, two on a trashed one — so the row never wraps and never clips. */
 body.is-panel:not(.is-admin) .pn-project__meta {
   display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--nv-s2);
   margin: 0;
-  padding: var(--nv-s3);
+  padding: var(--nv-s3) var(--nv-s4);
   border: 1px solid var(--nv-border);
   border-radius: var(--nv-r-md);
   background: var(--nv-surface-2);
+}
+
+/* Three figures on a live card: the date gets the wider track, because it is
+   the one value that cannot be shortened without becoming wrong. */
+body.is-panel:not(.is-admin) .pn-project__meta:has(> div:nth-child(3)) {
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 0.72fr) minmax(0, 1.48fr);
 }
 
 body.is-panel:not(.is-admin) .pn-project__meta > div {
@@ -1907,7 +1938,7 @@ body.is-panel:not(.is-admin) .pn-project__meta > div:first-child {
 
 body.is-panel:not(.is-admin) .pn-project__meta dt {
   color: var(--pn-muted);
-  font-size: 0.8125rem;
+  font-size: var(--pn-text-plate);
   font-weight: 700;
   line-height: 1.8;
   white-space: nowrap;
@@ -1918,7 +1949,7 @@ body.is-panel:not(.is-admin) .pn-project__meta dt {
 body.is-panel:not(.is-admin) .pn-project__meta dd {
   margin: 0;
   color: var(--pn-ink);
-  font-size: 0.9rem;
+  font-size: var(--pn-text-small);
   font-weight: 800;
   line-height: 1.7;
   font-variant-numeric: tabular-nums;
@@ -1948,9 +1979,9 @@ body.is-panel:not(.is-admin) .pn-project__foot .stack-form {
 body.is-panel:not(.is-admin) .pn-project__foot .pn-btn,
 body.is-panel:not(.is-admin) .pn-project__foot .stack-form .pn-btn {
   width: 100%;
-  min-height: 44px;
+  min-height: 46px;
   padding: var(--nv-s2) var(--nv-s3);
-  font-size: 0.9rem;
+  font-size: var(--pn-text-body);
   white-space: nowrap;
 }
 
@@ -1976,13 +2007,13 @@ body.is-panel:not(.is-admin) .pn-project__tools .pn-category__edit {
 }
 
 body.is-panel:not(.is-admin) .pn-project__tools .pn-category__edit > summary {
-  font-size: 0.875rem;
+  font-size: var(--pn-text-small);
 }
 
 body.is-panel:not(.is-admin) .pn-project__note {
   margin: 0;
   color: var(--pn-muted);
-  font-size: 0.86rem;
+  font-size: var(--pn-text-small);
   line-height: 1.9;
 }
 
@@ -2030,7 +2061,7 @@ body.is-panel:not(.is-admin) .pn-project.is-compact {
 
 body.is-panel:not(.is-admin) .pn-project.is-compact h3 {
   min-height: 0;
-  font-size: 1rem;
+  font-size: var(--pn-text-lead);
   line-height: 1.6;
 }
 
@@ -2047,7 +2078,7 @@ body.is-panel:not(.is-admin) .pn-projects__empty {
 }
 
 body.is-panel:not(.is-admin) .pn-projects__empty strong {
-  font-size: 1.1rem;
+  font-size: var(--pn-text-lead);
   font-weight: 800;
 }
 
@@ -2055,7 +2086,7 @@ body.is-panel:not(.is-admin) .pn-projects__empty p {
   margin: 0 0 var(--nv-s2);
   max-width: 62ch;
   color: var(--pn-muted);
-  font-size: 0.95rem;
+  font-size: var(--pn-text-body);
   line-height: 2;
 }
 
@@ -2078,7 +2109,7 @@ body.is-panel:not(.is-admin) .pn-projects__trash > summary {
   display: flex;
   align-items: center;
   gap: var(--nv-s3);
-  min-height: 64px;
+  min-height: 70px;
   padding-block: var(--nv-s3);
   color: var(--pn-ink);
   cursor: pointer;
@@ -2090,8 +2121,8 @@ body.is-panel:not(.is-admin) .pn-projects__trash > summary::-webkit-details-mark
 body.is-panel:not(.is-admin) .pn-trash__icon {
   display: inline-grid;
   place-items: center;
-  width: 38px;
-  height: 38px;
+  width: 42px;
+  height: 42px;
   flex: none;
   border: 1px solid var(--nv-border-strong);
   border-radius: var(--nv-r-md);
@@ -2100,7 +2131,7 @@ body.is-panel:not(.is-admin) .pn-trash__icon {
 }
 
 body.is-panel:not(.is-admin) .pn-trash__title {
-  font-size: 1.05rem;
+  font-size: var(--pn-text-lead);
   font-weight: 800;
   line-height: 1.5;
 }
@@ -2111,7 +2142,7 @@ body.is-panel:not(.is-admin) .pn-trash__count {
   border-radius: var(--nv-r-full);
   background: var(--nv-surface-2);
   color: var(--pn-ink-2);
-  font-size: 0.8125rem;
+  font-size: var(--pn-text-plate);
   font-weight: 800;
   line-height: 1.8;
   white-space: nowrap;
@@ -2154,7 +2185,7 @@ body.is-panel:not(.is-admin) .pn-trash__note {
   border-radius: var(--nv-r-md);
   background: var(--nv-gold-soft);
   color: #6b4f08;
-  font-size: 0.9rem;
+  font-size: var(--pn-text-small);
   line-height: 1.95;
 }
 
@@ -2175,7 +2206,7 @@ body.is-panel:not(.is-admin) .pn-trash__empty {
   border: 1.5px dashed var(--nv-border);
   border-radius: var(--nv-r-lg);
   color: var(--pn-muted);
-  font-size: 0.92rem;
+  font-size: var(--pn-text-body);
   line-height: 1.95;
 }
 
@@ -2208,7 +2239,7 @@ body.is-panel:not(.is-admin) .pn-projects__picker > summary {
   gap: var(--nv-s3);
   min-height: 56px;
   padding-block: var(--nv-s3);
-  font-size: 1.05rem;
+  font-size: var(--pn-text-lead);
   font-weight: 800;
   color: var(--pn-ink);
   cursor: pointer;
@@ -2232,7 +2263,7 @@ body.is-panel:not(.is-admin) .pn-projects__picker[open] > summary::after { trans
 
 body.is-panel:not(.is-admin) .pn-projects__picker > summary span {
   color: var(--pn-muted);
-  font-size: 0.88rem;
+  font-size: var(--pn-text-small);
   font-weight: 600;
   margin-inline-start: auto;
 }
@@ -2243,7 +2274,7 @@ body.is-panel:not(.is-admin) .pn-projects__picker .pn-projects__grid {
 
 body.is-panel:not(.is-admin) .pn-projects__topic-note {
   margin: 0 0 var(--nv-s3);
-  font-size: 0.9rem;
+  font-size: var(--pn-text-small);
   line-height: 1.9;
   color: var(--pn-ink-2);
 }
@@ -2251,7 +2282,7 @@ body.is-panel:not(.is-admin) .pn-projects__topic-note {
 body.is-panel:not(.is-admin) .pn-projects [data-ws-message] {
   margin: 0;
   white-space: pre-wrap;
-  font-size: 0.92rem;
+  font-size: var(--pn-text-body);
 }
 
 body.is-panel:not(.is-admin) .pn-projects [data-ws-message]:empty {
@@ -2260,7 +2291,7 @@ body.is-panel:not(.is-admin) .pn-projects [data-ws-message]:empty {
 
 body.is-panel:not(.is-admin) .pn-projects__picker .pn-btn {
   min-height: 40px;
-  font-size: 0.88rem;
+  font-size: var(--pn-text-body);
 }
 
 /* --- Categories ----------------------------------------------------------
@@ -2280,7 +2311,7 @@ body.is-panel:not(.is-admin) .pn-categories__lead {
   margin: 0 0 var(--nv-s4);
   max-width: 78ch;
   color: var(--pn-ink-2);
-  font-size: 0.94rem;
+  font-size: var(--pn-text-body);
   line-height: 2;
 }
 
@@ -2289,7 +2320,7 @@ body.is-panel:not(.is-admin) .pn-categories__list {
   margin: 0 0 var(--nv-s4);
   padding: 0;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 310px), 1fr));
   gap: var(--nv-s3);
 }
 
@@ -2299,7 +2330,7 @@ body.is-panel:not(.is-admin) .pn-category {
   flex-direction: column;
   gap: var(--nv-s3);
   min-width: 0;
-  padding: var(--nv-s4);
+  padding: var(--nv-s4) var(--nv-s5);
   border: 1px solid var(--pn-line);
   border-radius: var(--nv-r-lg);
   background: #fff;
@@ -2330,14 +2361,14 @@ body.is-panel:not(.is-admin) .pn-category__head {
 body.is-panel:not(.is-admin) .pn-category__plate {
   display: grid;
   place-items: center;
-  width: 42px;
-  height: 42px;
+  width: 46px;
+  height: 46px;
   flex: none;
   border: 1px solid var(--nv-purple-line);
   border-radius: var(--nv-r-md);
   background: linear-gradient(155deg, #fff, var(--nv-purple-soft));
   color: var(--nv-purple-strong);
-  font-size: 1.1rem;
+  font-size: 1.25rem;
   font-weight: 800;
   box-shadow: inset 0 1px 0 #fff;
 }
@@ -2346,7 +2377,7 @@ body.is-panel:not(.is-admin) .pn-category__main { flex: 1 1 auto; min-width: 0; 
 
 body.is-panel:not(.is-admin) .pn-category__main h3 {
   margin: 0;
-  font-size: 1.02rem;
+  font-size: var(--pn-text-lead);
   font-weight: 800;
   line-height: 1.7;
   overflow-wrap: anywhere;
@@ -2355,7 +2386,7 @@ body.is-panel:not(.is-admin) .pn-category__main h3 {
 body.is-panel:not(.is-admin) .pn-category__main p {
   margin: 0.25rem 0 0;
   color: var(--pn-ink-2);
-  font-size: 0.9rem;
+  font-size: var(--pn-text-body);
   line-height: 1.9;
   display: -webkit-box;
   -webkit-line-clamp: 3;
@@ -2373,7 +2404,7 @@ body.is-panel:not(.is-admin) .pn-category__count {
   border-radius: var(--nv-r-full);
   background: var(--nv-purple-soft);
   color: var(--nv-purple-strong);
-  font-size: 0.8125rem;
+  font-size: var(--pn-text-plate);
   font-weight: 800;
   line-height: 1.8;
   white-space: nowrap;
@@ -2396,7 +2427,7 @@ body.is-panel:not(.is-admin) .pn-category__actions {
 }
 
 body.is-panel:not(.is-admin) .pn-category__actions .pn-link-button {
-  font-size: 0.875rem;
+  font-size: var(--pn-text-small);
 }
 
 /* Selected state of a category filter: the pill in the scope nav is the
@@ -2408,7 +2439,7 @@ body.is-panel:not(.is-admin) .pn-category__edit > summary {
   align-items: center;
   min-height: 32px;
   color: var(--pn-brand);
-  font-size: 0.875rem;
+  font-size: var(--pn-text-small);
   font-weight: 700;
   cursor: pointer;
   list-style: none;
@@ -2433,7 +2464,7 @@ body.is-panel:not(.is-admin) .pn-category__edit .stack-form label {
   flex-direction: column;
   gap: var(--nv-s1);
   min-width: 0;
-  font-size: 0.875rem;
+  font-size: var(--pn-text-small);
   font-weight: 700;
   color: var(--pn-ink-2);
 }
@@ -2446,7 +2477,7 @@ body.is-panel:not(.is-admin) .pn-category__edit .stack-form :is(input, textarea)
   border: 1px solid var(--nv-border-strong);
   border-radius: var(--nv-r-sm);
   font: inherit;
-  font-size: 0.9rem;
+  font-size: var(--pn-text-body);
   resize: vertical;
 }
 
@@ -2482,7 +2513,7 @@ body.is-panel:not(.is-admin) .pn-categories__create .stack-form label {
   gap: var(--nv-s1);
   flex: 1 1 14rem;
   min-width: 0;
-  font-size: 0.875rem;
+  font-size: var(--pn-text-small);
   font-weight: 700;
   color: var(--pn-ink-2);
 }
@@ -2493,7 +2524,7 @@ body.is-panel:not(.is-admin) .pn-categories__create .stack-form input {
   border: 1px solid var(--nv-border-strong);
   border-radius: var(--nv-r-sm);
   font: inherit;
-  font-size: 0.92rem;
+  font-size: var(--pn-text-body);
   width: 100%;
   min-width: 0;
 }
@@ -2504,7 +2535,7 @@ body.is-panel:not(.is-admin) .pn-categories__empty,
 body.is-panel:not(.is-admin) .pn-categories__note {
   margin: 0 0 var(--nv-s3);
   color: var(--pn-muted);
-  font-size: 0.9rem;
+  font-size: var(--pn-text-small);
   line-height: 1.95;
 }
 
@@ -2524,7 +2555,7 @@ body.is-panel:not(.is-admin) .pn-project__category label {
   flex: 1 1 14rem;
   min-width: 0;
   color: var(--pn-muted);
-  font-size: 0.875rem;
+  font-size: var(--pn-text-small);
   font-weight: 700;
 }
 
@@ -2538,12 +2569,12 @@ body.is-panel:not(.is-admin) .pn-project__category select {
   background: #fff;
   color: var(--pn-ink);
   font: inherit;
-  font-size: 0.9rem;
+  font-size: var(--pn-text-body);
 }
 
 body.is-panel:not(.is-admin) .pn-project__category .pn-btn {
   min-height: 40px;
-  font-size: 0.88rem;
+  font-size: var(--pn-text-body);
 }
 
 body.is-panel:not(.is-admin) .pn-btn--danger {
@@ -2565,7 +2596,7 @@ body.is-panel:not(.is-admin) .pn-link-button {
   padding: var(--nv-s1) 0;
   color: var(--pn-brand);
   font: inherit;
-  font-size: 0.88rem;
+  font-size: var(--pn-text-small);
   font-weight: 700;
   cursor: pointer;
   text-decoration: underline;
@@ -2612,10 +2643,10 @@ body.is-panel:not(.is-admin) .pn-project {
   body.is-panel:not(.is-admin) .pn-projects { gap: var(--nv-s6); }
   body.is-panel:not(.is-admin) .pn-projects__hero { padding: 1.35rem 1.15rem; }
   body.is-panel:not(.is-admin) .pn-projects__intro h1 {
-    font-size: 1.5rem;
+    font-size: 1.75rem;
     line-height: 1.4;
   }
-  body.is-panel:not(.is-admin) .pn-projects__intro p { font-size: 0.96rem; line-height: 2; }
+  body.is-panel:not(.is-admin) .pn-projects__intro p { font-size: var(--pn-text-body); line-height: 2; }
   /* One column of full-width controls: a phone stacks the quick actions rather
      than squeezing a field beside two buttons. */
   body.is-panel:not(.is-admin) .pn-projects__quick {
@@ -2627,7 +2658,7 @@ body.is-panel:not(.is-admin) .pn-project {
     min-width: 0;
     width: 100%;
   }
-  body.is-panel:not(.is-admin) .pn-projects__quick input { font-size: 16px; }
+  body.is-panel:not(.is-admin) .pn-projects__quick input { font-size: var(--pn-text-body); }
   body.is-panel:not(.is-admin) .pn-projects__grid {
     grid-template-columns: minmax(0, 1fr);
     gap: var(--nv-s4);
@@ -2637,8 +2668,10 @@ body.is-panel:not(.is-admin) .pn-project {
     padding-inline-start: calc(var(--nv-s5) + 4px);
   }
   body.is-panel:not(.is-admin) .pn-exercise__spine { inset-inline-start: var(--nv-s2); }
-  body.is-panel:not(.is-admin) .pn-projects__head h2 { font-size: 1.15rem; }
-  body.is-panel:not(.is-admin) .pn-projects__kpis dd { font-size: 1.5rem; }
+  /* A phone tightens the section heading, but never past a card title: at 1.3rem
+     the heading fell half a pixel below the 21px card titles it introduces. */
+  body.is-panel:not(.is-admin) .pn-projects__head h2 { font-size: 1.375rem; }
+  body.is-panel:not(.is-admin) .pn-projects__kpis dd { font-size: 1.75rem; }
   body.is-panel:not(.is-admin) .pn-projects__trash,
   body.is-panel:not(.is-admin) .pn-projects__picker,
   body.is-panel:not(.is-admin) .pn-categories { padding-inline: var(--nv-s4); }
@@ -2654,8 +2687,8 @@ body.is-panel:not(.is-admin) .pn-project {
     row-gap: var(--nv-s2);
     padding: var(--nv-s3);
   }
-  body.is-panel:not(.is-admin) .pn-projects__kpis dt { font-size: 0.8125rem; }
-  body.is-panel:not(.is-admin) .pn-projects__kpis dd { font-size: 1.35rem; }
+  body.is-panel:not(.is-admin) .pn-projects__kpis dt { font-size: var(--pn-text-plate); }
+  body.is-panel:not(.is-admin) .pn-projects__kpis dd { font-size: 1.6rem; }
   /* A card's figures stack into rows so no value is ever clipped. */
   body.is-panel:not(.is-admin) .pn-project__meta {
     grid-auto-flow: row;
@@ -2715,7 +2748,7 @@ body.is-panel:not(.is-admin) .pn-challenges > [data-ws-message] {
   margin: 0;
   white-space: pre-wrap;
   color: var(--pn-ink-2);
-  font-size: 0.88rem;
+  font-size: var(--pn-text-body);
 }
 
 body.is-panel:not(.is-admin) .pn-challenges__hero {
@@ -2759,7 +2792,7 @@ body.is-panel:not(.is-admin) .pn-challenges__title {
 
 body.is-panel:not(.is-admin) .pn-challenges__hero h1 {
   margin: 0;
-  font-size: clamp(1.7rem, 3vw, 2.4rem);
+  font-size: clamp(1.95rem, 3.2vw, 2.7rem);
   line-height: 1.4;
   letter-spacing: -0.02em;
 }
@@ -2769,7 +2802,7 @@ body.is-panel:not(.is-admin) .pn-challenges__hero p {
   max-width: 58ch;
   color: var(--pn-ink-2);
   line-height: 2.05;
-  font-size: 0.98rem;
+  font-size: var(--pn-text-lead);
 }
 
 body.is-panel:not(.is-admin) .pn-challenges__kpis {
@@ -2792,14 +2825,14 @@ body.is-panel:not(.is-admin) .pn-challenges__kpis > div {
 
 body.is-panel:not(.is-admin) .pn-challenges__kpis dt {
   color: var(--pn-muted);
-  font-size: 0.8rem;
+  font-size: var(--pn-text-small);
   font-weight: 700;
   line-height: 1.7;
 }
 
 body.is-panel:not(.is-admin) .pn-challenges__kpis dd {
   margin: 0;
-  font-size: 1.5rem;
+  font-size: 1.75rem;
   font-weight: 800;
   line-height: 1.35;
   letter-spacing: -0.01em;
@@ -2807,7 +2840,7 @@ body.is-panel:not(.is-admin) .pn-challenges__kpis dd {
 }
 
 body.is-panel:not(.is-admin) .pn-challenges__kpis dd small {
-  font-size: 0.8rem;
+  font-size: var(--pn-text-plate);
   font-weight: 600;
   color: var(--pn-muted);
   letter-spacing: 0;
@@ -2836,14 +2869,14 @@ body.is-panel:not(.is-admin) .pn-challenge-filters {
 body.is-panel:not(.is-admin) .pn-challenge-filters.is-library > select {
   width: 100%;
   min-width: 0;
-  min-height: 48px;
-  padding-inline: 0.9rem 2.1rem;
+  min-height: 52px;
+  padding-inline: 0.9rem 2.2rem;
   border: 1px solid var(--nv-border-strong);
   border-radius: var(--nv-r-md);
   background: #fff;
   color: var(--nv-text);
   font: inherit;
-  font-size: 0.92rem;
+  font-size: var(--pn-text-body);
   cursor: pointer;
   appearance: none;
   background-image: linear-gradient(45deg, transparent 50%, var(--nv-slate) 50%), linear-gradient(135deg, var(--nv-slate) 50%, transparent 50%);
@@ -2868,14 +2901,14 @@ body.is-panel:not(.is-admin) .pn-filter-reset {
   align-items: center;
   justify-content: center;
   gap: var(--nv-s1);
-  min-height: 48px;
+  min-height: 52px;
   padding-inline: var(--nv-s4);
   border: 1px solid transparent;
   border-radius: var(--nv-r-md);
   background: var(--nv-purple-soft);
   color: var(--nv-purple-strong);
   font: inherit;
-  font-size: 0.88rem;
+  font-size: var(--pn-text-body);
   font-weight: 800;
   white-space: nowrap;
   cursor: pointer;
@@ -2930,7 +2963,7 @@ body.is-panel:not(.is-admin) .pn-weekly__label {
   border: 1px solid rgb(255 255 255 / 0.22);
   background: rgb(255 255 255 / 0.08);
   color: #f3d38a;
-  font-size: 0.76rem;
+  font-size: var(--pn-text-plate);
   font-weight: 800;
 }
 
@@ -2945,7 +2978,7 @@ body.is-panel:not(.is-admin) .pn-weekly__label::before {
 
 body.is-panel:not(.is-admin) .pn-weekly h2 {
   margin: 0.55rem 0 0.35rem;
-  font-size: clamp(1.15rem, 2vw, 1.4rem);
+  font-size: clamp(1.35rem, 2vw, 1.6rem);
   line-height: 1.6;
   color: #fff;
 }
@@ -2954,13 +2987,13 @@ body.is-panel:not(.is-admin) .pn-weekly p {
   margin: 0;
   max-width: 66ch;
   color: #d8cbe9;
-  font-size: 0.9rem;
+  font-size: var(--pn-text-body);
   line-height: 1.95;
 }
 
 body.is-panel:not(.is-admin) .pn-weekly__dates {
   margin-block-start: 0.6rem !important;
-  font-size: 0.8rem !important;
+  font-size: var(--pn-text-plate);
   color: #b9a8d1 !important;
 }
 
@@ -2979,7 +3012,7 @@ body.is-panel:not(.is-admin) .pn-weekly__xp {
   background: rgb(184 134 11 / 0.18);
   border: 1px solid rgb(243 211 138 / 0.35);
   color: #f3d38a;
-  font-size: 0.82rem;
+  font-size: var(--pn-text-plate);
   font-weight: 800;
 }
 
@@ -3007,7 +3040,7 @@ body.is-panel:not(.is-admin) .pn-weekly__action .pn-status--done {
 body.is-panel:not(.is-admin) .pn-weekly__link {
   text-align: center;
   color: #d8cbe9;
-  font-size: 0.8rem;
+  font-size: var(--pn-text-small);
   font-weight: 700;
   text-decoration: underline;
   text-underline-offset: 4px;
@@ -3107,13 +3140,13 @@ body.is-panel:not(.is-admin) .pn-challenge__index {
   border-radius: var(--nv-r-sm);
   background: linear-gradient(150deg, var(--nv-purple-soft), #fff);
   color: var(--nv-purple-strong);
-  font-size: 0.88rem;
+  font-size: var(--pn-text-plate);
   font-weight: 800;
   font-variant-numeric: tabular-nums;
 }
 
 body.is-panel:not(.is-admin) .pn-challenge__topic {
-  font-size: 0.76rem;
+  font-size: var(--pn-text-plate);
   font-weight: 800;
   letter-spacing: 0.02em;
   color: var(--nv-gold-strong);
@@ -3127,7 +3160,7 @@ body.is-panel:not(.is-admin) .pn-challenge__level {
   border-radius: var(--nv-r-full);
   background: var(--nv-surface-2);
   color: var(--nv-text-2);
-  font-size: 0.72rem;
+  font-size: var(--pn-text-plate);
   font-weight: 700;
   white-space: nowrap;
 }
@@ -3136,7 +3169,7 @@ body.is-panel:not(.is-admin) .pn-challenge__top .pn-status { margin-inline-start
 
 body.is-panel:not(.is-admin) .pn-challenge__title {
   margin: 0.15rem 0 0;
-  font-size: 1.22rem;
+  font-size: 1.375rem;
   font-weight: 800;
   line-height: 1.65;
   letter-spacing: -0.01em;
@@ -3156,8 +3189,8 @@ body.is-panel:not(.is-admin) .pn-challenge__title a:hover {
 body.is-panel:not(.is-admin) .pn-challenge__desc,
 body.is-panel:not(.is-admin) .pn-challenge__goal {
   margin: 0;
-  font-size: 1rem;
-  line-height: 2.05;
+  font-size: var(--pn-text-body);
+  line-height: var(--pn-lh-body);
   color: var(--pn-ink-2);
   display: -webkit-box;
   -webkit-box-orient: vertical;
@@ -3174,7 +3207,7 @@ body.is-panel:not(.is-admin) .pn-challenge__goal span {
   border-radius: var(--nv-r-xs);
   background: var(--nv-purple-soft);
   color: var(--nv-purple-strong);
-  font-size: 0.76rem;
+  font-size: var(--pn-text-plate);
   font-weight: 800;
 }
 
@@ -3198,7 +3231,7 @@ body.is-panel:not(.is-admin) .pn-challenge__meta > div {
   flex: 1 1 0;
   min-width: 0;
   padding-inline: var(--nv-s3);
-  font-size: 0.9rem;
+  font-size: var(--pn-text-small);
   line-height: 1.9;
 }
 
@@ -3231,13 +3264,13 @@ body.is-panel:not(.is-admin) .pn-challenge__foot .stack-form { margin: 0; displa
 body.is-panel:not(.is-admin) .pn-challenge__foot .pn-btn {
   min-height: 44px;
   padding: 0.45rem 1.15rem;
-  font-size: 0.9rem;
+  font-size: var(--pn-text-body);
 }
 
 body.is-panel:not(.is-admin) .pn-challenge__guide {
   margin-inline-start: auto;
   color: var(--pn-brand);
-  font-size: 0.86rem;
+  font-size: var(--pn-text-small);
   font-weight: 800;
   text-decoration: underline;
   text-underline-offset: 4px;
@@ -3319,13 +3352,13 @@ body.is-panel:not(.is-admin) .pn-challenges__grid > .pn-challenge:nth-child(5n) 
     min-height: 44px;
   }
 
-  body.is-panel:not(.is-admin) .pn-command__search input { font-size: 16px; }
+  body.is-panel:not(.is-admin) .pn-command__search input { font-size: var(--pn-text-body); }
 }
 
 @media (max-width: 460px) {
   body.is-panel:not(.is-admin) .pn-canvas-head { align-items: flex-start; }
 
-  body.is-panel:not(.is-admin) .pn-canvas-head__count { font-size: 0.78rem; }
+  body.is-panel:not(.is-admin) .pn-canvas-head__count { font-size: var(--pn-text-plate); }
 
   body.is-panel:not(.is-admin) :is(.pn-command,.pn-challenge-filters) {
     padding: var(--nv-s2);
@@ -3410,7 +3443,7 @@ body.is-panel:not(.is-admin) .pn-limit__heading {
 
 body.is-panel:not(.is-admin) .pn-limit__heading h2 {
   margin: 0;
-  font-size: 1.16rem;
+  font-size: var(--pn-text-head);
   font-weight: 800;
   line-height: 1.65;
   color: var(--nv-text);
@@ -3419,7 +3452,7 @@ body.is-panel:not(.is-admin) .pn-limit__heading h2 {
 body.is-panel:not(.is-admin) .pn-limit__heading p {
   margin: 0;
   color: var(--nv-text-2);
-  font-size: 0.92rem;
+  font-size: var(--pn-text-body);
   line-height: 1.95;
 }
 
@@ -3434,7 +3467,7 @@ body.is-panel:not(.is-admin) .pn-limit__close {
   border-radius: var(--nv-r-md);
   background: #fff;
   color: var(--nv-text-2);
-  font-size: 0.95rem;
+  font-size: 1.125rem;
   line-height: 1;
   cursor: pointer;
   transition: border-color var(--nv-t-fast) var(--nv-ease), color var(--nv-t-fast) var(--nv-ease), background-color var(--nv-t-fast) var(--nv-ease);
@@ -3467,14 +3500,14 @@ body.is-panel:not(.is-admin) .pn-limit__meter-head {
   align-items: baseline;
   justify-content: space-between;
   gap: var(--nv-s3);
-  font-size: 0.86rem;
+  font-size: var(--pn-text-small);
   font-weight: 700;
   color: var(--nv-text-2);
 }
 
 body.is-panel:not(.is-admin) .pn-limit__meter-head strong {
   color: #c0392b;
-  font-size: 0.95rem;
+  font-size: var(--pn-text-body);
   font-weight: 800;
   font-variant-numeric: tabular-nums;
 }
@@ -3500,7 +3533,7 @@ body.is-panel:not(.is-admin) .pn-limit__fill {
 body.is-panel:not(.is-admin) .pn-limit__plan {
   margin: 0;
   color: var(--nv-text-2);
-  font-size: 0.82rem;
+  font-size: var(--pn-text-plate);
   line-height: 1.9;
 }
 
@@ -3509,7 +3542,7 @@ body.is-panel:not(.is-admin) .pn-limit__plan[hidden] { display: none; }
 body.is-panel:not(.is-admin) .pn-limit__next {
   margin: 0;
   color: var(--nv-text-2);
-  font-size: 0.88rem;
+  font-size: var(--pn-text-small);
   line-height: 1.95;
 }
 
@@ -3633,11 +3666,6 @@ body.is-panel:not(.is-admin) .pn-limit__actions .pn-btn[hidden] { display: none;
   body.is-panel:not(.is-admin) .pn-categories { padding: 1rem; }
   body.is-panel:not(.is-admin) .pn-category { flex-direction: column; align-items: stretch; }
   body.is-panel:not(.is-admin) .pn-category__actions { justify-content: flex-start; }
-  /* 16px keeps iOS Safari from zooming into a focused field. */
-  body.is-panel:not(.is-admin) .pn-category__edit .stack-form input,
-  body.is-panel:not(.is-admin) .pn-category__edit .stack-form textarea,
-  body.is-panel:not(.is-admin) .pn-categories__create .stack-form input,
-  body.is-panel:not(.is-admin) .pn-project__category select { font-size: 16px; }
   body.is-panel:not(.is-admin) .pn-category__edit .stack-form,
   body.is-panel:not(.is-admin) .pn-categories__create .stack-form { max-width: none; }
   body.is-panel:not(.is-admin) .pn-project__category label { flex-basis: 100%; }
@@ -3666,10 +3694,10 @@ body.is-panel:not(.is-admin) .pn-limit__actions .pn-btn[hidden] { display: none;
    reset control that appears once a filter is active. */
 body.is-panel:not(.is-admin) .pn-projects__lead {
   margin: 0;
-  max-width: 72ch;
-  color: var(--pn-muted);
-  font-size: 0.95rem;
-  line-height: 1.95;
+  max-width: 64ch;
+  color: var(--pn-ink-2);
+  font-size: var(--pn-text-body);
+  line-height: var(--pn-lh-body);
 }
 
 /* The library's own row: the search takes the widest track, the two selects sit
@@ -3750,7 +3778,7 @@ body.is-panel:not(.is-admin) .pn-library-filters__count {
   border-radius: 999px;
   background: var(--pn-brand);
   color: #ffffff;
-  font-size: 0.72rem;
+  font-size: var(--pn-text-micro);
   font-weight: 800;
 }
 
@@ -3850,7 +3878,7 @@ body.is-panel:not(.is-admin) .pn-sheet__heading { flex: 1 1 auto; min-width: 0; 
 
 body.is-panel:not(.is-admin) .pn-sheet__heading h2 {
   margin: 0;
-  font-size: 1.05rem;
+  font-size: var(--pn-text-lead);
   font-weight: 800;
   line-height: 1.6;
 }
@@ -3858,7 +3886,7 @@ body.is-panel:not(.is-admin) .pn-sheet__heading h2 {
 body.is-panel:not(.is-admin) .pn-sheet__heading p {
   margin: 0.2rem 0 0;
   color: var(--pn-muted);
-  font-size: 0.8rem;
+  font-size: var(--pn-text-small);
   line-height: 1.75;
 }
 
@@ -3882,7 +3910,7 @@ body.is-panel:not(.is-admin) .pn-sheet__close {
   border-radius: 50%;
   background: #ffffff;
   color: var(--pn-muted);
-  font-size: 1rem;
+  font-size: 1.125rem;
   line-height: 1;
   cursor: pointer;
 }
@@ -3909,7 +3937,7 @@ body.is-panel:not(.is-admin) .pn-sheet__group + .pn-sheet__group { margin-block-
 body.is-panel:not(.is-admin) .pn-sheet__group h3 {
   margin: 0 0 0.5rem;
   color: var(--pn-muted);
-  font-size: 0.78rem;
+  font-size: var(--pn-text-small);
   font-weight: 800;
   letter-spacing: 0.01em;
 }
@@ -3924,20 +3952,20 @@ body.is-panel:not(.is-admin) .pn-sheet__chip {
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
-  min-height: 44px;
-  padding: 0 0.95rem;
+  min-height: 46px;
+  padding: 0 1.05rem;
   border: 1px solid var(--pn-line);
   border-radius: 12px;
   background: #ffffff;
   color: var(--pn-ink-2);
   font: inherit;
-  font-size: 0.86rem;
+  font-size: var(--pn-text-small);
   font-weight: 700;
   cursor: pointer;
   transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
 }
 
-body.is-panel:not(.is-admin) .pn-sheet__chip span { color: var(--pn-muted); font-size: 0.75rem; font-weight: 700; }
+body.is-panel:not(.is-admin) .pn-sheet__chip span { color: var(--pn-muted); font-size: 0.875rem; font-weight: 700; }
 
 body.is-panel:not(.is-admin) .pn-sheet__chip:hover { border-color: var(--pn-brand); color: var(--pn-brand); }
 

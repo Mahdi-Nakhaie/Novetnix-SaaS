@@ -139,7 +139,10 @@ echo "\nthe card layout holds together\n";
     $css = file_get_contents(ROOT.'/public/assets/panel.css');
     ok(preg_match('/\.pn-project__top \{[^}]*flex-wrap: nowrap/', $css) === 1, 'the card header never wraps');
     ok(preg_match('/\.pn-project__topic \{[^}]*text-overflow: ellipsis/', $css) === 1, 'a long topic shortens instead of pushing the status');
-    ok(preg_match('/\.pn-project__meta \{[^}]*grid-auto-flow: column/', $css) === 1, 'the figures sit in equal columns');
+    ok(preg_match('/\.pn-project__meta \{[^}]*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/', $css) === 1,
+        'two figures share equal columns');
+    ok(preg_match('/\.pn-project__meta:has\(> div:nth-child\(3\)\) \{[^}]*minmax\(0, 1\.48fr\)/', $css) === 1,
+        'a three-figure card gives the date the widest column');
     ok(preg_match('/\.pn-project__foot \{[^}]*repeat\(auto-fit/', $css) === 1, 'the actions form equal columns');
     ok(preg_match('/\.pn-project h3 \{[^}]*min-height/', $css) === 1, 'the title reserves two lines');
 }

@@ -113,6 +113,38 @@ function effective_any(array $rules, array $selectors, string $prop, int $width)
     return $value;
 }
 
+// A declaration may name one of the panel's own scale tokens; the value that
+// matters is the one the token resolves to on the same page, at the same width.
+function resolve(array $rules, ?string $value, int $width): ?string {
+    if ($value === null) return null;
+    if (preg_match('~^var\((--[a-z0-9-]+)\)$~', trim($value), $m)) {
+        return effective_any($rules, ['body.is-panel:not(.is-admin)'], $m[1], $width);
+    }
+    return $value;
+}
+
+// A size may be written as a fluid clamp; the value that matters is the one the
+// browser computes at this width, so the preferred middle term is evaluated too.
+function fluid(string $value, int $width): ?float {
+    $value = trim($value);
+    if (preg_match('~^(-?[0-9.]+)vw$~', $value, $m)) return (float)$m[1] * $width / 100.0;
+    return px($value);
+}
+
+function size_of(array $rules, string $selector, int $width): float {
+    $raw = (string)resolve($rules, effective($rules, $selector, 'font-size', $width), $width);
+    if (preg_match('~^clamp\(([^,]+),\s*([^,]+),\s*([^)]+)\)$~', trim($raw), $m)) {
+        $lo = fluid($m[1], $width);
+        $pref = fluid($m[2], $width);
+        $hi = fluid($m[3], $width);
+        if ($lo !== null && $pref !== null && $hi !== null) {
+            return max($lo, min($pref, $hi));
+        }
+        return $lo ?? 0.0;
+    }
+    return px($raw) ?? 0.0;
+}
+
 function px(string $value): ?float {
     if (preg_match('~^(-?[0-9.]+)px$~', trim($value), $m)) return (float)$m[1];
     if (preg_match('~^(-?[0-9.]+)rem$~', trim($value), $m)) return (float)$m[1] * 16;
@@ -141,7 +173,8 @@ echo "the grid is painted by the page body, not by a section\n";
 {
     $image = effective($rules, $panel, 'background-image', 1366) ?? '';
     ok(substr_count($image, 'gradient') >= 5, 'the body carries the full background stack');
-    ok(str_contains(effective($rules, $panel, 'background-size', 1366) ?? '', '96px 96px'), 'the grid cells are sized on the body itself');
+    ok(preg_match('~^(\d+)px \1px,~', effective($rules, $panel, 'background-size', 1366) ?? '') === 1,
+        'the grid cells are sized on the body itself');
     ok((effective($rules, $panel, 'background-repeat', 1366) ?? '') !== '', 'the repeat rules are explicit');
     ok((effective($rules, $panel, 'background-attachment', 1366) ?? '') === 'scroll', 'the layer scrolls with the document instead of pinning to the viewport');
     ok(effective($rules, $panel.'.pn-projects', 'background', 1366) === null, 'the projects section paints no background over the grid');
@@ -198,9 +231,11 @@ foreach ($widths as $width) {
     $inner = content_width($width);
     // Two sanctioned shapes: the auto-fill set (which clamps its own minimum to
     // the column) and the one-column stack the phone breakpoint declares.
-    ok(str_contains($columns, 'min(100%, 340px)') || $columns === 'minmax(0, 1fr)',
+    preg_match('~min\(100%, (\d+)px\)~', $columns, $m);
+    $card_min = (float)($m[1] ?? $inner);
+    ok(isset($m[1]) || $columns === 'minmax(0, 1fr)',
         "{$width}px: a card can never be wider than the column");
-    $track = min(340.0, $inner);
+    $track = min($card_min, $inner);
     $tracks = (int)floor(($inner + 24) / ($track + 24));
     ok($tracks >= 1 && $tracks * $track + ($tracks - 1) * 24 <= $inner + 0.5,
         "{$width}px: {$tracks} card column(s) fit in ".round($inner).'px');
@@ -215,13 +250,14 @@ foreach ($widths as $width) {
     if ($width <= 430) ok(substr_count($columns, 'minmax') === 1, "{$width}px: the actions stack one per row");
     $nowrap = effective($rules, $panel.' .pn-project__foot .pn-btn', 'white-space', $width);
     ok($nowrap === 'nowrap', "{$width}px: a button label stays on one line");
-    ok((effective($rules, $panel.' .pn-project__foot .pn-btn', 'min-height', $width) ?? '') === '44px', "{$width}px: every action keeps a 44px touch target");
+    ok(px(effective($rules, $panel.' .pn-project__foot .pn-btn', 'min-height', $width) ?? '') >= 44.0,
+        "{$width}px: every action keeps at least a 44px touch target");
 }
 
 echo "\nthe category set follows the same grid rules\n";
 foreach ($widths as $width) {
     $columns = effective($rules, $panel.' .pn-categories__list', 'grid-template-columns', $width) ?? '';
-    ok(str_contains($columns, 'min(100%, 290px)'), "{$width}px: categories wrap instead of overflowing");
+    ok(preg_match('~min\(100%, \d+px\)~', $columns) === 1, "{$width}px: categories wrap instead of overflowing");
     ok((effective($rules, $panel.' .pn-category', 'min-width', $width) ?? '') === '0', "{$width}px: a category card may shrink inside its track");
 }
 
@@ -236,18 +272,120 @@ foreach ($widths as $width) {
 echo "\nthe library search keeps one surface and one height\n";
 foreach ($widths as $width) {
     $height = px(effective($rules, $panel.' .pn-command__search input', 'min-height', $width) ?? '') ?? 0.0;
-    ok($height === 48.0, "{$width}px: the search field is 48px tall");
-    ok((effective($rules, $panel.' .pn-command__search input', 'padding-inline', $width) ?? '') === '2.6rem 1rem',
-        "{$width}px: the text clears the leading icon");
+    ok($height >= 48.0, "{$width}px: the search field is at least 48px tall (".round($height).'px)');
+    preg_match('~^([\d.]+)rem~', effective($rules, $panel.' .pn-command__search input', 'padding-inline', $width) ?? '', $pad);
+    ok((float)($pad[1] ?? 0) >= 2.6, "{$width}px: the text clears the leading icon");
     ok((effective($rules, $panel.' .pn-command__search-icon', 'inset-inline-start', $width) ?? '') === '0.9rem',
         "{$width}px: the icon is anchored to the inline start in RTL");
-    $font = effective($rules, $panel.' .pn-command__search input', 'font-size', $width) ?? '';
-    ok($width <= 760 ? $font === '16px' : true, "{$width}px: a phone-sized field uses 16px text so focus cannot zoom");
+    $font = size_of($rules, $panel.' .pn-command__search input', $width);
+    ok($width <= 760 ? $font >= 16.0 : true, "{$width}px: a phone-sized field keeps text at 16px or more so focus cannot zoom");
     $row = effective($rules, $panel.' .pn-challenge-filters.is-library', 'grid-template-columns', $width) ?? '';
     if ($width > 1080) ok(substr_count($row, 'minmax') === 3 && str_contains($row, 'auto'), "{$width}px: search, two selects and the sheet trigger share one row");
     elseif ($width > 760) ok(str_contains($row, 'repeat(2'), "{$width}px: the row becomes search plus two selects");
     else ok(substr_count($row, 'minmax') === 1, "{$width}px: the row becomes one full-width column");
     ok((effective($rules, $panel.' .pn-command__search', 'min-width', $width) ?? '') === '0', "{$width}px: the search may shrink inside its track");
+}
+
+echo "\nthe type scale is applied, not just declared\n";
+{
+    $css = (string)file_get_contents(ROOT.'/public/assets/panel.css');
+    foreach (['--pn-text-micro', '--pn-text-plate', '--pn-text-small', '--pn-text-body', '--pn-text-lead', '--pn-text-title', '--pn-text-head', '--pn-text-figure', '--pn-lh-body', '--pn-lh-title'] as $token) {
+        ok(effective_any($rules, ['body.is-panel:not(.is-admin)'], $token, 1366) !== null, "the scale declares {$token}");
+    }
+    // The floor is 14px on a surface, 13px in the chrome around it.
+    $floor = size_of($rules, 'body.is-panel:not(.is-admin) .pn-projects .pn-status', 1366);
+    ok($floor >= 13.9, 'the smallest state plate is at least 14px ('.round($floor, 1).'px)');
+    $chrome = [
+        '.pn-brand__text small'                                 => 'the brand line',
+        'body.is-panel:not(.is-admin) .pn-nav__label'           => 'a sidebar group name',
+        '.pn-account span'                                      => 'the account line',
+    ];
+    foreach ($chrome as $selector => $label) {
+        $size = size_of($rules, $selector, 1366);
+        ok($size >= 13.0, $label.' is at least 13px ('.round($size, 1).'px)');
+    }
+    // No hand-written size may quietly undercut the scale: every literal in the
+    // sheet is either part of the scale or a heading above it.
+    preg_match_all('~font-size:\s*([\d.]+)rem;~', $css, $literal);
+    $under = array_values(array_filter($literal[1], fn ($v) => (float)$v * 16 < 13.0));
+    ok($under === [], 'no literal size falls under the 13px floor ('.implode(', ', $under).')');
+}
+
+echo "\nevery affected section is readable at every width\n";
+$readable = [
+    '.pn-projects__intro h1'        => [20.0, 'the page title'],
+    '.pn-projects__intro p'         => [16.0, 'the page lead'],
+    '.pn-projects__head h2'         => [20.0, 'a section heading'],
+    '.pn-projects__kpis dt'         => [14.0, 'a figure label'],
+    '.pn-projects__kpis dd'         => [24.0, 'a figure value'],
+    '.pn-project h3'                => [20.0, 'a project title'],
+    '.pn-project__desc'             => [16.0, 'a project description'],
+    '.pn-project__meta dt'          => [13.9, 'a metadata label'],
+    '.pn-project__meta dd'          => [14.9, 'a metadata value'],
+    '.pn-project__foot .pn-btn'     => [16.0, 'a card action'],
+    '.pn-project__topic'            => [13.9, 'a card topic'],
+    '.pn-category__main h3'         => [17.0, 'a category name'],
+    '.pn-category__main p'          => [16.0, 'a category description'],
+    '.pn-trash__title'              => [17.0, 'the recycle bin title'],
+    '.pn-trash__note'               => [14.9, 'the recycle bin warning'],
+    '.pn-challenge__title'          => [20.0, 'a library card title'],
+    '.pn-challenge__desc'           => [16.0, 'a library card description'],
+    '.pn-challenge__foot .pn-btn'   => [16.0, 'a library card action'],
+    '.pn-projects__lead'            => [16.0, 'the library lead'],
+    '.pn-command__search input'     => [16.0, 'the search field'],
+];
+foreach ($widths as $width) {
+    $small = [];
+    foreach ($readable as $selector => [$min, $label]) {
+        $size = size_of($rules, 'body.is-panel:not(.is-admin) '.$selector, $width);
+        if ($size < $min) $small[] = $label.' '.round($size, 1).'px';
+    }
+    ok($small === [], "{$width}px: every text keeps its minimum (".($small === [] ? 'ok' : implode(', ', $small)).')');
+}
+
+echo "\nhierarchy is ordered, not a flat set of sizes\n";
+foreach ([320, 768, 1440] as $width) {
+    $title = size_of($rules, 'body.is-panel:not(.is-admin) .pn-project h3', $width);
+    $desc  = size_of($rules, 'body.is-panel:not(.is-admin) .pn-project__desc', $width);
+    $label = size_of($rules, 'body.is-panel:not(.is-admin) .pn-project__meta dt', $width);
+    $head  = size_of($rules, 'body.is-panel:not(.is-admin) .pn-projects__head h2', $width);
+    $figure = size_of($rules, 'body.is-panel:not(.is-admin) .pn-projects__kpis dd', $width);
+    ok($title > $desc, "{$width}px: a card title outranks its description");
+    ok($desc > $label, "{$width}px: a description outranks a metadata label");
+    ok($head > $title, "{$width}px: a section heading outranks a card title");
+    ok($figure > $head, "{$width}px: a figure outranks every heading");
+}
+
+echo "\nreserved line boxes match the leading they reserve for\n";
+{
+    // A two-line reservation must equal two lines of the declared leading, or a
+    // long title would push the card's figures out of line with its neighbour.
+    foreach ([['.pn-project h3', 'min-height', 'line-height', 2], ['.pn-project__desc', 'min-height', 'line-height', 2]] as [$selector, $box, $lh, $lines]) {
+        $min = effective($rules, $panel.' '.$selector, $box, 1366) ?? '';
+        $leading = resolve($rules, effective($rules, $panel.' '.$selector, $lh, 1366), 1366) ?? '';
+        preg_match('~([\d.]+)em~', $min, $m);
+        $em = (float)($m[1] ?? 0);
+        $lead = (float)$leading;
+        ok($em > 0 && $lead > 0 && abs($em - $lines * $lead) < 0.05,
+            "{$selector}: ".\round($em, 2).'em reserves exactly '.$lines.' lines of '.\round($lead, 2));
+    }
+}
+
+echo "\nthe grid stays quiet enough for text to win\n";
+{
+    $image = effective($rules, $panel, 'background-image', 1366) ?? '';
+    preg_match_all('~linear-gradient\([^)]*rgb\(106 13 173 / ([\d.]+)\)[^)]*\)~', $image, $m);
+    $max_grid = $m[1] ? max(array_map('floatval', $m[1])) : 1.0;
+    ok($max_grid <= 0.04, 'the grid lines stay under 4% alpha ('.round($max_grid, 3).')');
+    preg_match('~^(\d+)px~', effective($rules, $panel, 'background-size', 1366) ?? '', $cell);
+    ok((int)($cell[1] ?? 0) >= 100, 'the cells are large enough not to read as noise behind text');
+    // Cards carry an opaque surface, so no rule may put text straight onto the
+    // page grid without a background of its own.
+    foreach (['.pn-project', '.pn-category', '.pn-trash__note'] as $selector) {
+        $bg = effective($rules, $panel.' '.$selector, 'background', 1366) ?? '';
+        ok($bg !== '' || (effective($rules, $panel.' '.$selector, 'background-color', 1366) ?? '') !== '',
+            "{$selector} keeps its own surface over the grid");
+    }
 }
 
 echo "\nmotion and pointer fallbacks\n";
