@@ -158,7 +158,8 @@ ok(($restored['json']['id'] ?? 0)===($saved['json']['id'] ?? -1),'restoring retu
 foreach (['6','7'] as $extra) probe($api,'workspace/library/save',['index'=>$extra]);
 $limited=probe($api,'workspace/library/save',['index'=>'8']);
 ok(($limited['json']['code'] ?? null)==='project_limit','a fourth active project is refused over HTTP');
-ok(($limited['json']['limit'] ?? null)===3 && ($limited['json']['active'] ?? null)===3 && !empty($limited['json']['upgrade']),'the refusal carries the limit, the active count and the upgrade plan');
+ok(($limited['json']['limit'] ?? null)===3 && ($limited['json']['active'] ?? null)===3,'the refusal carries the limit and the active count');
+ok(($limited['json']['upgrade'] ?? null)==='پرو','the refusal offers the next plan up, not the plan the account already has');
 ok((int)q('SELECT COUNT(*) FROM projects p JOIN project_workspaces w ON w.project_id=p.id WHERE p.user_id=? AND p.catalog_index=108',[$api])->fetchColumn()===0,'the refused request stored nothing');
 $badCsrf=probe($api,'workspace/library/save',['index'=>'9'],false);
 ok($badCsrf['json']===null && !str_contains($badCsrf['raw'],'"saved":true'),'a request without a valid token is rejected before it reaches the library');

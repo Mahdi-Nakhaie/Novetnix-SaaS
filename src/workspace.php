@@ -676,8 +676,14 @@ function ws_post(string $path): never {
         ws_fail('مسیر میزکار پیدا نشد.',404);
     } catch (WsProjectLimit $e) {
         // A plan limit is answered with its own code so the Library can offer
-        // the upgrade instead of printing a generic error.
-        ws_reply(403,['error'=>$e->getMessage(),'code'=>'project_limit','limit'=>$e->limit,'active'=>$e->active,'upgrade'=>PLANS[entitlement_effective_plan($u)]['name']]);
+        // the upgrade instead of printing a generic error. The offer names the
+        // next plan up the ladder, never the plan the account already has.
+        $current=entitlement_effective_plan($u); $next=null;
+        foreach (PLANS as $key=>$definition) {
+            if (($definition['rank'] ?? 0)<=(PLANS[$current]['rank'] ?? 0)) continue;
+            if ($next===null || $definition['rank']<PLANS[$next]['rank']) $next=$key;
+        }
+        ws_reply(403,['error'=>$e->getMessage(),'code'=>'project_limit','limit'=>$e->limit,'active'=>$e->active,'upgrade'=>$next===null?null:PLANS[$next]['name']]);
     } catch (InvalidArgumentException|JsonException $e) { ws_fail($e instanceof JsonException?'JSON فایل‌ها معتبر نیست.':$e->getMessage()); }
     catch (HfError $e) { ws_fail($e->getMessage(),503); }
     catch (Throwable $e) { ws_fail('ذخیره یا پردازش درخواست انجام نشد؛ داده قبلی حفظ شده است.',503); }
