@@ -20,7 +20,10 @@ function lp_starter(array $definition): array {
     $code="import json\nfrom pathlib import Path\n\ndef solve(data):\n    raise NotImplementedError('Implement solve using the project guide')\n\nif __name__ == '__main__':\n    data = json.loads(Path('request.json').read_text())\n    result = solve(data)\n    Path('result.json').write_text(json.dumps(result, allow_nan=False))\n    print(result)\n";
     $files=['main.py'=>['kind'=>'file','data'=>base64_encode($code)],'request.json'=>['kind'=>'file','data'=>base64_encode($example)]];
     foreach ($definition['datasets'] as $name) $files[$name]=['kind'=>'file','data'=>base64_encode(file_get_contents(dirname(__DIR__).'/curriculum/data/'.$name))];
-    return ws_manifest($files);
+    // Raw starter files, not a built manifest: ws_create validates them against
+    // the account's own limits, and a pre-built manifest would be read back as
+    // file names ("files", "json", "bytes") and refused as unsupported types.
+    return $files;
 }
 function lp_xp(int $userId): int { return (int)q('SELECT COALESCE(SUM(xp),0) FROM project_completions WHERE user_id=?',[$userId])->fetchColumn(); }
 function lp_completion(int $userId,string $key): array|false { return q('SELECT * FROM project_completions WHERE user_id=? AND learning_key=?',[$userId,$key])->fetch(); }

@@ -17,6 +17,14 @@ require_once __DIR__.'/workspace_plan.php';
 // Storage ceilings follow the account's plan (quotas in src/data.php) so the
 // limits advertised on the pricing page are the ones enforced here. They are
 // computed per request because two accounts on the same page may differ.
+// Raised when a save would make the plan hold more active projects than it
+// allows. It carries the figures the panel needs to explain the upgrade, so
+// the refusal is a structured response rather than a bare message.
+final class WsProjectLimit extends InvalidArgumentException {
+    public function __construct(public readonly int $limit, public readonly int $active) {
+        parent::__construct('سقف پروژه‌های فعال پلن شما ('.$limit.' پروژه) تکمیل است؛ یک پروژه را آرشیو یا حذف کنید یا پلن را ارتقا دهید.');
+    }
+}
 function ws_limits(?array $user): array {
     // A request that has not resolved an account yet still needs a safe floor;
     // callers that know the owner pass it explicitly.
@@ -136,11 +144,21 @@ function ws_create(int $userId,int $templateId,string $title,?int $catalogIndex=
             $catalogIndex=$template['catalog_index']===null ? null : (int)$template['catalog_index'];
         } else $manifest=ws_manifest($initial ?? ['main.py'=>['kind'=>'file','data'=>base64_encode("print('Hello, Noventix!')\n")]],$limits['file'],$limits['project']);
         if ($catalogIndex!==null) {
-            $workspace=q('SELECT p.id FROM projects p JOIN project_workspaces w ON w.project_id=p.id WHERE p.user_id=? AND p.catalog_index=?',[$userId,$catalogIndex])->fetchColumn();
-            if ($workspace) { if ($ownsTransaction) $pdo->commit(); return (int)$workspace; }
+            $workspace=q('SELECT p.id,w.deleted_at FROM projects p JOIN project_workspaces w ON w.project_id=p.id WHERE p.user_id=? AND p.catalog_index=?',[$userId,$catalogIndex])->fetch();
+            if ($workspace && $workspace['deleted_at']===null) { if ($ownsTransaction) $pdo->commit(); return (int)$workspace['id']; }
+            // The plan counts active projects, so an archived one can be brought
+            // back only when the account still has room for it.
+            if ($workspace) {
+                $live=(int)q('SELECT COUNT(*) FROM project_workspaces w JOIN projects p ON p.id=w.project_id WHERE p.user_id=? AND w.deleted_at IS NULL',[$userId])->fetchColumn();
+                if ($live>=$limits['projects']) throw new WsProjectLimit($limits['projects'],$live);
+                q('UPDATE project_workspaces SET deleted_at=NULL,revision=revision+1 WHERE project_id=?',[(int)$workspace['id']]);
+                if ($ownsTransaction) $pdo->commit();
+                return (int)$workspace['id'];
+            }
         }
         if (mb_strlen($title)<1 || mb_strlen($title)>180) throw new InvalidArgumentException('عنوان باید بین ۱ تا ۱۸۰ نویسه باشد.');
-        if ((int)q('SELECT COUNT(*) FROM project_workspaces w JOIN projects p ON p.id=w.project_id WHERE p.user_id=?',[$userId])->fetchColumn()>=$limits['projects']) throw new InvalidArgumentException('سقف پروژهٔ پلن شما ('.$limits['projects'].' پروژه) تکمیل است.');
+        $liveWork=(int)q('SELECT COUNT(*) FROM project_workspaces w JOIN projects p ON p.id=w.project_id WHERE p.user_id=? AND w.deleted_at IS NULL',[$userId])->fetchColumn();
+        if ($liveWork>=$limits['projects']) throw new WsProjectLimit($limits['projects'],$liveWork);
         ws_quota($userId,$manifest['bytes']);
         if ($catalogIndex===null) $catalogIndex=min(0,(int)q('SELECT MIN(catalog_index) FROM projects WHERE user_id=?',[$userId])->fetchColumn())-1;
         $existing=q('SELECT id FROM projects WHERE user_id=? AND catalog_index=?',[$userId,$catalogIndex])->fetchColumn();
@@ -485,6 +503,29 @@ function ws_post(string $path): never {
             $id=$existing?(int)$existing:ws_create($userId,0,LEGACY_PROJECTS[$project['catalog_index']]['title'],(int)$project['catalog_index']);
             ws_reply(200,['id'=>$id]);
         }
+        if ($path==='workspace/library/save' || $path==='workspace/library/remove') {
+            if (array_diff(array_keys($_POST),['csrf','index'])) throw new InvalidArgumentException('فیلد ناشناخته در درخواست وجود دارد.');
+            $index=filter_var($_POST['index'] ?? '',FILTER_VALIDATE_INT);
+            if ($index===false || $index<0 || !isset(PROJECTS[$index])) throw new InvalidArgumentException('پروژه پیدا نشد.');
+            $catalog=100+$index;
+            if ($path==='workspace/library/save') {
+                $created=ws_create($userId,0,PROJECTS[$index]['title'],$catalog,lp_starter(PROJECTS[$index]));
+                $state=ws_owned($userId,$created);
+                ws_reply(200,['id'=>$created,'index'=>$index,'saved'=>true,'revision'=>(int)$state['revision']]);
+            }
+            $row=q('SELECT p.id,w.revision,w.deleted_at FROM projects p JOIN project_workspaces w ON w.project_id=p.id WHERE p.user_id=? AND p.catalog_index=?',[$userId,$catalog]);
+            $state=$row->fetch();
+            if (!$state || $state['deleted_at']!==null) ws_reply(200,['index'=>$index,'saved'=>false]);
+            $pdo=db(); $pdo->beginTransaction();
+            try {
+                ws_lock_user($userId);
+                // The file manifest and revision are left untouched: removing a
+                // project from the list only takes it out of the active set.
+                if (q('UPDATE project_workspaces SET deleted_at=?,revision=revision+1 WHERE project_id=? AND deleted_at IS NULL',[gmdate('Y-m-d H:i:s'),(int)$state['id']])->rowCount()!==1) throw new InvalidArgumentException('پروژه هم‌زمان تغییر کرده است؛ صفحه را تازه کنید.');
+                $pdo->commit();
+            } catch (Throwable $e) { if ($pdo->inTransaction()) $pdo->rollBack(); throw $e; }
+            ws_reply(200,['id'=>(int)$state['id'],'index'=>$index,'saved'=>false]);
+        }
         $id=(int)($_POST['id'] ?? 0); $row=ws_owned($userId,$id,$path==='workspace/restore'); $revision=(int)($_POST['revision'] ?? 0);
         if ($path==='workspace/delete' || $path==='workspace/restore') {
             if (q('UPDATE project_workspaces SET deleted_at=?,revision=revision+1 WHERE project_id=? AND revision=?',[$path==='workspace/delete'?gmdate('Y-m-d H:i:s'):null,$id,$revision])->rowCount()!==1) ws_fail('نسخه پروژه تغییر کرده است.',409);
@@ -633,6 +674,10 @@ function ws_post(string $path): never {
             ws_save($userId,$id,$revision,ws_manifest($result['files'],$limits['file'],$limits['project'])); ws_reply(200,['revision'=>$revision+1]);
         }
         ws_fail('مسیر میزکار پیدا نشد.',404);
+    } catch (WsProjectLimit $e) {
+        // A plan limit is answered with its own code so the Library can offer
+        // the upgrade instead of printing a generic error.
+        ws_reply(403,['error'=>$e->getMessage(),'code'=>'project_limit','limit'=>$e->limit,'active'=>$e->active,'upgrade'=>PLANS[entitlement_effective_plan($u)]['name']]);
     } catch (InvalidArgumentException|JsonException $e) { ws_fail($e instanceof JsonException?'JSON فایل‌ها معتبر نیست.':$e->getMessage()); }
     catch (HfError $e) { ws_fail($e->getMessage(),503); }
     catch (Throwable $e) { ws_fail('ذخیره یا پردازش درخواست انجام نشد؛ داده قبلی حفظ شده است.',503); }
