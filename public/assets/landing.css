@@ -2799,7 +2799,7 @@
   text-decoration: none;
   transition: background var(--lp-duration) var(--lp-ease), box-shadow var(--lp-duration) var(--lp-ease);
 }
-.cc-cta:hover { background: var(--brand-2); box-shadow: 0 14px 24px -18px rgba(106, 13, 173, 0.85); }
+.cc-cta:hover { background: var(--brand-2); box-shadow: 0 12px 22px -18px rgba(40, 18, 62, 0.55); }
 .cc-cta:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 
 .cc-buy { margin: 0; display: flex; }
@@ -2849,7 +2849,7 @@
   padding-inline: 1.7rem;
   font-size: 1rem;
   border-radius: var(--lp-radius-sm);
-  box-shadow: 0 14px 28px -16px rgba(106, 13, 173, 0.85);
+  box-shadow: 0 12px 24px -18px rgba(40, 18, 62, 0.5);
 }
 .courses-featured__all.lp__btn span[aria-hidden] {
   font-size: 1.06em;
