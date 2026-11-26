@@ -143,7 +143,7 @@
     if (panel) panel.addEventListener('animationend', once, { once: true });
     // The animation's end event is the signal; the timer only guarantees the
     // sheet can never stay open if that event is missed.
-    setTimeout(once, 260);
+    setTimeout(once, 280);
   }
   function resetSheet() {
     draft.category = '';
