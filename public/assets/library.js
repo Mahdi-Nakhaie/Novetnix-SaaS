@@ -13,7 +13,6 @@
   const selects = Array.from(root.querySelectorAll('[data-library-filter]'));
   const topics = Array.from(root.querySelectorAll('[data-library-topic]'));
   const cards = Array.from(root.querySelectorAll('[data-library-card]'));
-  const count = root.querySelector('[data-library-count]');
   const empty = root.querySelector('[data-library-empty]');
   const reset = Array.from(root.querySelectorAll('[data-library-reset]'));
   const message = root.querySelector('[data-library-message]');
@@ -21,12 +20,9 @@
 
   const norm = value => (value || '').toString().trim().toLowerCase();
   const fa = value => value.toLocaleString('fa-IR');
-  const total = cards.length;
   const pick = key => selects.find(select => select.dataset.libraryFilter === key) || null;
   const category = pick('category');
   const level = pick('level');
-
-  const termCount = shown => (shown === total ? fa(total) + ' پروژه' : fa(shown) + ' از ' + fa(total) + ' پروژه');
 
   const apply = () => {
     const query = norm(search.value);
@@ -41,7 +37,6 @@
       card.hidden = !match;
       if (match) shown++;
     });
-    if (count) count.textContent = termCount(shown);
     if (empty) empty.hidden = shown !== 0;
     const active = query !== '' || picks.some(([, value]) => value !== '');
     reset.forEach(button => { button.hidden = !active; });

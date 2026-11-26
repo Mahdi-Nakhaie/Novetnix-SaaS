@@ -51,9 +51,27 @@ echo "page structure\n";
 {
     ok(str_contains($html, 'data-pn-projects'), 'the page carries the hook panel.js looks for');
     ok(str_contains($html, 'pn-projects__hero'), 'the hero is rendered');
-    ok(substr_count($html, 'pn-stage__plane ') === 3, 'the 3D stack has three layers');
-    ok(str_contains($html, 'data-pn-stage'), 'the stack is exposed for the pointer tilt');
-    ok(str_contains($html, 'aria-hidden="true"><div class="pn-stage"'), 'the 3D object is hidden from assistive technology');
+    ok(!str_contains($html, 'pn-stage'), 'no decorative 3D object is rendered');
+    ok(!str_contains($html, 'data-pn-stage'), 'nothing is exposed for a pointer tilt any more');
+    ok(substr_count($html, 'pn-projects__kpi') >= 4, 'the figures are rendered');
+}
+
+echo "\nthe quick actions keep their own row\n";
+{
+    // The three controls: the new-project field, the create submit and the
+    // catalogue link — still one form and one link, now under both columns.
+    ok(substr_count($html, 'pn-projects__quick') === 1, 'the quick-action row is rendered once');
+    $quickAt = strpos($html, 'pn-projects__quick');
+    $formAt = strpos($html, 'action="/workspace/create"', $quickAt);
+    $catalogAt = strpos($html, 'href="/projects"', $quickAt);
+    ok($formAt !== false, 'the create form sits inside the quick row');
+    ok($catalogAt !== false, 'the catalogue link sits in the same row');
+    ok(substr_count($html, 'id="pn-new-project"') === 1, 'there is exactly one new-project field');
+    ok(substr_count($html, '>ساخت پروژهٔ خالی<') === 1, 'there is exactly one create button');
+    ok(substr_count($html, '>دیدن کاتالوگ پروژه‌ها<') === 1, 'there is exactly one catalogue link');
+    $css = file_get_contents(ROOT.'/public/assets/panel.css');
+    ok(str_contains($css, '.pn-projects__quick {'), 'the row has its own layout rule');
+    ok(str_contains($css, 'grid-area: quick'), 'the row spans the hero as a second line');
 }
 
 echo "\nthe four figures are real\n";
@@ -63,7 +81,7 @@ echo "\nthe four figures are real\n";
     // Two live workspaces, one approved, one deleted: the trash figure is real too.
     ok($counts === [2, 1, 80, 1], 'live, approved, XP and trash come from the database: ' . implode(',', $counts));
     ok(substr_count($html, 'pn-projects__kpi-icon') === 4, 'each figure carries an icon');
-    $labels = ['پروژهٔ فعال', 'تمرین تأییدشده', 'امتیاز تجربه', 'در سطل بازیافت'];
+    $labels = ['پروژه‌های فعال', 'تمرین‌های تأییدشده', 'امتیاز تجربه', 'سطل بازیافت'];
     foreach ($labels as $label) ok(str_contains($html, '<dt>'.$label.'</dt>'), 'the figure is labelled: '.$label);
     ok(!str_contains($html, '>0 روز<'), 'no invented time-based figure is rendered');
 }
@@ -82,7 +100,15 @@ echo "\ncards carry their own state\n";
 
 echo "\nthe other sections still work\n";
 {
-    ok(str_contains($html, 'pn-projects__trash'), 'the recycle bin section is rendered when something is in it');
+    ok(str_contains($html, 'pn-projects__trash'), 'the recycle bin section is rendered');
+    ok(str_contains($html, 'pn-trash__icon'), 'the bin opens with its own plate');
+    ok(str_contains($html, 'pn-trash__count">۱ پروژه'), 'the bin states the real number of archived projects');
+    ok(str_contains($html, 'pn-trash__note'), 'the bin explains what a permanent delete removes');
+    ok(str_contains($html, 'pn-project is-trashed'), 'the archived project keeps its own card');
+    ok(substr_count($html, '>حذف دائمی<') === 1, 'a permanent delete action is offered');
+    ok(str_contains($html, 'pn-btn pn-btn--ghost pn-btn--danger"'), 'the delete action carries the danger style');
+    ok(str_contains($html, 'data-confirm='), 'the delete action still asks before it runs');
+    ok(substr_count($html, '>بازیابی پروژه<') === 1, 'restoring is offered once per archived project');
     ok(str_contains($html, 'pn-projects__picker'), 'the catalogue picker is rendered');
     ok(str_contains($html, '/workspace/create'), 'the create form still posts to the workspace endpoint');
     ok(str_contains($html, 'name="csrf"'), 'the create form still carries its CSRF token');
@@ -95,15 +121,37 @@ echo "\nnothing leaks or breaks\n";
     ok(!str_contains($html, 'undefined'), 'no undefined value reaches the markup');
     $script = file_get_contents(ROOT.'/public/assets/panel.js');
     ok(str_contains($script, 'data-pn-projects'), 'panel.js targets the page hook');
-    ok(str_contains($script, 'data-pn-stage'), 'panel.js drives the 3D tilt');
+    ok(!str_contains($script, 'data-pn-stage'), 'panel.js no longer tilts anything');
     ok(str_contains($script, 'data-count'), 'panel.js counts the figures up');
     $css = file_get_contents(ROOT.'/public/assets/panel.css');
     ok(str_contains($css, 'prefers-reduced-motion'), 'the stylesheet respects reduced motion');
-    ok(str_contains($css, 'perspective: 900px'), 'the 3D object uses CSS perspective, not WebGL');
     ok(str_contains($css, 'three.js') === false, 'no 3D library is referenced');
+    ok(!str_contains($css, 'pn-stage'), 'the 3D styles are gone from the sheet');
     preg_match_all('/font-size:\s*(\.\d+)rem/', $css, $sizes);
     $tooSmall = array_filter($sizes[1] ?? [], fn(string $v): bool => (float)$v < 0.8125);
     ok($tooSmall === [], 'no panel text falls below 13px: ' . (implode(',', $tooSmall) ?: 'none'));
+}
+
+echo "\nthe card layout holds together\n";
+{
+    ok(substr_count($html, 'pn-project__tools') === 2, 'each live card draws its settings in one region');
+    ok(str_contains($html, 'data-project data-state="done"'), 'the approved card keeps its state');
+    $css = file_get_contents(ROOT.'/public/assets/panel.css');
+    ok(preg_match('/\.pn-project__top \{[^}]*flex-wrap: nowrap/', $css) === 1, 'the card header never wraps');
+    ok(preg_match('/\.pn-project__topic \{[^}]*text-overflow: ellipsis/', $css) === 1, 'a long topic shortens instead of pushing the status');
+    ok(preg_match('/\.pn-project__meta \{[^}]*grid-auto-flow: column/', $css) === 1, 'the figures sit in equal columns');
+    ok(preg_match('/\.pn-project__foot \{[^}]*repeat\(auto-fit/', $css) === 1, 'the actions form equal columns');
+    ok(preg_match('/\.pn-project h3 \{[^}]*min-height/', $css) === 1, 'the title reserves two lines');
+}
+
+echo "\nthe empty recycle bin still explains itself\n";
+{
+    q('UPDATE project_workspaces SET deleted_at=NULL WHERE project_id=13');
+    ob_start(); ws_index($me); $emptyBin = ob_get_clean();
+    ok(str_contains($emptyBin, 'pn-projects__trash is-empty'), 'the bin stays on the page when it is empty');
+    ok(str_contains($emptyBin, 'pn-trash__empty'), 'an empty bin says so');
+    ok(!str_contains($emptyBin, 'is-trashed'), 'an empty bin renders no archived card');
+    q("UPDATE project_workspaces SET deleted_at='2026-11-01 10:00:00' WHERE project_id=13");
 }
 
 echo "\n----------------------------------------\n";

@@ -98,6 +98,12 @@ if wanted restore-ui; then
     run_suite restore-ui "$TESTS/tests-restore-ui.php" ""
 fi
 
+# The width audit reads the shipped stylesheets and resolves the cascade at each
+# viewport the brief lists. It needs no database and no browser.
+if wanted responsive; then
+    run_suite responsive "$TESTS/tests-responsive-audit.php" ""
+fi
+
 # The exclusive-FAQ behaviour is a plain unit test of the shipped script, run
 # where a JavaScript engine exists. It never opens a browser.
 if wanted courses-faq; then

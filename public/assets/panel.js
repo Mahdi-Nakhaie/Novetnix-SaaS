@@ -356,37 +356,6 @@
       });
     });
 
-    var stage = page.querySelector("[data-pn-stage]");
-    var hero = page.querySelector(".pn-projects__hero");
-    if (stage && hero && !reduceMotion.matches && window.PointerEvent) {
-      var frame = 0;
-      var tilt = { x: 12, y: -16 };
-      var paint = function () {
-        frame = 0;
-        stage.style.setProperty("--pn-tilt-x", tilt.x.toFixed(2) + "deg");
-        stage.style.setProperty("--pn-tilt-y", tilt.y.toFixed(2) + "deg");
-      };
-      var schedule = function () {
-        if (!frame) frame = window.requestAnimationFrame(paint);
-      };
-      hero.addEventListener("pointermove", function (event) {
-        var box = hero.getBoundingClientRect();
-        if (!box.width || !box.height) return;
-        var dx = (event.clientX - (box.left + box.width / 2)) / (box.width / 2);
-        var dy = (event.clientY - (box.top + box.height / 2)) / (box.height / 2);
-        /* A few degrees either way: enough to read as depth, not enough to
-           move the text the object sits beside. */
-        tilt.x = Math.max(-4, Math.min(20, 12 - dy * 8));
-        tilt.y = Math.max(-26, Math.min(-6, -16 - dx * 10));
-        schedule();
-      });
-      hero.addEventListener("pointerleave", function () {
-        tilt.x = 12;
-        tilt.y = -16;
-        schedule();
-      });
-    }
-
     /* The figures run once from zero to the server's value. */
     var numbers = page.querySelectorAll("[data-count]");
     var fa = function (value) {

@@ -1079,34 +1079,26 @@ a.pn-stat:focus-visible {
 
 /* ==========================================================================
    Workspace canvas (Projects · Challenges · Project Library)
-   The page sits on three static layers, borrowed from the homepage's tinted
-   bands: a fine perspective grid that fades out before it reaches any text, a
-   purple wash behind the first screen and a gold wash at the end of the page,
-   and one soft vignette that keeps the edges from floating. Nothing moves, and
-   the whole thing is painted by a single pseudo-element, so it cannot widen the
-   page on a phone or sit above a card.
+   One grid for the whole panel, painted by the panel body itself rather than by
+   a mask on each page section. A background belongs to the element's own box, so
+   it spans the entire scrollable page at any height and any scroll position: it
+   cannot be clipped by a section, leave a gap after a long list, repeat oddly
+   at a breakpoint or slide under a sticky bar. And because it is the body's own
+   background, every card, input and button is painted on top of it by the
+   normal painting order — no z-index, pseudo-element or stacking context is
+   involved, so the layer can never cover a control.
    ========================================================================== */
-body.is-panel:not(.is-admin) :is(.pn-projects,.pn-challenges) {
-  position: relative;
-  isolation: isolate;
-}
-
-body.is-panel:not(.is-admin) :is(.pn-projects,.pn-challenges)::after {
-  content: "";
-  position: absolute;
-  inset: -1.25rem 0;
-  z-index: -1;
-  pointer-events: none;
+body.is-panel:not(.is-admin) {
+  background-color: var(--bg);
   background-image:
-    linear-gradient(180deg, rgb(106 13 173 / 0.055) 0 1px, transparent 1px),
-    linear-gradient(90deg, rgb(106 13 173 / 0.055) 0 1px, transparent 1px),
-    radial-gradient(64% 34% at 88% -2%, rgb(106 13 173 / 0.16), transparent 70%),
-    radial-gradient(56% 30% at 2% 102%, rgb(184 134 11 / 0.13), transparent 72%),
-    radial-gradient(90% 60% at 50% 0%, rgb(255 255 255 / 0.9), transparent 78%);
-  background-size: 96px 96px, 96px 96px, auto, auto, auto;
-  background-position: 0 0, 0 0, 0 0, 0 0, 0 0;
-  mask-image: radial-gradient(120% 88% at 50% 30%, rgb(0 0 0 / 0.9) 24%, transparent 88%);
-  opacity: 0.9;
+    linear-gradient(180deg, rgb(106 13 173 / 0.045) 0 1px, transparent 1px),
+    linear-gradient(90deg, rgb(106 13 173 / 0.045) 0 1px, transparent 1px),
+    radial-gradient(120% 60% at 86% 0%, rgb(106 13 173 / 0.09), transparent 70%),
+    radial-gradient(110% 55% at 2% 100%, rgb(184 134 11 / 0.075), transparent 72%),
+    linear-gradient(180deg, rgb(247 245 251), rgb(244 240 250));
+  background-size: 96px 96px, 96px 96px, 100% 100%, 100% 100%, 100% 100%;
+  background-repeat: repeat, repeat, no-repeat, no-repeat, no-repeat;
+  background-attachment: scroll;
 }
 
 /* A thin gold rule under the page lead, so the canvas has one sharp accent
@@ -1343,11 +1335,11 @@ body.is-panel:not(.is-admin) .pn-empty p {
 /* ==========================================================================
    Projects (/dashboard/projects)
    The learner's own workspaces, the published exercises, the recycle bin and
-   the catalogue picker. The hero carries the page's single CSS-3D object; the
-   rest of the page works with elevation, hairline accents and real figures so
-   text stays the loudest thing on screen. Type follows the design-system
-   scale — body 15px, nothing meaningful under 13px — and spacing follows the
-   4pt scale.
+   the catalogue picker. The hero carries the page's real figures and one row of
+   quick actions; the rest of the page works with elevation, hairline accents and
+   real values so text stays the loudest thing on screen. Type follows the
+   design-system scale — body 15px, nothing meaningful under 13px — and spacing
+   follows the 4pt scale.
    ========================================================================== */
 body.is-panel:not(.is-admin) .pn-projects {
   display: flex;
@@ -1356,36 +1348,30 @@ body.is-panel:not(.is-admin) .pn-projects {
   min-width: 0;
 }
 
-/* --- Hero: copy, the 3D focal object, and four real figures --------------- */
+/* --- Hero: copy and the four real figures, then a second row of actions ---- */
 body.is-panel:not(.is-admin) .pn-projects__hero {
   position: relative;
   isolation: isolate;
   display: grid;
-  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
-  gap: clamp(1.5rem, 3vw, 2.75rem);
-  padding: clamp(1.5rem, 3vw, 2.5rem);
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  grid-template-areas:
+    "intro figures"
+    "quick quick";
+  align-items: stretch;
+  gap: clamp(1.25rem, 2.6vw, 2.25rem);
+  padding: clamp(1.35rem, 2.6vw, 2.25rem);
   border: 1px solid var(--pn-line);
   border-radius: var(--nv-r-2xl);
   background:
-    radial-gradient(120% 140% at 100% 0%, rgb(106 13 173 / 0.09) 0%, transparent 58%),
-    radial-gradient(90% 120% at 0% 100%, rgb(184 134 11 / 0.1) 0%, transparent 62%),
+    radial-gradient(120% 140% at 100% 0%, rgb(106 13 173 / 0.07) 0%, transparent 58%),
+    radial-gradient(90% 120% at 0% 100%, rgb(184 134 11 / 0.08) 0%, transparent 62%),
     var(--pn-surface);
   box-shadow: var(--nv-shadow-sm);
   overflow: hidden;
 }
 
-body.is-panel:not(.is-admin) .pn-projects__hero::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background-image: repeating-linear-gradient(
-    90deg, rgb(106 13 173 / 0.045) 0 1px, transparent 1px 84px
-  );
-  mask-image: linear-gradient(180deg, rgb(0 0 0 / 0.9), transparent 85%);
-}
-
 body.is-panel:not(.is-admin) .pn-projects__intro {
+  grid-area: intro;
   display: flex;
   flex-direction: column;
   gap: var(--nv-s2);
@@ -1408,40 +1394,47 @@ body.is-panel:not(.is-admin) .pn-projects__intro p {
   line-height: 2.05;
 }
 
-/* The create-and-browse bar: one line on desktop, stacked on a phone. */
-body.is-panel:not(.is-admin) .pn-projects__actions {
-  display: flex;
-  flex-wrap: wrap;
+/* --- Quick actions: their own second row, under the copy and the figures --
+   The three controls the page opens with — the new-project name field, the
+   create button and the catalogue link — share one baseline in a row that spans
+   the whole hero. They are the same controls as before, only moved out of the
+   copy column, so no second form or duplicate link is created here. */
+body.is-panel:not(.is-admin) .pn-projects__quick {
+  grid-area: quick;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: stretch;
   gap: var(--nv-s3);
-  margin-block-start: var(--nv-s3);
   min-width: 0;
+  padding-block-start: var(--nv-s5);
+  border-block-start: 1px solid var(--pn-line);
 }
 
-body.is-panel:not(.is-admin) .pn-projects__actions .stack-form {
+body.is-panel:not(.is-admin) .pn-projects__quick .stack-form {
   display: flex;
   gap: var(--nv-s2);
   align-items: stretch;
-  flex: 1 1 20rem;
   min-width: 0;
   margin: 0;
-  flex-wrap: nowrap;
 }
 
-body.is-panel:not(.is-admin) .pn-projects__actions label { display: none; }
+body.is-panel:not(.is-admin) .pn-projects__quick label { display: none; }
 
-body.is-panel:not(.is-admin) .pn-projects__actions .pn-btn {
+/* Both buttons share one width and one height, so the row reads as a pair of
+   equal actions rather than a field with two tags after it. */
+body.is-panel:not(.is-admin) .pn-projects__quick .pn-btn {
   flex: none;
-  white-space: nowrap;
-  min-height: 48px;
-  padding-inline: var(--nv-s5);
-  font-size: 0.95rem;
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  min-width: 11.5rem;
+  min-height: 48px;
+  padding-inline: var(--nv-s5);
+  white-space: nowrap;
+  font-size: 0.95rem;
 }
 
-body.is-panel:not(.is-admin) .pn-projects__actions input {
+body.is-panel:not(.is-admin) .pn-projects__quick input {
   flex: 1 1 auto;
   min-width: 0;
   min-height: 48px;
@@ -1455,155 +1448,43 @@ body.is-panel:not(.is-admin) .pn-projects__actions input {
   transition: border-color var(--nv-t-fast) var(--nv-ease), box-shadow var(--nv-t-fast) var(--nv-ease);
 }
 
-body.is-panel:not(.is-admin) .pn-projects__actions input:focus-visible {
+body.is-panel:not(.is-admin) .pn-projects__quick input:hover { border-color: var(--nv-purple-line); }
+
+body.is-panel:not(.is-admin) .pn-projects__quick input:focus-visible {
   outline: none;
   border-color: var(--pn-brand);
   box-shadow: 0 0 0 3px rgb(106 13 173 / 0.16);
 }
 
-body.is-panel:not(.is-admin) .pn-projects__aside {
-  display: flex;
-  flex-direction: column;
-  gap: var(--nv-s5);
-  min-width: 0;
-}
-
-/* --- The one 3D element: a stack of project layers -----------------------
-   CSS 3D only, per the spec: one focal object per viewport, no WebGL, no
-   permanent loop. The panel script tilts it a few degrees towards the pointer;
-   without that script it simply sits still. */
-body.is-panel:not(.is-admin) .pn-projects__stage {
-  position: relative;
-  height: 168px;
-  perspective: 900px;
-  perspective-origin: 50% 45%;
-  animation: pn-stage-in 520ms var(--nv-ease-in) both;
-}
-
-body.is-panel:not(.is-admin) .pn-projects__stage::after {
-  content: "";
-  position: absolute;
-  z-index: -1;
-  inset-block-end: 2px;
-  inset-inline-start: 50%;
-  width: 190px;
-  margin-inline-start: -95px;
-  height: 34px;
-  border-radius: 50%;
-  background: radial-gradient(closest-side, rgb(106 13 173 / 0.22), transparent);
-  filter: blur(7px);
-}
-
-body.is-panel:not(.is-admin) .pn-stage {
-  position: absolute;
-  inset: 0;
-  transform-style: preserve-3d;
-  transform: rotateX(var(--pn-tilt-x, 12deg)) rotateY(var(--pn-tilt-y, -16deg));
-  transition: transform var(--nv-t-slow) var(--nv-ease-in);
-}
-
-body.is-panel:not(.is-admin) .pn-stage__plane {
-  position: absolute;
-  inset-block-start: 50%;
-  inset-inline-start: 50%;
-  width: 198px;
-  height: 126px;
-  margin-block-start: -63px;
-  margin-inline-start: -99px;
-  border: 1px solid var(--nv-purple-line);
-  border-radius: var(--nv-r-xl);
-  background: linear-gradient(150deg, #ffffff, #f8f3fd);
-  box-shadow: var(--nv-shadow-md);
-}
-
-body.is-panel:not(.is-admin) .pn-stage__plane--1 {
-  display: grid;
-  align-content: start;
-  gap: 10px;
-  padding: 16px;
-  transform: translateZ(56px);
-}
-
-body.is-panel:not(.is-admin) .pn-stage__plane--2 {
-  opacity: 0.7;
-  background: linear-gradient(150deg, #f8f2fe, #eee2fa);
-  transform: translate3d(15px, 15px, -16px);
-}
-
-body.is-panel:not(.is-admin) .pn-stage__plane--3 {
-  opacity: 0.42;
-  background: linear-gradient(150deg, #f2e8fc, #e6d6f7);
-  transform: translate3d(30px, 30px, -60px);
-}
-
-body.is-panel:not(.is-admin) .pn-stage__row {
-  display: flex;
-  align-items: center;
-  gap: var(--nv-s2);
-}
-
-body.is-panel:not(.is-admin) .pn-stage__dot {
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: var(--nv-gold);
-  box-shadow: 0 0 0 4px rgb(184 134 11 / 0.15);
-}
-
-body.is-panel:not(.is-admin) .pn-stage__bar {
-  display: block;
-  height: 8px;
-  border-radius: var(--nv-r-full);
-  background: var(--nv-surface-3);
-}
-
-body.is-panel:not(.is-admin) .pn-stage__bar.is-wide { width: 100%; }
-body.is-panel:not(.is-admin) .pn-stage__bar.is-short { width: 62%; }
-
-body.is-panel:not(.is-admin) .pn-stage__result {
-  display: flex;
-  gap: 6px;
-  margin-block-start: auto;
-}
-
-body.is-panel:not(.is-admin) .pn-stage__result i {
-  width: 26px;
-  height: 26px;
-  border: 1px solid var(--nv-purple-line);
-  border-radius: var(--nv-r-sm);
-  background: var(--nv-purple-soft);
-}
-
-body.is-panel:not(.is-admin) .pn-stage__result i:first-child {
-  background: var(--nv-purple);
-  border-color: var(--nv-purple);
-}
-
-@keyframes pn-stage-in {
-  from { opacity: 0; transform: translateY(18px) scale(0.96); }
-  to { opacity: 1; transform: none; }
-}
-
-/* --- The four figures ---------------------------------------------------- */
+/* --- The four figures ----------------------------------------------------
+   Four equal cards where the decorative stack used to sit. Every number is a
+   real server value; the card gives it a label, an icon and a surface of its
+   own, so the figures read as information rather than as decoration. The grid
+   stretches its rows, so both cards in a row are the same height whatever the
+   length of their labels. */
 body.is-panel:not(.is-admin) .pn-projects__kpis {
+  grid-area: figures;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: minmax(0, 1fr);
   gap: var(--nv-s3);
   margin: 0;
-  align-content: start;
+  min-width: 0;
+  align-content: stretch;
 }
 
 body.is-panel:not(.is-admin) .pn-projects__kpi {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   grid-template-areas: "icon label" "icon value";
+  align-content: center;
   align-items: center;
   gap: 0 var(--nv-s3);
-  padding: var(--nv-s4) var(--nv-s5);
+  min-width: 0;
+  padding: var(--nv-s4);
   border: 1px solid var(--pn-line);
   border-radius: var(--nv-r-lg);
-  background: rgb(255 255 255 / 0.82);
-  backdrop-filter: blur(4px);
+  background: rgb(255 255 255 / 0.9);
   transition: border-color var(--nv-t-fast) var(--nv-ease), transform var(--nv-t-fast) var(--nv-ease);
 }
 
@@ -1620,9 +1501,15 @@ body.is-panel:not(.is-admin) .pn-projects__kpi-icon {
   place-items: center;
   width: 38px;
   height: 38px;
+  flex: none;
   border-radius: var(--nv-r-md);
   background: var(--nv-purple-soft);
   color: var(--nv-purple-strong);
+}
+
+body.is-panel:not(.is-admin) .pn-projects__kpi:nth-child(2) .pn-projects__kpi-icon {
+  background: #e9f5ee;
+  color: #1f7a4a;
 }
 
 body.is-panel:not(.is-admin) .pn-projects__kpi:nth-child(3) .pn-projects__kpi-icon {
@@ -1637,17 +1524,18 @@ body.is-panel:not(.is-admin) .pn-projects__kpi:nth-child(4) .pn-projects__kpi-ic
 
 body.is-panel:not(.is-admin) .pn-projects__kpis dt {
   grid-area: label;
+  min-width: 0;
   color: var(--pn-ink-2);
   font-size: 0.86rem;
   font-weight: 700;
-  line-height: 1.7;
+  line-height: 1.6;
 }
 
 body.is-panel:not(.is-admin) .pn-projects__kpis dd {
   grid-area: value;
   margin: 0;
   color: var(--pn-ink);
-  font-size: 1.8rem;
+  font-size: 1.7rem;
   font-weight: 800;
   line-height: 1.25;
   font-variant-numeric: tabular-nums;
@@ -1705,35 +1593,75 @@ body.is-panel:not(.is-admin) .pn-projects__head .pn-projects__count {
   white-space: nowrap;
 }
 
-/* --- Category scope ------------------------------------------------------ */
+/* --- Category scope ------------------------------------------------------
+   The selection control for the workspace list: one row of pills inside a
+   single raised rail, so the set reads as one control rather than loose chips
+   floating on the page. It scrolls horizontally instead of wrapping, which
+   keeps the workspace list above the fold however many categories exist. */
 body.is-panel:not(.is-admin) .pn-projects__scope {
   display: flex;
-  flex-wrap: wrap;
-  gap: var(--nv-s2);
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: var(--nv-s1);
+  max-width: 100%;
+  min-width: 0;
   margin: 0 0 0.4rem;
+  padding: 0.3rem;
+  border: 1px solid var(--pn-line);
+  border-radius: var(--nv-r-full);
+  background: rgb(255 255 255 / 0.78);
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+  scroll-snap-type: x proximity;
+  -webkit-overflow-scrolling: touch;
 }
 
 body.is-panel:not(.is-admin) .pn-projects__scope a {
   display: inline-flex;
   align-items: center;
   gap: var(--nv-s2);
+  flex: 0 0 auto;
   min-height: 40px;
   padding: var(--nv-s2) var(--nv-s4);
-  border: 1px solid var(--pn-line);
+  border: 1px solid transparent;
   border-radius: var(--nv-r-full);
-  background: #fff;
+  background: transparent;
   color: var(--pn-ink-2);
   font-size: 0.92rem;
-  font-weight: 600;
+  font-weight: 700;
+  white-space: nowrap;
   text-decoration: none;
+  scroll-snap-align: start;
   transition: background-color var(--nv-t-fast) var(--nv-ease),
     border-color var(--nv-t-fast) var(--nv-ease),
     color var(--nv-t-fast) var(--nv-ease);
 }
 
-body.is-panel:not(.is-admin) .pn-projects__scope a:hover {
-  border-color: var(--nv-purple-line);
-  color: var(--nv-purple-strong);
+/* A small state dot marks every pill; the selected one fills it, so the current
+   category is readable without relying on colour contrast alone. */
+body.is-panel:not(.is-admin) .pn-projects__scope a::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--nv-border-strong);
+  transition: background-color var(--nv-t-fast) var(--nv-ease);
+}
+
+@media (hover: hover) {
+  body.is-panel:not(.is-admin) .pn-projects__scope a:hover {
+    border-color: var(--nv-purple-line);
+    background: var(--nv-purple-soft);
+    color: var(--nv-purple-strong);
+  }
+  body.is-panel:not(.is-admin) .pn-projects__scope a:hover::before { background: var(--nv-purple-strong); }
+}
+
+body.is-panel:not(.is-admin) .pn-projects__scope a:focus-visible {
+  outline: 2px solid var(--pn-brand);
+  outline-offset: 2px;
 }
 
 body.is-panel:not(.is-admin) .pn-projects__scope a span {
@@ -1743,13 +1671,17 @@ body.is-panel:not(.is-admin) .pn-projects__scope a span {
   color: var(--pn-muted);
   font-size: 0.8125rem;
   font-weight: 800;
+  font-variant-numeric: tabular-nums;
 }
 
 body.is-panel:not(.is-admin) .pn-projects__scope a[aria-current="page"] {
   background: var(--pn-brand);
   border-color: var(--pn-brand);
   color: #fff;
+  box-shadow: 0 6px 14px -10px rgb(106 13 173 / 0.8);
 }
+
+body.is-panel:not(.is-admin) .pn-projects__scope a[aria-current="page"]::before { background: #fff; }
 
 body.is-panel:not(.is-admin) .pn-projects__scope a[aria-current="page"] span {
   background: rgb(255 255 255 / 0.22);
@@ -1833,23 +1765,34 @@ body.is-panel:not(.is-admin) .pn-project::before {
   }
 }
 
+/* One line, always: the topic takes what is left after the index plate and the
+   status, and shortens with an ellipsis rather than pushing them onto a second
+   row. That is what keeps every card's header on the same height. */
 body.is-panel:not(.is-admin) .pn-project__top {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--nv-s3);
-  flex-wrap: wrap;
+  gap: var(--nv-s2);
+  flex-wrap: nowrap;
+  min-width: 0;
 }
 
 body.is-panel:not(.is-admin) .pn-project__topic {
   display: inline-flex;
   align-items: center;
   gap: var(--nv-s2);
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
   color: var(--nv-gold-strong);
   font-size: 0.86rem;
   font-weight: 800;
   letter-spacing: 0.01em;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
+
+body.is-panel:not(.is-admin) .pn-project__topic::before { flex: none; }
 
 body.is-panel:not(.is-admin) .pn-project__topic::before {
   content: "";
@@ -1864,6 +1807,7 @@ body.is-panel:not(.is-admin) .pn-project__topic::before {
 body.is-panel:not(.is-admin) .pn-project__index {
   display: inline-grid;
   place-items: center;
+  flex: none;
   min-width: 34px;
   height: 34px;
   padding-inline: var(--nv-s2);
@@ -1879,8 +1823,10 @@ body.is-panel:not(.is-admin) .pn-project__index {
 
 body.is-panel:not(.is-admin) .pn-projects .pn-status {
   gap: var(--nv-s2);
+  flex: none;
   padding: 0.32rem 0.8rem;
   font-size: 0.8125rem;
+  white-space: nowrap;
 }
 
 body.is-panel:not(.is-admin) .pn-projects .pn-status::before {
@@ -1892,11 +1838,19 @@ body.is-panel:not(.is-admin) .pn-projects .pn-status::before {
   opacity: 0.75;
 }
 
+/* The title reserves two lines, so a one-word project and a long one still hand
+   the description and the figures the same baseline. */
 body.is-panel:not(.is-admin) .pn-project h3 {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   margin: 0;
+  min-height: 3.5em;
+  overflow: hidden;
+  overflow-wrap: anywhere;
   font-size: 1.15rem;
   font-weight: 800;
-  line-height: 1.7;
+  line-height: 1.75;
 }
 
 body.is-panel:not(.is-admin) .pn-project h3 a {
@@ -1914,37 +1868,40 @@ body.is-panel:not(.is-admin) .pn-project__desc {
   margin: 0;
   color: var(--pn-ink-2);
   font-size: 0.95rem;
-  line-height: 1.95;
+  line-height: 1.9;
   display: -webkit-box;
-  -webkit-line-clamp: 3;
+  -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
+  min-height: 3.8em;
   overflow: hidden;
+  overflow-wrap: anywhere;
 }
 
+/* The figures sit in as many equal columns as there are values — three on a
+   live card, two on a trashed one — so the row never wraps and never clips. */
 body.is-panel:not(.is-admin) .pn-project__meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--nv-s2) var(--nv-s4);
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: var(--nv-s2);
   margin: 0;
   padding: var(--nv-s3);
   border: 1px solid var(--nv-border);
   border-radius: var(--nv-r-md);
   background: var(--nv-surface-2);
-  overflow: hidden;
 }
 
 body.is-panel:not(.is-admin) .pn-project__meta > div {
   display: flex;
   flex-direction: column;
   gap: 1px;
-  flex: 1 1 auto;
   min-width: 0;
   padding-inline-start: var(--nv-s3);
   border-inline-start: 1px solid var(--nv-border-strong);
 }
 
 body.is-panel:not(.is-admin) .pn-project__meta > div:first-child {
-  padding-inline-start: var(--nv-s3);
+  padding-inline-start: 0;
   border-inline-start: 0;
 }
 
@@ -1953,6 +1910,9 @@ body.is-panel:not(.is-admin) .pn-project__meta dt {
   font-size: 0.8125rem;
   font-weight: 700;
   line-height: 1.8;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 body.is-panel:not(.is-admin) .pn-project__meta dd {
@@ -1962,11 +1922,17 @@ body.is-panel:not(.is-admin) .pn-project__meta dd {
   font-weight: 800;
   line-height: 1.7;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
+/* Actions share one row of equal buttons pinned to the foot of the card, so
+   two cards side by side line their primary actions up on the same baseline. */
 body.is-panel:not(.is-admin) .pn-project__foot {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr));
+  align-items: stretch;
   gap: var(--nv-s2);
   margin-block-start: auto;
   padding-block-start: var(--nv-s3);
@@ -1976,12 +1942,41 @@ body.is-panel:not(.is-admin) .pn-project__foot {
 body.is-panel:not(.is-admin) .pn-project__foot .stack-form {
   margin: 0;
   display: flex;
+  min-width: 0;
 }
 
-body.is-panel:not(.is-admin) .pn-project__foot .pn-btn {
+body.is-panel:not(.is-admin) .pn-project__foot .pn-btn,
+body.is-panel:not(.is-admin) .pn-project__foot .stack-form .pn-btn {
+  width: 100%;
   min-height: 44px;
-  padding: var(--nv-s2) var(--nv-s4);
+  padding: var(--nv-s2) var(--nv-s3);
   font-size: 0.9rem;
+  white-space: nowrap;
+}
+
+/* Secondary settings — the category picker and the rename form — sit under a
+   dashed rule, so the card reads as actions, then settings. The forms are
+   unchanged; this is only the box they are drawn in. */
+body.is-panel:not(.is-admin) .pn-project__tools {
+  display: flex;
+  flex-direction: column;
+  gap: var(--nv-s2);
+  margin-block-start: var(--nv-s1);
+  padding-block-start: var(--nv-s3);
+  border-block-start: 1px dashed var(--pn-line);
+}
+
+body.is-panel:not(.is-admin) .pn-project__tools .pn-project__category {
+  padding-block-start: 0;
+  border-block-start: 0;
+}
+
+body.is-panel:not(.is-admin) .pn-project__tools .pn-category__edit {
+  flex: initial;
+}
+
+body.is-panel:not(.is-admin) .pn-project__tools .pn-category__edit > summary {
+  font-size: 0.875rem;
 }
 
 body.is-panel:not(.is-admin) .pn-project__note {
@@ -2026,11 +2021,6 @@ body.is-panel:not(.is-admin) .pn-project.pn-exercise:hover {
   border-color: var(--nv-gold-line);
 }
 
-body.is-panel:not(.is-admin) .pn-project.is-trashed {
-  background: #fbfafd;
-  border-style: dashed;
-}
-
 body.is-panel:not(.is-admin) .pn-project.is-trashed::before { display: none; }
 
 body.is-panel:not(.is-admin) .pn-project.is-compact {
@@ -2038,7 +2028,11 @@ body.is-panel:not(.is-admin) .pn-project.is-compact {
   gap: var(--nv-s2);
 }
 
-body.is-panel:not(.is-admin) .pn-project.is-compact h3 { font-size: 1rem; }
+body.is-panel:not(.is-admin) .pn-project.is-compact h3 {
+  min-height: 0;
+  font-size: 1rem;
+  line-height: 1.6;
+}
 
 /* --- Empty states -------------------------------------------------------- */
 body.is-panel:not(.is-admin) .pn-projects__empty {
@@ -2067,8 +2061,136 @@ body.is-panel:not(.is-admin) .pn-projects__empty p {
 
 body.is-panel:not(.is-admin) .pn-projects__empty .pn-btn { margin-block-start: var(--nv-s1); }
 
-/* --- Recycle bin and catalogue picker ------------------------------------ */
-body.is-panel:not(.is-admin) .pn-projects__trash,
+/* --- Recycle bin ---------------------------------------------------------
+   A closed, quiet section by default: one rail with a plate, the name and the
+   real count. Open, it states the rule once in a warning surface, then shows
+   the archived cards with restore on the reading edge and permanent deletion,
+   in the danger style, on the other. The bin is always present, so an empty one
+   can say so instead of disappearing. */
+body.is-panel:not(.is-admin) .pn-projects__trash {
+  border: 1px solid var(--pn-line);
+  border-radius: var(--nv-r-xl);
+  background: var(--pn-surface);
+  padding: 0 var(--nv-s5);
+}
+
+body.is-panel:not(.is-admin) .pn-projects__trash > summary {
+  display: flex;
+  align-items: center;
+  gap: var(--nv-s3);
+  min-height: 64px;
+  padding-block: var(--nv-s3);
+  color: var(--pn-ink);
+  cursor: pointer;
+  list-style: none;
+}
+
+body.is-panel:not(.is-admin) .pn-projects__trash > summary::-webkit-details-marker { display: none; }
+
+body.is-panel:not(.is-admin) .pn-trash__icon {
+  display: inline-grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  flex: none;
+  border: 1px solid var(--nv-border-strong);
+  border-radius: var(--nv-r-md);
+  background: var(--nv-surface-2);
+  color: var(--nv-slate);
+}
+
+body.is-panel:not(.is-admin) .pn-trash__title {
+  font-size: 1.05rem;
+  font-weight: 800;
+  line-height: 1.5;
+}
+
+body.is-panel:not(.is-admin) .pn-trash__count {
+  padding: 2px var(--nv-s3);
+  border: 1px solid var(--pn-line);
+  border-radius: var(--nv-r-full);
+  background: var(--nv-surface-2);
+  color: var(--pn-ink-2);
+  font-size: 0.8125rem;
+  font-weight: 800;
+  line-height: 1.8;
+  white-space: nowrap;
+}
+
+body.is-panel:not(.is-admin) .pn-trash__count.is-zero {
+  color: var(--pn-muted);
+}
+
+body.is-panel:not(.is-admin) .pn-projects__trash > summary::after {
+  content: "";
+  width: 9px;
+  height: 9px;
+  margin-inline-start: auto;
+  border-inline-end: 2px solid var(--pn-muted);
+  border-block-end: 2px solid var(--pn-muted);
+  transform: rotate(45deg);
+  transition: transform var(--nv-t-normal) var(--nv-ease);
+  flex: none;
+}
+
+body.is-panel:not(.is-admin) .pn-projects__trash[open] > summary::after { transform: rotate(-135deg); }
+
+body.is-panel:not(.is-admin) .pn-projects__trash[open] { padding-block-end: var(--nv-s5); }
+
+body.is-panel:not(.is-admin) .pn-trash__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--nv-s4);
+  min-width: 0;
+}
+
+/* The one warning on the page: what a permanent delete removes. */
+body.is-panel:not(.is-admin) .pn-trash__note {
+  display: flex;
+  gap: var(--nv-s3);
+  margin: 0;
+  padding: var(--nv-s3) var(--nv-s4);
+  border: 1px solid var(--nv-gold-line);
+  border-radius: var(--nv-r-md);
+  background: var(--nv-gold-soft);
+  color: #6b4f08;
+  font-size: 0.9rem;
+  line-height: 1.95;
+}
+
+body.is-panel:not(.is-admin) .pn-trash__note::before {
+  content: "";
+  width: 3px;
+  flex: none;
+  border-radius: var(--nv-r-full);
+  background: var(--nv-gold);
+}
+
+body.is-panel:not(.is-admin) .pn-trash__empty {
+  display: flex;
+  align-items: center;
+  gap: var(--nv-s3);
+  margin: 0;
+  padding: var(--nv-s5);
+  border: 1.5px dashed var(--nv-border);
+  border-radius: var(--nv-r-lg);
+  color: var(--pn-muted);
+  font-size: 0.92rem;
+  line-height: 1.95;
+}
+
+body.is-panel:not(.is-admin) .pn-projects__trash .pn-projects__grid { margin: 0; }
+
+/* An archived card is quieter than a live one and keeps its own two actions. */
+body.is-panel:not(.is-admin) .pn-project.is-trashed {
+  background: #fbfafd;
+  border-style: dashed;
+  box-shadow: none;
+}
+
+body.is-panel:not(.is-admin) .pn-project.is-trashed .pn-project__topic { color: var(--nv-gold-strong); }
+
+/* --- Catalogue picker ---------------------------------------------------- */
 body.is-panel:not(.is-admin) .pn-projects__picker {
   border: 1px solid var(--pn-line);
   border-radius: var(--nv-r-xl);
@@ -2076,12 +2198,10 @@ body.is-panel:not(.is-admin) .pn-projects__picker {
   padding: 0 var(--nv-s5);
 }
 
-body.is-panel:not(.is-admin) .pn-projects__trash[open],
 body.is-panel:not(.is-admin) .pn-projects__picker[open] {
   padding-block-end: var(--nv-s5);
 }
 
-body.is-panel:not(.is-admin) .pn-projects__trash > summary,
 body.is-panel:not(.is-admin) .pn-projects__picker > summary {
   display: flex;
   align-items: center;
@@ -2095,12 +2215,8 @@ body.is-panel:not(.is-admin) .pn-projects__picker > summary {
   list-style: none;
 }
 
-body.is-panel:not(.is-admin) .pn-projects__trash > summary::-webkit-details-marker,
-body.is-panel:not(.is-admin) .pn-projects__picker > summary::-webkit-details-marker {
-  display: none;
-}
+body.is-panel:not(.is-admin) .pn-projects__picker > summary::-webkit-details-marker { display: none; }
 
-body.is-panel:not(.is-admin) .pn-projects__trash > summary::after,
 body.is-panel:not(.is-admin) .pn-projects__picker > summary::after {
   content: "";
   width: 9px;
@@ -2112,10 +2228,7 @@ body.is-panel:not(.is-admin) .pn-projects__picker > summary::after {
   flex: none;
 }
 
-body.is-panel:not(.is-admin) .pn-projects__trash[open] > summary::after,
-body.is-panel:not(.is-admin) .pn-projects__picker[open] > summary::after {
-  transform: rotate(-135deg);
-}
+body.is-panel:not(.is-admin) .pn-projects__picker[open] > summary::after { transform: rotate(-135deg); }
 
 body.is-panel:not(.is-admin) .pn-projects__picker > summary span {
   color: var(--pn-muted);
@@ -2124,14 +2237,6 @@ body.is-panel:not(.is-admin) .pn-projects__picker > summary span {
   margin-inline-start: auto;
 }
 
-body.is-panel:not(.is-admin) .pn-projects__trash > p {
-  margin: 0 0 var(--nv-s4);
-  color: var(--pn-muted);
-  font-size: 0.92rem;
-  line-height: 1.95;
-}
-
-body.is-panel:not(.is-admin) .pn-projects__trash .pn-projects__grid,
 body.is-panel:not(.is-admin) .pn-projects__picker .pn-projects__grid {
   margin-block-end: var(--nv-s4);
 }
@@ -2158,12 +2263,17 @@ body.is-panel:not(.is-admin) .pn-projects__picker .pn-btn {
   font-size: 0.88rem;
 }
 
-/* --- Categories ---------------------------------------------------------- */
+/* --- Categories ----------------------------------------------------------
+   The same card language as a project: a plate, a title, one line of meaning,
+   a real count and the actions pinned to the foot. They form a responsive grid
+   rather than one full-width row each, so a list of five categories reads as a
+   set instead of five stacked banners. */
 body.is-panel:not(.is-admin) .pn-categories {
   padding: var(--nv-s6);
   border: 1px solid var(--pn-line);
   border-radius: var(--nv-r-xl);
   background: var(--pn-surface);
+  min-width: 0;
 }
 
 body.is-panel:not(.is-admin) .pn-categories__lead {
@@ -2179,20 +2289,21 @@ body.is-panel:not(.is-admin) .pn-categories__list {
   margin: 0 0 var(--nv-s4);
   padding: 0;
   display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr));
   gap: var(--nv-s3);
 }
 
 body.is-panel:not(.is-admin) .pn-category {
   position: relative;
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: start;
-  gap: var(--nv-s3) var(--nv-s4);
-  padding: var(--nv-s5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--nv-s3);
+  min-width: 0;
+  padding: var(--nv-s4);
   border: 1px solid var(--pn-line);
   border-radius: var(--nv-r-lg);
-  background: linear-gradient(180deg, #fdfcff, #fbfaff);
-  box-shadow: inset 0 1px 0 #fff;
+  background: #fff;
+  box-shadow: var(--nv-shadow-sm);
   transition: border-color var(--nv-t-medium) var(--nv-ease),
     box-shadow var(--nv-t-medium) var(--nv-ease),
     transform var(--nv-t-medium) var(--nv-ease);
@@ -2201,56 +2312,74 @@ body.is-panel:not(.is-admin) .pn-category {
 @media (hover: hover) {
   body.is-panel:not(.is-admin) .pn-category:hover {
     border-color: var(--nv-purple-line);
-    box-shadow: var(--nv-shadow-sm);
+    box-shadow: var(--nv-shadow-md);
     transform: translateY(-2px);
   }
 }
 
-/* The category's own first letter, on a small raised plate. */
+/* The category's own first letter on a raised plate, with its count opposite:
+   one glance gives the name and how much is filed under it. */
+body.is-panel:not(.is-admin) .pn-category__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--nv-s2);
+  min-width: 0;
+}
+
 body.is-panel:not(.is-admin) .pn-category__plate {
   display: grid;
   place-items: center;
-  width: 44px;
-  height: 44px;
+  width: 42px;
+  height: 42px;
+  flex: none;
   border: 1px solid var(--nv-purple-line);
   border-radius: var(--nv-r-md);
   background: linear-gradient(155deg, #fff, var(--nv-purple-soft));
   color: var(--nv-purple-strong);
-  font-size: 1.15rem;
+  font-size: 1.1rem;
   font-weight: 800;
-  box-shadow: 0 2px 6px rgb(40 18 62 / 0.08);
+  box-shadow: inset 0 1px 0 #fff;
 }
 
-body.is-panel:not(.is-admin) .pn-category__main { min-width: 0; }
+body.is-panel:not(.is-admin) .pn-category__main { flex: 1 1 auto; min-width: 0; }
 
 body.is-panel:not(.is-admin) .pn-category__main h3 {
   margin: 0;
   font-size: 1.02rem;
-  font-weight: 700;
+  font-weight: 800;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
 }
 
 body.is-panel:not(.is-admin) .pn-category__main p {
   margin: 0.25rem 0 0;
   color: var(--pn-ink-2);
   font-size: 0.9rem;
-  line-height: 1.95;
+  line-height: 1.9;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
   overflow-wrap: anywhere;
 }
 
-body.is-panel:not(.is-admin) .pn-category__main > span {
+/* The count keeps the pill it always had, now in the card's header. */
+body.is-panel:not(.is-admin) .pn-category__count {
   display: inline-block;
-  margin-block-start: var(--nv-s2);
+  flex: none;
   padding: 2px var(--nv-s3);
   border: 1px solid var(--nv-purple-line);
   border-radius: var(--nv-r-full);
   background: var(--nv-purple-soft);
   color: var(--nv-purple-strong);
-  font-size: 0.86rem;
+  font-size: 0.8125rem;
   font-weight: 800;
   line-height: 1.8;
+  white-space: nowrap;
 }
 
-body.is-panel:not(.is-admin) .pn-category__main > span.is-zero {
+body.is-panel:not(.is-admin) .pn-category__count.is-zero {
   border-color: var(--pn-line);
   background: var(--nv-surface-2);
   color: var(--pn-muted);
@@ -2261,24 +2390,71 @@ body.is-panel:not(.is-admin) .pn-category__actions {
   flex-wrap: wrap;
   align-items: center;
   gap: var(--nv-s2);
-  justify-content: flex-end;
+  margin-block-start: auto;
+  padding-block-start: var(--nv-s3);
+  border-block-start: 1px solid var(--nv-border);
 }
 
-@media (max-width: 720px) {
-  body.is-panel:not(.is-admin) .pn-category {
-    grid-template-columns: auto minmax(0, 1fr);
-  }
-  body.is-panel:not(.is-admin) .pn-category__actions {
-    grid-column: 1 / -1;
-    justify-content: flex-start;
-  }
+body.is-panel:not(.is-admin) .pn-category__actions .pn-link-button {
+  font-size: 0.875rem;
 }
 
-body.is-panel:not(.is-admin) .pn-category__edit {
-  flex: 1 1 100%;
+/* Selected state of a category filter: the pill in the scope nav is the
+   selection control, and it keeps the same silhouette as the card. */
+body.is-panel:not(.is-admin) .pn-category__edit { flex: 1 1 100%; }
+
+body.is-panel:not(.is-admin) .pn-category__edit > summary {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  color: var(--pn-brand);
+  font-size: 0.875rem;
+  font-weight: 700;
+  cursor: pointer;
+  list-style: none;
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
-body.is-panel:not(.is-admin) .pn-category__edit .stack-form,
+body.is-panel:not(.is-admin) .pn-category__edit > summary::-webkit-details-marker { display: none; }
+
+/* Inside a 290px card the edit fields stack; a row of half-width inputs would
+   clip their own labels. */
+body.is-panel:not(.is-admin) .pn-category__edit .stack-form {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--nv-s2);
+  margin: var(--nv-s3) 0 0;
+}
+
+body.is-panel:not(.is-admin) .pn-category__edit .stack-form label {
+  display: flex;
+  flex-direction: column;
+  gap: var(--nv-s1);
+  min-width: 0;
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: var(--pn-ink-2);
+}
+
+body.is-panel:not(.is-admin) .pn-category__edit .stack-form :is(input, textarea) {
+  width: 100%;
+  min-width: 0;
+  min-height: 40px;
+  padding: 0.4rem 0.7rem;
+  border: 1px solid var(--nv-border-strong);
+  border-radius: var(--nv-r-sm);
+  font: inherit;
+  font-size: 0.9rem;
+  resize: vertical;
+}
+
+body.is-panel:not(.is-admin) .pn-category__edit .stack-form .pn-btn {
+  min-height: 40px;
+  width: 100%;
+}
+
 body.is-panel:not(.is-admin) .pn-categories__create .stack-form {
   display: flex;
   flex-wrap: wrap;
@@ -2291,6 +2467,38 @@ body.is-panel:not(.is-admin) .pn-categories__create {
   padding-block-start: var(--nv-s4);
   border-block-start: 1px solid var(--pn-line);
 }
+
+body.is-panel:not(.is-admin) .pn-categories__create > summary {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+body.is-panel:not(.is-admin) .pn-categories__create .stack-form label {
+  display: flex;
+  flex-direction: column;
+  gap: var(--nv-s1);
+  flex: 1 1 14rem;
+  min-width: 0;
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: var(--pn-ink-2);
+}
+
+body.is-panel:not(.is-admin) .pn-categories__create .stack-form input {
+  min-height: 44px;
+  padding: 0.5rem 0.8rem;
+  border: 1px solid var(--nv-border-strong);
+  border-radius: var(--nv-r-sm);
+  font: inherit;
+  font-size: 0.92rem;
+  width: 100%;
+  min-width: 0;
+}
+
+body.is-panel:not(.is-admin) .pn-categories__create .stack-form .pn-btn { min-height: 44px; align-self: end; }
 
 body.is-panel:not(.is-admin) .pn-categories__empty,
 body.is-panel:not(.is-admin) .pn-categories__note {
@@ -2375,7 +2583,6 @@ body.is-panel:not(.is-admin) .pn-projects.is-revealed .pn-project {
   animation-delay: calc(var(--i, 0) * 40ms);
 }
 
-body.is-panel:not(.is-admin) .pn-projects__stage,
 body.is-panel:not(.is-admin) .pn-project {
   will-change: transform, opacity;
 }
@@ -2384,14 +2591,21 @@ body.is-panel:not(.is-admin) .pn-project {
 @media (max-width: 1080px) {
   body.is-panel:not(.is-admin) .pn-projects__hero {
     grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "intro" "figures" "quick";
   }
-  body.is-panel:not(.is-admin) .pn-projects__aside {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
-    align-items: center;
-    gap: var(--nv-s5);
+  /* The four figures become one full-width row, so they keep their own width
+     instead of each card shrinking to a third of a column. */
+  body.is-panel:not(.is-admin) .pn-projects__kpis {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-auto-rows: auto;
   }
-  body.is-panel:not(.is-admin) .pn-projects__stage { height: 150px; }
+}
+
+@media (max-width: 900px) {
+  body.is-panel:not(.is-admin) .pn-projects__kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-rows: minmax(0, 1fr);
+  }
 }
 
 @media (max-width: 720px) {
@@ -2402,13 +2616,18 @@ body.is-panel:not(.is-admin) .pn-project {
     line-height: 1.4;
   }
   body.is-panel:not(.is-admin) .pn-projects__intro p { font-size: 0.96rem; line-height: 2; }
-  body.is-panel:not(.is-admin) .pn-projects__aside {
+  /* One column of full-width controls: a phone stacks the quick actions rather
+     than squeezing a field beside two buttons. */
+  body.is-panel:not(.is-admin) .pn-projects__quick {
     grid-template-columns: minmax(0, 1fr);
   }
-  /* The 3D object is a desktop flourish; on a phone the figures matter more. */
-  body.is-panel:not(.is-admin) .pn-projects__stage { display: none; }
-  body.is-panel:not(.is-admin) .pn-projects__actions .stack-form { flex-wrap: wrap; }
-  body.is-panel:not(.is-admin) .pn-projects__actions .stack-form .pn-btn { flex: 1 1 100%; }
+  body.is-panel:not(.is-admin) .pn-projects__quick .stack-form { flex-wrap: wrap; }
+  body.is-panel:not(.is-admin) .pn-projects__quick .pn-btn {
+    flex: 1 1 100%;
+    min-width: 0;
+    width: 100%;
+  }
+  body.is-panel:not(.is-admin) .pn-projects__quick input { font-size: 16px; }
   body.is-panel:not(.is-admin) .pn-projects__grid {
     grid-template-columns: minmax(0, 1fr);
     gap: var(--nv-s4);
@@ -2419,10 +2638,49 @@ body.is-panel:not(.is-admin) .pn-project {
   }
   body.is-panel:not(.is-admin) .pn-exercise__spine { inset-inline-start: var(--nv-s2); }
   body.is-panel:not(.is-admin) .pn-projects__head h2 { font-size: 1.15rem; }
-  body.is-panel:not(.is-admin) .pn-projects__kpis dd { font-size: 1.55rem; }
+  body.is-panel:not(.is-admin) .pn-projects__kpis dd { font-size: 1.5rem; }
   body.is-panel:not(.is-admin) .pn-projects__trash,
   body.is-panel:not(.is-admin) .pn-projects__picker,
   body.is-panel:not(.is-admin) .pn-categories { padding-inline: var(--nv-s4); }
+}
+
+/* On the smallest phones the figure card puts the icon above its label, so the
+   label keeps its full width instead of wrapping inside a squeezed column. */
+@media (max-width: 430px) {
+  body.is-panel:not(.is-admin) .pn-projects__kpi {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "icon" "label" "value";
+    justify-items: start;
+    row-gap: var(--nv-s2);
+    padding: var(--nv-s3);
+  }
+  body.is-panel:not(.is-admin) .pn-projects__kpis dt { font-size: 0.8125rem; }
+  body.is-panel:not(.is-admin) .pn-projects__kpis dd { font-size: 1.35rem; }
+  /* A card's figures stack into rows so no value is ever clipped. */
+  body.is-panel:not(.is-admin) .pn-project__meta {
+    grid-auto-flow: row;
+    grid-auto-columns: auto;
+    gap: 0;
+  }
+  body.is-panel:not(.is-admin) .pn-project__meta > div {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--nv-s3);
+    padding: var(--nv-s1) 0;
+    padding-inline-start: 0;
+    border-inline-start: 0;
+    border-block-start: 1px solid var(--nv-border);
+  }
+  body.is-panel:not(.is-admin) .pn-project__meta > div:first-child { border-block-start: 0; }
+  body.is-panel:not(.is-admin) .pn-project__foot { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Below 360px two figure cards leave each label about ninety pixels, which is
+   narrower than a single Persian word. One column keeps every figure on a line
+   of its own instead of letting the labels break apart. */
+@media (max-width: 360px) {
+  body.is-panel:not(.is-admin) .pn-projects__kpis { grid-template-columns: minmax(0, 1fr); }
 }
 
 /* --- Reduced motion ------------------------------------------------------ */
@@ -2434,7 +2692,6 @@ body.is-panel:not(.is-admin) .pn-project {
     animation-delay: 0ms !important;
     transition-duration: 1ms !important;
   }
-  body.is-panel:not(.is-admin) .pn-stage { transform: none; }
   body.is-panel:not(.is-admin) .pn-project:hover { transform: none; }
 }
 
@@ -2478,14 +2735,10 @@ body.is-panel:not(.is-admin) .pn-challenges__hero {
   overflow: hidden;
 }
 
-body.is-panel:not(.is-admin) .pn-challenges__hero::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background-image: repeating-linear-gradient(90deg, rgb(106 13 173 / 0.05) 0 1px, transparent 1px 74px);
-  mask-image: linear-gradient(180deg, rgb(0 0 0 / 0.9), transparent 85%);
-}
+/* The hero used to carry its own faint stripe layer, pinned behind its content
+   with a negative z-index. The page grid now sits on the body and the hero's
+   surface is opaque, so that layer could never be seen; it is gone, and no
+   negative z-index remains anywhere in the panel. */
 
 /* Row one: the copy on the leading side, the four counters on the trailing
    side, both starting on the same top line. */
@@ -3080,53 +3333,6 @@ body.is-panel:not(.is-admin) .pn-challenges__grid > .pn-challenge:nth-child(5n) 
   }
 }
 
-@media (max-width: 1000px) {
-  body.is-panel:not(.is-admin) .pn-projects__hero {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  body.is-panel:not(.is-admin) .pn-projects__kpis {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-}
-
-/* After the single-column collapse below 1000px, 861–1000px still has room for
-a single-line create bar, so the hero goes back to two columns there (later
-in the sheet, so it wins). */
-@media (min-width: 861px) and (max-width: 1000px) {
-  body.is-panel:not(.is-admin) .pn-projects__hero {
-    grid-template-columns: minmax(0, 2.2fr) minmax(0, 1fr);
-  }
-
-  body.is-panel:not(.is-admin) .pn-projects__kpis {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
-@media (max-width: 700px) {
-  body.is-panel:not(.is-admin) .pn-projects__kpis {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  body.is-panel:not(.is-admin) .pn-projects__actions {
-    flex-wrap: wrap;
-  }
-
-  body.is-panel:not(.is-admin) .pn-projects__actions .stack-form {
-    flex-direction: column;
-    align-items: stretch;
-    flex: 1 1 100%;
-  }
-
-  body.is-panel:not(.is-admin) .pn-projects__actions .pn-btn {
-    width: 100%;
-  }
-
-  body.is-panel:not(.is-admin) .pn-projects__actions input {
-    font-size: 16px;
-  }
-}
-
 /* ==========================================================================
    Plan limit dialog (Projects · Project Library)
    A persistent, white, single-purpose panel. Unlike the status line it is not
@@ -3434,8 +3640,6 @@ body.is-panel:not(.is-admin) .pn-limit__actions .pn-btn[hidden] { display: none;
   body.is-panel:not(.is-admin) .pn-project__category select { font-size: 16px; }
   body.is-panel:not(.is-admin) .pn-category__edit .stack-form,
   body.is-panel:not(.is-admin) .pn-categories__create .stack-form { max-width: none; }
-  body.is-panel:not(.is-admin) .pn-projects__scope { flex-wrap: nowrap; overflow-x: auto; padding-block-end: 0.35rem; scrollbar-width: thin; }
-  body.is-panel:not(.is-admin) .pn-projects__scope a { flex: 0 0 auto; }
   body.is-panel:not(.is-admin) .pn-project__category label { flex-basis: 100%; }
 }
 
@@ -3468,10 +3672,14 @@ body.is-panel:not(.is-admin) .pn-projects__lead {
   line-height: 1.95;
 }
 
+/* The library's own row: the search takes the widest track, the two selects sit
+   beside it and the phone-only «فیلترها» trigger closes the row. It is the same
+   input, icon and focus treatment as the workspace search, so both pages are
+   searched by one control style. */
 body.is-panel:not(.is-admin) .pn-challenge-filters.is-library {
-  grid-template-columns: minmax(min(100%, 240px), 2.4fr) minmax(0, 1fr) auto;
+  grid-template-columns: minmax(min(100%, 260px), 2.2fr) minmax(0, 1fr) minmax(0, 1fr) auto;
   align-items: end;
-  margin-block-start: 0.9rem;
+  margin-block-start: 0;
 }
 
 body.is-panel:not(.is-admin) .is-library-reset {
@@ -3494,7 +3702,7 @@ body.is-panel:not(.is-admin) .pn-challenge.is-archived::before {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  body.is-panel:not(.is-admin) .pn-challenge-filters.is-library input { grid-column: 1 / -1; }
+  body.is-panel:not(.is-admin) .pn-challenge-filters.is-library > .pn-command__search { grid-column: 1 / -1; }
 }
 
 body.is-panel:not(.is-admin) .ws-library [data-library-message]:empty { display: none; }
@@ -3549,11 +3757,18 @@ body.is-panel:not(.is-admin) .pn-library-filters__count {
 body.is-panel:not(.is-admin) .pn-library-filters__count[hidden] { display: none; }
 
 @media (max-width: 760px) {
-  body.is-panel:not(.is-admin) .pn-challenge-filters.is-library { grid-template-columns: minmax(0, 1fr) auto; }
+  /* One column: the search keeps the full width and the sheet trigger takes the
+     whole row under it, so neither control is squeezed into a half track and
+     nothing can push past the container's edge. */
+  body.is-panel:not(.is-admin) .pn-challenge-filters.is-library { grid-template-columns: minmax(0, 1fr); }
 
   body.is-panel:not(.is-admin) .pn-challenge-filters.is-library > select { display: none; }
 
-  body.is-panel:not(.is-admin) .pn-library-filters { display: inline-flex; }
+  body.is-panel:not(.is-admin) .pn-library-filters {
+    display: inline-flex;
+    width: 100%;
+    justify-content: center;
+  }
 }
 
 body.is-panel:not(.is-admin) .pn-sheet {

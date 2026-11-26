@@ -122,6 +122,7 @@ function boot(options = {}) {
   const visible = () => cards().filter(card => !card.hidden);
   const select = key => root.querySelector('[data-library-filter="' + key + '"]');
   const message = () => root.querySelector('[data-library-message]');
+  // The library head no longer carries a counter; this proves it stays gone.
   const count = () => root.querySelector('[data-library-count]');
   const chips = key => root.querySelectorAll('[data-library-sheet-group="' + key + '"] .pn-sheet__chip');
   const saveForm = card => card.querySelector('form[data-library-action]');
@@ -162,7 +163,7 @@ function expected(cards, title, category, level) {
     await sleep(10);
     const byTitle = expected(cards, 'دیابت', '', '');
     ok(page.visible().length === byTitle && byTitle > 0, 'a search term narrows the list to matching projects', page.visible().length + '/' + byTitle);
-    ok(page.count().textContent.includes('۴۸'), 'the count reports the match out of the whole catalogue', page.count().textContent);
+    ok(page.count() === null, 'the library head carries no "x of y" counter');
     ok(page.hooks('reset').some(button => !button.hidden), 'the reset control appears once the search is used');
 
     search.value = '';

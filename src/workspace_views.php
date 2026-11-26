@@ -77,7 +77,7 @@ function ws_categories_panel(array $u,array $rules): void {
             // The plate shows the category's own first letter, so the list stays
             // scannable without inventing an icon per category.
             $initial=mb_substr(trim((string)$category['name']),0,1);
-            echo '<li class="pn-category" style="--i:'.($categoryIndex>8?8:$categoryIndex).'"><div class="pn-category__plate" aria-hidden="true">'.($initial!=='' ? h($initial) : panel_icon('folder',16)).'</div><div class="pn-category__main"><h3>'.h($category['name']).'</h3>'.($category['description']!==''?'<p>'.nl2br(h((string)$category['description'])).'</p>':'').'<span class="pn-category__count'.($projects===0?' is-zero':'').'">'.$countLabel.'</span></div><div class="pn-category__actions">';
+            echo '<li class="pn-category" style="--i:'.($categoryIndex>8?8:$categoryIndex).'"><div class="pn-category__head"><span class="pn-category__plate" aria-hidden="true">'.($initial!=='' ? h($initial) : panel_icon('folder',16)).'</span><span class="pn-category__count'.($projects===0?' is-zero':'').'">'.$countLabel.'</span></div><div class="pn-category__main"><h3>'.h($category['name']).'</h3>'.($category['description']!==''?'<p>'.nl2br(h((string)$category['description'])).'</p>':'').'</div><div class="pn-category__actions">';
             if ($projects>0) echo '<a class="pn-link-button" href="/dashboard/projects?category='.(int)$category['id'].'">دیدن پروژه‌ها</a>';
             if ($rules['editable']) {
                 echo '<details class="pn-category__edit"><summary>ویرایش</summary>';
@@ -127,22 +127,24 @@ function ws_index(array $u): void {
     $topicStarted=[]; foreach (array_keys($byIndex) as $index) { $t=PROJECTS[$index]['topic'] ?? ''; $topicStarted[$t]=(int)($topicStarted[$t] ?? 0)+1; }
 
     echo '<section class="pn-projects ws-index" data-pn-projects>';
-    echo '<header class="pn-projects__hero"><div class="pn-projects__intro"><span class="pn-eyebrow">میزکار پایتون</span><h1>پروژه‌های من</h1><p>هر چیزی که در فضای یادگیری ساختی، همان‌جاست: فایل‌ها، اجراها و امتیاز واقعی. یک پروژه انتخاب کن یا از صفر شروع کن.</p><div class="pn-projects__actions">';
+    // The hero: the page's own copy, the four real figures, and one row of quick
+    // actions under both. Nothing decorative sits where the numbers go, so the
+    // first screen is information.
+    echo '<header class="pn-projects__hero"><div class="pn-projects__intro"><span class="pn-eyebrow">میزکار پایتون</span><h1>پروژه‌های من</h1><p>هر چیزی که در فضای یادگیری ساختی، همان‌جاست: فایل‌ها، اجراها و امتیاز واقعی. یک پروژه انتخاب کن یا از صفر شروع کن.</p></div><dl class="pn-projects__kpis">';
+    foreach ([
+        ['folder', 'پروژه‌های فعال', $live],
+        ['badge', 'تمرین‌های تأییدشده', count($doneKeys)],
+        ['spark', 'امتیاز تجربه', $totalXp],
+        ['trash', 'سطل بازیافت', $trash],
+    ] as [$icon, $label, $value]) {
+        echo '<div class="pn-projects__kpi"><span class="pn-projects__kpi-icon" aria-hidden="true">'.panel_icon($icon,18).'</span><dt>'.h($label).'</dt><dd data-count="'.(int)$value.'">'.fa((int)$value).'</dd></div>';
+    }
+    // The three quick actions keep their own row: the new-project field, the
+    // create button and the catalogue link, all on one baseline.
+    echo '</dl><div class="pn-projects__quick">';
     ws_form('create'); echo '<label class="sr-only" for="pn-new-project">نام پروژهٔ جدید</label><input id="pn-new-project" name="title" required maxlength="180" value="پروژه پایتون" placeholder="نام پروژه"><button class="pn-btn pn-btn--primary">ساخت پروژهٔ خالی</button></form>';
     linkto('projects','دیدن کاتالوگ پروژه‌ها','pn-btn pn-btn--ghost');
-    // The page's single 3D object: three stacked layers that tilt towards the
-    // pointer in panel.js. Decorative only, so it is hidden from assistive tech
-    // and drops out entirely under reduced motion and on narrow screens.
-    echo '</div></div><div class="pn-projects__aside"><div class="pn-projects__stage" aria-hidden="true"><div class="pn-stage" data-pn-stage><span class="pn-stage__plane pn-stage__plane--3"></span><span class="pn-stage__plane pn-stage__plane--2"></span><span class="pn-stage__plane pn-stage__plane--1"><span class="pn-stage__row"><i class="pn-stage__dot"></i><i class="pn-stage__bar is-wide"></i></span><i class="pn-stage__bar is-wide"></i><i class="pn-stage__bar is-short"></i><span class="pn-stage__result"><i></i><i></i><i></i></span></span></div></div><dl class="pn-projects__kpis">';
-    foreach ([
-        ['folder', 'پروژهٔ فعال', $live],
-        ['badge', 'تمرین تأییدشده', count($doneKeys)],
-        ['spark', 'امتیاز تجربه', $totalXp],
-        ['trash', 'در سطل بازیافت', $trash],
-    ] as [$icon, $label, $value]) {
-        echo '<div class="pn-projects__kpi"><span class="pn-projects__kpi-icon">'.panel_icon($icon,18).'</span><dt>'.h($label).'</dt><dd data-count="'.(int)$value.'">'.fa((int)$value).'</dd></div>';
-    }
-    echo '</dl></div></header>';
+    echo '</div></header>';
     echo '<p role="status" aria-live="polite" data-ws-message></p>';
     ws_limit_dialog();
     ws_categories_panel($u,$rules);
@@ -202,9 +204,12 @@ function ws_index(array $u): void {
             linkto('dashboard/workspace/'.(int)$row['project_id'],'بازکردن میزکار','pn-btn pn-btn--primary');
             if ($def) linkto('project/'.(int)$index,'راهنمای پروژه','pn-btn pn-btn--ghost');
             echo '</div>';
+            // Secondary settings share one region under the actions; the forms
+            // themselves are unchanged, only drawn together.
+            echo '<div class="pn-project__tools">';
             if ($categories) ws_category_assign_form($row,$categories,$rules);
             ws_rename_form($row);
-            echo '</article>';
+            echo '</div></article>';
             $cardIndex++;
         }
         echo '</div>';
@@ -214,20 +219,27 @@ function ws_index(array $u): void {
     }
     echo '</div>';
 
-    if ($trash>0) {
-        echo '<details class="pn-projects__trash"><summary>سطل بازیافت · '.fa($trash).' پروژه</summary><p>پروژه‌های حذف‌شده تا بازیابی، سهمیهٔ پروژه‌های فعال شما را اشغال نمی‌کنند. حذف دائمی، فایل‌ها، نسخه‌ها و تاریخچهٔ اجرای پروژه را پاک می‌کند و بازگشتی ندارد.</p><div class="pn-projects__grid">';
+    // The recycle bin is always on the page, so an empty one says so instead of
+    // vanishing. Restore comes first and permanent deletion second; both are the
+    // same lifecycle endpoints, with the same revision guard and confirmation.
+    echo '<details class="pn-projects__trash'.($trash===0?' is-empty':'').'"><summary><span class="pn-trash__icon" aria-hidden="true">'.panel_icon('trash',18).'</span><span class="pn-trash__title">سطل بازیافت</span><span class="pn-trash__count'.($trash===0?' is-zero':'').'">'.fa($trash).' پروژه</span></summary><div class="pn-trash__body">';
+    if ($trash===0) {
+        echo '<p class="pn-trash__empty">سطل بازیافت خالی است. پروژه‌ای که به سطل ببری تا زمان بازیابی همین‌جا می‌ماند و سهمیهٔ پروژه‌های فعال را اشغال نمی‌کند.</p>';
+    } else {
+        echo '<p class="pn-trash__note">پروژه‌های حذف‌شده تا بازیابی، سهمیهٔ پروژه‌های فعال شما را اشغال نمی‌کنند. حذف دائمی، فایل‌ها، نسخه‌ها و تاریخچهٔ اجرای پروژه را پاک می‌کند و بازگشتی ندارد.</p><div class="pn-projects__grid">';
         foreach ($wsRows as $row) {
             if ($row['deleted_at']===null) continue;
-            echo '<article class="pn-project is-trashed"><h3>'.h($row['title']).'</h3><p class="pn-project__desc">حذف‌شده در '.h(jdate((string)$row['deleted_at'])).'</p><dl class="pn-project__meta"><div><dt>فایل</dt><dd>'.fa($row['bytes']).' بایت</dd></div><div><dt>نسخه</dt><dd>'.fa($row['revision']).'</dd></div></dl><div class="pn-project__foot">';
+            echo '<article class="pn-project is-trashed"><div class="pn-project__top"><span class="pn-project__topic">در سطل بازیافت</span><span class="pn-status pn-status--idle">حذف‌شده</span></div><h3>'.h($row['title']).'</h3><p class="pn-project__desc">حذف‌شده در '.h(jdate((string)$row['deleted_at'])).' — تا بازیابی، سهمیهٔ پروژه‌های فعال را اشغال نمی‌کند.</p><dl class="pn-project__meta"><div><dt>فایل</dt><dd>'.fa($row['bytes']).' بایت</dd></div><div><dt>نسخه</dt><dd>'.fa($row['revision']).'</dd></div></dl><div class="pn-project__foot">';
             ws_form('restore'); echo '<input type="hidden" name="id" value="'.(int)$row['project_id'].'"><input type="hidden" name="revision" value="'.(int)$row['revision'].'"><button class="pn-btn pn-btn--ghost">بازیابی پروژه</button></form>';
             ws_lifecycle_form('workspace/purge',['id'=>(int)$row['project_id'],'revision'=>(int)$row['revision'],'confirm'=>'delete'],'','حذف دائمی','pn-btn pn-btn--ghost pn-btn--danger','«'.$row['title'].'» برای همیشه حذف شود؟ فایل‌ها، نسخه‌ها و تاریخچهٔ اجرای این پروژه پاک می‌شوند و بازگشتی نیست. اگر چالش آن تأیید شده باشد، امتیازش هم برداشته می‌شود.');
             echo '</div></article>';
         }
-        echo '</div></details>';
+        echo '</div>';
     }
+    echo '</div></details>';
 
     // The educational catalogue: browse, filter and save into the personal list.
-    echo '<script src="/assets/library.js?v=5" defer></script>';
+    echo '<script src="/assets/library.js?v=6" defer></script>';
     ws_library($u);
 
     echo '<div class="pn-projects__section"><div class="pn-projects__head"><span class="pn-projects__head-icon" aria-hidden="true">'.panel_icon('badge',18).'</span><h2>تمرین‌های منتشرشده</h2><span class="pn-projects__count">'.fa(count($templates)).' تمرین در دسترس</span></div>';

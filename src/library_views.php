@@ -26,12 +26,17 @@ function ws_library(array $u): void {
     $topics=[]; $levels=[];
     foreach (PROJECTS as $p) { $topics[$p['topic']]=(int)($topics[$p['topic']] ?? 0)+1; $levels[$p['level']]=true; }
     echo '<section class="pn-projects__section ws-library" id="library" data-library>';
-    echo '<div class="pn-projects__head"><span class="pn-projects__head-icon" aria-hidden="true">'.panel_icon('window',18).'</span><h2>کتابخانهٔ پروژه‌ها</h2><span class="pn-projects__count" data-library-count>'.fa(count(PROJECTS)).' پروژه</span><button type="button" class="pn-challenge__guide is-library-reset" data-library-reset hidden>پاک‌کردن فیلترها</button></div>';
+    // No counter sits in this head: the catalogue's size is already in the «همهٔ
+    // دسته‌ها» chip and in the filter row, and a number that the script rewrote on
+    // every keystroke read as noise rather than information.
+    echo '<div class="pn-projects__head"><span class="pn-projects__head-icon" aria-hidden="true">'.panel_icon('window',18).'</span><h2>کتابخانهٔ پروژه‌ها</h2><button type="button" class="pn-challenge__guide is-library-reset" data-library-reset hidden>پاک‌کردن فیلترها</button></div>';
     echo '<p class="pn-projects__lead">پروژه‌های آموزشی Noventix با هدف، دیتاست و معیار موفقیت. هر پروژه را به فهرست شخصی خود اضافه کن تا فایل‌های اولیه‌اش در میزکار پایتون باز شود؛ کاتالوگ آموزشی و پروژه‌های شخصی تو دو چیز جدا می‌مانند.</p>';
     echo '<nav class="pn-projects__scope" aria-label="دستهٔ پروژه‌ها" data-library-topics><a href="#library" data-library-topic="" aria-current="page">همهٔ دسته‌ها <span>'.fa(count(PROJECTS)).'</span></a>';
     foreach ($topics as $topic=>$count) echo '<a href="#library" data-library-topic="'.h($topic).'">'.h($topic).' <span>'.fa($count).'</span></a>';
     echo '</nav>';
-    echo '<div class="pn-challenge-filters is-library" role="group" aria-label="فیلتر پروژه‌ها"><input type="search" placeholder="جست‌وجوی نام، موضوع یا مهارت پروژه…" aria-label="جست‌وجوی پروژه" autocomplete="off" maxlength="80" data-library-search><select data-library-filter="category" aria-label="دسته"><option value="">همهٔ دسته‌ها</option>';
+    // The search is the same labelled, icon-led field the workspace list uses:
+    // one surface, one height, one focus ring across both pages.
+    echo '<div class="pn-challenge-filters is-library" role="group" aria-label="جست‌وجو و فیلتر پروژه‌ها"><label class="pn-command__search"><span class="sr-only">جست‌وجوی پروژه</span><span class="pn-command__search-icon" aria-hidden="true">'.panel_icon('search',18).'</span><input type="search" placeholder="جست‌وجوی نام، موضوع یا مهارت پروژه…" autocomplete="off" maxlength="80" data-library-search></label><select data-library-filter="category" aria-label="دسته"><option value="">همهٔ دسته‌ها</option>';
     foreach (array_keys($topics) as $topic) echo '<option value="'.h($topic).'">'.h($topic).'</option>';
     echo '</select><select data-library-filter="level" aria-label="سطح دشواری"><option value="">همهٔ سطح‌ها</option>';
     foreach (array_keys($levels) as $level) echo '<option value="'.h($level).'">'.h($level).'</option>';
