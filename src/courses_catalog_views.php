@@ -56,13 +56,13 @@ function courses_catalog_toolbar(array $all,array $state): void {
     echo '</div></section>';
 }
 
-function courses_catalog_header(array $all): void {
-    echo '<section class="lp__section ccp__intro"><div class="lp__container">';
-    echo '<nav class="course-breadcrumb" aria-label="مسیر صفحه"><a href="'.h(url('')).'">خانه</a><span aria-hidden="true">/</span><a href="'.h(url('courses')).'">دوره‌ها</a><span aria-hidden="true">/</span><span aria-current="page">همه دوره‌ها</span></nav>';
-    echo '<h1 class="lp__title" id="catalog-title">همه دوره‌ها</h1>';
-    echo '<p class="lp__lede">فهرست کامل دوره‌های منتشرشدهٔ Noventix. با جست‌وجو، فیلتر قیمت و مرتب‌سازی، دوره‌ای را پیدا کن که به مسیرت می‌خورد.</p>';
-    echo '<p class="ccp__total">'.fa(count($all)).' دورهٔ منتشرشده</p>';
-    echo '</div></section>';
+/* The catalogue opens straight into its tools. The page heading is kept for
+ * the document outline, screen readers and the page title, but it is not
+ * printed: no breadcrumb, lead paragraph or total sits above the search field,
+ * so the first thing on the page is the search and filter row itself. The
+ * number of courses is still stated, once, in the results status line. */
+function courses_catalog_header(): void {
+    echo '<h1 class="sr-only" id="catalog-title">همه دوره‌ها</h1>';
 }
 
 function courses_catalog_results(array $all,array $state,?array $me): void {
@@ -98,7 +98,7 @@ function page_courses_catalog(): void {
     echo '<main class="lp courses-page courses-catalog-page">';
     try {
         $all=courses_index_rows();
-        courses_catalog_header($all);
+        courses_catalog_header();
         courses_catalog_toolbar($all,$state);
         courses_catalog_results($all,$state,$me);
     } catch (Throwable $e) {

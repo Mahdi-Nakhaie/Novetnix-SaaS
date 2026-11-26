@@ -393,6 +393,14 @@ echo "\nresponsive, RTL and motion\n";
     // named for the clip it plays instead of being an anonymous embed.
     ok(str_contains(file_get_contents(ROOT.'/src/course_page_views.php'),'" title="\'.h(\'پیش‌نمایش \'.$title)'),'an inline player names itself in its title');
     ok(str_contains($html,'class="cp-bar" hidden'),'the bottom bar starts hidden and is switched on by script');
+    // The bar is a floating card, not an edge-to-edge strip: it keeps a border
+    // on every side and a rounded corner, and stops short of the viewport edge.
+    $barCss=preg_replace('/\s+/',' ',substr($css,strpos($css,'.cp-bar {'),1200));
+    ok(str_contains($barCss,'border-radius: calc(var(--lp-radius) + 2px)'),'the bottom bar is rounded');
+    ok(str_contains($barCss,'inset-inline: clamp(0.7rem, 3vw, 1.5rem)'),'and floats clear of the side edges');
+    ok(str_contains($barCss,'inset-block-end: max(0.7rem, env(safe-area-inset-bottom, 0px))'),'and of the bottom edge, above the safe area');
+    ok(str_contains($barCss,'border: 1px solid var(--lp-border)'),'with a full border rather than one top rule');
+    ok(!str_contains($barCss,'border-block-start'),'the old edge-to-edge top rule is gone');
     $js=file_get_contents(ROOT.'/public/assets/course-preview.js');
     ok(str_contains($js,"'.cpv-lesson, .cpv-facts, .cp-outcomes li, .cp-faq__item, .cp-instructor__card, .crv-item'"),'the reveal watches the new elements');
     ok(str_contains($js,"document.querySelector('.cpv-facts')"),'the bar watches the facts card');

@@ -57,11 +57,20 @@ echo "the catalogue is its own route and page\n";
     $html=with_query([],fn()=>page_courses_catalog());
     ok(substr_count($html,'<h1')===1,'the catalogue has exactly one h1');
     ok(str_contains($html,'>همه دوره‌ها</h1>'),'the page title names the full catalogue');
-    ok(str_contains($html,'aria-label="مسیر صفحه"'),'the breadcrumb is labelled');
-    ok(str_contains($html,'<span aria-current="page">همه دوره‌ها</span>'),'the breadcrumb ends on this page');
-    ok(str_contains($html,'href="'.h(url('courses')).'"'),'the breadcrumb leads back to the discovery page');
-    ok(str_contains($html,'۱۲ دورهٔ منتشرشده'),'the header states the real total');
     ok(str_contains($html,'id="catalog-title"'),'the title is the page heading anchor');
+    // The page opens straight into its tools: no breadcrumb, lead paragraph or
+    // total sits above the search field.
+    ok(!str_contains($html,'aria-label="مسیر صفحه"'),'no breadcrumb is printed above the tools');
+    ok(!str_contains($html,'class="ccp__intro"'),'the header block above the tools is gone');
+    ok(!str_contains($html,'ccp__total'),'the separate total line is gone; the count lives in the results status');
+    $mainAt=strpos($html,'<main class="lp courses-page courses-catalog-page">');
+    $h1At=strpos($html,'id="catalog-title"');
+    $formAt=strpos($html,'data-catalog-form');
+    $resultsAt=strpos($html,'data-catalog-results');
+    ok($mainAt!==false&&$h1At!==false&&$h1At>$mainAt,'the heading is inside the page body');
+    ok($formAt!==false&&$formAt>$h1At&&$formAt<$resultsAt,'the search and filter form is the first block after it');
+    $between=substr($html,$h1At,$formAt-$h1At);
+    ok(!preg_match('/<p\b|<nav\b/u',$between),'nothing but the hidden heading sits between the page frame and the tools');
 }
 
 echo "\nthe grid shows nine courses per page\n";
@@ -81,6 +90,14 @@ echo "\nthe grid shows nine courses per page\n";
     ok(str_contains($first,'rel="next"'),'page one offers a next control');
     ok(!str_contains($first,'rel="prev"'),'page one has no previous control');
     ok(substr_count($first,'cpg__nav is-disabled')===1,'the unavailable control is disabled, not removed');
+
+    // Three cards still share a row, but on a wider measure than the rest of
+    // the site, so each card keeps a readable title, price and action.
+    $css=file_get_contents(ROOT.'/public/assets/landing.css');
+    ok(str_contains($css,'--lp-container: 1180px'),'the site default container is unchanged');
+    ok(str_contains($css,'.courses-page .lp__container,'),'the courses pages share one wider container');
+    ok(str_contains($css,'.courses-catalog-page .lp__container { max-width: 1340px; }'),'the catalogue card measure is wider than the default');
+    ok(str_contains($css,'grid-template-columns: repeat(3, minmax(0, 1fr));'),'three cards still share a desktop row');
 }
 
 echo "\npagination follows the filtered result set\n";

@@ -2687,6 +2687,12 @@
   gap: clamp(1rem, 2vw, 1.5rem);
 }
 
+/* The courses pages carry a wider measure than the rest of the site, so three
+   cards read as full cards instead of narrow columns. Every section on those
+   pages shares the same container, so nothing falls out of alignment. */
+.courses-page .lp__container,
+.courses-catalog-page .lp__container { max-width: 1340px; }
+
 .cc {
   position: relative;
   display: flex;
@@ -2910,10 +2916,10 @@
 .courses-featured__track > * { scroll-snap-align: start; }
 
 /* ---- All Courses catalogue --------------------------------------------- */
-.ccp__intro { padding-block: clamp(1.3rem, 2.8vw, 2rem) 0; }
-.ccp__intro .lp__lede { margin-block-start: 0.6rem; }
-.ccp__total { margin: 0.9rem 0 0; font-size: 0.9rem; font-weight: 800; color: var(--brand); }
 .cct-section { padding-block: clamp(1rem, 2.2vw, 1.5rem) 0; }
+/* The catalogue has no header block above its tools any more, so the tools are
+   the first thing on the page and take the top spacing themselves. */
+.courses-catalog-page .cct-section { padding-block: clamp(1.6rem, 3.2vw, 2.5rem) 0; }
 .ccp { padding-block: clamp(1.2rem, 2.6vw, 1.8rem) clamp(2rem, 4vw, 3rem); }
 .ccp__head {
   display: flex;
@@ -4216,16 +4222,19 @@ body:has(.courses-page) .footer { margin-top: 0; }
 
 .cp-bar {
   position: fixed;
-  inset-inline: 0;
-  inset-block-end: 0;
+  inset-inline: clamp(0.7rem, 3vw, 1.5rem);
+  inset-block-end: max(0.7rem, env(safe-area-inset-bottom, 0px));
   z-index: 40;
-  padding: 0.6rem clamp(0.75rem, 3vw, 1.5rem) calc(0.6rem + env(safe-area-inset-bottom, 0px));
-  border-block-start: 1px solid var(--lp-border);
-  background: rgba(255, 255, 255, 0.95);
+  max-width: calc(var(--lp-container) + 3rem);
+  margin-inline: auto;
+  padding: 0.6rem clamp(0.7rem, 2vw, 1.05rem);
+  border: 1px solid var(--lp-border);
+  border-radius: calc(var(--lp-radius) + 2px);
+  background: rgba(255, 255, 255, 0.96);
   -webkit-backdrop-filter: saturate(140%) blur(10px);
   backdrop-filter: saturate(140%) blur(10px);
-  box-shadow: 0 -10px 30px -20px rgba(40, 18, 62, 0.45);
-  transform: translateY(105%);
+  box-shadow: 0 18px 40px -28px rgba(40, 18, 62, 0.6);
+  transform: translateY(calc(100% + 1.2rem));
   transition: transform 220ms var(--lp-ease);
 }
 .cp-bar[hidden] { display: none; }
@@ -4235,8 +4244,8 @@ body:has(.courses-page) .footer { margin-top: 0; }
   align-items: center;
   justify-content: space-between;
   gap: 0.9rem;
-  max-width: var(--lp-container);
-  margin-inline: auto;
+  max-width: none;
+  margin-inline: 0;
 }
 .cp-bar__lead { display: flex; align-items: center; gap: 0.7rem; min-width: 0; }
 .cp-bar__icon {
@@ -4259,7 +4268,7 @@ body:has(.courses-page) .footer { margin-top: 0; }
 .cp-bar form { margin: 0; }
 
 /* Room for the bar so it never covers the last line of the footer. */
-body:has(.cp-bar) footer.footer { padding-block-end: calc(2.5rem + 72px); }
+body:has(.cp-bar) footer.footer { padding-block-end: calc(2.5rem + 96px); }
 
 /* ---- Responsive ---------------------------------------------------------- */
 
