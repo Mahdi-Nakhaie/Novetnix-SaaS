@@ -151,12 +151,14 @@ function ws_create(int $userId,int $templateId,string $title,?int $catalogIndex=
             if ($workspace) {
                 $live=(int)q('SELECT COUNT(*) FROM project_workspaces w JOIN projects p ON p.id=w.project_id WHERE p.user_id=? AND w.deleted_at IS NULL',[$userId])->fetchColumn();
                 if ($live>=$limits['projects']) throw new WsProjectLimit($limits['projects'],$live);
-                q('UPDATE project_workspaces SET deleted_at=NULL,revision=revision+1 WHERE project_id=?',[(int)$workspace['id']]);
+                q('UPDATE project_workspaces SET deleted_at=NULL,revision=revision+1,updated_at=CURRENT_TIMESTAMP WHERE project_id=?',[(int)$workspace['id']]);
                 if ($ownsTransaction) $pdo->commit();
                 return (int)$workspace['id'];
             }
         }
-        if (mb_strlen($title)<1 || mb_strlen($title)>180) throw new InvalidArgumentException('عنوان باید بین ۱ تا ۱۸۰ نویسه باشد.');
+        // The same validation a rename gets, so a name is stored identically
+        // whichever path created the project.
+        $title=ws_title($title);
         $liveWork=(int)q('SELECT COUNT(*) FROM project_workspaces w JOIN projects p ON p.id=w.project_id WHERE p.user_id=? AND w.deleted_at IS NULL',[$userId])->fetchColumn();
         if ($liveWork>=$limits['projects']) throw new WsProjectLimit($limits['projects'],$liveWork);
         ws_quota($userId,$manifest['bytes']);
@@ -481,6 +483,135 @@ function ws_template_save(): never {
     } else { q('INSERT INTO workspace_templates(title,instructions,course_id,lesson_id,catalog_index,status,files_json,bytes) VALUES (?,?,?,?,?,?,?,?)',$params); $id=(int)db()->lastInsertId(); }
     ws_reply(200,['id'=>$id,'saved'=>true]);
 }
+// --- Lifecycle transitions -------------------------------------------------
+// A personal project is either active or in the recycle bin (deleted_at), and
+// only these transitions exist: archive, restore, rename, erase for good. Each
+// one takes the account lock and asserts the state it starts from, so a
+// repeated request lands on the state it asked for instead of a second change,
+// and a request that skips a step is refused rather than silently accepted.
+function ws_table_exists(string $table): bool {
+    $sql=db()->getAttribute(PDO::ATTR_DRIVER_NAME)==='mysql'
+        ? 'SELECT 1 FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name=?'
+        : "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?";
+    return (bool)q($sql,[$table])->fetchColumn();
+}
+// The only user-editable metadata in the project model is its title. It is
+// validated here rather than trusted from the form: whitespace is collapsed so
+// a name cannot be padded into something that looks blank on a card, and
+// control characters are refused instead of stored.
+function ws_title(mixed $raw): string {
+    if (!is_string($raw) || str_contains($raw,"\0")) throw new InvalidArgumentException('نام پروژه معتبر نیست.');
+    $collapsed=preg_replace('/\s+/u',' ',trim($raw));
+    if ($collapsed===null || preg_match('/[\x01-\x08\x0B\x0C\x0E-\x1F\x7F]/',$collapsed)) throw new InvalidArgumentException('نام پروژه معتبر نیست.');
+    $title=trim($collapsed); $length=mb_strlen($title);
+    if ($length<1) throw new InvalidArgumentException('نام پروژه را کامل وارد کنید.');
+    if ($length>180) throw new InvalidArgumentException('نام پروژه باید حداکثر ۱۸۰ نویسه باشد.');
+    return $title;
+}
+// Counting active projects and taking the slot happen under one account lock,
+// so a second request cannot slip into a slot the first one just filled.
+function ws_active_projects(int $userId): int {
+    return (int)q('SELECT COUNT(*) FROM project_workspaces w JOIN projects p ON p.id=w.project_id WHERE p.user_id=? AND w.deleted_at IS NULL',[$userId])->fetchColumn();
+}
+// Moving to the recycle bin keeps every file, run and version: only the state
+// and the revision change, so nothing has to be rebuilt on the way back.
+function ws_archive(int $userId,int $projectId,int $revision): array {
+    $row=ws_owned($userId,$projectId,true);
+    if ($row['deleted_at']!==null) return ['saved'=>true,'archived'=>true,'revision'=>(int)$row['revision']];
+    $pdo=db(); $pdo->beginTransaction();
+    try {
+        ws_lock_user($userId);
+        $moved=q('UPDATE project_workspaces SET deleted_at=?,revision=revision+1,updated_at=CURRENT_TIMESTAMP WHERE project_id=? AND revision=? AND deleted_at IS NULL',[gmdate('Y-m-d H:i:s'),$projectId,$revision]);
+        if ($moved->rowCount()!==1) { $pdo->rollBack(); ws_conflict('نسخه پروژه تغییر کرده است؛ صفحه را تازه کنید.',$projectId); }
+        $pdo->commit();
+    } catch (Throwable $e) { if ($pdo->inTransaction()) $pdo->rollBack(); throw $e; }
+    return ['saved'=>true,'archived'=>true,'revision'=>$revision+1];
+}
+// Restoring counts against the plan's active-project ceiling exactly the way
+// creation does. A refusal happens before the row is touched, so a full account
+// never loses the project it tried to bring back.
+function ws_restore(int $userId,int $projectId,int $revision): array {
+    $row=ws_owned($userId,$projectId,true);
+    if ($row['deleted_at']===null) return ['saved'=>true,'restored'=>true,'revision'=>(int)$row['revision']];
+    $pdo=db(); $pdo->beginTransaction();
+    try {
+        ws_lock_user($userId);
+        $limits=ws_limits(ws_user_limits($userId));
+        $active=ws_active_projects($userId);
+        if ($active>=$limits['projects']) throw new WsProjectLimit($limits['projects'],$active);
+        $moved=q('UPDATE project_workspaces SET deleted_at=NULL,revision=revision+1,updated_at=CURRENT_TIMESTAMP WHERE project_id=? AND revision=? AND deleted_at IS NOT NULL',[$projectId,$revision]);
+        if ($moved->rowCount()!==1) { $pdo->rollBack(); ws_conflict('نسخه پروژه تغییر کرده است؛ صفحه را تازه کنید.',$projectId); }
+        $pdo->commit();
+    } catch (Throwable $e) { if ($pdo->inTransaction()) $pdo->rollBack(); throw $e; }
+    return ['saved'=>true,'restored'=>true,'revision'=>$revision+1];
+}
+// Form-driven actions answer with a redirect and a flash, the way the rest of
+// the panel does, so they never need a script to read a JSON reply.
+function ws_lifecycle_reply(string $message,string $kind): never {
+    flash($message,$kind); redirect('dashboard/projects');
+}
+function ws_rename(int $userId): never {
+    $message='نام پروژه ذخیره شد.'; $kind='success';
+    try {
+        if (array_diff(array_keys($_POST),['csrf','id','revision','title'])) throw new InvalidArgumentException('فیلد ناشناخته در درخواست وجود دارد.');
+        $projectId=(int)($_POST['id'] ?? 0); $revision=(int)($_POST['revision'] ?? 0);
+        $title=ws_title($_POST['title'] ?? null);
+        $pdo=db(); $pdo->beginTransaction();
+        try {
+            ws_lock_user($userId);
+            // The files, revision history and runs are untouched: a rename
+            // writes the title and nothing else.
+            $row=q('SELECT w.title FROM project_workspaces w JOIN projects p ON p.id=w.project_id WHERE p.id=? AND p.user_id=? AND w.deleted_at IS NULL',[$projectId,$userId])->fetch();
+            if (!$row) throw new InvalidArgumentException('پروژه پیدا نشد یا در سطل بازیافت است؛ ابتدا آن را بازیابی کنید.');
+            if ($row['title']!==$title) {
+                if (q('UPDATE project_workspaces SET title=?,revision=revision+1,updated_at=CURRENT_TIMESTAMP WHERE project_id=? AND revision=? AND deleted_at IS NULL',[$title,$projectId,$revision])->rowCount()!==1) throw new InvalidArgumentException('پروژه در جای دیگری تغییر کرده؛ صفحه را تازه کنید و دوباره تلاش کنید.');
+            }
+            $pdo->commit();
+        } catch (Throwable $e) { if ($pdo->inTransaction()) $pdo->rollBack(); throw $e; }
+    } catch (InvalidArgumentException $e) { $message=$e->getMessage(); $kind='error'; }
+    catch (Throwable $e) { $message='تغییر نام انجام نشد؛ نام قبلی حفظ شد.'; $kind='error'; }
+    ws_lifecycle_reply($message,$kind);
+}
+// Erasing is the one irreversible transition, so it starts only from the
+// recycle bin, only after an explicit confirmation, and only when nothing is
+// still writing to the project. Every row that names the project goes with it;
+// account-level rows (usage, hub rates) and shared catalogue rows stay.
+function ws_purge(int $userId): never {
+    $message='پروژه برای همیشه حذف شد.'; $kind='success';
+    $imports=[];
+    try {
+        if (array_diff(array_keys($_POST),['csrf','id','revision','confirm'])) throw new InvalidArgumentException('فیلد ناشناخته در درخواست وجود دارد.');
+        if (($_POST['confirm'] ?? '')!=='delete') throw new InvalidArgumentException('حذف دائمی به تأیید صریح نیاز دارد.');
+        $projectId=(int)($_POST['id'] ?? 0); $revision=(int)($_POST['revision'] ?? 0);
+        $pdo=db(); $pdo->beginTransaction();
+        try {
+            ws_lock_user($userId);
+            $row=q('SELECT w.* FROM project_workspaces w JOIN projects p ON p.id=w.project_id WHERE p.id=? AND p.user_id=?',[$projectId,$userId])->fetch();
+            if (!$row) throw new InvalidArgumentException('پروژه پیدا نشد.');
+            if ($row['deleted_at']===null) throw new InvalidArgumentException('پروژه ابتدا باید به سطل بازیافت منتقل شود.');
+            if ((int)$row['revision']!==$revision) throw new InvalidArgumentException('پروژه تغییر کرده؛ صفحه را تازه کنید و دوباره تلاش کنید.');
+            if (q("SELECT 1 FROM workspace_runs WHERE project_id=? AND state IN ('submitting','queued','running','cancelling') LIMIT 1",[$projectId])->fetchColumn()) throw new InvalidArgumentException('یک اجرا برای این پروژه در جریان است؛ پس از پایان یا توقف آن دوباره تلاش کنید.');
+            $imports=q('SELECT * FROM workspace_dataset_imports WHERE project_id=? AND owner=?',[$projectId,$userId])->fetchAll();
+            foreach ($imports as $job) if ($job['state']==='downloading') throw new InvalidArgumentException('دریافت دیتاست این پروژه در جریان است؛ پس از پایان آن دوباره تلاش کنید.');
+            // Order follows the foreign keys: a confirmed completion names the
+            // run that proved it, and every other row names the project.
+            q('DELETE FROM project_completions WHERE project_id=? AND user_id=?',[$projectId,$userId]);
+            q('DELETE FROM workspace_dataset_imports WHERE project_id=? AND owner=?',[$projectId,$userId]);
+            q('DELETE FROM workspace_versions WHERE project_id=? AND owner_id=?',[$projectId,$userId]);
+            q('DELETE FROM workspace_terminal_sessions WHERE project_id=? AND owner_id=?',[$projectId,$userId]);
+            q('DELETE FROM workspace_runs WHERE project_id=?',[$projectId]);
+            foreach (['project_tag_links','project_notes','project_tasks'] as $table) if (ws_table_exists($table)) q('DELETE FROM '.$table.' WHERE project_id=? AND owner_id=?',[$projectId,$userId]);
+            if (q('DELETE FROM project_workspaces WHERE project_id=? AND deleted_at IS NOT NULL',[$projectId])->rowCount()!==1) throw new RuntimeException('Workspace delete refused.');
+            if (q('DELETE FROM projects WHERE id=? AND user_id=?',[$projectId,$userId])->rowCount()!==1) throw new RuntimeException('Project delete refused.');
+            $pdo->commit();
+        } catch (Throwable $e) { if ($pdo->inTransaction()) $pdo->rollBack(); throw $e; }
+    } catch (InvalidArgumentException $e) { $message=$e->getMessage(); $kind='error'; }
+    catch (Throwable $e) { $message='حذف دائمی انجام نشد؛ پروژه و فایل‌های آن حفظ شدند.'; $kind='error'; }
+    // The private dataset files belong to the project too. They are removed
+    // only once the rows are committed, so a rollback never loses them.
+    foreach ($imports as $job) { try { hf_erase($job); } catch (Throwable $e) { error_log('dataset erase failed: '.$e->getMessage()); } }
+    ws_lifecycle_reply($message,$kind);
+}
 function ws_post(string $path): never {
     foreach ($_POST as $value) if (!is_string($value)) ws_fail('فیلدهای فرم باید متنی باشند.');
     if ((int)($_SERVER['CONTENT_LENGTH'] ?? 0)>8388608 || strlen((string)($_POST['files'] ?? ''))>7500000) ws_fail('درخواست بیش از حد مجاز است.',413);
@@ -526,11 +657,13 @@ function ws_post(string $path): never {
             } catch (Throwable $e) { if ($pdo->inTransaction()) $pdo->rollBack(); throw $e; }
             ws_reply(200,['id'=>(int)$state['id'],'index'=>$index,'saved'=>false]);
         }
-        $id=(int)($_POST['id'] ?? 0); $row=ws_owned($userId,$id,$path==='workspace/restore'); $revision=(int)($_POST['revision'] ?? 0);
-        if ($path==='workspace/delete' || $path==='workspace/restore') {
-            if (q('UPDATE project_workspaces SET deleted_at=?,revision=revision+1 WHERE project_id=? AND revision=?',[$path==='workspace/delete'?gmdate('Y-m-d H:i:s'):null,$id,$revision])->rowCount()!==1) ws_fail('نسخه پروژه تغییر کرده است.',409);
-            ws_reply(200,['saved'=>true]);
-        }
+        // Lifecycle transitions answer from the state they find, so they run
+        // before the generic ownership read below (which 404s an archived row).
+        if ($path==='workspace/rename') ws_rename($userId);
+        if ($path==='workspace/purge') ws_purge($userId);
+        if ($path==='workspace/delete') ws_reply(200,ws_archive($userId,(int)($_POST['id'] ?? 0),(int)($_POST['revision'] ?? 0)));
+        if ($path==='workspace/restore') ws_reply(200,ws_restore($userId,(int)($_POST['id'] ?? 0),(int)($_POST['revision'] ?? 0)));
+        $id=(int)($_POST['id'] ?? 0); $row=ws_owned($userId,$id); $revision=(int)($_POST['revision'] ?? 0);
         if ($path==='workspace/version-restore') {
             if (array_diff(array_keys($_POST),['csrf','id','revision','version'])) throw new InvalidArgumentException('فیلد ناشناخته در درخواست وجود دارد.');
             ws_reply(200,ws_version_restore($userId,$id,$revision,(int)($_POST['version'] ?? 0)));

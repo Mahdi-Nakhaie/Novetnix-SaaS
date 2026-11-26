@@ -127,8 +127,24 @@ function hf_cleanup(array $job): void {
         if (is_file($path) && !is_link($path)) unlink($path);
     }
 }
+// Erases an import's private files and their directory. The row is already gone
+// by the time this runs (the project that owned it was deleted for good), so
+// this is the only thing left to remove; a directory someone else holds open is
+// skipped rather than forced, and the next sweep retries it.
+function hf_erase(array $job): void {
+    $dir=hf_directory($job['id']);
+    if (is_link($dir) || !is_dir($dir)) return;
+    $lock=@fopen($dir.'/lock','c');
+    if (!$lock || !flock($lock,LOCK_EX|LOCK_NB)) { if ($lock) fclose($lock); return; }
+    try {
+        hf_cleanup($job);
+        foreach (['lock','meta.json'] as $name) { $path=$dir.'/'.$name; if (is_file($path) && !is_link($path)) @unlink($path); }
+        @rmdir($dir);
+    } finally { flock($lock,LOCK_UN); fclose($lock); }
+}
 function hf_expire(int $owner): void {
     q("UPDATE workspace_dataset_imports SET state='failed',error='مهلت دریافت پایان یافت.' WHERE owner=? AND state='downloading' AND created<?",[$owner,time()-HF_IMPORT_SECONDS]);
+
     foreach (q("SELECT * FROM workspace_dataset_imports WHERE owner=? AND state IN ('failed','cancelled')",[$owner])->fetchAll() as $job) {
         $dir=hf_directory($job['id']);
         if (is_dir($dir)) {
