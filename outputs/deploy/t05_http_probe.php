@@ -46,6 +46,9 @@ if (($argv[1] ?? '') === 'seed') {
     pp_tag_set((int)$pro['id'], $proRules, $proProject, $tagAttached, true);
     $tagSpare = pp_tag_create((int)$pro['id'], $proRules, 'برچسب آزاد', 'gold');
     $proNote = pp_note_create((int)$pro['id'], $proProject, 'یادداشت پرو', 'متن اصلی');
+    // One task on the Pro screen before any write, so the rendered page can be
+    // checked for the row, its chips and its Persian deadline.
+    pp_task_create((int)$pro['id'], $proProject, ['title' => 'کار پرو', 'description' => 'توضیح کار', 'priority' => 'high', 'due_at' => gmdate('Y-m-d', time() + 3 * 86400)]);
     $freeNote = pp_note_create((int)$free['id'], $freeProject, 'یادداشت رایگان', 'متن رایگان');
     $freeTask = pp_task_create((int)$free['id'], $freeProject, ['title' => 'کار رایگان', 'due_at' => '2026-12-20']);
 
@@ -120,6 +123,18 @@ ok(str_contains($proPage['body'], 'برچسب چسبیده'), 'showing the tag t
 ok(str_contains($proPage['body'], 'دستهٔ پرو'), 'and its category');
 ok(!str_contains($proPage['body'], 'data-pp-lock'), 'a Pro owner sees no lock');
 ok(str_contains($proPage['body'], 'name="csrf"'), 'and the forms carry a CSRF token');
+// The redesigned screen, as it actually leaves the server.
+ok(str_contains($proPage['body'], 'data-pp-select-trigger'), 'every select ships with a NOVENTIX trigger beside the native control');
+ok(str_contains($proPage['body'], 'aria-haspopup="listbox"'), 'announced as a listbox before any script runs');
+ok(str_contains($proPage['body'], 'data-pp-date-trigger'), 'the deadline ships with its own trigger too');
+ok(str_contains($proPage['body'], 'aria-haspopup="dialog"'), 'announced as a calendar dialog');
+ok(preg_match('~<span data-pp-task-due-label>[^<]*[۰-۹]~u', $proPage['body']) === 1,
+    'and the deadline it shows is a Persian date, not an ISO string');
+ok(substr_count($proPage['body'], '<details class="pp-task__edit"') >= 1, 'each task keeps its edit form in a native disclosure');
+ok(str_contains($proPage['body'], 'class="pp-task__row"'), 'inside a row that is read, not typed into');
+ok(str_contains($proPage['body'], 'data-pp-task-due-label'), 'with its deadline stated in words');
+ok(str_contains($proPage['body'], 'pp-lock__list') === false, 'a Pro owner gets no lock list');
+ok(str_contains($proPage['body'], 'productivity.js?v=2'), 'and the page loads the script that upgrades these controls');
 
 $freePage = req('GET', $freePath, [], $free['sid']);
 ok($freePage['status'] === 200, 'the hub answers 200 for a Free owner', (string)$freePage['status']);

@@ -17,7 +17,7 @@ putenv('DB_DSN=sqlite:'.$db);
 require ROOT.'/src/app.php';
 require ROOT.'/src/views.php';
 require ROOT.'/src/workspace_views.php';
-require ROOT.'/src/project_productivity_views.php';
+require_once ROOT.'/src/project_productivity_views.php';
 
 $schema = file_get_contents(ROOT.'/database/schema.sqlite.sql');
 db()->exec($schema);

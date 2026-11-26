@@ -469,8 +469,11 @@ function page_course_workspace(?array $course,string $requestedLesson): void {
     if ($selection['next'] && empty($selection['next']['locked'])) echo '<a class="lesson-nav-link is-next" href="'.course_workspace_lesson_link($course['slug'],$selection['next']).'"><span>جلسهٔ بعدی →</span><strong>'.h($selection['next']['title']).'</strong></a>'; elseif ($selection['next']) echo '<span class="lesson-nav-link is-disabled is-next"><span>جلسهٔ بعدی →</span><strong>پس از قبولی در آزمون این جلسه باز می‌شود</strong></span>'; else echo '<span class="lesson-nav-link is-disabled is-next"><span>جلسهٔ بعدی →</span><strong>پایان مسیر</strong></span>';
     echo '</nav></section><aside class="workspace-sidebar" aria-label="فهرست جلسه‌ها"><div class="workspace-sidebar-head"><span class="eyebrow">سرفصل‌ها</span><strong>'.fa(count($course['lessons'])).' جلسه</strong></div><div class="workspace-lesson-list">'; foreach ($course['lessons'] as $lesson) { $active=(int)$lesson['id']===(int)$current['id']; $locked=!empty($lesson['locked']); $statusLabel=$locked?'قفل‌شده':['not_started'=>'شروع‌نشده','in_progress'=>'در حال یادگیری','completed'=>'تکمیل‌شده'][$lesson['learning_status']]; $statusClass=$locked?'locked':$lesson['learning_status']; $inner='<span class="workspace-lesson-number">'.fa((int)$lesson['position']).'</span><span class="workspace-lesson-copy"><strong>'.h($lesson['title']).'</strong><small>'.h(course_workspace_duration($lesson['duration_minutes']===null?null:(int)$lesson['duration_minutes'])).'</small><span class="workspace-lesson-status is-'.h($statusClass).'">'.h($statusLabel).'</span></span><span class="workspace-lesson-indicator" aria-hidden="true">'.($active?'●':($locked?'🔒':'')).'</span>'; if ($locked) echo '<span class="workspace-lesson is-locked" aria-disabled="true">'.$inner.'</span>'; else echo '<a class="workspace-lesson'.($active?' is-active':'').'" href="'.course_workspace_lesson_link($course['slug'],$lesson).'"'.($active?' aria-current="true"':'').'>'.$inner.'</a>'; } echo '</div></aside></div></main>';
 }
-function jdate(string $utc): string {
-    $ts=strtotime($utc.' UTC'); if (!$ts) return '—';
+// The Jalali year, month and day of a UTC timestamp. Kept apart from the
+// formatting below so a page that wants to print the date its own way can ask
+// for the numbers instead of slicing the Persian string apart.
+function jdate_parts(string $utc): array {
+    $ts=strtotime($utc.' UTC'); if (!$ts) return [0,0,0];
     $gy=(int)date('Y',$ts); $gm=(int)date('n',$ts); $gd=(int)date('j',$ts);
     $jdn=gregorian_day_number($gy,$gm,$gd);
     $jy=$gy-621;
@@ -479,6 +482,11 @@ function jdate(string $utc): string {
     $k=$jdn-gregorian_day_number($jy+621,3,jalali_march($jy+621));
     if ($k<=185) { $jm=1+intdiv($k,31); $jd=($k%31)+1; }
     else { $k-=186; $jm=7+intdiv($k,30); $jd=($k%30)+1; }
+    return [$jy,$jm,$jd];
+}
+function jdate(string $utc): string {
+    [$jy,$jm,$jd]=jdate_parts($utc);
+    if ($jy===0) return '—';
     return fa($jy).'/'.fa(str_pad((string)$jm,2,'0',STR_PAD_LEFT)).'/'.fa(str_pad((string)$jd,2,'0',STR_PAD_LEFT));
 }
 function gregorian_day_number(int $gy,int $gm,int $gd): int {

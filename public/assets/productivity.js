@@ -1,11 +1,13 @@
 /* Project organisation screen: sticky-note autosave, inline task updates, tag
- * toggles and the Pro upgrade call to action.
+ * toggles, and the two controls a plain form cannot style — a select menu and a
+ * Jalali date picker — plus the Pro upgrade call to action.
  *
  * The server is the only source of truth. Every request below sends the same
  * fields the plain form would, so a rejected request leaves the screen exactly
  * as the server left it and no local state can drift ahead of the database. If
  * this file never loads, every feature still works through ordinary form
- * posts; this layer only removes the page reload.
+ * posts: the native <select>, the native date field and the open task panels
+ * are all in the markup, and only this layer replaces them.
  */
 (() => {
   const hub = document.querySelector('[data-pp-hub]');
@@ -20,6 +22,20 @@
     node.textContent = text;
     node.dataset.state = isError ? 'error' : 'ok';
   };
+
+  const toPersian = value => String(value).replace(/[0-9]/g, digit => '۰۱۲۳۴۵۶۷۸۹'[Number(digit)]);
+  const pad2 = value => String(value).padStart(2, '0');
+
+  // A control changed by this file has to look changed to everyone else: the
+  // rest of the page listens for the same events a reader would produce.
+  function fire(node, type) {
+    if (!node) return;
+    if (typeof Event === 'function' && typeof node.dispatchEvent === 'function') {
+      node.dispatchEvent(new Event(type, { bubbles: true }));
+    } else if (typeof node.dispatch === 'function') {
+      node.dispatch(type);
+    }
+  }
 
   async function post(url, fields) {
     const body = new FormData();
@@ -45,6 +61,490 @@
     return fields;
   }
 
+  /* ---------- Jalali calendar arithmetic ----------
+   * The same break table and the same integer arithmetic the server uses to
+   * print jdate(), so a date picked here and a date printed there always agree.
+   * Only Y-M-D crosses to the server; the Jalali form is display only. */
+  const JAL_BREAKS = [-61, 9, 38, 199, 426, 686, 756, 818, 1111, 1181, 1210, 1635, 2060, 2097, 2192, 2262, 2324, 2394, 2456, 3178];
+  const MONTHS = ['فروردین', 'اردیبهشت', 'خرداد', 'تیر', 'مرداد', 'شهریور', 'مهر', 'آبان', 'آذر', 'دی', 'بهمن', 'اسفند'];
+  const WEEKDAYS = ['شنبه', 'یکشنبه', 'دوشنبه', 'سه‌شنبه', 'چهارشنبه', 'پنجشنبه', 'جمعه'];
+  const div = (a, b) => Math.trunc(a / b);
+  const mod = (a, b) => a - Math.floor(a / b) * b;
+
+  function calendar(jy) {
+    const bl = JAL_BREAKS.length;
+    const gy = jy + 621;
+    let leapJ = -14;
+    let jp = JAL_BREAKS[0];
+    let jump = 0;
+    if (jy < jp || jy >= JAL_BREAKS[bl - 1]) throw new Error('year out of range');
+    for (let i = 1; i < bl; i += 1) {
+      const jm = JAL_BREAKS[i];
+      jump = jm - jp;
+      if (jy < jm) break;
+      leapJ = leapJ + div(jump, 33) * 8 + div(mod(jump, 33), 4);
+      jp = jm;
+    }
+    let n = jy - jp;
+    leapJ = leapJ + div(n, 33) * 8 + div(mod(n, 33) + 3, 4);
+    if (mod(jump, 33) === 4 && jump - n === 4) leapJ += 1;
+    const leapG = div(gy, 4) - div((div(gy, 100) + 1) * 3, 4) - 150;
+    const march = 20 + leapJ - leapG;
+    if (jump - n < 6) n = n - jump + div(jump + 4, 33) * 33;
+    let leap = mod(mod(n + 1, 33) - 1, 4);
+    if (leap === -1) leap = 4;
+    return { leap, gy, march };
+  }
+
+  function g2d(gy, gm, gd) {
+    const d = div((gy + div(gm - 8, 6) + 100100) * 1461, 4) + div(153 * mod(gm + 9, 12) + 2, 5) + gd - 34840408;
+    return d - div(div(gy + 100100 + div(gm - 8, 6), 100) * 3, 4) + 752;
+  }
+
+  function d2g(jdn) {
+    let j = 4 * jdn + 139361631;
+    j = j + div(div(4 * jdn + 183187720, 146097) * 3, 4) * 4 - 3908;
+    const i = div(mod(j, 1461), 4) * 5 + 308;
+    const gd = div(mod(i, 153), 5) + 1;
+    const gm = mod(div(i, 153), 12) + 1;
+    const gy = div(j, 1461) - 100100 + div(8 - gm, 6);
+    return { gy, gm, gd };
+  }
+
+  function j2d(jy, jm, jd) {
+    const c = calendar(jy);
+    return g2d(c.gy, 3, c.march) + (jm - 1) * 31 - div(jm, 7) * (jm - 7) + jd - 1;
+  }
+
+  function d2j(jdn) {
+    const gy = d2g(jdn).gy;
+    let jy = gy - 621;
+    const c = calendar(jy);
+    let k = jdn - g2d(gy, 3, c.march);
+    if (k >= 0) {
+      if (k <= 185) return { jy, jm: 1 + div(k, 31), jd: mod(k, 31) + 1 };
+      k -= 186;
+    } else {
+      jy -= 1;
+      k += 179;
+      if (c.leap === 1) k += 1;
+    }
+    return { jy, jm: 7 + div(k, 30), jd: mod(k, 30) + 1 };
+  }
+
+  const isLeap = jy => calendar(jy).leap === 0;
+  const monthLength = (jy, jm) => (jm <= 6 ? 31 : (jm <= 11 ? 30 : (isLeap(jy) ? 30 : 29)));
+  const isoFrom = g => `${g.gy}-${pad2(g.gm)}-${pad2(g.gd)}`;
+
+  function isoParts(iso) {
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || '');
+    return match ? { gy: Number(match[1]), gm: Number(match[2]), gd: Number(match[3]) } : null;
+  }
+
+  function todayG() {
+    const now = new Date();
+    return { gy: now.getFullYear(), gm: now.getMonth() + 1, gd: now.getDate() };
+  }
+
+  /* ---------- One popup layer ----------
+   * Menus and the calendar live in a fixed layer at the end of the body: a card
+   * never clips them, and the same code can flip them above the control when
+   * there is no room below. */
+  const layer = document.createElement('div');
+  layer.className = 'pp-layer';
+  (document.body || hub).append(layer);
+
+  let openPopup = null;
+
+  const isRtl = () => {
+    const root = document.documentElement;
+    return !root || !root.getAttribute || root.getAttribute('dir') !== 'ltr';
+  };
+
+  function place(node, anchor) {
+    const rect = anchor.getBoundingClientRect ? anchor.getBoundingClientRect() : { top: 0, left: 0, width: 200, height: 38 };
+    const bottom = typeof rect.bottom === 'number' ? rect.bottom : rect.top + (rect.height || 0);
+    const right = typeof rect.right === 'number' ? rect.right : rect.left + (rect.width || 0);
+    const vw = window.innerWidth || 360;
+    const vh = window.innerHeight || 640;
+    const edge = 8;
+    // Measure the popup itself when the browser can: a calendar is wider than
+    // the field that opened it, and both must stay inside the viewport.
+    const own = node.offsetWidth || 0;
+    const width = Math.min(Math.max(own || rect.width || 180, 180), vw - edge * 2);
+    node.style.setProperty('min-width', `${Math.round(Math.min(width, vw - edge * 2))}px`);
+    node.style.setProperty('max-width', `${Math.round(vw - edge * 2)}px`);
+    const height = Math.min(node.scrollHeight || 280, vh - edge * 2);
+    let top = bottom + 6;
+    if (top + height > vh - edge) {
+      node.classList.add('is-flipped');
+      top = Math.max(edge, rect.top - 6 - height);
+    } else {
+      node.classList.remove('is-flipped');
+    }
+    node.style.setProperty('top', `${Math.round(top)}px`);
+    if (isRtl()) {
+      const offset = Math.min(Math.max(vw - right, edge), Math.max(edge, vw - edge - width));
+      node.style.setProperty('right', `${Math.round(offset)}px`);
+      node.style.setProperty('left', 'auto');
+    } else {
+      const offset = Math.min(Math.max(rect.left, edge), Math.max(edge, vw - edge - width));
+      node.style.setProperty('left', `${Math.round(offset)}px`);
+      node.style.setProperty('right', 'auto');
+    }
+  }
+
+  function closePopup(returnFocus) {
+    if (!openPopup) return;
+    const current = openPopup;
+    openPopup = null;
+    if (current.anchor && current.anchor.setAttribute) current.anchor.setAttribute('aria-expanded', 'false');
+    current.node.hidden = true;
+    if (current.node.remove) current.node.remove();
+    if (returnFocus && current.anchor && current.anchor.focus) current.anchor.focus();
+  }
+
+  function openWith(node, anchor) {
+    closePopup(false);
+    layer.append(node);
+    node.hidden = false;
+    anchor.setAttribute('aria-expanded', 'true');
+    place(node, anchor);
+    openPopup = { node, anchor };
+  }
+
+  if (typeof document.addEventListener === 'function') {
+    document.addEventListener('pointerdown', event => {
+      if (!openPopup) return;
+      const inside = node => node && typeof node.contains === 'function' && node.contains(event.target);
+      if (inside(openPopup.node) || inside(openPopup.anchor)) return;
+      closePopup(false);
+    }, true);
+    document.addEventListener('keydown', event => {
+      if (event.key === 'Escape' && openPopup) {
+        event.preventDefault();
+        closePopup(true);
+      }
+    });
+  }
+  if (typeof window.addEventListener === 'function') {
+    const dismiss = () => closePopup(false);
+    window.addEventListener('resize', dismiss);
+    window.addEventListener('scroll', dismiss, true);
+  }
+
+  const CHEVRON = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14.5 6 8.5 12l6 6"/></svg>';
+
+  /* ---------- Select menus ----------
+   * The styled trigger ships in the markup; this only adds the menu, the
+   * keyboard model and the value plumbing. The native select keeps the value
+   * and stays the form field, so nothing about submission changes. */
+  const selectWrappers = [];
+
+  function syncSelect(wrapper) {
+    const select = wrapper.querySelector('select');
+    const value = wrapper.querySelector('[data-pp-select-value]');
+    if (!select || !value) return;
+    const options = Array.from(select.querySelectorAll('option'));
+    const current = select.value;
+    const option = options.find(item => item.getAttribute('value') === current) || options[0];
+    value.textContent = option ? option.textContent : '';
+    wrapper.classList.toggle('is-placeholder', current === '');
+  }
+
+  function refreshSelects() {
+    selectWrappers.forEach(syncSelect);
+  }
+
+  function enhanceSelect(wrapper) {
+    const select = wrapper.querySelector('select');
+    const trigger = wrapper.querySelector('[data-pp-select-trigger]');
+    if (!select || !trigger || wrapper.dataset.enhanced === '1') return;
+    wrapper.dataset.enhanced = '1';
+    selectWrappers.push(wrapper);
+    // The trigger is now the keyboard face of this field; the native control
+    // keeps the value and the submission but leaves the tab order.
+    select.setAttribute('tabindex', '-1');
+    select.setAttribute('aria-hidden', 'true');
+    syncSelect(wrapper);
+
+    const options = () => Array.from(select.querySelectorAll('option'));
+    const optionValue = option => {
+      const raw = option.getAttribute('value');
+      return raw === null ? option.textContent : raw;
+    };
+    let active = 0;
+    let menu = null;
+
+    function focusItem(index) {
+      if (!menu) return;
+      const items = menu.querySelectorAll('[role="option"]');
+      if (!items.length) return;
+      active = Math.max(0, Math.min(index, items.length - 1));
+      if (items[active] && typeof items[active].focus === 'function') items[active].focus();
+    }
+
+    function choose(index) {
+      const option = options()[index];
+      if (!option) return;
+      select.value = optionValue(option);
+      syncSelect(wrapper);
+      closePopup(true);
+      fire(select, 'change');
+    }
+
+    function open() {
+      menu = document.createElement('div');
+      menu.className = 'pp-select__menu';
+      menu.setAttribute('role', 'listbox');
+      const label = wrapper.querySelector('label');
+      const name = label ? label.textContent : 'گزینه‌ها';
+      menu.setAttribute('aria-label', name);
+      options().forEach((option, index) => {
+        const item = document.createElement('div');
+        const selected = optionValue(option) === select.value;
+        item.className = 'pp-select__option' + (selected ? ' is-selected' : '');
+        item.setAttribute('role', 'option');
+        item.setAttribute('id', `${select.id || 'pp-select'}-option-${index}`);
+        item.setAttribute('aria-selected', selected ? 'true' : 'false');
+        item.tabIndex = -1;
+        item.textContent = option.textContent;
+        item.addEventListener('click', () => choose(index));
+        item.addEventListener('mouseenter', () => { active = index; });
+        menu.append(item);
+      });
+      menu.addEventListener('keydown', event => {
+        if (event.key === 'ArrowDown') { event.preventDefault(); focusItem(active + 1); }
+        else if (event.key === 'ArrowUp') { event.preventDefault(); focusItem(active - 1); }
+        else if (event.key === 'Home') { event.preventDefault(); focusItem(0); }
+        else if (event.key === 'End') { event.preventDefault(); focusItem(options().length - 1); }
+        else if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); choose(active); }
+        else if (event.key === 'Tab') { closePopup(false); }
+      });
+      openWith(menu, trigger);
+      const selectedIndex = options().findIndex(option => optionValue(option) === select.value);
+      focusItem(selectedIndex < 0 ? 0 : selectedIndex);
+    }
+
+    trigger.addEventListener('click', event => {
+      event.preventDefault();
+      if (openPopup && openPopup.anchor === trigger) { closePopup(true); return; }
+      open();
+    });
+    trigger.addEventListener('keydown', event => {
+      if (event.key === 'ArrowDown' || event.key === 'ArrowUp') { event.preventDefault(); open(); }
+    });
+    // A change from anywhere else (a reset button, a server reply) still has to
+    // reach the visible trigger.
+    select.addEventListener('change', () => syncSelect(wrapper));
+  }
+
+  hub.querySelectorAll('[data-pp-select]').forEach(enhanceSelect);
+
+  /* ---------- Date picker ----------
+   * The native date field keeps the ISO value the server accepts; the trigger
+   * and the calendar are the Persian face of it. */
+  const dateWrappers = [];
+
+  function dateLabel(iso) {
+    const parts = isoParts(iso);
+    if (!parts) return 'بدون مهلت';
+    const jal = d2j(g2d(parts.gy, parts.gm, parts.gd));
+    return `${toPersian(jal.jd)} ${MONTHS[jal.jm - 1]} ${toPersian(jal.jy)}`;
+  }
+
+  function syncDate(wrapper) {
+    const input = wrapper.querySelector('input[type="date"]');
+    const value = wrapper.querySelector('[data-pp-date-value]');
+    if (!input || !value) return;
+    value.textContent = dateLabel(input.value);
+    wrapper.classList.toggle('is-empty', !input.value);
+  }
+
+  function refreshDates() {
+    dateWrappers.forEach(syncDate);
+  }
+
+  function enhanceDate(wrapper) {
+    const input = wrapper.querySelector('input[type="date"]');
+    const trigger = wrapper.querySelector('[data-pp-date-trigger]');
+    if (!input || !trigger || wrapper.dataset.enhanced === '1') return;
+    wrapper.dataset.enhanced = '1';
+    dateWrappers.push(wrapper);
+    input.setAttribute('tabindex', '-1');
+    input.setAttribute('aria-hidden', 'true');
+    syncDate(wrapper);
+
+    const view = { jy: 0, jm: 1 };
+
+    function choose(gy, gm, gd) {
+      input.value = isoFrom({ gy, gm, gd });
+      syncDate(wrapper);
+      closePopup(true);
+      fire(input, 'change');
+    }
+
+    function build() {
+      const panel = document.createElement('div');
+      panel.className = 'pp-datepicker';
+      panel.setAttribute('role', 'dialog');
+      panel.setAttribute('aria-modal', 'false');
+      panel.setAttribute('aria-label', 'انتخاب تاریخ مهلت');
+
+      const head = document.createElement('div');
+      head.className = 'pp-datepicker__head';
+      const previous = document.createElement('button');
+      previous.type = 'button';
+      previous.className = 'pp-datepicker__nav';
+      previous.setAttribute('aria-label', 'ماه قبل');
+      previous.innerHTML = CHEVRON;
+      const title = document.createElement('span');
+      title.className = 'pp-datepicker__month';
+      title.setAttribute('aria-live', 'polite');
+      const next = document.createElement('button');
+      next.type = 'button';
+      next.className = 'pp-datepicker__nav is-next';
+      next.setAttribute('aria-label', 'ماه بعد');
+      next.innerHTML = CHEVRON;
+      head.append(previous, title, next);
+
+      const weekdays = document.createElement('div');
+      weekdays.className = 'pp-datepicker__weekdays';
+      weekdays.setAttribute('aria-hidden', 'true');
+      ['ش', 'ی', 'د', 'س', 'چ', 'پ', 'ج'].forEach(text => {
+        const cell = document.createElement('span');
+        cell.textContent = text;
+        weekdays.append(cell);
+      });
+
+      const grid = document.createElement('div');
+      grid.className = 'pp-datepicker__grid';
+      grid.setAttribute('role', 'grid');
+      grid.setAttribute('aria-label', 'روزهای ماه');
+
+      const foot = document.createElement('div');
+      foot.className = 'pp-datepicker__foot';
+      const todayButton = document.createElement('button');
+      todayButton.type = 'button';
+      todayButton.className = 'pp-datepicker__quick';
+      todayButton.textContent = 'امروز';
+      const clearButton = document.createElement('button');
+      clearButton.type = 'button';
+      clearButton.className = 'pp-datepicker__quick';
+      clearButton.textContent = 'بدون مهلت';
+      foot.append(todayButton, clearButton);
+
+      panel.append(head, weekdays, grid, foot);
+
+      previous.addEventListener('click', () => {
+        view.jm -= 1;
+        if (view.jm < 1) { view.jm = 12; view.jy -= 1; }
+        paint();
+      });
+      next.addEventListener('click', () => {
+        view.jm += 1;
+        if (view.jm > 12) { view.jm = 1; view.jy += 1; }
+        paint();
+      });
+      todayButton.addEventListener('click', () => {
+        const now = todayG();
+        choose(now.gy, now.gm, now.gd);
+      });
+      clearButton.addEventListener('click', () => {
+        input.value = '';
+        syncDate(wrapper);
+        closePopup(true);
+        fire(input, 'change');
+      });
+      grid.addEventListener('keydown', event => {
+        const days = Array.from(grid.querySelectorAll('button[data-day]'));
+        const index = days.indexOf(event.target);
+        if (index < 0) return;
+        const moves = { ArrowRight: -1, ArrowLeft: 1, ArrowDown: 7, ArrowUp: -7, Home: -index, End: days.length - 1 - index };
+        if (!(event.key in moves)) return;
+        event.preventDefault();
+        const target = days[index + moves[event.key]];
+        if (target && target.focus) target.focus();
+      });
+
+      function paint() {
+        title.textContent = `${MONTHS[view.jm - 1]} ${toPersian(view.jy)}`;
+        grid.replaceChildren();
+        const selectedParts = isoParts(input.value);
+        const selectedJ = selectedParts ? d2j(g2d(selectedParts.gy, selectedParts.gm, selectedParts.gd)) : null;
+        const now = todayG();
+        const todayJ = d2j(g2d(now.gy, now.gm, now.gd));
+        const first = j2d(view.jy, view.jm, 1);
+        const firstG = d2g(first);
+        const offset = (new Date(Date.UTC(firstG.gy, firstG.gm - 1, firstG.gd)).getUTCDay() + 1) % 7;
+        const length = monthLength(view.jy, view.jm);
+        let day = 1;
+        for (let row = 0; row < 6; row += 1) {
+          const tr = document.createElement('div');
+          tr.className = 'pp-datepicker__row';
+          tr.setAttribute('role', 'row');
+          for (let column = 0; column < 7; column += 1) {
+            const index = row * 7 + column;
+            const cell = document.createElement('div');
+            cell.className = 'pp-datepicker__cell';
+            cell.setAttribute('role', 'gridcell');
+            if (index >= offset && day <= length) {
+              const date = { jy: view.jy, jm: view.jm, jd: day };
+              const gregorian = d2g(j2d(date.jy, date.jm, date.jd));
+              const iso = isoFrom(gregorian);
+              const isSelected = selectedJ && selectedJ.jy === date.jy && selectedJ.jm === date.jm && selectedJ.jd === date.jd;
+              const isToday = todayJ.jy === date.jy && todayJ.jm === date.jm && todayJ.jd === date.jd;
+              const button = document.createElement('button');
+              button.type = 'button';
+              button.className = 'pp-datepicker__day'
+                + (isSelected ? ' is-selected' : '')
+                + (isToday ? ' is-today' : '')
+                + (column === 6 ? ' is-rest' : '');
+              button.dataset.day = String(day);
+              button.setAttribute('aria-label', `${toPersian(date.jd)} ${MONTHS[date.jm - 1]} ${toPersian(date.jy)}${isToday ? '، امروز' : ''}${isSelected ? '، انتخاب‌شده' : ''}`);
+              if (isSelected) button.setAttribute('aria-current', 'date');
+              button.textContent = toPersian(date.jd);
+              button.addEventListener('click', () => choose(gregorian.gy, gregorian.gm, gregorian.gd));
+              cell.append(button);
+              day += 1;
+            }
+            tr.append(cell);
+          }
+          grid.append(tr);
+        }
+      }
+
+      paint();
+      return panel;
+    }
+
+    function open() {
+      const current = isoParts(input.value);
+      if (current) {
+        const jal = d2j(g2d(current.gy, current.gm, current.gd));
+        view.jy = jal.jy;
+        view.jm = jal.jm;
+      } else {
+        const jal = d2j(g2d(todayG().gy, todayG().gm, todayG().gd));
+        view.jy = jal.jy;
+        view.jm = jal.jm;
+      }
+      const panel = build();
+      openWith(panel, trigger);
+      const selected = panel.querySelector('.pp-datepicker__day.is-selected') || panel.querySelector('.pp-datepicker__day');
+      if (selected && selected.focus) selected.focus();
+    }
+
+    trigger.addEventListener('click', event => {
+      event.preventDefault();
+      if (openPopup && openPopup.anchor === trigger) { closePopup(true); return; }
+      open();
+    });
+    input.addEventListener('change', () => syncDate(wrapper));
+  }
+
+  hub.querySelectorAll('[data-pp-date]').forEach(enhanceDate);
+
   /* ---------- Sticky notes: autosave ---------- */
   const noteMessage = hub.querySelector('[data-pp-note-message]');
 
@@ -55,10 +555,6 @@
     const empty = hub.querySelector('[data-pp-notes-empty]');
     if (empty) empty.hidden = count > 0;
     return count;
-  }
-
-  function toPersian(value) {
-    return String(value).replace(/[0-9]/g, digit => '۰۱۲۳۴۵۶۷۸۹'[Number(digit)]);
   }
 
   function bindNote(note) {
@@ -141,6 +637,8 @@
 
   /* ---------- Tasks ---------- */
   const taskMessage = hub.querySelector('[data-pp-task-message]');
+  const STATUS_LABELS = { open: 'باز', in_progress: 'در حال انجام', done: 'انجام‌شده' };
+  const PRIORITY_LABELS = { high: 'بالا', normal: 'معمولی', low: 'کم' };
 
   function taskCounts() {
     const rows = Array.from(hub.querySelectorAll('[data-pp-task]'));
@@ -152,12 +650,42 @@
     if (empty) empty.hidden = rows.length > 0;
   }
 
+  function paintTask(task, row) {
+    const title = task.querySelector('[data-pp-task-title]');
+    if (title) title.textContent = row.title ?? title.textContent;
+    const description = task.querySelector('[data-pp-task-desc]');
+    if (description) {
+      const text = String(row.description || '').trim();
+      description.textContent = text;
+      description.hidden = text === '';
+    }
+    const status = task.querySelector('[data-pp-task-status]');
+    if (status) {
+      status.textContent = STATUS_LABELS[row.status] || row.status;
+      status.className = `pp-chip pp-chip--status pp-chip--${String(row.status).replace(/_/g, '-')}`;
+    }
+    const priority = task.querySelector('[data-pp-task-priority]');
+    if (priority) {
+      priority.className = `pp-chip pp-chip--priority pp-chip--${row.priority}`;
+      const value = priority.querySelector('[data-pp-task-priority-value]');
+      if (value) value.textContent = PRIORITY_LABELS[row.priority] || row.priority;
+    }
+    const due = task.querySelector('.pp-task__due');
+    if (due) {
+      due.className = `pp-task__due pp-task__due--${row.due_state}`;
+      const label = due.querySelector('[data-pp-task-due-label]') || due;
+      label.textContent = row.due_label || '';
+      due.hidden = !row.due_label;
+    }
+    const stamp = task.querySelector('.pp-task__stamp');
+    if (stamp && row.updated_label) stamp.textContent = `آخرین تغییر ${row.updated_label}`;
+    task.dataset.search = `${row.title || ''} ${row.description || ''}`.trim();
+  }
+
   function bindTask(task) {
     const form = task.querySelector('[data-pp-task-form]');
     if (!form) return;
     const state = task.querySelector('[data-pp-save-state]');
-    const due = task.querySelector('.pp-task__due');
-    const stamp = task.querySelector('.pp-task__stamp');
     const checkbox = task.querySelector('[data-pp-task-done]');
     const status = form.elements.status;
     let busy = false;
@@ -183,12 +711,12 @@
         task.classList.toggle('is-done', row.status === 'done');
         task.classList.toggle('is-overdue', row.due_state === 'overdue');
         if (checkbox) checkbox.checked = row.status === 'done';
-        if (due) {
-          due.className = `pp-task__due pp-task__due--${row.due_state}`;
-          due.textContent = row.due_label || '';
-          due.hidden = !row.due_label;
-        }
-        if (stamp && row.updated_label) stamp.textContent = `آخرین تغییر ${row.updated_label}`;
+        paintTask(task, row);
+        if (row.title !== undefined && form.elements.title) form.elements.title.value = row.title;
+        if (row.description !== undefined && form.elements.description) form.elements.description.value = row.description;
+        if (form.elements.due_at) form.elements.due_at.value = row.due_at || '';
+        refreshSelects();
+        refreshDates();
         paint('saved', 'ذخیره شد');
         taskCounts();
         applyTaskFilter();
@@ -211,6 +739,7 @@
     if (checkbox) {
       checkbox.addEventListener('change', () => {
         status.value = checkbox.checked ? 'done' : 'open';
+        refreshSelects();
         save();
       });
     }
@@ -221,6 +750,8 @@
     form.elements.description?.addEventListener('change', () => save(true));
   }
 
+  // Each task carries its own edit form inside a native disclosure: it opens
+  // without a line of script, and the row above it stays a summary to read.
   hub.querySelectorAll('[data-pp-task]').forEach(bindTask);
 
   /* ---------- Destructive actions ask first ---------- */
@@ -259,7 +790,9 @@
   if (taskCreate) {
     taskCreate.addEventListener('submit', async event => {
       event.preventDefault();
-      const button = taskCreate.querySelector('button');
+      // The first button in this form is a select trigger; the submit is the
+      // only one without type="button".
+      const button = taskCreate.querySelector('button[type="submit"], button:not([type])');
       const fields = formFields(taskCreate);
       if ((fields.title || '').trim() === '') {
         announce(taskMessage, 'عنوان کار را وارد کن.', true);
@@ -313,6 +846,7 @@
     if (search) search.value = '';
     if (statusFilter) statusFilter.value = '';
     if (priorityFilter) priorityFilter.value = '';
+    refreshSelects();
     applyTaskFilter();
   });
 
@@ -353,4 +887,9 @@
       if (label) label.textContent = 'در حال باز کردن پلن‌ها…';
     });
   });
+
+  /* ---------- Reveal the upgraded controls ----------
+   * Only now, after every control has its behaviour, does the styled trigger
+   * replace the native one. A failed script leaves the native controls. */
+  if (document.body && document.body.classList) document.body.classList.add('pp-js');
 })();

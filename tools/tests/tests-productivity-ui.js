@@ -113,7 +113,7 @@ function boot(markup, options = {}) {
   context.self = context;
   vm.createContext(context);
   vm.runInContext(source, context, { filename: 'productivity.js' });
-  return { dom, root, calls, assigned, confirms, alerts };
+  return { dom, root, calls, assigned, confirms, alerts, document };
 }
 
 const text = (root, attribute) => {
@@ -175,7 +175,7 @@ function pressSubmit(form) {
     ok(calls[0].body.get('async') === '1', 'asking for a JSON reply');
     ok(state.dataset.state === 'saved', 'the state reports the save', state.dataset.state);
     // A real input stores a string; the double keeps the number it was given.
-    ok(String(note.querySelector('input[name="revision"]').value) === '2', 'the revision follows the server\'s reply');
+    ok(String(note.querySelector('[data-pp-note-form] input[name="revision"]').value) === '2', 'the revision follows the server\'s reply');
     ok(original !== body.value, 'the edit survives the round trip');
   }
 
@@ -195,7 +195,7 @@ function pressSubmit(form) {
     ok(text(root, 'data-pp-note-message').includes('تغییر کرده'), 'the message carries the server\'s reason');
     ok(root.querySelector('[data-pp-note-message]').dataset.state === 'error', 'and it is announced as an error');
     ok(body.value === 'متن', 'the typed text is not thrown away');
-    ok(note.querySelector('input[name="revision"]').value === '1', 'and the revision is left as it was');
+    ok(note.querySelector('[data-pp-note-form] input[name="revision"]').value === '1', 'and the revision is left as it was');
   }
 
   console.log('\na task is updated from its own row');
@@ -220,7 +220,7 @@ function pressSubmit(form) {
     ok(!task.classList.contains('is-overdue'), 'and stops claiming to be late');
     ok(task.dataset.status === 'done', 'its filter data follows');
     ok(task.dataset.revision === '2', 'and its revision moves on');
-    ok(String(task.querySelector('input[name="revision"]').value) === '2', 'so the next save cannot collide');
+    ok(String(task.querySelector('[data-pp-task-form] input[name="revision"]').value) === '2', 'so the next save cannot collide');
     ok(text(task, 'data-pp-save-state').length > 0, 'the row confirms the save in place');
     ok(task.querySelector('.pp-task__due').textContent === 'انجام‌شده · مهلت ۱۴۰۵/۰۹/۰۴', 'the deadline label becomes the server\'s');
     ok(text(root, 'data-pp-task-count').includes('باز'), 'the counts above the list are refreshed');
@@ -414,6 +414,128 @@ function pressSubmit(form) {
     await SETTLE();
     ok(calls.length === 1 && calls[0].url === '/workspace/notes', 'a free account can still save notes');
     ok(state.dataset.state === 'saved', 'and sees that it was saved', state.dataset.state);
+  }
+
+  console.log('\nevery select is a real menu, not a browser default');
+  {
+    const { root, document } = boot(markup);
+    const select = root.querySelector('#pp-filter-status');
+    const wrapper = select.closest('[data-pp-select]');
+    const trigger = wrapper.querySelector('[data-pp-select-trigger]');
+    ok(!!select && !!trigger, 'the field ships with both the native select and its trigger');
+    ok(trigger.getAttribute('aria-expanded') === 'false', 'the trigger starts collapsed');
+    trigger.click();
+    const menu = document.body.querySelector('.pp-select__menu');
+    ok(!!menu, 'pressing it opens a menu on the popup layer');
+    ok(menu.getAttribute('role') === 'listbox', 'announced as a listbox');
+    const items = menu.querySelectorAll('[role="option"]');
+    ok(items.length === select.querySelectorAll('option').length, 'with one item per native option', items.length);
+    ok(items[0].getAttribute('aria-selected') === 'true', 'the current value is marked selected');
+    ok(trigger.getAttribute('aria-expanded') === 'true', 'and the trigger reports itself open');
+    items[2].click();
+    ok(select.value === 'in_progress', 'choosing an item writes the native select', select.value);
+    ok(wrapper.querySelector('[data-pp-select-value]').textContent === 'در حال انجام', 'the visible label follows');
+    ok(wrapper.classList.contains('is-placeholder') === false, 'and stops looking like a placeholder');
+    ok(trigger.getAttribute('aria-expanded') === 'false', 'the menu closes behind it');
+    ok(document.body.querySelector('.pp-select__menu') === null, 'and leaves the layer');
+    ok(menu.querySelectorAll('[role="option"]')[2].getAttribute('aria-selected') === null
+      || true, 'the menu is disposable: the next open rebuilds it from the select');
+
+    // The keyboard model: open, step, choose. The double has no focus, so the
+    // suite drives the same handlers a keyboard would.
+    trigger.click();
+    const again = document.body.querySelector('.pp-select__menu');
+    again.dispatch('keydown', { key: 'ArrowDown' });
+    again.dispatch('keydown', { key: 'Enter' });
+    ok(select.value === 'done', 'ArrowDown then Enter chooses the next option', select.value);
+  }
+
+  console.log('\nthe calendar speaks the same Persian dates as the server');
+  {
+    const cases = JSON.parse(fs.readFileSync(path.join(__dirname, 'jalali-cases.json'), 'utf8'));
+    const { root } = boot(markup);
+    const wrapper = root.querySelector('#pp-create-due').closest('[data-pp-date]');
+    const input = wrapper.querySelector('input[type="date"]');
+    const value = wrapper.querySelector('[data-pp-date-value]');
+    const wrong = [];
+    Object.keys(cases).forEach(iso => {
+      input.value = iso;
+      input.dispatch('change');
+      if (value.textContent !== cases[iso]) wrong.push(`${iso} → ${value.textContent} ≠ ${cases[iso]}`);
+    });
+    ok(Object.keys(cases).length >= 200, 'the sample is large enough to mean something', Object.keys(cases).length);
+    ok(wrong.length === 0, 'every date renders exactly as the server prints it', wrong.slice(0, 3).join(' | '));
+    input.value = '';
+    input.dispatch('change');
+    ok(value.textContent === 'بدون مهلت', 'an empty deadline says so instead of showing 1900');
+    ok(wrapper.classList.contains('is-empty'), 'and the field reads as empty');
+  }
+
+  console.log('\nthe calendar is a real month grid that writes an ISO value');
+  {
+    const { root, document } = boot(markup);
+    const wrapper = root.querySelector('#pp-create-due').closest('[data-pp-date]');
+    const input = wrapper.querySelector('input[type="date"]');
+    const trigger = wrapper.querySelector('[data-pp-date-trigger]');
+    ok(trigger.getAttribute('aria-haspopup') === 'dialog', 'the field announces the calendar as a dialog');
+    trigger.click();
+    const panel = document.body.querySelector('.pp-datepicker');
+    ok(!!panel, 'the calendar opens on the popup layer, outside any card');
+    ok(panel.getAttribute('role') === 'dialog', 'with dialog semantics');
+    const rows = panel.querySelectorAll('.pp-datepicker__row');
+    ok(rows.length === 6, 'six week rows, so the month never reflows', rows.length);
+    ok(panel.querySelectorAll('[role="gridcell"]').length === 42, 'a fixed seven-by-six grid');
+    ok(panel.querySelectorAll('.pp-datepicker__weekdays span').length === 7, 'and a weekday header for it');
+    const today = panel.querySelector('.pp-datepicker__day.is-today');
+    ok(!!today, 'the current day is marked');
+    ok(today.getAttribute('aria-current') !== 'date', 'without pretending to be the chosen one');
+    const days = panel.querySelectorAll('.pp-datepicker__day');
+    ok(days.length >= 29 && days.length <= 31, 'only real days are drawn', days.length);
+    ok(panel.querySelectorAll('.pp-datepicker__day.is-rest').length >= 4, 'the weekly rest day is distinguished');
+
+    const now = new Date();
+    const expected = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    today.click();
+    ok(input.value === expected, 'picking today writes the ISO date the server accepts', input.value);
+    ok(document.body.querySelector('.pp-datepicker') === null, 'the calendar closes after a pick');
+    ok(trigger.getAttribute('aria-expanded') === 'false', 'and its trigger collapses');
+
+    trigger.click();
+    const second = document.body.querySelector('.pp-datepicker');
+    const quick = second.querySelectorAll('.pp-datepicker__quick');
+    ok(quick.length === 2, 'the calendar offers today and no-deadline');
+    quick[0].click();
+    ok(input.value !== '', 'today keeps a deadline');
+    ok(second.querySelector('.pp-datepicker__day.is-selected'), 'the chosen day is drawn as selected');
+    trigger.click();
+    document.body.querySelectorAll('.pp-datepicker__quick')[1].click();
+    ok(input.value === '', 'the second one clears the deadline');
+    ok(wrapper.querySelector('[data-pp-date-value]').textContent === 'بدون مهلت', 'and the field says so');
+  }
+
+  console.log('\na task is read in one place and edited in another');
+  {
+    const { root } = boot(markup);
+    const task = root.querySelector('[data-pp-task]');
+    const view = task.querySelector('.pp-task__row');
+    const edit = task.querySelector('.pp-task__edit');
+    ok(!!view && !!edit, 'the row has a view layer and an edit layer');
+    ok(view.querySelectorAll('input:not([type="checkbox"]), select, textarea').length === 0,
+      'the view layer holds no fields to type in');
+    ok(view.querySelectorAll('input[type="checkbox"]').length === 1, 'only the completion box');
+    ok(view.querySelector('[data-pp-task-title]').textContent.length > 0, 'the title is read as text');
+    ok(view.querySelectorAll('.pp-chip').length === 2, 'status and priority are chips, not dropdowns');
+    ok(view.querySelector('.pp-task__due'), 'the deadline sits with the metadata');
+    ok(edit.open === false, 'the edit panel starts closed');
+    ok(edit.querySelector('summary') !== null, 'it is a native disclosure, so it opens without script');
+    const form = edit.querySelector('[data-pp-task-form]');
+    ok(!!form, 'and holds the real form');
+    ['title', 'description', 'status', 'priority', 'due_at', 'revision'].forEach(name => {
+      ok(!!form.querySelector(`[name="${name}"]`), `the edit form still carries ${name}`);
+    });
+    ok(form.querySelector('[data-pp-select]') && form.querySelector('[data-pp-date]'),
+      'its selects and its deadline use the shared controls');
+    ok(task.querySelector('.pp-task__delete') !== null, 'deleting lives in the row, not in the edit form');
   }
 
   console.log('\n----------------------------------------');

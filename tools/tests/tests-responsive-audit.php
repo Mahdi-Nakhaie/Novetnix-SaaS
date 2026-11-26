@@ -411,5 +411,155 @@ echo "\nmotion and pointer fallbacks\n";
     ok($hiding === 0, 'no control is shown, hidden or armed only on hover');
 }
 
+
+// ── T05: the project organisation screen ────────────────────────────────────
+// Same method, same widths: the rules that decide whether the header, the
+// notes, the fields and the task rows fit the column they are given.
+echo "\nthe organisation screen stacks its two cards at the right width\n";
+foreach ($widths as $width) {
+    $columns = effective($rules, $panel.' .pp-cols', 'grid-template-columns', $width) ?? '';
+    $inner = content_width($width);
+    if ($width > 1080) {
+        ok(substr_count($columns, 'minmax') === 2, "{$width}px: notes and tags share a balanced two-column row");
+        preg_match_all('~minmax\(0, ([\d.]+)fr\)~', $columns, $fr);
+        ok((float)($fr[1][0] ?? 0) >= 1.0 && (float)($fr[1][1] ?? 0) >= 0.8,
+            "{$width}px: neither column is a sliver of the other");
+        $notesColumn = ($inner - 16) * (float)$fr[1][0] / array_sum(array_map('floatval', $fr[1]));
+        ok($notesColumn > 380, "{$width}px: a note card gets ".round($notesColumn).'px to breathe in');
+    } else {
+        ok($columns === 'minmax(0, 1fr)', "{$width}px: the cards fold to one column instead of squeezing");
+    }
+    ok(str_contains($columns, 'minmax'), "{$width}px: the track may shrink below its content");
+}
+
+echo "\na note grid never asks for more width than the card has\n";
+foreach ($widths as $width) {
+    $columns = effective($rules, $panel.' .pp-notes__list', 'grid-template-columns', $width) ?? '';
+    preg_match('~min\(100%, (\d+)px\)~', $columns, $m);
+    // Either the clamped auto-fill set, or the one-column stack the narrowest
+    // breakpoint declares — both keep a note inside the card.
+    ok(isset($m[1]) || $columns === 'minmax(0, 1fr)', "{$width}px: the note grid clamps its own minimum to the column", $columns);
+    $inner = content_width($width);
+    $pad = $width <= 360 ? 24.0 : ($width <= 760 ? 32.0 : 40.0);
+    $notesColumn = $width > 1080 ? ($inner - 16) * 1.15 / 2.0 : $inner;
+    $available = max(0.0, $notesColumn - $pad);
+    if (!isset($m[1])) {
+        ok(true, "{$width}px: one note takes the whole card by design, so no track can overflow");
+    } else {
+        $track = min((float)$m[1], $available);
+        $count = (int)max(1, floor(($available + 12) / ($track + 12)));
+        ok($count >= 1 && $count * $track + ($count - 1) * 12 <= $available + 0.5,
+            "{$width}px: {$count} note column(s) of ".round($track).'px fit in '.round($available).'px');
+    }
+    ok(!str_contains($columns, 'max-content'), "{$width}px: a note is not sized to its longest line");
+}
+
+echo "\na blank note cannot grow into a column of empty paper\n";
+{
+    $body = effective($rules, $panel.' .pp-note__body textarea', 'max-height', 1366) ?? '';
+    $floor = effective($rules, $panel.' .pp-note__body textarea', 'min-height', 1366) ?? '';
+    ok(px($body) !== null && px($body) <= 260.0, 'the writing area is bounded at '.round((float)px($body)).'px');
+    ok(px($floor) !== null && px($floor) <= 90.0, 'and opens at '.round((float)px($floor)).'px, not half a page');
+    $count = effective($rules, $panel.' .pp-note-create__body textarea', 'max-height', 1366) ?? '';
+    ok(px($count) !== null && px($count) <= 180.0, 'the new-note box is bounded too ('.round((float)px($count)).'px)');
+}
+
+echo "\nthe deadline label and the chips never push the row apart\n";
+foreach ($widths as $width) {
+    $row = effective($rules, $panel.' .pp-task__row', 'grid-template-columns', $width) ?? '';
+    ok($row === 'auto minmax(0, 1fr) auto', "{$width}px: the task row keeps check / body / actions", $row);
+    $bar = effective($rules, $panel.' .pp-task-bar', 'grid-template-columns', $width) ?? '';
+    if ($width > 1180) ok(substr_count($bar, 'minmax') === 1 && substr_count($bar, 'auto') >= 1,
+        "{$width}px: search, two filters and the reset share one line");
+    elseif ($width > 760) ok(str_contains($bar, 'minmax(0, 1fr)') && str_contains($bar, '9rem'), "{$width}px: the toolbar keeps its three fields");
+    elseif ($width > 460) ok(substr_count($bar, 'minmax') === 2, "{$width}px: the toolbar becomes search plus one filter row");
+    else ok(substr_count($bar, 'minmax') === 1, "{$width}px: the toolbar is one full-width column");
+    $controls = effective($rules, $panel.' .pp-form-grid--controls', 'grid-template-columns', $width) ?? '';
+    $expected = $width > 900 ? 3 : ($width > 760 ? 2 : 1);
+    // A repeat() is one token standing for N tracks, so count what it stands for.
+    $fields = preg_match('~repeat\((\d+),~', $controls, $rep) === 1 ? (int)$rep[1] : substr_count($controls, 'minmax');
+    ok($fields === $expected, "{$width}px: the task fields form {$expected} column(s)", $controls);
+    ok((effective($rules, $panel.' .pp-task__desc', '-webkit-line-clamp', $width) ?? '') === '2',
+        "{$width}px: a description is clamped to two lines");
+}
+
+echo "\nthe header states its own shape at every width\n";
+foreach ($widths as $width) {
+    $areas = effective($rules, $panel.' .pp-head', 'grid-template-areas', $width) ?? '';
+    ok(str_contains($areas, 'copy') && str_contains($areas, 'actions') && str_contains($areas, 'meta'),
+        "{$width}px: copy, actions and figures each have a home");
+    $columns = effective($rules, $panel.' .pp-head', 'grid-template-columns', $width) ?? '';
+    if ($width > 900) ok(substr_count($columns, 'minmax') === 1 && str_contains($columns, 'auto'),
+        "{$width}px: the actions sit beside the title, not under a stretched copy");
+    else ok($columns === 'minmax(0, 1fr)', "{$width}px: the header becomes one column");
+    $title = effective($rules, $panel.' .pp-head h1', 'font-size', $width) ?? '';
+    ok(str_starts_with($title, 'var(--nv-h'), "{$width}px: the page title uses the system's heading scale", $title);
+    $meta = effective($rules, $panel.' .pp-head__meta', 'flex-wrap', $width) ?? '';
+    ok($meta === 'wrap', "{$width}px: the figures wrap rather than shrink");
+}
+
+echo "\nthe controls are one language, at one touch size\n";
+foreach ($widths as $width) {
+    foreach ([
+        ['.pp-btn', 'a button'],
+        ['.pp-select__trigger', 'a select'],
+        ['.pp-date__trigger', 'a date field'],
+        ['.pp-search', 'the search field'],
+    ] as [$selector, $label]) {
+        $prefix = $selector === '.pp-select__trigger' || $selector === '.pp-date__trigger' ? 'body.pp-js.is-panel:not(.is-admin) ' : $panel.' ';
+        $height = px(effective($rules, $prefix.$selector, 'min-height', $width) ?? '') ?? 0.0;
+        ok($height >= 44.0, "{$width}px: {$label} keeps a 44px target (".round($height).'px)');
+    }
+    $radius = effective($rules, $panel.' .pp-btn', 'border-radius', $width) ?? '';
+    $field = effective($rules, $panel.' .pp-hub input[type="text"]', 'border-radius', $width) ?? '';
+    ok($radius === $field, "{$width}px: buttons and fields share one corner radius", $radius.' / '.$field);
+    $width_value = effective($rules, 'body.pp-js.is-panel:not(.is-admin) .pp-datepicker', 'width', $width) ?? '';
+    ok(str_contains($width_value, '100vw'), "{$width}px: the calendar can never be wider than the screen", $width_value);
+}
+
+echo "\nthe screen's text is larger than the screen it replaced\n";
+{
+    foreach ([320, 768, 1440] as $width) {
+        $floors = [
+            '.pp-task__title'   => [16.0, 'a task title'],
+            '.pp-note__title input' => [16.0, 'a note title'],
+            '.pp-note__body textarea' => [15.0, 'note text'],
+            '.pp-task__desc'    => [15.0, 'a task description'],
+            '.pp-field__label'  => [13.0, 'a field label'],
+            '.pp-card__head h2' => [17.0, 'a card heading'],
+            '.pp-task__meta'    => [13.0, 'task metadata'],
+            '.pp-save-state'    => [13.0, 'the save indicator'],
+            '.pp-tag'           => [13.0, 'a tag chip'],
+        ];
+        $small = [];
+        foreach ($floors as $selector => [$min, $label]) {
+            $size = size_of($rules, $panel.' '.$selector, $width);
+            if ($size < $min) $small[] = $label.' '.round($size, 1).'px';
+        }
+        ok($small === [], "{$width}px: every label keeps its floor (".($small === [] ? 'ok' : implode(', ', $small)).')');
+    }
+    $hierarchy = [
+        [' .pp-card__head h2', ' .pp-task__title', 'a card heading outranks a task title'],
+        [' .pp-task__title', ' .pp-task__desc', 'a task title outranks its description'],
+        [' .pp-task__desc', ' .pp-task__meta', 'a description outranks its metadata'],
+    ];
+    foreach ($hierarchy as [$big, $small, $label]) {
+        ok(size_of($rules, $panel.$big, 1366) > size_of($rules, $panel.$small, 1366), $label);
+    }
+}
+
+echo "\nthe popup layer is a layer, not a card overflow\n";
+{
+    $css = (string)file_get_contents(ROOT.'/public/assets/panel.css');
+    ok(effective($rules, $panel.' .pp-layer', 'position', 1366) === 'fixed', 'the menu layer is fixed to the viewport');
+    ok((effective($rules, $panel.' .pp-layer', 'pointer-events', 1366) ?? '') === 'none', 'and ignores pointer events itself');
+    ok((effective($rules, $panel.' .pp-layer > *', 'pointer-events', 1366) ?? '') === 'auto', 'while its popups accept them');
+    ok(preg_match('~\.pp-layer\s*\{[^}]*z-index:\s*var\(--nv-z-overlay\)~s', $css) === 1, 'the layer sits on the overlay step of the z scale');
+    ok(preg_match('~body\.pp-js\.is-panel:not\(\.is-admin\) \.pp-select select\s*\{[^}]*opacity:\s*0~s', $css) === 1,
+        'the native select is only hidden once the script can answer a click');
+    ok(preg_match('~body\.is-panel:not\(\.is-admin\) \.pp-select__trigger\s*\{\s*display:\s*none~s', $css) === 1,
+        'and its styled trigger stays hidden until then');
+}
+
 echo "\n----------------------------------------\n{$pass} passed, {$fail} failed\n";
 exit($fail === 0 ? 0 : 1);
