@@ -108,6 +108,17 @@ if wanted courses-faq; then
     fi
 fi
 
+# The library's filtering, mobile sheet and save contract are also a plain unit
+# test of the shipped script: the real markup, a DOM double, no browser.
+if wanted library-ui; then
+    if command -v node >/dev/null 2>&1; then
+        printf '\n== library-ui\n'
+        if node "$TESTS/tests-library-ui.js"; then PASSED=$((PASSED+1)); else FAILED=$((FAILED+1)); say "  FAILED: library-ui"; fi
+    else
+        say "  SKIP library-ui — no JavaScript engine on this host."
+    fi
+fi
+
 # --- terminal suites ------------------------------------------------------
 TERM_ROOT=/tmp/noventix-terminal-test
 TERM_SERVER=""

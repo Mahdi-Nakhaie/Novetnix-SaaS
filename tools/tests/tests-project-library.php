@@ -116,6 +116,16 @@ ob_start(); ws_library($viewerRow); $html=(string)ob_get_clean();
 ok(substr_count($html,'data-library-card')===count(PROJECTS),'one card per catalogue project');
 ok(str_contains($html,'data-library-search') && str_contains($html,'data-library-filter="category"') && str_contains($html,'data-library-filter="level"'),'the search, category and difficulty controls are rendered');
 ok(str_contains($html,'data-library-topic') && str_contains($html,'data-library-reset') && str_contains($html,'data-library-empty'),'category navigation, reset and the empty state are rendered');
+ok(str_contains($html,'data-library-open-sheet') && str_contains($html,'data-library-filter-count'),'the mobile filter trigger carries its active-filter badge');
+ok(str_contains($html,'<dialog class="pn-sheet" id="library-sheet" data-library-sheet') && str_contains($html,'data-library-sheet-close'),'the mobile sheet is a native dialog with a close control');
+ok(str_contains($html,'data-library-sheet-group="category"') && str_contains($html,'data-library-sheet-group="level"'),'the sheet offers the same category and difficulty choices as the selects');
+ok(substr_count($html,'data-library-sheet-apply')===1 && str_contains($html,'data-library-sheet-reset'),'the sheet has apply and reset actions');
+// Both layouts must drive the same controls, so every chip value has to exist
+// as an option in the select the desktop row uses.
+$levels=[]; foreach (PROJECTS as $definition) $levels[$definition['level']]=true;
+$options=0; foreach (array_keys($levels) as $level) if (str_contains($html,'<option value="'.h($level).'">')) $options++;
+$chips=0; foreach (array_keys($levels) as $level) if (str_contains($html,'data-value="'.h($level).'"')) $chips++;
+ok($options===count($levels) && $chips===count($levels),'every sheet difficulty chip has a matching select option');
 $firstCard=PROJECTS[0];
 ok(str_contains($html,h($firstCard['title'])) && str_contains($html,h($firstCard['description'])),'the card shows the title and short description');
 ok(str_contains($html,'pn-challenge__level">'.h($firstCard['level'])) && str_contains($html,'pn-challenge__topic">'.h($firstCard['topic'])),'the card shows the difficulty level and category');

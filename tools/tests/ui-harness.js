@@ -57,6 +57,32 @@ class Node {
       node.parentNode = this; this.children.push(node);
     }
   }
+  prepend(...nodes) {
+    const existing = [...this.children];
+    for (const node of nodes) {
+      if (!node) continue;
+      if (node.parentNode) node.parentNode.children = node.parentNode.children.filter(n => n !== node);
+      node.parentNode = this;
+    }
+    this.children = [...nodes.filter(Boolean), ...existing];
+  }
+  insertBefore(node, reference) {
+    if (!node) return node;
+    if (node.parentNode) node.parentNode.children = node.parentNode.children.filter(n => n !== node);
+    const index = reference ? this.children.indexOf(reference) : -1;
+    node.parentNode = this;
+    if (index < 0) this.children.push(node); else this.children.splice(index, 0, node);
+    return node;
+  }
+  replaceWith(...nodes) {
+    const parent = this.parentNode;
+    if (!parent) return;
+    const index = parent.children.indexOf(this);
+    if (index < 0) return;
+    for (const node of nodes) { if (node) { node.parentNode = parent; } }
+    parent.children.splice(index, 1, ...nodes.filter(Boolean));
+    this.parentNode = null;
+  }
   replaceChildren(...nodes) { this.children.forEach(n => { n.parentNode = null; }); this.children = []; this._text = ''; this.append(...nodes); }
   remove() { if (this.parentNode) this.parentNode.children = this.parentNode.children.filter(n => n !== this); }
   setAttribute(name, value) {
@@ -96,6 +122,20 @@ class Node {
       },
     };
   }
+  // A form's controls by name, as document.forms exposes them.
+  get elements() {
+    const map = {};
+    for (const node of this.all('[name]')) map[node.getAttribute('name')] = node;
+    return map;
+  }
+  get action() {
+    const value = this.attributes.action || '';
+    if (!value) return '';
+    try { return new URL(value, 'https://noventix.ir').href; } catch (error) { return value; }
+  }
+  set action(value) { this.attributes.action = String(value); }
+  get href() { return this.attributes.href || ''; }
+  set href(value) { this.attributes.href = String(value); }
   scrollIntoView() {}
   setPointerCapture() {}
   setCustomValidity() {}
