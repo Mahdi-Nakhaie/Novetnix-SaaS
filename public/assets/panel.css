@@ -1078,6 +1078,86 @@ a.pn-stat:focus-visible {
 }
 
 /* ==========================================================================
+   Workspace canvas (Projects · Challenges · Project Library)
+   One shared layer under both pages, borrowed from the homepage's tinted
+   sections: a dotted field, two wide brand washes and a single perspective
+   plane, all static and masked so the cards stay the loudest surface. It sits
+   inside the section box, so it can never widen the page on a phone.
+   ========================================================================== */
+body.is-panel:not(.is-admin) :is(.pn-projects,.pn-challenges) {
+  position: relative;
+  isolation: isolate;
+}
+
+body.is-panel:not(.is-admin) :is(.pn-projects,.pn-challenges)::after {
+  content: "";
+  position: absolute;
+  inset: -1rem 0;
+  z-index: -1;
+  pointer-events: none;
+  background-image:
+    radial-gradient(58% 40% at 92% 0%, rgb(106 13 173 / 0.07), transparent 72%),
+    radial-gradient(52% 36% at 4% 100%, rgb(184 134 11 / 0.07), transparent 74%),
+    radial-gradient(rgb(40 18 62 / 0.1) 1px, transparent 1px);
+  background-size: auto, auto, 22px 22px;
+  background-position: 0 0, 0 0, 0 0;
+  mask-image: radial-gradient(126% 96% at 50% 34%, rgb(0 0 0 / 0.95) 30%, transparent 92%);
+}
+
+/* A section note sits under a shared section head; both pages use it the same
+   way, so the eye always meets heading → one sentence → content. */
+body.is-panel:not(.is-admin) .pn-section-note {
+  margin: 0;
+  max-width: 78ch;
+  color: var(--pn-muted);
+  font-size: 0.86rem;
+  line-height: 1.95;
+}
+
+/* Empty state: one shape for "nothing here", whether the cause is an empty
+   account or a filter that matched nothing. */
+body.is-panel:not(.is-admin) .pn-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--nv-s3);
+  margin: 0;
+  padding: clamp(1.75rem, 4vw, 2.75rem) var(--nv-s5);
+  border: 1px dashed var(--nv-border-strong);
+  border-radius: var(--nv-r-xl);
+  background: var(--pn-surface);
+  text-align: center;
+}
+
+body.is-panel:not(.is-admin) .pn-empty[hidden] { display: none; }
+
+body.is-panel:not(.is-admin) .pn-empty__icon {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border: 1px solid var(--nv-purple-line);
+  border-radius: var(--nv-r-lg);
+  background: linear-gradient(160deg, var(--nv-purple-soft), #fff);
+  color: var(--nv-purple-strong);
+}
+
+body.is-panel:not(.is-admin) .pn-empty h3 {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 800;
+  line-height: 1.7;
+}
+
+body.is-panel:not(.is-admin) .pn-empty p {
+  margin: 0;
+  max-width: 46ch;
+  color: var(--pn-ink-2);
+  font-size: 0.92rem;
+  line-height: 1.95;
+}
+
+/* ==========================================================================
    Projects workspaces (/dashboard/projects)
    A single canvas that opens with real counts from the learner's own rows,
    then active workspaces, templates, and the full catalogue as a picker.
@@ -2153,7 +2233,7 @@ body.is-panel:not(.is-admin) .pn-project {
 body.is-panel:not(.is-admin) .pn-challenges {
   display: flex;
   flex-direction: column;
-  gap: 1.35rem;
+  gap: var(--nv-s8);
   min-width: 0;
   max-width: none;
   margin: 0;
@@ -2176,11 +2256,12 @@ body.is-panel:not(.is-admin) .pn-challenges__hero {
   gap: clamp(1rem, 2vw, 1.5rem);
   padding: clamp(1.5rem, 3vw, 2.3rem) clamp(1.5rem, 3vw, 2.5rem);
   border: 1px solid var(--pn-line);
-  border-radius: calc(var(--pn-radius) + 4px);
+  border-radius: var(--nv-r-2xl);
   background:
-    radial-gradient(110% 130% at 100% 0%, #f3edff 0%, transparent 58%),
-    radial-gradient(90% 120% at 0% 100%, #fdf8ec 0%, transparent 62%),
+    radial-gradient(110% 130% at 100% 0%, rgb(106 13 173 / 0.09) 0%, transparent 58%),
+    radial-gradient(90% 120% at 0% 100%, rgb(184 134 11 / 0.1) 0%, transparent 62%),
     var(--pn-surface);
+  box-shadow: var(--nv-shadow-sm);
   overflow: hidden;
 }
 
@@ -2235,11 +2316,11 @@ body.is-panel:not(.is-admin) .pn-challenges__kpis {
 body.is-panel:not(.is-admin) .pn-challenges__kpis > div {
   display: grid;
   gap: 0.2rem;
-  padding: 0.85rem 1rem;
-  border: 1px solid #e3dced;
-  border-radius: 16px;
+  padding: var(--nv-s3) var(--nv-s4);
+  border: 1px solid var(--pn-line);
+  border-radius: var(--nv-r-lg);
   background: rgb(255 255 255 / 0.86);
-  box-shadow: 0 1px 2px rgb(28 20 48 / 0.04);
+  box-shadow: var(--nv-shadow-sm);
   backdrop-filter: blur(4px);
 }
 
@@ -2266,35 +2347,44 @@ body.is-panel:not(.is-admin) .pn-challenges__kpis dd small {
   letter-spacing: 0;
 }
 
-/* Row two: a fixed track grid so every control has a definite width on one
-   line. The search takes the largest share and each select gets a column wide
-   enough for its longest option ("همهٔ موضوع‌ها"). Icons are drawn on the
-   inline-start (right in RTL) side. */
+/* The filter row is a toolbar in its own raised surface, a sibling of the
+   hero copy so it always keeps the full width. The search takes the largest
+   share, each select a column wide enough for its longest option, and the
+   reset control only exists once something is actually filtered. Icons are
+   drawn on the inline-start (right in RTL) side. */
 body.is-panel:not(.is-admin) .pn-challenge-filters {
   display: grid;
-  grid-template-columns: minmax(280px, 2.2fr) repeat(3, minmax(0, 1fr));
-  gap: 0.7rem;
+  grid-template-columns: minmax(min(100%, 240px), 2.2fr) repeat(3, minmax(0, 1fr)) auto;
+  gap: var(--nv-s3);
+  align-items: center;
   margin: 0;
-  padding-block-start: clamp(0.9rem, 2vw, 1.3rem);
-  border-top: 1px solid var(--pn-line);
+  padding: var(--nv-s3);
+  border: 1px solid var(--pn-line);
+  border-radius: var(--nv-r-lg);
+  background: rgb(255 255 255 / 0.9);
+  box-shadow: var(--nv-shadow-sm);
+}
+
+body.is-panel:not(.is-admin) .pn-challenge-filters:focus-within {
+  border-color: var(--nv-purple-line);
 }
 
 body.is-panel:not(.is-admin) .pn-challenge-filters input,
 body.is-panel:not(.is-admin) .pn-challenge-filters select {
   width: 100%;
   min-width: 0;
-  height: 62px;
-  padding-inline: 2.6rem 1.1rem;
-  border: 1px solid #ddd6ea;
-  border-radius: 15px;
+  height: 48px;
+  padding-inline: 2.5rem 1rem;
+  border: 1px solid var(--nv-border-strong);
+  border-radius: var(--nv-r-md);
   color: var(--pn-ink);
   font: inherit;
-  font-size: 1.05rem;
+  font-size: 0.95rem;
   font-weight: 600;
   text-overflow: ellipsis;
-  box-shadow: 0 1px 2px rgb(28 20 48 / 0.05);
-  transition: border-color 0.16s ease, box-shadow 0.16s ease;
-  background: #fff no-repeat right 0.95rem center / 18px;
+  box-shadow: none;
+  transition: border-color var(--nv-t-fast) var(--nv-ease), box-shadow var(--nv-t-fast) var(--nv-ease);
+  background: #fff no-repeat right 0.9rem center / 18px;
 }
 
 body.is-panel:not(.is-admin) .pn-challenge-filters input {
@@ -2305,7 +2395,7 @@ body.is-panel:not(.is-admin) .pn-challenge-filters select {
   appearance: none;
   white-space: nowrap;
   cursor: pointer;
-  padding-inline: 2.4rem 0.9rem;
+  padding-inline: 2.3rem 0.9rem;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238a8499' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   background-size: 16px;
 }
@@ -2316,7 +2406,7 @@ body.is-panel:not(.is-admin) .pn-challenge-filters input::placeholder {
 }
 
 body.is-panel:not(.is-admin) .pn-challenge-filters :is(input, select):hover {
-  border-color: #cfc5e2;
+  border-color: var(--nv-purple-line);
 }
 
 body.is-panel:not(.is-admin) .pn-challenge-filters :is(input, select):focus-visible {
@@ -2324,6 +2414,38 @@ body.is-panel:not(.is-admin) .pn-challenge-filters :is(input, select):focus-visi
   border-color: var(--pn-brand);
   box-shadow: 0 0 0 3px rgb(106 13 173 / 0.14);
 }
+
+/* One reset control for every filtered surface on these pages. */
+body.is-panel:not(.is-admin) .pn-filter-reset {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--nv-s1);
+  min-height: 48px;
+  padding-inline: var(--nv-s4);
+  border: 1px solid transparent;
+  border-radius: var(--nv-r-md);
+  background: var(--nv-purple-soft);
+  color: var(--nv-purple-strong);
+  font: inherit;
+  font-size: 0.88rem;
+  font-weight: 800;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color var(--nv-t-fast) var(--nv-ease), border-color var(--nv-t-fast) var(--nv-ease);
+}
+
+body.is-panel:not(.is-admin) .pn-filter-reset:hover {
+  border-color: var(--nv-purple-line);
+  background: #f1e5fd;
+}
+
+body.is-panel:not(.is-admin) .pn-filter-reset:focus-visible {
+  outline: 2px solid var(--pn-brand);
+  outline-offset: 2px;
+}
+
+body.is-panel:not(.is-admin) .pn-filter-reset[hidden] { display: none; }
 
 /* Weekly lead ------------------------------------------------------------- */
 body.is-panel:not(.is-admin) .pn-weekly {
@@ -2445,56 +2567,33 @@ body.is-panel:not(.is-admin) .pn-weekly__link {
 }
 
 /* Grid -------------------------------------------------------------------- */
-body.is-panel:not(.is-admin) .pn-challenges__head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 1rem;
-  flex-wrap: wrap;
-  padding-block-end: 0.65rem;
-  border-bottom: 1px solid var(--pn-line);
-}
-
-body.is-panel:not(.is-admin) .pn-challenges__head h2 {
-  margin: 0;
-  font-size: 1.1rem;
-  line-height: 1.6;
-}
-
-body.is-panel:not(.is-admin) .pn-challenges__head span {
-  color: var(--pn-muted);
-  font-size: 0.82rem;
-  font-weight: 600;
-}
-
-body.is-panel:not(.is-admin) .pn-challenges__note {
-  margin: -0.6rem 0 0;
-  color: var(--pn-muted);
-  font-size: 0.84rem;
-  line-height: 1.95;
-}
-
 body.is-panel:not(.is-admin) .pn-challenges__grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr));
-  gap: 1.15rem;
+  gap: var(--nv-s6);
   margin: 0;
 }
 
+/* Cards on these pages are one family: the challenge card and the project
+   card share a surface, a radius, a padding step and a hover response, so a
+   grid of either reads as the same product. Only the state rail is the
+   challenge's own mark. */
 body.is-panel:not(.is-admin) .pn-challenge {
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: 0.9rem;
+  gap: var(--nv-s3);
   min-width: 0;
-  padding: 1.55rem 1.45rem 1.4rem;
+  padding: var(--nv-s6);
   border: 1px solid var(--pn-line);
-  border-radius: var(--pn-radius);
+  border-radius: var(--nv-r-xl);
   background: var(--pn-surface);
-  box-shadow: 0 1px 2px rgb(28 20 48 / 0.04);
+  box-shadow: var(--nv-shadow-sm);
   scroll-margin-block-start: 1rem;
   overflow: hidden;
-  transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s var(--pn-ease);
+  transition: border-color var(--nv-t-medium) var(--nv-ease),
+    box-shadow var(--nv-t-medium) var(--nv-ease),
+    transform var(--nv-t-medium) var(--nv-ease);
 }
 
 /* A 3px state rail along the card's leading edge: idle, active, done. */
@@ -2505,6 +2604,7 @@ body.is-panel:not(.is-admin) .pn-challenge::before {
   inset-inline-start: 0;
   width: 3px;
   background: var(--pn-line);
+  transition: opacity var(--nv-t-fast) var(--nv-ease);
 }
 
 body.is-panel:not(.is-admin) .pn-challenge.is-active::before {
@@ -2523,20 +2623,21 @@ body.is-panel:not(.is-admin) .pn-challenge[hidden] { display: none; }
 
 @media (hover: hover) {
   body.is-panel:not(.is-admin) .pn-challenge:hover {
-    border-color: #ded4ef;
-    box-shadow: 0 10px 26px -18px rgb(55 20 95 / 0.45);
-    transform: translateY(-2px);
+    border-color: var(--nv-purple-line);
+    box-shadow: var(--nv-shadow-md);
+    transform: translateY(-3px);
   }
 }
 
 body.is-panel:not(.is-admin) .pn-challenge:target {
-  border-color: #a67ddd;
-  box-shadow: 0 0 0 3px rgb(146 98 200 / 0.22);
+  border-color: var(--nv-purple-line);
+  box-shadow: 0 0 0 3px rgb(106 13 173 / 0.18), var(--nv-shadow-md);
 }
 
+/* A finished challenge keeps its green rail and a whisper of tint, but never
+   turns into a different card. */
 body.is-panel:not(.is-admin) .pn-challenge.is-done {
-  background: linear-gradient(180deg, #f3fbf6 0, var(--pn-surface) 42%);
-  border-color: #d5ecdf;
+  background: linear-gradient(180deg, rgb(31 122 74 / 0.05) 0, var(--pn-surface) 46%);
 }
 
 body.is-panel:not(.is-admin) .pn-challenge__top {
@@ -2550,13 +2651,14 @@ body.is-panel:not(.is-admin) .pn-challenge__top {
 body.is-panel:not(.is-admin) .pn-challenge__index {
   display: inline-grid;
   place-items: center;
-  width: 36px;
-  height: 36px;
+  width: 34px;
+  height: 34px;
   flex: none;
-  border-radius: 11px;
-  background: linear-gradient(145deg, #f3e9fe, #ece0fb);
-  color: var(--pn-brand);
-  font-size: 0.92rem;
+  border: 1px solid var(--nv-purple-line);
+  border-radius: var(--nv-r-sm);
+  background: linear-gradient(150deg, var(--nv-purple-soft), #fff);
+  color: var(--nv-purple-strong);
+  font-size: 0.88rem;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
 }
@@ -2565,7 +2667,7 @@ body.is-panel:not(.is-admin) .pn-challenge__topic {
   font-size: 0.76rem;
   font-weight: 800;
   letter-spacing: 0.02em;
-  color: var(--pn-gold);
+  color: var(--nv-gold-strong);
   text-transform: uppercase;
   min-width: 0;
   overflow-wrap: anywhere;
@@ -2573,11 +2675,12 @@ body.is-panel:not(.is-admin) .pn-challenge__topic {
 
 body.is-panel:not(.is-admin) .pn-challenge__level {
   padding: 0.1rem 0.5rem;
-  border-radius: 999px;
-  background: #f4f2f8;
-  color: var(--pn-ink-2);
+  border-radius: var(--nv-r-full);
+  background: var(--nv-surface-2);
+  color: var(--nv-text-2);
   font-size: 0.72rem;
   font-weight: 700;
+  white-space: nowrap;
 }
 
 body.is-panel:not(.is-admin) .pn-challenge__top .pn-status { margin-inline-start: auto; }
@@ -2613,15 +2716,15 @@ body.is-panel:not(.is-admin) .pn-challenge__goal {
 }
 
 body.is-panel:not(.is-admin) .pn-challenge__desc { -webkit-line-clamp: 4; }
-body.is-panel:not(.is-admin) .pn-challenge__goal { -webkit-line-clamp: 2; color: #6b5085; }
+body.is-panel:not(.is-admin) .pn-challenge__goal { -webkit-line-clamp: 2; color: var(--nv-text-2); }
 
 body.is-panel:not(.is-admin) .pn-challenge__goal span {
   display: inline-block;
   margin-inline-end: 0.4rem;
   padding: 0.02rem 0.42rem;
-  border-radius: 6px;
-  background: #f2edf9;
-  color: #5b3d80;
+  border-radius: var(--nv-r-xs);
+  background: var(--nv-purple-soft);
+  color: var(--nv-purple-strong);
   font-size: 0.76rem;
   font-weight: 800;
 }
@@ -2678,25 +2781,37 @@ body.is-panel:not(.is-admin) .pn-challenge__guide {
   text-underline-offset: 4px;
 }
 
-body.is-panel:not(.is-admin) .pn-challenge__guide:hover { color: #5b3d80; text-decoration: none; }
+body.is-panel:not(.is-admin) .pn-challenge__guide:hover { color: var(--nv-purple-strong); text-decoration: none; }
 
-body.is-panel:not(.is-admin) .pn-challenges__empty {
-  margin: 0;
-  padding: 1.5rem;
-  border: 1.5px dashed #ddd7ea;
-  border-radius: var(--pn-radius);
-  background: var(--pn-surface);
-  color: var(--pn-muted);
-  font-size: 0.9rem;
-  line-height: 1.95;
+/* Entrance: the grid arrives once and then never moves again. Only opacity
+   and transform run, and the stagger repeats over five columns so a long
+   catalogue never queues up a visible cascade. */
+body.is-panel:not(.is-admin) .pn-challenges__grid > .pn-challenge {
+  animation: pn-card-in 380ms var(--nv-ease-in) both;
+}
+
+body.is-panel:not(.is-admin) .pn-challenges__grid > .pn-challenge:nth-child(5n+2) { animation-delay: 30ms; }
+body.is-panel:not(.is-admin) .pn-challenges__grid > .pn-challenge:nth-child(5n+3) { animation-delay: 60ms; }
+body.is-panel:not(.is-admin) .pn-challenges__grid > .pn-challenge:nth-child(5n+4) { animation-delay: 90ms; }
+body.is-panel:not(.is-admin) .pn-challenges__grid > .pn-challenge:nth-child(5n) { animation-delay: 120ms; }
+
+@keyframes pn-card-in {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
 }
 
 @media (max-width: 1080px) {
   body.is-panel:not(.is-admin) .pn-challenge-filters {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: minmax(0, 1fr) repeat(3, minmax(0, 1fr));
+    gap: var(--nv-s2);
   }
 
   body.is-panel:not(.is-admin) .pn-challenge-filters input { grid-column: 1 / -1; }
+
+  body.is-panel:not(.is-admin) .pn-challenge-filters .pn-filter-reset {
+    grid-column: 1 / -1;
+    min-height: 44px;
+  }
 
   body.is-panel:not(.is-admin) .pn-challenges__intro {
     grid-template-columns: minmax(0, 1fr);
@@ -2717,13 +2832,28 @@ body.is-panel:not(.is-admin) .pn-challenges__empty {
   }
 
   body.is-panel:not(.is-admin) .pn-challenge-filters {
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
   body.is-panel:not(.is-admin) .pn-challenge-filters :is(input, select) {
     grid-column: auto;
     height: 50px;
     font-size: 16px;
+  }
+
+  body.is-panel:not(.is-admin) .pn-challenge-filters input { grid-column: 1 / -1; }
+
+  body.is-panel:not(.is-admin) .pn-challenge-filters :is(input, select) { padding-inline-start: 2.2rem; }
+}
+
+@media (max-width: 460px) {
+  body.is-panel:not(.is-admin) .pn-challenge-filters {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  body.is-panel:not(.is-admin) .pn-challenge-filters :is(input, select),
+  body.is-panel:not(.is-admin) .pn-challenge-filters .pn-filter-reset {
+    grid-column: 1 / -1;
   }
 }
 
@@ -2772,6 +2902,223 @@ in the sheet, so it wins). */
   body.is-panel:not(.is-admin) .pn-projects__actions input {
     font-size: 16px;
   }
+}
+
+/* ==========================================================================
+   Plan limit dialog (Projects · Project Library)
+   A persistent, white, single-purpose panel. Unlike the status line it is not
+   transient: it is raised from the server's own project_limit refusal, and it
+   stays until the reader closes it. Figures, bar and upgrade wording are all
+   filled by the script from that refusal, so this sheet only draws shapes.
+   ========================================================================== */
+body.is-panel:not(.is-admin) .pn-limit {
+  width: min(520px, calc(100vw - 2rem));
+  max-width: none;
+  max-height: calc(100dvh - 2rem);
+  margin: auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--nv-text);
+  overflow: visible;
+}
+
+body.is-panel:not(.is-admin) .pn-limit::backdrop {
+  background: rgb(24 15 36 / 0.46);
+  backdrop-filter: blur(2px);
+}
+
+body.is-panel:not(.is-admin) .pn-limit__panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--nv-s5);
+  padding: clamp(1.25rem, 3.4vw, 1.9rem);
+  border: 1px solid var(--nv-border);
+  border-radius: var(--nv-r-2xl);
+  background: #fff;
+  box-shadow: var(--nv-shadow-lg);
+  animation: pn-limit-in 240ms var(--nv-ease-out) both;
+}
+
+body.is-panel:not(.is-admin) .pn-limit.is-closing .pn-limit__panel {
+  animation: pn-limit-out 160ms var(--nv-ease-in) both;
+}
+
+@keyframes pn-limit-in {
+  from { opacity: 0; transform: translateY(12px) scale(0.985); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes pn-limit-out {
+  from { opacity: 1; transform: none; }
+  to { opacity: 0; transform: translateY(6px) scale(0.992); }
+}
+
+body.is-panel:not(.is-admin) .pn-limit__head {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--nv-s4);
+}
+
+body.is-panel:not(.is-admin) .pn-limit__icon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  border: 1px solid rgb(192 57 43 / 0.28);
+  border-radius: var(--nv-r-lg);
+  background: rgb(192 57 43 / 0.08);
+  color: #c0392b;
+}
+
+body.is-panel:not(.is-admin) .pn-limit__heading {
+  display: flex;
+  flex-direction: column;
+  gap: var(--nv-s1);
+  min-width: 0;
+}
+
+body.is-panel:not(.is-admin) .pn-limit__heading h2 {
+  margin: 0;
+  font-size: 1.16rem;
+  font-weight: 800;
+  line-height: 1.65;
+  color: var(--nv-text);
+}
+
+body.is-panel:not(.is-admin) .pn-limit__heading p {
+  margin: 0;
+  color: var(--nv-text-2);
+  font-size: 0.92rem;
+  line-height: 1.95;
+}
+
+body.is-panel:not(.is-admin) .pn-limit__close {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  flex: none;
+  margin-inline-start: auto;
+  border: 1px solid var(--nv-border);
+  border-radius: var(--nv-r-md);
+  background: #fff;
+  color: var(--nv-text-2);
+  font-size: 0.95rem;
+  line-height: 1;
+  cursor: pointer;
+  transition: border-color var(--nv-t-fast) var(--nv-ease), color var(--nv-t-fast) var(--nv-ease), background-color var(--nv-t-fast) var(--nv-ease);
+}
+
+body.is-panel:not(.is-admin) .pn-limit__close:hover {
+  border-color: rgb(192 57 43 / 0.4);
+  background: rgb(192 57 43 / 0.06);
+  color: #c0392b;
+}
+
+body.is-panel:not(.is-admin) .pn-limit__close:focus-visible,
+body.is-panel:not(.is-admin) .pn-limit__actions :is(a, button):focus-visible {
+  outline: 2px solid var(--nv-purple);
+  outline-offset: 2px;
+}
+
+body.is-panel:not(.is-admin) .pn-limit__meter {
+  display: flex;
+  flex-direction: column;
+  gap: var(--nv-s2);
+  padding: var(--nv-s4);
+  border: 1px solid var(--nv-border);
+  border-radius: var(--nv-r-lg);
+  background: var(--nv-surface-2);
+}
+
+body.is-panel:not(.is-admin) .pn-limit__meter-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--nv-s3);
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: var(--nv-text-2);
+}
+
+body.is-panel:not(.is-admin) .pn-limit__meter-head strong {
+  color: #c0392b;
+  font-size: 0.95rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+body.is-panel:not(.is-admin) .pn-limit__track {
+  height: 10px;
+  border-radius: var(--nv-r-full);
+  background: #fff;
+  box-shadow: inset 0 0 0 1px var(--nv-border);
+  overflow: hidden;
+}
+
+body.is-panel:not(.is-admin) .pn-limit__fill {
+  display: block;
+  width: calc(var(--pn-limit-ratio, 1) * 100%);
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #b23125, #d9534a);
+  transform-origin: 100% 50%;
+  transition: width var(--nv-t-medium) var(--nv-ease-out);
+}
+
+body.is-panel:not(.is-admin) .pn-limit__plan {
+  margin: 0;
+  color: var(--nv-text-2);
+  font-size: 0.82rem;
+  line-height: 1.9;
+}
+
+body.is-panel:not(.is-admin) .pn-limit__plan[hidden] { display: none; }
+
+body.is-panel:not(.is-admin) .pn-limit__next {
+  margin: 0;
+  color: var(--nv-text-2);
+  font-size: 0.88rem;
+  line-height: 1.95;
+}
+
+body.is-panel:not(.is-admin) .pn-limit__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--nv-s3);
+  justify-content: flex-start;
+}
+
+body.is-panel:not(.is-admin) .pn-limit__actions .pn-btn {
+  min-height: 46px;
+  padding-inline: var(--nv-s5);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+body.is-panel:not(.is-admin) .pn-limit__actions .pn-btn[hidden] { display: none; }
+
+@media (max-width: 460px) {
+  body.is-panel:not(.is-admin) .pn-limit { width: calc(100vw - 1.5rem); }
+
+  body.is-panel:not(.is-admin) .pn-limit__head { gap: var(--nv-s3); }
+
+  body.is-panel:not(.is-admin) .pn-limit__icon { width: 38px; height: 38px; }
+
+  body.is-panel:not(.is-admin) .pn-limit__actions .pn-btn { flex: 1 1 100%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body.is-panel:not(.is-admin) .pn-limit__panel,
+  body.is-panel:not(.is-admin) .pn-limit.is-closing .pn-limit__panel,
+  body.is-panel:not(.is-admin) .pn-challenges__grid > .pn-challenge {
+    animation: none;
+  }
+
+  body.is-panel:not(.is-admin) .pn-limit__fill { transition: none; }
 }
 
 /* ==========================================================================
@@ -2901,7 +3248,7 @@ body.is-panel:not(.is-admin) .pn-projects__lead {
 body.is-panel:not(.is-admin) .pn-projects__scope { margin-block-end: 0.4rem; }
 
 body.is-panel:not(.is-admin) .pn-challenge-filters.is-library {
-  grid-template-columns: minmax(240px, 2.2fr) repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(min(100%, 240px), 2.2fr) repeat(2, minmax(0, 1fr));
   margin-block-start: 0.9rem;
 }
 

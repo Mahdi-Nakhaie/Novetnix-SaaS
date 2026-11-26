@@ -5,7 +5,7 @@ declare(strict_types=1);
 require_once __DIR__.'/library_views.php';
 
 function ws_assets(): void {
-    echo '<link rel="stylesheet" href="/assets/workspace.css?v=26"><script src="/assets/workspace.js?v=25" defer></script>';
+    echo '<link rel="stylesheet" href="/assets/workspace.css?v=26"><script src="/assets/workspace.js?v=26" defer></script>';
 }
 function ws_form(string $action): void {
     echo '<form action="/workspace/'.h($action).'" method="post" enctype="multipart/form-data" class="stack-form" data-ws-form><input type="hidden" name="csrf" value="'.h(csrf()).'">';
@@ -22,6 +22,20 @@ function ws_rename_form(array $row): void {
     echo '<details class="pn-category__edit"><summary>تغییر نام</summary>';
     ws_lifecycle_form('workspace/rename',['id'=>(int)$row['project_id'],'revision'=>(int)$row['revision']],'<label>نام پروژه<input name="title" required maxlength="180" value="'.h($row['title']).'" autocomplete="off"></label>','ذخیرهٔ نام','pn-btn pn-btn--ghost');
     echo '</details>';
+}
+// The plan's active-project ceiling, as a persistent dialog rather than a toast:
+// the figures stay on screen until the learner closes them. It is filled from
+// the server's own refusal (limit, active, upgrade) by workspace.js, so the
+// page holds no second copy of the quota rule.
+function ws_limit_dialog(): void {
+    echo '<dialog class="pn-limit" data-limit-dialog aria-labelledby="pn-limit-title" aria-describedby="pn-limit-lead"><div class="pn-limit__panel">';
+    echo '<header class="pn-limit__head"><span class="pn-limit__icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9 1.8 18.2a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg></span>';
+    echo '<div class="pn-limit__heading"><h2 id="pn-limit-title">ظرفیت پروژه‌های فعال پر شده است</h2><p id="pn-limit-lead">همهٔ ظرفیت پروژه‌های فعال پلن فعلی تو در حال استفاده است. برای ساخت پروژهٔ تازه، یکی از پروژه‌های فعال را به سطل بازیافت ببر یا پلن را ارتقا بده.</p></div>';
+    echo '<button type="button" class="pn-limit__close" data-limit-close aria-label="بستن">✕</button></header>';
+    echo '<div class="pn-limit__meter"><div class="pn-limit__meter-head"><span>پروژه‌های فعال</span><strong data-limit-count>—</strong></div><div class="pn-limit__track" role="img" data-limit-track aria-label="ظرفیت پروژه‌های فعال"><span class="pn-limit__fill" data-limit-fill></span></div><p class="pn-limit__plan" data-limit-plan hidden></p></div>';
+    echo '<p class="pn-limit__next">پروژه‌های سطل بازیافت سهمیه را آزاد می‌کنند و هر زمان بخواهی از همان فهرست برمی‌گردند. حذف دائمی هم فقط از سطل بازیافت انجام می‌شود.</p>';
+    echo '<div class="pn-limit__actions"><button type="button" class="pn-btn pn-btn--primary" data-limit-dismiss>متوجه شدم</button><a class="pn-btn pn-btn--ghost" data-limit-upgrade href="/courses#plans" hidden>مشاهدهٔ پلن‌ها</a></div>';
+    echo '</div></dialog>';
 }
 function ws_category_assign_form(array $row,array $categories,array $rules): void {
     $current=$row['category_id']===null ? '' : (string)(int)$row['category_id'];
@@ -113,6 +127,7 @@ function ws_index(array $u): void {
     }
     echo '</dl></div></header>';
     echo '<p role="status" aria-live="polite" data-ws-message></p>';
+    ws_limit_dialog();
     ws_categories_panel($u,$rules);
 
     $categoryFilter=$_GET['category'] ?? '';
@@ -182,7 +197,7 @@ function ws_index(array $u): void {
     }
 
     // The educational catalogue: browse, filter and save into the personal list.
-    echo '<script src="/assets/library.js?v=4" defer></script>';
+    echo '<script src="/assets/library.js?v=5" defer></script>';
     ws_library($u);
 
     echo '<div class="pn-projects__section"><div class="pn-projects__head"><span class="pn-projects__head-icon" aria-hidden="true">'.panel_icon('badge',18).'</span><h2>تمرین‌های منتشرشده</h2><span class="pn-projects__count">'.fa(count($templates)).' تمرین در دسترس</span></div>';
@@ -229,7 +244,10 @@ function ws_challenge_card(array $p,int $index,?array $workspace,bool $done): vo
     $level=(string)$p['level'];
     $state=$done ? 'done' : ($workspace && $workspace['deleted_at']===null ? 'active' : ($workspace ? 'restore' : 'new'));
     $labels=['done'=>['pn-status--done','تأییدشده'],'active'=>['pn-status--run','در جریان'],'restore'=>['pn-status--idle','در سطل بازیافت'],'new'=>['pn-status--idle','شروع‌نشده']];
-    echo '<article class="pn-challenge is-'.$state.'" id="challenge-'.$index.'" data-challenge data-topic="'.h($p['topic']).'" data-level="'.h($level).'" data-state="'.$state.'">';
+    // The searchable text is rendered with the card, so filtering never has to
+    // read the DOM: title, goal, description, topic and level are one string.
+    $search=implode(' ', [$p['title'],$p['goal'],$p['description'],$p['topic'],$level]);
+    echo '<article class="pn-challenge is-'.$state.'" id="challenge-'.$index.'" data-challenge data-topic="'.h($p['topic']).'" data-level="'.h($level).'" data-state="'.$state.'" data-search="'.h($search).'">';
     echo '<div class="pn-challenge__top"><span class="pn-challenge__index" aria-hidden="true">'.fa($index+1).'</span><span class="pn-challenge__topic">'.h($p['topic']).'</span><span class="pn-challenge__level">'.h($level).'</span><span class="pn-status '.$labels[$state][0].'">'.$labels[$state][1].'</span></div>';
     echo '<h3 class="pn-challenge__title"><a href="/project/'.$index.'">'.h($p['title']).'</a></h3>';
     echo '<p class="pn-challenge__desc">'.h($p['description']).'</p>';
@@ -264,13 +282,18 @@ function ws_challenges(array $u): void {
     foreach (PROJECTS as $p) { $topics[$p['topic']]=true; $levels[$p['level']]=true; }
 
     echo '<section class="pn-challenges ws-challenges">';
-    echo '<header class="pn-challenges__hero"><div class="pn-challenges__intro"><div class="pn-challenges__title"><span class="pn-eyebrow">تمرین، اجرا، پیشرفت</span><h1>چالش‌های پایتون و داده</h1><p>'.$total.' مسئلهٔ واقعی با هدف، معیار موفقیت و دیتاست مشخص. داخل میزکار بنویس، ارزیابی کن و XP واقعی بگیر — هر مسئله فقط یک‌بار امتیاز دارد.</p></div><dl class="pn-challenges__kpis"><div><dt>تأییدشده</dt><dd>'.fa($doneCount).' <small>از '.fa($total).'</small></dd></div><div><dt>در جریان</dt><dd>'.fa($activeCount).'</dd></div><div><dt>XP چالش‌ها</dt><dd>'.fa($totalXp).'</dd></div><div><dt>پیشرفت</dt><dd>'.fa($total>0?(int)round($doneCount/$total*100):0).'٪</dd></div></dl><div class="pn-challenge-filters" role="group" aria-label="فیلتر چالش‌ها"><input type="search" id="pn-challenge-search" placeholder="جست‌وجوی عنوان…" aria-label="جست‌وجوی چالش" data-challenge-search>';
+    echo '<header class="pn-challenges__hero"><div class="pn-challenges__intro"><div class="pn-challenges__title"><span class="pn-eyebrow">تمرین، اجرا، پیشرفت</span><h1>چالش‌های پایتون و داده</h1><p>'.$total.' مسئلهٔ واقعی با هدف، معیار موفقیت و دیتاست مشخص. داخل میزکار بنویس، ارزیابی کن و XP واقعی بگیر — هر مسئله فقط یک‌بار امتیاز دارد.</p></div><dl class="pn-challenges__kpis"><div><dt>تأییدشده</dt><dd>'.fa($doneCount).' <small>از '.fa($total).'</small></dd></div><div><dt>در جریان</dt><dd>'.fa($activeCount).'</dd></div><div><dt>XP چالش‌ها</dt><dd>'.fa($totalXp).'</dd></div><div><dt>پیشرفت</dt><dd>'.fa($total>0?(int)round($doneCount/$total*100):0).'٪</dd></div></dl></div>';
+    // The filter row is a sibling of the intro, so it keeps the hero's full
+    // width instead of being squeezed into the copy column.
+    echo '<div class="pn-challenge-filters" role="group" aria-label="فیلتر چالش‌ها"><input type="search" id="pn-challenge-search" placeholder="جست‌وجوی عنوان، هدف یا موضوع…" aria-label="جست‌وجوی چالش" autocomplete="off" maxlength="80" data-challenge-search>';
     echo '<select data-challenge-filter="topic" aria-label="موضوع"><option value="">همهٔ موضوع‌ها</option>';
     foreach (array_keys($topics) as $topic) echo '<option value="'.h($topic).'">'.h($topic).'</option>';
     echo '</select><select data-challenge-filter="level" aria-label="سطح"><option value="">همهٔ سطح‌ها</option>';
     foreach (array_keys($levels) as $level) echo '<option value="'.h($level).'">'.h($level).'</option>';
-    echo '</select><select data-challenge-filter="state" aria-label="وضعیت"><option value="">همهٔ وضعیت‌ها</option><option value="new">شروع‌نشده</option><option value="active">در جریان</option><option value="done">تأییدشده</option></select></div></div></header>';
+    echo '</select><select data-challenge-filter="state" aria-label="وضعیت"><option value="">همهٔ وضعیت‌ها</option><option value="new">شروع‌نشده</option><option value="active">در جریان</option><option value="done">تأییدشده</option></select>';
+    echo '<button type="button" class="pn-filter-reset" data-challenge-reset hidden>پاک‌کردن فیلترها</button></div></header>';
     echo '<p role="status" aria-live="polite" data-ws-message></p>';
+    ws_limit_dialog();
 
     $p=PROJECTS[$weeklyIndex];
     echo '<article class="pn-weekly" id="weekly-challenge"><div class="pn-weekly__copy"><span class="pn-weekly__label">چالش هفتگی</span><h2>'.h($p['title']).'</h2><p>'.h($p['goal']).'</p><p class="pn-weekly__dates">از '.h(jdate($weekly['start'])).' تا '.h(jdate(gmdate('Y-m-d H:i:s',strtotime($weekly['end'].' UTC')-1))).' · تعویض دوشنبه، ۰۰:۰۰ UTC</p></div><div class="pn-weekly__action"><span class="pn-weekly__xp">'.fa((int)$p['xp']).' XP با ارزیابی موفق</span>';
@@ -279,11 +302,10 @@ function ws_challenges(array $u): void {
     else { ws_form('create'); echo '<input type="hidden" name="challenge_index" value="'.$weeklyIndex.'"><button class="pn-btn pn-btn--primary">شروع چالش هفته</button></form>'; }
     echo '<a class="pn-weekly__link" href="#challenge-'.$weeklyIndex.'">دیدن در فهرست</a></div></article>';
 
-    echo '<div class="pn-challenges__head"><h2>همهٔ چالش‌ها</h2><span data-challenge-count>'.fa($total).' چالش</span></div>';
-    echo '<p class="pn-challenges__note">امتیاز هر مسئله فقط یک بار ثبت می‌شود؛ شروع یا اجرای عادی جایزه ندارد و پایان هفته دسترسی تمرین را نمی‌بندد.</p>';
+    echo '<div class="pn-projects__section"><div class="pn-projects__head"><span class="pn-projects__head-icon" aria-hidden="true">'.panel_icon('spark',18).'</span><h2>همهٔ چالش‌ها</h2><span class="pn-projects__count" data-challenge-count>'.fa($total).' چالش</span></div><p class="pn-section-note">امتیاز هر مسئله فقط یک بار ثبت می‌شود؛ شروع یا اجرای عادی جایزه ندارد و پایان هفته دسترسی تمرین را نمی‌بندد.</p></div>';
     echo '<div class="pn-challenges__grid">';
     foreach (PROJECTS as $index=>$p) ws_challenge_card($p,(int)$index,$workspaces[$index] ?? null,isset($doneSet[$p['key']]));
-    echo '</div><p class="pn-challenges__empty" data-challenge-empty hidden>چالشی با این فیلتر پیدا نشد. فیلترها را پاک کن تا همهٔ '.fa($total).' چالش را ببینی.</p></section>';
+    echo '</div><div class="pn-empty" data-challenge-empty hidden><span class="pn-empty__icon" aria-hidden="true">'.panel_icon('search',24).'</span><h3>چالشی با این فیلتر پیدا نشد</h3><p>فیلترها را پاک کن تا همهٔ '.fa($total).' چالش را ببینی.</p><button type="button" class="pn-btn pn-btn--ghost" data-challenge-reset>پاک‌کردن فیلترها</button></div></section>';
 }
 function ws_editor(array $u,int $id): void {
     $row=ws_owned((int)$u['id'],$id); $definition=lp_definition((int)$row['catalog_index']); ws_assets();

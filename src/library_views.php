@@ -36,7 +36,7 @@ function ws_library(array $u): void {
     echo '</select><select data-library-filter="level" aria-label="سطح دشواری"><option value="">همهٔ سطح‌ها</option>';
     foreach (array_keys($levels) as $level) echo '<option value="'.h($level).'">'.h($level).'</option>';
     echo '</select><button type="button" class="pn-library-filters" data-library-open-sheet aria-haspopup="dialog" aria-controls="library-sheet">فیلترها <span class="pn-library-filters__count" data-library-filter-count hidden></span></button></div>';
-    echo '<p class="pn-challenges__note" role="status" aria-live="polite" data-library-message></p>';
+    echo '<p class="pn-section-note" role="status" aria-live="polite" data-library-message></p>';
     echo '<div class="pn-challenges__grid" data-library-grid>';
     foreach (PROJECTS as $index=>$p) {
         $index=(int)$index; $held=$state[$index] ?? null; $active=$held!==null && $held['active'];
@@ -54,7 +54,7 @@ function ws_library(array $u): void {
         echo '<a class="pn-challenge__guide" href="/project/'.$index.'">راهنما</a></div></article>';
     }
     echo '</div>';
-    echo '<p class="pn-challenges__empty" data-library-empty hidden>پروژه‌ای با این فیلتر پیدا نشد. عبارت جست‌وجو یا دسته و سطح را تغییر بده، یا فیلترها را پاک کن.</p>';
+    echo '<div class="pn-empty" data-library-empty hidden><span class="pn-empty__icon" aria-hidden="true">'.panel_icon('search',24).'</span><h3>پروژه‌ای با این فیلتر پیدا نشد</h3><p>عبارت جست‌وجو یا دسته و سطح را تغییر بده، یا فیلترها را پاک کن تا کل کاتالوگ را ببینی.</p><button type="button" class="pn-btn pn-btn--ghost" data-library-reset>پاک‌کردن فیلترها</button></div>';
 
     // Mobile filter sheet. It is a native <dialog>, so Escape, focus trapping
     // and the overlay come from the platform; the script only animates it and

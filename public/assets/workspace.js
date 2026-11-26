@@ -51,6 +51,69 @@
     }
     return result;
   }
+  // The plan's active-project ceiling. The server alone decides it: the dialog
+  // is only filled from the refusal payload (limit, active, upgrade), so the
+  // page never keeps a second copy of the quota rule. It stays open until the
+  // reader closes it, unlike an operation message which is transient.
+  const limitDialog = document.querySelector('[data-limit-dialog]');
+  const limitFa = value => Number(value).toLocaleString('fa-IR');
+  function showLimit(body) {
+    if (!limitDialog || !body || body.code !== 'project_limit') return false;
+    const limit = Number(body.limit);
+    const active = Number(body.active);
+    const countNode = limitDialog.querySelector('[data-limit-count]');
+    const track = limitDialog.querySelector('[data-limit-track]');
+    const fill = limitDialog.querySelector('[data-limit-fill]');
+    const plan = limitDialog.querySelector('[data-limit-plan]');
+    const upgrade = limitDialog.querySelector('[data-limit-upgrade]');
+    if (countNode) countNode.textContent = limitFa(active) + ' از ' + limitFa(limit) + ' پروژه';
+    if (track) track.setAttribute('aria-label', 'ظرفیت پروژه‌های فعال: ' + limitFa(active) + ' از ' + limitFa(limit));
+    if (fill) fill.style.setProperty('--pn-limit-ratio', String(limit > 0 ? Math.min(active / limit, 1) : 1));
+    if (plan) {
+      plan.hidden = !body.upgrade;
+      plan.textContent = body.upgrade ? 'ارتقا به پلن «' + body.upgrade + '» ظرفیت بیشتری برای پروژه‌های فعال می‌دهد.' : '';
+    }
+    if (upgrade) upgrade.hidden = !body.upgrade;
+    if (limitDialog.open) return true;
+    if (typeof limitDialog.showModal === 'function') limitDialog.showModal();
+    else limitDialog.setAttribute('open', '');
+    document.body.classList.add('has-sheet');
+    return true;
+  }
+  if (limitDialog) {
+    const reduced = () => window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let closing = false;
+    const finish = () => {
+      closing = false;
+      limitDialog.classList.remove('is-closing');
+      if (typeof limitDialog.close === 'function') limitDialog.close();
+      else limitDialog.removeAttribute('open');
+      document.body.classList.remove('has-sheet');
+    };
+    const closeLimit = () => {
+      if (!limitDialog.open || closing) return;
+      // The exit is short and one-shot; a timer guarantees the dialog closes
+      // even if the animation's end event never arrives.
+      if (reduced()) { finish(); return; }
+      closing = true;
+      const panel = limitDialog.querySelector('.pn-limit__panel');
+      let done = false;
+      const once = () => { if (done) return; done = true; finish(); };
+      limitDialog.classList.add('is-closing');
+      if (panel) panel.addEventListener('animationend', once, { once: true });
+      setTimeout(once, 220);
+    };
+    limitDialog.querySelector('[data-limit-close]')?.addEventListener('click', closeLimit);
+    limitDialog.querySelector('[data-limit-dismiss]')?.addEventListener('click', closeLimit);
+    // A click on the dialog element itself is a click on the backdrop; the
+    // panel is the only child that covers the dialog's own box.
+    limitDialog.addEventListener('click', event => { if (event.target === limitDialog) closeLimit(); });
+    limitDialog.addEventListener('cancel', event => { event.preventDefault(); closeLimit(); });
+  }
+  // The library page runs its own script; it reports the same refusal here so
+  // both surfaces raise one dialog rather than two different messages.
+  document.addEventListener('pn:project-limit', event => showLimit(event.detail));
+
   document.querySelectorAll('[data-confirm]').forEach(button => {
     button.addEventListener('click', event => {
       if (!event.defaultPrevented && !window.confirm(button.dataset.confirm)) event.preventDefault();
@@ -83,7 +146,9 @@
         else if (form.action.endsWith('/admin-template-save')) location.assign('/dashboard/workspace-templates?edit=' + result.id);
         else location.reload();
       } catch (error) {
-        message(error.message);
+        // A quota refusal is a business rule, not a transient failure: it opens
+        // the persistent dialog instead of flashing past in the status line.
+        if (!showLimit(error.body)) message(error.message);
         button.disabled = false;
         button.removeAttribute('aria-busy');
         button.textContent = label;
@@ -2000,7 +2065,9 @@
 })();
 
 /* Challenges index: client-side filtering over the catalogue that is already
-   rendered on the page. Nothing is fetched; counts come from the DOM. */
+   rendered on the page. Nothing is fetched; counts come from the DOM. The
+   search text is the card's own data-search, so a Persian goal or topic matches
+   just like the title, and the reset control is the single way back. */
 (() => {
   const root = document.querySelector('.pn-challenges');
   if (!root) return;
@@ -2009,18 +2076,20 @@
   const cards = Array.from(root.querySelectorAll('[data-challenge]'));
   const count = root.querySelector('[data-challenge-count]');
   const empty = root.querySelector('[data-challenge-empty]');
+  const resets = Array.from(root.querySelectorAll('[data-challenge-reset]'));
   if (!search || !cards.length) return;
 
+  const total = cards.length;
   const norm = value => (value || '').toString().trim().toLowerCase();
   const fa = value => value.toLocaleString('fa-IR');
+  const termCount = shown => (shown === total ? fa(total) + ' چالش' : fa(shown) + ' از ' + fa(total) + ' چالش');
 
   const apply = () => {
     const query = norm(search.value);
     const picks = selects.map(select => [select.dataset.challengeFilter, norm(select.value)]);
     let shown = 0;
     cards.forEach(card => {
-      const title = norm(card.querySelector('.pn-challenge__title')?.textContent);
-      let match = query === '' || title.includes(query);
+      let match = query === '' || (card.dataset.search || '').includes(query);
       picks.forEach(([key, value]) => {
         if (!match || value === '') return;
         match = norm(card.dataset[key]) === value;
@@ -2028,8 +2097,17 @@
       card.hidden = !match;
       if (match) shown++;
     });
-    if (count) count.textContent = termNum(shown) + ' چالش';
+    if (count) count.textContent = termCount(shown);
     if (empty) empty.hidden = shown !== 0;
+    const active = query !== '' || picks.some(([, value]) => value !== '');
+    resets.forEach(button => { button.hidden = !active; });
+  };
+
+  const clearAll = () => {
+    search.value = '';
+    selects.forEach(select => { select.value = ''; });
+    apply();
+    search.focus();
   };
 
   let frame = 0;
@@ -2039,5 +2117,6 @@
   };
   search.addEventListener('input', schedule);
   selects.forEach(select => select.addEventListener('change', apply));
+  resets.forEach(button => button.addEventListener('click', clearAll));
   apply();
 })();

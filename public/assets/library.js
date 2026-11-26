@@ -183,16 +183,9 @@
   }
 
   // ── Save / remove ───────────────────────────────────────────────────────
-  const say = (text, isError = false, upgrade = null) => {
+  const say = (text, isError = false) => {
     if (!message) return;
-    message.replaceChildren(document.createTextNode(text));
-    if (upgrade) {
-      const link = document.createElement('a');
-      link.href = '/courses#plans';
-      link.textContent = 'ارتقا به پلن ' + upgrade;
-      link.style.marginInlineStart = '0.4rem';
-      message.append(link);
-    }
+    message.textContent = text;
     message.dataset.state = isError ? 'error' : 'ok';
   };
 
@@ -311,8 +304,14 @@
       paint(card, false, null);
       say('«' + title + '» از فهرست تو برداشته شد؛ فایل‌هایش تا بازگردانی در سطل بازیافت می‌مانند.');
     } catch (error) {
-      const upgrade = error.body?.code === 'project_limit' ? error.body.upgrade : null;
-      say(error.message, true, upgrade);
+      // The workspace script owns the persistent quota dialog; the library only
+      // reports the refusal and keeps its own inline line for anything else, so
+      // both surfaces explain the limit the same way. An environment without
+      // CustomEvent keeps the inline line and loses nothing else.
+      if (error.body?.code === 'project_limit' && typeof CustomEvent === 'function') {
+        document.dispatchEvent(new CustomEvent('pn:project-limit', { detail: error.body }));
+      }
+      say(error.message, true);
     } finally {
       form.dataset.busy = '';
       // The save form may already be gone from the DOM (the card was repainted)
