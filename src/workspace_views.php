@@ -419,7 +419,7 @@ function ws_challenge_card(array $p,int $index,?array $workspace,bool $done): vo
     // read the DOM: title, goal, description, topic and level are one string.
     $search=implode(' ', [$p['title'],$p['goal'],$p['description'],$p['topic'],$level]);
     echo '<article class="pn-challenge is-'.$state.'" id="challenge-'.$index.'" data-challenge data-topic="'.h($p['topic']).'" data-level="'.h($level).'" data-state="'.$state.'" data-name="'.h($p['title']).'" data-minutes="'.(int)$p['minutes'].'" data-xp="'.(int)$p['xp'].'" data-search="'.h($search).'">';
-    echo '<div class="pn-challenge__top"><span class="pn-challenge__index" aria-hidden="true">'.fa($index+1).'</span><span class="pn-challenge__topic">'.h($p['topic']).'</span><span class="pn-challenge__level">'.h($level).'</span><span class="pn-status '.$labels[$state][0].'">'.$labels[$state][1].'</span></div>';
+    echo '<div class="pn-challenge__top"><span class="pn-challenge__index" aria-hidden="true">'.fa($index+1).'</span><span class="pn-challenge__topic">'.h(ws_topic_label($p['topic'])).'</span><span class="pn-challenge__level">'.h($level).'</span><span class="pn-status '.$labels[$state][0].'">'.$labels[$state][1].'</span></div>';
     echo '<h3 class="pn-challenge__title"><a href="/project/'.$index.'">'.h($p['title']).'</a></h3>';
     echo '<p class="pn-challenge__desc">'.h($p['description']).'</p>';
     echo '<p class="pn-challenge__goal"><span>هدف</span>'.h($p['goal']).'</p>';
@@ -458,7 +458,7 @@ function ws_challenges(array $u): void {
     // width instead of being squeezed into the copy column.
     echo '<div class="pn-challenge-filters" role="group" aria-label="جست‌وجو، فیلتر و ترتیب چالش‌ها"><label class="pn-command__search"><span class="sr-only">جست‌وجوی چالش</span><span class="pn-command__search-icon" aria-hidden="true">'.panel_icon('search',18).'</span><input type="search" id="pn-challenge-search" placeholder="جست‌وجوی عنوان، هدف یا موضوع…" autocomplete="off" maxlength="80" data-challenge-search></label>';
     echo '<label class="pn-command__field"><span>موضوع</span><select data-challenge-filter="topic"><option value="">همه</option>';
-    foreach (array_keys($topics) as $topic) echo '<option value="'.h($topic).'">'.h($topic).'</option>';
+    foreach (array_keys($topics) as $topic) echo '<option value="'.h($topic).'">'.h(ws_topic_label($topic)).'</option>';
     echo '</select></label><label class="pn-command__field"><span>سطح</span><select data-challenge-filter="level"><option value="">همه</option>';
     foreach (array_keys($levels) as $level) echo '<option value="'.h($level).'">'.h($level).'</option>';
     echo '</select></label><label class="pn-command__field"><span>وضعیت</span><select data-challenge-filter="state"><option value="">همه</option><option value="new">شروع‌نشده</option><option value="active">در جریان</option><option value="done">تأییدشده</option></select></label>';
@@ -480,7 +480,7 @@ function ws_challenges(array $u): void {
     foreach (PROJECTS as $index=>$p) ws_challenge_card($p,(int)$index,$workspaces[$index] ?? null,isset($doneSet[$p['key']]));
     echo '</div><div class="pn-empty" data-challenge-empty hidden><span class="pn-empty__icon" aria-hidden="true">'.panel_icon('search',24).'</span><h3>چالشی با این فیلتر پیدا نشد</h3><p>فیلترها را پاک کن تا همهٔ '.fa($total).' چالش را ببینی.</p><button type="button" class="pn-btn pn-btn--ghost" data-challenge-reset>پاک‌کردن فیلترها</button></div>';
     $topicOptions=[''=> 'همه'];
-    foreach ($topics as $topic=>$count) $topicOptions[$topic]=$topic.' ('.fa($count).')';
+    foreach ($topics as $topic=>$count) $topicOptions[$topic]=ws_topic_label($topic).' ('.fa($count).')';
     $levelOptions=[''=> 'همه'];
     foreach ($levels as $level=>$count) $levelOptions[$level]=$level.' ('.fa($count).')';
     ws_filter_sheet('challenge-sheet','فیلتر چالش‌ها','موضوع، سطح و وضعیت را انتخاب کن و «اعمال فیلترها» را بزن؛ نتیجه همان فهرست این صفحه است.',[
