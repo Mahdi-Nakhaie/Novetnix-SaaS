@@ -251,13 +251,45 @@ function t_cases(): void {
     if (trim($out['stdout'])!=="alpha\nbeta" || $out['exit_code']!==0) t_fail('cat: '.json_encode($out));
     t_ok('cat data.txt in the isolated workspace');
 
+    echo "\npython command contract\n";
+    // A line that is not a helper verb is Python. These are the cases the panel
+    // promises, so they are checked through the same HTTP pipeline the browser
+    // uses rather than against the module directly.
+    $hello=t_terminal('pro',$project,$session,'print("Hello NOVENTIX")');
+    if ($hello['state']!=='succeeded' || trim($hello['stdout'])!=='Hello NOVENTIX' || $hello['exit_code']!==0) t_fail('bare print: '.json_encode($hello));
+    t_ok('print("Hello NOVENTIX") → Hello NOVENTIX, exit 0');
+    $sum=t_terminal('pro',$project,$session,'2 + 2');
+    if ($sum['state']!=='succeeded' || trim($sum['stdout'])!=='4' || $sum['exit_code']!==0) t_fail('expression: '.json_encode($sum));
+    t_ok('2 + 2 → 4 (an expression prints its value)');
+    $set=t_terminal('pro',$project,$session,'x = 10');
+    if ($set['state']!=='succeeded' || trim($set['stdout'])!=='' || $set['exit_code']!==0) t_fail('assignment: '.json_encode($set));
+    $gone=t_terminal('pro',$project,$session,'print(x)');
+    if ($gone['state']!=='program_error' || $gone['exit_code']!==1 || !str_contains($gone['stderr'],"NameError: name 'x' is not defined")) t_fail('reset model: '.json_encode($gone));
+    if (str_contains($gone['stderr'],'RUNNER') || substr_count($gone['stderr'],'File "')!==1) t_fail('traceback frames: '.json_encode($gone));
+    t_ok('x = 10 is silent and print(x) is a clean NameError: state resets per command');
+    $syntax=t_terminal('pro',$project,$session,'print(');
+    if ($syntax['state']!=='program_error' || $syntax['exit_code']!==1 || !str_contains($syntax['stderr'],'SyntaxError') || str_contains($syntax['stderr'],'Traceback')) t_fail('syntax: '.json_encode($syntax));
+    t_ok('a syntax error is one clean SyntaxError block, exit 1');
+    $raise=t_terminal('pro',$project,$session,'1/0');
+    if ($raise['state']!=='program_error' || $raise['exit_code']!==1 || !str_contains($raise['stderr'],'ZeroDivisionError')) t_fail('runtime: '.json_encode($raise));
+    t_ok('a runtime exception keeps its own traceback and exit 1');
+    $help=t_terminal('pro',$project,$session,'help');
+    if ($help['state']!=='succeeded' || !str_contains($help['stdout'],'print("Hello NOVENTIX")') || !str_contains($help['stdout'],'python main.py')) t_fail('help: '.json_encode($help));
+    t_ok('help lists the commands that actually exist');
+    $shell=t_terminal('pro',$project,$session,'mkdir demo');
+    if ($shell['state']!=='program_error' || $shell['exit_code']!==2 || !str_contains($shell['stderr'],'not a shell')) t_fail('shell verb: '.json_encode($shell));
+    t_ok('a shell verb says it is not a shell instead of raising a NameError');
+    $listing=t_terminal('pro',$project,$session,'ls');
+    if ($listing['state']!=='succeeded' || str_contains($listing['stdout'],'noventix_terminal.py')) t_fail('internal entrypoint leaked into ls: '.json_encode($listing));
+    t_ok('ls never shows the entrypoint PHP injects');
+
     echo "\nerrors\n";
     $pro=t_project('pro');
     $gs=t_open('pro',$pro);
     $err=t_terminal('pro',$pro,$gs,'rm -rf /');
     if (!in_array($err['state'],['program_error','succeeded'],true)) t_fail('unsupported command state: '.json_encode($err));
-    if ($err['state']!=='program_error' || !str_contains($err['stderr'],'Unsupported command') || $err['exit_code']!==2 || str_contains($err['stderr'],'Traceback')) t_fail('unsupported command: '.json_encode($err));
-    t_ok('unsupported command → one-line stderr message, exit 2, no host shell');
+    if ($err['state']!=='program_error' || !str_contains($err['stderr'],'not a shell') || $err['exit_code']!==2 || str_contains($err['stderr'],'Traceback')) t_fail('unsupported command: '.json_encode($err));
+    t_ok('shell command → one-line "not a shell" message, exit 2, no host shell');
     $err=t_terminal('pro',$pro,$gs,'cat ../../../etc/passwd');
     if ($err['state']!=='program_error' || $err['exit_code']!==2 || !str_contains($err['stderr'],'Only project-relative paths') || str_contains($err['stderr'],'Traceback')) t_fail('path traversal: '.json_encode($err));
     t_ok('path traversal refused with clean message');

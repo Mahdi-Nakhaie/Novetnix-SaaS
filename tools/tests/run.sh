@@ -237,6 +237,11 @@ if wanted terminal || wanted terminal-ui; then
         if wanted terminal-ui; then
             run_suite terminal-ui "$TESTS/tests-terminal-ui.php" "" "TEST_PORT=$PORT"
         fi
+        # The capacity suite seeds its own database and starts last: it measures
+        # wall time with real jobs, so it must not share a run with the others.
+        if wanted concurrency; then
+            run_suite concurrency "$TESTS/tests-concurrency.php" "" "TEST_PORT=$PORT"
+        fi
         stop_server
     fi
 fi
