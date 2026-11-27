@@ -382,7 +382,7 @@ function pp_project_page(array $u,array $project): void {
     // -- The header: what the project is, then one line holding every badge and
     //    both actions, then a brief that says something only this project can.
     echo '<header class="pp-head">';
-    echo '<div class="pp-head__title"><span class="pn-eyebrow">سازمان پروژه</span><h1>'.h((string)$project['title']).'</h1></div>';
+    echo '<div class="pp-head__title"><h1>'.h((string)$project['title']).'</h1></div>';
     echo '<div class="pp-head__line"><ul class="pp-head__chips">';
     if ((int)$project['catalog_index']>=100) echo '<li class="pp-head__chip">'.panel_icon('badge',18).' پروژهٔ کاتالوگ '.fa((int)$project['catalog_index']-99).'</li>';
     else echo '<li class="pp-head__chip">'.panel_icon('folder',18).' میزکار آزاد</li>';
@@ -442,7 +442,7 @@ function pp_notes_page(array $u,array $project): void {
 
     // Title and both ways out on one line, exactly as the hub states its own.
     echo '<header class="pp-head pp-head--page">';
-    echo '<div class="pp-head__title"><span class="pn-eyebrow">'.h((string)$project['title']).'</span><h1>همهٔ یادداشت‌ها</h1></div>';
+    echo '<div class="pp-head__title"><h1>همهٔ یادداشت‌ها</h1></div>';
     echo '<div class="pp-head__line"><ul class="pp-head__chips"><li class="pp-head__chip">'.panel_icon('note',18).' '.fa(count($notes)).' یادداشت</li></ul>';
     echo '<div class="pp-head__actions">';
     echo '<a class="pp-btn pp-btn--ghost" href="'.h($hubHref).'">'.panel_icon('chevron',18).' بازگشت به سازمان پروژه</a>';
