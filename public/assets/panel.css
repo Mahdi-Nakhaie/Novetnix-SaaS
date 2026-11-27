@@ -3727,6 +3727,11 @@ body.is-panel:not(.is-admin) .is-library-reset {
 
 body.is-panel:not(.is-admin) .pn-challenge.is-saved::before { background: var(--pn-brand); }
 
+/* A project already in the list drops its pitch: the card's job is to open the
+   workbench and to point at the guide, so the summary would only repeat what
+   the guide already says. */
+body.is-panel:not(.is-admin) .pn-challenge.is-saved .pn-challenge__desc { display: none; }
+
 body.is-panel:not(.is-admin) .pn-challenge.is-archived::before {
   background: repeating-linear-gradient(180deg, #c9c1d8 0 6px, transparent 6px 12px);
 }
