@@ -9,7 +9,13 @@ declare(strict_types=1);
  */
 
 define('ROOT', getenv('APP_ROOT') ?: '/var/www/noventix');
-putenv('DB_DSN=sqlite:'.(getenv('LIFECYCLE_DB') ?: '/tmp/nv-lifecycle/db.sqlite'));
+$lifecycleDb=getenv('LIFECYCLE_DB') ?: '/tmp/nv-lifecycle/db.sqlite';
+// The suite seeds its own accounts and projects, so a leftover database from a
+// previous run would collide on the fixed phone numbers. Starting clean keeps a
+// second run identical to the first.
+if (is_file($lifecycleDb)) unlink($lifecycleDb);
+@mkdir(dirname($lifecycleDb),0755,true);
+putenv('DB_DSN=sqlite:'.$lifecycleDb);
 require ROOT.'/src/app.php';
 require ROOT.'/src/views.php';
 require ROOT.'/src/workspace_views.php';
@@ -48,7 +54,9 @@ function revision(int $projectId): int {
 // Every probe is its own process: a refusal ends the request with exit, the way
 // it does under the web server, so one refusal cannot leak into the next check.
 function probe_script(int $userId,string $path,array $post,bool $csrf=true): string {
-    $db=(string)getenv('LIFECYCLE_DB');
+    // The child must open the same database as the parent; without an explicit
+    // LIFECYCLE_DB that is the suite's default path, not an empty DSN.
+    $db=(string)(getenv('LIFECYCLE_DB') ?: '/tmp/nv-lifecycle/db.sqlite');
     return "<?php\nputenv(".var_export('DB_DSN=sqlite:'.$db,true).");\n"
         ."\$_SERVER['REQUEST_METHOD']='POST';\n\$_SERVER['REQUEST_URI']='/".$path."';\n"
         ."require ".var_export(ROOT.'/src/app.php',true).";\n"
@@ -226,7 +234,9 @@ echo "page — the lifecycle controls are rendered for the owner\n";
 $viewerRow=q('SELECT * FROM users WHERE id=?',[$erase])->fetch();
 ob_start(); ws_index($viewerRow); $html=(string)ob_get_clean();
 ok(str_contains($html,'action="/workspace/rename"') && str_contains($html,'name="title"'),'each active project offers a rename form');
-ok(str_contains($html,'<form class="stack-form" action="/workspace/rename"'),'the rename form posts natively, so it needs no script and no stuck state');
+// Renaming moved into a dialog (commit 2e9c06e), but it is still a native form
+// that posts to the server, so the card needs no script to stay usable.
+ok(str_contains($html,'<form class="pp-modal__body" action="/workspace/rename" method="post"'),'the rename form posts natively, so it needs no script and no stuck state');
 probe($erase,'workspace/delete',['id'=>$keep,'revision'=>revision($keep)]);
 ob_start(); ws_index($viewerRow); $html=(string)ob_get_clean();
 ok(str_contains($html,'action="/workspace/purge"') && str_contains($html,'name="confirm" value="delete"'),'a recycled project offers a confirmed permanent delete');

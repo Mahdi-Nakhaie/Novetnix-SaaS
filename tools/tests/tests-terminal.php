@@ -276,7 +276,7 @@ function t_cases(): void {
     if ($out['state']!=='succeeded' || trim($out['stdout'])!=='16') t_fail('nested script: '.json_encode($out));
     t_ok('nested script imports its sibling module → 16');
     $out=t_terminal('pro',$pro,$gs,'pwd');
-    if (trim($out['stdout'])!=='.') t_fail('pwd: '.json_encode($out));
+    if (trim($out['stdout'])!=='/workspace') t_fail('pwd: '.json_encode($out));
     $out=t_terminal('pro',$pro,$gs,'ls');
     if (!str_contains($out['stdout'],'datasets/') || !str_contains($out['stdout'],'lib/') || !str_contains($out['stdout'],'main.py')) t_fail('ls root: '.json_encode($out));
     t_ok('pwd and ls show the project working directory');
@@ -290,6 +290,26 @@ function t_cases(): void {
     $err=t_terminal('pro',$pro,$gs,'cd main.py');
     if ($err['exit_code']!==2 || !str_contains($err['stderr'],'Not a directory')) t_fail('cd file: '.json_encode($err));
     t_ok('cd stays inside the workspace and rejects a file path');
+    // A `cd` is only truthful if the next command really starts there, so the
+    // directory is checked through a separate run and through the session row.
+    $out=t_terminal('pro',$pro,$gs,'cd datasets/course');
+    if ($out['state']!=='succeeded' || trim($out['stdout'])!=='/workspace/datasets/course') t_fail('cd into a folder: '.json_encode($out));
+    $out=t_terminal('pro',$pro,$gs,'pwd');
+    if (trim($out['stdout'])!=='/workspace/datasets/course') t_fail('cwd did not persist into the next command: '.json_encode($out));
+    [$status,$state]=t_post('pro','workspace/terminal-state',['id'=>$pro,'session'=>$gs]);
+    if ($status!==200 || ($state['cwd'] ?? null)!=='datasets/course') t_fail('session cwd: '.json_encode($state));
+    t_ok('cd persists in the session and is reported as the project-relative directory');
+    $out=t_terminal('pro',$pro,$gs,'cd ..');
+    if (trim($out['stdout'])!=='/workspace/datasets') t_fail('cd ..: '.json_encode($out));
+    $out=t_terminal('pro',$pro,$gs,'pwd');
+    if (trim($out['stdout'])!=='/workspace/datasets') t_fail('cd .. did not move: '.json_encode($out));
+    $out=t_terminal('pro',$pro,$gs,'cd /workspace');
+    $out=t_terminal('pro',$pro,$gs,'pwd');
+    if (trim($out['stdout'])!=='/workspace') t_fail('back to root: '.json_encode($out));
+    $other=t_open('pro',$pro);
+    $out=t_terminal('pro',$pro,$other,'pwd');
+    if (trim($out['stdout'])!=='/workspace') t_fail('cwd leaked into another session: '.json_encode($out));
+    t_ok('the directory never leaves the project and never leaks into another session');
 
     echo "\nsession lifecycle and ownership\n";
     [$status,$closed]=t_post('pro','workspace/terminal-close',['id'=>$pro,'revision'=>t_revision($pro),'session'=>$gs]);
@@ -328,13 +348,18 @@ function t_cases(): void {
 
     $timeoutSeen=false;
     for ($attempt=0;$attempt<2 && !$timeoutSeen;$attempt++) {
+        $started=microtime(true);
         $run=t_run('pro',$pro,$g4,'python -c "import time; time.sleep(60)"');
         $out=t_wait('pro',(int)$run['local_id'],90);
+        $ran=microtime(true)-$started;
         if (in_array($out['state'],['timeout','cancelled'],true)) $timeoutSeen=true;
     }
     if (!$timeoutSeen) t_fail('no timeout observed');
     if ($out['exit_code']!==1) t_fail('timeout exit code: '.json_encode($out));
-    t_ok('long command ends at the sandbox wall clock ('.$out['state'].") with exit 1");
+    // The plan bought 60 seconds. A run cut short near 25 would mean the
+    // sandbox is still applying a fixed limit instead of the accepted policy.
+    if ($out['state']==='timeout' && $ran<55) t_fail('sandbox stopped early at '.round($ran,1).'s: '.json_encode($out));
+    t_ok('long command ends at the sandbox wall clock ('.$out['state'].', '.round($ran,1).'s) with exit 1');
 
     // Disconnection: the command was started before the client went away and
     // the result stays readable later by id, independent of any live stream.

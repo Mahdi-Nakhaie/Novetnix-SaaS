@@ -82,8 +82,12 @@ echo "\nplan policy the panel reads\n";
 if ($status!==201 || !isset($open['id'],$open['state'],$open['policy'])) ui_bad("open: $status $raw");
 if ($open['policy']['enabled']!==true || $open['policy']['full']!==true) ui_bad('pro is not full: '.$raw);
 if (!array_key_exists('seconds',$open['policy']) || !array_key_exists('remaining',$open)) ui_bad('open lacks seconds/remaining: '.$raw);
-// A full plan reports no ceiling (null) rather than an invented number.
-if ($open['policy']['full'] && ($open['policy']['seconds']!==null || $open['remaining']!==null)) ui_bad('full plan must not invent limits: '.$raw);
+// A full plan has no command ceiling, so `remaining` stays null instead of an
+// invented number. `seconds` is not a limit of that kind: it is the wall clock
+// the sandbox really enforces, so it must be a positive number the plan can
+// honour — never a value the runtime would cut short.
+if ($open['policy']['full'] && $open['remaining']!==null) ui_bad('full plan must not invent a command ceiling: '.$raw);
+if (!is_int($open['policy']['seconds']) || $open['policy']['seconds']<1 || $open['policy']['seconds']>60) ui_bad('seconds is not an enforced ceiling: '.$raw);
 ui_ok('pro open → 201 with state, remaining and policy (enabled, full, seconds)');
 $session=$open['id'];
 $GLOBALS['session']=$session;
