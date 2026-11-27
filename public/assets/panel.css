@@ -44,14 +44,14 @@ body.is-panel.pn-collapsed:not(.is-admin) { --pn-side-w: var(--nv-sidebar-collap
    smaller step, 13px, belongs to the chrome alone: sidebar group names, the
    account line in the top bar and the library's result count. */
 body.is-panel:not(.is-admin) {
-  --pn-text-micro: 0.875rem;   /* 14px — chrome only: sidebar, top bar, counts */
-  --pn-text-plate: 0.9375rem;  /* 15px — state plates, counts, figure labels */
-  --pn-text-small: 1rem;       /* 16px — dates, notes, secondary links      */
-  --pn-text-body: 1.125rem;    /* 18px — descriptions, fields, buttons      */
-  --pn-text-lead: 1.1875rem;   /* 19px — section lead, inner heading        */
-  --pn-text-title: 1.375rem;   /* 22px — card title                         */
-  --pn-text-head: 1.5625rem;   /* 25px — section heading                    */
-  --pn-text-figure: 2rem;      /* 32px — the four figures                   */
+  --pn-text-micro: 0.9375rem;  /* 15px — chrome only: sidebar, top bar, counts */
+  --pn-text-plate: 1.0625rem;  /* 17px — state plates, counts, figure labels */
+  --pn-text-small: 1.125rem;   /* 18px — dates, notes, secondary links      */
+  --pn-text-body: 1.25rem;     /* 20px — descriptions, fields, buttons      */
+  --pn-text-lead: 1.3125rem;   /* 21px — section lead, inner heading        */
+  --pn-text-title: 1.5rem;     /* 24px — card title                         */
+  --pn-text-head: 1.6875rem;   /* 27px — section heading                    */
+  --pn-text-figure: 2.125rem;  /* 34px — the four figures                   */
   --pn-lh-body: 1.9;
   --pn-lh-title: 1.6;
 }
@@ -1732,7 +1732,7 @@ body.is-panel:not(.is-admin) .pn-project {
   flex-direction: column;
   gap: var(--nv-s3);
   min-width: 0;
-  padding: var(--nv-s5);
+  padding: 1.375rem;
   border: 1px solid var(--nv-border);
   border-radius: var(--nv-r-lg);
   background: #fff;
@@ -2370,7 +2370,7 @@ body.is-panel:not(.is-admin) .pn-category__plate {
   border-radius: var(--nv-r-md);
   background: linear-gradient(155deg, #fff, var(--nv-purple-soft));
   color: var(--nv-purple-strong);
-  font-size: 1.25rem;
+  font-size: 1.375rem;
   font-weight: 800;
   box-shadow: inset 0 1px 0 #fff;
 }
@@ -2397,25 +2397,29 @@ body.is-panel:not(.is-admin) .pn-category__main p {
   overflow-wrap: anywhere;
 }
 
-/* The count keeps the pill it always had, now in the card's header. */
+/* A count is a disc, not a stretched pill: one centred number, the same size
+   whether it reads ۰ or ۱۲, in the brand's own purple. */
 body.is-panel:not(.is-admin) .pn-category__count {
-  display: inline-block;
+  display: inline-grid;
+  place-items: center;
   flex: none;
-  padding: 2px var(--nv-s3);
+  min-width: 36px;
+  height: 36px;
+  padding: 0 0.5rem;
   border: 1px solid var(--nv-purple-line);
   border-radius: var(--nv-r-full);
   background: var(--nv-purple-soft);
   color: var(--nv-purple-strong);
   font-size: var(--pn-text-plate);
   font-weight: 800;
-  line-height: 1.8;
+  line-height: 1;
   white-space: nowrap;
 }
 
 body.is-panel:not(.is-admin) .pn-category__count.is-zero {
-  border-color: var(--pn-line);
-  background: var(--nv-surface-2);
-  color: var(--pn-muted);
+  border-color: var(--nv-purple-line);
+  background: var(--nv-purple-soft);
+  color: var(--nv-purple-strong);
 }
 
 body.is-panel:not(.is-admin) .pn-category__actions {
@@ -2645,7 +2649,7 @@ body.is-panel:not(.is-admin) .pn-project {
   body.is-panel:not(.is-admin) .pn-projects { gap: var(--nv-s6); }
   body.is-panel:not(.is-admin) .pn-projects__hero { padding: 1.35rem 1.15rem; }
   body.is-panel:not(.is-admin) .pn-projects__intro h1 {
-    font-size: 1.75rem;
+    font-size: 1.875rem;
     line-height: 1.4;
   }
   body.is-panel:not(.is-admin) .pn-projects__intro p { font-size: var(--pn-text-body); line-height: 2; }
@@ -2672,8 +2676,8 @@ body.is-panel:not(.is-admin) .pn-project {
   body.is-panel:not(.is-admin) .pn-exercise__spine { inset-inline-start: var(--nv-s2); }
   /* A phone tightens the section heading, but never past a card title: the
      heading has to stay a step above the 22px cards it introduces. */
-  body.is-panel:not(.is-admin) .pn-projects__head h2 { font-size: 1.5rem; }
-  body.is-panel:not(.is-admin) .pn-projects__kpis dd { font-size: 1.75rem; }
+  body.is-panel:not(.is-admin) .pn-projects__head h2 { font-size: 1.625rem; }
+  body.is-panel:not(.is-admin) .pn-projects__kpis dd { font-size: 1.875rem; }
   body.is-panel:not(.is-admin) .pn-projects__trash,
   body.is-panel:not(.is-admin) .pn-projects__picker,
   body.is-panel:not(.is-admin) .pn-categories { padding-inline: var(--nv-s4); }
@@ -2690,7 +2694,7 @@ body.is-panel:not(.is-admin) .pn-project {
     padding: var(--nv-s3);
   }
   body.is-panel:not(.is-admin) .pn-projects__kpis dt { font-size: var(--pn-text-plate); }
-  body.is-panel:not(.is-admin) .pn-projects__kpis dd { font-size: 1.6rem; }
+  body.is-panel:not(.is-admin) .pn-projects__kpis dd { font-size: 1.725rem; }
   /* A card's figures stack into rows so no value is ever clipped. */
   body.is-panel:not(.is-admin) .pn-project__meta {
     grid-auto-flow: row;
@@ -2834,7 +2838,7 @@ body.is-panel:not(.is-admin) .pn-challenges__kpis dt {
 
 body.is-panel:not(.is-admin) .pn-challenges__kpis dd {
   margin: 0;
-  font-size: 1.75rem;
+  font-size: 1.875rem;
   font-weight: 800;
   line-height: 1.35;
   letter-spacing: -0.01em;
@@ -3171,7 +3175,7 @@ body.is-panel:not(.is-admin) .pn-challenge__top .pn-status { margin-inline-start
 
 body.is-panel:not(.is-admin) .pn-challenge__title {
   margin: 0.15rem 0 0;
-  font-size: 1.375rem;
+  font-size: 1.5rem;
   font-weight: 800;
   line-height: 1.65;
   letter-spacing: -0.01em;
@@ -3469,7 +3473,7 @@ body.is-panel:not(.is-admin) .pn-limit__close {
   border-radius: var(--nv-r-md);
   background: #fff;
   color: var(--nv-text-2);
-  font-size: 1.125rem;
+  font-size: 1.25rem;
   line-height: 1;
   cursor: pointer;
   transition: border-color var(--nv-t-fast) var(--nv-ease), color var(--nv-t-fast) var(--nv-ease), background-color var(--nv-t-fast) var(--nv-ease);
@@ -3912,7 +3916,7 @@ body.is-panel:not(.is-admin) .pn-sheet__close {
   border-radius: 50%;
   background: #ffffff;
   color: var(--pn-muted);
-  font-size: 1.125rem;
+  font-size: 1.25rem;
   line-height: 1;
   cursor: pointer;
 }
@@ -3967,7 +3971,7 @@ body.is-panel:not(.is-admin) .pn-sheet__chip {
   transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
 }
 
-body.is-panel:not(.is-admin) .pn-sheet__chip span { color: var(--pn-muted); font-size: 0.875rem; font-weight: 700; }
+body.is-panel:not(.is-admin) .pn-sheet__chip span { color: var(--pn-muted); font-size: 1rem; font-weight: 700; }
 
 body.is-panel:not(.is-admin) .pn-sheet__chip:hover { border-color: var(--pn-brand); color: var(--pn-brand); }
 
@@ -4148,18 +4152,48 @@ body.is-panel:not(.is-admin) .pn-project__tags {
   list-style: none;
 }
 
+/* The card's own actions read as buttons, not as links: the same height,
+   the same radius and the same centred label as «بازکردن میزکار». */
 body.is-panel:not(.is-admin) .pn-project__organize {
   display: inline-flex;
   align-items: center;
-  gap: 0.4rem;
-  min-height: 40px;
+  justify-content: center;
+  gap: 0.45rem;
+  min-height: 44px;
+  padding: 0 var(--nv-s4);
+  border: 1px solid var(--nv-border);
+  border-radius: var(--nv-r-md);
+  background: var(--nv-surface-2);
   color: var(--pn-brand);
   font-size: var(--pn-text-small);
   font-weight: 700;
+  text-align: center;
+  text-decoration: none;
+  transition: border-color var(--nv-t-fast) var(--nv-ease), background-color var(--nv-t-fast) var(--nv-ease),
+    color var(--nv-t-fast) var(--nv-ease);
+}
+
+body.is-panel:not(.is-admin) .pn-project__organize:hover {
+  border-color: var(--nv-purple-line);
+  background: var(--pn-brand-soft);
   text-decoration: none;
 }
 
-body.is-panel:not(.is-admin) .pn-project__organize:hover { text-decoration: underline; }
+body.is-panel:not(.is-admin) .pn-project__toolrow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--nv-s2);
+}
+
+body.is-panel:not(.is-admin) .pn-project__toolrow > * { flex: 1 1 0; min-width: 0; }
+
+body.is-panel:not(.is-admin) .pn-project__tool {
+  width: 100%;
+  justify-content: center;
+  min-height: 44px;
+  font-size: var(--pn-text-small);
+  text-align: center;
+}
 
 /* --- Shared pieces of the organisation screen ----------------------------
    One page, four surfaces, one set of measurements. Every value below comes
@@ -4188,7 +4222,7 @@ body.is-panel:not(.is-admin) .pp-lock__list li {
   align-items: flex-start;
   gap: var(--nv-s3);
   color: var(--pn-ink-2);
-  font-size: 1.0625rem;
+  font-size: 1.1875rem;
   line-height: 1.85;
 }
 
@@ -4215,9 +4249,9 @@ body.is-panel:not(.is-admin) .pp-lock__mark {
   color: var(--nv-gold-strong);
 }
 
-body.is-panel:not(.is-admin) .pp-lock__copy h3 { font-size: 1.375rem; line-height: 1.5; }
-body.is-panel:not(.is-admin) .pp-lock__copy p { font-size: 1.0625rem; line-height: var(--pn-lh-body); }
-body.is-panel:not(.is-admin) .pp-lock__plan { font-size: 1rem; }
+body.is-panel:not(.is-admin) .pp-lock__copy h3 { font-size: 1.5rem; line-height: 1.5; }
+body.is-panel:not(.is-admin) .pp-lock__copy p { font-size: 1.1875rem; line-height: var(--pn-lh-body); }
+body.is-panel:not(.is-admin) .pp-lock__plan { font-size: 1.125rem; }
 
 /* --- The page shell ------------------------------------------------------ */
 body.is-panel:not(.is-admin) .pp-hub {
@@ -4236,7 +4270,7 @@ body.is-panel:not(.is-admin) .pp-back {
   min-height: 46px;
   padding-inline-end: var(--nv-s2);
   color: var(--pn-ink-2);
-  font-size: 1.0625rem;
+  font-size: 1.1875rem;
   font-weight: 700;
   text-decoration: none;
   border-radius: var(--nv-r-md);
@@ -4269,13 +4303,15 @@ body.is-panel:not(.is-admin) .pp-head__title { min-width: 0; }
 body.is-panel:not(.is-admin) .pp-head h1 {
   margin: var(--nv-s2) 0 0;
   color: var(--pn-ink);
-  font-size: 2.125rem;
+  font-size: 2.25rem;
   font-weight: 800;
   line-height: 1.32;
   letter-spacing: -0.01em;
   overflow-wrap: anywhere;
 }
 
+/* Badges and buttons share one 44px axis, so the line reads as a single row
+   whether it holds two chips and two buttons or wraps on a narrow screen. */
 body.is-panel:not(.is-admin) .pp-head__line {
   display: flex;
   flex-wrap: wrap;
@@ -4301,13 +4337,13 @@ body.is-panel:not(.is-admin) .pp-head__chip {
   display: inline-flex;
   align-items: center;
   gap: var(--nv-s2);
-  min-height: 38px;
-  padding: 0.25rem var(--nv-s3);
+  min-height: 44px;
+  padding: 0.3rem var(--nv-s4);
   border: 1px solid var(--pn-line);
   border-radius: var(--nv-r-full);
   background: var(--nv-surface-2);
   color: var(--pn-ink-2);
-  font-size: 1.0625rem;
+  font-size: 1.25rem;
   font-weight: 700;
   line-height: 1.5;
 }
@@ -4320,13 +4356,18 @@ body.is-panel:not(.is-admin) .pp-head__chip--lock {
   color: var(--nv-gold-strong);
 }
 
-body.is-panel:not(.is-admin) .pp-head__tag { display: inline-flex; min-width: 0; }
-
 body.is-panel:not(.is-admin) .pp-head__actions {
   display: flex;
   flex: 0 0 auto;
   flex-wrap: wrap;
+  align-items: center;
   gap: var(--nv-s2);
+}
+
+body.is-panel:not(.is-admin) .pp-head__actions .pp-btn {
+  min-height: 44px;
+  padding: 0.4rem var(--nv-s4);
+  font-size: var(--pn-text-small);
 }
 
 /* The brief is the part that says something: it carries the category, the tag
@@ -4337,7 +4378,7 @@ body.is-panel:not(.is-admin) .pp-head__brief {
   border-block-start: 1px solid var(--pn-line);
   max-inline-size: 92ch;
   color: var(--pn-ink-2);
-  font-size: 1.1875rem;
+  font-size: 1.3125rem;
   line-height: 1.9;
 }
 
@@ -4355,12 +4396,65 @@ body.is-panel:not(.is-admin) .pp-meta__head h2 {
   gap: var(--nv-s2);
   margin: 0;
   color: var(--pn-ink);
-  font-size: 1.25rem;
+  font-size: 1.375rem;
   font-weight: 800;
   line-height: 1.5;
 }
 
 body.is-panel:not(.is-admin) .pp-meta__head svg { color: var(--pn-brand); }
+
+/* The tags of the project, at the foot of its information card: a soft plate
+   with a heading, a purple count and the chips themselves. */
+body.is-panel:not(.is-admin) .pp-meta__tags {
+  display: flex;
+  flex-direction: column;
+  gap: var(--nv-s2);
+  margin-block-start: var(--nv-s1);
+  padding: var(--nv-s3) var(--nv-s3) var(--nv-s4);
+  border: 1px solid var(--nv-purple-line);
+  border-radius: var(--nv-r-lg);
+  background: linear-gradient(180deg, var(--nv-purple-soft), var(--nv-surface-1) 70%);
+}
+
+body.is-panel:not(.is-admin) .pp-meta__tagshead {
+  display: flex;
+  align-items: center;
+  gap: var(--nv-s2);
+  min-height: 40px;
+}
+
+body.is-panel:not(.is-admin) .pp-meta__tagshead h3 {
+  display: flex;
+  align-items: center;
+  gap: var(--nv-s2);
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  color: var(--pn-ink);
+  font-size: 1.25rem;
+  font-weight: 800;
+  line-height: 1.5;
+}
+
+body.is-panel:not(.is-admin) .pp-meta__tagshead svg { color: var(--pn-brand); }
+
+body.is-panel:not(.is-admin) .pp-meta__taglist {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--nv-s2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+body.is-panel:not(.is-admin) .pp-meta__tag { display: inline-flex; min-width: 0; }
+
+body.is-panel:not(.is-admin) .pp-meta__tagsempty {
+  margin: 0;
+  color: var(--pn-muted);
+  font-size: 1.1875rem;
+  line-height: 1.8;
+}
 
 body.is-panel:not(.is-admin) .pp-meta__list {
   display: grid;
@@ -4387,7 +4481,7 @@ body.is-panel:not(.is-admin) .pp-meta__row dt {
   gap: var(--nv-s2);
   min-width: 0;
   color: var(--pn-muted);
-  font-size: 1.0625rem;
+  font-size: 1.1875rem;
   font-weight: 500;
   line-height: 1.6;
 }
@@ -4397,7 +4491,7 @@ body.is-panel:not(.is-admin) .pp-meta__row dt svg { flex: 0 0 auto; color: var(-
 body.is-panel:not(.is-admin) .pp-meta__row dd {
   margin: 0;
   color: var(--pn-ink);
-  font-size: 1.125rem;
+  font-size: 1.25rem;
   font-weight: 700;
   line-height: 1.6;
   text-align: end;
@@ -4446,7 +4540,7 @@ body.is-panel:not(.is-admin) .pp-card__headline { flex: 1 1 auto; min-width: 0; 
 body.is-panel:not(.is-admin) .pp-card__head h2 {
   margin: 0;
   color: var(--pn-ink);
-  font-size: 1.5rem;
+  font-size: 1.625rem;
   font-weight: 800;
   line-height: 1.35;
 }
@@ -4454,7 +4548,7 @@ body.is-panel:not(.is-admin) .pp-card__head h2 {
 body.is-panel:not(.is-admin) .pp-card__head p {
   margin: var(--nv-s1) 0 0;
   color: var(--pn-muted);
-  font-size: 1.1875rem;
+  font-size: 1.3125rem;
   line-height: 1.7;
 }
 
@@ -4467,10 +4561,26 @@ body.is-panel:not(.is-admin) .pp-count {
   border-radius: var(--nv-r-full);
   background: var(--nv-surface-2);
   color: var(--pn-ink-2);
-  font-size: 1rem;
+  font-size: 1.25rem;
   font-weight: 700;
   line-height: 1.8;
   white-space: nowrap;
+}
+
+/* A plain number where the count is only a tally, and a purple disc where the
+   count is about tags: the same shape at the same size, one centred digit. */
+body.is-panel:not(.is-admin) .pp-count--round {
+  display: inline-grid;
+  place-items: center;
+  align-self: center;
+  min-width: 36px;
+  height: 36px;
+  padding: 0 0.5rem;
+  border-color: var(--nv-purple-line);
+  background: var(--nv-purple-soft);
+  color: var(--nv-purple-strong);
+  font-weight: 800;
+  line-height: 1;
 }
 
 /* --- Buttons ------------------------------------------------------------- */
@@ -4484,7 +4594,7 @@ body.is-panel:not(.is-admin) .pp-btn {
   border: 1px solid transparent;
   border-radius: var(--nv-r-lg);
   font: inherit;
-  font-size: 1.1875rem;
+  font-size: 1.3125rem;
   font-weight: 700;
   line-height: 1.4;
   text-align: center;
@@ -4523,7 +4633,7 @@ body.is-panel:not(.is-admin) .pp-btn:focus-visible {
 }
 
 body.is-panel:not(.is-admin) .pp-btn:disabled { cursor: progress; opacity: 0.7; }
-body.is-panel:not(.is-admin) .pp-btn--sm { min-height: 46px; padding: 0.5rem var(--nv-s4); font-size: 1.0625rem; }
+body.is-panel:not(.is-admin) .pp-btn--sm { min-height: 46px; padding: 0.5rem var(--nv-s4); font-size: 1.1875rem; }
 
 /* An icon-only action keeps a 46px target, and never relies on a tooltip. */
 body.is-panel:not(.is-admin) .pp-chip-btn {
@@ -4549,6 +4659,21 @@ body.is-panel:not(.is-admin) .pp-chip-btn:hover {
   color: var(--nv-danger);
 }
 
+/* A tag's ✕ is not a delete target with a red disc under it: the icon itself
+   turns red on a light tint, and the radius stays tight so it reads as part of
+   the chip it removes. */
+body.is-panel:not(.is-admin) .pp-chip-btn--tag {
+  border-radius: var(--nv-r-sm);
+  color: var(--pn-muted);
+}
+
+body.is-panel:not(.is-admin) .pp-chip-btn--tag:hover,
+body.is-panel:not(.is-admin) .pp-chip-btn--tag:focus-visible {
+  border-color: transparent;
+  background: transparent;
+  color: var(--nv-danger);
+}
+
 body.is-panel:not(.is-admin) .pp-chip-btn:focus-visible { outline: 2px solid var(--pn-brand); outline-offset: 2px; }
 
 body.is-panel:not(.is-admin) .pp-link-btn {
@@ -4560,7 +4685,7 @@ body.is-panel:not(.is-admin) .pp-link-btn {
   background: transparent;
   color: var(--pn-brand);
   font: inherit;
-  font-size: 1.0625rem;
+  font-size: 1.1875rem;
   font-weight: 700;
   cursor: pointer;
 }
@@ -4572,7 +4697,7 @@ body.is-panel:not(.is-admin) .pp-link-btn[hidden] { display: none; }
 body.is-panel:not(.is-admin) .pp-hint {
   margin: 0;
   color: var(--pn-muted);
-  font-size: 1.0625rem;
+  font-size: 1.1875rem;
   line-height: var(--pn-lh-body);
 }
 
@@ -4581,7 +4706,7 @@ body.is-panel:not(.is-admin) .pp-status {
   min-height: 0;
   margin: 0;
   color: var(--pn-ink-2);
-  font-size: 1.125rem;
+  font-size: 1.25rem;
   line-height: 1.7;
 }
 
@@ -4629,14 +4754,14 @@ body.is-panel:not(.is-admin) .pp-field__label,
 body.is-panel:not(.is-admin) .pp-hub label > span:not(.sr-only) {
   display: block;
   color: var(--pn-ink-2);
-  font-size: 1.25rem;
+  font-size: 1.375rem;
   font-weight: 700;
   line-height: 1.5;
 }
 
 body.is-panel:not(.is-admin) .pp-field__label small {
   color: var(--pn-muted);
-  font-size: 1.0625rem;
+  font-size: 1.1875rem;
   font-weight: 500;
 }
 
@@ -4694,7 +4819,7 @@ body.is-panel:not(.is-admin) .pp-hub textarea {
   background: var(--nv-surface-1);
   color: var(--pn-ink);
   font: inherit;
-  font-size: 1.1875rem;
+  font-size: 1.3125rem;
   line-height: 1.5;
   transition: border-color var(--nv-t-fast) var(--nv-ease), box-shadow var(--nv-t-fast) var(--nv-ease),
     background-color var(--nv-t-fast) var(--nv-ease);
@@ -4762,7 +4887,7 @@ body.is-panel:not(.is-admin) :is(.pp-select, .nv-select) select {
   min-height: 54px;
   padding-inline: var(--nv-s4) 2.875rem;
   color: var(--pn-ink);
-  font-size: 1.1875rem;
+  font-size: 1.3125rem;
   line-height: 1.5;
   background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23707a85' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9.5l6 6 6-6'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
@@ -4805,7 +4930,7 @@ body.nv-js.is-panel:not(.is-admin) .nv-select__trigger {
   background: var(--nv-surface-1);
   color: var(--pn-ink);
   font: inherit;
-  font-size: 1.1875rem;
+  font-size: 1.3125rem;
   line-height: 1.5;
   text-align: start;
   cursor: pointer;
@@ -4872,7 +4997,7 @@ body.nv-js.is-panel:not(.is-admin) .nv-select__menu {
   max-height: min(22rem, 60vh);
   overflow-y: auto;
   padding: var(--nv-s2);
-  border: 1px solid var(--nv-border);
+  border: 0;
   border-radius: var(--nv-r-lg);
   background: var(--nv-surface-1);
   box-shadow: var(--nv-shadow-md);
@@ -4892,7 +5017,7 @@ body.nv-js.is-panel:not(.is-admin) .nv-select__option {
   padding: 0 var(--nv-s4);
   border-radius: var(--nv-r-md);
   color: var(--pn-ink);
-  font-size: 1.1875rem;
+  font-size: 1.3125rem;
   line-height: 1.5;
   cursor: pointer;
 }
@@ -4978,7 +5103,7 @@ body.pp-js.is-panel:not(.is-admin) .pp-date__trigger {
   background: var(--nv-surface-1);
   color: var(--pn-ink);
   font: inherit;
-  font-size: 1.1875rem;
+  font-size: 1.3125rem;
   font-weight: 700;
   line-height: 1.5;
   text-align: start;
@@ -5029,7 +5154,7 @@ body.pp-js.is-panel:not(.is-admin) .pp-datepicker__head {
 
 body.pp-js.is-panel:not(.is-admin) .pp-datepicker__month {
   color: var(--pn-ink);
-  font-size: 1.25rem;
+  font-size: 1.375rem;
   font-weight: 800;
 }
 
@@ -5060,7 +5185,7 @@ body.pp-js.is-panel:not(.is-admin) .pp-datepicker__row {
 body.pp-js.is-panel:not(.is-admin) .pp-datepicker__weekdays {
   margin-block-end: var(--nv-s1);
   color: var(--pn-muted);
-  font-size: 1rem;
+  font-size: 1.125rem;
   font-weight: 700;
   text-align: center;
 }
@@ -5079,7 +5204,7 @@ body.pp-js.is-panel:not(.is-admin) .pp-datepicker__day {
   background: transparent;
   color: var(--pn-ink);
   font: inherit;
-  font-size: 1.125rem;
+  font-size: 1.25rem;
   font-weight: 500;
   cursor: pointer;
 }
@@ -5121,7 +5246,7 @@ body.pp-js.is-panel:not(.is-admin) .pp-datepicker__quick {
   background: var(--nv-surface-1);
   color: var(--pn-ink-2);
   font: inherit;
-  font-size: 1.0625rem;
+  font-size: 1.1875rem;
   font-weight: 700;
   cursor: pointer;
   transition: background-color var(--nv-t-fast) var(--nv-ease), color var(--nv-t-fast) var(--nv-ease);
@@ -5175,7 +5300,7 @@ body.is-panel:not(.is-admin) .pp-tag {
   border-radius: var(--nv-r-full);
   background: var(--nv-surface-2);
   color: var(--pn-ink-2);
-  font-size: 1.0625rem;
+  font-size: 1.1875rem;
   font-weight: 700;
   line-height: 1.5;
   white-space: nowrap;
@@ -5194,7 +5319,7 @@ body.is-panel:not(.is-admin) .pp-tag--add {
   background: transparent;
   color: var(--pn-ink-2);
   font: inherit;
-  font-size: 1.0625rem;
+  font-size: 1.1875rem;
   font-weight: 700;
   cursor: pointer;
   transition: background-color var(--nv-t-fast) var(--nv-ease), border-color var(--nv-t-fast) var(--nv-ease),
@@ -5210,38 +5335,39 @@ body.is-panel:not(.is-admin) .pp-tag--add:hover {
 
 body.is-panel:not(.is-admin) .pp-tag--add:focus-visible { outline: 2px solid var(--pn-brand); outline-offset: 2px; }
 
-/* --- Managing every tag, folded away until it is needed ------------------ */
+/* --- Every tag, always open ---------------------------------------------- */
+/* The panel used to fold itself away, which hid both the list and the delete
+   action. It is a card now: a white surface with its own header, nothing
+   nested inside it. */
 body.is-panel:not(.is-admin) .pp-tags__manage {
-  margin-block-start: var(--nv-s2);
+  margin-block-start: var(--nv-s3);
   border: 1px solid var(--pn-line);
   border-radius: var(--nv-r-lg);
-  background: var(--nv-surface-2);
+  background: var(--nv-surface-1);
+  overflow: hidden;
 }
 
-body.is-panel:not(.is-admin) .pp-tags__manage > summary {
+body.is-panel:not(.is-admin) .pp-tags__mhead {
   display: flex;
   align-items: center;
   gap: var(--nv-s2);
-  min-height: 54px;
+  min-height: 56px;
   padding-inline: var(--nv-s4);
+  border-block-end: 1px solid var(--pn-line);
   color: var(--pn-ink);
-  font-size: 1.0625rem;
+  font-size: 1.3125rem;
   font-weight: 700;
-  cursor: pointer;
-  list-style: none;
 }
 
-body.is-panel:not(.is-admin) .pp-tags__manage > summary::-webkit-details-marker { display: none; }
-body.is-panel:not(.is-admin) .pp-tags__manage > summary svg { color: var(--pn-muted); }
-body.is-panel:not(.is-admin) .pp-tags__manage > summary .pp-count { margin-inline-start: auto; }
-body.is-panel:not(.is-admin) .pp-tags__manage[open] > summary { border-block-end: 1px solid var(--pn-line); }
-body.is-panel:not(.is-admin) .pp-tags__manage > summary:focus-visible { outline: 2px solid var(--pn-brand); outline-offset: -2px; }
+body.is-panel:not(.is-admin) .pp-tags__mhead svg { flex: none; color: var(--pn-muted); }
+body.is-panel:not(.is-admin) .pp-tags__mtitle { flex: 1 1 auto; min-width: 0; }
 
 body.is-panel:not(.is-admin) .pp-tags__body {
   display: flex;
   flex-direction: column;
   gap: var(--nv-s4);
   padding: var(--nv-s4);
+  background: var(--nv-surface-1);
 }
 
 body.is-panel:not(.is-admin) .pp-tag-create {
@@ -5261,7 +5387,7 @@ body.is-panel:not(.is-admin) .pp-tag-create label {
 
 body.is-panel:not(.is-admin) .pp-tag-create label > span {
   color: var(--pn-ink-2);
-  font-size: 1.0625rem;
+  font-size: 1.1875rem;
   font-weight: 700;
 }
 
@@ -5292,12 +5418,12 @@ body.is-panel:not(.is-admin) .pp-tag__name {
   gap: var(--nv-s2);
   min-width: 0;
   color: var(--pn-ink);
-  font-size: 1.0625rem;
+  font-size: 1.1875rem;
   font-weight: 700;
   overflow-wrap: anywhere;
 }
 
-body.is-panel:not(.is-admin) .pp-tag__name small { color: var(--pn-muted); font-size: 1rem; font-weight: 500; }
+body.is-panel:not(.is-admin) .pp-tag__name small { color: var(--pn-muted); font-size: 1.125rem; font-weight: 500; }
 
 /* --- Sticky notes --------------------------------------------------------
    The writing box, then a card of its own holding the notes as paper: a rail
@@ -5328,7 +5454,7 @@ body.is-panel:not(.is-admin) .pp-note-create__fields label {
 
 body.is-panel:not(.is-admin) .pp-note-create__fields label > span {
   color: var(--pn-ink-2);
-  font-size: 1.0625rem;
+  font-size: 1.1875rem;
   font-weight: 700;
   line-height: 1.5;
 }
@@ -5343,7 +5469,7 @@ body.is-panel:not(.is-admin) .pp-note-create__foot {
   justify-content: space-between;
 }
 
-body.is-panel:not(.is-admin) .pp-note-create__foot small { color: var(--pn-muted); font-size: 1rem; }
+body.is-panel:not(.is-admin) .pp-note-create__foot small { color: var(--pn-muted); font-size: 1.125rem; }
 
 /* The card the notes live in: its own surface, inside the notes section. */
 body.is-panel:not(.is-admin) .pp-notes__railcard {
@@ -5368,7 +5494,7 @@ body.is-panel:not(.is-admin) .pp-notes__railhead {
 body.is-panel:not(.is-admin) .pp-notes__railhead h3 {
   margin: 0;
   color: var(--pn-ink);
-  font-size: 1.125rem;
+  font-size: 1.25rem;
   font-weight: 800;
   line-height: 1.5;
 }
@@ -5376,7 +5502,7 @@ body.is-panel:not(.is-admin) .pp-notes__railhead h3 {
 body.is-panel:not(.is-admin) .pp-notes__railhead p {
   margin: 0;
   color: var(--pn-muted);
-  font-size: 1rem;
+  font-size: 1.125rem;
   line-height: 1.6;
 }
 
@@ -5483,7 +5609,7 @@ body.is-panel:not(.is-admin) .pp-note__pin {
 body.is-panel:not(.is-admin) .pp-note__stamp {
   margin: 0 auto 0 0;
   color: var(--nv-gold-strong);
-  font-size: 0.9375rem;
+  font-size: 1.0625rem;
   font-weight: 700;
   letter-spacing: 0.01em;
   opacity: 0.85;
@@ -5500,7 +5626,7 @@ body.is-panel:not(.is-admin) .pp-note__title input {
   padding: 0 var(--nv-s2);
   border-color: transparent;
   background: transparent;
-  font-size: 1.1875rem;
+  font-size: 1.3125rem;
   font-weight: 800;
   color: var(--pn-ink);
   overflow: hidden;
@@ -5514,7 +5640,7 @@ body.is-panel:not(.is-admin) .pp-note__body textarea {
   border-color: transparent;
   background: transparent;
   color: var(--pn-ink);
-  font-size: 1.125rem;
+  font-size: 1.25rem;
   line-height: 1.85;
 }
 
@@ -5538,13 +5664,13 @@ body.is-panel:not(.is-admin) .pp-note__foot {
 body.is-panel:not(.is-admin) .pp-note__foot .pp-btn {
   min-height: 42px;
   padding: 0.35rem var(--nv-s3);
-  font-size: 1rem;
+  font-size: 1.125rem;
 }
 
 body.is-panel:not(.is-admin) .pp-save-state {
   min-width: 0;
   color: var(--nv-gold-strong);
-  font-size: 1rem;
+  font-size: 1.125rem;
   font-weight: 500;
   line-height: 1.7;
 }
@@ -5568,7 +5694,7 @@ body.is-panel:not(.is-admin) .pp-notes__foot {
 
 body.is-panel:not(.is-admin) .pp-notes__tally {
   color: var(--pn-ink-2);
-  font-size: 1rem;
+  font-size: 1.125rem;
   font-weight: 700;
 }
 
@@ -5596,6 +5722,33 @@ body.is-panel:not(.is-admin) .pp-modal::backdrop {
   background: rgb(28 19 40 / 0.55);
 }
 
+/* The rename popup: one field, and an entrance that reads as the card rising
+   into place rather than appearing. The same motion is used by the task editor,
+   so a popup behaves the same wherever it is opened from. */
+body.is-panel:not(.is-admin) .pn-rename { width: min(520px, calc(100vw - 2rem)); }
+
+body.is-panel:not(.is-admin) .pn-rename .pp-modal__panel,
+body.is-panel:not(.is-admin) .pn-rename[open] .pp-modal__panel {
+  animation: pn-rename-in 0.42s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+body.is-panel:not(.is-admin) .pn-rename[open]::backdrop {
+  animation: pp-backdrop-in 0.3s var(--nv-ease) both;
+}
+
+@keyframes pn-rename-in {
+  0% { opacity: 0; transform: translateY(20px) scale(0.94); }
+  60% { opacity: 1; }
+  100% { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body.is-panel:not(.is-admin) .pn-rename .pp-modal__panel,
+  body.is-panel:not(.is-admin) .pn-rename[open]::backdrop,
+  body.is-panel:not(.is-admin) .pp-task__modal[open] .pp-modal__panel,
+  body.is-panel:not(.is-admin) .pp-task__modal[open]::backdrop { animation: none; }
+}
+
 body.is-panel:not(.is-admin) .pp-modal__panel {
   display: flex;
   flex-direction: column;
@@ -5619,7 +5772,7 @@ body.is-panel:not(.is-admin) .pp-modal__head {
 body.is-panel:not(.is-admin) .pp-modal__head h2 {
   margin: 0;
   color: var(--pn-ink);
-  font-size: 1.5rem;
+  font-size: 1.625rem;
   font-weight: 800;
   line-height: 1.4;
 }
@@ -5628,7 +5781,7 @@ body.is-panel:not(.is-admin) .pp-modal__head p {
   margin: var(--nv-s1) 0 0;
   max-inline-size: 48ch;
   color: var(--pn-muted);
-  font-size: 1.0625rem;
+  font-size: 1.1875rem;
   line-height: 1.7;
 }
 
@@ -5691,7 +5844,7 @@ body.is-panel:not(.is-admin) .pp-search input[type="search"] {
   background: transparent;
   color: var(--pn-ink);
   font: inherit;
-  font-size: 1.1875rem;
+  font-size: 1.3125rem;
   line-height: 1.5;
   appearance: none;
   -webkit-appearance: none;
@@ -5752,7 +5905,7 @@ body.is-panel:not(.is-admin) .pp-task-create > summary {
   gap: var(--nv-s3);
   min-height: 58px;
   color: var(--pn-ink);
-  font-size: 1.1875rem;
+  font-size: 1.3125rem;
   font-weight: 700;
   cursor: pointer;
   list-style: none;
@@ -5773,7 +5926,7 @@ body.is-panel:not(.is-admin) .pp-task-create__mark {
 
 body.is-panel:not(.is-admin) .pp-task-create__hint {
   color: var(--pn-muted);
-  font-size: 1rem;
+  font-size: 1.125rem;
   font-weight: 500;
 }
 
@@ -5868,7 +6021,7 @@ body.is-panel:not(.is-admin) .pp-task__body { min-width: 0; padding-block-start:
 body.is-panel:not(.is-admin) .pp-task__title {
   margin: 0;
   color: var(--pn-ink);
-  font-size: 1.25rem;
+  font-size: 1.375rem;
   font-weight: 700;
   line-height: 1.55;
   overflow-wrap: anywhere;
@@ -5884,7 +6037,7 @@ body.is-panel:not(.is-admin) .pp-task__desc {
   margin: var(--nv-s1) 0 0;
   overflow: hidden;
   color: var(--pn-ink-2);
-  font-size: 1.1875rem;
+  font-size: 1.3125rem;
   line-height: 1.75;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
@@ -5899,7 +6052,7 @@ body.is-panel:not(.is-admin) .pp-task__meta {
   gap: var(--nv-s2) var(--nv-s3);
   margin-block-start: var(--nv-s2);
   color: var(--pn-muted);
-  font-size: 1.0625rem;
+  font-size: 1.1875rem;
 }
 
 body.is-panel:not(.is-admin) .pp-task__stamp { color: var(--pn-muted); }
@@ -5928,7 +6081,7 @@ body.is-panel:not(.is-admin) .pp-chip {
   border-radius: var(--nv-r-full);
   background: var(--nv-surface-2);
   color: var(--pn-ink-2);
-  font-size: 1.0625rem;
+  font-size: 1.1875rem;
   font-weight: 700;
   line-height: 1.5;
   white-space: nowrap;
@@ -5941,31 +6094,49 @@ body.is-panel:not(.is-admin) .pp-chip--high { border-color: var(--nv-danger-line
 body.is-panel:not(.is-admin) .pp-chip--normal { border-color: var(--nv-border); background: var(--nv-surface-2); color: var(--pn-ink-2); }
 body.is-panel:not(.is-admin) .pp-chip--low { border-color: transparent; background: transparent; color: var(--pn-muted); }
 
-body.is-panel:not(.is-admin) .pp-task__delete { display: inline-flex; align-self: start; }
+body.is-panel:not(.is-admin) .pp-task__delete { display: inline-flex; }
+
+/* Edit and delete sit as one pair at the end of the row, both the same target
+   size, both the same distance from the text. */
+body.is-panel:not(.is-admin) .pp-task__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--nv-s1);
+  align-self: start;
+}
+
+body.is-panel:not(.is-admin) .pp-chip-btn--edit:hover,
+body.is-panel:not(.is-admin) .pp-chip-btn--edit:focus-visible {
+  border-color: var(--nv-purple-line);
+  background: var(--pn-brand-soft);
+  color: var(--pn-brand);
+}
 
 /* --- Editing is its own interface ---------------------------------------- */
-body.is-panel:not(.is-admin) .pp-task__edit {
-  padding: 0 var(--nv-s4);
-  border-block-start: 1px solid var(--pn-line);
-}
-
-body.is-panel:not(.is-admin) .pp-task__edit > summary {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--nv-s2);
-  min-height: 52px;
-  color: var(--pn-brand);
-  font-size: 1.0625rem;
-  font-weight: 700;
-  cursor: pointer;
-  list-style: none;
-}
-
-body.is-panel:not(.is-admin) .pp-task__edit > summary::-webkit-details-marker { display: none; }
-body.is-panel:not(.is-admin) .pp-task__edit > summary:focus-visible { outline: 2px solid var(--pn-brand); outline-offset: 2px; border-radius: var(--nv-r-sm); }
-body.is-panel:not(.is-admin) .pp-task__edit[open] { padding-block-end: var(--nv-s4); background: var(--nv-surface-2); border-end-start-radius: var(--nv-r-lg); border-end-end-radius: var(--nv-r-lg); }
-body.is-panel:not(.is-admin) .pp-task__edit[open] > summary { color: var(--pn-ink); }
+/* The whole task, in a popup: the row stays a summary to read, and every field
+   is editable in one place. */
+body.is-panel:not(.is-admin) .pp-task__modal { width: min(680px, calc(100vw - 2rem)); }
+body.is-panel:not(.is-admin) .pp-task__modal .pp-modal__body { gap: var(--nv-s3); }
 body.is-panel:not(.is-admin) .pp-task__form { min-width: 0; }
+body.is-panel:not(.is-admin) .pp-task__form .pp-form-field--wide { grid-column: 1 / -1; }
+
+body.is-panel:not(.is-admin) .pp-task__modal[open] .pp-modal__panel {
+  animation: pp-modal-in var(--nv-t-slow) var(--nv-ease) both;
+}
+
+body.is-panel:not(.is-admin) .pp-task__modal[open]::backdrop {
+  animation: pp-backdrop-in var(--nv-t-slow) var(--nv-ease) both;
+}
+
+@keyframes pp-modal-in {
+  from { opacity: 0; transform: translateY(14px) scale(0.97); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes pp-backdrop-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
 
 /* --- Empty and filtered states ------------------------------------------- */
 body.is-panel:not(.is-admin) .pp-notes__empty,
@@ -5988,7 +6159,7 @@ body.is-panel:not(.is-admin) .pp-tasks__none[hidden] { display: none; }
 body.is-panel:not(.is-admin) .pp-notes__empty strong,
 body.is-panel:not(.is-admin) .pp-tasks__empty strong {
   color: var(--pn-ink);
-  font-size: 1.25rem;
+  font-size: 1.375rem;
   font-weight: 700;
 }
 
@@ -5996,7 +6167,7 @@ body.is-panel:not(.is-admin) .pp-notes__empty p,
 body.is-panel:not(.is-admin) .pp-tasks__empty p {
   margin: 0;
   max-inline-size: 44ch;
-  font-size: 1.0625rem;
+  font-size: 1.1875rem;
   line-height: var(--pn-lh-body);
 }
 
@@ -6006,7 +6177,7 @@ body.is-panel:not(.is-admin) .pp-tasks__none {
   border-radius: var(--nv-r-md);
   background: var(--nv-surface-2);
   color: var(--pn-ink-2);
-  font-size: 1.0625rem;
+  font-size: 1.1875rem;
   text-align: center;
 }
 
@@ -6038,7 +6209,7 @@ body.is-panel:not(.is-admin) .pp-tasks__none {
 @media (max-width: 900px) {
   body.is-panel:not(.is-admin) .pp-form-grid--controls { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 
-  body.is-panel:not(.is-admin) .pp-head h1 { font-size: 1.875rem; }
+  body.is-panel:not(.is-admin) .pp-head h1 { font-size: 2rem; }
 }
 
 @media (max-width: 760px) {
@@ -6084,13 +6255,12 @@ body.is-panel:not(.is-admin) .pp-tasks__none {
     grid-template-columns: auto minmax(0, 1fr);
   }
 
-  body.is-panel:not(.is-admin) .pp-task__delete {
+  body.is-panel:not(.is-admin) .pp-task__actions {
     grid-column: 2 / -1;
     justify-self: end;
     margin-block-start: calc(-1 * var(--nv-s2));
   }
 
-  body.is-panel:not(.is-admin) .pp-task__edit { padding-inline: var(--nv-s3); }
   body.is-panel:not(.is-admin) .pp-task__meta { gap: var(--nv-s1) var(--nv-s2); }
 
   /* One note and a sliver of the next: the rail reads as something to swipe. */
