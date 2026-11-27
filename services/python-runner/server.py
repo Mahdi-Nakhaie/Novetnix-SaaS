@@ -43,6 +43,68 @@ REPORT_GRACE_SECONDS = 5
 DEFAULT_LIMITS = {'memory_mb': 512, 'cpu_millis': 1000, 'seconds': 40, 'concurrent_runs': 1}
 
 
+# A plan says what one job may ask for. It says nothing about how many of those
+# jobs the host can hold at the same time, and the two are different numbers: a
+# 4-run Pro plan asks for 8 GB and 8 cores, while the server has 2 cores and
+# under 4 GB of RAM. Admission below is what keeps the host alive; these
+# defaults come from that measured capacity and an operator can raise them after
+# adding hardware, without touching the plan table.
+def capacity(name, default):
+    raw = os.environ.get(name)
+    try:
+        value = int(raw) if raw is not None else default
+    except ValueError:
+        return default
+    return value if value > 0 else default
+
+
+MAX_ACTIVE_JOBS = capacity('RUNNER_MAX_ACTIVE_JOBS', 4)
+MEMORY_BUDGET_MB = capacity('RUNNER_MEMORY_BUDGET_MB', 2048)
+CPU_BUDGET_MILLIS = capacity('RUNNER_CPU_BUDGET_MILLIS', 2000)
+
+
+class CapacityError(RuntimeError):
+    """The runner cannot accept another job right now."""
+
+
+class OwnerCapacityError(CapacityError):
+    """This owner already holds every execution their plan allows."""
+
+
+class Admission:
+    """Host-side capacity gate for the sandboxes running at this moment.
+
+    A job is admitted only while the sandboxes already running leave room for
+    its own memory and CPU ceilings and the active count stays under the host
+    ceiling. The reservation is released in the worker's finally block, so a
+    success, a failure, a timeout and a cancellation all hand the slot back.
+    """
+
+    def __init__(self, max_active, memory_mb, cpu_millis):
+        self.max_active = max_active
+        self.memory_mb = memory_mb
+        self.cpu_millis = cpu_millis
+        self._active = {}
+        self._lock = threading.Lock()
+
+    def admit(self, identifier, limits):
+        with self._lock:
+            if identifier in self._active:
+                return False
+            if len(self._active) >= self.max_active:
+                return False
+            memory = sum(m for m, _ in self._active.values()) + limits['memory_mb']
+            cpu = sum(c for _, c in self._active.values()) + limits['cpu_millis']
+            if memory > self.memory_mb or cpu > self.cpu_millis:
+                return False
+            self._active[identifier] = (limits['memory_mb'], limits['cpu_millis'])
+            return True
+
+    def release(self, identifier):
+        with self._lock:
+            self._active.pop(identifier, None)
+
+
 def job_limits(payload):
     raw = payload.get('limits')
     if raw is None:
@@ -200,8 +262,9 @@ def execute(job, image, cancelled):
 
 
 class Queue:
-    def __init__(self, path):
+    def __init__(self, path, admission=None):
         self.path = str(path)
+        self.admission = admission or Admission(MAX_ACTIVE_JOBS, MEMORY_BUDGET_MB, CPU_BUDGET_MILLIS)
         self.inputs = Path(self.path + '.inputs')
         if self.inputs.is_symlink():
             raise ValueError('Input storage must not be a symlink.')
@@ -249,13 +312,13 @@ class Queue:
             now = time.time()
             db.execute("DELETE FROM jobs WHERE created<? AND state NOT IN ('queued','running','cancelling')", (now - 86400,))
             if db.execute('SELECT COUNT(*) FROM jobs').fetchone()[0] >= 500:
-                raise OverflowError('History capacity reached.')
+                raise CapacityError('History capacity reached.')
             if db.execute("SELECT COUNT(*) FROM jobs WHERE state IN ('queued','running','cancelling')").fetchone()[0] >= 32:
-                raise OverflowError('Queue is full.')
+                raise CapacityError('Queue is full.')
             # The per-owner ceiling is the plan's number of simultaneous
             # runs, sent with the job and clamped in job_limits().
             if db.execute("SELECT COUNT(*) FROM jobs WHERE owner=? AND state IN ('queued','running','cancelling')", (owner,)).fetchone()[0] >= limits['concurrent_runs']:
-                raise OverflowError('An execution is already active for this owner.')
+                raise OwnerCapacityError('An execution is already active for this owner.')
             identifier = str(uuid.uuid4())
             input_path = self.inputs / (identifier + '.json')
             with input_path.open('xb') as stream:
@@ -294,28 +357,45 @@ class Queue:
         (self.inputs / (identifier + '.json')).unlink(missing_ok=True)
 
     def claim(self):
+        # The job is admitted and recorded as running in the same step, so two
+        # workers can never both pass on the last slot and no job can be
+        # executed twice. A payload that cannot be read is closed as a runner
+        # fault instead of being claimed and failing later in the sandbox.
         with self.connect() as db:
             db.execute('BEGIN IMMEDIATE')
-            row = db.execute("SELECT * FROM jobs WHERE state='queued' ORDER BY created LIMIT 1").fetchone()
-            if not row:
+            rows = db.execute("SELECT * FROM jobs WHERE state='queued' ORDER BY created LIMIT 32").fetchall()
+            if not rows:
                 return None
-            db.execute("UPDATE jobs SET state='running' WHERE id=?", (row['id'],))
-        try:
-            payload = json.loads(row['payload'])
-            if payload.get('spooled'):
-                input_path = self.inputs / (row['id'] + '.json')
-                if input_path.is_symlink() or input_path.stat().st_size > MAX_BODY:
-                    raise ValueError('Invalid input storage.')
-                raw = input_path.read_bytes()
-                if not hmac.compare_digest(hashlib.sha256(raw).hexdigest(), payload['sha256']):
-                    raise ValueError('Input checksum mismatch.')
-                payload = json.loads(raw)
-            return {**payload, 'id': row['id']}
-        except (OSError, ValueError, KeyError):
-            with self.connect() as db:
-                db.execute("UPDATE jobs SET state='infrastructure_error',payload='{}' WHERE id=?", (row['id'],))
-            self.remove_input(row['id'])
-            return None
+            for row in rows:
+                try:
+                    payload = self.payload(row)
+                except (OSError, ValueError, KeyError, TypeError):
+                    db.execute("UPDATE jobs SET state='infrastructure_error',payload='{}' WHERE id=?", (row['id'],))
+                    self.remove_input(row['id'])
+                    continue
+                # A job that does not fit yet stays queued and is retried when a
+                # slot is released. The scan skips it instead of stopping, so one
+                # large job at the head cannot block smaller jobs behind it; the
+                # queue order is still respected among the jobs that fit.
+                if not self.admission.admit(row['id'], job_limits(payload)):
+                    continue
+                if db.execute("UPDATE jobs SET state='running' WHERE id=? AND state='queued'", (row['id'],)).rowcount != 1:
+                    self.admission.release(row['id'])
+                    continue
+                return {**payload, 'id': row['id']}
+        return None
+
+    def payload(self, row):
+        payload = json.loads(row['payload'])
+        if payload.get('spooled'):
+            input_path = self.inputs / (row['id'] + '.json')
+            if input_path.is_symlink() or input_path.stat().st_size > MAX_BODY:
+                raise ValueError('Invalid input storage.')
+            raw = input_path.read_bytes()
+            if not hmac.compare_digest(hashlib.sha256(raw).hexdigest(), payload['sha256']):
+                raise ValueError('Input checksum mismatch.')
+            payload = json.loads(raw)
+        return payload
 
     def finish(self, job, result):
         # The queue only ever stores a terminal state. A result whose state is
@@ -358,26 +438,32 @@ def worker(queue, image, stop):
         if not job:
             stop.wait(0.2)
             continue
+        # The slot is always handed back, whatever ended the job: success, a
+        # sandbox fault, a timeout, a cancellation or a failure to record the
+        # result. A leaked slot would shrink the runner until a restart.
         try:
-            cancelled = lambda: stop.is_set() or queue.state(job['id'], job['owner'])['state'] == 'cancelling'
-            result = grading.grade(job, execute, image, cancelled) if job.get('assessment') else execute(job, image, cancelled)
-        except CleanupFailure:
-            stop.set()
-            result = {'state': 'infrastructure_error', 'stdout': '', 'stderr': 'Sandbox cleanup failed; runner paused.', 'files': {}}
-        except Exception:
-            result = {'state': 'infrastructure_error', 'stdout': '', 'stderr': 'Runner infrastructure failed.', 'files': {}}
-        try:
-            queue.finish(job, result)
-        except Exception:
-            # One job failing to record its result must not kill the only
-            # worker; close it directly so it still reaches a terminal state.
-            # If even that fails the queue is unusable, so pause instead of
-            # leaving every later job unclaimed.
             try:
-                queue.fail(job['id'])
-            except Exception:
+                cancelled = lambda: stop.is_set() or queue.state(job['id'], job['owner'])['state'] == 'cancelling'
+                result = grading.grade(job, execute, image, cancelled) if job.get('assessment') else execute(job, image, cancelled)
+            except CleanupFailure:
                 stop.set()
-                return
+                result = {'state': 'infrastructure_error', 'stdout': '', 'stderr': 'Sandbox cleanup failed; runner paused.', 'files': {}}
+            except Exception:
+                result = {'state': 'infrastructure_error', 'stdout': '', 'stderr': 'Runner infrastructure failed.', 'files': {}}
+            try:
+                queue.finish(job, result)
+            except Exception:
+                # One job failing to record its result must not kill the worker;
+                # close it directly so it still reaches a terminal state. If even
+                # that fails the queue is unusable, so pause instead of leaving
+                # every later job unclaimed.
+                try:
+                    queue.fail(job['id'])
+                except Exception:
+                    stop.set()
+                    return
+        finally:
+            queue.admission.release(job['id'])
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -411,8 +497,10 @@ class Handler(BaseHTTPRequestHandler):
                 method = self.server.queue.cancel if self.command == 'DELETE' else self.server.queue.state
                 self.reply(200, method(match[1], owner)); return
             self.reply(404, {'error': 'Not found'})
-        except OverflowError as error:
-            self.reply(429, {'error': str(error)})
+        except OwnerCapacityError as error:
+            self.reply(429, {'error': str(error), 'code': 'owner_capacity'})
+        except CapacityError as error:
+            self.reply(429, {'error': str(error), 'code': 'capacity'})
         except LookupError:
             self.reply(404, {'error': 'Not found'})
         except (ValueError, KeyError, TypeError):
@@ -446,7 +534,11 @@ def main():
     info = json.loads(subprocess.check_output(['docker', 'info', '--format', '{{json .}}'], env=DOCKER_ENV, timeout=10))
     if 'runsc' not in info.get('Runtimes', {}) or str(info.get('CgroupVersion')) != '2':
         raise RuntimeError('gVisor and cgroups v2 are mandatory; no fallback is permitted.')
-    queue = Queue(os.environ['RUNNER_DB'])
+    # A budget smaller than one job's own ceiling would make that job wait
+    # forever, so a misconfiguration stops the runner instead of stalling it.
+    if MEMORY_BUDGET_MB < MAX_MEMORY_MB or CPU_BUDGET_MILLIS < MAX_CPU_MILLIS:
+        raise RuntimeError('Runner capacity budget must cover the largest sandbox limit.')
+    queue = Queue(os.environ['RUNNER_DB'], Admission(MAX_ACTIVE_JOBS, MEMORY_BUDGET_MB, CPU_BUDGET_MILLIS))
     with queue.connect() as db:
         interrupted = db.execute("SELECT id FROM jobs WHERE state IN ('running','cancelling')").fetchall()
         for row in interrupted:
@@ -464,8 +556,12 @@ def main():
     if not runtime['python'].startswith('3.12.') or runtime['packages'] != PACKAGES:
         raise RuntimeError('Sandbox image does not match the approved runtime profile.')
     stop = threading.Event()
-    with concurrent.futures.ThreadPoolExecutor(max_workers=1) as pool:
-        pool.submit(worker, queue, image, stop)
+    # One worker per slot the host can actually hold. The workers share one
+    # queue: claim() hands each job to exactly one of them, and admission keeps
+    # their sandboxes inside the measured memory and CPU budget.
+    with concurrent.futures.ThreadPoolExecutor(max_workers=queue.admission.max_active) as pool:
+        for _ in range(queue.admission.max_active):
+            pool.submit(worker, queue, image, stop)
         server = HTTPServer(('127.0.0.1', int(os.environ.get('RUNNER_PORT', '8091'))), Handler)
         server.queue, server.token, server.stop, server.runtime = queue, token, stop, runtime
         try:

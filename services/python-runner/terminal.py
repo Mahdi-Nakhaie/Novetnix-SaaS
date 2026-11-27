@@ -1,4 +1,5 @@
 import importlib.metadata
+import os
 import pathlib
 import runpy
 import shlex
@@ -9,7 +10,12 @@ import sys
 # `print(1)` rather than the quotes. Only the allow-listed verbs run, and shell
 # operators are rejected before anything can chain two commands together.
 OPERATORS = {c for c in ';&|<>`$(){}[]*?!~\\\n'}
-VERBS = {'python', 'python3', 'ls', 'dir', 'cat', 'type', 'pwd', 'pip'}
+VERBS = {'python', 'python3', 'ls', 'dir', 'cat', 'type', 'pwd', 'pip', 'cd'}
+
+# The sandbox mounts the project at /workspace and every command runs inside it.
+# A command may move within that tree, never outside it: every path is resolved
+# and checked against this root before it is used.
+ROOT = pathlib.Path('/workspace').resolve()
 
 
 # A refused or failed command is reported the way a shell reports it: one line
@@ -17,12 +23,17 @@ VERBS = {'python', 'python3', 'ls', 'dir', 'cat', 'type', 'pwd', 'pip'}
 # an interpreter traceback and hide the reason from the caller.
 def terminal(command):
     try:
-        dispatch(command)
+        directory = dispatch(command)
     except SystemExit:
         raise
     except (ValueError, OSError) as error:
         print(error, file=sys.stderr)
         raise SystemExit(2)
+    # `cd` prints the directory it moved to, like a shell, so the caller can
+    # show it and keep it for the next command in the same session.
+    if directory is not None:
+        print(display(directory))
+    return directory
 
 
 def unquoted_operator(command):
@@ -40,22 +51,38 @@ def unquoted_operator(command):
     return False
 
 
+# The directory is carried between commands as a workspace-relative path, so a
+# session never depends on the host's absolute layout. The empty string is the
+# project root, which is where every session starts.
+def relative(candidate):
+    candidate = candidate.resolve()
+    if not candidate.is_relative_to(ROOT):
+        raise ValueError('Only project-relative paths are allowed.')
+    inside = candidate.relative_to(ROOT).as_posix()
+    # The root itself is the empty string everywhere else in the session model,
+    # so `cd /workspace` reports the same value the session started with.
+    return '' if inside == '.' else inside
+
+
+def display(relative_path):
+    return (ROOT / relative_path).as_posix()
+
+
 def dispatch(command):
     if not command.strip():
-        return
+        return None
     if unquoted_operator(command):
         raise ValueError('Shell operators are not supported.')
     args = shlex.split(command)
     if not args:
-        return
+        return None
     verb, *args = args
     if verb not in VERBS:
         raise ValueError('Unsupported command. Use help for available commands. Shell operators are not supported.')
-    root = pathlib.Path.cwd().resolve()
 
     def path(value):
-        candidate = (root / value).resolve()
-        if not candidate.is_relative_to(root):
+        candidate = (pathlib.Path.cwd() / value).resolve()
+        if not candidate.is_relative_to(ROOT):
             raise ValueError('Only project-relative paths are allowed.')
         return candidate
 
@@ -67,6 +94,11 @@ def dispatch(command):
     if verb in ('python', 'python3'):
         if args and args[0].endswith('.py'):
             target = path(args[0])
+            # A script runs from its own directory, as `python path/script.py`
+            # does in a shell, so sibling imports and `open('data.csv')` work
+            # for a multi-file project.
+            os.chdir(target.parent)
+            sys.path.insert(0, str(target.parent))
             sys.argv = [str(target), *args[1:]]
             runpy.run_path(str(target), run_name='__main__')
         elif args == ['--version']:
@@ -82,9 +114,17 @@ def dispatch(command):
         target = path(args[0])
         if target.stat().st_size > 1048576:
             raise ValueError('File is too large.')
-        print(target.read_text(encoding='utf-8'))
+        # Datasets have no encoding guarantee, so decode defensively instead of
+        # failing a legitimate CSV read on one undecodable byte.
+        print(target.read_bytes().decode('utf-8', 'replace'), end='')
     elif verb == 'pwd' and not args:
-        print('/workspace')
+        print(display(relative(pathlib.Path.cwd())))
+    elif verb == 'cd' and len(args) == 1:
+        target = path(args[0])
+        if not target.is_dir():
+            raise ValueError('Not a directory: ' + args[0])
+        os.chdir(target)
+        return relative(target)
     elif verb == 'pip' and args == ['list']:
         for package in sorted(importlib.metadata.distributions(), key=lambda p: p.metadata['Name'].lower()):
             print(package.metadata['Name'] + '==' + package.version)
@@ -92,3 +132,4 @@ def dispatch(command):
         raise ValueError('Packages are preinstalled; online installation is disabled in the isolated runtime. Use pip list.')
     else:
         raise ValueError('Unsupported command. Use help for available commands. Shell operators are not supported.')
+    return None

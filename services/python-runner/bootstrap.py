@@ -19,6 +19,23 @@ def child_limits():
     resource.setrlimit(resource.RLIMIT_NOFILE, (64, 64))
 
 
+# A `cd` reports where it moved by writing one small JSON file inside the
+# sandbox. Only a workspace-relative directory path is accepted here; anything
+# else is ignored, so a crafted file cannot move a later command outside the
+# project. An empty string is the project root.
+def sandbox_cwd(source=Path('/tmp/noventix-cwd')):
+    try:
+        data = json.loads(Path(source).read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        return None
+    value = data.get('cwd') if isinstance(data, dict) else None
+    if value == '':
+        return ''
+    if isinstance(value, str) and valid_path(value):
+        return value
+    return None
+
+
 def main():
     request = json.loads(sys.stdin.buffer.read(7_500_001))
     files = manifest(request['files'])
@@ -79,6 +96,11 @@ def main():
                   'usage': {'elapsed_seconds': int(time.monotonic() - started),
                             'peak_memory_bytes': int(used.ru_maxrss) * 1024,
                             'cpu_millis': int((used.ru_utime + used.ru_stime) * 1000)}}
+        # The directory a `cd` left the session in travels with the result, so
+        # the backend can keep the next command in the same place.
+        directory = sandbox_cwd()
+        if directory is not None:
+            result['cwd'] = directory
     if state:
         return result
     total = 0
