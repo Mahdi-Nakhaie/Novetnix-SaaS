@@ -77,7 +77,7 @@ echo "\nper-owner ceiling\n";
 // A free-catalogue project, because a pro-catalogue project redirects a free
 // account before any run row exists.
 $freeUser=(int)q('SELECT user_id FROM projects WHERE id=?',[t_project('free')])->fetchColumn();
-$pf=ws_create($freeUser,0,'p-free-run',12,['main.py'=>['kind'=>'file','data'=>base64_encode("import time\ntime.sleep(4)\nprint(1)\n")]]);
+$pf=ws_create($freeUser,0,'p-free-run',12,['main.py'=>['kind'=>'file','data'=>base64_encode("import time\ntime.sleep($sleep)\nprint(1)\n")]]);
 $post=['id'=>$pf,'revision'=>t_revision($pf),'request_key'=>t_uuid(),'entrypoint'=>'main.py','terminal_command'=>'','terminal_session'=>'','assess'=>'0'];
 [$status,$json,$raw]=t_post('free','workspace/run',$post);
 ok($status===202 && isset($json['local_id']),'the free account starts its first run: '.$status);
@@ -95,6 +95,44 @@ $pp=t_run('pro',$p1,$s1,$slow);
 [$status,$json,$raw]=t_post('pro','workspace/run',['id'=>$p1,'revision'=>t_revision($p1),'request_key'=>t_uuid(),'entrypoint'=>'main.py','terminal_command'=>$slow,'terminal_session'=>$s1,'assess'=>'0']);
 ok($status===202,'a pro account may hold a second run while the first is active: '.$status);
 t_wait('pro',(int)$pp['local_id']);
+
+echo "\ntwo free accounts, one run each\n";
+// The free plan's history byte quota is small and the previous cases filled it;
+// this measurement only needs the two runs it starts itself.
+q('DELETE FROM workspace_runs WHERE project_id IN (SELECT id FROM projects WHERE user_id=?)',[$freeUser]);
+// A second free account, because the free ceiling is one run per account and
+// only two accounts can show the host admitting two sandboxes at once.
+q("INSERT INTO users(phone,name,password_hash) VALUES('09127000999','ufree2',?)",[password_hash('Test000009x',PASSWORD_DEFAULT)]);
+$f2=(int)db()->lastInsertId();
+file_put_contents(TEST_T_ROOT.'/login-free2',json_encode(['phone'=>'09127000999']));
+file_put_contents(TEST_T_ROOT.'/pw-free2','Test000009x');
+$p4=ws_create($f2,0,'p-free2',12,['main.py'=>['kind'=>'file','data'=>base64_encode("import time\ntime.sleep($sleep)\nprint(2)\n")]]);
+t_login('free2');
+
+$t0=microtime(true);
+$c=t_run('free',$pf,'','');
+$d=t_run('free2',$p4,'','');
+$done=[];
+$deadline=microtime(true)+120;
+while (count($done)<2 && microtime(true)<$deadline) {
+    foreach (['free'=>$c,'free2'=>$d] as $label=>$run) {
+        if (isset($done[$label])) continue;
+        [$status,$json]=t_get($label,'workspace/run-state',['id'=>(int)$run['local_id']]);
+        if ($status===200 && !in_array($json['state'],['queued','running','cancelling'],true)) {
+            $done[$label]=['state'=>$json['state'],'at'=>microtime(true)];
+        }
+    }
+    usleep(200000);
+}
+ok(count($done)===2,'both free runs settle');
+if (count($done)===2) {
+    $spread=abs($done['free']['at']-$done['free2']['at']);
+    printf("     free=%.1fs free2=%.1fs spread=%.1fs (sleep=%ds)\n",$done['free']['at']-$t0,$done['free2']['at']-$t0,$spread,$sleep);
+    ok($done['free']['state']==='succeeded' && $done['free2']['state']==='succeeded','both free runs succeed');
+    // Overlap is the claim: two 256 MB sandboxes fit the host budget together,
+    // so the second completion lands within one command of the first.
+    ok($spread<$sleep,sprintf('the two free sandboxes overlapped (%.1fs apart for a %ds command)',$spread,$sleep));
+}
 
 echo "\n".($fail===0?'ALL CONCURRENCY CASES PASSED':"SOME SUITES FAILED ($fail failed)")."\n";
 exit($fail===0?0:1);
