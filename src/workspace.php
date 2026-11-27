@@ -347,15 +347,21 @@ function ws_op(int $userId,int $projectId,int $revision,string $operation,string
 // The runner keeps a job for a day; once it no longer has one, no poll can ever
 // return its state. That is a missing job, not a transport outage.
 final class WsRunnerMissing extends RuntimeException {}
+// A runner refusal is thrown instead of answered on the spot, because the
+// caller may still hold state that has to be released first — a run row, its
+// reservation and a session slot. The router turns it back into the HTTP answer.
+final class WsRunnerRejected extends RuntimeException {
+    public function __construct(string $message,public readonly int $httpStatus,public readonly ?string $reason=null) { parent::__construct($message); }
+}
 
 function ws_runner_ready(): bool {
     return extension_loaded('curl') && (bool)config_value('PYTHON_RUNNER_URL') && (bool)config_value('PYTHON_RUNNER_TOKEN');
 }
 function ws_runner(string $method,string $path,?array $payload=null): array {
-    if (!ws_runner_ready()) ws_fail('سرویس اجرای ایزوله راه‌اندازی نشده؛ ذخیره فایل‌ها در دسترس است.',503);
+    if (!ws_runner_ready()) throw new WsRunnerRejected('سرویس اجرای ایزوله راه‌اندازی نشده؛ ذخیره فایل‌ها در دسترس است.',503);
     $base=rtrim((string)config_value('PYTHON_RUNNER_URL'),'/');
     $url=parse_url($base);
-    if (!$url || ($url['scheme'] ?? '')!=='https' || isset($url['user']) || isset($url['query']) || isset($url['fragment'])) ws_fail('پیکربندی سرویس اجرا معتبر نیست.',503);
+    if (!$url || ($url['scheme'] ?? '')!=='https' || isset($url['user']) || isset($url['query']) || isset($url['fragment'])) throw new WsRunnerRejected('پیکربندی سرویس اجرا معتبر نیست.',503);
     $curl=curl_init($base.$path);
     curl_setopt_array($curl,[CURLOPT_CUSTOMREQUEST=>$method,CURLOPT_RETURNTRANSFER=>true,CURLOPT_FOLLOWLOCATION=>false,CURLOPT_PROTOCOLS=>CURLPROTO_HTTPS,CURLOPT_CONNECTTIMEOUT=>2,CURLOPT_TIMEOUT=>5,CURLOPT_HTTPHEADER=>['Authorization: Bearer '.config_value('PYTHON_RUNNER_TOKEN'),'Content-Type: application/json'],CURLOPT_WRITEFUNCTION=>static function($ch,string $chunk) use (&$response): int { $response=($response ?? '').$chunk; return strlen($response)>8388608?0:strlen($chunk); }]);
     if ($payload!==null) curl_setopt($curl,CURLOPT_POSTFIELDS,json_encode($payload,JSON_THROW_ON_ERROR));
@@ -364,7 +370,7 @@ function ws_runner(string $method,string $path,?array $payload=null): array {
     // 422 is the runner refusing the payload itself (path, entrypoint, limits
     // or the project size the sandbox accepts), which is the caller's input,
     // not an outage; reporting it as 503 would hide a fixable problem.
-    if ($status===422) ws_fail('سرویس اجرا این درخواست را نپذیرفت؛ فایل‌های پروژه یا مشخصات اجرا با محدودیت‌های محیط ایزوله سازگار نیستند.',422,'invalid_request');
+    if ($status===422) throw new WsRunnerRejected('سرویس اجرا این درخواست را نپذیرفت؛ فایل‌های پروژه یا مشخصات اجرا با محدودیت‌های محیط ایزوله سازگار نیستند.',422,'invalid_request');
     // A 429 is admission, not failure: the runner is healthy but full. Its own
     // code separates "this account already has a job running" from "the whole
     // server is at capacity", because only the first is fixed by waiting for
@@ -372,10 +378,10 @@ function ws_runner(string $method,string $path,?array $payload=null): array {
     if ($status===429) {
         $decoded=json_decode($response,true,16);
         $reason=is_array($decoded) && is_string($decoded['code'] ?? null) ? $decoded['code'] : null;
-        if ($reason==='owner_capacity') ws_fail('یک اجرا از این حساب هنوز در حال انجام است؛ تا پایان یا توقف آن صبر کنید.',429,'owner_capacity');
-        ws_fail('ظرفیت اجرای سرور در این لحظه تکمیل است؛ چند لحظه بعد دوباره تلاش کنید.',429,'capacity');
+        if ($reason==='owner_capacity') throw new WsRunnerRejected('یک اجرا از این حساب هنوز در حال انجام است؛ تا پایان یا توقف آن صبر کنید.',429,'owner_capacity');
+        throw new WsRunnerRejected('ظرفیت اجرای سرور در این لحظه تکمیل است؛ چند لحظه بعد دوباره تلاش کنید.',429,'capacity');
     }
-    if ($ok===false || $status<200 || $status>=300) ws_fail('ارتباط با سرویس اجرا ناموفق بود؛ درخواست یکسان را دوباره بررسی کنید.',503,'runner_unavailable');
+    if ($ok===false || $status<200 || $status>=300) throw new WsRunnerRejected('ارتباط با سرویس اجرا ناموفق بود؛ درخواست یکسان را دوباره بررسی کنید.',503,'runner_unavailable');
     $result=json_decode($response,true,512,JSON_THROW_ON_ERROR);
     if (!is_array($result)) throw new RuntimeException('Invalid runner response.');
     return $result;
@@ -395,6 +401,16 @@ function ws_run_abandon(array $run,int $userId): array {
     $reserve=$reserved!==null?(int)$reserved['reserved_seconds']:0;
     ws_usage_settle($userId,'run',(string)$run['request_key'],USAGE_STATE_FAILED,$reserve,$reserve);
     return $result;
+}
+// A run the runner never accepted executed nothing, so it is released instead
+// of being recorded as a failed one: no history entry, no command budget spent,
+// no concurrency slot held, no processing time charged, and its session slot
+// handed back. That is what makes the answer "try again in a moment" true —
+// a capacity rejection leaves the account exactly where it was.
+function ws_run_release(array $run,int $userId,string $sessionId): void {
+    q('DELETE FROM workspace_runs WHERE id=?',[$run['id']]);
+    ws_usage_settle($userId,'run',(string)$run['request_key'],USAGE_STATE_FAILED,0);
+    if ($sessionId!=='') q('UPDATE workspace_terminal_sessions SET commands=CASE WHEN commands>0 THEN commands-1 ELSE 0 END WHERE id=? AND owner_id=?',[$sessionId,$userId]);
 }
 function ws_run_sync(array $run,int $userId): array {
     if (!$run['remote_id']) ws_fail('ارسال اجرا کامل نشده؛ با همان شناسه درخواست دوباره تلاش کنید.',409);
@@ -532,6 +548,7 @@ function ws_get(string $path): never {
         ws_reply(200,['id'=>(int)$row['project_id'],'pending_run'=>$pending?:null,'revision'=>(int)$row['revision'],'title'=>$row['title'],'files'=>(object)$material,'dataset_paths'=>array_keys(hf_refs((int)$row['project_id'])),'entrypoint'=>$row['entrypoint'] ?? 'main.py','multi_file'=>entitlement_multi_file_detail($u,$sources),'runner_ready'=>ws_runner_ready(),'plan'=>entitlement_current($u),'capabilities'=>entitlement_workspace_capabilities($u),'budget'=>entitlement_run_budget($u,$userId),'plan_status'=>ws_plan_status($u,$userId),'versions'=>entitlement_versions_detail($u),'terminal'=>entitlement_terminal_detail($u),'usage'=>$usage,'projects'=>['open'=>$liveProjects,'limit'=>ws_limits($u)['projects']]]);
     } catch (WsRestoreRefused $e) { ws_reply($e->status,['error'=>$e->getMessage(),'code'=>$e->reason]); }
     catch (WsHistoryRefused $e) { ws_fail($e->getMessage(),$e->status); }
+    catch (WsRunnerRejected $e) { ws_fail($e->getMessage(),$e->httpStatus,$e->reason); }
     catch (InvalidArgumentException $e) { ws_fail($e->getMessage()); } catch (HfError $e) { ws_fail($e->getMessage(),503); } catch (Throwable $e) { ws_fail('خواندن پروژه یا سرویس اجرا ممکن نشد.',503); }
 }
 function ws_template_save(): never {
@@ -885,8 +902,18 @@ function ws_post(string $path): never {
                     // duration the sandbox is able to honour.
                     'limits'=>['memory_mb'=>entitlement_quota($plan,'ram_mb'),'cpu_millis'=>entitlement_quota($plan,'cpu_millis'),'seconds'=>min(WS_EXEC_MAX_SECONDS,entitlement_quota($plan,'exec_seconds')),'concurrent_runs'=>entitlement_quota($plan,'concurrent_runs')]];
                 if ($run['assessment_key']!==null) $payload['assessment']=['key'=>$run['assessment_key'],'version'=>$run['assessment_version']];
-                $remote=ws_runner('POST','/jobs',$payload);
-                if (!preg_match('/^[a-f0-9-]{36}$/D',(string)($remote['id'] ?? ''))) throw new RuntimeException('Invalid runner ID.');
+                try { $remote=ws_runner('POST','/jobs',$payload); }
+                catch (Throwable $e) {
+                    // The job never reached the sandbox: whatever the runner
+                    // refused with, the row, its reservation and its session
+                    // slot are released before the refusal is answered.
+                    ws_run_release($run,$userId,$sessionId);
+                    throw $e;
+                }
+                if (!preg_match('/^[a-f0-9-]{36}$/D',(string)($remote['id'] ?? ''))) {
+                    ws_run_release($run,$userId,$sessionId);
+                    throw new RuntimeException('Invalid runner ID.');
+                }
                 q("UPDATE workspace_runs SET remote_id=?,state='queued' WHERE id=?",[$remote['id'],$run['id']]);
             }
             ws_reply(202,['local_id'=>(int)$run['id']]);
@@ -938,6 +965,10 @@ function ws_post(string $path): never {
             if ($next===null || $definition['rank']<PLANS[$next]['rank']) $next=$key;
         }
         ws_reply(403,['error'=>$e->getMessage(),'code'=>'project_limit','limit'=>$e->limit,'active'=>$e->active,'upgrade'=>$next===null?null:PLANS[$next]['name']]);
+    } catch (WsRunnerRejected $e) {
+        // Thrown by ws_runner so a caller can release its state first; here it
+        // becomes the same status and stable code the panel already branches on.
+        ws_fail($e->getMessage(),$e->httpStatus,$e->reason);
     } catch (InvalidArgumentException|JsonException $e) { ws_fail($e instanceof JsonException?'JSON فایل‌ها معتبر نیست.':$e->getMessage()); }
     catch (HfError $e) { ws_fail($e->getMessage(),503); }
     catch (Throwable $e) { ws_fail('ذخیره یا پردازش درخواست انجام نشد؛ داده قبلی حفظ شده است.',503); }
