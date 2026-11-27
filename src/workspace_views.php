@@ -9,7 +9,7 @@ require_once __DIR__.'/project_productivity.php';
 require_once __DIR__.'/project_productivity_views.php';
 
 function ws_assets(): void {
-    echo '<link rel="stylesheet" href="/assets/workspace.css?v=34"><script src="/assets/workspace.js?v=37" defer></script>';
+    echo '<link rel="stylesheet" href="/assets/workspace.css?v=34"><script src="/assets/workspace.js?v=38" defer></script>';
 }
 // A topic is written in full in the catalogue; on a card it is a label, so
 // the one long name that never fits is shown as the abbreviation learners use.

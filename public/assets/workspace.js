@@ -897,6 +897,14 @@
         timer = setTimeout(poll, error.timedOut ? 4000 : 5000);
       } else {
         message(error.message + ' برای ادامه، بررسی وضعیت اجرا را بزنید؛ اجرای جدیدی ارسال نمی‌شود.');
+        // A run the server no longer knows can never settle, so waiting would
+        // lock the terminal for good. Releasing it is the only truthful end;
+        // the stop control would fail with the same answer.
+        if (termOwned && error.status === 404) {
+          termOwned = false; runId = null; requestKey = null; pendingCommand = ''; pendingAssess = false;
+          termPush('این اجرا در سرور پیدا نشد؛ ترمینال برای فرمان تازه آزاد شد.', 'error');
+          termReset();
+        }
       }
     }
     refreshButtons();
@@ -1035,7 +1043,10 @@
   function termRefresh() {
     termSessionLabel(); termQuota(); termPathLabel();
     const connected = !!termSession && termSession.state === 'open';
-    if (termEl('connect')) termEl('connect').disabled = connected || !termPolicy?.enabled || !!termSession;
+    // A session that is closed or expired is exactly when a new one is needed,
+    // so only a live connection blocks the connect button. Keying it on the
+    // session object itself left the panel with no way back after expiry.
+    if (termEl('connect')) termEl('connect').disabled = connected || !termPolicy?.enabled;
     if (termEl('disconnect')) termEl('disconnect').disabled = !connected;
     if (typeof refreshButtons === 'function' && ready) refreshButtons();
   }
@@ -1156,6 +1167,11 @@
     if (termEl('clock')) termEl('clock').textContent = elapsed;
     if (state.stdout) termStream(state.stdout, 'out');
     if (state.stderr) termStream(state.stderr, 'error');
+    // Every command starts a fresh interpreter, so a name defined by an earlier
+    // command is genuinely gone. Naming that model beats letting NameError read
+    // like a defect in the terminal.
+    if (state.stderr && /NameError: name '[^']+' is not defined/.test(state.stderr))
+      termPush('هر فرمان در مفسر تازه اجرا می‌شود؛ متغیرهای فرمان قبلی بین فرمان‌ها باقی نمی‌مانند.', 'note');
     termPush('[' + (labels[state.state] || state.state) + ' · exit ' + (state.exit_code ?? '—') + ' · ' + elapsed + ']', 'note');
     termTimeoutNote(state.state);
     termReset();
@@ -1163,7 +1179,14 @@
   }
   async function termRefreshQuota() {
     if (!termSession) return;
-    try { const data = await request('/workspace/terminal-state', form({session: termSession.id})); termSession = data; termApply(data.policy); } catch (error) { if (termSession) termSession = {...termSession, state: 'closed'}; }
+    try { const data = await request('/workspace/terminal-state', form({session: termSession.id})); termSession = data; termApply(data.policy); }
+    catch (error) {
+      // The state could not be re-read, which says nothing about the session.
+      // Keeping the last state the server reported is truthful; the next
+      // command reports a session the server really closed, and then the
+      // connect button is free to open a new one.
+      termStatus(error.message);
+    }
     termRefresh();
   }
   if (term) {
@@ -1192,6 +1215,14 @@
       event.preventDefault();
       const value = commandInput.value.trim();
       if (!value || commandInput.disabled) return;
+      // `clear` is a panel action rather than a command: the log lives in this
+      // browser, so clearing it costs no run and leaves nothing on the server.
+      if (value === 'clear') {
+        history.push(value); historyIndex = history.length; historyDraft = ''; commandInput.value = '';
+        termChunks = []; termSave(); termRender(); termEl('jump').hidden = true;
+        commandInput.focus();
+        return;
+      }
       history.push(value); historyIndex = history.length; historyDraft = ''; commandInput.value = '';
       commandInput.disabled = true; termEl('submit').disabled = true;
       try { await termRun(value); }
