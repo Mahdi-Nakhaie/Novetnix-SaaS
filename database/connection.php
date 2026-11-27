@@ -236,6 +236,14 @@ function db(): PDO {
         try { $db->exec(file_get_contents(dirname(__DIR__).$restoreMigration)); } catch (Throwable $e) { }
         $terminalMigration=$driver==='mysql' ? '/database/migrations/011_workspace_terminal_sessions.mysql.sql' : '/database/migrations/011_workspace_terminal_sessions.sqlite.sql';
         try { $db->exec(file_get_contents(dirname(__DIR__).$terminalMigration)); } catch (Throwable $e) { }
+        // A session keeps its own working directory and the run that last moved
+        // it. The statement is retried on every connect, so an existing table
+        // gains the columns once and every later attempt is a harmless error.
+        $terminalCwdMigration=$driver==='mysql' ? '/database/migrations/018_terminal_cwd.mysql.sql' : '/database/migrations/018_terminal_cwd.sqlite.sql';
+        try { $db->exec(file_get_contents(dirname(__DIR__).$terminalCwdMigration)); } catch (Throwable $e) { }
+        try { $db->exec('ALTER TABLE workspace_terminal_sessions ADD COLUMN cwd '.($driver==='mysql' ? "VARCHAR(160) NOT NULL DEFAULT ''" : "TEXT NOT NULL DEFAULT ''")); } catch (Throwable $e) { }
+        try { $db->exec('ALTER TABLE workspace_terminal_sessions ADD COLUMN cwd_run '.($driver==='mysql' ? 'BIGINT UNSIGNED NULL' : 'INTEGER')); } catch (Throwable $e) { }
+        try { $db->exec('ALTER TABLE workspace_runs ADD COLUMN terminal_session '.($driver==='mysql' ? 'VARCHAR(36) NULL' : 'TEXT')); } catch (Throwable $e) { }
         // Attempts replace the single-page quiz; existing lesson_progress rows
         // stay as they are and keep counting as completed lessons.
         $examMigration=$driver==='mysql' ? '/database/migrations/012_quiz_attempts.mysql.sql' : '/database/migrations/012_quiz_attempts.sqlite.sql';

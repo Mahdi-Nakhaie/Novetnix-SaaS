@@ -6,6 +6,10 @@ const WS_FILE_COUNT = 100;
 // the account's plan because the Hub importer validates them before any owner
 // is known. Normal project files use the plan quota via ws_limits().
 const WS_FILE_BYTES = 1048576;
+// The largest wall clock any plan may buy. The runner enforces the same number
+// as its own infrastructure ceiling (MAX_SECONDS in server.py), so a plan value
+// above it is clamped here instead of being advertised and then cut short.
+const WS_EXEC_MAX_SECONDS = 60;
 
 require_once __DIR__.'/datasets.php';
 require_once __DIR__.'/entitlements.php';
@@ -47,7 +51,10 @@ function ws_reply(int $status,array $body): never {
     echo json_encode($body,JSON_THROW_ON_ERROR|JSON_INVALID_UTF8_SUBSTITUTE);
     exit;
 }
-function ws_fail(string $message,int $status=422): never { ws_reply($status,['error'=>$message]); }
+// `code` is a stable, machine-readable reason the panel can branch on without
+// parsing Persian text: it distinguishes "try again later" from "this request
+// will never succeed". It never carries infrastructure detail.
+function ws_fail(string $message,int $status=422,?string $code=null): never { ws_reply($status,$code!==null?['error'=>$message,'code'=>$code]:['error'=>$message]); }
 // A conflict carries the revision the server actually holds, so the panel can
 // say which version won instead of only that an older write was refused.
 function ws_conflict(string $message,int $projectId): never {
@@ -357,8 +364,18 @@ function ws_runner(string $method,string $path,?array $payload=null): array {
     // 422 is the runner refusing the payload itself (path, entrypoint, limits
     // or the project size the sandbox accepts), which is the caller's input,
     // not an outage; reporting it as 503 would hide a fixable problem.
-    if ($status===422) ws_fail('سرویس اجرا این درخواست را نپذیرفت؛ فایل‌های پروژه یا مشخصات اجرا با محدودیت‌های محیط ایزوله سازگار نیستند.',422);
-    if ($ok===false || $status<200 || $status>=300) ws_fail($status===429?'صف یا سهمیه اجرا تکمیل است؛ بعداً تلاش کنید.':'ارتباط با سرویس اجرا ناموفق بود؛ درخواست یکسان را دوباره بررسی کنید.',$status===429?429:503);
+    if ($status===422) ws_fail('سرویس اجرا این درخواست را نپذیرفت؛ فایل‌های پروژه یا مشخصات اجرا با محدودیت‌های محیط ایزوله سازگار نیستند.',422,'invalid_request');
+    // A 429 is admission, not failure: the runner is healthy but full. Its own
+    // code separates "this account already has a job running" from "the whole
+    // server is at capacity", because only the first is fixed by waiting for
+    // your own run instead of retrying blindly.
+    if ($status===429) {
+        $decoded=json_decode($response,true,16);
+        $reason=is_array($decoded) && is_string($decoded['code'] ?? null) ? $decoded['code'] : null;
+        if ($reason==='owner_capacity') ws_fail('یک اجرا از این حساب هنوز در حال انجام است؛ تا پایان یا توقف آن صبر کنید.',429,'owner_capacity');
+        ws_fail('ظرفیت اجرای سرور در این لحظه تکمیل است؛ چند لحظه بعد دوباره تلاش کنید.',429,'capacity');
+    }
+    if ($ok===false || $status<200 || $status>=300) ws_fail('ارتباط با سرویس اجرا ناموفق بود؛ درخواست یکسان را دوباره بررسی کنید.',503,'runner_unavailable');
     $result=json_decode($response,true,512,JSON_THROW_ON_ERROR);
     if (!is_array($result)) throw new RuntimeException('Invalid runner response.');
     return $result;
@@ -400,6 +417,13 @@ function ws_run_sync(array $run,int $userId): array {
             ? (is_int($code) && $code!==0 ? ($code>0?$code:1) : 0) : 1;
     }
     if (isset($result['files'])) $result['files']=ws_manifest(hf_local($result['files'],(int)$run['project_id']))['files'];
+    // The directory a `cd` left behind is part of the session, not of the
+    // response. It is stored on the session row named by this run, validated
+    // against the project's own files, and never applied out of order, so a
+    // late poll cannot move the session backwards.
+    if ($run['entrypoint']==='noventix_terminal.py' && !empty($run['terminal_session']) && is_string($result['cwd'] ?? null)) {
+        ws_terminal_cwd_apply($userId,(int)$run['project_id'],(string)$run['terminal_session'],$result['cwd'],(int)$run['id']);
+    }
     q('UPDATE workspace_runs SET state=?,result_json=? WHERE id=?',[$result['state'],json_encode($result,JSON_THROW_ON_ERROR),$run['id']]);
     // Every run reaches a final state through this one call, so it is also the
     // one place the processing time is charged. Settling is guarded by the
@@ -648,7 +672,9 @@ function ws_purge(int $userId): never {
             // Versions and their shared content go together: ws_version_purge()
             // gives each blob back before the rows naming it disappear.
             ws_version_purge($userId,$projectId);
-            q('DELETE FROM workspace_terminal_sessions WHERE project_id=? AND owner_id=?',[$projectId,$userId]);
+            // The terminal cleanup lives in one place, so erasing a project and
+            // the lazy session expiry cannot drift apart.
+            ws_terminal_purge($userId,$projectId);
             q('DELETE FROM workspace_runs WHERE project_id=?',[$projectId]);
             foreach (['project_tag_links','project_notes','project_tasks'] as $table) if (ws_table_exists($table)) q('DELETE FROM '.$table.' WHERE project_id=? AND owner_id=?',[$projectId,$userId]);
             if (q('DELETE FROM project_workspaces WHERE project_id=? AND deleted_at IS NOT NULL',[$projectId])->rowCount()!==1) throw new RuntimeException('Workspace delete refused.');
@@ -780,7 +806,13 @@ function ws_post(string $path): never {
                     // above and is never blocked by its own slot.
                     $concurrent=ws_usage_concurrent($userId);
                     $ceiling=entitlement_quota(entitlement_effective_plan($u),'concurrent_runs');
-                    if ($concurrent>=$ceiling) throw new InvalidArgumentException('سقف اجرای هم‌زمان پلن شما ('.$ceiling.' اجرا) تکمیل است؛ اجرای جاری را صبر کنید یا آن را متوقف کنید.');
+                    if ($concurrent>=$ceiling) {
+                        // Its own code, not a generic refusal: the panel can say
+                        // "wait for your running job" instead of "this will never
+                        // work", and the message carries no infrastructure detail.
+                        if ($pdo->inTransaction()) $pdo->rollBack();
+                        ws_fail('سقف اجرای هم‌زمان پلن شما ('.$ceiling.' اجرا) تکمیل است؛ اجرای جاری را صبر کنید یا آن را متوقف کنید.',429,'owner_capacity');
+                    }
                     $row=ws_owned($userId,$id);
                     // The five-hour command budget is spent in the same
                     // transaction that records the run, so parallel requests
@@ -789,7 +821,7 @@ function ws_post(string $path): never {
                     if ($budget['limit']>0 && $budget['used']>=$budget['limit']) throw new InvalidArgumentException('سهمیهٔ اجرای کد پلن شما در پنج ساعت اخیر ('.$budget['limit'].' اجرا) تکمیل است؛ پس از پایان این بازه دوباره می‌توانید اجرا کنید.');
                     // The session budget is spent inside the same transaction that
                     // creates the run, so a rejected command never costs a slot.
-                    if ($sessionId!=='') ws_terminal_admit($userId,$id,$sessionId);
+                    if ($sessionId!=='') $admit=ws_terminal_admit($userId,$id,$sessionId);
                     if ((int)$row['revision']!==$revision) { $pdo->rollBack(); ws_fail('ابتدا آخرین نسخه فایل‌ها را ذخیره کنید.',409); }
                     if ($entry==='noventix_terminal.py' && $terminal==='') throw new InvalidArgumentException('این نام فایل برای اجرای ترمینال رزرو شده است.');
                     $files=json_decode($row['files_json'],true,512,JSON_THROW_ON_ERROR);
@@ -797,7 +829,19 @@ function ws_post(string $path): never {
                         if (isset($files[$entry])) throw new InvalidArgumentException('نام noventix_terminal.py برای ترمینال رزرو شده است.');
                         $program=file_get_contents(dirname(__DIR__).'/services/python-runner/terminal.py');
                         if ($program===false) throw new RuntimeException('Terminal program unavailable.');
-                        $program.="\nimport base64\nterminal(base64.b64decode('".base64_encode($terminal)."').decode('utf-8'))\n";
+                        // The session's directory is validated against the files
+                        // this run is about to receive; a folder that no longer
+                        // exists falls back to the project root instead of
+                        // failing the command.
+                        $cwd=trim((string)($admit['session']['cwd'] ?? ''));
+                        if (!ws_terminal_directory($files+hf_refs($id),$cwd)) $cwd='';
+                        $program.="\nimport base64,json,os\n";
+                        // Slashes are left as they are: PHP's default JSON
+                        // escaping would turn a path into an invalid Python
+                        // escape sequence inside the generated program.
+                        if ($cwd!=='') $program.='os.chdir(os.path.join(\'/workspace\','.json_encode($cwd,JSON_THROW_ON_ERROR|JSON_UNESCAPED_SLASHES)."))\n";
+                        $program.="_noventix_dir=terminal(base64.b64decode('".base64_encode($terminal)."').decode('utf-8'))\n"
+                            ."if _noventix_dir is not None:\n    open('/tmp/noventix-cwd','w').write(json.dumps({'cwd':_noventix_dir}))\n";
                         $files[$entry]=['kind'=>'file','data'=>base64_encode($program)];
                         $limits=ws_limits($u); $files=ws_manifest($files,$limits['file'],$limits['project'])['files'];
                     }
@@ -816,12 +860,14 @@ function ws_post(string $path): never {
                     if ((int)q('SELECT COUNT(*) FROM workspace_runs r JOIN projects p ON p.id=r.project_id WHERE p.user_id=?',[$userId])->fetchColumn()>=$limit['run_history']) throw new InvalidArgumentException('سقف تاریخچه اجرای پلن شما ('.$limit['run_history'].' اجرا) تکمیل است؛ اجراهای قبلی در آخرین خروجی هر پروژه باقی می‌مانند.');
                     $history=(int)q('SELECT COALESCE(SUM(LENGTH(r.snapshot_json)+COALESCE(LENGTH(r.result_json),0)),0) FROM workspace_runs r JOIN projects p ON p.id=r.project_id WHERE p.user_id=?',[$userId])->fetchColumn();
                     if ($history+16777216>$limit['run_history_bytes']) throw new InvalidArgumentException('سهمیه تاریخچه اجرا تکمیل است؛ فایل‌های پروژه محفوظ‌اند و سابقهٔ قدیمی‌تر حذف می‌شود.');
-                    q('INSERT INTO workspace_runs(project_id,request_key,revision,entrypoint,snapshot_json,assessment_key,assessment_version) VALUES (?,?,?,?,?,?,?)',[$id,$key,$revision,$entry,json_encode((object)($files+hf_refs($id)),JSON_THROW_ON_ERROR),$assessment?$definition['key']:null,$assessment?lp_version():null]);
+                    q('INSERT INTO workspace_runs(project_id,request_key,revision,entrypoint,snapshot_json,assessment_key,assessment_version,terminal_session) VALUES (?,?,?,?,?,?,?,?)',[$id,$key,$revision,$entry,json_encode((object)($files+hf_refs($id)),JSON_THROW_ON_ERROR),$assessment?$definition['key']:null,$assessment?lp_version():null,$sessionId!==''?$sessionId:null]);
                     $run=q('SELECT * FROM workspace_runs WHERE id=?',[(int)$pdo->lastInsertId()])->fetch();
                     // Processing time is reserved in the same transaction that takes
                     // the run slot, so a crash before the sandbox starts still leaves
-                    // a row to settle instead of an unrecorded cost.
-                    $reserve=entitlement_quota(entitlement_effective_plan($u),'exec_seconds');
+                    // a row to settle instead of an unrecorded cost. The reservation
+                    // is the same clamped ceiling the sandbox receives, so the
+                    // recorded cost never exceeds what the run could consume.
+                    $reserve=min(WS_EXEC_MAX_SECONDS,entitlement_quota(entitlement_effective_plan($u),'exec_seconds'));
                     ws_usage_operation($userId,'run',(string)$key,$reserve,entitlement_quota(entitlement_effective_plan($u),'ram_mb'));
                 }
                 $pdo->commit();
@@ -834,7 +880,10 @@ function ws_post(string $path): never {
                 $payload=['owner'=>$userId,'request_id'=>'p'.$id.'-'.$key,'entrypoint'=>$run['entrypoint'],'dataset_paths'=>array_keys(array_filter(json_decode($run['snapshot_json'],true,512,JSON_THROW_ON_ERROR),static fn($file)=>($file['kind'] ?? '')==='dataset')),'files'=>ws_manifest(hf_materialize($id,json_decode($run['snapshot_json'],true,512,JSON_THROW_ON_ERROR)))['files'],
                     // Resource ceilings are plan values; the sandbox applies them
                     // as the container's own limits rather than trusting the code.
-                    'limits'=>['memory_mb'=>entitlement_quota($plan,'ram_mb'),'cpu_millis'=>entitlement_quota($plan,'cpu_millis'),'seconds'=>entitlement_quota($plan,'exec_seconds'),'concurrent_runs'=>entitlement_quota($plan,'concurrent_runs')]];
+                    // The time ceiling is additionally clamped to the host maximum
+                    // the runner enforces, so the accepted policy is exactly the
+                    // duration the sandbox is able to honour.
+                    'limits'=>['memory_mb'=>entitlement_quota($plan,'ram_mb'),'cpu_millis'=>entitlement_quota($plan,'cpu_millis'),'seconds'=>min(WS_EXEC_MAX_SECONDS,entitlement_quota($plan,'exec_seconds')),'concurrent_runs'=>entitlement_quota($plan,'concurrent_runs')]];
                 if ($run['assessment_key']!==null) $payload['assessment']=['key'=>$run['assessment_key'],'version'=>$run['assessment_version']];
                 $remote=ws_runner('POST','/jobs',$payload);
                 if (!preg_match('/^[a-f0-9-]{36}$/D',(string)($remote['id'] ?? ''))) throw new RuntimeException('Invalid runner ID.');
