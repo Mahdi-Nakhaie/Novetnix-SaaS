@@ -35,7 +35,7 @@ function ws_rename_form(array $row): void {
 }
 
 function ws_category_remove_form(array $row,bool $enabled): void {
-    echo '<form class="pn-project__clear" action="/workspace/category/assign" method="post" data-ws-form><input type="hidden" name="csrf" value="'.h(csrf()).'"><input type="hidden" name="project_id" value="'.(int)$row['project_id'].'"><input type="hidden" name="category_id" value=""><button class="pn-btn pn-btn--ghost pn-project__tool"'.($enabled?'':' disabled').'>'.panel_icon('close',18).'<span>برداشتن از دسته‌بندی</span></button></form>';
+    echo '<form class="pn-project__clear" action="/workspace/category/assign" method="post" data-ws-form><input type="hidden" name="csrf" value="'.h(csrf()).'"><input type="hidden" name="project_id" value="'.(int)$row['project_id'].'"><input type="hidden" name="category_id" value=""><button class="pn-btn pn-btn--ghost pn-project__tool"'.($enabled?'':' disabled').'>'.panel_icon('close',18).'<span>برداشتن دسته‌بندی</span></button></form>';
 }
 
 // One dialog on the page serves every card. The form posts the same fields the

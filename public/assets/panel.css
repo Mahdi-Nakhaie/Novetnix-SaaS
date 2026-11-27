@@ -2369,19 +2369,19 @@ body.is-panel:not(.is-admin) .pn-category__actions {
 }
 
 /* Each category card ends in a row of real buttons: view, edit, delete. They
-   share one height so the row reads as a toolbar rather than three links. */
+   share one height and one width, stacked, so the row reads as a toolbar rather
+   than three links and the destructive one is a full-width target of its own. */
 body.is-panel:not(.is-admin) .pn-category__actions > .pn-btn,
 body.is-panel:not(.is-admin) .pn-category__actions > .stack-form > .pn-btn {
-  flex: 1 1 auto;
+  flex: 1 1 100%;
+  width: 100%;
   min-height: 46px;
   padding-inline: var(--nv-s3);
   font-size: var(--pn-text-small);
   gap: 0.45rem;
 }
 
-body.is-panel:not(.is-admin) .pn-category__actions > .stack-form { display: flex; flex: 0 0 auto; margin: 0; }
-
-body.is-panel:not(.is-admin) .pn-category__open { flex: 1 1 100%; }
+body.is-panel:not(.is-admin) .pn-category__actions > .stack-form { display: flex; flex: 1 1 100%; margin: 0; }
 
 body.is-panel:not(.is-admin) .pn-category__editbtn:hover,
 body.is-panel:not(.is-admin) .pn-category__editbtn:focus-visible {
@@ -2432,14 +2432,30 @@ body.is-panel:not(.is-admin) .pn-categories__allcount {
   line-height: 1;
 }
 
-/* The category popups reuse the panel's modal shell; only their width and the
-   field spacing are their own. */
+/* The category popups reuse the panel's modal shell; only their width, the
+   field spacing and the footer's breathing room are their own. The form is a
+   column filling the panel, so the body scrolls and the footer keeps its own
+   inset instead of being pinned flush to the bottom edge. */
 body.is-panel:not(.is-admin) .pn-category-dialog { width: min(560px, calc(100vw - 2rem)); }
+
+body.is-panel:not(.is-admin) .pn-category-dialog .pp-modal__panel > .stack-form {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
 
 body.is-panel:not(.is-admin) .pn-category-dialog .pp-modal__body {
   display: flex;
+  flex: 1 1 auto;
   flex-direction: column;
+  min-height: 0;
   gap: var(--nv-s4);
+  padding-block-end: var(--nv-s4);
+}
+
+body.is-panel:not(.is-admin) .pn-category-dialog .pp-modal__foot {
+  margin: 0;
+  padding: var(--nv-s4) var(--nv-s5) var(--nv-s5);
 }
 
 body.is-panel:not(.is-admin) .pn-category-dialog[open] .pp-modal__panel {
@@ -3587,10 +3603,10 @@ body.is-panel:not(.is-admin) .pn-limit__actions .pn-btn[hidden] { display: none;
   body.is-panel:not(.is-admin) .pn-categories { padding: 1rem; }
   body.is-panel:not(.is-admin) .pn-category { flex-direction: column; align-items: stretch; }
   body.is-panel:not(.is-admin) .pn-category__actions { justify-content: flex-start; }
-  /* On a phone the three card actions share the row evenly, and the section's
-     own two buttons take the full width rather than squeezing side by side. */
+  /* On a phone the card actions keep their full width, and the section's own
+     two buttons do the same rather than squeezing side by side. */
   body.is-panel:not(.is-admin) .pn-category__actions > .pn-btn,
-  body.is-panel:not(.is-admin) .pn-category__actions > .stack-form > .pn-btn { flex: 1 1 8rem; }
+  body.is-panel:not(.is-admin) .pn-category__actions > .stack-form > .pn-btn { flex: 1 1 100%; }
   body.is-panel:not(.is-admin) .pn-categories__foot > * { flex: 1 1 100%; }
   body.is-panel:not(.is-admin) .pn-project__category label { flex-basis: 100%; }
 }
