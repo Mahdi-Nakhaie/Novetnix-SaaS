@@ -357,6 +357,10 @@
     return artifactUrls.length;
   }
   let versionsRefresh = null;
+  // Set by the version panel: a commit invalidates the list it already loaded.
+  let versionsInvalidate = null;
+  // Set by the commit dialog: the toolbar's commit button opens it.
+  let openCommitDialog = null;
   let multiFileState = null, runBudget = null, planInfo = null, capabilities = null, planStatus = null;
   let usageSnapshot = null, usageAt = 0, versionPolicy = null, terminalPolicy = null, projectCounts = null;
   // The server decides multi-file access; the editor only reports it, so a
@@ -417,6 +421,9 @@
     buttons.upload.disabled = !ready || locked || !uploadsValid;
     setActionLabel(buttons.upload, busy ? 'در حال پردازش…' : 'بارگذاری فایل‌های انتخابی');
     buttons.save.disabled = !ready || locked || !selected || binary(selected) || datasetPaths.has(selected) || code.disabled;
+    // A plan without version history has no commits either; the same policy
+    // the version panel reads decides it, and the server refuses regardless.
+    if (buttons.commit) buttons.commit.disabled = !ready || locked || Boolean(versionPolicy && versionPolicy.enabled === false && versionPolicy.plan !== 'pro');
     // A save that failed for a conflict or a transport error keeps priority over
     // the plain unsaved label until the next successful save or load.
     const syncNode = root.querySelector('[data-ws-sync]');
@@ -1279,6 +1286,7 @@
       return;
     }
     if (busy || !ready || downloading !== null) return;
+    if (action === 'commit') { if (openCommitDialog) openCommitDialog(); return; }
     if (action === 'new-file' || action === 'new-folder') {
       if (createKind === (action === 'new-folder' ? 'folder' : 'file') && !createForm.hidden) { closeCreate(); return; }
       openCreate(action === 'new-folder' ? 'folder' : 'file'); return;
@@ -1464,7 +1472,7 @@
     const diffBox = panel.querySelector('[data-ws-diff]');
     const resultNode = panel.querySelector('[data-ws-restore-result]');
     const confirmRestore = panel.querySelector('[data-ws-restore-confirm]');
-    const sources = {create: 'ایجاد پروژه', save: 'ذخیرهٔ ویرایشگر', files: 'تغییر ساختار فایل'};
+    const sources = {create: 'ایجاد پروژه', save: 'ذخیرهٔ ویرایشگر', files: 'تغییر ساختار فایل', commit: 'کامیت'};
     const stamp = value => {
       const date = new Date(String(value).replace(' ', 'T') + 'Z');
       return Number.isNaN(date.getTime()) ? String(value) : date.toLocaleString('fa-IR', {dateStyle: 'medium', timeStyle: 'short'});
@@ -1662,6 +1670,12 @@
     // The bottom panel only asks for the list when its tab is opened, so a
     // project that never touches history makes no version request at all.
     versionsRefresh = () => { if (!loadedOnce) loadVersions(); };
+    // A commit adds a row the list may already have loaded: drop the cached
+    // list, and redraw it now if the reader is looking at it.
+    versionsInvalidate = () => {
+      loadedOnce = false;
+      if (root.querySelector('[data-ws-pane="versions"]') && !root.querySelector('[data-ws-pane="versions"]').hidden) loadVersions();
+    };
     compareOpen.addEventListener('click', () => openCompare());
     restoreOpen.addEventListener('click', openDialog);
     confirmRestore.addEventListener('click', () => runRestore());
@@ -1674,6 +1688,69 @@
       renderList({versions: [], policy: {...versionPolicy, restore: false}});
       loadedOnce = false;
     }
+  })();
+  /* An explicit commit. The dialog only collects the message: ownership, the
+     plan and the validity of the state are decided on the server, and the key
+     this attempt was opened with travels with every retry of it, so a lost
+     response can never turn one commit into two. */
+  (() => {
+    const dialog = root.querySelector('[data-ws-commit-dialog]');
+    if (!dialog) return;
+    const field = dialog.querySelector('[data-ws-commit-message]');
+    const result = dialog.querySelector('[data-ws-commit-result]');
+    const confirm = dialog.querySelector('[data-ws-commit-confirm]');
+    let key = null, sending = false;
+    const setResult = (text, state) => {
+      result.hidden = !text; result.textContent = text;
+      if (state) result.dataset.state = state; else delete result.dataset.state;
+    };
+    openCommitDialog = () => {
+      key = crypto.randomUUID();
+      field.value = '';
+      setResult('', null);
+      confirm.disabled = false; confirm.textContent = 'ثبت کامیت';
+      if (typeof dialog.showModal === 'function') dialog.showModal(); else dialog.setAttribute('open', '');
+      field.focus();
+    };
+    async function submit() {
+      if (sending) return;
+      const text = field.value.trim();
+      if (!text) { setResult('پیام کامیت را بنویسید.', 'error'); field.focus(); return; }
+      // A commit records what the project holds on the server, so anything
+      // typed but not saved is saved first; a refused save cancels the commit.
+      if (dirty) {
+        try { await save(); }
+        catch (error) { setResult('ابتدا ذخیره انجام نشد: ' + error.message, 'error'); return; }
+      }
+      sending = true; confirm.disabled = true; confirm.textContent = 'در حال ثبت…'; setResult('', null);
+      try {
+        const data = await request('/workspace/commit', form({message: text, commit_key: key}));
+        setResult(data.duplicate
+          ? 'این کامیت قبلاً ثبت شده بود؛ همان نسخه بدون تکرار حفظ شد.'
+          : 'کامیت ' + termNum(data.seq) + ' ثبت شد؛ وضعیت فعلی به‌صورت نسخهٔ تغییرناپذیر نگه داشته شد.', 'success');
+        message('کامیت ' + termNum(data.seq) + ' ثبت شد.');
+        // The next commit is a new attempt and gets its own key.
+        key = crypto.randomUUID();
+        field.value = '';
+        if (versionsInvalidate) versionsInvalidate();
+        if (dialog.open) dialog.close(); else dialog.removeAttribute('open');
+      } catch (error) {
+        // The same key stays: pressing the button again retries this attempt
+        // instead of registering a second commit for the same action.
+        setResult('کامیت ثبت نشد: ' + error.message, 'error');
+      } finally {
+        sending = false; confirm.disabled = false; confirm.textContent = 'ثبت کامیت';
+      }
+    }
+    confirm.addEventListener('click', submit);
+    dialog.querySelector('[data-ws-commit-cancel]').addEventListener('click', event => {
+      event.preventDefault();
+      if (dialog.open) dialog.close(); else dialog.removeAttribute('open');
+    });
+    dialog.addEventListener('cancel', event => { if (sending) event.preventDefault(); });
+    field.addEventListener('keydown', event => {
+      if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) { event.preventDefault(); submit(); }
+    });
   })();
   actionNodes.forEach(node => node.addEventListener('click', () => act(node.dataset.wsAction)));
   code.addEventListener('input', () => { markDirty(); updateLines(); refreshButtons(); });

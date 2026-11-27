@@ -355,6 +355,12 @@ button.ws-problem:hover,button.ws-problem:focus-visible{background:var(--ws-seco
 .ws-restore-actions{display:flex;justify-content:flex-end;gap:.5rem}
 .ws-restore-confirm{min-height:32px;padding:.3rem .9rem;border:1px solid var(--ws-primary);border-radius:6px;background:var(--ws-primary);color:#fff;font:inherit;font-size:.8rem;font-weight:600;cursor:pointer}
 .ws-restore-confirm:disabled{opacity:.6;cursor:progress}
+/* The commit dialog reuses the restore dialog's shell; only the message field
+   is its own, because a commit needs one line of text and nothing else. */
+.ws-commit-field{display:flex;flex-direction:column;gap:.3rem;margin:0 0 .8rem;font-size:.78rem;color:var(--ws-text-2)}
+.ws-commit-field span{font-weight:600;color:var(--ws-text)}
+.ws-commit-field textarea{width:100%;box-sizing:border-box;padding:.5rem .6rem;border:1px solid var(--ws-line-strong);border-radius:8px;background:var(--ws-surface);color:var(--ws-text);font:inherit;font-size:.8rem;line-height:1.8;resize:vertical;min-height:4.2rem}
+.ws-commit-field textarea:focus-visible{outline:2px solid var(--ws-primary);outline-offset:1px}
 
 /* H. Resource usage ------------------------------------------------------ */
 .ws-resources{display:flex;flex-direction:column;gap:.5rem;min-height:0;overflow:auto}

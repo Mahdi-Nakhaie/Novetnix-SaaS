@@ -68,8 +68,8 @@ function set_files(int $uid,int $pid,array $files): void {
 }
 // Records the state the project holds right now, the way every write path does
 // before it changes the row.
-function record(int $uid,int $pid,string $source='save',?string $message=null): ?int {
-    return ws_version_record($uid,ws_owned($uid,$pid),$source,$message);
+function record(int $uid,int $pid,string $source='save'): ?int {
+    return ws_version_record($uid,ws_owned($uid,$pid),$source);
 }
 function rows(int $uid,int $pid): array {
     return q('SELECT * FROM workspace_versions WHERE owner_id=? AND project_id=? ORDER BY seq',[$uid,$pid])->fetchAll();
@@ -328,13 +328,13 @@ failed(fn()=>ws_version_show($owner,$tamperPid,$tamperId),'and reading it fails 
 q('UPDATE workspace_version_blobs SET data=? WHERE owner_id=? AND sha256=?',[base64_encode("print('tamper')\n"),$owner,sha("print('tamper')\n")]);
 same(ws_version_verify($owner,$tamperPid,$tamperId)['ok'],true,'restoring the bytes makes it verify again');
 
-// ---- Commit message slot for T06.2 ---------------------------------------
-echo "\nthe commit message slot is carried without being invented\n";
+// ---- A save never labels a state -----------------------------------------
+echo "\na save never labels the state it records\n";
 $messagePid=project($owner,['main.py'=>blob("print('message')\n")]);
-record($owner,$messagePid,'save','تنظیم ورودی اولیه');
+record($owner,$messagePid,'save');
 $listed=ws_version_list($owner,$messagePid)[0];
-same($listed['message'],'تنظیم ورودی اولیه','the list returns the message that was stored');
-same(ws_version_meta($owner,$messagePid,(int)$listed['id'])['message'],'تنظیم ورودی اولیه','and so does the single-version read');
+same($listed['message'],null,'a saved state carries no message');
+same($listed['source'],'save','and keeps the source a save uses');
 same(ws_version_meta($owner,$messagePid,(int)$listed['id'])['digest'],ws_version_digest(['main.py'=>blob("print('message')\n")]),'the metadata names the same digest as the content');
 
 // ---- Schema and portability ----------------------------------------------

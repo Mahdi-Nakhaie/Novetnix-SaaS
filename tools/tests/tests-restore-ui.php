@@ -23,7 +23,7 @@ $db=new PDO('sqlite:'.getenv('APP_DB'));
 $db->setAttribute(PDO::ATTR_ERRMODE,PDO::ERRMODE_EXCEPTION);
 $db->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE,PDO::FETCH_ASSOC);
 $db->exec(file_get_contents(ROOT.'/database/schema.sqlite.sql'));
-foreach (['001_glossary','002_darycheh','003_darycheh_admin','004_darycheh_products','005_cart_orders','006_contact_fields','007_project_categories','008_workspace_entrypoint','009_workspace_versions','010_workspace_version_restore','016_workspace_version_blobs'] as $file) {
+foreach (['001_glossary','002_darycheh','003_darycheh_admin','004_darycheh_products','005_cart_orders','006_contact_fields','007_project_categories','008_workspace_entrypoint','009_workspace_versions','010_workspace_version_restore','016_workspace_version_blobs','017_workspace_commits'] as $file) {
     $path=ROOT.'/database/migrations/'.$file.'.sqlite.sql';
     if (is_file($path)) { try { $db->exec(file_get_contents($path)); } catch (Throwable $e) {} }
 }

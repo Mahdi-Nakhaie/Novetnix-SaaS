@@ -136,6 +136,61 @@ function seed_foundations_quiz(PDO $db): void {
     $db->prepare($sql)->execute([$quiz['pass_percent'],json_encode($quiz['questions'],JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE),'ai-foundations']);
 }
 
+// The version table's CHECK lists the sources the earlier releases wrote, and
+// an explicit commit is a new one. Neither engine can widen a CHECK in place:
+// SQLite has to rebuild the table, MySQL swaps the named constraint. Both are
+// done once, after reading the definition the database actually holds, so a
+// database that already carries 'commit' is never touched again. The rebuild
+// keeps every row and id, and recreates the indexes the table had.
+function db_widen_version_sources(PDO $db, string $driver): void {
+    try {
+        if ($driver==='mysql') {
+            $create=$db->query('SHOW CREATE TABLE workspace_versions')->fetch();
+            $definition=(string)($create['Create Table'] ?? '');
+            if ($definition==='' || str_contains($definition,"'commit'")) return;
+            $db->exec('ALTER TABLE workspace_versions DROP CONSTRAINT chk_workspace_versions_source');
+            $db->exec("ALTER TABLE workspace_versions ADD CONSTRAINT chk_workspace_versions_source CHECK (source IN ('create','save','files','import','output','commit'))");
+            return;
+        }
+        $definition=(string)$db->query("SELECT sql FROM sqlite_master WHERE type='table' AND name='workspace_versions'")->fetchColumn();
+        if ($definition==='' || str_contains($definition,"'commit'")) return;
+        $db->beginTransaction();
+        try {
+            $db->exec('DROP TABLE IF EXISTS workspace_versions_rebuild');
+            $db->exec("CREATE TABLE workspace_versions_rebuild (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                project_id INTEGER NOT NULL,
+                owner_id INTEGER NOT NULL,
+                seq INTEGER NOT NULL,
+                revision INTEGER NOT NULL,
+                snapshot_json TEXT NOT NULL,
+                bytes INTEGER NOT NULL CHECK(bytes>=0),
+                digest VARCHAR(64) NOT NULL,
+                source VARCHAR(20) NOT NULL CHECK(source IN ('create','save','files','import','output','commit')),
+                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                manifest_json TEXT NULL,
+                message TEXT NULL,
+                restored_from INTEGER NULL,
+                restored_at TEXT NULL,
+                commit_key VARCHAR(64) NULL,
+                UNIQUE(project_id, seq),
+                FOREIGN KEY(project_id) REFERENCES projects(id),
+                FOREIGN KEY(owner_id) REFERENCES users(id)
+            )");
+            $db->exec('INSERT INTO workspace_versions_rebuild(id,project_id,owner_id,seq,revision,snapshot_json,bytes,digest,source,created_at,manifest_json,message,restored_from,restored_at,commit_key)
+                SELECT id,project_id,owner_id,seq,revision,snapshot_json,bytes,digest,source,created_at,manifest_json,message,restored_from,restored_at,commit_key FROM workspace_versions');
+            $db->exec('DROP TABLE workspace_versions');
+            $db->exec('ALTER TABLE workspace_versions_rebuild RENAME TO workspace_versions');
+            $db->exec('CREATE INDEX IF NOT EXISTS idx_workspace_versions_owner ON workspace_versions(owner_id, project_id, seq)');
+            $db->exec('CREATE UNIQUE INDEX IF NOT EXISTS uniq_workspace_version_commit ON workspace_versions(project_id, commit_key)');
+            $db->commit();
+        } catch (Throwable $e) {
+            if ($db->inTransaction()) $db->rollBack();
+            throw $e;
+        }
+    } catch (Throwable $e) { }
+}
+
 function db(): PDO {
     static $db;
     if ($db instanceof PDO) return $db;
@@ -213,6 +268,12 @@ function db(): PDO {
         // their content in snapshot_json and stay readable.
         $blobMigration=$driver==='mysql' ? '/database/migrations/016_workspace_version_blobs.mysql.sql' : '/database/migrations/016_workspace_version_blobs.sqlite.sql';
         try { $db->exec(file_get_contents(dirname(__DIR__).$blobMigration)); } catch (Throwable $e) { }
+        // A commit is a version row with a message. Its request key makes a
+        // retried commit find the row it already wrote; the unique key is what
+        // holds when two retries arrive at the same moment.
+        $commitMigration=$driver==='mysql' ? '/database/migrations/017_workspace_commits.mysql.sql' : '/database/migrations/017_workspace_commits.sqlite.sql';
+        try { $db->exec(file_get_contents(dirname(__DIR__).$commitMigration)); } catch (Throwable $e) { }
+        db_widen_version_sources($db,$driver);
         glossary_backfill_legacy($db);
         glossary_seed_initial_drafts($db);
         glossary_expand_categories($db);

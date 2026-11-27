@@ -1,0 +1,13 @@
+-- An explicit commit is a version row whose source is 'commit' and whose
+-- message is the one the user wrote. The key the panel sends with each commit
+-- request is stored with it, so a retry after a lost response finds the commit
+-- it already created instead of writing a second one. NULL is allowed and
+-- unlimited for every other row: saves and structural operations have no key.
+-- The unique index is what makes two simultaneous retries of the same request
+-- collapse into one row; both SQLite and MySQL treat NULLs as distinct here.
+-- Column and key are added in one statement, so a database can never end up
+-- with the column but without the key that makes retries safe.
+-- The CHECK on source, which lists the sources earlier releases wrote, cannot
+-- be widened in place; db_widen_version_sources() replaces it once, after
+-- reading the definition this database actually holds.
+ALTER TABLE workspace_versions ADD COLUMN commit_key VARCHAR(64) NULL, ADD UNIQUE KEY uniq_workspace_version_commit (project_id, commit_key);

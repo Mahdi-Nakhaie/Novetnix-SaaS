@@ -670,6 +670,12 @@ function ws_post(string $path): never {
             if (array_diff(array_keys($_POST),['csrf','id','revision','version'])) throw new InvalidArgumentException('فیلد ناشناخته در درخواست وجود دارد.');
             ws_reply(200,ws_version_restore($userId,$id,$revision,(int)($_POST['version'] ?? 0)));
         }
+        // An explicit commit: the one path that labels a state. A save above
+        // records its own version and never reaches here.
+        if ($path==='workspace/commit') {
+            if (array_diff(array_keys($_POST),['csrf','id','revision','message','commit_key'])) throw new InvalidArgumentException('فیلد ناشناخته در درخواست وجود دارد.');
+            ws_reply(200,ws_version_commit($userId,$id,$revision,(string)($_POST['message'] ?? ''),(string)($_POST['commit_key'] ?? '')));
+        }
         if ($path==='workspace/files') {
             $id=(int)($_POST['id'] ?? 0);
             ws_reply(200,ws_op($userId,$id,(int)($_POST['revision'] ?? -1),(string)($_POST['operation'] ?? ''),(string)($_POST['parent'] ?? ''),(string)($_POST['path'] ?? ''),(string)($_POST['target'] ?? ''),($_POST['recursive'] ?? '')==='1'));

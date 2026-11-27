@@ -19,7 +19,12 @@ require_once __DIR__.'/entitlements.php';
 // of a second copy of the whole project, while every version still reads back
 // exactly as it was written.
 
-const WS_VERSION_SOURCES = ['create','save','files'];
+const WS_VERSION_SOURCES = ['create','save','files','commit'];
+// A commit message is a short label for a state, not a document. The cap sits
+// beside the project title's 180 so the two read the same way in the panel.
+const WS_COMMIT_MESSAGE_CHARS = 200;
+// The panel sends one key per commit attempt; a retry reuses it.
+const WS_COMMIT_KEY_PATTERN = '/^[a-f0-9-]{36}$/D';
 
 // --- Storage primitives ---------------------------------------------------
 // A manifest entry is {kind,bytes,sha256}. The digest over a manifest is the
@@ -178,7 +183,7 @@ function ws_version_bytes(int $userId,int $exclude=0): int {
 // Writes one version row and files its bytes. The caller must already hold the
 // account lock and run inside the transaction that changes the project, so a
 // version can never survive a change that was rolled back.
-function ws_version_insert(int $userId,int $projectId,int $seq,int $revision,array $snapshot,string $source,?int $restoredFrom=null,?string $message=null): int {
+function ws_version_insert(int $userId,int $projectId,int $seq,int $revision,array $snapshot,string $source,?int $restoredFrom=null,?string $message=null,?string $commitKey=null): int {
     $wanted=[];
     foreach ($snapshot['files'] as $file) {
         if (($file['kind'] ?? '')==='directory') continue;
@@ -201,10 +206,10 @@ function ws_version_insert(int $userId,int $projectId,int $seq,int $revision,arr
         ws_version_blobs($userId,array_keys($fresh));
     }
     $now=gmdate('Y-m-d H:i:s');
-    q('INSERT INTO workspace_versions(project_id,owner_id,seq,revision,snapshot_json,manifest_json,bytes,digest,source,created_at,restored_from,restored_at,message) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)',[
+    q('INSERT INTO workspace_versions(project_id,owner_id,seq,revision,snapshot_json,manifest_json,bytes,digest,source,created_at,restored_from,restored_at,message,commit_key) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)',[
         $projectId,$userId,$seq,$revision,'',json_encode((object)$snapshot['manifest'],JSON_THROW_ON_ERROR),
         $snapshot['bytes'],$snapshot['digest'],$source,$now,
-        $restoredFrom,$restoredFrom===null ? null : $now,$message,
+        $restoredFrom,$restoredFrom===null ? null : $now,$message,$commitKey,
     ]);
     return $seq;
 }
@@ -227,8 +232,9 @@ function ws_version_release(int $userId,array $rows): void {
 
 // The row must be written inside the caller's transaction: a version that
 // survived a rolled-back save would show content that never was live.
-// $message is the commit message slot for T06.2; nothing in this task sets it.
-function ws_version_record(int $userId,array $project,string $source,?string $message=null): ?int {
+// A save or a structural operation never passes a message: only an explicit
+// commit labels a state, and it goes through ws_version_commit() below.
+function ws_version_record(int $userId,array $project,string $source): ?int {
     if (!entitlement_versions_enabled(['id'=>$userId])) return null;
     $projectId=(int)$project['project_id'];
     $files=json_decode((string)$project['files_json'],true,512,JSON_THROW_ON_ERROR);
@@ -257,7 +263,73 @@ function ws_version_record(int $userId,array $project,string $source,?string $me
             q('DELETE FROM workspace_versions WHERE owner_id=? AND project_id=? AND created_at<?',[$userId,$projectId,$before]);
         }
     }
-    return ws_version_insert($userId,$projectId,$seq,(int)$project['revision'],$snapshot,$source,null,$message);
+    return ws_version_insert($userId,$projectId,$seq,(int)$project['revision'],$snapshot,$source);
+}
+
+// --- Commits --------------------------------------------------------------
+// A commit is an explicit snapshot of the state the project holds right now,
+// taken through the same engine a save uses and stored as a version row with
+// source 'commit' and the message the user wrote. Because the row carries the
+// manifest, digest and content references T06.1 already defined, a commit needs
+// no second table and no second copy of the snapshot.
+//
+// The caller supplies one key per attempt. A retry after a lost response finds
+// the row that key already created and returns it unchanged; the account lock
+// taken below serialises two simultaneous retries, and the unique
+// (project_id, commit_key) index is the backstop if that lock is ever bypassed.
+function ws_version_commit(int $userId,int $projectId,int $revision,string $message,string $key): array {
+    // Commits are version history, so the existing plan service decides whether
+    // this account has any. Free has none, Pro has all of it.
+    ws_version_gate($userId);
+    $message=trim($message);
+    if ($message==='') throw new InvalidArgumentException('پیام کامیت را بنویسید.');
+    if (mb_strlen($message)>WS_COMMIT_MESSAGE_CHARS) throw new InvalidArgumentException('پیام کامیت حداکثر '.WS_COMMIT_MESSAGE_CHARS.' نویسه است.');
+    if (!preg_match(WS_COMMIT_KEY_PATTERN,$key)) throw new InvalidArgumentException('شناسهٔ درخواست کامیت معتبر نیست.');
+    $pdo=db(); $ownsTransaction=!$pdo->inTransaction();
+    if ($ownsTransaction) $pdo->beginTransaction();
+    try {
+        ws_lock_user($userId);
+        // Ownership, the archived state and the current revision are all read
+        // again inside this transaction, so a commit can never be registered
+        // against a project this account no longer holds or a state the panel
+        // never showed.
+        $row=ws_owned($userId,$projectId);
+        if ((int)$row['revision']!==$revision) {
+            if ($ownsTransaction) $pdo->rollBack();
+            ws_conflict('پروژه در تب دیگری تغییر کرده؛ پیش از ثبت کامیت دوباره باز کنید.',$projectId);
+        }
+        $existing=q('SELECT * FROM workspace_versions WHERE owner_id=? AND project_id=? AND commit_key=?',[$userId,$projectId,$key])->fetch();
+        if ($existing) {
+            if ($ownsTransaction) $pdo->commit();
+            return ws_version_commit_view($existing,true);
+        }
+        $files=json_decode((string)$row['files_json'],true,512,JSON_THROW_ON_ERROR);
+        if (!is_array($files)) throw new InvalidArgumentException('وضعیت فعلی پروژه برای ثبت کامیت معتبر نیست.');
+        $snapshot=ws_version_snapshot($files);
+        // Version storage is charged to the account like project files, by the
+        // same quota service a save uses.
+        ws_quota($userId,(int)$row['bytes']+ws_version_bytes($userId,$projectId)+$snapshot['bytes'],$projectId);
+        $seq=(int)q('SELECT COALESCE(MAX(seq),0)+1 FROM workspace_versions WHERE project_id=?',[$projectId])->fetchColumn();
+        ws_version_insert($userId,$projectId,$seq,(int)$row['revision'],$snapshot,'commit',null,$message,$key);
+        $created=q('SELECT * FROM workspace_versions WHERE owner_id=? AND project_id=? AND seq=?',[$userId,$projectId,$seq])->fetch();
+        if (!$created) throw new RuntimeException('ثبت کامیت انجام نشد.');
+        ws_version_trim($userId,$projectId);
+        if ($ownsTransaction) $pdo->commit();
+        return ws_version_commit_view($created,false);
+    } catch (Throwable $e) {
+        if ($ownsTransaction && $pdo->inTransaction()) $pdo->rollBack();
+        throw $e;
+    }
+}
+
+// What a commit answers with. It names the row and the snapshot reference it
+// carries, never a storage location or a URL: the content stays private.
+function ws_version_commit_view(array $row,bool $duplicate): array {
+    return [
+        'id'=>(int)$row['id'],'seq'=>(int)$row['seq'],'revision'=>(int)$row['revision'],
+        'message'=>(string)($row['message'] ?? ''),'created_at'=>$row['created_at'],
+        'digest'=>(string)$row['digest'],'duplicate'=>$duplicate,
+    ];
 }
 
 // --- Maintenance ----------------------------------------------------------
