@@ -148,6 +148,40 @@ reverted:
 
 No new failure was introduced.
 
+## Deployment
+
+Deployed to `/var/www/noventix` on 2026-11-27. The live tree was still on the
+pre-T06 code (asset pin v28, no `workspace_diff.php`, no commit or compare
+routes), so the whole T06 stack went out, not only the stylesheet:
+
+- updated: `src/workspace.php`, `src/workspace_versions.php`,
+  `src/workspace_views.php`, `src/router.php`, `src/auth.php`,
+  `database/connection.php`, `public/assets/workspace.css`,
+  `public/assets/workspace.js`;
+- added: `src/workspace_diff.php`, migrations `016_*` and `017_*` (SQLite and
+  MySQL variants);
+- left untouched: `src/coins.php`, `src/connection.php` and
+  `public/assets/projects.js`, which exist on the server but not in the
+  repository, so they were never overwritten.
+
+Backups before the change: `/root/noventix-backups/pre-t06-20261127-145513.tar.gz`
+(the replaced files) and `/root/noventix-backups/noventix-20261127-145517.sqlite`
+(the database).
+
+Migrations run from `db()` on the first request: `manifest_json`, `message` and
+`commit_key` were added to `workspace_versions`, `workspace_version_blobs` was
+created, and the guarded `source` CHECK rebuild ran. Row counts are unchanged
+(46 versions, 23 projects, 13 users before and after).
+
+Post-deploy checks: `php -l` clean on all seven PHP files; `GET
+/assets/workspace.css?v=33` and `/assets/workspace.js?v=34` both 200 at
+71,826 and 183,062 bytes with the new rules present; the whole T06 suite set run
+against a copy of the live tree (89/90/141/244/17, all 0 failed) and the width
+audit at 554 passed / 7 failed (the same baseline); `/`, `/courses` and `/login`
+200, `/dashboard/workspace` and `/workspace/data` 303 to login as expected;
+no new PHP or nginx error. HTML is served `private, no-store` and there is no
+CDN in front, so no cache purge was needed — the new pins load the new files.
+
 ## Not verified
 
 - **Browser: NOT VERIFIED.** Browser automation is prohibited in this
@@ -157,7 +191,6 @@ No new failure was introduced.
   including a free plan, a 403 refusal, an unverified snapshot, a binary file,
   a stale response and an XSS payload), plus the stylesheet cascade resolved at
   the seven required widths. Visual acceptance is therefore **not claimed**.
-- The live deployment at `/var/www/noventix` still serves the pre-T06 code
-  (asset pin v28, no commit/compare routes); T06.1–T06.5 exist in the workspace
-  and on the staging copy only. Deploying the stack also needs its migrations
-  applied to the production database, which this task did not do.
+- The authenticated workspace page was not opened as a logged-in user (no
+  credentials are used here); its markup, hooks and asset pins are verified
+  through the rendered output the tests read from the deployed source.
