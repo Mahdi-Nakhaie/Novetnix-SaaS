@@ -744,8 +744,8 @@ body.is-panel:not(.is-admin) .panel-card tbody td {
   align-items: center;
   justify-content: center;
   gap: var(--nv-s2);
-  min-height: 46px;
-  padding: var(--nv-s3) var(--nv-s5);
+  min-height: 48px;
+  padding: 0.8rem calc(var(--nv-s5) + 0.15rem);
   border: 1px solid transparent;
   border-radius: var(--nv-r-md);
   font: inherit;
@@ -2215,6 +2215,13 @@ body.is-panel:not(.is-admin) .pn-project.is-trashed {
 
 body.is-panel:not(.is-admin) .pn-project.is-trashed .pn-project__topic { color: var(--nv-gold-strong); }
 
+/* Restore and erase are decisions, so their targets are roomier than a plain
+   card action — but never so large that the pair dominates the archived card. */
+body.is-panel:not(.is-admin) .pn-project.is-trashed .pn-project__foot .pn-btn {
+  min-height: 46px;
+  padding-inline: var(--nv-s4);
+}
+
 body.is-panel:not(.is-admin) .pn-projects [data-ws-message] {
   margin: 0;
   white-space: pre-wrap;
@@ -3176,8 +3183,8 @@ body.is-panel:not(.is-admin) .pn-challenge__foot {
 body.is-panel:not(.is-admin) .pn-challenge__foot .stack-form { margin: 0; display: flex; }
 
 body.is-panel:not(.is-admin) .pn-challenge__foot .pn-btn {
-  min-height: 44px;
-  padding: 0.45rem 1.15rem;
+  min-height: 50px;
+  padding: 0.7rem 1.5rem;
   font-size: var(--pn-text-body);
 }
 
@@ -3638,10 +3645,9 @@ body.is-panel:not(.is-admin) .is-library-reset {
 
 body.is-panel:not(.is-admin) .pn-challenge.is-saved::before { background: var(--pn-brand); }
 
-/* A project already in the list drops its pitch: the card's job is to open the
-   workbench and to point at the guide, so the summary would only repeat what
-   the guide already says. */
-body.is-panel:not(.is-admin) .pn-challenge.is-saved .pn-challenge__desc { display: none; }
+/* A saved card keeps its summary: the library is where a learner reads what a
+   project asks for before opening it again. Only the «projects in progress»
+   cards drop it, because there the card is a door, not a description. */
 
 body.is-panel:not(.is-admin) .pn-challenge.is-archived::before {
   background: repeating-linear-gradient(180deg, #c9c1d8 0 6px, transparent 6px 12px);
@@ -4107,9 +4113,34 @@ body.is-panel:not(.is-admin) .pn-project__toolrow > * { flex: 1 1 0; min-width: 
 body.is-panel:not(.is-admin) .pn-project__tool {
   width: 100%;
   justify-content: center;
-  min-height: 48px;
+  gap: 0.5rem;
+  min-height: 50px;
+  padding: 0.6rem var(--nv-s4);
   font-size: var(--pn-text-small);
   text-align: center;
+  white-space: nowrap;
+}
+
+/* Rename is the card's one everyday action, so its label is four pixels larger
+   than its neighbour and the button answers a hover like a primary control.
+   The pair shares the row while both labels fit; once the card is too narrow
+   for a 22px «تغییر نام» the row stacks instead of clipping the words. */
+body.is-panel:not(.is-admin) .pn-project__tool[data-pn-rename] { font-size: 1.375rem; }
+
+body.is-panel:not(.is-admin) .pn-project__toolrow:has([data-pn-rename]) { container-type: inline-size; }
+
+/* A phone-sized card cannot hold both labels side by side at these sizes, so
+   the pair becomes two full-width rows rather than two clipped words. */
+@container (max-width: 19rem) {
+  body.is-panel:not(.is-admin) .pn-project__toolrow > * { flex-basis: 100%; }
+}
+
+@media (hover: hover) {
+  body.is-panel:not(.is-admin) .pn-project__tool:hover {
+    border-color: var(--nv-purple-line);
+    background: var(--pn-brand-soft);
+    color: var(--pn-brand);
+  }
 }
 
 /* --- Shared pieces of the organisation screen ----------------------------
@@ -4282,9 +4313,9 @@ body.is-panel:not(.is-admin) .pp-head__actions {
 }
 
 body.is-panel:not(.is-admin) .pp-head__actions .pp-btn {
-  min-height: 44px;
-  padding: 0.4rem var(--nv-s4);
-  font-size: var(--pn-text-small);
+  min-height: 52px;
+  padding: 0.85rem var(--nv-s5);
+  font-size: var(--pn-text-body);
 }
 
 /* Wide screens put the title, the badges and the buttons on one line: the
@@ -4523,8 +4554,8 @@ body.is-panel:not(.is-admin) .pp-btn {
   align-items: center;
   justify-content: center;
   gap: var(--nv-s2);
-  min-height: 52px;
-  padding: 0.8rem var(--nv-s5);
+  min-height: 54px;
+  padding: 0.9rem calc(var(--nv-s5) + 0.1rem);
   border: 1px solid transparent;
   border-radius: var(--nv-r-lg);
   font: inherit;
@@ -4567,7 +4598,7 @@ body.is-panel:not(.is-admin) .pp-btn:focus-visible {
 }
 
 body.is-panel:not(.is-admin) .pp-btn:disabled { cursor: progress; opacity: 0.7; }
-body.is-panel:not(.is-admin) .pp-btn--sm { min-height: 46px; padding: 0.5rem var(--nv-s4); font-size: 1.1875rem; }
+body.is-panel:not(.is-admin) .pp-btn--sm { min-height: 50px; padding: 0.65rem var(--nv-s4); font-size: 1.1875rem; }
 
 /* An icon-only action keeps a 46px target, and never relies on a tooltip. */
 body.is-panel:not(.is-admin) .pp-chip-btn {
@@ -5580,7 +5611,8 @@ body.is-panel:not(.is-admin) .pp-note__title input {
 body.is-panel:not(.is-admin) .pp-note__body textarea {
   min-height: 88px;
   max-height: 210px;
-  padding: var(--nv-s1) var(--nv-s2);
+  margin-block-start: 0.35rem;
+  padding: var(--nv-s2) var(--nv-s2);
   border-color: transparent;
   background: transparent;
   color: var(--pn-ink);
@@ -5769,7 +5801,7 @@ body.is-panel:not(.is-admin) .pp-search {
   align-items: center;
   gap: var(--nv-s2);
   min-width: 0;
-  min-height: 54px;
+  min-height: 56px;
   padding-inline-start: var(--nv-s4);
   padding-inline-end: var(--nv-s2);
   border: 1px solid var(--nv-border-strong);
@@ -5785,8 +5817,8 @@ body.is-panel:not(.is-admin) .pp-search input[type="search"] {
   flex: 1 1 auto;
   min-width: 0;
   width: auto;
-  min-height: 50px;
-  padding: 0;
+  min-height: 52px;
+  padding: 0.45rem 0;
   border: 0;
   border-radius: 0;
   background: transparent;
