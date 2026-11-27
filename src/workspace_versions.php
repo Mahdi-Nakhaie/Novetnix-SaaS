@@ -382,6 +382,107 @@ function ws_version_panel(int $userId,int $projectId): array {
     return ['policy'=>$policy,'versions'=>[]];
 }
 
+// --- History --------------------------------------------------------------
+// Reading history is a plan capability of its own, and the panel has to tell
+// "not on this plan" apart from "bad request" — the two are answered with 403
+// and 422. Ownership is decided before either: the route resolves the project
+// through ws_owned(), so a project that belongs to someone else answers 404
+// whether or not the caller has history, and a commit id from another project
+// or account is never found at all.
+final class WsHistoryRefused extends RuntimeException {
+    public function __construct(string $message,public readonly int $status=403) { parent::__construct($message); }
+}
+
+const WS_COMMITS_PAGE_DEFAULT = 20;
+const WS_COMMITS_PAGE_MAX = 50;
+// A commit detail lists the snapshot's files, not its content. A project with
+// hundreds of files is summarised by counts and the first entries.
+const WS_COMMIT_ENTRY_MAX = 100;
+
+// A commit's short reference comes from the row it already is: its place in the
+// project and the start of the snapshot digest. Nothing is invented, and it
+// points at a version, never at storage.
+function ws_version_reference(array $row): string {
+    return 'c'.(int)$row['seq'].'-'.substr((string)$row['digest'],0,7);
+}
+
+function ws_version_history_gate(int $userId): void {
+    if (!entitlement_versions_enabled(['id'=>$userId])) throw new WsHistoryRefused('تاریخچهٔ کامیت‌ها در پلن فعلی شما فعال نیست.');
+}
+
+// The history list: commits only, newest first, one page at a time. The cursor
+// is the seq of the oldest row the caller already has, so a page boundary
+// cannot shift under a commit that arrives between two requests the way an
+// offset would. Saves and structural versions are not history: they are the
+// engine's own record, and only an explicit commit labels a state.
+function ws_version_commits(int $userId,int $projectId,?int $before,int $limit): array {
+    ws_version_history_gate($userId);
+    if ($limit<1 || $limit>WS_COMMITS_PAGE_MAX) throw new InvalidArgumentException('تعداد کامیت‌های هر صفحه بین ۱ و '.WS_COMMITS_PAGE_MAX.' است.');
+    if ($before!==null && $before<1) throw new InvalidArgumentException('نشانگر صفحهٔ تاریخچه معتبر نیست.');
+    $author=(string)q('SELECT name FROM users WHERE id=?',[$userId])->fetchColumn();
+    $params=[$userId,$projectId];
+    $sql="SELECT id,seq,revision,message,created_at,digest FROM workspace_versions WHERE owner_id=? AND project_id=? AND source='commit'";
+    if ($before!==null) { $sql.=' AND seq<?'; $params[]=$before; }
+    // One row past the page says whether another page exists without a second
+    // count query on every request.
+    $sql.=' ORDER BY seq DESC LIMIT ?'; $params[]=$limit+1;
+    $rows=q($sql,$params)->fetchAll();
+    $more=count($rows)>$limit;
+    if ($more) array_pop($rows);
+    $commits=[];
+    foreach ($rows as $row) $commits[]=[
+        'id'=>(int)$row['id'],'seq'=>(int)$row['seq'],'revision'=>(int)$row['revision'],
+        'message'=>(string)$row['message'],'created_at'=>$row['created_at'],
+        'reference'=>ws_version_reference($row),'author'=>$author,
+    ];
+    $last=$commits ? $commits[count($commits)-1]['seq'] : null;
+    return [
+        'policy'=>entitlement_versions_detail(['id'=>$userId]),
+        'commits'=>$commits,
+        'next'=>$more ? $last : null,
+        'total'=>(int)q("SELECT COUNT(*) FROM workspace_versions WHERE owner_id=? AND project_id=? AND source='commit'",[$userId,$projectId])->fetchColumn(),
+    ];
+}
+
+// One commit: what the user wrote, when, by whom, and whether the snapshot it
+// names still verifies. The files are summarised from the manifest, so no
+// content is read for this view and none is returned.
+function ws_version_commit_detail(int $userId,int $projectId,int $commitId): array {
+    ws_version_history_gate($userId);
+    $row=q("SELECT * FROM workspace_versions WHERE id=? AND owner_id=? AND project_id=? AND source='commit'",[$commitId,$userId,$projectId])->fetch();
+    // A version that is not a commit, a commit of another project and a commit
+    // that does not exist all answer the same way, so the endpoint never says
+    // which of them it was.
+    if (!$row) throw new WsHistoryRefused('کامیت پیدا نشد.',404);
+    $author=(string)q('SELECT name FROM users WHERE id=?',[$userId])->fetchColumn();
+    // A corrupt or unavailable snapshot is reported, not raised: the commit
+    // still exists, and the reader is told the content cannot be verified.
+    $verify=ws_version_verify($userId,$projectId,$commitId);
+    try { $manifest=ws_version_manifest_of_row($row); } catch (Throwable $e) { $manifest=[]; }
+    $entries=[]; $files=0; $folders=0;
+    foreach ($manifest as $path=>$entry) {
+        $directory=($entry['kind'] ?? '')==='directory';
+        if ($directory) $folders++; else $files++;
+        if (count($entries)<WS_COMMIT_ENTRY_MAX) $entries[]=['path'=>(string)$path,'kind'=>$directory?'directory':'file','bytes'=>$directory?0:(int)($entry['bytes'] ?? 0)];
+    }
+    $live=(string)q('SELECT files_json FROM project_workspaces WHERE project_id=?',[$projectId])->fetchColumn();
+    $isCurrent=false;
+    if ($live!=='') {
+        try { $isCurrent=hash_equals((string)$row['digest'],ws_version_digest(json_decode($live,true,512,JSON_THROW_ON_ERROR) ?: [])); }
+        catch (JsonException $e) { $isCurrent=false; }
+    }
+    return [
+        'id'=>(int)$row['id'],'seq'=>(int)$row['seq'],'revision'=>(int)$row['revision'],
+        'message'=>(string)$row['message'],'created_at'=>$row['created_at'],
+        'author'=>$author,'reference'=>ws_version_reference($row),'digest'=>(string)$row['digest'],
+        'snapshot'=>['ok'=>$verify['ok'],'problems'=>$verify['problems'],'files'=>$verify['files'],'bytes'=>$verify['bytes']],
+        'summary'=>['files'=>$files,'folders'=>$folders,'bytes'=>(int)$row['bytes'],'total'=>count($manifest),'shown'=>count($entries)],
+        'entries'=>$entries,
+        'current'=>$isCurrent,
+        'policy'=>entitlement_versions_detail(['id'=>$userId]),
+    ];
+}
+
 // --- Reading --------------------------------------------------------------
 // Metadata without content: what a history list or a commit detail needs.
 function ws_version_meta(int $userId,int $projectId,int $versionId): array {

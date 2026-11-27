@@ -294,7 +294,10 @@
     if (name === 'plots') showSubPane('plots');
     if (name === 'plots' || name === 'output') showSubPane(name === 'plots' ? 'plots' : 'result');
     if (wanted === 'resources') loadResources();
-    if (wanted === 'versions' && versionsRefresh) versionsRefresh();
+    if (wanted === 'versions') {
+      if (historyView === 'commits') { if (commitsRefresh) commitsRefresh(); }
+      else if (versionsRefresh) versionsRefresh();
+    }
     if (wanted === 'problems') renderProblems();
     if (wanted !== null) openBottom();
     try { localStorage.setItem('wsBottomTab', wanted); } catch (_) {}
@@ -359,6 +362,8 @@
   let versionsRefresh = null;
   // Set by the version panel: a commit invalidates the list it already loaded.
   let versionsInvalidate = null;
+  // Set by the commit history: the same commit invalidates its own list.
+  let commitsRefresh = null, commitsInvalidate = null;
   // Set by the commit dialog: the toolbar's commit button opens it.
   let openCommitDialog = null;
   let multiFileState = null, runBudget = null, planInfo = null, capabilities = null, planStatus = null;
@@ -1447,6 +1452,202 @@
   });
   root.querySelector('[data-hf-refresh]').addEventListener('click', () => hfRefresh().catch(error => hfText(error.message)));
   hfRefresh().catch(error => hfText(error.message));
+  /* History has two views: the commits a user registered, and every version the
+     engine stored. They are two answers to different questions, so the panel
+     switches between them instead of mixing them into one list. */
+  const historyBody = root.querySelector('[data-ws-versions-body]');
+  const commitsBox = root.querySelector('[data-ws-history-commits]');
+  const historyTabs = Array.from(root.querySelectorAll('[data-ws-history-tab]'));
+  let historyView = 'commits', versionsBodyOpen = false;
+  const historyStamp = value => {
+    const date = new Date(String(value).replace(' ', 'T') + 'Z');
+    return Number.isNaN(date.getTime()) ? String(value) : date.toLocaleString('fa-IR', {dateStyle: 'medium', timeStyle: 'short'});
+  };
+  // One place decides which view is visible, so a list finishing its load can
+  // never reveal itself under the other tab.
+  function renderHistoryView() {
+    historyTabs.forEach(tab => {
+      const on = tab.dataset.wsHistoryTab === historyView;
+      tab.setAttribute('aria-selected', String(on));
+      tab.tabIndex = on ? 0 : -1;
+    });
+    if (commitsBox) commitsBox.hidden = historyView !== 'commits';
+    if (historyBody) historyBody.hidden = !(versionsBodyOpen && historyView === 'versions');
+    if (historyView === 'commits' && commitsRefresh) commitsRefresh();
+    else if (historyView === 'versions' && versionsRefresh) versionsRefresh();
+  }
+  function setVersionsBodyOpen(open) {
+    versionsBodyOpen = open;
+    if (historyBody) historyBody.hidden = !(open && historyView === 'versions');
+  }
+  // One lock notice serves both views, so a free account reads the same
+  // explanation whichever tab it opens first.
+  const historyLockedBox = root.querySelector('[data-ws-versions-locked]');
+  function showHistoryLocked() {
+    if (!historyLockedBox) return;
+    historyLockedBox.replaceChildren();
+    const box = document.createElement('div'); box.className = 'ws-versions-lock';
+    const title = document.createElement('h3');
+    title.textContent = 'تاریخچهٔ نسخه‌ها در پلن رایگان فعال نیست';
+    const text = document.createElement('p');
+    text.textContent = 'با پلن پرو، تاریخچه و بازیابی کامل نسخه‌های پروژه در دسترس است.';
+    const link = document.createElement('a'); link.href = '/courses#plans'; link.className = 'ws-text-link'; link.textContent = 'مشاهدهٔ پلن‌ها و ارتقا';
+    box.append(title, text, link); historyLockedBox.append(box); historyLockedBox.hidden = false;
+  }
+  historyTabs.forEach((tab, index) => {
+    tab.addEventListener('click', () => { historyView = tab.dataset.wsHistoryTab; renderHistoryView(); });
+    // Arrow keys move between tabs, as the rest of the panel's tabs do.
+    tab.addEventListener('keydown', event => {
+      if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+      event.preventDefault();
+      const next = historyTabs[(index + (event.key === 'ArrowRight' ? 1 : historyTabs.length - 1)) % historyTabs.length];
+      next.focus(); historyView = next.dataset.wsHistoryTab; renderHistoryView();
+    });
+  });
+  renderHistoryView();
+  /* Commit history. The list is commits only, newest first, one page at a time;
+     the detail view is built from what the server verified, never from a guess
+     in the browser. */
+  (() => {
+    if (!commitsBox) return;
+    const statusNode = commitsBox.querySelector('[data-ws-commits-status]');
+    const body = commitsBox.querySelector('[data-ws-commits-body]');
+    const list = commitsBox.querySelector('[data-ws-commit-list]');
+    const more = commitsBox.querySelector('[data-ws-commits-more]');
+    const detail = commitsBox.querySelector('[data-ws-commit-detail]');
+    const title = commitsBox.querySelector('[data-ws-commit-title]');
+    const badge = commitsBox.querySelector('[data-ws-commit-badge]');
+    const facts = commitsBox.querySelector('[data-ws-commit-facts]');
+    const snapshotNode = commitsBox.querySelector('[data-ws-commit-snapshot]');
+    const entriesTitle = commitsBox.querySelector('[data-ws-commit-entries-title]');
+    const entries = commitsBox.querySelector('[data-ws-commit-entries]');
+    const PAGE = 20;
+    let next = null, loading = false, loaded = false, current = null, queued = false;
+    const setStatus = (text, state) => {
+      statusNode.textContent = text;
+      statusNode.hidden = text === '';
+      if (state) statusNode.dataset.state = state; else delete statusNode.dataset.state;
+    };
+    const setBody = open => { body.hidden = !open; };
+    const empty = message => {
+      const item = document.createElement('li'); item.className = 'ws-timeline-empty'; item.textContent = message;
+      list.append(item);
+    };
+    // A plan without history has no commits either: the same policy the version
+    // view reads decides it, and the server refuses the request regardless.
+    const locked = () => Boolean(versionPolicy && versionPolicy.enabled === false && versionPolicy.plan !== 'pro');
+    function renderCommit(commit) {
+      const item = document.createElement('li'); item.className = 'ws-commit-item';
+      const button = document.createElement('button'); button.type = 'button'; button.className = 'ws-commit-button';
+      button.setAttribute('aria-pressed', 'false');
+      const message = document.createElement('span'); message.className = 'ws-commit-message'; message.dir = 'auto'; message.textContent = commit.message;
+      const meta = document.createElement('span'); meta.className = 'ws-commit-meta';
+      const time = document.createElement('time'); time.dateTime = String(commit.created_at).replace(' ', 'T') + 'Z'; time.textContent = historyStamp(commit.created_at);
+      const author = document.createElement('span'); author.textContent = commit.author;
+      const ref = document.createElement('span'); ref.className = 'ws-commit-ref'; ref.dir = 'ltr'; ref.textContent = commit.reference;
+      meta.append(time, author, ref);
+      button.append(message, meta);
+      button.addEventListener('click', () => openCommit(commit, button));
+      item.append(button); list.append(item);
+    }
+    // Two quick clicks must not let the slower answer paint over the newer one.
+    let detailToken = 0;
+    async function openCommit(commit, button) {
+      const token = ++detailToken;
+      list.querySelectorAll('button[aria-pressed=true]').forEach(node => node.setAttribute('aria-pressed', 'false'));
+      button.setAttribute('aria-pressed', 'true');
+      detail.hidden = false;
+      title.textContent = commit.message;
+      badge.textContent = ''; delete badge.dataset.current;
+      facts.replaceChildren(); entries.replaceChildren(); entriesTitle.hidden = true;
+      snapshotNode.dataset.state = 'loading'; snapshotNode.textContent = 'در حال بررسی Snapshot این کامیت…';
+      try {
+        const data = await request('/workspace/commit-detail?id=' + project + '&commit=' + commit.id);
+        if (token !== detailToken) return;
+        current = data;
+        title.textContent = data.message;
+        badge.textContent = data.current ? 'وضعیت فعلی' : 'کامیت قبلی';
+        badge.dataset.current = String(!!data.current);
+        const fact = (label, value, ltr) => {
+          const dt = document.createElement('dt'); dt.textContent = label;
+          const dd = document.createElement('dd'); dd.textContent = value; if (ltr) dd.dir = 'ltr';
+          facts.append(dt, dd);
+        };
+        fact('زمان ثبت', historyStamp(data.created_at));
+        fact('ثبت‌کننده', data.author);
+        fact('شناسهٔ کامیت', data.reference, true);
+        fact('نسخهٔ پروژه', termNum(data.revision));
+        fact('محتوا', termNum(data.summary.files) + ' فایل و ' + termNum(data.summary.folders) + ' پوشه');
+        fact('حجم', termNum(data.summary.bytes) + ' بایت');
+        // The status is the verification result the server actually ran, not a
+        // promise the browser makes.
+        snapshotNode.dataset.state = data.snapshot.ok ? 'ok' : 'error';
+        snapshotNode.textContent = data.snapshot.ok
+          ? 'Snapshot این کامیت تأیید شد؛ محتوای ثبت‌شده در دسترس و بدون تغییر است.'
+          : 'Snapshot این کامیت در دسترس یا تأییدشده نیست؛ محتوای آن در این نمایش خوانده نمی‌شود.';
+        entriesTitle.hidden = !data.entries.length;
+        data.entries.forEach(entry => {
+          const row = document.createElement('li'); row.className = 'ws-commit-entry';
+          const path = document.createElement('span'); path.dir = 'ltr'; path.textContent = entry.path;
+          const size = document.createElement('small');
+          size.textContent = entry.kind === 'directory' ? 'پوشه' : termNum(entry.bytes) + ' بایت';
+          row.append(path, size); entries.append(row);
+        });
+        if (data.summary.shown < data.summary.total) {
+          const note = document.createElement('li'); note.className = 'ws-commit-entry ws-commit-entry--note';
+          note.textContent = 'فقط ' + termNum(data.summary.shown) + ' مورد از ' + termNum(data.summary.total) + ' مورد این Snapshot نمایش داده شد.';
+          entries.append(note);
+        }
+      } catch (error) {
+        if (token !== detailToken) return;
+        current = null;
+        title.textContent = 'خواندن کامیت ممکن نشد';
+        snapshotNode.dataset.state = 'error'; snapshotNode.textContent = error.message;
+      }
+    }
+    async function loadCommits(reset) {
+      if (locked()) return;
+      // A request is already in flight: remember that the list must be rebuilt
+      // once it lands instead of starting a second overlapping one.
+      if (loading) { queued = true; return; }
+      loading = true; more.disabled = true;
+      setStatus('در حال بارگذاری کامیت‌ها…', 'loading');
+      if (reset) { next = null; list.replaceChildren(); detail.hidden = true; current = null; }
+      try {
+        const data = await request('/workspace/commits?id=' + project + '&limit=' + PAGE + (reset || next === null ? '' : '&before=' + next));
+        if (reset) { list.replaceChildren(); detail.hidden = true; current = null; }
+        const commits = data.commits || [];
+        commits.forEach(renderCommit);
+        next = data.next;
+        more.hidden = next === null;
+        setBody(true);
+        if (!list.children.length) empty('هنوز کامیتی ثبت نشده است؛ با دکمهٔ «کامیت» وضعیت فعلی پروژه را به‌صورت یک کامیت ثبت کن.');
+        else setStatus(data.total ? termNum(data.total) + ' کامیت برای این پروژه ثبت شده است.' : '', null);
+        loaded = true;
+      } catch (error) {
+        // The plan can be discovered only here when the panel opens before the
+        // project payload arrives; a refusal is the same lock, not an error.
+        if (error.status === 403) { showHistoryLocked(); setStatus('', null); setBody(false); return; }
+        setStatus(error.message, 'error');
+        setBody(false);
+      } finally {
+        loading = false; more.disabled = false;
+        if (queued) { queued = false; loadCommits(true); }
+      }
+    }
+    more.addEventListener('click', () => loadCommits(false));
+    commitsRefresh = () => {
+      if (locked()) { showHistoryLocked(); setStatus('', null); setBody(false); return; }
+      if (!loaded) loadCommits(true);
+    };
+    // A new commit is the newest row, so the cached pages are no longer the
+    // list the reader would get.
+    commitsInvalidate = () => {
+      loaded = false;
+      if (commitsBox && !commitsBox.hidden) loadCommits(true);
+    };
+    if (locked()) { showHistoryLocked(); setStatus('', null); setBody(false); }
+  })();
   /* Version history panel. It shows stored versions and restores one only after
      an explicit confirmation; the server re-checks ownership and the plan. */
   (() => {
@@ -1473,10 +1674,7 @@
     const resultNode = panel.querySelector('[data-ws-restore-result]');
     const confirmRestore = panel.querySelector('[data-ws-restore-confirm]');
     const sources = {create: 'ایجاد پروژه', save: 'ذخیرهٔ ویرایشگر', files: 'تغییر ساختار فایل', commit: 'کامیت'};
-    const stamp = value => {
-      const date = new Date(String(value).replace(' ', 'T') + 'Z');
-      return Number.isNaN(date.getTime()) ? String(value) : date.toLocaleString('fa-IR', {dateStyle: 'medium', timeStyle: 'short'});
-    };
+    const stamp = historyStamp;
     const setStatus = (text, state) => {
       statusNode.textContent = text;
       statusNode.hidden = text === '';
@@ -1484,18 +1682,11 @@
     };
     let current = null, policy = {}, restoring = false;
     function showLocked(policy) {
-      locked.replaceChildren(); locked.hidden = false; body.hidden = true;
-      const box = document.createElement('div'); box.className = 'ws-versions-lock';
-      const title = document.createElement('h3');
-      title.textContent = 'تاریخچهٔ نسخه‌ها در پلن رایگان فعال نیست';
-      const text = document.createElement('p');
-      text.textContent = 'با پلن پرو، تاریخچه و بازیابی کامل نسخه‌های پروژه در دسترس است.';
-      const link = document.createElement('a'); link.href = '/courses#plans'; link.className = 'ws-text-link'; link.textContent = 'مشاهدهٔ پلن‌ها و ارتقا';
-      box.append(title, text, link); locked.append(box);
+      setVersionsBodyOpen(false); showHistoryLocked();
       setStatus('', null);
     }
     function showEmpty(message) {
-      locked.hidden = true; body.hidden = false; timeline.replaceChildren(); detail.hidden = true;
+      locked.hidden = true; setVersionsBodyOpen(true); timeline.replaceChildren(); detail.hidden = true;
       const empty = document.createElement('li'); empty.className = 'ws-timeline-empty'; empty.textContent = message;
       timeline.append(empty); setStatus('', null);
     }
@@ -1633,7 +1824,7 @@
     function renderList(data) {
       policy = data.policy || {};
       if (!policy.enabled && policy.plan !== 'pro') { showLocked(policy); return; }
-      locked.hidden = true; body.hidden = false; timeline.replaceChildren(); detail.hidden = true; current = null;
+      locked.hidden = true; setVersionsBodyOpen(true); timeline.replaceChildren(); detail.hidden = true; current = null;
       refreshRestoreButton();
       const versions = data.versions || [];
       if (!versions.length) { showEmpty('هنوز نسخه‌ای ثبت نشده است؛ با اولین ذخیرهٔ واقعی، نسخهٔ فعلی در این فهرست نگه داشته می‌شود.'); return; }
@@ -1660,10 +1851,10 @@
     }
     let loadedOnce = false;
     async function loadVersions() {
-      setStatus('در حال بارگذاری تاریخچه…', 'loading'); locked.hidden = true; body.hidden = true;
+      setStatus('در حال بارگذاری تاریخچه…', 'loading'); locked.hidden = true; setVersionsBodyOpen(false);
       refresh.disabled = true; refresh.setAttribute('aria-busy', 'true');
       try { renderList(await request('/workspace/versions?id=' + project)); loadedOnce = true; }
-      catch (error) { setStatus(error.message, 'error'); locked.hidden = true; body.hidden = true; }
+      catch (error) { setStatus(error.message, 'error'); locked.hidden = true; setVersionsBodyOpen(false); }
       finally { refresh.disabled = false; refresh.removeAttribute('aria-busy'); }
     }
     refresh.addEventListener('click', () => loadVersions());
@@ -1733,6 +1924,7 @@
         key = crypto.randomUUID();
         field.value = '';
         if (versionsInvalidate) versionsInvalidate();
+        if (commitsInvalidate) commitsInvalidate();
         if (dialog.open) dialog.close(); else dialog.removeAttribute('open');
       } catch (error) {
         // The same key stays: pressing the button again retries this attempt
