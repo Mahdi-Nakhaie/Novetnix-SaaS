@@ -954,6 +954,14 @@
     node.dataset.state = state;
     node.textContent = label;
   };
+  // The prompt shows the directory the session is actually in: the value comes
+  // from the session row the server keeps, not from a client-side guess, so a
+  // `cd` that did not persist can never look like one that did.
+  const termPath = () => '/workspace' + (termSession && termSession.cwd ? '/' + termSession.cwd : '');
+  const termPathLabel = () => {
+    const node = termEl('path');
+    if (node) node.textContent = termPath();
+  };
   const termQuota = () => {
     const node = termEl('quota');
     if (!node) return;
@@ -1025,7 +1033,7 @@
     termQuota();
   }
   function termRefresh() {
-    termSessionLabel(); termQuota();
+    termSessionLabel(); termQuota(); termPathLabel();
     const connected = !!termSession && termSession.state === 'open';
     if (termEl('connect')) termEl('connect').disabled = connected || !termPolicy?.enabled || !!termSession;
     if (termEl('disconnect')) termEl('disconnect').disabled = !connected;
@@ -1083,7 +1091,7 @@
   async function termRun(command) {
     if (!termSession || termSession.state !== 'open') throw new Error('نشست ترمینال باز نیست؛ روی اتصال بزن.');
     termStatus('');
-    termPush('/workspace $ ' + command, 'input');
+    termPush(termPath() + ' $ ' + command, 'input');
     termState = 'queued'; termSetProcess('running', 'در صف اجرا…');
     termStarted = performance.now(); clearTimeout(termTimer); termTimer = termClock();
     termRefresh();
@@ -1105,6 +1113,14 @@
       termStatus(error.message);
       termSetProcess('error', 'اجرا ناموفق');
       setPlanLock(error);
+      // The refusal's stable code says what the user can do next: a full server
+      // or a busy account is worth retrying, a payload the sandbox refuses is
+      // not. Without it every refusal would look like a plan limit.
+      const code = error.body && error.body.code;
+      if (code === 'capacity') termPush('ظرفیت لحظه‌ای سرور پر است؛ همین فرمان را چند لحظه بعد دوباره بزن.', 'note');
+      else if (code === 'owner_capacity') termPush('یک اجرا از این حساب هنوز تمام نشده؛ پس از پایان یا توقف آن دوباره تلاش کن.', 'note');
+      else if (code === 'runner_unavailable') termPush('ارتباط با موتور اجرا برقرار نشد؛ تلاش دوباره بی‌خطر است.', 'note');
+      else if (code === 'invalid_request') termPush('این درخواست با محدودیت‌های محیط اجرا سازگار نیست؛ تکرار آن نتیجه‌ای ندارد.', 'note');
       termRefresh();
       // A closed or exhausted session is re-read from the server, which is the
       // authority on its state and remaining budget.
