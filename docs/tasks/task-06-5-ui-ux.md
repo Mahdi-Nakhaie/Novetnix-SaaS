@@ -182,6 +182,27 @@ audit at 554 passed / 7 failed (the same baseline); `/`, `/courses` and `/login`
 no new PHP or nginx error. HTML is served `private, no-store` and there is no
 CDN in front, so no cache purge was needed — the new pins load the new files.
 
+### Routing defect found after the first deployment
+
+The commit list opened with «پاسخ سرور قابل خواندن نبود؛ وضعیت واقعی را با
+بازخوانی نسخه از سرور بررسی کنید» on every load.
+
+- **Cause:** `ws_get()` handles `workspace/commits` and
+  `workspace/commit-detail`, but the router's GET allow-list in
+  `src/router.php:44` named neither. The request therefore never reached the
+  dispatcher; it fell through to the HTML 404, and the page can only report a
+  non-JSON answer as an unreadable one.
+- **Proof:** on the live host, `GET /workspace/commits` and
+  `GET /workspace/commit-detail` answered `404 text/html`, while the already
+  registered `GET /workspace/compare` answered `303` (login redirect). After
+  adding the two paths, all five history and comparison GETs answer `303`.
+- **Fix:** both paths added to the router list, with a comment stating that the
+  list and the dispatcher must name the same paths.
+- **Guard:** `workspace-history` now parses the `ws_get()` body and the router
+  list and fails when a handled GET path is not routed, plus a direct check for
+  the two history paths. On the pre-fix tree the guard fails with exactly those
+  two paths; on the fixed tree the suite is 143 passed, 0 failed.
+
 ## Not verified
 
 - **Browser: NOT VERIFIED.** Browser automation is prohibited in this

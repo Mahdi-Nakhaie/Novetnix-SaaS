@@ -382,6 +382,19 @@ ok(str_contains($js,"data-ws-commits-more"),'and offers the older-commits contro
 ok(str_contains($js,'historyTabsRow.hidden = true'),'a locked plan loses the tab row it cannot use');
 ok(str_contains($js,'ws-versions-lock__cta'),'and reads one honest upgrade card instead');
 ok(str_contains($js,'commitsReload'),'the panel refresh reloads whichever view is on screen');
+// A GET that the dispatcher handles but the router does not list never reaches
+// ws_get(): it falls through to the HTML 404, and the page can only report that
+// as an unreadable answer. Both lists have to name the same paths.
+$dispatcher=(string)file_get_contents(ROOT.'/src/workspace.php');
+$getStart=strpos($dispatcher,'function ws_get(');
+$getBody=substr($dispatcher,(int)$getStart,strpos($dispatcher,'function ws_post(')-(int)$getStart);
+preg_match_all("~path==='(workspace/[a-z-]+)'~",$getBody,$handled);
+$handled=array_values(array_unique($handled[1]));
+preg_match("~in_array\(\\\$path,\[([^\]]+)\],true\)\) ws_get~",(string)file_get_contents(ROOT.'/src/router.php'),$list);
+preg_match_all("~'(workspace/[a-z-]+)'~",$list[1] ?? '',$names);
+$registered=array_values(array_unique($names[1]));
+same(array_values(array_diff($handled,$registered)),[],'every GET the dispatcher handles is routed to it');
+ok(in_array('workspace/commits',$registered,true) && in_array('workspace/commit-detail',$registered,true),'the history and detail requests are both routed');
 
 // ---- 13. The existing workflows are untouched -----------------------------
 echo "\nsave and commit keep the behaviour T06.1 and T06.2 left them\n";
