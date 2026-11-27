@@ -10,6 +10,7 @@ const WS_FILE_BYTES = 1048576;
 require_once __DIR__.'/datasets.php';
 require_once __DIR__.'/entitlements.php';
 require_once __DIR__.'/workspace_versions.php';
+require_once __DIR__.'/workspace_diff.php';
 require_once __DIR__.'/workspace_terminal.php';
 require_once __DIR__.'/workspace_usage.php';
 require_once __DIR__.'/workspace_plan.php';
@@ -458,6 +459,22 @@ function ws_get(string $path): never {
             // to=0 compares against the live state; both sides are resolved by
             // ws_version_get(), so no id from another account can be reached.
             ws_reply(200,ws_version_compare($userId,(int)$row['project_id'],(int)($_GET['version'] ?? 0),(int)($_GET['to'] ?? 0)));
+        }
+        // Two commits of this project. The ids are parsed here so a hand-made
+        // request cannot reach the service with a value it would have to guess
+        // at; everything else — ownership, plan, snapshot integrity — is
+        // decided inside the comparison service.
+        if ($path==='workspace/compare' || $path==='workspace/compare-diff') {
+            $from=filter_var($_GET['from'] ?? '',FILTER_VALIDATE_INT);
+            $to=filter_var($_GET['to'] ?? '',FILTER_VALIDATE_INT);
+            if ($from===false || $to===false || $from<1 || $to<1) throw new InvalidArgumentException('شناسهٔ کامیت‌های مقایسه معتبر نیست.');
+            $projectId=(int)$row['project_id'];
+            if ($path==='workspace/compare') {
+                ws_reply(200,ws_compare_public(ws_compare_commits($userId,$projectId,$from,$to)));
+            }
+            $file=(string)($_GET['path'] ?? '');
+            if ($file==='') throw new InvalidArgumentException('فایلی برای نمایش تفاوت انتخاب نشده است.');
+            ws_reply(200,ws_compare_file_diff($userId,$projectId,$from,$to,$file));
         }
         if ($path==='workspace/project-solution') {
             $definition=lp_definition((int)$row['catalog_index']);

@@ -104,6 +104,7 @@ db_suites=(
     "workspace-versions|tests-workspace-versions.php|VERSIONS_DB"
     "workspace-commits|tests-workspace-commits.php|COMMITS_DB"
     "workspace-history|tests-workspace-history.php|HISTORY_DB"
+    "workspace-compare|tests-workspace-compare.php|COMPARE_DB"
 )
 for entry in "${db_suites[@]}"; do
     IFS='|' read -r name file var <<<"$entry"

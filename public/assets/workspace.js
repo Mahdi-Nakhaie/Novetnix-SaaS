@@ -1549,6 +1549,7 @@
       button.append(message, meta);
       button.addEventListener('click', () => openCommit(commit, button));
       item.append(button); list.append(item);
+      commits.set(commit.id, commit);
     }
     // Two quick clicks must not let the slower answer paint over the newer one.
     let detailToken = 0;
@@ -1624,10 +1625,11 @@
         if (!list.children.length) empty('هنوز کامیتی ثبت نشده است؛ با دکمهٔ «کامیت» وضعیت فعلی پروژه را به‌صورت یک کامیت ثبت کن.');
         else setStatus(data.total ? termNum(data.total) + ' کامیت برای این پروژه ثبت شده است.' : '', null);
         loaded = true;
+        refreshCompareOptions();
       } catch (error) {
         // The plan can be discovered only here when the panel opens before the
         // project payload arrives; a refusal is the same lock, not an error.
-        if (error.status === 403) { showHistoryLocked(); setStatus('', null); setBody(false); return; }
+        if (error.status === 403) { showHistoryLocked(); setStatus('', null); setBody(false); compareBox.hidden = true; return; }
         setStatus(error.message, 'error');
         setBody(false);
       } finally {
@@ -1646,7 +1648,249 @@
       loaded = false;
       if (commitsBox && !commitsBox.hidden) loadCommits(true);
     };
-    if (locked()) { showHistoryLocked(); setStatus('', null); setBody(false); }
+    /* Comparing two commits. The selects mirror the commits the list has
+       loaded; the server validates both ids, the plan and the snapshot
+       integrity, so nothing here is treated as authorization. */
+    const compareBox = commitsBox.querySelector('[data-ws-compare]');
+    const cmpFrom = compareBox.querySelector('[data-ws-compare-from]');
+    const cmpTo = compareBox.querySelector('[data-ws-compare-to]');
+    const cmpSwap = compareBox.querySelector('[data-ws-compare-swap]');
+    const cmpGo = compareBox.querySelector('[data-ws-compare-go]');
+    const cmpHint = compareBox.querySelector('[data-ws-compare-hint]');
+    const cmpResult = compareBox.querySelector('[data-ws-compare-result]');
+    const cmpVersus = compareBox.querySelector('[data-ws-compare-versus]');
+    const cmpSummary = compareBox.querySelector('[data-ws-compare-summary]');
+    const cmpFilters = compareBox.querySelector('[data-ws-compare-filters]');
+    const cmpFiles = compareBox.querySelector('[data-ws-compare-files]');
+    const cmpNote = compareBox.querySelector('[data-ws-compare-note]');
+    const cmpFileTitle = compareBox.querySelector('[data-ws-compare-file-title]');
+    const cmpFileTag = compareBox.querySelector('[data-ws-compare-file-tag]');
+    const cmpFileStatus = compareBox.querySelector('[data-ws-compare-file-status]');
+    const cmpDiff = compareBox.querySelector('[data-ws-compare-diff]');
+    // Commits the list has shown so far, newest first, by id.
+    const commits = new Map();
+    const changeLabels = {added:'افزوده', modified:'تغییر یافته', deleted:'حذف شده', renamed:'تغییر نام', unchanged:'بدون تغییر'};
+    const changeFilters = [['all','همه'], ['added','افزوده'], ['modified','تغییر یافته'], ['deleted','حذف شده'], ['renamed','تغییر نام']];
+    let cmpData = null, cmpFilter = 'all', cmpPath = null, cmpToken = 0, cmpBusy = false, cmpError = '';
+    const tagFor = status => {
+      const tag = document.createElement('span');
+      tag.className = 'ws-change-tag'; tag.dataset.status = status;
+      tag.textContent = changeLabels[status] ?? status;
+      return tag;
+    };
+    function fillCompareSelect(select, wanted) {
+      select.replaceChildren();
+      const placeholder = document.createElement('option');
+      placeholder.value = ''; placeholder.textContent = 'انتخاب کامیت…';
+      select.append(placeholder);
+      commits.forEach(commit => {
+        const option = document.createElement('option');
+        option.value = String(commit.id);
+        option.textContent = commit.message + ' · ' + commit.reference;
+        select.append(option);
+      });
+      if (wanted !== '' && commits.has(Number(wanted))) select.value = wanted;
+    }
+    function refreshCompareGo() {
+      const from = cmpFrom.value, to = cmpTo.value;
+      cmpGo.disabled = cmpBusy || from === '' || to === '' || from === to;
+      if (cmpBusy) cmpHint.textContent = 'در حال مقایسه…';
+      // A refusal stays on screen until the reader changes the selection; a
+      // hint that wiped it would hide why nothing happened.
+      else if (cmpError) cmpHint.textContent = cmpError;
+      else if (commits.size < 2) cmpHint.textContent = 'برای مقایسه به دست‌کم دو کامیت نیاز است.';
+      else if (from !== '' && to !== '' && from === to) cmpHint.textContent = 'برای مقایسه دو کامیت متفاوت را انتخاب کنید.';
+      else if (from === '' || to === '') cmpHint.textContent = 'دو کامیت متفاوت را انتخاب کنید.';
+      else cmpHint.textContent = '';
+    }
+    // The newest pair is the most likely first question, so it is preselected
+    // once; after that the reader's own choice is kept.
+    function refreshCompareOptions() {
+      const first = commits.size > 0 && cmpFrom.value === '' && cmpTo.value === '';
+      fillCompareSelect(cmpFrom, cmpFrom.value);
+      fillCompareSelect(cmpTo, cmpTo.value);
+      if (first) {
+        const ids = Array.from(commits.keys());
+        cmpTo.value = String(ids[0]);
+        if (ids.length > 1) cmpFrom.value = String(ids[1]);
+      }
+      refreshCompareGo();
+    }
+    function renderCompareFilters() {
+      cmpFilters.replaceChildren();
+      changeFilters.forEach(([key, label]) => {
+        const count = key === 'all' ? cmpData.summary.total : (cmpData.summary[key] ?? 0);
+        const button = document.createElement('button');
+        button.type = 'button'; button.className = 'ws-compare__filter';
+        button.setAttribute('aria-pressed', String(cmpFilter === key));
+        button.textContent = label + ' ' + termNum(count);
+        button.addEventListener('click', () => { cmpFilter = key; renderCompareFilters(); renderCompareFiles(); });
+        cmpFilters.append(button);
+      });
+    }
+    function renderCompareFiles() {
+      cmpFiles.replaceChildren();
+      const files = (cmpData.files || []).filter(file => cmpFilter === 'all' || file.status === cmpFilter);
+      if (!files.length) {
+        const item = document.createElement('li'); item.className = 'ws-change-empty';
+        item.textContent = cmpData.identical ? 'این دو کامیت محتوای یکسانی دارند.' : 'موردی در این دسته نیست.';
+        cmpFiles.append(item); return;
+      }
+      files.forEach(file => {
+        const item = document.createElement('li'); item.className = 'ws-change-item';
+        const button = document.createElement('button');
+        button.type = 'button'; button.className = 'ws-change-button';
+        button.setAttribute('aria-pressed', String(file.path === cmpPath));
+        const head = document.createElement('span'); head.className = 'ws-change-head';
+        const path = document.createElement('span'); path.className = 'ws-change-path'; path.dir = 'ltr'; path.textContent = file.path;
+        head.append(path, tagFor(file.status));
+        button.append(head);
+        if (file.from_path) {
+          const from = document.createElement('span'); from.className = 'ws-change-from';
+          from.textContent = 'از ' + file.from_path; from.dir = 'auto';
+          button.append(from);
+        }
+        const size = document.createElement('span'); size.className = 'ws-change-size';
+        if (file.status === 'added') size.textContent = termNum(file.to_bytes) + ' بایت';
+        else if (file.status === 'deleted') size.textContent = termNum(file.from_bytes) + ' بایت';
+        else if (file.from_bytes === file.to_bytes) size.textContent = termNum(file.to_bytes) + ' بایت';
+        else size.textContent = termNum(file.from_bytes) + ' ← ' + termNum(file.to_bytes) + ' بایت';
+        button.append(size);
+        button.addEventListener('click', () => openCompareDiff(file));
+        item.append(button); cmpFiles.append(item);
+      });
+    }
+    function renderCompareSummary() {
+      cmpVersus.replaceChildren();
+      const side = (label, commit) => {
+        const box = document.createElement('span'); box.className = 'ws-compare__side';
+        const name = document.createElement('span'); name.className = 'ws-compare__name'; name.textContent = label + ': ' + commit.message;
+        const ref = document.createElement('span'); ref.className = 'ws-commit-ref'; ref.dir = 'ltr'; ref.textContent = commit.reference;
+        box.append(name, ref); return box;
+      };
+      const versus = document.createElement('span'); versus.className = 'ws-compare__versus-word'; versus.textContent = 'در برابر';
+      cmpVersus.append(side('پایه', cmpData.from), versus, side('مقابل', cmpData.to));
+      cmpSummary.replaceChildren();
+      if (cmpData.identical) {
+        const same = document.createElement('p'); same.className = 'ws-compare__same';
+        same.textContent = 'این دو کامیت محتوای یکسانی دارند؛ هیچ فایلی تغییر نکرده است.';
+        cmpSummary.append(same);
+      }
+      changeFilters.slice(1).forEach(([key, label]) => {
+        if (!cmpData.summary[key]) return;
+        const chip = document.createElement('span'); chip.className = 'ws-compare__count'; chip.dataset.status = key;
+        chip.textContent = label + ' ' + termNum(cmpData.summary[key]);
+        cmpSummary.append(chip);
+      });
+      const dirs = cmpData.directories || {};
+      if (dirs.added || dirs.deleted) {
+        const note = document.createElement('span'); note.className = 'ws-compare__count';
+        note.textContent = 'پوشه‌ها: ' + termNum(dirs.added) + ' افزوده، ' + termNum(dirs.deleted) + ' حذف‌شده';
+        cmpSummary.append(note);
+      }
+      cmpNote.hidden = !cmpData.truncated;
+      if (cmpData.truncated) cmpNote.textContent = 'فقط ' + termNum(cmpData.files.length) + ' مورد از ' + termNum(cmpData.total) + ' مورد نمایش داده شد؛ تغییرات پیش از فایل‌های بدون تغییر فهرست شده‌اند.';
+    }
+    function resetCompareDiff() {
+      cmpToken++;
+      cmpPath = null;
+      cmpFileTitle.textContent = 'تفاوت فایل';
+      cmpFileTitle.removeAttribute('dir');
+      cmpFileTag.hidden = true; delete cmpFileTag.dataset.status;
+      cmpFileStatus.textContent = '';
+      cmpDiff.hidden = true; cmpDiff.replaceChildren();
+    }
+    function renderCompareDiff(data) {
+      cmpFileStatus.textContent = '';
+      cmpFileTag.hidden = false; cmpFileTag.dataset.status = data.status; cmpFileTag.textContent = changeLabels[data.status] ?? data.status;
+      if (!data.available) {
+        const reasons = {
+          binary: 'این فایل دادهٔ دودویی است؛ محتوای آن هرگز به‌صورت متن مقایسه نمی‌شود.',
+          too_large: 'حجم این فایل از سقف مقایسهٔ خط‌به‌خط بیشتر است؛ فقط مشخصات تغییر نمایش داده می‌شود.',
+          unavailable: 'محتوای این فایل در دسترس یا تأییدشده نیست؛ تفاوت آن نمایش داده نمی‌شود.',
+          unchanged: 'محتوای این فایل تغییری نکرده است.'
+        };
+        cmpFileStatus.textContent = reasons[data.reason] ?? 'تفاوت این فایل در دسترس نیست.';
+        cmpDiff.hidden = true; cmpDiff.replaceChildren();
+        return;
+      }
+      if (data.reason === 'unchanged' || !data.lines.length) {
+        cmpFileStatus.textContent = data.reason === 'unchanged' ? 'محتوای این فایل تغییری نکرده است.' : 'تفاوتی برای نمایش نیست.';
+        cmpDiff.hidden = true; cmpDiff.replaceChildren();
+        return;
+      }
+      const notes = [];
+      if (data.whitespace_only) notes.push('تنها تفاوت این دو نسخه در فاصله یا پایان خط است.');
+      if (data.approximate) notes.push('تفاوت این فایل تقریبی است؛ برای محدود ماندن مقایسه، تغییرات میانی یک‌جا نشان داده شده‌اند.');
+      if (data.truncated) notes.push('فقط بخشی از تفاوت‌ها نمایش داده شد.');
+      if (notes.length) cmpFileStatus.textContent = notes.join(' ');
+      const list = document.createElement('ol'); list.className = 'ws-diff-lines';
+      data.lines.forEach(line => {
+        const item = document.createElement('li'); item.className = 'ws-diff-line'; item.dataset.type = line.type;
+        const oldNo = document.createElement('span'); oldNo.className = 'ws-diff-gutter'; oldNo.setAttribute('aria-hidden', 'true');
+        oldNo.textContent = line.a === null ? '' : termNum(line.a);
+        const newNo = document.createElement('span'); newNo.className = 'ws-diff-gutter'; newNo.setAttribute('aria-hidden', 'true');
+        newNo.textContent = line.b === null ? '' : termNum(line.b);
+        const sign = document.createElement('span'); sign.className = 'ws-diff-sign'; sign.setAttribute('aria-hidden', 'true');
+        sign.textContent = line.type === 'add' ? '+' : line.type === 'remove' ? '−' : ' ';
+        const spoken = document.createElement('span'); spoken.className = 'ws-diff-sr';
+        spoken.textContent = line.type === 'add' ? 'افزوده: ' : line.type === 'remove' ? 'حذف‌شده: ' : 'بدون تغییر: ';
+        const text = document.createElement('code'); text.className = 'ws-diff-text';
+        text.textContent = line.text === '' ? ' ' : line.text;
+        item.append(oldNo, newNo, sign, spoken, text);
+        list.append(item);
+      });
+      cmpDiff.replaceChildren(list); cmpDiff.hidden = false;
+    }
+    async function openCompareDiff(file) {
+      if (!cmpData) return;
+      const token = ++cmpToken;
+      cmpPath = file.path;
+      renderCompareFiles();
+      cmpFileTitle.dir = 'ltr';
+      cmpFileTitle.textContent = file.from_path ? file.from_path + ' → ' + file.path : file.path;
+      cmpFileTag.hidden = false; cmpFileTag.dataset.status = file.status; cmpFileTag.textContent = changeLabels[file.status] ?? file.status;
+      cmpFileStatus.textContent = 'در حال خواندن تفاوت…';
+      cmpDiff.hidden = true; cmpDiff.replaceChildren();
+      try {
+        const data = await request('/workspace/compare-diff?id=' + project + '&from=' + cmpData.from.id + '&to=' + cmpData.to.id + '&path=' + encodeURIComponent(file.path));
+        if (token !== cmpToken) return;
+        renderCompareDiff(data);
+      } catch (error) {
+        if (token !== cmpToken) return;
+        cmpFileStatus.textContent = error.message;
+      }
+    }
+    async function runCompare() {
+      const from = Number(cmpFrom.value), to = Number(cmpTo.value);
+      if (!from || !to || from === to || cmpBusy) return;
+      cmpBusy = true; cmpError = ''; refreshCompareGo();
+      try {
+        const data = await request('/workspace/compare?id=' + project + '&from=' + from + '&to=' + to);
+        cmpData = data; cmpFilter = 'all';
+        resetCompareDiff();
+        cmpResult.hidden = false;
+        renderCompareSummary();
+        renderCompareFilters();
+        renderCompareFiles();
+        const firstChange = (data.files || []).find(file => file.status !== 'unchanged');
+        if (firstChange) openCompareDiff(firstChange);
+      } catch (error) {
+        cmpData = null; cmpResult.hidden = true; cmpError = error.message;
+        return;
+      } finally {
+        cmpBusy = false; refreshCompareGo();
+      }
+    }
+    cmpFrom.addEventListener('change', () => { cmpError = ''; cmpResult.hidden = true; refreshCompareGo(); });
+    cmpTo.addEventListener('change', () => { cmpError = ''; cmpResult.hidden = true; refreshCompareGo(); });
+    cmpSwap.addEventListener('click', () => {
+      const from = cmpFrom.value; cmpFrom.value = cmpTo.value; cmpTo.value = from;
+      cmpError = ''; cmpResult.hidden = true; refreshCompareGo();
+      cmpFrom.focus();
+    });
+    cmpGo.addEventListener('click', runCompare);
+    if (locked()) { showHistoryLocked(); setStatus('', null); setBody(false); compareBox.hidden = true; }
   })();
   /* Version history panel. It shows stored versions and restores one only after
      an explicit confirmation; the server re-checks ownership and the plan. */
