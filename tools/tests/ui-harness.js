@@ -13,6 +13,11 @@ const html = fs.readFileSync(MARKUP, 'utf8');
 
 // ---- DOM -----------------------------------------------------------------
 const VOID = new Set(['input', 'img', 'br', 'hr', 'meta', 'link', 'source']);
+// One focus target at a time, as a document has one active element.
+let activeElement = null;
+class Event {
+  constructor(type, options = {}) { this.type = type; this.bubbles = Boolean(options.bubbles); this.isTrusted = false; }
+}
 class Node {
   constructor(tag = 'div') {
     this.tagName = tag.toUpperCase();
@@ -99,11 +104,27 @@ class Node {
   removeEventListener(type, fn) { this.listeners[type] = (this.listeners[type] || []).filter(f => f !== fn); }
   dispatch(type, event = {}) {
     const e = {type, target: this, currentTarget: this, preventDefault() {}, defaultPrevented: false, stopPropagation() {}, ...event};
-    for (const fn of [...(this.listeners[type] || [])]) fn(e);
+    // A bubbling event walks up the tree, as the real one does; a plain click
+    // in these tests stays on its own node unless it asks otherwise.
+    const path = [];
+    if (e.bubbles) for (let up = this; up; up = up.parentNode) path.push(up);
+    for (const node of (path.length ? path : [this])) {
+      for (const fn of [...(node.listeners[type] || [])]) fn({...e, currentTarget: node});
+    }
     return e;
   }
   click() { return this.dispatch('click'); }
-  focus() {} blur() {} select() {}
+  // A script-built Event carries only its type and bubbles flag; dispatching
+  // it walks the same path a real one does.
+  dispatchEvent(event) { return this.dispatch(event.type, event); }
+  // The document remembers what was focused, so a test can assert that a
+  // rebuild put focus back where the reader left it.
+  focus() { activeElement = this; }
+  blur() { if (activeElement === this) activeElement = null; }
+  select() {}
+  showModal() { this.open = true; this.hidden = false; }
+  close() { this.open = false; this.hidden = true; }
+  contains(node) { for (let up = node; up; up = up.parentNode) if (up === this) return true; return false; }
   setRangeText(replacement, start, end) { this.value = this.value.slice(0, start) + replacement + this.value.slice(end); }
   setSelectionRange(a, b) { this.selectionStart = a; this.selectionEnd = b; }
   get classList() {
@@ -257,6 +278,37 @@ function boot(opts = {}) {
       run_budget: {limit: 50, used: 2, remaining: 48, reset_at: null}, plan_status: {read_only: false},
     } :
     /workspace\/terminal-(open|state)/.test(url) ? {id: 's1', state: 'open', remaining: 10, policy: {enabled: true, plan: 'pro', seconds: 60}} :
+    /\/workspace\/commit-detail\?/.test(url) ? {
+      id: 2, seq: 2, revision: 6, message: 'مقابل', created_at: '2026-11-20 10:05:00', author: 'مهدی', reference: 'c0ffee2',
+      digest: 'd2', current: true, policy: {enabled: true, plan: 'pro', limit: null},
+      snapshot: {ok: true, problems: [], files: 2, bytes: 512},
+      summary: {files: 2, folders: 0, bytes: 512, total: 2, shown: 2},
+      entries: [{path: 'main.py', kind: 'file', bytes: 300}, {path: 'notes.txt', kind: 'file', bytes: 212}],
+    } :
+    /\/workspace\/commits\?/.test(url) ? {commits: [
+      {id: 2, seq: 2, revision: 6, message: 'مقابل', created_at: '2026-11-20 10:05:00', author: 'مهدی', reference: 'c0ffee2'},
+      {id: 1, seq: 1, revision: 5, message: 'پایه', created_at: '2026-11-19 09:00:00', author: 'مهدی', reference: 'c0ffee1'},
+    ], total: 2, next: null} :
+    /\/workspace\/compare-diff\?/.test(url) ? {
+      path: 'main.py', status: 'modified', from_path: null, from_bytes: 280, to_bytes: 300,
+      available: true, reason: null, truncated: false, whitespace_only: false, approximate: false,
+      lines: [
+        {type: 'context', a: 1, b: 1, text: 'print(1)'},
+        {type: 'remove', a: 2, b: null, text: 'print(2)'},
+        {type: 'add', a: null, b: 2, text: 'print(3)'},
+      ],
+    } :
+    /\/workspace\/compare\?/.test(url) ? {
+      from: {id: 1, seq: 1, revision: 5, reference: 'c0ffee1', message: 'پایه', created_at: '2026-11-19 09:00:00'},
+      to: {id: 2, seq: 2, revision: 6, reference: 'c0ffee2', message: 'مقابل', created_at: '2026-11-20 10:05:00'},
+      identical: false,
+      summary: {added: 1, modified: 1, deleted: 0, renamed: 0, unchanged: 0, total: 2},
+      directories: {added: 0, deleted: 0}, total: 2, truncated: false, policy: {enabled: true, plan: 'pro'},
+      files: [
+        {path: 'main.py', status: 'modified', from_path: null, from_bytes: 280, to_bytes: 300},
+        {path: 'new.py', status: 'added', from_path: null, from_bytes: null, to_bytes: 40},
+      ],
+    } :
     /\/workspace\/versions/.test(url) ? {policy: {enabled: true, plan: 'pro', limit: 20}, versions: []} :
     /\/workspace\/datasets-state/.test(url) ? {imports: []} :
     {files: {'main.py': {kind: 'file', data: Buffer.from("print('main')\n").toString('base64')}}, revision: 5, runner_ready: true, dataset_paths: [],
@@ -283,13 +335,20 @@ function boot(opts = {}) {
     };
   }
   const style = new Node('style');
+  const documentListeners = {};
   const context = {
     document: {
+      body: dom,
+      documentElement: new Node('html'),
+      get activeElement() { return activeElement; },
+      addEventListener: (type, fn) => { (documentListeners[type] ||= []).push(fn); },
+      removeEventListener: (type, fn) => { documentListeners[type] = (documentListeners[type] || []).filter(f => f !== fn); },
       querySelector: s => s === '[data-ws-project]' ? dom.querySelector('[data-ws-project]') : dom.querySelector(s),
       querySelectorAll: s => s === '[data-ws-project]' ? dom.querySelectorAll('[data-ws-project]') : dom.querySelectorAll(s),
       createElement: tag => new Node(tag),
       createDocumentFragment: () => new Node('fragment'),
     },
+    Event,
     navigator, fetch,
     FormData: class { constructor() { this.data = new Map(); } append(k, v) { this.data.set(k, v); } },
     AbortController: class { constructor() { this.signal = {}; } abort() {} },
@@ -314,7 +373,8 @@ function boot(opts = {}) {
   vm.runInContext(source, context, {filename: SCRIPT});
   const root = dom.querySelector('[data-ws-project]');
   const hook = name => root.querySelector('[data-ws-' + name + ']');
-  return {dom, root, calls, hook, storage, session, windowListeners, navigator};
+  return {dom, root, calls, hook, storage, session, windowListeners, navigator, documentListeners,
+    get activeElement() { return activeElement; }, setActive(node) { activeElement = node; }};
 }
 
 

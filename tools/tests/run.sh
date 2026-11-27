@@ -167,6 +167,18 @@ if wanted productivity-ui; then
     fi
 fi
 
+# The versioning experience is driven end to end against the markup the server
+# renders: history tabs, commit rows, commit details, the comparison bar, the
+# file diff and the plan lock. No browser is opened.
+if wanted versions-ui; then
+    if command -v node >/dev/null 2>&1; then
+        printf '\n== versions-ui\n'
+        if node "$TESTS/tests-workspace-versions-ui.js"; then PASSED=$((PASSED+1)); else FAILED=$((FAILED+1)); say "  FAILED: versions-ui"; fi
+    else
+        say "  SKIP versions-ui — no JavaScript engine on this host."
+    fi
+fi
+
 # --- terminal suites ------------------------------------------------------
 TERM_ROOT=/tmp/noventix-terminal-test
 TERM_SERVER=""

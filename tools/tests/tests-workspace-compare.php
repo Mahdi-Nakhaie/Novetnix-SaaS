@@ -589,11 +589,21 @@ ok(str_contains($html,'data-ws-compare-hint role="status" aria-live="polite"'),'
 ok(str_contains($html,'role="group" aria-label="فیلتر نوع تغییر"'),'the change filters are a named group');
 ok(str_contains($html,'data-ws-compare-diff hidden dir="ltr" role="region"'),'the diff region starts hidden and stays left-to-right');
 ok(str_contains($html,'aria-label="تفاوت خط‌به‌خط"'),'and has an accessible name');
-ok(str_contains($html,'workspace.css?v=31') && str_contains($html,'workspace.js?v=32'),'the page loads the current assets');
+ok(str_contains($html,'workspace.css?v=33') && str_contains($html,'workspace.js?v=34'),'the page loads the current assets');
+// T06.5: the panel a reader actually sees. The dock keeps its own density, and
+// the two detail actions are real buttons in the markup, not styles on a link.
+ok(str_contains($html,'class="ws-pane ws-pane--versions"'),'the history pane carries its own scope class');
+ok(str_contains($html,'data-ws-commit-back'),'the commit detail can return to the list');
+ok(str_contains($html,'data-ws-commit-compare'),'and start a comparison from the commit it shows');
+ok(str_contains($html,'role="region" tabindex="0" aria-label="تفاوت خط‌به‌خط"'),'the diff box takes keyboard focus so it can be scrolled');
 $view=(string)file_get_contents(ROOT.'/src/workspace_views.php');
 ok(str_contains($view,'data-ws-compare-summary'),'the summary region is rendered');
 ok(str_contains($view,'data-ws-compare-files'),'and the changed-file list');
 $css=(string)file_get_contents(ROOT.'/public/assets/workspace.css');
+// One class, one meaning: the line-by-line viewer and the older side-by-side
+// restore preview used to share `.ws-diff-lines`, and the later rule won.
+ok(substr_count($css,'.ws-diff-lines{') === 1,'the diff viewer owns its own class');
+ok(str_contains($css,'.ws-diff-pairs{'),'and the restore preview has a separate one');
 ok(str_contains($css,'.ws-compare__layout{display:grid'),'the comparison lays out in two columns');
 ok(str_contains($css,'.ws-compare__layout{grid-template-columns:minmax(0,1fr)}'),'and collapses to one on narrow screens');
 ok(str_contains($css,'.ws-diff-view{overflow:auto'),'the diff scrolls inside its own box');
@@ -622,6 +632,18 @@ ok($xp->query('//*[@data-ws-compare]//button[@data-ws-compare-go]')->length===1,
 ok($xp->query('//*[@data-ws-compare]//*[@data-ws-compare-result]')->length===1,'the result region is rendered once');
 ok($xp->query('//*[@data-ws-compare]//*[@data-ws-compare-diff]')->length===1,'and the diff region once');
 same($xp->query('//*[@data-ws-compare]//label[.//select]')->length,2,'each select has a real label');
+// A controller that queries markup the page no longer renders fails silently:
+// the panel opens and simply never answers. Every hook it reaches for in this
+// region has to exist in the page the script is loaded on.
+$ctrlStart=strpos($cmpJs,"root.querySelector('[data-ws-versions-body]')");
+$ctrlEnd=strpos($cmpJs,'/* Commit dialog',$ctrlStart);
+$ctrl=(string)substr($cmpJs,(int)$ctrlStart,(int)$ctrlEnd-(int)$ctrlStart);
+preg_match_all("~querySelector(?:All)?\\(\\s*'\\[([a-z0-9-]+)\\]'~",$ctrl,$hookMatch);
+$missing=[];
+foreach (array_unique($hookMatch[1]) as $hook) {
+    if (preg_match('~\\s'.preg_quote($hook,'~').'(?=[\\s=>])~',$html)!==1) $missing[]=$hook;
+}
+same($missing,[],'every hook the history controller queries is in the rendered page');
 
 echo "\n";
 $finished=true;

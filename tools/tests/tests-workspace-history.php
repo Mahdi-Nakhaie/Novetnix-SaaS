@@ -366,7 +366,7 @@ ok(str_contains($html,'data-ws-commit-detail hidden'),'the detail region starts 
 ok(str_contains($html,'data-ws-commit-snapshot role="status"'),'the snapshot status is announced to screen readers');
 ok(str_contains($html,'data-ws-commit-entries-title hidden'),'the file summary starts hidden until a commit is opened');
 ok(str_contains($html,'data-ws-pane="versions" dir="rtl"'),'the panel is rendered right-to-left');
-ok(str_contains($html,'workspace.css?v=31') && str_contains($html,'workspace.js?v=32'),'the page loads the current assets');
+ok(str_contains($html,'workspace.css?v=33') && str_contains($html,'workspace.js?v=34'),'the page loads the current assets');
 $view=(string)file_get_contents(ROOT.'/src/workspace_views.php');
 ok(str_contains($view,'data-ws-commit-detail'),'and has a detail region');
 $css=(string)file_get_contents(ROOT.'/public/assets/workspace.css');
@@ -378,6 +378,10 @@ $js=(string)file_get_contents(ROOT.'/public/assets/workspace.js');
 ok(str_contains($js,"'/workspace/commits?id='"),'the panel asks for the commit list');
 ok(str_contains($js,"'/workspace/commit-detail?id='"),'and for a commit detail');
 ok(str_contains($js,"data-ws-commits-more"),'and offers the older-commits control');
+// T06.5: the states a reader meets before any commit exists.
+ok(str_contains($js,'historyTabsRow.hidden = true'),'a locked plan loses the tab row it cannot use');
+ok(str_contains($js,'ws-versions-lock__cta'),'and reads one honest upgrade card instead');
+ok(str_contains($js,'commitsReload'),'the panel refresh reloads whichever view is on screen');
 
 // ---- 13. The existing workflows are untouched -----------------------------
 echo "\nsave and commit keep the behaviour T06.1 and T06.2 left them\n";

@@ -363,7 +363,7 @@
   // Set by the version panel: a commit invalidates the list it already loaded.
   let versionsInvalidate = null;
   // Set by the commit history: the same commit invalidates its own list.
-  let commitsRefresh = null, commitsInvalidate = null;
+  let commitsRefresh = null, commitsInvalidate = null, commitsReload = null;
   // Set by the commit dialog: the toolbar's commit button opens it.
   let openCommitDialog = null;
   let multiFileState = null, runBudget = null, planInfo = null, capabilities = null, planStatus = null;
@@ -1458,6 +1458,7 @@
   const historyBody = root.querySelector('[data-ws-versions-body]');
   const commitsBox = root.querySelector('[data-ws-history-commits]');
   const historyTabs = Array.from(root.querySelectorAll('[data-ws-history-tab]'));
+  const historyTabsRow = root.querySelector('.ws-history-tabs');
   let historyView = 'commits', versionsBodyOpen = false;
   const historyStamp = value => {
     const date = new Date(String(value).replace(' ', 'T') + 'Z');
@@ -1481,18 +1482,45 @@
     if (historyBody) historyBody.hidden = !(open && historyView === 'versions');
   }
   // One lock notice serves both views, so a free account reads the same
-  // explanation whichever tab it opens first.
+  // explanation whichever tab it opens first. The tabs go with it: a tab whose
+  // only content is the same notice is a dead end, not a choice.
   const historyLockedBox = root.querySelector('[data-ws-versions-locked]');
+  const historyRefresh = root.querySelector('[data-ws-versions-refresh]');
+  const LOCK_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="4.5" y="10.5" width="15" height="10" rx="2.5"/><path d="M8 10.5V7.6a4 4 0 0 1 8 0v2.9"/></svg>';
   function showHistoryLocked() {
     if (!historyLockedBox) return;
+    if (historyTabsRow) historyTabsRow.hidden = true;
+    if (historyRefresh) historyRefresh.hidden = true;
+    if (historyLockedBox.dataset.state === 'locked') return;
+    historyLockedBox.dataset.state = 'locked';
     historyLockedBox.replaceChildren();
     const box = document.createElement('div'); box.className = 'ws-versions-lock';
+    const icon = document.createElement('span'); icon.className = 'ws-versions-lock__icon'; icon.setAttribute('aria-hidden', 'true');
+    icon.innerHTML = LOCK_ICON;
+    const body = document.createElement('div'); body.className = 'ws-versions-lock__body';
+    const plan = document.createElement('span'); plan.className = 'ws-versions-lock__plan'; plan.textContent = 'ویژگی پلن پرو';
     const title = document.createElement('h3');
-    title.textContent = 'تاریخچهٔ نسخه‌ها در پلن رایگان فعال نیست';
+    title.textContent = 'تاریخچهٔ نسخه‌ها در پلن فعلی در دسترس نیست';
     const text = document.createElement('p');
-    text.textContent = 'با پلن پرو، تاریخچه و بازیابی کامل نسخه‌های پروژه در دسترس است.';
-    const link = document.createElement('a'); link.href = '/courses#plans'; link.className = 'ws-text-link'; link.textContent = 'مشاهدهٔ پلن‌ها و ارتقا';
-    box.append(title, text, link); historyLockedBox.append(box); historyLockedBox.hidden = false;
+    text.textContent = 'با پلن پرو هر کامیت به‌صورت یک Snapshot تغییرناپذیر نگه داشته می‌شود؛ می‌توانی نسخه‌ها را ببینی، دو کامیت را با هم مقایسه کنی و سلامت هر Snapshot را بررسی کنی.';
+    const list = document.createElement('ul');
+    ['فهرست کامل کامیت‌ها و نسخه‌های پروژه', 'مقایسهٔ خط‌به‌خط دو کامیت', 'بررسی سلامت Snapshot هر کامیت'].forEach(item => {
+      const li = document.createElement('li'); li.textContent = item; list.append(li);
+    });
+    const link = document.createElement('a'); link.href = '/courses#plans';
+    link.className = 'ws-tool ws-tool--primary ws-versions-lock__cta';
+    link.textContent = 'مشاهدهٔ پلن‌ها و ارتقا';
+    body.append(plan, title, text, list, link);
+    box.append(icon, body); historyLockedBox.append(box); historyLockedBox.hidden = false;
+  }
+  // A plan that does have history must get its tabs back: the same notice is
+  // shown for a refusal that arrives before the project payload does.
+  function hideHistoryLocked() {
+    if (!historyLockedBox || historyLockedBox.hidden) return;
+    historyLockedBox.hidden = true; historyLockedBox.dataset.state = '';
+    historyLockedBox.replaceChildren();
+    if (historyTabsRow) historyTabsRow.hidden = false;
+    if (historyRefresh) historyRefresh.hidden = false;
   }
   historyTabs.forEach((tab, index) => {
     tab.addEventListener('click', () => { historyView = tab.dataset.wsHistoryTab; renderHistoryView(); });
@@ -1521,6 +1549,10 @@
     const snapshotNode = commitsBox.querySelector('[data-ws-commit-snapshot]');
     const entriesTitle = commitsBox.querySelector('[data-ws-commit-entries-title]');
     const entries = commitsBox.querySelector('[data-ws-commit-entries]');
+    // The detail's two actions are part of the panel's markup, so they exist
+    // even before the first commit is opened.
+    const detailBack = detail.querySelector('[data-ws-commit-back]');
+    const detailCompare = detail.querySelector('[data-ws-commit-compare]');
     const PAGE = 20;
     let next = null, loading = false, loaded = false, current = null, queued = false;
     const setStatus = (text, state) => {
@@ -1529,8 +1561,11 @@
       if (state) statusNode.dataset.state = state; else delete statusNode.dataset.state;
     };
     const setBody = open => { body.hidden = !open; };
-    const empty = message => {
-      const item = document.createElement('li'); item.className = 'ws-timeline-empty'; item.textContent = message;
+    const empty = (message, hint) => {
+      const item = document.createElement('li'); item.className = 'ws-timeline-empty';
+      const title = document.createElement('strong'); title.textContent = message;
+      item.append(title);
+      if (hint) { const note = document.createElement('span'); note.textContent = hint; item.append(note); }
       list.append(item);
     };
     // A plan without history has no commits either: the same policy the version
@@ -1540,13 +1575,17 @@
       const item = document.createElement('li'); item.className = 'ws-commit-item';
       const button = document.createElement('button'); button.type = 'button'; button.className = 'ws-commit-button';
       button.setAttribute('aria-pressed', 'false');
+      const main = document.createElement('span'); main.className = 'ws-commit-main';
       const message = document.createElement('span'); message.className = 'ws-commit-message'; message.dir = 'auto'; message.textContent = commit.message;
       const meta = document.createElement('span'); meta.className = 'ws-commit-meta';
       const time = document.createElement('time'); time.dateTime = String(commit.created_at).replace(' ', 'T') + 'Z'; time.textContent = historyStamp(commit.created_at);
       const author = document.createElement('span'); author.textContent = commit.author;
       const ref = document.createElement('span'); ref.className = 'ws-commit-ref'; ref.dir = 'ltr'; ref.textContent = commit.reference;
       meta.append(time, author, ref);
-      button.append(message, meta);
+      main.append(message, meta);
+      // A row opens the detail beside it, so it says so before it is pressed.
+      const chevron = document.createElement('span'); chevron.className = 'ws-commit-chevron'; chevron.setAttribute('aria-hidden', 'true'); chevron.textContent = '‹';
+      button.append(main, chevron);
       button.addEventListener('click', () => openCommit(commit, button));
       item.append(button); list.append(item);
       commits.set(commit.id, commit);
@@ -1621,8 +1660,9 @@
         commits.forEach(renderCommit);
         next = data.next;
         more.hidden = next === null;
+        hideHistoryLocked();
         setBody(true);
-        if (!list.children.length) empty('هنوز کامیتی ثبت نشده است؛ با دکمهٔ «کامیت» وضعیت فعلی پروژه را به‌صورت یک کامیت ثبت کن.');
+        if (!list.children.length) empty('هنوز کامیتی ثبت نشده است', 'با دکمهٔ «کامیت» در نوار ویرایشگر، وضعیت فعلی پروژه را به‌صورت یک کامیت ثبت کن.');
         else setStatus(data.total ? termNum(data.total) + ' کامیت برای این پروژه ثبت شده است.' : '', null);
         loaded = true;
         refreshCompareOptions();
@@ -1642,6 +1682,9 @@
       if (locked()) { showHistoryLocked(); setStatus('', null); setBody(false); return; }
       if (!loaded) loadCommits(true);
     };
+    // The panel's own refresh button asks the visible view to reload; on the
+    // commits tab that means the list, whether or not it was already loaded.
+    commitsReload = () => { if (!locked()) loadCommits(true); };
     // A new commit is the newest row, so the cached pages are no longer the
     // list the reader would get.
     commitsInvalidate = () => {
@@ -1672,6 +1715,16 @@
     const changeLabels = {added:'افزوده', modified:'تغییر یافته', deleted:'حذف شده', renamed:'تغییر نام', unchanged:'بدون تغییر'};
     const changeFilters = [['all','همه'], ['added','افزوده'], ['modified','تغییر یافته'], ['deleted','حذف شده'], ['renamed','تغییر نام']];
     let cmpData = null, cmpFilter = 'all', cmpPath = null, cmpToken = 0, cmpBusy = false, cmpError = '';
+    // The shared dropdown mirrors the native select on its change event, so a
+    // value set by script has to announce itself. The flag keeps that echo from
+    // being read as a choice the reader just made.
+    let cmpSyncing = false;
+    function setCompareValue(select, value) {
+      if (select.value === value) return;
+      select.value = value;
+      cmpSyncing = true;
+      try { select.dispatchEvent(new Event('change', {bubbles: true})); } finally { cmpSyncing = false; }
+    }
     const tagFor = status => {
       const tag = document.createElement('span');
       tag.className = 'ws-change-tag'; tag.dataset.status = status;
@@ -1711,12 +1764,14 @@
       fillCompareSelect(cmpTo, cmpTo.value);
       if (first) {
         const ids = Array.from(commits.keys());
-        cmpTo.value = String(ids[0]);
-        if (ids.length > 1) cmpFrom.value = String(ids[1]);
+        setCompareValue(cmpTo, String(ids[0]));
+        if (ids.length > 1) setCompareValue(cmpFrom, String(ids[1]));
       }
+      if (detailCompare) detailCompare.disabled = commits.size < 2;
       refreshCompareGo();
     }
     function renderCompareFilters() {
+      const hadFocus = cmpFilters.contains(document.activeElement);
       cmpFilters.replaceChildren();
       changeFilters.forEach(([key, label]) => {
         const count = key === 'all' ? cmpData.summary.total : (cmpData.summary[key] ?? 0);
@@ -1727,8 +1782,12 @@
         button.addEventListener('click', () => { cmpFilter = key; renderCompareFilters(); renderCompareFiles(); });
         cmpFilters.append(button);
       });
+      // The row is rebuilt on every choice, so focus is put back on the choice
+      // instead of being dropped on the body.
+      if (hadFocus) { const on = cmpFilters.querySelector('[aria-pressed=true]'); if (on) on.focus(); }
     }
     function renderCompareFiles() {
+      const hadFocus = cmpFiles.contains(document.activeElement);
       cmpFiles.replaceChildren();
       const files = (cmpData.files || []).filter(file => cmpFilter === 'all' || file.status === cmpFilter);
       if (!files.length) {
@@ -1759,17 +1818,32 @@
         button.addEventListener('click', () => openCompareDiff(file));
         item.append(button); cmpFiles.append(item);
       });
+      if (hadFocus) { const on = cmpFiles.querySelector('[aria-pressed=true]'); if (on) on.focus(); }
     }
     function renderCompareSummary() {
       cmpVersus.replaceChildren();
-      const side = (label, commit) => {
+      // Which side is the older state is a fact of the data, not of the order
+      // the two were chosen in, so the reader is told rather than left to guess.
+      const fromSeq = Number(cmpData.from.seq), toSeq = Number(cmpData.to.seq);
+      const orderOf = (seq, other) => {
+        if (!Number.isFinite(seq) || !Number.isFinite(other) || seq === other) return null;
+        return seq < other ? 'older' : 'newer';
+      };
+      const side = (label, commit, order) => {
         const box = document.createElement('span'); box.className = 'ws-compare__side';
+        if (order) box.dataset.order = order;
         const name = document.createElement('span'); name.className = 'ws-compare__name'; name.textContent = label + ': ' + commit.message;
         const ref = document.createElement('span'); ref.className = 'ws-commit-ref'; ref.dir = 'ltr'; ref.textContent = commit.reference;
-        box.append(name, ref); return box;
+        box.append(name, ref);
+        if (order) {
+          const tag = document.createElement('span'); tag.className = 'ws-compare__order';
+          tag.textContent = order === 'older' ? 'قدیمی‌تر' : 'جدیدتر';
+          box.append(tag);
+        }
+        return box;
       };
       const versus = document.createElement('span'); versus.className = 'ws-compare__versus-word'; versus.textContent = 'در برابر';
-      cmpVersus.append(side('پایه', cmpData.from), versus, side('مقابل', cmpData.to));
+      cmpVersus.append(side('پایه', cmpData.from, orderOf(fromSeq, toSeq)), versus, side('مقابل', cmpData.to, orderOf(toSeq, fromSeq)));
       cmpSummary.replaceChildren();
       if (cmpData.identical) {
         const same = document.createElement('p'); same.className = 'ws-compare__same';
@@ -1865,6 +1939,7 @@
       const from = Number(cmpFrom.value), to = Number(cmpTo.value);
       if (!from || !to || from === to || cmpBusy) return;
       cmpBusy = true; cmpError = ''; refreshCompareGo();
+      cmpGo.setAttribute('aria-busy', 'true'); cmpGo.textContent = 'در حال مقایسه…';
       try {
         const data = await request('/workspace/compare?id=' + project + '&from=' + from + '&to=' + to);
         cmpData = data; cmpFilter = 'all';
@@ -1879,17 +1954,47 @@
         cmpData = null; cmpResult.hidden = true; cmpError = error.message;
         return;
       } finally {
-        cmpBusy = false; refreshCompareGo();
+        cmpBusy = false;
+        cmpGo.removeAttribute('aria-busy'); cmpGo.textContent = 'مقایسه';
+        refreshCompareGo();
       }
     }
-    cmpFrom.addEventListener('change', () => { cmpError = ''; cmpResult.hidden = true; refreshCompareGo(); });
-    cmpTo.addEventListener('change', () => { cmpError = ''; cmpResult.hidden = true; refreshCompareGo(); });
+    cmpFrom.addEventListener('change', () => { if (cmpSyncing) return; cmpError = ''; cmpResult.hidden = true; refreshCompareGo(); });
+    cmpTo.addEventListener('change', () => { if (cmpSyncing) return; cmpError = ''; cmpResult.hidden = true; refreshCompareGo(); });
     cmpSwap.addEventListener('click', () => {
-      const from = cmpFrom.value; cmpFrom.value = cmpTo.value; cmpTo.value = from;
+      const from = cmpFrom.value;
+      setCompareValue(cmpFrom, cmpTo.value);
+      setCompareValue(cmpTo, from);
       cmpError = ''; cmpResult.hidden = true; refreshCompareGo();
-      cmpFrom.focus();
+      const trigger = cmpFrom.closest('.nv-select');
+      (trigger ? trigger.querySelector('.nv-select__trigger') : cmpFrom).focus();
     });
     cmpGo.addEventListener('click', runCompare);
+    /* The detail's two actions: one returns to the list with the row it came
+       from still focused, the other starts a comparison with this commit
+       already on one side. */
+    function closeCommitDetail() {
+      detail.hidden = true;
+      current = null;
+      const pressed = list.querySelector('button[aria-pressed=true]');
+      if (pressed) { pressed.setAttribute('aria-pressed', 'false'); pressed.focus(); }
+    }
+    function compareFromDetail() {
+      if (!current) return;
+      const others = Array.from(commits.keys()).filter(id => id !== current.id);
+      if (!others.length) { cmpHint.textContent = 'برای مقایسه به کامیت دیگری نیاز است.'; return; }
+      // The opened commit is the base; the side already chosen is kept unless
+      // it is the same commit. Either can be swapped from the bar.
+      const keepTo = cmpTo.value !== '' && Number(cmpTo.value) !== current.id ? cmpTo.value : String(others[0]);
+      setCompareValue(cmpFrom, String(current.id));
+      setCompareValue(cmpTo, keepTo);
+      cmpError = ''; cmpResult.hidden = true; refreshCompareGo();
+      compareBox.scrollIntoView({block: 'nearest'});
+      const trigger = cmpTo.closest('.nv-select');
+      (trigger ? trigger.querySelector('.nv-select__trigger') : cmpTo).focus();
+    }
+    if (detailBack) detailBack.addEventListener('click', closeCommitDetail);
+    if (detailCompare) detailCompare.addEventListener('click', compareFromDetail);
     if (locked()) { showHistoryLocked(); setStatus('', null); setBody(false); compareBox.hidden = true; }
   })();
   /* Version history panel. It shows stored versions and restores one only after
@@ -1929,9 +2034,12 @@
       setVersionsBodyOpen(false); showHistoryLocked();
       setStatus('', null);
     }
-    function showEmpty(message) {
+    function showEmpty(title, hint) {
       locked.hidden = true; setVersionsBodyOpen(true); timeline.replaceChildren(); detail.hidden = true;
-      const empty = document.createElement('li'); empty.className = 'ws-timeline-empty'; empty.textContent = message;
+      const empty = document.createElement('li'); empty.className = 'ws-timeline-empty';
+      const head = document.createElement('strong'); head.textContent = title;
+      empty.append(head);
+      if (hint) { const note = document.createElement('span'); note.textContent = hint; empty.append(note); }
       timeline.append(empty); setStatus('', null);
     }
     function refreshRestoreButton() {
@@ -1963,7 +2071,7 @@
           head.textContent = file.path + ' · ' + label;
           diffBox.append(head);
           if (!file.lines.length) continue;
-          const table = document.createElement('div'); table.className = 'ws-diff-lines';
+          const table = document.createElement('div'); table.className = 'ws-diff-pairs';
           for (const row of file.lines) {
             const line = document.createElement('div'); line.className = 'ws-diff-row';
             for (const side of ['left', 'right']) {
@@ -2068,10 +2176,11 @@
     function renderList(data) {
       policy = data.policy || {};
       if (!policy.enabled && policy.plan !== 'pro') { showLocked(policy); return; }
+      hideHistoryLocked();
       locked.hidden = true; setVersionsBodyOpen(true); timeline.replaceChildren(); detail.hidden = true; current = null;
       refreshRestoreButton();
       const versions = data.versions || [];
-      if (!versions.length) { showEmpty('هنوز نسخه‌ای ثبت نشده است؛ با اولین ذخیرهٔ واقعی، نسخهٔ فعلی در این فهرست نگه داشته می‌شود.'); return; }
+      if (!versions.length) { showEmpty('هنوز نسخه‌ای ثبت نشده است', 'با اولین ذخیرهٔ واقعی، نسخهٔ فعلی در این فهرست نگه داشته می‌شود.'); return; }
       const limit = policy.limit;
       versions.forEach(version => {
         const item = document.createElement('li'); item.className = 'ws-timeline-item';
@@ -2101,7 +2210,10 @@
       catch (error) { setStatus(error.message, 'error'); locked.hidden = true; setVersionsBodyOpen(false); }
       finally { refresh.disabled = false; refresh.removeAttribute('aria-busy'); }
     }
-    refresh.addEventListener('click', () => loadVersions());
+    refresh.addEventListener('click', () => {
+      if (historyView === 'commits' && commitsReload) commitsReload();
+      else loadVersions();
+    });
     // The bottom panel only asks for the list when its tab is opened, so a
     // project that never touches history makes no version request at all.
     versionsRefresh = () => { if (!loadedOnce) loadVersions(); };

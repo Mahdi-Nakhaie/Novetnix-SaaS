@@ -654,5 +654,36 @@ echo "\nno browser default can reach the screen, with or without the script\n";
         'and only appears once the box is checked');
 }
 
+/* The workspace dock is a sheet of its own, loaded only on the editor page.
+ * Its selectors never collide with the panel's, so it can share the resolver. */
+$rules = array_merge($rules, css_scan((string)file_get_contents(ROOT.'/public/assets/workspace.css')));
+
+echo "\nthe versioning dock reads and fits at every width\n";
+foreach ($widths as $width) {
+    $msg = size_of($rules, '.ws-commit-message', $width);
+    $meta = size_of($rules, '.ws-commit-meta', $width);
+    ok($msg >= 15.0, "{$width}px: a commit message reads at 15px (".round($msg, 1).'px)');
+    ok($meta >= 13.0, "{$width}px: its metadata never drops below 13px (".round($meta, 1).'px)');
+    ok($meta < $msg, "{$width}px: and stays quieter than the message");
+    $selectText = size_of($rules, '.ws-compare__field select', $width);
+    ok($selectText >= 16.0, "{$width}px: a version select reads at field size (".round($selectText, 1).'px)');
+    $selectBox = px(effective($rules, '.ws-compare__field select', 'min-height', $width) ?? '') ?? 0.0;
+    ok($selectBox >= 44.0, "{$width}px: and keeps a 44px touch target (".round($selectBox).'px)');
+    // Below the dock's own breakpoint the two panels stack; above it they share
+    // a row, and neither track may refuse to shrink.
+    $layout = effective($rules, '.ws-compare__layout', 'grid-template-columns', $width) ?? '';
+    ok($width <= 760 ? preg_replace('~\s+~', '', $layout) === 'minmax(0,1fr)' : substr_count($layout, 'minmax') === 2,
+        "{$width}px: the file list and the diff share a row, or stack on a phone");
+    $diffCols = effective($rules, '.ws-diff-line', 'grid-template-columns', $width) ?? '';
+    ok(str_contains($diffCols, 'minmax(0,1fr)'), "{$width}px: the code column takes the remaining width");
+    ok((effective($rules, '.ws-diff-view', 'overflow', $width) ?? '') === 'auto',
+        "{$width}px: long lines scroll inside the diff box, not the page");
+    $lock = effective($rules, '.ws-versions-lock', 'grid-template-columns', $width) ?? '';
+    ok($width <= 760 ? preg_replace('~\s+~', '', $lock) === 'minmax(0,1fr)' : str_contains($lock, 'auto'),
+        "{$width}px: the lock card keeps its icon beside its text, or stacks");
+    $tabs = effective($rules, '.ws-history-tab', 'min-height', $width) ?? '';
+    ok((px($tabs) ?? 0.0) >= 40.0, "{$width}px: a history tab is a real target (".round(px($tabs) ?? 0.0).'px)');
+}
+
 echo "\n----------------------------------------\n{$pass} passed, {$fail} failed\n";
 exit($fail === 0 ? 0 : 1);
