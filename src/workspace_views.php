@@ -9,7 +9,12 @@ require_once __DIR__.'/project_productivity.php';
 require_once __DIR__.'/project_productivity_views.php';
 
 function ws_assets(): void {
-    echo '<link rel="stylesheet" href="/assets/workspace.css?v=27"><script src="/assets/workspace.js?v=27" defer></script>';
+    echo '<link rel="stylesheet" href="/assets/workspace.css?v=28"><script src="/assets/workspace.js?v=28" defer></script>';
+}
+// A topic is written in full in the catalogue; on a card it is a label, so
+// the one long name that never fits is shown as the abbreviation learners use.
+function ws_topic_label(string $topic): string {
+    return $topic === 'Machine Learning' ? 'ML' : $topic;
 }
 function ws_form(string $action): void {
     echo '<form action="/workspace/'.h($action).'" method="post" enctype="multipart/form-data" class="stack-form" data-ws-form><input type="hidden" name="csrf" value="'.h(csrf()).'">';
@@ -22,10 +27,26 @@ function ws_lifecycle_form(string $action,array $hidden,string $fields,string $b
     foreach ($hidden as $name=>$value) echo '<input type="hidden" name="'.h($name).'" value="'.h((string)$value).'">';
     echo $fields,'<button class="',$class,'"',($confirm!==''?' data-confirm="'.h($confirm).'"':''),'>',$button,'</button></form>';
 }
+// Renaming and clearing the category are two peer actions under the card, so
+// both are drawn as one button each. Rename opens the shared popup; the button
+// carries the values the popup needs, so the dialog itself is rendered once.
 function ws_rename_form(array $row): void {
-    echo '<details class="pn-category__edit"><summary>تغییر نام</summary>';
-    ws_lifecycle_form('workspace/rename',['id'=>(int)$row['project_id'],'revision'=>(int)$row['revision']],'<label>نام پروژه<input name="title" required maxlength="180" value="'.h($row['title']).'" autocomplete="off"></label>','ذخیرهٔ نام','pn-btn pn-btn--ghost');
-    echo '</details>';
+    echo '<button type="button" class="pn-btn pn-btn--ghost pn-project__tool" data-pn-rename data-id="'.(int)$row['project_id'].'" data-revision="'.(int)$row['revision'].'" data-title="'.h((string)$row['title']).'">'.panel_icon('pencil',18).'<span>تغییر نام</span></button>';
+}
+
+function ws_category_remove_form(array $row,bool $enabled): void {
+    echo '<form class="pn-project__clear" action="/workspace/category/assign" method="post" data-ws-form><input type="hidden" name="csrf" value="'.h(csrf()).'"><input type="hidden" name="project_id" value="'.(int)$row['project_id'].'"><input type="hidden" name="category_id" value=""><button class="pn-btn pn-btn--ghost pn-project__tool"'.($enabled?'':' disabled').'>'.panel_icon('close',18).'<span>برداشتن از دسته‌بندی</span></button></form>';
+}
+
+// One dialog on the page serves every card. The form posts the same fields the
+// old inline panel did, and the popup is only opened by the script.
+function ws_rename_dialog(): void {
+    echo '<dialog class="pp-modal pn-rename" data-pn-rename-dialog aria-labelledby="pn-rename-title"><div class="pp-modal__panel">';
+    echo '<header class="pp-modal__head"><div><h2 id="pn-rename-title">تغییر نام پروژه</h2><p>نام تازه‌ای برای این پروژه بنویس؛ فایل‌ها و تاریخچه دست‌نخورده می‌مانند.</p></div><button type="button" class="pp-chip-btn" data-pn-rename-close aria-label="بستن">'.panel_icon('close',20).'</button></header>';
+    echo '<form class="pp-modal__body" action="/workspace/rename" method="post"><input type="hidden" name="csrf" value="'.h(csrf()).'"><input type="hidden" name="id" value="" data-pn-rename-id><input type="hidden" name="revision" value="" data-pn-rename-revision>';
+    echo '<label class="pp-form-field"><span class="pp-field__label">نام پروژه</span><input name="title" required maxlength="180" value="" autocomplete="off" data-pn-rename-title></label>';
+    echo '<footer class="pp-modal__foot"><button type="button" class="pp-btn pp-btn--ghost" data-pn-rename-close>انصراف</button><button class="pp-btn pp-btn--primary">ذخیرهٔ نام</button></footer></form>';
+    echo '</div></dialog>';
 }
 // The plan's active-project ceiling, as a persistent dialog rather than a toast:
 // the figures stay on screen until the learner closes them. It is filled from
@@ -60,12 +81,11 @@ function ws_filter_sheet(string $id,string $title,string $hint,array $groups): v
 }
 function ws_category_assign_form(array $row,array $categories,array $rules): void {
     $current=$row['category_id']===null ? '' : (string)(int)$row['category_id'];
-    echo '<form class="pn-project__category" action="/workspace/category/assign" method="post" data-ws-form><input type="hidden" name="csrf" value="'.h(csrf()).'"><input type="hidden" name="project_id" value="'.(int)$row['project_id'].'"><label>دسته‌بندی<select name="category_id"'.($rules['assignable']?'':' disabled').'>';
+    echo '<form class="pn-project__category" action="/workspace/category/assign" method="post" data-ws-form><input type="hidden" name="csrf" value="'.h(csrf()).'"><input type="hidden" name="project_id" value="'.(int)$row['project_id'].'"><label><span class="sr-only">دسته‌بندی</span><select name="category_id" aria-label="دسته‌بندی پروژه"'.($rules['assignable']?'':' disabled').'>';
     echo '<option value="">بدون دسته‌بندی</option>';
     foreach ($categories as $category) echo '<option value="'.(int)$category['id'].'"'.($current===(string)(int)$category['id']?' selected':'').'>'.h($category['name']).'</option>';
-    echo '</select></label><button class="pn-btn pn-btn--ghost"'.($rules['assignable']?'':' disabled').'>ذخیره</button></form>';
+    echo '</select></label><button class="pn-btn pn-btn--ghost pn-project__tool"><span>ذخیره</span></button></form>';
     if (!$rules['assignable']) echo '<p class="pn-project__note">اختصاص دسته‌بندی به پروژه در پلن پرو فعال می‌شود.</p>';
-    elseif ($current!=='') { echo '<form class="pn-project__note" action="/workspace/category/assign" method="post" data-ws-form><input type="hidden" name="csrf" value="'.h(csrf()).'"><input type="hidden" name="project_id" value="'.(int)$row['project_id'].'"><input type="hidden" name="category_id" value=""><button class="pn-link-button">برداشتن از دسته‌بندی</button></form>'; }
 }
 function ws_categories_panel(array $u,array $rules): void {
     $categories=project_category_list((int)$u['id']);
@@ -79,7 +99,7 @@ function ws_categories_panel(array $u,array $rules): void {
             echo '<ul class="pn-categories__list is-readonly">';
             foreach ($categories as $category) {
                 $projects=(int)($category['project_count'] ?? 0);
-                echo '<li class="pn-category"><div class="pn-category__main"><h3>'.h($category['name']).'</h3></div><div class="pn-category__actions"><span class="pn-category__count'.($projects===0?' is-zero':'').'">'.($projects===0?'بدون پروژه':fa($projects).' پروژه').'</span></div></li>';
+                echo '<li class="pn-category"><div class="pn-category__main"><h3>'.h($category['name']).'</h3></div><div class="pn-category__actions"><span class="pn-category__count'.($projects===0?' is-zero':'').'" title="'.h($projects===0?'بدون پروژه':fa($projects).' پروژه').'">'.fa($projects).'</span></div></li>';
             }
             echo '</ul>';
         }
@@ -94,11 +114,11 @@ function ws_categories_panel(array $u,array $rules): void {
         $categoryIndex=0;
         foreach ($categories as $category) {
             $projects=(int)($category['project_count'] ?? 0);
-            $countLabel=$projects===0 ? 'بدون پروژه' : fa($projects).' پروژه';
+            $countLabel=fa($projects);
             // The plate shows the category's own first letter, so the list stays
             // scannable without inventing an icon per category.
             $initial=mb_substr(trim((string)$category['name']),0,1);
-            echo '<li class="pn-category" style="--i:'.($categoryIndex>8?8:$categoryIndex).'"><div class="pn-category__head"><span class="pn-category__plate" aria-hidden="true">'.($initial!=='' ? h($initial) : panel_icon('folder',16)).'</span><span class="pn-category__count'.($projects===0?' is-zero':'').'">'.$countLabel.'</span></div><div class="pn-category__main"><h3>'.h($category['name']).'</h3>'.($category['description']!==''?'<p>'.nl2br(h((string)$category['description'])).'</p>':'').'</div><div class="pn-category__actions">';
+            echo '<li class="pn-category" style="--i:'.($categoryIndex>8?8:$categoryIndex).'"><div class="pn-category__head"><span class="pn-category__plate" aria-hidden="true">'.($initial!=='' ? h($initial) : panel_icon('folder',16)).'</span><span class="pn-category__count'.($projects===0?' is-zero':'').'" title="'.h($projects===0?'بدون پروژه':fa($projects).' پروژه').'">'.$countLabel.'</span></div><div class="pn-category__main"><h3>'.h($category['name']).'</h3>'.($category['description']!==''?'<p>'.nl2br(h((string)$category['description'])).'</p>':'').'</div><div class="pn-category__actions">';
             if ($projects>0) echo '<a class="pn-link-button" href="/dashboard/projects?category='.(int)$category['id'].'">دیدن پروژه‌ها</a>';
             echo '<details class="pn-category__edit"><summary>ویرایش</summary>';
             ws_form('category/update'); echo '<input type="hidden" name="id" value="'.(int)$category['id'].'"><input type="hidden" name="revision" value="'.(int)$category['revision'].'"><label>نام<input name="name" required maxlength="'.(int)$rules['name_chars'].'" value="'.h($category['name']).'"></label><label>توضیحات<textarea name="description" rows="2" maxlength="2000">'.h($category['description']).'</textarea></label><button class="pn-btn pn-btn--primary">ذخیره تغییرات</button></form>';
@@ -142,9 +162,6 @@ function ws_index(array $u): void {
     }
     $started=count($byIndex);
     $completedInStarted=0; foreach (array_keys($byIndex) as $index) if (isset($doneSet[PROJECTS[$index]['key'] ?? ''])) $completedInStarted++;
-    $topicTotal=[]; foreach (PROJECTS as $p) $topicTotal[$p['topic']]=(int)($topicTotal[$p['topic']] ?? 0)+1;
-    $topicStarted=[]; foreach (array_keys($byIndex) as $index) { $t=PROJECTS[$index]['topic'] ?? ''; $topicStarted[$t]=(int)($topicStarted[$t] ?? 0)+1; }
-
     echo '<section class="pn-projects ws-index" data-pn-projects>';
     // The hero: the page's own copy, the four real figures, and one row of quick
     // actions under both. Nothing decorative sits where the numbers go, so the
@@ -252,8 +269,7 @@ function ws_index(array $u): void {
             $searchText=implode(' ', array_filter([(string)$row['title'],$def['topic'] ?? 'میزکار آزاد',$currentCategory!==null && isset($categoryNames[$currentCategory]) ? $categoryNames[$currentCategory] : '',$def['goal'] ?? '',$tagNames]));
             // --i staggers the entrance; the number is the project's own place
             // in the catalogue, not a made-up sequence.
-            echo '<article class="pn-project' . ($done ? ' is-done' : '') . '" id="project-'.(int)$row['project_id'].'" data-project data-state="'.($done?'done':'active').'" data-name="'.h((string)$row['title']).'" data-updated="'.(int)strtotime((string)$row['updated_at']).'" data-search="'.h($searchText).'" style="--i:'.($cardIndex>12?12:$cardIndex).'"><div class="pn-project__top"><span class="pn-project__topic">'.h($def['topic'] ?? 'میزکار آزاد').($currentCategory!==null && isset($categoryNames[$currentCategory]) ? ' · '.h($categoryNames[$currentCategory]) : '').'</span>'.($def?'<span class="pn-project__index" aria-label="'.h('شمارهٔ پروژه در کاتالوگ: '.fa($index+1)).'">'.fa($index+1).'</span>':'').'<span class="pn-status '.($done?'pn-status--done':'pn-status--run').'">'.($done?'تأییدشده':'در جریان').'</span></div><h3>'.h($row['title']).'</h3>';
-            if ($def) echo '<p class="pn-project__desc">'.h($def['goal']).'</p>';
+            echo '<article class="pn-project' . ($done ? ' is-done' : '') . '" id="project-'.(int)$row['project_id'].'" data-project data-state="'.($done?'done':'active').'" data-name="'.h((string)$row['title']).'" data-updated="'.(int)strtotime((string)$row['updated_at']).'" data-search="'.h($searchText).'" style="--i:'.($cardIndex>12?12:$cardIndex).'"><div class="pn-project__top"><span class="pn-project__topic">'.h(ws_topic_label($def['topic'] ?? 'میزکار آزاد')).($currentCategory!==null && isset($categoryNames[$currentCategory]) ? ' · '.h($categoryNames[$currentCategory]) : '').'</span>'.($def?'<span class="pn-project__index" aria-label="'.h('شمارهٔ پروژه در کاتالوگ: '.fa($index+1)).'">'.fa($index+1).'</span>':'').'<span class="pn-status '.($done?'pn-status--done':'pn-status--run').'">'.($done?'تأییدشده':'در جریان').'</span></div><h3>'.h($row['title']).'</h3>';
             if ($rowTags) {
                 echo '<ul class="pn-project__tags" aria-label="برچسب‌های پروژه">';
                 foreach ($rowTags as $tag) { echo '<li>'; pp_tag_chip($tag,'pn-project__tag'); echo '</li>'; }
@@ -263,13 +279,15 @@ function ws_index(array $u): void {
             linkto('dashboard/workspace/'.(int)$row['project_id'],'بازکردن میزکار','pn-btn pn-btn--primary');
             if ($def) linkto('project/'.(int)$index,'راهنمای پروژه','pn-btn pn-btn--ghost');
             echo '</div>';
-            // Secondary settings share one region under the actions; the forms
-            // themselves are unchanged, only drawn together.
+            // Secondary settings live in one region under the actions: the way
+            // into the organisation screen, the category, then two peer buttons.
             echo '<div class="pn-project__tools">';
-            echo '<a class="pn-project__organize" href="'.h(url('dashboard/projects/'.(int)$row['project_id'])).'">'.panel_icon('note',15).' سازمان، یادداشت و کارها</a>';
+            echo '<a class="pn-project__organize" href="'.h(url('dashboard/projects/'.(int)$row['project_id'])).'">'.panel_icon('note',18).'<span>سازمان، یادداشت و کارها</span></a>';
             if ($categories) ws_category_assign_form($row,$categories,$rules);
+            echo '<div class="pn-project__toolrow">';
+            if ($categories) ws_category_remove_form($row,$rules['assignable'] && $row['category_id']!==null);
             ws_rename_form($row);
-            echo '</div></article>';
+            echo '</div></div></article>';
             $cardIndex++;
         }
         echo '</div>';
@@ -299,7 +317,7 @@ function ws_index(array $u): void {
     echo '</div></details>';
 
     // The educational catalogue: browse, filter and save into the personal list.
-    echo '<script src="/assets/library.js?v=6" defer></script>';
+    echo '<script src="/assets/library.js?v=7" defer></script>';
     ws_library($u);
 
     echo '<div class="pn-projects__section"><div class="pn-projects__head"><span class="pn-projects__head-icon" aria-hidden="true">'.panel_icon('badge',18).'</span><h2>تمرین‌های منتشرشده</h2><span class="pn-projects__count">'.fa(count($templates)).' تمرین در دسترس</span></div>';
@@ -326,22 +344,12 @@ function ws_index(array $u): void {
         echo '</div></div>';
     }
 
-    echo '<details class="pn-projects__picker"><summary>انتخاب چالش از کاتالوگ <span>'.fa(count(PROJECTS)).' پروژه</span></summary>';
-    foreach ($topicStarted as $topic=>$count) echo '<p class="pn-projects__topic-note">'.h($topic).': '.fa($count).' از '.fa($topicTotal[$topic] ?? 0).' پروژه شروع شده</p>';
-    echo '<div class="pn-projects__grid pn-projects__grid--compact">';
-    foreach (PROJECTS as $index=>$p) {
-        $ws=$byIndex[$index] ?? null; $done=isset($doneSet[$p['key']]);
-        $state=$done?'pn-status--done':($ws?'pn-status--run':'pn-status--idle');
-        $label=$done?'تأییدشده':($ws?'در جریان':'شروع‌نشده');
-        echo '<article class="pn-project is-compact"><div class="pn-project__top"><span class="pn-project__topic">'.h($p['topic']).'</span><span class="pn-status '.$state.'">'.$label.'</span></div><h3><a href="/project/'.$index.'">'.h($p['title']).'</a></h3><dl class="pn-project__meta"><div><dt>سطح</dt><dd>'.h($p['level']).'</dd></div><div><dt>زمان</dt><dd>'.fa((int)$p['minutes']).' دقیقه</dd></div><div><dt>جایزه</dt><dd>'.fa((int)$p['xp']).' XP</dd></div></dl><div class="pn-project__foot">';
-        if ($ws) linkto('dashboard/workspace/'.(int)$ws['project_id'],'ادامه','pn-btn pn-btn--ghost');
-        else { ws_form('create'); echo '<input type="hidden" name="challenge_index" value="'.$index.'"><button class="pn-btn pn-btn--ghost">شروع در میزکار</button></form>'; }
-        echo '</div></article>';
-    }
-    echo '</div></details>';
+    // The catalogue picker is gone: the library and the challenges page already
+    // hold every project, and a second list on this page only repeated them.
     ws_filter_sheet('project-sheet','فیلتر میزکارها','وضعیت میزکار را انتخاب کن و «اعمال فیلترها» را بزن؛ همان فهرست دسکتاپ به‌روز می‌شود.',[
         'state'=>['وضعیت',[''=> 'همه','active'=>'در جریان','done'=>'تأییدشده']],
     ]);
+    ws_rename_dialog();
     echo '</section>';
 }
 

@@ -114,6 +114,43 @@
   // both surfaces raise one dialog rather than two different messages.
   document.addEventListener('pn:project-limit', event => showLimit(event.detail));
 
+  // One rename popup serves every project card: the card only carries the id,
+  // the revision and the current title, and the dialog is filled from them.
+  const renameDialog = document.querySelector('[data-pn-rename-dialog]');
+  if (renameDialog) {
+    const idField = renameDialog.querySelector('[data-pn-rename-id]');
+    const revisionField = renameDialog.querySelector('[data-pn-rename-revision]');
+    const titleField = renameDialog.querySelector('[data-pn-rename-title]');
+    const closeRename = () => {
+      if (typeof renameDialog.close === 'function') renameDialog.close();
+      else renameDialog.removeAttribute('open');
+    };
+    document.querySelectorAll('[data-pn-rename]').forEach(button => {
+      button.addEventListener('click', () => {
+        if (idField) idField.value = button.dataset.id || '';
+        if (revisionField) revisionField.value = button.dataset.revision || '';
+        if (titleField) titleField.value = button.dataset.title || '';
+        if (typeof renameDialog.showModal === 'function') renameDialog.showModal();
+        else renameDialog.setAttribute('open', '');
+        if (titleField) {
+          titleField.focus();
+          if (typeof titleField.select === 'function') titleField.select();
+        }
+      });
+    });
+    renameDialog.querySelectorAll('[data-pn-rename-close]').forEach(button => {
+      button.addEventListener('click', closeRename);
+    });
+    renameDialog.addEventListener('click', event => { if (event.target === renameDialog) closeRename(); });
+    renameDialog.addEventListener('cancel', event => { event.preventDefault(); closeRename(); });
+    // A real submit: the rename endpoint answers with a redirect and a flash,
+    // which a fetch could not surface, so the browser follows it.
+    renameDialog.querySelector('form')?.addEventListener('submit', () => {
+      const submit = renameDialog.querySelector('button[type="submit"], .pp-btn--primary');
+      if (submit) { submit.disabled = true; submit.textContent = 'در حال ذخیره…'; }
+    });
+  }
+
   document.querySelectorAll('[data-confirm]').forEach(button => {
     button.addEventListener('click', event => {
       if (!event.defaultPrevented && !window.confirm(button.dataset.confirm)) event.preventDefault();
