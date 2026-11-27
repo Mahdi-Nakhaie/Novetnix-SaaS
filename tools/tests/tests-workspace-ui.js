@@ -21,7 +21,7 @@ async function test(name, fn) {
     const h = boot();
     await drain();
     assert.strictEqual(h.hook('sync').dataset.state, 'saved', 'the save line reports the loaded revision');
-    assert.ok(h.hook('plan').textContent.includes('طلایی'), 'the plan chip names the real plan');
+    assert.ok(h.hook('plan').textContent.includes('پرو'), 'the plan chip names the real plan');
     assert.ok(h.hook('top-runtime').dataset.state !== 'checking', 'the runtime chip resolves after the probe');
     assert.ok(h.hook('code').value.includes('print'), 'the main file is loaded into the editor');
     assert.strictEqual(h.dom.querySelectorAll('[data-ws-action]').filter(n => n.dataset.wsAction === 'run').length, 1, 'exactly one run control exists');
@@ -50,7 +50,7 @@ async function test(name, fn) {
     assert.ok(text.includes('مگابایت'), 'storage is shown in the plan units');
     assert.ok(/حافظه/.test(text), 'the memory ceiling is listed');
     assert.ok(!/\bNaN\b/.test(text), 'no arithmetic artifact reaches the user');
-    assert.ok(h.hook('resource-facts').textContent.includes('طلایی'), 'the plan is repeated in the facts');
+    assert.ok(h.hook('resource-facts').textContent.includes('پرو'), 'the plan is repeated in the facts');
   });
 
   await test('find and replace work over the buffer and mark the file dirty', async () => {

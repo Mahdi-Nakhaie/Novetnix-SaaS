@@ -455,6 +455,14 @@ function ws_get(string $path): never {
             if ($commit===false || $commit<1) throw new InvalidArgumentException('شناسهٔ کامیت معتبر نیست.');
             ws_reply(200,ws_version_commit_detail($userId,(int)$row['project_id'],$commit));
         }
+        // What a restore would change, read before the confirmation is shown.
+        // The service verifies the snapshot and validates every path, so a plan
+        // that is offered is one the restore can carry out.
+        if ($path==='workspace/restore-plan') {
+            $commit=filter_var($_GET['commit'] ?? '',FILTER_VALIDATE_INT);
+            if ($commit===false || $commit<1) throw new InvalidArgumentException('شناسهٔ کامیت معتبر نیست.');
+            ws_reply(200,ws_restore_plan($userId,$row,(int)$commit));
+        }
         if ($path==='workspace/version-compare') {
             // to=0 compares against the live state; both sides are resolved by
             // ws_version_get(), so no id from another account can be reached.
@@ -498,7 +506,8 @@ function ws_get(string $path): never {
         $liveProjects=(int)q('SELECT COUNT(*) FROM project_workspaces w JOIN projects p ON p.id=w.project_id WHERE p.user_id=? AND w.deleted_at IS NULL',[$userId])->fetchColumn();
         $usage=ws_usage_snapshot($u,$userId);
         ws_reply(200,['id'=>(int)$row['project_id'],'pending_run'=>$pending?:null,'revision'=>(int)$row['revision'],'title'=>$row['title'],'files'=>(object)$material,'dataset_paths'=>array_keys(hf_refs((int)$row['project_id'])),'entrypoint'=>$row['entrypoint'] ?? 'main.py','multi_file'=>entitlement_multi_file_detail($u,$sources),'runner_ready'=>ws_runner_ready(),'plan'=>entitlement_current($u),'capabilities'=>entitlement_workspace_capabilities($u),'budget'=>entitlement_run_budget($u,$userId),'plan_status'=>ws_plan_status($u,$userId),'versions'=>entitlement_versions_detail($u),'terminal'=>entitlement_terminal_detail($u),'usage'=>$usage,'projects'=>['open'=>$liveProjects,'limit'=>ws_limits($u)['projects']]]);
-    } catch (WsHistoryRefused $e) { ws_fail($e->getMessage(),$e->status); }
+    } catch (WsRestoreRefused $e) { ws_reply($e->status,['error'=>$e->getMessage(),'code'=>$e->reason]); }
+    catch (WsHistoryRefused $e) { ws_fail($e->getMessage(),$e->status); }
     catch (InvalidArgumentException $e) { ws_fail($e->getMessage()); } catch (HfError $e) { ws_fail($e->getMessage(),503); } catch (Throwable $e) { ws_fail('خواندن پروژه یا سرویس اجرا ممکن نشد.',503); }
 }
 function ws_template_save(): never {
@@ -709,6 +718,15 @@ function ws_post(string $path): never {
             if (array_diff(array_keys($_POST),['csrf','id','revision','version'])) throw new InvalidArgumentException('فیلد ناشناخته در درخواست وجود دارد.');
             ws_reply(200,ws_version_restore($userId,$id,$revision,(int)($_POST['version'] ?? 0)));
         }
+        // Restoring a commit. The commit id is the only state reference the
+        // client sends; ownership, the plan, the snapshot and the current
+        // revision are all decided on the server.
+        if ($path==='workspace/commit-restore') {
+            if (array_diff(array_keys($_POST),['csrf','id','revision','commit'])) throw new InvalidArgumentException('فیلد ناشناخته در درخواست وجود دارد.');
+            $commit=filter_var($_POST['commit'] ?? '',FILTER_VALIDATE_INT);
+            if ($commit===false || $commit<1) throw new InvalidArgumentException('شناسهٔ کامیت معتبر نیست.');
+            ws_reply(200,ws_restore_commit($userId,$id,$revision,(int)$commit));
+        }
         // An explicit commit: the one path that labels a state. A save above
         // records its own version and never reaches here.
         if ($path==='workspace/commit') {
@@ -854,6 +872,13 @@ function ws_post(string $path): never {
             ws_save($userId,$id,$revision,ws_manifest($result['files'],$limits['file'],$limits['project'])); ws_reply(200,['revision'=>$revision+1]);
         }
         ws_fail('مسیر میزکار پیدا نشد.',404);
+    } catch (WsRestoreRefused $e) {
+        // A refused restore names its own reason — an unavailable plan, a
+        // missing commit, an unverifiable snapshot, a run in flight, a full
+        // quota — so the panel can say what happened instead of "failed".
+        ws_reply($e->status,['error'=>$e->getMessage(),'code'=>$e->reason]);
+    } catch (WsHistoryRefused $e) {
+        ws_fail($e->getMessage(),$e->status);
     } catch (WsProjectLimit $e) {
         // A plan limit is answered with its own code so the Library can offer
         // the upgrade instead of printing a generic error. The offer names the

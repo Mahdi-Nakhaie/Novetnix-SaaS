@@ -511,6 +511,35 @@ button.ws-problem:hover,button.ws-problem:focus-visible{background:var(--ws-seco
 .ws-restore-result[data-state=error]{background:var(--ws-danger-soft);border-color:var(--ws-danger-line);color:var(--ws-danger)}
 .ws-restore-actions{display:flex;justify-content:flex-end;gap:.6rem}
 .ws-restore-actions .ws-tool{min-height:40px;font-size:1rem}
+/* Restoring a commit: the facts name the commit itself, the plan lists what the
+   replacement would change, and the history note states what stays intact. */
+.ws-commit-restore-note{margin:.5rem 0 0;font-size:.875rem;line-height:1.8;color:var(--ws-muted);max-width:66ch}
+.ws-commit-restore-note:empty{display:none}
+.ws-restore-facts{display:grid;grid-template-columns:auto minmax(0,1fr);gap:.35rem 1rem;margin:0 0 .8rem;padding:.6rem .75rem;border:1px solid var(--ws-line);border-radius:10px;background:var(--ws-sunken);font-size:.875rem}
+.ws-restore-facts dt{font-size:.875rem;line-height:1.7;color:var(--ws-muted)}
+.ws-restore-facts dd{margin:0;font-size:.875rem;line-height:1.7;color:var(--ws-text);overflow-wrap:anywhere}
+.ws-restore-facts dd[dir=ltr]{font-family:'JetBrains Mono',ui-monospace,SFMono-Regular,Consolas,monospace;direction:ltr;text-align:start}
+.ws-restore-history{margin:0 0 .8rem;padding:.55rem .7rem;border:1px solid var(--ws-ok-line);border-radius:8px;background:var(--ws-ok-soft);color:var(--ws-ok);font-size:.875rem;line-height:1.85}
+.ws-restore-plan{display:grid;gap:.5rem;margin:0 0 .9rem;padding:.65rem .75rem;border:1px solid var(--ws-line);border-radius:10px;background:var(--ws-surface);font-size:.875rem;min-width:0}
+.ws-restore-plan:empty{display:none}
+.ws-restore-plan[data-state=error]{border-color:var(--ws-danger-line);background:var(--ws-danger-soft)}
+.ws-restore-plan__head{margin:0;font-size:.9375rem;font-weight:600;line-height:1.75;color:var(--ws-text)}
+.ws-restore-plan__note{margin:0;font-size:.875rem;line-height:1.8;color:var(--ws-text-2);overflow-wrap:anywhere}
+.ws-restore-plan[data-state=error] .ws-restore-plan__note{color:var(--ws-danger)}
+.ws-restore-counts{display:flex;flex-wrap:wrap;gap:.4rem}
+.ws-restore-count{display:inline-flex;align-items:center;font-size:.875rem;font-weight:600;line-height:1.6;padding:.1rem .6rem;border-radius:999px;border:1px solid var(--ws-line);background:var(--ws-sunken);color:var(--ws-text-2);white-space:nowrap}
+.ws-restore-count[data-status=added]{color:#145C39;border-color:var(--ws-ok-line);background:var(--ws-ok-soft)}
+.ws-restore-count[data-status=deleted]{color:#7A1D14;border-color:var(--ws-danger-line);background:var(--ws-danger-soft)}
+.ws-restore-count[data-status=modified]{color:#6B4C00;border-color:var(--ws-accent-line);background:var(--ws-accent-soft)}
+.ws-restore-count[data-status=renamed]{color:#3F4B57;border-color:var(--ws-secondary-line);background:var(--ws-secondary-soft)}
+.ws-restore-entries{list-style:none;margin:0;padding:.3rem;display:grid;gap:.15rem;max-height:210px;overflow:auto;border:1px solid var(--ws-line);border-radius:8px;background:var(--ws-sunken)}
+.ws-restore-entry{display:grid;grid-template-columns:auto minmax(0,1fr);gap:.5rem;align-items:center;padding:.2rem .3rem;border-radius:6px}
+.ws-restore-entry__tag{flex:0 0 auto;font-size:.8125rem;font-weight:600;line-height:1.6;padding:.02rem .45rem;border-radius:999px;border:1px solid var(--ws-line);background:var(--ws-surface);color:var(--ws-text-2);white-space:nowrap}
+.ws-restore-entry[data-status=added] .ws-restore-entry__tag{color:#145C39;border-color:var(--ws-ok-line);background:var(--ws-ok-soft)}
+.ws-restore-entry[data-status=deleted] .ws-restore-entry__tag{color:#7A1D14;border-color:var(--ws-danger-line);background:var(--ws-danger-soft)}
+.ws-restore-entry[data-status=modified] .ws-restore-entry__tag{color:#6B4C00;border-color:var(--ws-accent-line);background:var(--ws-accent-soft)}
+.ws-restore-entry[data-status=renamed] .ws-restore-entry__tag{color:#3F4B57;border-color:var(--ws-secondary-line);background:var(--ws-secondary-soft)}
+.ws-restore-entry__path{font:12px/1.7 'JetBrains Mono',ui-monospace,SFMono-Regular,Consolas,monospace;color:var(--ws-text);overflow-wrap:anywhere;direction:ltr;text-align:start;unicode-bidi:isolate}
 .ws-restore-confirm{min-height:40px;padding:.35rem 1.1rem;border:1px solid var(--ws-primary);border-radius:8px;background:var(--ws-primary);color:#fff;font:inherit;font-size:1rem;font-weight:600;cursor:pointer}
 .ws-restore-confirm:disabled{opacity:.6;cursor:progress}
 /* The commit dialog reuses the restore dialog's shell; only the message field
@@ -683,5 +712,9 @@ button.ws-problem:hover,button.ws-problem:focus-visible{background:var(--ws-seco
   .ws-commit-detail__actions .ws-tool{flex:1 1 auto}
   .ws-commit-entry{font-size:.8125rem}
   .ws-diff-line{grid-template-columns:2rem 2rem .9rem minmax(0,1fr);font-size:.8125rem}
+  .ws-restore-facts{grid-template-columns:minmax(0,1fr);gap:.1rem}
+  .ws-restore-facts dd{margin-bottom:.4rem}
+  .ws-restore-entry{grid-template-columns:minmax(0,1fr);gap:.1rem}
+  .ws-restore-entries{max-height:170px}
 }
 @media(prefers-reduced-motion:reduce){.ws-shell *{scroll-behavior:auto;transition:none;animation:none}}

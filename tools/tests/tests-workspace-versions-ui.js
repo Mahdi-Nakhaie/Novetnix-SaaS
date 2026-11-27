@@ -343,6 +343,160 @@ const freeState = () => ({
     assert.strictEqual(q(h, '[data-ws-commit-list] img'), null, 'no element is created from the message');
   });
 
+  // ---- Restoring a commit ------------------------------------------------
+  // A commit the project does not currently hold, on a plan that allows
+  // restoring, is what the restore flow starts from.
+  const restorable = (id, extra = {}) => ({
+    ...detailPayload(id, id === 1 ? 'پایه' : 'مقابل'),
+    current: false,
+    policy: {enabled: true, plan: 'pro', limit: null, restore: true},
+    ...extra,
+  });
+  const openDetail = async h => {
+    await drain();
+    openVersions(h);
+    await drain();
+    commitRows(h)[1].click();
+    await drain();
+  };
+  const withDetail = (body, fetch) => boot({fetch: async (url, init) => {
+    if (/commit-detail\?/.test(url)) return {body};
+    return fetch ? fetch(url, init) : undefined;
+  }});
+
+  await test('the restore action is offered only for a commit the project does not hold', async () => {
+    const h = withDetail(restorable(1));
+    await openDetail(h);
+    assert.strictEqual(q(h, '[data-ws-commit-restore]').disabled, false, 'a historical commit can be restored');
+    assert.strictEqual(q(h, '[data-ws-commit-restore-note]').textContent, '', 'no note is needed when restore is available');
+    const current = withDetail(restorable(1, {current: true}));
+    await openDetail(current);
+    assert.strictEqual(q(current, '[data-ws-commit-restore]').disabled, true, 'the state the project already holds is not restored again');
+    assert.ok(q(current, '[data-ws-commit-restore-note]').textContent.includes('یکسان'), 'and the reader is told why');
+  });
+
+  await test('a plan without restore keeps the action disabled and says so', async () => {
+    const h = withDetail(restorable(1, {policy: {enabled: true, plan: 'pro', limit: null, restore: false}}));
+    await openDetail(h);
+    assert.strictEqual(q(h, '[data-ws-commit-restore]').disabled, true, 'the action is not offered');
+    assert.ok(q(h, '[data-ws-commit-restore-note]').textContent.includes('در پلن فعلی'), 'the note names the plan limit');
+  });
+
+  await test('the confirmation names the commit, its message, its time and what will happen', async () => {
+    const h = withDetail(restorable(1));
+    await openDetail(h);
+    q(h, '[data-ws-commit-restore]').click();
+    await drain();
+    const dialog = q(h, '[data-ws-commit-restore-dialog]');
+    assert.strictEqual(dialog.open, true, 'the confirmation is a real dialog');
+    const facts = q(h, '[data-ws-commit-restore-facts]').textContent;
+    assert.ok(facts.includes('پایه'), 'the commit message is shown as it was written');
+    assert.ok(facts.includes('c0ffee1'), 'the commit reference is shown');
+    assert.ok(facts.includes('پیام کامیت') && facts.includes('زمان ثبت'), 'the message and its timestamp are labelled');
+    const warning = dialog.textContent;
+    assert.ok(warning.includes('جایگزین می‌شوند'), 'the reader is told the current files are replaced');
+    assert.ok(warning.includes('پس از این کامیت ساخته شده'), 'and that files created later are removed');
+    assert.ok(warning.includes('تاریخچهٔ کامیت‌ها دست‌نخورده می‌ماند'), 'the commit history is stated to stay intact');
+    assert.ok(warning.includes('کامیت جدید نمی‌سازد'), 'no commit is created by the restore');
+    assert.ok(warning.includes('برگشت‌پذیر نیست'), 'the reader is told it is not casually undone');
+    assert.ok(!/بازگردانی تاریخچه|rollback/i.test(warning), 'history is never described as rolled back');
+  });
+
+  await test('the plan lists the changes and the confirm button waits for it', async () => {
+    const h = withDetail(restorable(1), async url => {
+      if (!/restore-plan\?/.test(url)) return undefined;
+      await sleep(30);
+      return undefined;
+    });
+    await openDetail(h);
+    q(h, '[data-ws-commit-restore]').click();
+    await sleep(5);
+    assert.strictEqual(q(h, '[data-ws-commit-restore-plan]').dataset.state, 'loading', 'the dialog says the plan is being read');
+    assert.strictEqual(q(h, '[data-ws-commit-restore-confirm]').disabled, true, 'the destructive button waits for the plan');
+    await drain();
+    const plan = q(h, '[data-ws-commit-restore-plan]');
+    assert.strictEqual(plan.dataset.state, 'ready', 'the plan replaces the loading state');
+    const chips = qa(h, '[data-ws-commit-restore-plan] .ws-restore-count');
+    assert.strictEqual(chips.length, 3, 'each change type that occurs has a count');
+    assert.ok(chips.map(c => c.textContent).some(t => t.includes('افزوده') && t.includes('۱')), 'an addition is counted in the reader numbers');
+    assert.ok(chips.map(c => c.textContent).some(t => t.includes('حذف')), 'a removal is counted');
+    const entries = qa(h, '[data-ws-commit-restore-plan] .ws-restore-entry');
+    assert.strictEqual(entries.length, 3, 'the changed paths are listed');
+    assert.ok(entries.some(e => e.textContent.includes('old.py')), 'a file that would be removed is named');
+    assert.ok(entries.some(e => e.textContent.includes('notes.txt')), 'a file that would come back is named');
+    assert.strictEqual(entries[0].querySelector('.ws-restore-entry__path').dir, 'ltr', 'paths stay left-to-right');
+    assert.strictEqual(q(h, '[data-ws-commit-restore-confirm]').disabled, false, 'the plan makes the confirmation available');
+  });
+
+  await test('confirming sends one request, shows a loading state and reports the server result', async () => {
+    const h = withDetail(restorable(1), async (url, init) => {
+      if (!/commit-restore/.test(url)) return undefined;
+      await sleep(25);
+      return undefined;
+    });
+    await openDetail(h);
+    q(h, '[data-ws-commit-restore]').click();
+    await drain();
+    const confirm = q(h, '[data-ws-commit-restore-confirm]');
+    confirm.click();
+    confirm.click();
+    assert.strictEqual(confirm.disabled, true, 'a second submission is blocked while the first is in flight');
+    assert.strictEqual(confirm.textContent, 'در حال بازیابی…', 'the button says what is happening');
+    assert.strictEqual(q(h, '[data-ws-commit-restore-result]').dataset.state, 'loading', 'no success is claimed before the server answers');
+    await drain();
+    const posts = h.calls.filter(c => c.url.includes('/workspace/commit-restore'));
+    assert.strictEqual(posts.length, 1, 'only one restore request is sent');
+    const body = posts[0].body.data;
+    assert.strictEqual(body.get('commit'), '2', 'the request names the commit that was confirmed');
+    assert.ok(body.get('csrf') && body.get('id') && body.get('revision'), 'the request carries the session and project fields');
+    const result = q(h, '[data-ws-commit-restore-result]');
+    assert.strictEqual(result.dataset.state, 'success', 'the result is the server answer');
+    assert.ok(result.textContent.includes('بازیابی شد') && result.textContent.includes('c0ffee2'), 'the reader sees which commit was restored');
+    assert.strictEqual(q(h, '[data-ws-commit-restore-dialog]').open, false, 'the dialog closes after success');
+  });
+
+  await test('a conflict keeps the dialog open, shows the reason and reads the project again', async () => {
+    let failed = false;
+    const h = withDetail(restorable(1), async url => {
+      if (!/commit-restore/.test(url) || failed) return undefined;
+      failed = true;
+      return {ok: false, status: 409, body: {error: 'پروژه در تب دیگری تغییر کرده؛ پیش از بازیابی دوباره باز کنید.', conflict: true, revision: 7}};
+    });
+    await openDetail(h);
+    q(h, '[data-ws-commit-restore]').click();
+    await drain();
+    const before = h.calls.filter(c => /workspace\/data\?/.test(c.url)).length;
+    q(h, '[data-ws-commit-restore-confirm]').click();
+    await drain();
+    const result = q(h, '[data-ws-commit-restore-result]');
+    assert.strictEqual(result.dataset.state, 'error', 'the failure is shown as an error');
+    assert.ok(result.textContent.includes('بازیابی انجام نشد'), 'the reader is told the restore did not happen');
+    assert.ok(result.textContent.includes('تب دیگری'), 'the server message is shown as-is');
+    assert.strictEqual(q(h, '[data-ws-commit-restore-dialog]').open, true, 'the dialog stays open for a retry');
+    assert.ok(h.calls.filter(c => /workspace\/data\?/.test(c.url)).length > before, 'the project is read again so the retry is based on its real state');
+  });
+
+  await test('an invalid snapshot is refused in the plan and cannot be confirmed', async () => {
+    const h = withDetail(restorable(1), async url => {
+      if (!/restore-plan\?/.test(url)) return undefined;
+      return {ok: false, status: 422, body: {error: 'Snapshot این کامیت سالم یا قابل بازیابی نیست؛ پروژهٔ فعلی تغییری نمی‌کند.', code: 'snapshot_invalid'}};
+    });
+    await openDetail(h);
+    q(h, '[data-ws-commit-restore]').click();
+    await drain();
+    const plan = q(h, '[data-ws-commit-restore-plan]');
+    assert.strictEqual(plan.dataset.state, 'error', 'the plan reports the refusal');
+    assert.ok(plan.textContent.includes('تغییری نمی‌کند'), 'the reader is told the project is untouched');
+    assert.strictEqual(q(h, '[data-ws-commit-restore-confirm]').disabled, true, 'an unverified snapshot cannot be confirmed');
+  });
+
+  await test('a commit that was restored is marked as such, not as the current commit', async () => {
+    const h = withDetail(restorable(1, {current: true, restored: {revision: 7, at: '2026-11-27 10:00:00'}}));
+    await openDetail(h);
+    assert.strictEqual(q(h, '[data-ws-commit-badge]').textContent, 'بازیابی‌شده از این کامیت', 'the badge names how the state got here');
+    assert.ok(q(h, '[data-ws-commit-restore-note]').textContent.includes('پیش‌تر بازیابی شده'), 'and the note says a repeat changes nothing');
+  });
+
   const passed = results.filter(r => r[0]).length;
   const failed = results.length - passed;
   console.log('\n' + passed + ' passed, ' + failed + ' failed');

@@ -241,7 +241,7 @@ same($beyond['total'],25,'while the total is still the whole history');
 // ---- 4. Commit details ----------------------------------------------------
 echo "\na commit detail describes the snapshot the server verified\n";
 $detail=ws_version_commit_detail($owner,$pid,(int)$c2['id']);
-same(array_keys($detail),['id','seq','revision','message','created_at','author','reference','digest','snapshot','summary','entries','current','policy'],'the detail carries exactly the documented fields');
+same(array_keys($detail),['id','seq','revision','message','created_at','author','reference','digest','snapshot','summary','entries','current','restored','policy'],'the detail carries exactly the documented fields');
 same($detail['message'],'دومین کامیت','the message is the stored one');
 same($detail['author'],'مهدی','the creator is named');
 same($detail['revision'],$rev,'the revision is the recorded one');
@@ -254,7 +254,8 @@ same($detail['summary']['total'],1,'and the manifest size');
 same(array_column($detail['entries'],'path'),['main.py'],'the entries name the snapshot\'s paths');
 same(array_keys($detail['entries'][0]),['path','kind','bytes'],'an entry names only its path, kind and size');
 same($detail['current'],true,'nothing changed since, so it is the live state');
-same($detail['policy'],entitlement_versions_detail(['id'=>$owner]),'the detail reports the plan policy');
+same($detail['policy'],array_replace(entitlement_versions_detail(['id'=>$owner]),['restore'=>entitlement_restore_enabled(['id'=>$owner])]),'the detail reports the plan policy');
+same($detail['restored'],null,'a state that was never restored from this commit says so');
 refusedStatus(fn()=>ws_version_commit_detail($owner,$pid,999999),404,'a commit that does not exist is not found');
 $saveRow=(int)q("SELECT id FROM workspace_versions WHERE project_id=? AND source='save'",[$spid])->fetchColumn();
 refusedStatus(fn()=>ws_version_commit_detail($owner,$spid,$saveRow),404,'a save is not a commit, even by id');
@@ -366,7 +367,7 @@ ok(str_contains($html,'data-ws-commit-detail hidden'),'the detail region starts 
 ok(str_contains($html,'data-ws-commit-snapshot role="status"'),'the snapshot status is announced to screen readers');
 ok(str_contains($html,'data-ws-commit-entries-title hidden'),'the file summary starts hidden until a commit is opened');
 ok(str_contains($html,'data-ws-pane="versions" dir="rtl"'),'the panel is rendered right-to-left');
-ok(str_contains($html,'workspace.css?v=33') && str_contains($html,'workspace.js?v=34'),'the page loads the current assets');
+ok(str_contains($html,'workspace.css?v=34') && str_contains($html,'workspace.js?v=35'),'the page loads the current assets');
 $view=(string)file_get_contents(ROOT.'/src/workspace_views.php');
 ok(str_contains($view,'data-ws-commit-detail'),'and has a detail region');
 $css=(string)file_get_contents(ROOT.'/public/assets/workspace.css');

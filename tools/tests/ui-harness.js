@@ -89,6 +89,9 @@ class Node {
     this.parentNode = null;
   }
   replaceChildren(...nodes) { this.children.forEach(n => { n.parentNode = null; }); this.children = []; this._text = ''; this.append(...nodes); }
+  // Element children only, as the DOM reports it; the view uses it to decide
+  // whether a chip row was produced at all.
+  get childElementCount() { return this.children.filter(n => n.tagName !== '#TEXT').length; }
   remove() { if (this.parentNode) this.parentNode.children = this.parentNode.children.filter(n => n !== this); }
   setAttribute(name, value) {
     if (name.startsWith('data-')) this.dataset[name.slice(5).replace(/-([a-z])/g, (_, c) => c.toUpperCase())] = String(value);
@@ -289,6 +292,26 @@ function boot(opts = {}) {
       {id: 2, seq: 2, revision: 6, message: 'مقابل', created_at: '2026-11-20 10:05:00', author: 'مهدی', reference: 'c0ffee2'},
       {id: 1, seq: 1, revision: 5, message: 'پایه', created_at: '2026-11-19 09:00:00', author: 'مهدی', reference: 'c0ffee1'},
     ], total: 2, next: null} :
+    // What a restore would change, read before the confirmation is offered.
+    /\/workspace\/restore-plan\?/.test(url) ? {
+      commit: {id: 2, seq: 2, revision: 6, reference: 'c0ffee2', message: 'مقابل', created_at: '2026-11-20 10:05:00'},
+      identical: false,
+      changes: {
+        files: {added: 1, modified: 1, deleted: 1, renamed: 0, unchanged: 1, total: 4},
+        directories: {added: 0, deleted: 1, unchanged: 0},
+        entries: [
+          {path: 'notes.txt', status: 'added', from_path: null},
+          {path: 'main.py', status: 'modified', from_path: null},
+          {path: 'old.py', status: 'deleted', from_path: null},
+        ],
+        total: 3, truncated: false,
+      },
+      policy: {enabled: true, plan: 'pro', restore: true},
+    } :
+    /\/workspace\/commit-restore/.test(url) ? {
+      revision: 7, restored_from: 2, seq: 9, restored_at: '2026-11-27 10:00:00', entrypoint: 'main.py',
+      bytes: 512, origin: 'commit', commit: {id: 2, seq: 2, reference: 'c0ffee2'},
+    } :
     /\/workspace\/compare-diff\?/.test(url) ? {
       path: 'main.py', status: 'modified', from_path: null, from_bytes: 280, to_bytes: 300,
       available: true, reason: null, truncated: false, whitespace_only: false, approximate: false,
@@ -320,19 +343,24 @@ function boot(opts = {}) {
      projects: {open: 1, limit: 10}, multi_file: {granted: true, limit: null, files: 1, multi_file: false, blocked: false}, plan_status: {read_only: false}};
   async function fetch(url, init) {
     calls.push({url, body: init && init.body});
+    // The token covers the whole answer, including a test that makes it slow:
+    // drain() means "nothing is still in flight", so a delayed answer must keep
+    // the page busy for as long as the delay lasts.
     const token = {};
     pending.add(token);
-    try { await sleep(1); } finally { pending.delete(token); }
-    const behaviour = opts.fetch ? await opts.fetch(url, init, calls) : undefined;
-    if (behaviour instanceof Error) throw behaviour;
-    const spec = behaviour || {};
-    if (spec.reject) throw new TypeError('Failed to fetch');
-    return {
-      ok: spec.ok !== false,
-      status: spec.status || (spec.ok === false ? 422 : 200),
-      headers: {get: () => spec.type || 'application/json'},
-      json: async () => (spec.body === undefined ? healthy(url) : spec.body),
-    };
+    try {
+      await sleep(1);
+      const behaviour = opts.fetch ? await opts.fetch(url, init, calls) : undefined;
+      if (behaviour instanceof Error) throw behaviour;
+      const spec = behaviour || {};
+      if (spec.reject) throw new TypeError('Failed to fetch');
+      return {
+        ok: spec.ok !== false,
+        status: spec.status || (spec.ok === false ? 422 : 200),
+        headers: {get: () => spec.type || 'application/json'},
+        json: async () => (spec.body === undefined ? healthy(url) : spec.body),
+      };
+    } finally { pending.delete(token); }
   }
   const style = new Node('style');
   const documentListeners = {};

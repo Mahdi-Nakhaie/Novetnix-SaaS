@@ -398,6 +398,9 @@ const WS_COMMITS_PAGE_MAX = 50;
 // A commit detail lists the snapshot's files, not its content. A project with
 // hundreds of files is summarised by counts and the first entries.
 const WS_COMMIT_ENTRY_MAX = 100;
+// A restore plan names the paths it would change; the counts always cover all of
+// them, and the list is capped so a large project cannot flood the dialog.
+const WS_RESTORE_PLAN_MAX = 50;
 
 // A commit's short reference comes from the row it already is: its place in the
 // project and the start of the snapshot digest. Nothing is invented, and it
@@ -471,6 +474,10 @@ function ws_version_commit_detail(int $userId,int $projectId,int $commitId): arr
         try { $isCurrent=hash_equals((string)$row['digest'],ws_version_digest(json_decode($live,true,512,JSON_THROW_ON_ERROR) ?: [])); }
         catch (JsonException $e) { $isCurrent=false; }
     }
+    // A state can equal this commit because it was restored from it. That is a
+    // fact about the live content, not a second copy of the commit, so the
+    // detail says so instead of letting a reader think history moved back.
+    $restore=q('SELECT revision,restored_at FROM workspace_versions WHERE owner_id=? AND project_id=? AND restored_from=? ORDER BY seq DESC LIMIT 1',[$userId,$projectId,(int)$row['id']])->fetch();
     return [
         'id'=>(int)$row['id'],'seq'=>(int)$row['seq'],'revision'=>(int)$row['revision'],
         'message'=>(string)$row['message'],'created_at'=>$row['created_at'],
@@ -479,7 +486,8 @@ function ws_version_commit_detail(int $userId,int $projectId,int $commitId): arr
         'summary'=>['files'=>$files,'folders'=>$folders,'bytes'=>(int)$row['bytes'],'total'=>count($manifest),'shown'=>count($entries)],
         'entries'=>$entries,
         'current'=>$isCurrent,
-        'policy'=>entitlement_versions_detail(['id'=>$userId]),
+        'restored'=>$restore ? ['revision'=>(int)$restore['revision'],'at'=>$restore['restored_at']] : null,
+        'policy'=>array_replace(entitlement_versions_detail(['id'=>$userId]),['restore'=>entitlement_restore_enabled(['id'=>$userId])]),
     ];
 }
 
@@ -641,39 +649,186 @@ function ws_version_compare(int $userId,int $projectId,int $fromId,int $toId): a
 }
 
 // --- Restore --------------------------------------------------------------
-// Restoring makes one stored version the current state again. It never edits or
+// Restoring makes one stored state the current state again. It never edits or
 // deletes a version: the state it replaces is recorded as a new version first,
 // and the restored row keeps the id of the version it came from. Everything runs
 // in one transaction, so a failure leaves the project exactly as it was.
-function ws_version_restore(int $userId,int $projectId,int $revision,int $versionId): array {
-    if (!entitlement_restore_enabled(['id'=>$userId])) throw new InvalidArgumentException('بازیابی نسخه در پلن فعلی شما فعال نیست.');
+//
+// A project's state is one row of project_workspaces, not a directory tree, so
+// there is no second copy on disk to stage and rename. The staging step is the
+// validated state held in memory plus the backup version written in the same
+// transaction; the publish is the single guarded UPDATE below. That UPDATE and
+// the rows that describe it either commit together or roll back together, which
+// is the consistency guarantee this storage can actually give — not a claim of
+// filesystem atomicity.
+final class WsRestoreRefused extends RuntimeException {
+    // Exception already owns an int $code, so the machine-readable reason lives
+    // under its own name instead of shadowing it.
+    public function __construct(string $message,public readonly int $status=422,public readonly string $reason='restore_failed') { parent::__construct($message); }
+}
+
+// A run holds the revision it was started from and its result is refused on a
+// revision change, so a project with a run in flight is not restored under it:
+// the two answers stay consistent and the reader is told to wait or cancel.
+const WS_RESTORE_ACTIVE_STATES = ['submitting','queued','running','cancelling'];
+
+// A commit is looked up by owner and project as well as by kind. Another
+// account's commit, another project's commit, a stored save and a commit that
+// does not exist all answer the same 404, so the endpoint never says which.
+function ws_restore_commit_row(int $userId,int $projectId,int $commitId): array {
+    $row=q("SELECT * FROM workspace_versions WHERE id=? AND owner_id=? AND project_id=? AND source='commit'",[$commitId,$userId,$projectId])->fetch();
+    if (!$row) throw new WsRestoreRefused('کامیت پیدا نشد.',404,'commit_not_found');
+    return $row;
+}
+
+// The entry point must name a Python file the restored state actually holds.
+// The current one is kept whenever it survives the restore; otherwise the
+// project falls back to main.py and then to its first Python file, so a restore
+// never leaves the editor pointing at a file the project no longer has.
+function ws_restore_entrypoint(array $files,string $current): string {
+    $py=static fn(string $path): bool => isset($files[$path]) && ($files[$path]['kind'] ?? 'file')==='file' && str_ends_with($path,'.py');
+    if ($py($current)) return $current;
+    if ($py('main.py')) return 'main.py';
+    foreach (array_keys($files) as $path) if ($py((string)$path)) return (string)$path;
+    return $current;
+}
+
+// Builds the state a restore would publish and applies the same path, type,
+// size and count rules a save must pass, so a restore can never introduce a
+// path, size or type the editor would reject. A snapshot that is well formed
+// but larger than the project may hold is a resource answer; one that breaks a
+// path, a type or a content rule is a damaged snapshot. Neither writes
+// anything, and the two are told apart so the panel can offer the right next
+// step instead of a single "failed".
+function ws_restore_stage(int $userId,int $projectId,array $files): array {
+    $local=hf_local($files,$projectId);
+    $refs=hf_refs($projectId);
+    if (count($local)+count($refs)>WS_FILE_COUNT) throw new WsRestoreRefused('تعداد فایل‌های این نسخه از ظرفیت پروژه بیشتر است؛ پروژهٔ فعلی تغییری نمی‌کند.',422,'storage_limit');
+    $limits=ws_limits(ws_user_limits($userId));
+    try { $manifest=ws_manifest($local,$limits['file'],$limits['project']); }
+    catch (InvalidArgumentException $e) { throw new WsRestoreRefused('Snapshot این نسخه با قواعد فعلی پروژه سازگار نیست: '.$e->getMessage(),422,'snapshot_invalid'); }
+    $bytes=$manifest['bytes']+hf_dataset_bytes($projectId);
+    if ($bytes+hf_reservations($userId,$projectId)>$limits['project']) throw new WsRestoreRefused('سهمیهٔ پروژه اجازهٔ بازیابی این نسخه را نمی‌دهد؛ پروژهٔ فعلی تغییری نمی‌کند.',422,'storage_limit');
+    return ['manifest'=>$manifest,'bytes'=>$bytes];
+}
+
+// What the confirmation shows before anything is replaced: the commit itself,
+// whether it already is the live content, and exactly which paths the restore
+// would add, change or remove. It runs the same validation the restore runs, so
+// a plan that is offered is one the restore can carry out. Reading the plan is
+// not destructive and does not require the restore capability; the answer says
+// whether this account has it.
+function ws_restore_plan(int $userId,array $project,int $commitId): array {
+    ws_version_history_gate($userId);
+    $projectId=(int)$project['project_id'];
+    $commit=ws_restore_commit_row($userId,$projectId,$commitId);
+    try { $files=ws_version_files_of_row($userId,$commit); }
+    catch (Throwable $e) { throw new WsRestoreRefused('Snapshot این کامیت سالم یا قابل بازیابی نیست؛ پروژهٔ فعلی تغییری نمی‌کند.',422,'snapshot_invalid'); }
+    $staged=ws_restore_stage($userId,$projectId,$files);
+    $manifest=$staged['manifest'];
+    $live=json_decode((string)$project['files_json'],true,512,JSON_THROW_ON_ERROR);
+    $live=is_array($live) ? $live : [];
+    $class=ws_compare_classify(ws_version_manifest_of(hf_local($live,$projectId)),ws_version_manifest_of($manifest['files']));
+    $entries=[];
+    foreach ($class['files'] as $entry) if ($entry['status']!=='unchanged') $entries[]=['path'=>$entry['path'],'status'=>$entry['status'],'from_path'=>$entry['from_path']];
+    $policy=entitlement_versions_detail(['id'=>$userId]);
+    return [
+        'commit'=>[
+            'id'=>(int)$commit['id'],'seq'=>(int)$commit['seq'],'revision'=>(int)$commit['revision'],
+            'reference'=>ws_version_reference($commit),'message'=>(string)$commit['message'],'created_at'=>$commit['created_at'],
+        ],
+        'identical'=>hash_equals((string)$commit['digest'],ws_version_digest($live)),
+        'changes'=>[
+            'files'=>$class['summary'],'directories'=>$class['directories'],
+            'entries'=>array_slice($entries,0,WS_RESTORE_PLAN_MAX),
+            'total'=>count($entries),
+            'truncated'=>count($entries)>WS_RESTORE_PLAN_MAX,
+        ],
+        'policy'=>array_replace($policy,['restore'=>entitlement_restore_enabled(['id'=>$userId])]),
+    ];
+}
+
+// The one destructive path. Both a stored version and a commit arrive here with
+// the row already resolved for this owner and project; the gates that decide
+// whether the caller may restore at all run in the two public functions below.
+function ws_restore_publish(int $userId,int $projectId,int $revision,array $version,string $origin): array {
     $pdo=db(); $ownsTransaction=!$pdo->inTransaction();
     if ($ownsTransaction) $pdo->beginTransaction();
     try {
+        // The account lock serialises every write to this account's projects, and
+        // the revision the panel showed must still be the one the project holds.
         ws_lock_user($userId); $row=ws_owned($userId,$projectId);
-        if ((int)$row['revision']!==$revision) { if ($ownsTransaction) $pdo->rollBack(); ws_fail('پروژه در تب دیگری تغییر کرده؛ پیش از بازیابی دوباره باز کنید.',409); }
-        $version=ws_version_get($userId,$projectId,$versionId);
-        // Validate the stored content with the same rules a save must pass, so a
-        // restore can never introduce a size, type or structure the editor rejects.
-        $files=ws_version_files_of_row($userId,$version);
-        if (!$files) throw new InvalidArgumentException('محتوای این نسخه معتبر نیست و بازیابی انجام نشد.');
-        $limits=ws_limits(ws_user_limits($userId));
-        $manifest=ws_manifest(hf_local($files,$projectId),$limits['file'],$limits['project']);
-        $refs=hf_refs($projectId);
-        $bytes=$manifest['bytes']+hf_dataset_bytes($projectId);
-        if ($bytes+hf_reservations($userId,$projectId)>ws_project_limit($userId) || count($manifest['files'])+count($refs)>WS_FILE_COUNT) throw new InvalidArgumentException('سهمیه پروژه اجازهٔ بازیابی این نسخه را نمی‌دهد.');
-        // The state being replaced must survive the restore as a version.
+        if ((int)$row['revision']!==$revision) { if ($ownsTransaction) $pdo->rollBack(); ws_conflict('پروژه در تب دیگری تغییر کرده؛ پیش از بازیابی دوباره باز کنید.',$projectId); }
+        $active=q('SELECT id FROM workspace_runs WHERE project_id=? AND state IN ('.implode(',',array_fill(0,count(WS_RESTORE_ACTIVE_STATES),'?')).') LIMIT 1',[$projectId,...WS_RESTORE_ACTIVE_STATES])->fetchColumn();
+        if ($active) { if ($ownsTransaction) $pdo->rollBack(); throw new WsRestoreRefused('یک اجرا برای این پروژه در جریان است؛ پس از پایان یا لغو آن دوباره تلاش کنید.',409,'run_in_progress'); }
+        // Read again under the lock: a row trimmed between the plan and this
+        // request is not restored from a copy the browser or an earlier read held.
+        try { $version=ws_version_get($userId,$projectId,(int)$version['id']); }
+        catch (InvalidArgumentException $e) { throw new WsRestoreRefused('این نسخه دیگر در تاریخچه نیست؛ بازیابی انجام نشد.',409,'source_gone'); }
+        // The snapshot must verify in full before any of it can be published.
+        try { $files=ws_version_files_of_row($userId,$version); }
+        catch (Throwable $e) { throw new WsRestoreRefused('Snapshot این نسخه سالم نیست؛ بازیابی انجام نشد و پروژهٔ فعلی دست‌نخورده ماند.',422,'snapshot_invalid'); }
+        // The exact state that will be published is built and validated with the
+        // same rules a save must pass (see ws_restore_stage), so a restore can
+        // never introduce a path, size or type the editor would reject, and a
+        // snapshot that is too large is refused before the write.
+        $staged=ws_restore_stage($userId,$projectId,$files);
+        $manifest=$staged['manifest']; $bytes=$staged['bytes'];
+        // A retry after a lost response, or a restore of the state the project
+        // already holds, changes nothing and writes nothing: the answer says so
+        // instead of recording a second identical version.
+        $live=json_decode((string)$row['files_json'],true,512,JSON_THROW_ON_ERROR);
+        $liveDigest=ws_version_manifest_digest(ws_version_manifest_of(hf_local(is_array($live) ? $live : [],$projectId)));
+        if (hash_equals($liveDigest,ws_version_manifest_digest(ws_version_manifest_of($manifest['files'])))) {
+            if ($ownsTransaction) $pdo->commit();
+            return ['revision'=>$revision,'restored_from'=>(int)$version['id'],'seq'=>null,'restored_at'=>null,'entrypoint'=>(string)($row['entrypoint'] ?? 'main.py'),'bytes'=>(int)$row['bytes'],'origin'=>$origin,'unchanged'=>true];
+        }
+        // The state being replaced is kept as a version before the publish, in
+        // this same transaction: a rollback restores it with everything else,
+        // and a committed restore can never lose it.
         $backup=ws_version_record($userId,$row,'save');
         $extra=0;
         if ($backup!==null) $extra=(int)q('SELECT bytes FROM workspace_versions WHERE project_id=? AND seq=?',[$projectId,$backup])->fetchColumn();
-        ws_quota($userId,$bytes+ws_version_bytes($userId,$projectId)+$extra,$projectId);
-        $saved=q('UPDATE project_workspaces SET files_json=?,bytes=?,revision=revision+1,updated_at=CURRENT_TIMESTAMP WHERE project_id=? AND revision=? AND deleted_at IS NULL',[$manifest['json'],$bytes,$projectId,$revision]);
-        if ($saved->rowCount()!==1) { if ($ownsTransaction) $pdo->rollBack(); ws_fail('پروژه هم‌زمان تغییر کرده؛ بازیابی انجام نشد.',409); }
-        // A restore event is a new row; the source version is left untouched.
+        try { ws_quota($userId,$bytes+ws_version_bytes($userId,$projectId)+$extra,$projectId); }
+        catch (InvalidArgumentException $e) { throw new WsRestoreRefused($e->getMessage(),422,'storage_limit'); }
+        $entrypoint=ws_restore_entrypoint($manifest['files'],(string)($row['entrypoint'] ?? 'main.py'));
+        // One guarded UPDATE is the publish: no other writer can slip between the
+        // revision check above and this statement without failing it.
+        $saved=q('UPDATE project_workspaces SET files_json=?,bytes=?,entrypoint=?,revision=revision+1,updated_at=CURRENT_TIMESTAMP WHERE project_id=? AND revision=? AND deleted_at IS NULL',[$manifest['json'],$bytes,$entrypoint,$projectId,$revision]);
+        if ($saved->rowCount()!==1) { if ($ownsTransaction) $pdo->rollBack(); ws_conflict('پروژه هم‌زمان تغییر کرده؛ بازیابی انجام نشد.',$projectId); }
+        // A restore is a new version row that names the one it came from; the
+        // source row keeps its id, its content and its place in history, and no
+        // commit is created by a restore.
         $seq=(int)q('SELECT COALESCE(MAX(seq),0)+1 FROM workspace_versions WHERE project_id=?',[$projectId])->fetchColumn();
         ws_version_insert($userId,$projectId,$seq,$revision+1,ws_version_snapshot($manifest['files']),'save',(int)$version['id']);
         ws_version_trim($userId,$projectId);
         if ($ownsTransaction) $pdo->commit();
-        return ['revision'=>$revision+1,'restored_from'=>(int)$version['id'],'seq'=>$seq,'restored_at'=>gmdate('Y-m-d H:i:s')];
+        return ['revision'=>$revision+1,'restored_from'=>(int)$version['id'],'seq'=>$seq,'restored_at'=>gmdate('Y-m-d H:i:s'),'entrypoint'=>$entrypoint,'bytes'=>$bytes,'origin'=>$origin];
     } catch (Throwable $e) { if ($ownsTransaction && $pdo->inTransaction()) $pdo->rollBack(); throw $e; }
+}
+
+// A stored version of any kind. Kept for the "all versions" view; the plan gate
+// is the same one it always had.
+function ws_version_restore(int $userId,int $projectId,int $revision,int $versionId): array {
+    if (!entitlement_restore_enabled(['id'=>$userId])) throw new InvalidArgumentException('بازیابی نسخه در پلن فعلی شما فعال نیست.');
+    if ($versionId<1) throw new InvalidArgumentException('نسخه پیدا نشد.');
+    // The row is resolved here, before the destructive part, so a version that
+    // does not exist, belongs to another account or to another project is
+    // refused exactly as the history contract always refused it.
+    $version=ws_version_get($userId,$projectId,$versionId);
+    return ws_restore_publish($userId,$projectId,$revision,$version,'version');
+}
+
+// Restoring a commit. A commit is version history, so the history plan decides
+// whether it can be read at all, and restore is a capability of its own on top
+// of that; both are enforced here, on the server, for every request.
+function ws_restore_commit(int $userId,int $projectId,int $revision,int $commitId): array {
+    ws_version_history_gate($userId);
+    if (!entitlement_restore_enabled(['id'=>$userId])) throw new WsRestoreRefused('بازیابی نسخه در پلن فعلی شما فعال نیست.',403,'restore_unavailable');
+    $commit=ws_restore_commit_row($userId,$projectId,$commitId);
+    $result=ws_restore_publish($userId,$projectId,$revision,$commit,'commit');
+    // The answer names the commit by the reference the history already shows,
+    // never by an id or a location the panel would have to interpret.
+    $result['commit']=['id'=>(int)$commit['id'],'seq'=>(int)$commit['seq'],'reference'=>ws_version_reference($commit)];
+    return $result;
 }

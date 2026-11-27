@@ -1553,6 +1553,16 @@
     // even before the first commit is opened.
     const detailBack = detail.querySelector('[data-ws-commit-back]');
     const detailCompare = detail.querySelector('[data-ws-commit-compare]');
+    const detailRestore = detail.querySelector('[data-ws-commit-restore]');
+    const restoreNote = detail.querySelector('[data-ws-commit-restore-note]');
+    // The confirmation dialog is part of the versions panel, beside the commit
+    // list rather than inside it, so it is reached from the editor root.
+    const restoreDialog = root.querySelector('[data-ws-commit-restore-dialog]');
+    const restoreFacts = restoreDialog ? restoreDialog.querySelector('[data-ws-commit-restore-facts]') : null;
+    const restorePlanBox = restoreDialog ? restoreDialog.querySelector('[data-ws-commit-restore-plan]') : null;
+    const restoreResult = restoreDialog ? restoreDialog.querySelector('[data-ws-commit-restore-result]') : null;
+    const restoreConfirm = restoreDialog ? restoreDialog.querySelector('[data-ws-commit-restore-confirm]') : null;
+    const restoreCancel = restoreDialog ? restoreDialog.querySelector('[data-ws-commit-restore-cancel]') : null;
     const PAGE = 20;
     let next = null, loading = false, loaded = false, current = null, queued = false;
     const setStatus = (text, state) => {
@@ -1586,6 +1596,7 @@
       // A row opens the detail beside it, so it says so before it is pressed.
       const chevron = document.createElement('span'); chevron.className = 'ws-commit-chevron'; chevron.setAttribute('aria-hidden', 'true'); chevron.textContent = '‹';
       button.append(main, chevron);
+      button.dataset.wsCommitId = String(commit.id);
       button.addEventListener('click', () => openCommit(commit, button));
       item.append(button); list.append(item);
       commits.set(commit.id, commit);
@@ -1599,6 +1610,9 @@
       detail.hidden = false;
       title.textContent = commit.message;
       badge.textContent = ''; delete badge.dataset.current;
+      // Restoring is offered only once the server has confirmed this commit,
+      // its snapshot and the plan for this account.
+      detailRestore.disabled = true; restoreNote.textContent = '';
       facts.replaceChildren(); entries.replaceChildren(); entriesTitle.hidden = true;
       snapshotNode.dataset.state = 'loading'; snapshotNode.textContent = 'در حال بررسی Snapshot این کامیت…';
       try {
@@ -1606,7 +1620,9 @@
         if (token !== detailToken) return;
         current = data;
         title.textContent = data.message;
-        badge.textContent = data.current ? 'وضعیت فعلی' : 'کامیت قبلی';
+        // Content that equals this commit because it was restored from it is
+        // said so; the commit row itself never becomes the live state.
+        badge.textContent = data.current ? (data.restored ? 'بازیابی‌شده از این کامیت' : 'وضعیت فعلی') : 'کامیت قبلی';
         badge.dataset.current = String(!!data.current);
         const fact = (label, value, ltr) => {
           const dt = document.createElement('dt'); dt.textContent = label;
@@ -1638,11 +1654,13 @@
           note.textContent = 'فقط ' + termNum(data.summary.shown) + ' مورد از ' + termNum(data.summary.total) + ' مورد این Snapshot نمایش داده شد.';
           entries.append(note);
         }
+        refreshRestore();
       } catch (error) {
         if (token !== detailToken) return;
         current = null;
         title.textContent = 'خواندن کامیت ممکن نشد';
         snapshotNode.dataset.state = 'error'; snapshotNode.textContent = error.message;
+        refreshRestore();
       }
     }
     async function loadCommits(reset) {
@@ -1970,12 +1988,166 @@
       (trigger ? trigger.querySelector('.nv-select__trigger') : cmpFrom).focus();
     });
     cmpGo.addEventListener('click', runCompare);
+    /* Restoring a commit. The dialog asks the server what the restore would
+       change before it offers the button, and the server re-checks ownership,
+       the plan, the snapshot integrity and the current revision when the button
+       is pressed. Nothing here is treated as authorization. */
+    const restoreLabels = {added:'افزوده می‌شود', modified:'تغییر می‌کند', deleted:'حذف می‌شود', renamed:'تغییر نام'};
+    let restorePlan = null, restoring = false, restoreToken = 0;
+    function refreshRestore() {
+      if (!detailRestore) return;
+      const data = current;
+      const allowed = !!(data && data.policy && data.policy.restore);
+      detailRestore.disabled = !data || restoring || !allowed || !!data.current;
+      if (!data) restoreNote.textContent = '';
+      else if (data.current && data.restored) restoreNote.textContent = 'این کامیت پیش‌تر بازیابی شده و محتوای پروژه با آن یکسان است؛ بازیابی دوباره چیزی را تغییر نمی‌دهد.';
+      else if (data.current) restoreNote.textContent = 'محتوای پروژه همین حالا با این کامیت یکسان است؛ بازیابی لازم نیست.';
+      else if (!allowed) restoreNote.textContent = 'بازیابی نسخه در پلن فعلی شما در دسترس نیست.';
+      else restoreNote.textContent = '';
+    }
+    function renderRestorePlan(plan) {
+      restorePlanBox.replaceChildren();
+      restorePlanBox.dataset.state = 'ready';
+      const counts = plan.changes.files || {};
+      const chips = document.createElement('div'); chips.className = 'ws-restore-counts';
+      ['added','modified','deleted','renamed'].forEach(key => {
+        if (!counts[key]) return;
+        const chip = document.createElement('span'); chip.className = 'ws-restore-count'; chip.dataset.status = key;
+        chip.textContent = restoreLabels[key] + ' ' + termNum(counts[key]); chips.append(chip);
+      });
+      const head = document.createElement('p'); head.className = 'ws-restore-plan__head';
+      if (plan.identical) head.textContent = 'این کامیت همین حالا محتوای پروژه است؛ هیچ فایلی تغییر نمی‌کند.';
+      else if (!chips.childElementCount) head.textContent = 'هیچ فایل یا پوشه‌ای تغییر نمی‌کند.';
+      else head.textContent = 'با این بازیابی، فایل‌های پروژه چنین تغییری می‌کنند:';
+      restorePlanBox.append(head);
+      if (chips.childElementCount) restorePlanBox.append(chips);
+      const dirs = plan.changes.directories || {};
+      if (dirs.added || dirs.deleted) {
+        const line = document.createElement('p'); line.className = 'ws-restore-plan__note';
+        line.textContent = 'پوشه‌ها: ' + termNum(dirs.added || 0) + ' افزوده، ' + termNum(dirs.deleted || 0) + ' حذف‌شده';
+        restorePlanBox.append(line);
+      }
+      const entries = plan.changes.entries || [];
+      if (entries.length) {
+        const list = document.createElement('ul'); list.className = 'ws-restore-entries';
+        entries.forEach(entry => {
+          const item = document.createElement('li'); item.className = 'ws-restore-entry'; item.dataset.status = entry.status;
+          const tag = document.createElement('span'); tag.className = 'ws-restore-entry__tag'; tag.textContent = restoreLabels[entry.status] || entry.status;
+          const path = document.createElement('span'); path.className = 'ws-restore-entry__path'; path.dir = 'ltr';
+          path.textContent = entry.from_path ? entry.from_path + ' → ' + entry.path : entry.path;
+          item.append(tag, path); list.append(item);
+        });
+        restorePlanBox.append(list);
+      }
+      if (plan.changes.truncated) {
+        const more = document.createElement('p'); more.className = 'ws-restore-plan__note';
+        more.textContent = 'و ' + termNum(plan.changes.total - entries.length) + ' مورد دیگر.';
+        restorePlanBox.append(more);
+      }
+      if (!plan.policy.restore) {
+        const locked = document.createElement('p'); locked.className = 'ws-restore-plan__note';
+        locked.textContent = 'بازیابی نسخه در پلن فعلی شما در دسترس نیست؛ با ارتقای پلن فعال می‌شود.';
+        restorePlanBox.append(locked);
+      }
+      restoreConfirm.disabled = restoring || !plan.policy.restore || !!plan.identical;
+    }
+    function showRestoreError(message) {
+      restorePlanBox.replaceChildren();
+      restorePlanBox.dataset.state = 'error';
+      const note = document.createElement('p'); note.className = 'ws-restore-plan__note';
+      note.textContent = message; restorePlanBox.append(note);
+      restoreConfirm.disabled = true;
+    }
+    async function openRestore() {
+      if (!current || restoring) return;
+      const commit = current;
+      const token = ++restoreToken;
+      restorePlan = null;
+      restoreFacts.replaceChildren();
+      restorePlanBox.replaceChildren(); restorePlanBox.dataset.state = 'loading';
+      const loading = document.createElement('p'); loading.className = 'ws-restore-plan__note';
+      loading.textContent = 'در حال بررسی Snapshot و آماده‌سازی فهرست تغییرات…'; restorePlanBox.append(loading);
+      restoreResult.hidden = true; restoreResult.textContent = ''; delete restoreResult.dataset.state;
+      restoreConfirm.disabled = true; restoreConfirm.textContent = 'بازیابی این کامیت';
+      const fact = (label, value, ltr) => {
+        const dt = document.createElement('dt'); dt.textContent = label;
+        const dd = document.createElement('dd'); dd.textContent = value; if (ltr) dd.dir = 'ltr';
+        restoreFacts.append(dt, dd);
+      };
+      fact('پیام کامیت', commit.message);
+      fact('شناسهٔ کامیت', commit.reference, true);
+      fact('زمان ثبت', historyStamp(commit.created_at));
+      fact('محتوا', termNum(commit.summary.files) + ' فایل و ' + termNum(commit.summary.folders) + ' پوشه');
+      if (typeof restoreDialog.showModal === 'function') restoreDialog.showModal(); else restoreDialog.setAttribute('open', '');
+      restoreCancel.focus();
+      try {
+        const plan = await request('/workspace/restore-plan?id=' + project + '&commit=' + commit.id);
+        if (token !== restoreToken) return;
+        restorePlan = plan;
+        renderRestorePlan(plan);
+      } catch (error) {
+        if (token !== restoreToken) return;
+        showRestoreError(error.message);
+      }
+    }
+    async function runRestore() {
+      if (!restorePlan || restoring) return;
+      const plan = restorePlan;
+      restoring = true;
+      restoreConfirm.disabled = true; restoreConfirm.textContent = 'در حال بازیابی…'; restoreConfirm.setAttribute('aria-busy', 'true');
+      restoreCancel.disabled = true;
+      restoreResult.hidden = false; restoreResult.dataset.state = 'loading';
+      restoreResult.textContent = 'در حال جایگزینی فایل‌های پروژه؛ تا تأیید سرور پیام موفقیتی نمایش داده نمی‌شود.';
+      try {
+        const data = await request('/workspace/commit-restore', form({commit: plan.commit.id}));
+        restoreResult.dataset.state = 'success';
+        restoreResult.textContent = 'کامیت ' + plan.commit.reference + ' بازیابی شد؛ نسخهٔ ' + termNum(data.revision) + ' اکنون فعال است. وضعیت قبلی به‌عنوان Snapshot نگه داشته شد.';
+        // The editor is read back from the server so it shows the restored
+        // files, not the copy the browser held before the restore.
+        try { await load(true); }
+        catch (reloadError) { message('کامیت بازیابی شد، اما بازخوانی ویرایشگر انجام نشد: ' + reloadError.message); }
+        restoring = false;
+        // The list is rebuilt first so the closed dialog cannot hand focus back
+        // to a button that is about to disappear with the detail.
+        loadCommits(true);
+        if (versionsInvalidate) versionsInvalidate();
+        if (restoreDialog.open) restoreDialog.close(); else restoreDialog.removeAttribute('open');
+        message('کامیت ' + plan.commit.reference + ' بازیابی شد؛ نسخهٔ ' + termNum(data.revision) + ' اکنون فعال است.');
+        return;
+      } catch (error) {
+        restoreResult.dataset.state = 'error';
+        restoreResult.textContent = 'بازیابی انجام نشد: ' + error.message;
+        // A conflict means this tab holds a revision the project no longer has.
+        // The safe retry is to read the project again before the next attempt.
+        if (error.status === 409) { try { await load(true); } catch (reloadError) { /* the dialog already says what failed */ } }
+      } finally {
+        restoring = false;
+        restoreConfirm.removeAttribute('aria-busy');
+        restoreConfirm.textContent = 'بازیابی این کامیت';
+        restoreCancel.disabled = false;
+        restoreConfirm.disabled = !restorePlan || !restorePlan.policy.restore || !!restorePlan.identical;
+        refreshRestore();
+      }
+    }
+    if (detailRestore && restoreDialog) {
+      detailRestore.addEventListener('click', () => { openRestore(); });
+      restoreConfirm.addEventListener('click', () => { runRestore(); });
+      restoreCancel.addEventListener('click', event => {
+        event.preventDefault();
+        if (restoring) return;
+        if (restoreDialog.open) restoreDialog.close(); else restoreDialog.removeAttribute('open');
+      });
+      // Escape closes natively; this keeps state in sync while a request is open.
+      restoreDialog.addEventListener('cancel', event => { if (restoring) event.preventDefault(); });
+      restoreDialog.addEventListener('close', () => { if (!restoring && !detail.hidden) detailRestore.focus(); });
+    }
     /* The detail's two actions: one returns to the list with the row it came
        from still focused, the other starts a comparison with this commit
        already on one side. */
     function closeCommitDetail() {
       detail.hidden = true;
       current = null;
+      refreshRestore();
       const pressed = list.querySelector('button[aria-pressed=true]');
       if (pressed) { pressed.setAttribute('aria-pressed', 'false'); pressed.focus(); }
     }

@@ -44,7 +44,7 @@ function route(): void {
     // Every GET the workspace page makes has to be listed here: ws_get() only
     // runs for these paths, and a path missing from this list falls through to
     // the HTML 404, which the page can only report as an unreadable answer.
-    if (in_array($path,['workspace/project-solution','workspace/data','workspace/download','workspace/run-state','workspace/runtime','workspace/datasets-search','workspace/datasets-detail','workspace/datasets-state','workspace/versions','workspace/version','workspace/version-compare','workspace/commits','workspace/commit-detail','workspace/compare','workspace/compare-diff'],true)) ws_get($path);
+    if (in_array($path,['workspace/project-solution','workspace/data','workspace/download','workspace/run-state','workspace/runtime','workspace/datasets-search','workspace/datasets-detail','workspace/datasets-state','workspace/versions','workspace/version','workspace/version-compare','workspace/commits','workspace/commit-detail','workspace/restore-plan','workspace/compare','workspace/compare-diff'],true)) ws_get($path);
     if ($path==='dashboard/workspace' || preg_match('~^dashboard/workspace/([1-9][0-9]*)$~D',$path,$workspaceMatch)) {
         $u=require_user(); $workspaceId=isset($workspaceMatch[1])?(int)$workspaceMatch[1]:0;
         if ($workspaceId) ws_owned((int)$u['id'],$workspaceId);
