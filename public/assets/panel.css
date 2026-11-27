@@ -2004,14 +2004,6 @@ body.is-panel:not(.is-admin) .pn-project__tools .pn-project__category {
   border-block-start: 0;
 }
 
-body.is-panel:not(.is-admin) .pn-project__tools .pn-category__edit {
-  flex: initial;
-}
-
-body.is-panel:not(.is-admin) .pn-project__tools .pn-category__edit > summary {
-  font-size: var(--pn-text-small);
-}
-
 body.is-panel:not(.is-admin) .pn-project__note {
   margin: 0;
   color: var(--pn-muted);
@@ -2369,110 +2361,90 @@ body.is-panel:not(.is-admin) .pn-category__actions {
   border-block-start: 1px solid var(--nv-border);
 }
 
-body.is-panel:not(.is-admin) .pn-category__actions .pn-link-button {
+/* Each category card ends in a row of real buttons: view, edit, delete. They
+   share one height so the row reads as a toolbar rather than three links. */
+body.is-panel:not(.is-admin) .pn-category__actions > .pn-btn,
+body.is-panel:not(.is-admin) .pn-category__actions > .stack-form > .pn-btn {
+  flex: 1 1 auto;
+  min-height: 46px;
+  padding-inline: var(--nv-s3);
   font-size: var(--pn-text-small);
+  gap: 0.45rem;
 }
 
-/* Selected state of a category filter: the pill in the scope nav is the
-   selection control, and it keeps the same silhouette as the card. */
-body.is-panel:not(.is-admin) .pn-category__edit { flex: 1 1 100%; }
+body.is-panel:not(.is-admin) .pn-category__actions > .stack-form { display: flex; flex: 0 0 auto; margin: 0; }
 
-body.is-panel:not(.is-admin) .pn-category__edit > summary {
-  display: inline-flex;
-  align-items: center;
-  min-height: 32px;
+body.is-panel:not(.is-admin) .pn-category__open { flex: 1 1 100%; }
+
+body.is-panel:not(.is-admin) .pn-category__editbtn:hover,
+body.is-panel:not(.is-admin) .pn-category__editbtn:focus-visible {
+  border-color: var(--nv-purple-line);
+  background: var(--pn-brand-soft);
   color: var(--pn-brand);
-  font-size: var(--pn-text-small);
-  font-weight: 700;
-  cursor: pointer;
-  list-style: none;
-  text-decoration: underline;
-  text-underline-offset: 3px;
 }
 
-body.is-panel:not(.is-admin) .pn-category__edit > summary::-webkit-details-marker { display: none; }
+body.is-panel:not(.is-admin) .pn-category__delete { color: var(--nv-danger); }
 
-/* Inside a 290px card the edit fields stack; a row of half-width inputs would
-   clip their own labels. */
-body.is-panel:not(.is-admin) .pn-category__edit .stack-form {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: var(--nv-s2);
-  margin: var(--nv-s3) 0 0;
+body.is-panel:not(.is-admin) .pn-category__delete:hover,
+body.is-panel:not(.is-admin) .pn-category__delete:focus-visible {
+  border-color: var(--nv-danger-line);
+  background: var(--nv-danger-soft);
+  color: var(--nv-danger);
 }
 
-body.is-panel:not(.is-admin) .pn-category__edit .stack-form label {
-  display: flex;
-  flex-direction: column;
-  gap: var(--nv-s1);
-  min-width: 0;
-  font-size: var(--pn-text-small);
-  font-weight: 700;
-  color: var(--pn-ink-2);
-}
-
-body.is-panel:not(.is-admin) .pn-category__edit .stack-form :is(input, textarea) {
-  width: 100%;
-  min-width: 0;
-  min-height: 40px;
-  padding: 0.4rem 0.7rem;
-  border: 1px solid var(--nv-border-strong);
-  border-radius: var(--nv-r-sm);
-  font: inherit;
-  font-size: var(--pn-text-body);
-  resize: vertical;
-}
-
-body.is-panel:not(.is-admin) .pn-category__edit .stack-form .pn-btn {
-  min-height: 40px;
-  width: 100%;
-}
-
-body.is-panel:not(.is-admin) .pn-categories__create .stack-form {
+/* The section's own footer: add a category, and — when the four preview cards
+   cannot hold them all — the page that does. */
+body.is-panel:not(.is-admin) .pn-categories__foot {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--nv-s2);
-  align-items: stretch;
-  margin: 0;
-}
-
-body.is-panel:not(.is-admin) .pn-categories__create {
+  gap: var(--nv-s3);
+  margin-block-start: var(--nv-s4);
   padding-block-start: var(--nv-s4);
   border-block-start: 1px solid var(--pn-line);
 }
 
-body.is-panel:not(.is-admin) .pn-categories__create > summary {
-  display: inline-flex;
-  align-items: center;
-  min-height: 32px;
-  font-weight: 800;
-  cursor: pointer;
+body.is-panel:not(.is-admin) .pn-categories__create,
+body.is-panel:not(.is-admin) .pn-categories__all {
+  min-height: 52px;
+  padding: 0.75rem var(--nv-s5);
+  font-size: var(--pn-text-body);
+  gap: 0.6rem;
 }
 
-body.is-panel:not(.is-admin) .pn-categories__create .stack-form label {
+body.is-panel:not(.is-admin) .pn-categories__allcount {
+  display: inline-grid;
+  place-items: center;
+  min-width: 30px;
+  height: 30px;
+  padding: 0 0.4rem;
+  border-radius: var(--nv-r-full);
+  background: var(--nv-purple-soft);
+  color: var(--nv-purple-strong);
+  font-size: var(--pn-text-small);
+  font-weight: 800;
+  line-height: 1;
+}
+
+/* The category popups reuse the panel's modal shell; only their width and the
+   field spacing are their own. */
+body.is-panel:not(.is-admin) .pn-category-dialog { width: min(560px, calc(100vw - 2rem)); }
+
+body.is-panel:not(.is-admin) .pn-category-dialog .pp-modal__body {
   display: flex;
   flex-direction: column;
-  gap: var(--nv-s1);
-  flex: 1 1 14rem;
-  min-width: 0;
-  font-size: var(--pn-text-small);
-  font-weight: 700;
-  color: var(--pn-ink-2);
+  gap: var(--nv-s4);
 }
 
-body.is-panel:not(.is-admin) .pn-categories__create .stack-form input {
-  min-height: 44px;
-  padding: 0.5rem 0.8rem;
-  border: 1px solid var(--nv-border-strong);
-  border-radius: var(--nv-r-sm);
-  font: inherit;
-  font-size: var(--pn-text-body);
-  width: 100%;
-  min-width: 0;
+body.is-panel:not(.is-admin) .pn-category-dialog[open] .pp-modal__panel {
+  animation: pn-rename-in 0.42s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
-body.is-panel:not(.is-admin) .pn-categories__create .stack-form .pn-btn { min-height: 44px; align-self: end; }
+body.is-panel:not(.is-admin) .pn-category-dialog[open]::backdrop { animation: pp-backdrop-in 0.28s ease-out both; }
+
+@media (prefers-reduced-motion: reduce) {
+  body.is-panel:not(.is-admin) .pn-category-dialog[open] .pp-modal__panel,
+  body.is-panel:not(.is-admin) .pn-category-dialog[open]::backdrop { animation: none; }
+}
 
 body.is-panel:not(.is-admin) .pn-categories__empty,
 body.is-panel:not(.is-admin) .pn-categories__note {
@@ -3608,8 +3580,11 @@ body.is-panel:not(.is-admin) .pn-limit__actions .pn-btn[hidden] { display: none;
   body.is-panel:not(.is-admin) .pn-categories { padding: 1rem; }
   body.is-panel:not(.is-admin) .pn-category { flex-direction: column; align-items: stretch; }
   body.is-panel:not(.is-admin) .pn-category__actions { justify-content: flex-start; }
-  body.is-panel:not(.is-admin) .pn-category__edit .stack-form,
-  body.is-panel:not(.is-admin) .pn-categories__create .stack-form { max-width: none; }
+  /* On a phone the three card actions share the row evenly, and the section's
+     own two buttons take the full width rather than squeezing side by side. */
+  body.is-panel:not(.is-admin) .pn-category__actions > .pn-btn,
+  body.is-panel:not(.is-admin) .pn-category__actions > .stack-form > .pn-btn { flex: 1 1 8rem; }
+  body.is-panel:not(.is-admin) .pn-categories__foot > * { flex: 1 1 100%; }
   body.is-panel:not(.is-admin) .pn-project__category label { flex-basis: 100%; }
 }
 

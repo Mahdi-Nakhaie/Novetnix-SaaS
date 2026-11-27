@@ -151,6 +151,57 @@
     });
   }
 
+  // The two category popups: one button opens the empty create form, one opens
+  // the edit form filled from the card it came from. Both post normally, since
+  // the endpoint answers with a redirect and a flash.
+  const categoryCreate = document.querySelector('[data-pn-category-create]');
+  const categoryForm = document.querySelector('[data-pn-category-form]');
+  const openDialog = dialog => {
+    if (!dialog) return;
+    if (typeof dialog.showModal === 'function') dialog.showModal();
+    else dialog.setAttribute('open', '');
+  };
+  const closeDialog = dialog => {
+    if (!dialog) return;
+    if (typeof dialog.close === 'function') dialog.close();
+    else dialog.removeAttribute('open');
+  };
+  document.querySelectorAll('[data-pn-category-new]').forEach(button => {
+    button.addEventListener('click', () => {
+      const form = categoryCreate?.querySelector('form');
+      form?.reset();
+      openDialog(categoryCreate);
+      form?.querySelector('[name="name"]')?.focus();
+    });
+  });
+  document.querySelectorAll('[data-pn-category-edit]').forEach(button => {
+    button.addEventListener('click', () => {
+      if (!categoryForm) return;
+      const id = categoryForm.querySelector('[data-pn-category-id]');
+      const revision = categoryForm.querySelector('[data-pn-category-revision]');
+      const name = categoryForm.querySelector('[data-pn-category-name]');
+      const description = categoryForm.querySelector('[data-pn-category-description]');
+      if (id) id.value = button.dataset.id || '';
+      if (revision) revision.value = button.dataset.revision || '';
+      if (name) name.value = button.dataset.name || '';
+      if (description) description.value = button.dataset.description || '';
+      openDialog(categoryForm);
+      if (name) { name.focus(); if (typeof name.select === 'function') name.select(); }
+    });
+  });
+  [categoryCreate, categoryForm].forEach(dialog => {
+    if (!dialog) return;
+    dialog.querySelectorAll('[data-pn-category-close]').forEach(button => {
+      button.addEventListener('click', () => closeDialog(dialog));
+    });
+    dialog.addEventListener('click', event => { if (event.target === dialog) closeDialog(dialog); });
+    dialog.addEventListener('cancel', event => { event.preventDefault(); closeDialog(dialog); });
+    dialog.querySelector('form')?.addEventListener('submit', () => {
+      const submit = dialog.querySelector('.pp-btn--primary');
+      if (submit) { submit.disabled = true; submit.textContent = 'در حال ذخیره…'; }
+    });
+  });
+
   document.querySelectorAll('[data-confirm]').forEach(button => {
     button.addEventListener('click', event => {
       if (!event.defaultPrevented && !window.confirm(button.dataset.confirm)) event.preventDefault();

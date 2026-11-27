@@ -9,7 +9,7 @@ require_once __DIR__.'/project_productivity.php';
 require_once __DIR__.'/project_productivity_views.php';
 
 function ws_assets(): void {
-    echo '<link rel="stylesheet" href="/assets/workspace.css?v=28"><script src="/assets/workspace.js?v=28" defer></script>';
+    echo '<link rel="stylesheet" href="/assets/workspace.css?v=28"><script src="/assets/workspace.js?v=29" defer></script>';
 }
 // A topic is written in full in the catalogue; on a card it is a label, so
 // the one long name that never fits is shown as the abbreviation learners use.
@@ -87,6 +87,41 @@ function ws_category_assign_form(array $row,array $categories,array $rules): voi
     echo '</select></label><button class="pn-btn pn-btn--ghost pn-project__tool"><span>ذخیره</span></button></form>';
     if (!$rules['assignable']) echo '<p class="pn-project__note">اختصاص دسته‌بندی به پروژه در پلن پرو فعال می‌شود.</p>';
 }
+function ws_category_card(array $category,array $rules,int $position): void {
+    $projects=(int)($category['project_count'] ?? 0);
+    // The plate shows the category's own first letter, so the list stays
+    // scannable without inventing an icon per category.
+    $initial=mb_substr(trim((string)$category['name']),0,1);
+    echo '<li class="pn-category" style="--i:'.($position>8?8:$position).'"><div class="pn-category__head"><span class="pn-category__plate" aria-hidden="true">'.($initial!=='' ? h($initial) : panel_icon('folder',16)).'</span><span class="pn-category__count'.($projects===0?' is-zero':'').'" title="'.h($projects===0?'بدون پروژه':fa($projects).' پروژه').'">'.fa($projects).'</span></div><div class="pn-category__main"><h3>'.h($category['name']).'</h3>'.($category['description']!==''?'<p>'.nl2br(h((string)$category['description'])).'</p>':'').'</div>';
+    echo '<div class="pn-category__actions">';
+    if ($projects>0) echo '<a class="pn-btn pn-btn--ghost pn-btn--sm pn-category__open" href="/dashboard/projects?category='.(int)$category['id'].'">دیدن پروژه‌ها</a>';
+    echo '<button type="button" class="pn-btn pn-btn--ghost pn-btn--sm pn-category__editbtn" data-pn-category-edit data-id="'.(int)$category['id'].'" data-revision="'.(int)$category['revision'].'" data-name="'.h((string)$category['name']).'" data-description="'.h((string)$category['description']).'" data-max="'.(int)$rules['name_chars'].'">'.panel_icon('pencil',18).'<span>ویرایش</span></button>';
+    ws_form('category/delete'); echo '<input type="hidden" name="id" value="'.(int)$category['id'].'"><button class="pn-btn pn-btn--ghost pn-btn--danger pn-btn--sm pn-category__delete" data-confirm="«'.h($category['name']).'» حذف شود؟ پروژه‌های آن بدون دسته‌بندی می‌مانند و حذف نمی‌شوند.">'.panel_icon('trash',18).'<span>حذف</span></button></form>';
+    echo '</div></li>';
+}
+
+// The popups the category cards open. One create dialog and one edit dialog
+// serve every card on the page; the edit fields are filled from the button's
+// data attributes, so no markup is printed per category.
+function ws_category_dialogs(array $rules): void {
+    $max=(int)$rules['name_chars'];
+    echo '<dialog class="pp-modal pn-category-dialog" data-pn-category-create aria-labelledby="pn-category-create-title"><div class="pp-modal__panel">';
+    echo '<header class="pp-modal__head"><div><h2 id="pn-category-create-title">افزودن دستهٔ جدید</h2></div><button type="button" class="pp-chip-btn" data-pn-category-close aria-label="بستن">'.panel_icon('close',20).'</button></header>';
+    ws_form('category/create'); echo '<div class="pp-modal__body"><label class="pp-form-field"><span class="pp-field__label">نام دسته‌بندی</span><input name="name" required maxlength="'.$max.'" placeholder="مثلاً تمرین‌های پایتون" autocomplete="off"></label><label class="pp-form-field"><span class="pp-field__label">توضیحات <small>اختیاری</small></span><textarea name="description" rows="3" maxlength="2000" placeholder="این دسته چه پروژه‌هایی را نگه می‌دارد؟"></textarea></label></div>';
+    echo '<footer class="pp-modal__foot"><button type="button" class="pp-btn pp-btn--ghost" data-pn-category-close>انصراف</button><button class="pp-btn pp-btn--primary">ساخت دسته‌بندی</button></footer></form>';
+    echo '</div></dialog>';
+
+    echo '<dialog class="pp-modal pn-category-dialog" data-pn-category-form aria-labelledby="pn-category-edit-title"><div class="pp-modal__panel">';
+    echo '<header class="pp-modal__head"><div><h2 id="pn-category-edit-title">ویرایش دسته‌بندی</h2></div><button type="button" class="pp-chip-btn" data-pn-category-close aria-label="بستن">'.panel_icon('close',20).'</button></header>';
+    ws_form('category/update'); echo '<div class="pp-modal__body"><input type="hidden" name="id" value="" data-pn-category-id><input type="hidden" name="revision" value="" data-pn-category-revision><label class="pp-form-field"><span class="pp-field__label">نام دسته‌بندی</span><input name="name" required maxlength="'.$max.'" value="" autocomplete="off" data-pn-category-name></label><label class="pp-form-field"><span class="pp-field__label">توضیحات <small>اختیاری</small></span><textarea name="description" rows="3" maxlength="2000" data-pn-category-description></textarea></label></div>';
+    echo '<footer class="pp-modal__foot"><button type="button" class="pp-btn pp-btn--ghost" data-pn-category-close>انصراف</button><button class="pp-btn pp-btn--primary">ذخیرهٔ تغییرات</button></footer></form>';
+    echo '</div></dialog>';
+}
+
+// How many category cards the index shows before the rest move to their own
+// page. Four fill one row on a laptop and read as a summary, not a list.
+const WS_CATEGORY_PREVIEW = 4;
+
 function ws_categories_panel(array $u,array $rules): void {
     $categories=project_category_list((int)$u['id']);
     $count=count($categories); $limit=$rules['limit'];
@@ -108,33 +143,56 @@ function ws_categories_panel(array $u,array $rules): void {
         echo '</section>';
         return;
     }
-    echo '<p class="pn-categories__lead">پروژه‌های شخصی‌ات را دسته‌بندی کن تا بین تمرین‌ها، پروژه‌های آزاد و کارهای دوره گم نشوی. حذف یک دسته‌بندی، پروژه‌های آن را حذف نمی‌کند.</p>';
     if ($categories) {
         echo '<ul class="pn-categories__list">';
-        $categoryIndex=0;
-        foreach ($categories as $category) {
-            $projects=(int)($category['project_count'] ?? 0);
-            $countLabel=fa($projects);
-            // The plate shows the category's own first letter, so the list stays
-            // scannable without inventing an icon per category.
-            $initial=mb_substr(trim((string)$category['name']),0,1);
-            echo '<li class="pn-category" style="--i:'.($categoryIndex>8?8:$categoryIndex).'"><div class="pn-category__head"><span class="pn-category__plate" aria-hidden="true">'.($initial!=='' ? h($initial) : panel_icon('folder',16)).'</span><span class="pn-category__count'.($projects===0?' is-zero':'').'" title="'.h($projects===0?'بدون پروژه':fa($projects).' پروژه').'">'.$countLabel.'</span></div><div class="pn-category__main"><h3>'.h($category['name']).'</h3>'.($category['description']!==''?'<p>'.nl2br(h((string)$category['description'])).'</p>':'').'</div><div class="pn-category__actions">';
-            if ($projects>0) echo '<a class="pn-link-button" href="/dashboard/projects?category='.(int)$category['id'].'">دیدن پروژه‌ها</a>';
-            echo '<details class="pn-category__edit"><summary>ویرایش</summary>';
-            ws_form('category/update'); echo '<input type="hidden" name="id" value="'.(int)$category['id'].'"><input type="hidden" name="revision" value="'.(int)$category['revision'].'"><label>نام<input name="name" required maxlength="'.(int)$rules['name_chars'].'" value="'.h($category['name']).'"></label><label>توضیحات<textarea name="description" rows="2" maxlength="2000">'.h($category['description']).'</textarea></label><button class="pn-btn pn-btn--primary">ذخیره تغییرات</button></form>';
-            ws_form('category/delete'); echo '<input type="hidden" name="id" value="'.(int)$category['id'].'"><button class="pn-btn pn-btn--ghost pn-btn--danger" data-confirm="«'.h($category['name']).'» حذف شود؟ پروژه‌های آن بدون دسته‌بندی می‌مانند و حذف نمی‌شوند.">حذف دسته‌بندی</button></form></details>';
-            echo '</div></li>';
-            $categoryIndex++;
-        }
+        foreach (array_slice($categories,0,WS_CATEGORY_PREVIEW) as $position=>$category) ws_category_card($category,$rules,(int)$position);
         echo '</ul>';
     } else {
         echo '<p class="pn-categories__empty">هنوز دسته‌بندی نساخته‌ای. اولین دسته را با یک نام بساز؛ مثلاً «تمرین‌های پایتون» یا «پروژه‌های آزاد».</p>';
     }
-    echo '<details class="pn-categories__create"'.($categories?'':' open').'><summary>دسته‌بندی جدید</summary>';
-    ws_form('category/create'); echo '<label>نام دسته‌بندی<input name="name" required maxlength="'.(int)$rules['name_chars'].'" placeholder="مثلاً تمرین‌های پایتون" autocomplete="off"></label><label>توضیحات<input name="description" maxlength="2000" placeholder="اختیاری" autocomplete="off"></label><button class="pn-btn pn-btn--primary">ساخت دسته‌بندی</button></form></details>';
+    echo '<div class="pn-categories__foot">';
+    echo '<button type="button" class="pn-btn pn-btn--primary pn-categories__create" data-pn-category-new>'.panel_icon('plus',20).'<span>افزودن دستهٔ جدید</span></button>';
+    if ($count>WS_CATEGORY_PREVIEW) echo '<a class="pn-btn pn-btn--ghost pn-categories__all" href="'.h(url('dashboard/categories')).'">'.panel_icon('folder',18).'<span>همهٔ دسته‌ها</span><span class="pn-categories__allcount">'.fa($count).'</span></a>';
+    echo '</div>';
     if ($limit!==null && $count>=$limit) echo '<p class="pn-categories__note">سقف دسته‌بندی‌های حساب پر شده است؛ برای ساخت دستهٔ تازه یکی را حذف کن.</p>';
-    echo '<p class="pn-categories__note">برچسب‌ها و دسته‌بندی هر پروژه از صفحهٔ سازمان همان پروژه مدیریت می‌شود.</p>';
+    ws_category_dialogs($rules);
     echo '</section>';
+}
+
+// Every category on its own page, with the same cards and the same popups. The
+// index shows a four-card summary; this page is where the rest live.
+function ws_categories_page(array $u): void {
+    ws_assets();
+    $rules=project_category_plan_rules($u);
+    $categories=project_category_list((int)$u['id']);
+    $count=count($categories); $limit=$rules['limit'];
+    echo '<main class="panel-content"><section class="pn-projects ws-categories-page">';
+    echo '<header class="pn-projects__hero"><div class="pn-projects__intro"><span class="pn-eyebrow">'.panel_icon('folder',14).' سازمان پروژه‌ها</span><h1>همهٔ دسته‌ها</h1><p>هر دسته، گروهی از پروژه‌های شخصی تو است. حذف یک دسته‌بندی، پروژه‌های آن را حذف نمی‌کند؛ فقط بی‌دسته می‌شوند.</p></div><dl class="pn-projects__kpis"><div class="pn-projects__kpi"><span class="pn-projects__kpi-icon" aria-hidden="true">'.panel_icon('folder',18).'</span><dt>دسته‌ها</dt><dd>'.fa($count).($limit!==null?' از '.fa($limit):'').'</dd></div></dl></header>';
+    echo '<a class="pp-back" href="'.h(url('dashboard/projects')).'">'.panel_icon('chevron',18).' بازگشت به پروژه‌ها</a>';
+    echo '<section class="pn-projects__section pn-categories">';
+    if (!$rules['paid']) {
+        echo '<p class="pn-categories__lead">دسته‌بندی و برچسب‌گذاری در پلن پرو فعال است.</p>';
+        if ($categories) {
+            echo '<ul class="pn-categories__list is-readonly">';
+            foreach ($categories as $position=>$category) {
+                $projects=(int)($category['project_count'] ?? 0);
+                echo '<li class="pn-category"><div class="pn-category__main"><h3>'.h($category['name']).'</h3>'.($category['description']!==''?'<p>'.nl2br(h((string)$category['description'])).'</p>':'').'</div><div class="pn-category__actions"><span class="pn-category__count'.($projects===0?' is-zero':'').'" title="'.h($projects===0?'بدون پروژه':fa($projects).' پروژه').'">'.fa($projects).'</span></div></li>';
+            }
+            echo '</ul>';
+        }
+    } elseif ($categories) {
+        echo '<ul class="pn-categories__list">';
+        foreach ($categories as $position=>$category) ws_category_card($category,$rules,(int)$position);
+        echo '</ul>';
+    } else {
+        echo '<p class="pn-categories__empty">هنوز دسته‌بندی نساخته‌ای. اولین دسته را با یک نام بساز؛ مثلاً «تمرین‌های پایتون» یا «پروژه‌های آزاد».</p>';
+    }
+    if ($rules['paid']) {
+        echo '<div class="pn-categories__foot"><button type="button" class="pn-btn pn-btn--primary pn-categories__create" data-pn-category-new>'.panel_icon('plus',20).'<span>افزودن دستهٔ جدید</span></button></div>';
+        if ($limit!==null && $count>=$limit) echo '<p class="pn-categories__note">سقف دسته‌بندی‌های حساب پر شده است؛ برای ساخت دستهٔ تازه یکی را حذف کن.</p>';
+        ws_category_dialogs($rules);
+    }
+    echo '</section></section></main>';
 }
 function ws_index(array $u): void {
     ws_assets();

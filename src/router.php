@@ -68,6 +68,12 @@ function route(): void {
         if (!$projectRow) { page_not_found(); return; }
         head_page('همهٔ یادداشت‌ها · '.$projectRow['title'],'',true); notice(); pp_notes_page($u,$projectRow); foot_page(true); return;
     }
+    // The whole personal filing system on one page: the index keeps a four-card
+    // summary of categories, this page holds every one of them.
+    if ($path==='dashboard/categories') {
+        $u=require_user();
+        head_page('همهٔ دسته‌ها','',true); notice(); ws_categories_page($u); foot_page(true); return;
+    }
     $public=[''=>'home','courses'=>'courses','course'=>'course','projects'=>'projects','project'=>'project','about'=>'about','contact'=>'contact','community'=>'community','login'=>'login','verify'=>'verify'];
     if ($path==='' ) { head_page('یادگیری پایتون و هوش مصنوعی با پروژهٔ واقعی','Noventix؛ میزکار کد آنلاین، دوره‌های پروژه‌محور پایتون و هوش مصنوعی و مسیر یادگیری گام‌به‌گام به زبان فارسی. بدون نصب، مستقیم در مرورگر شروع کن.',false,true); notice(); page_landing(); foot_page(); return; }
     if ($path==='landing') { header('Location: '.url(''),true,301); return; }
