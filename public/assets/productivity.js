@@ -10,7 +10,9 @@
  * are all in the markup, and only this layer replaces them.
  */
 (() => {
-  const hub = document.querySelector('[data-pp-hub]');
+  // The hub and the all-notes page share this file: both hold notes, and the
+  // notes page adds the popup that edits them.
+  const hub = document.querySelector('[data-pp-hub], [data-pp-allnotes]');
   if (!hub) return;
 
   const projectId = hub.dataset.project;
@@ -548,12 +550,25 @@
   /* ---------- Sticky notes: autosave ---------- */
   const noteMessage = hub.querySelector('[data-pp-note-message]');
 
+  const notesSection = hub.querySelector('[data-pp-notes]');
+  const notesTally = hub.querySelector('[data-pp-notes-tally]');
+
+  function paintTally(shown) {
+    if (!notesTally || !notesSection) return;
+    const total = Math.max(0, Number(notesSection.dataset.ppNotesTotal || 0));
+    if (total === 0) { notesTally.textContent = 'بدون یادداشت'; return; }
+    notesTally.textContent = total > shown
+      ? `${toPersian(shown)} از ${toPersian(total)} یادداشت`
+      : `${toPersian(total)} یادداشت`;
+  }
+
   function noteCount() {
     const count = hub.querySelectorAll('[data-pp-note]').length;
     const label = hub.querySelector('[data-pp-note-count]');
     if (label) label.textContent = toPersian(count);
     const empty = hub.querySelector('[data-pp-notes-empty]');
     if (empty) empty.hidden = count > 0;
+    paintTally(count);
     return count;
   }
 
@@ -631,6 +646,131 @@
       } catch (error) {
         announce(noteMessage, error.message, true);
         if (button) { button.disabled = false; button.textContent = button.dataset.label || 'افزودن یادداشت'; }
+      }
+    });
+  }
+
+  /* ---------- The rail: bring the note you just made into view ---------- */
+  // The rail scrolls sideways, so a note arriving at either end has to be
+  // walked to; the hash the server answers with is the note's own id.
+  if (window.location && typeof window.location.hash === 'string' && window.location.hash.indexOf('#note-') === 0) {
+    let target = null;
+    try { target = document.querySelector(window.location.hash); } catch (error) { target = null; }
+    if (target && typeof target.scrollIntoView === 'function') {
+      target.scrollIntoView({ block: 'nearest', inline: 'center' });
+    }
+  }
+
+  /* ---------- The notes popup ----------
+   * Choose a note, see what it says now, write what it should say, apply. It
+   * posts the same fields the inline form does — revision included — so an edit
+   * made somewhere else is refused here exactly as it is there. */
+  const notesModal = hub.querySelector('[data-pp-notes-modal]');
+  // A browser has showModal(); the fallback keeps the same code path testable
+  // and leaves the dialog usable where the method is missing.
+  const openModal = () => {
+    if (typeof notesModal.showModal === 'function') notesModal.showModal();
+    else notesModal.setAttribute('open', '');
+  };
+  const closeModal = () => {
+    if (typeof notesModal.close === 'function') notesModal.close();
+    else notesModal.removeAttribute('open');
+  };
+  if (notesModal) {
+    const dataNode = document.querySelector('[data-pp-notes-data]');
+    let notesData = [];
+    try { notesData = JSON.parse(dataNode ? dataNode.textContent : '[]') || []; } catch (error) { notesData = []; }
+    const byId = new Map(notesData.map(note => [String(note.id), note]));
+
+    const editor = notesModal.querySelector('[data-pp-notes-editor]');
+    const picker = notesModal.querySelector('select[data-pp-notes-picker], [data-pp-notes-picker] select');
+    const titleField = notesModal.querySelector('[data-pp-notes-editor-title]');
+    const bodyField = notesModal.querySelector('[data-pp-notes-editor-body]');
+    const idField = notesModal.querySelector('[data-pp-notes-editor-id]');
+    const revisionField = notesModal.querySelector('[data-pp-notes-editor-revision]');
+    const editorState = notesModal.querySelector('[data-pp-notes-editor-state]');
+    const openButton = hub.querySelector('[data-pp-notes-edit]');
+
+    function paintEditor(kind, text) {
+      if (!editorState) return;
+      editorState.dataset.state = kind;
+      editorState.textContent = text;
+    }
+
+    function fill(id) {
+      const note = byId.get(String(id)) || notesData[0];
+      if (!note || !editor) return;
+      if (idField) idField.value = String(note.id);
+      if (revisionField) revisionField.value = String(note.revision);
+      if (titleField) titleField.value = note.title || '';
+      if (bodyField) bodyField.value = note.body || '';
+      if (picker && picker.value !== String(note.id)) { picker.value = String(note.id); refreshSelects(); }
+      paintEditor('idle', note.updated_label ? `آخرین ویرایش: ${note.updated_label}` : '');
+    }
+
+    function refreshCard(note) {
+      const card = hub.querySelector(`[data-pp-note][data-id="${note.id}"]`);
+      if (!card) return;
+      const form = card.querySelector('[data-pp-note-form]');
+      const title = card.querySelector('[data-pp-note-form] input[name="title"]');
+      const body = card.querySelector('[data-pp-note-form] textarea[name="body"]');
+      if (title && typeof note.title === 'string') title.value = note.title;
+      if (body && typeof note.body === 'string') body.value = note.body;
+      card.querySelectorAll('input[name="revision"]').forEach(field => { field.value = String(note.revision); });
+      card.dataset.revision = String(note.revision);
+      const stamp = card.querySelector('.pp-note__stamp');
+      if (stamp && note.updated_label) stamp.textContent = note.updated_label;
+      const state = card.querySelector('[data-pp-save-state]');
+      if (state) {
+        state.dataset.state = 'saved';
+        state.textContent = note.updated_label ? `ذخیره شد · ${note.updated_label}` : 'ذخیره شد';
+      }
+      if (form) form.dataset.synced = '1';
+    }
+
+    if (openButton) {
+      openButton.addEventListener('click', () => {
+        fill(picker ? picker.value : (notesData[0] && notesData[0].id));
+        openModal();
+        if (bodyField && typeof bodyField.focus === 'function') bodyField.focus();
+      });
+    }
+
+    notesModal.querySelectorAll('[data-pp-notes-close]').forEach(button => {
+      button.addEventListener('click', () => closeModal());
+    });
+
+    picker?.addEventListener('change', () => {
+      // Drop what has not been applied before loading the next note, so a
+      // half-typed edit can never land on the wrong note.
+      fill(picker.value);
+    });
+
+    editor?.addEventListener('submit', async event => {
+      event.preventDefault();
+      const button = editor.querySelector('button[type="submit"], .pp-btn--primary');
+      if (button) { button.disabled = true; button.dataset.label = button.textContent; button.textContent = 'در حال اعمال…'; }
+      paintEditor('saving', 'در حال ذخیره…');
+      try {
+        const payload = await post(editor.getAttribute('action'), formFields(editor));
+        const note = payload.note || {};
+        const known = byId.get(String(note.id));
+        if (known) {
+          known.revision = note.revision;
+          known.title = note.title ?? known.title;
+          known.body = note.body ?? known.body;
+          known.updated_label = note.updated_label || known.updated_label;
+        }
+        if (revisionField) revisionField.value = String(note.revision);
+        refreshCard(note);
+        paintEditor('saved', note.updated_label ? `ذخیره شد · ${note.updated_label}` : 'ذخیره شد');
+        announce(noteMessage, 'تغییرات یادداشت اعمال شد.', false);
+        closeModal();
+      } catch (error) {
+        paintEditor('error', error.message);
+        announce(noteMessage, error.message, true);
+      } finally {
+        if (button) { button.disabled = false; button.textContent = button.dataset.label || 'اعمال تغییرات'; }
       }
     });
   }
@@ -776,7 +916,13 @@
       try {
         await post(form.getAttribute('action'), formFields(form));
         container?.remove();
-        if (isNote) { noteCount(); announce(noteMessage, 'یادداشت حذف شد.', false); }
+        if (isNote) {
+          if (notesSection && notesSection.dataset.ppNotesTotal) {
+            notesSection.dataset.ppNotesTotal = String(Math.max(0, Number(notesSection.dataset.ppNotesTotal) - 1));
+          }
+          noteCount();
+          announce(noteMessage, 'یادداشت حذف شد.', false);
+        }
         else { taskCounts(); applyTaskFilter(); announce(taskMessage, 'کار حذف شد.', false); }
       } catch (error) {
         form.dataset.busy = '';

@@ -145,6 +145,32 @@ ok(str_contains($proPage['body'], '>نسخه<') && str_contains($proPage['body']
 preg_match('~<span class="pp-task__box"[^>]*>.*?<svg.*?</svg>~s', $proPage['body'], $tick);
 ok(isset($tick[0]), 'the completion control contains a drawn tick, not a coloured square');
 ok(str_contains($tick[0] ?? '', 'M5 12.6'), 'which is the tick path itself');
+// R3: the notes rail, the header line, and the page every note lives on.
+ok(str_contains($proPage['body'], 'pp-notes__railcard'), 'the notes sit in a card of their own under the writing box');
+ok(str_contains($proPage['body'], 'data-pp-notes-tally'), 'with a tally of how many of them it is showing');
+$railStart = strpos($proPage['body'], 'pp-notes__rail"');
+$railHtml = $railStart === false ? '' : substr($proPage['body'], $railStart, 40000);
+ok(substr_count($railHtml, 'data-pp-note ') <= 7, 'the rail never holds more than seven notes');
+ok(str_contains($proPage['body'], 'pp-head__line'), 'the badges and the two buttons share one line');
+ok(str_contains($proPage['body'], 'pp-head__brief'), 'and a written brief sits under them');
+ok(str_contains($proPage['body'], 'pp-note__stamp'), 'each note states when it was last touched');
+ok(str_contains($proPage['body'], 'class="nv-layer"') === false, 'the menu layer is the script\'s to add, not the server\'s');
+
+$notesPath = '/dashboard/projects/'.$state['pro_project'].'/notes';
+$notesPage = req('GET', $notesPath, [], $pro['sid']);
+ok($notesPage['status'] === 200, 'the all-notes page answers its owner', (string)$notesPage['status']);
+ok(str_contains($notesPage['body'], 'همهٔ یادداشت‌ها'), 'titled for what it lists');
+ok(str_contains($notesPage['body'], 'data-pp-notes-modal'), 'with the edit popup in the page');
+ok(str_contains($notesPage['body'], 'data-pp-notes-data'), 'and the notes it edits, as data');
+ok(str_contains($notesPage['body'], 'بازگشت به سازمان پروژه'), 'a way back to the hub, beside the title');
+ok(str_contains($notesPage['body'], 'ویرایش یادداشت‌ها'), 'and the button that opens the popup');
+ok(str_contains($notesPage['body'], 'pp-notes__rail--all'), 'the same cards, laid out as a board');
+$freeNotes = req('GET', '/dashboard/projects/'.$state['free_project'].'/notes', [], $free['sid']);
+ok($freeNotes['status'] === 200, 'a Free account reaches its own notes page', (string)$freeNotes['status']);
+$stolenNotes = req('GET', $notesPath, [], $free['sid']);
+ok($stolenNotes['status'] === 404, 'and another account\'s is not found', (string)$stolenNotes['status']);
+$anonNotes = req('GET', $notesPath);
+ok($anonNotes['status'] === 303, 'a visitor is sent to login', (string)$anonNotes['status']);
 ok(str_contains($proPage['body'], 'pp-lock__list') === false, 'a Pro owner gets no lock list');
 preg_match('~productivity\.js\?v=(\d+)~', $proPage['body'], $ver);
 ok(isset($ver[1]) && (int)$ver[1] > 1000, 'and the page loads the script, cache-keyed by its own file stamp', $ver[1] ?? '');

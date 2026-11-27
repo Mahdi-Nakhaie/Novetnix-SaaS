@@ -21,6 +21,19 @@ $css = (string)file_get_contents($file);
 $base = $argv[2] ?? (dirname($file).'/design-system.css');
 $baseCss = is_file($base) ? (string)file_get_contents($base) : '';
 
+function css_split_selectors(string $prelude): array {
+    $parts = []; $depth = 0; $current = ''; $len = strlen($prelude);
+    for ($i = 0; $i < $len; $i++) {
+        $char = $prelude[$i];
+        if ($char === '(' || $char === '[') $depth++;
+        elseif ($char === ')' || $char === ']') $depth = max(0, $depth - 1);
+        if ($char === ',' && $depth === 0) { $parts[] = $current; $current = ''; continue; }
+        $current .= $char;
+    }
+    $parts[] = $current;
+    return $parts;
+}
+
 function css_scan(string $css, array $at = []): array {
     $css = (string)preg_replace('~/\*.*?\*/~s', '', $css);
     $rules = [];
@@ -41,7 +54,7 @@ function css_scan(string $css, array $at = []): array {
             $rules = array_merge($rules, css_scan($body, array_merge($at, [trim(substr($prelude, 6))])));
         } elseif ($prelude !== '' && $prelude[0] !== '@') {
             $selectors = [];
-            foreach (explode(',', $prelude) as $selector) $selectors[] = (string)preg_replace('~\s+~', ' ', trim($selector));
+            foreach (css_split_selectors($prelude) as $selector) $selectors[] = (string)preg_replace('~\s+~', ' ', trim($selector));
             $decls = [];
             foreach (explode(';', $body) as $pair) {
                 if (!str_contains($pair, ':')) continue;
@@ -125,9 +138,9 @@ $rows = [
     ['Input text',            $panel.' .pp-hub input[type="text"]', 'font-size'],
     ['Button text',           $panel.' .pp-btn',                  'font-size'],
     ['Metadata value',        $panel.' .pp-meta__row dd',         'font-size'],
-    ['Metadata (previous)',   $panel.' .pp-head__meta dd',        'font-size'],
+    ['Header brief',          $panel.' .pp-head__brief',          'font-size'],
     ['Metadata label',        $panel.' .pp-meta__row dt',         'font-size'],
-    ['Metadata label (prev)', $panel.' .pp-head__meta dt',        'font-size'],
+    ['Rail card text',        $panel.' .pp-note__body textarea',  'font-size'],
     ['Chip text',             $panel.' .pp-chip',                 'font-size'],
     ['Dropdown item',         $js.' .pp-select__option',          'font-size'],
     ['Dropdown item (prev)',  $js.' .pp-select__option',          'min-height'],
@@ -135,7 +148,9 @@ $rows = [
     ['Save indicator',        $panel.' .pp-save-state',           'font-size'],
     ['Input height',          $panel.' .pp-hub input[type="text"]', 'min-height'],
     ['Button height',         $panel.' .pp-btn',                  'min-height'],
-    ['Select height (native)', $panel.' .pp-select select',       'min-height'],
+    ['Select (native)',       $panel.' :is(.pp-select, .nv-select) select', 'font-size'],
+    ['Select height (native)', $panel.' :is(.pp-select, .nv-select) select', 'min-height'],
+    ['Select trigger height', $js.' .pp-select__trigger',         'min-height'],
     ['Card padding',          $panel.' .pp-card',                 'padding'],
 ];
 

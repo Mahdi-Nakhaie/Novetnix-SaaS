@@ -31,6 +31,24 @@ function ok(bool $condition, string $label): void {
 // enough: rules keep the media conditions around them and are resolved in source
 // order, which is exactly how the browser decides between two matching rules of
 // equal specificity.
+// Split a selector list on the commas that separate selectors — not on the
+// ones inside :is(...), :not(...) or an attribute value.
+function css_split_selectors(string $prelude): array {
+    $parts = [];
+    $depth = 0;
+    $current = '';
+    $len = strlen($prelude);
+    for ($i = 0; $i < $len; $i++) {
+        $char = $prelude[$i];
+        if ($char === '(' || $char === '[') $depth++;
+        elseif ($char === ')' || $char === ']') $depth = max(0, $depth - 1);
+        if ($char === ',' && $depth === 0) { $parts[] = $current; $current = ''; continue; }
+        $current .= $char;
+    }
+    $parts[] = $current;
+    return $parts;
+}
+
 function css_scan(string $css, array $at = []): array {
     $css = (string)preg_replace('~/\*.*?\*/~s', '', $css);
     $rules = [];
@@ -58,7 +76,7 @@ function css_scan(string $css, array $at = []): array {
             $rules = array_merge($rules, css_scan($body, array_merge($at, [trim(substr($prelude, 6))])));
         } elseif ($prelude !== '' && $prelude[0] !== '@') {
             $selectors = [];
-            foreach (explode(',', $prelude) as $selector) {
+            foreach (css_split_selectors($prelude) as $selector) {
                 $selectors[] = (string)preg_replace('~\s+~', ' ', trim($selector));
             }
             $decls = [];
@@ -420,38 +438,54 @@ foreach ($widths as $width) {
     $columns = effective($rules, $panel.' .pp-cols', 'grid-template-columns', $width) ?? '';
     $inner = content_width($width);
     if ($width > 1080) {
-        ok(substr_count($columns, 'minmax') === 2, "{$width}px: notes and tags share a balanced two-column row");
+        ok(substr_count($columns, 'minmax') === 2, "{$width}px: organisation and the figures share a balanced two-column row");
         preg_match_all('~minmax\(0, ([\d.]+)fr\)~', $columns, $fr);
         ok((float)($fr[1][0] ?? 0) >= 1.0 && (float)($fr[1][1] ?? 0) >= 0.8,
             "{$width}px: neither column is a sliver of the other");
-        $notesColumn = ($inner - 16) * (float)$fr[1][0] / array_sum(array_map('floatval', $fr[1]));
-        ok($notesColumn > 380, "{$width}px: a note card gets ".round($notesColumn).'px to breathe in');
+        $leftColumn = ($inner - 16) * (float)$fr[1][0] / array_sum(array_map('floatval', $fr[1]));
+        ok($leftColumn > 380, "{$width}px: organisation gets ".round($leftColumn).'px to breathe in');
     } else {
         ok($columns === 'minmax(0, 1fr)', "{$width}px: the cards fold to one column instead of squeezing");
     }
     ok(str_contains($columns, 'minmax'), "{$width}px: the track may shrink below its content");
 }
 
-echo "\na note grid never asks for more width than the card has\n";
+echo "\nthe note rail scrolls sideways instead of growing taller\n";
 foreach ($widths as $width) {
-    $columns = effective($rules, $panel.' .pp-notes__list', 'grid-template-columns', $width) ?? '';
-    preg_match('~min\(100%, (\d+)px\)~', $columns, $m);
-    // Either the clamped auto-fill set, or the one-column stack the narrowest
-    // breakpoint declares — both keep a note inside the card.
-    ok(isset($m[1]) || $columns === 'minmax(0, 1fr)', "{$width}px: the note grid clamps its own minimum to the column", $columns);
-    $inner = content_width($width);
-    $pad = $width <= 360 ? 24.0 : ($width <= 760 ? 32.0 : 40.0);
-    $notesColumn = $width > 1080 ? ($inner - 16) * 1.15 / 2.0 : $inner;
-    $available = max(0.0, $notesColumn - $pad);
-    if (!isset($m[1])) {
-        ok(true, "{$width}px: one note takes the whole card by design, so no track can overflow");
-    } else {
-        $track = min((float)$m[1], $available);
-        $count = (int)max(1, floor(($available + 12) / ($track + 12)));
-        ok($count >= 1 && $count * $track + ($count - 1) * 12 <= $available + 0.5,
-            "{$width}px: {$count} note column(s) of ".round($track).'px fit in '.round($available).'px');
+    $rail = effective($rules, $panel.' .pp-notes__rail', 'overflow-x', $width) ?? '';
+    ok($rail === 'auto', "{$width}px: the rail is the thing that scrolls, not the page", $rail);
+    ok((effective($rules, $panel.' .pp-notes__rail', 'overflow-y', $width) ?? '') === 'hidden',
+        "{$width}px: and it never scrolls twice in the same box");
+    ok((effective($rules, $panel.' .pp-notes__rail', 'display', $width) ?? '') === 'flex',
+        "{$width}px: its cards sit on one line");
+    $basis = effective($rules, $panel.' .pp-notes__rail > .pp-note', 'flex-basis', $width) ?? '';
+    // The width the browser computes at this viewport, not the first number in
+    // the declaration: a clamp has a middle term and a min() has two.
+    $min = null;
+    if (preg_match('~clamp\(([\d.]+)rem, ([\d.]+)vw, ([\d.]+)rem\)~', $basis, $c)) {
+        $min = max((float)$c[1] * 16, min((float)$c[2] * $width / 100.0, (float)$c[3] * 16));
+    } elseif (preg_match('~min\(([\d.]+)rem, ([\d.]+)vw\)~', $basis, $m)) {
+        $min = min((float)$m[1] * 16, (float)$m[2] * $width / 100.0);
     }
-    ok(!str_contains($columns, 'max-content'), "{$width}px: a note is not sized to its longest line");
+    ok($min !== null, "{$width}px: a note keeps a stated width on the rail", $basis);
+    // A card wider than the screen would push the whole page sideways.
+    $inner = content_width($width);
+    if ($min !== null) ok($min <= $inner && $min >= 200.0,
+        "{$width}px: and that width (".round($min).'px) both fits '.round($inner).'px and holds text');
+    ok((effective($rules, $panel.' .pp-notes__rail > .pp-note', 'scroll-snap-align', $width) ?? '') === 'start',
+        "{$width}px: cards snap to the start, so one is never left half shown");
+    ok(!str_contains(effective($rules, $panel.' .pp-notes__rail > .pp-note', 'flex-basis', $width) ?? '', 'max-content'),
+        "{$width}px: a note is not sized to its longest line");
+}
+
+echo "\nthe all-notes page lays the same cards out as a board\n";
+foreach ($widths as $width) {
+    $columns = effective($rules, $panel.' .pp-notes__rail--all', 'grid-template-columns', $width) ?? '';
+    if ($width > 460) ok(str_contains($columns, 'auto-fill') && str_contains($columns, 'min(100%'), 
+        "{$width}px: the board fills its row with as many notes as fit", $columns);
+    else ok($columns === 'minmax(0, 1fr)', "{$width}px: and stands them in one column", $columns);
+    ok((effective($rules, $panel.' .pp-notes__rail--all', 'overflow', $width) ?? '') === 'visible',
+        "{$width}px: the board is not a second scroller");
 }
 
 echo "\na blank note cannot grow into a column of empty paper\n";
@@ -472,7 +506,7 @@ foreach ($widths as $width) {
     $bar = effective($rules, $panel.' .pp-task-bar', 'grid-template-columns', $width) ?? '';
     if ($width > 1180) ok(substr_count($bar, 'minmax') === 1 && substr_count($bar, 'auto') >= 1,
         "{$width}px: search, two filters and the reset share one line");
-    elseif ($width > 760) ok(str_contains($bar, 'minmax(0, 1fr)') && str_contains($bar, '11rem'), "{$width}px: the toolbar keeps its three fields");
+    elseif ($width > 760) ok(str_contains($bar, 'minmax(0, 1fr)') && str_contains($bar, '12rem'), "{$width}px: the toolbar keeps its three fields");
     elseif ($width > 460) ok(substr_count($bar, 'minmax') === 2, "{$width}px: the toolbar becomes search plus one filter row");
     else ok(substr_count($bar, 'minmax') === 1, "{$width}px: the toolbar is one full-width column");
     $controls = effective($rules, $panel.' .pp-form-grid--controls', 'grid-template-columns', $width) ?? '';
@@ -484,16 +518,26 @@ foreach ($widths as $width) {
         "{$width}px: a description is clamped to two lines");
 }
 
-echo "\nthe header and the metadata card each state their own shape at every width\n";
+echo "\nthe header is three bands, and its one line holds badges and actions\n";
 foreach ($widths as $width) {
-    $top = effective($rules, $panel.' .pp-top', 'grid-template-columns', $width) ?? '';
-    if ($width > 1180) ok(substr_count($top, 'minmax') === 2,
-        "{$width}px: the title and the figures sit in two tracks", $top);
-    else ok($top === 'minmax(0, 1fr)', "{$width}px: the figures move under the title rather than squeeze", $top);
-    $columns = effective($rules, $panel.' .pp-head', 'grid-template-columns', $width) ?? '';
-    if ($width > 1080) ok(substr_count($columns, 'minmax') === 1 && str_contains($columns, 'auto'),
-        "{$width}px: the actions sit beside the title, not under a stretched copy", $columns);
-    else ok($columns === 'minmax(0, 1fr)', "{$width}px: the header becomes one column", $columns);
+    ok((effective($rules, $panel.' .pp-head', 'display', $width) ?? '') === 'flex',
+        "{$width}px: the header stacks its own bands");
+    ok((effective($rules, $panel.' .pp-head', 'flex-direction', $width) ?? '') === 'column',
+        "{$width}px: in reading order");
+    // Badges and actions share a row while the row can hold them both.
+    $line = effective($rules, $panel.' .pp-head__line', 'display', $width) ?? '';
+    ok($line === 'flex', "{$width}px: badges and the two buttons sit on one line", $line);
+    ok((effective($rules, $panel.' .pp-head__line', 'flex-wrap', $width) ?? '') === 'wrap',
+        "{$width}px: which wraps only when it truly runs out of room");
+    $chips = effective($rules, $panel.' .pp-head__chips', 'flex-basis', $width) ?? '';
+    ok(str_contains($chips, 'auto') || $chips === '', "{$width}px: the badges take the room they need", $chips);
+    $actions = effective($rules, $panel.' .pp-head__actions', 'flex-basis', $width) ?? '';
+    ok(str_contains($actions, 'auto') || $actions === '', "{$width}px: and the buttons keep their own width", $actions);
+    // The brief under them is prose, so it has to be readable and bounded.
+    $brief = size_of($rules, $panel.' .pp-head__brief', $width);
+    ok($brief >= 17.0, "{$width}px: the brief reads at body size (".round($brief).'px)');
+    $measure = effective($rules, $panel.' .pp-head__brief', 'max-inline-size', $width) ?? '';
+    ok(str_contains($measure, 'ch'), "{$width}px: and stops short of a full-screen measure", $measure);
     // The title is stated in rem on purpose: the design system lowers its
     // heading tokens below 768px, and a page title must not shrink there.
     $title = size_of($rules, $panel.' .pp-head h1', $width);
@@ -530,18 +574,18 @@ echo "\nthe screen's text is larger than the screen it replaced\n";
 {
     foreach ([320, 768, 1440] as $width) {
         $floors = [
-            '.pp-task__title'   => [18.0, 'a task title'],
-            '.pp-note__title input' => [17.0, 'a note title'],
-            '.pp-note__body textarea' => [17.0, 'note text'],
-            '.pp-task__desc'    => [17.0, 'a task description'],
-            '.pp-field__label'  => [17.0, 'a field label'],
-            '.pp-card__head h2' => [20.0, 'a card heading'],
-            '.pp-task__meta'    => [15.0, 'task metadata'],
-            '.pp-save-state'    => [14.0, 'the save indicator'],
-            '.pp-tag'           => [15.0, 'a tag chip'],
-            '.pp-card__head p'  => [17.0, 'a card lead'],
-            '.pp-meta__row dd'  => [16.0, 'a metadata value'],
-            '.pp-meta__row dt'  => [15.0, 'a metadata label'],
+            '.pp-task__title'   => [20.0, 'a task title'],
+            '.pp-note__title input' => [19.0, 'a note title'],
+            '.pp-note__body textarea' => [18.0, 'note text'],
+            '.pp-task__desc'    => [19.0, 'a task description'],
+            '.pp-field__label'  => [20.0, 'a field label'],
+            '.pp-card__head h2' => [24.0, 'a card heading'],
+            '.pp-task__meta'    => [17.0, 'task metadata'],
+            '.pp-save-state'    => [16.0, 'the save indicator'],
+            '.pp-tag'           => [17.0, 'a tag chip'],
+            '.pp-card__head p'  => [19.0, 'a card lead'],
+            '.pp-meta__row dd'  => [18.0, 'a metadata value'],
+            '.pp-meta__row dt'  => [17.0, 'a metadata label'],
         ];
         $small = [];
         foreach ($floors as $selector => [$min, $label]) {
@@ -566,8 +610,9 @@ echo "\nthe popup layer is a layer, not a card overflow\n";
     ok(effective($rules, $panel.' .pp-layer', 'position', 1366) === 'fixed', 'the menu layer is fixed to the viewport');
     ok((effective($rules, $panel.' .pp-layer', 'pointer-events', 1366) ?? '') === 'none', 'and ignores pointer events itself');
     ok((effective($rules, $panel.' .pp-layer > *', 'pointer-events', 1366) ?? '') === 'auto', 'while its popups accept them');
-    ok(preg_match('~\.pp-layer\s*\{[^}]*z-index:\s*var\(--nv-z-overlay\)~s', $css) === 1, 'the layer sits on the overlay step of the z scale');
-    ok(preg_match('~body\.pp-js\.is-panel:not\(\.is-admin\) \.pp-select select\s*\{[^}]*opacity:\s*0~s', $css) === 1,
+    ok(preg_match('~\.pp-layer[^{]*\{[^}]*z-index:\s*var\(--nv-z-overlay\)~s', $css) === 1,
+        'the layer sits on the overlay step of the z scale');
+    ok(preg_match('~body\.(pp-js|nv-js)\.is-panel:not\(\.is-admin\) \.(pp|nv)-select select\s*,\s*body\.(pp-js|nv-js)[^{]*\{[^}]*opacity:\s*0~s', $css) === 1,
         'the native select is only hidden once the script can answer a click');
     ok(preg_match('~body\.is-panel:not\(\.is-admin\) \.pp-select__trigger\s*\{\s*display:\s*none~s', $css) === 1,
         'and its styled trigger stays hidden until then');
@@ -578,14 +623,15 @@ echo "\nno browser default can reach the screen, with or without the script\n";
     // The styled trigger is only revealed once script can answer a click, so
     // the native control must already look native to NOVENTIX — otherwise a
     // failed script leaves a raw OS dropdown on a designed page.
-    $appearance = effective($rules, $panel.' .pp-select select', 'appearance', 1366) ?? '';
+    $shared = $panel.' :is(.pp-select, .nv-select) select';
+    $appearance = effective($rules, $shared, 'appearance', 1366) ?? '';
     ok($appearance === 'none', 'the native select draws no OS chrome', $appearance);
-    $arrow = effective($rules, $panel.' .pp-select select', 'background-image', 1366) ?? '';
+    $arrow = effective($rules, $shared, 'background-image', 1366) ?? '';
     ok(str_contains($arrow, 'svg'), 'and carries the system chevron instead', substr($arrow, 0, 40));
-    $selectText = size_of($rules, $panel.' .pp-select select', 1366);
-    ok($selectText >= 17.0, 'a select reads at field size ('.round($selectText).'px)');
-    $selectHeight = px(effective($rules, $panel.' .pp-select select', 'min-height', 1366) ?? '') ?? 0.0;
-    ok($selectHeight >= 48.0, 'and keeps a field-height box ('.round($selectHeight).'px)');
+    $selectText = size_of($rules, $shared, 1366);
+    ok($selectText >= 19.0, 'a select reads at field size ('.round($selectText).'px)');
+    $selectHeight = px(effective($rules, $shared, 'min-height', 1366) ?? '') ?? 0.0;
+    ok($selectHeight >= 52.0, 'and keeps a field-height box ('.round($selectHeight).'px)');
     // The search field is one surface: the input inside it draws nothing.
     $searchBorder = effective($rules, $panel.' .pp-search input[type="search"]', 'border', 1366) ?? '';
     $searchBg = effective($rules, $panel.' .pp-search input[type="search"]', 'background', 1366)
@@ -600,7 +646,7 @@ echo "\nno browser default can reach the screen, with or without the script\n";
         "the browser's own clear glyph is removed");
     ok(str_contains($css, '.pp-search__clear'), 'and replaced by one this page draws itself');
     // A selected option is marked by a shape, not only by its surface.
-    ok(preg_match('~\.pp-select__option\[aria-selected="true"\]::after\s*\{[^}]*border-radius~s', $css) === 1,
+    ok(preg_match('~\[aria-selected="true"\](?:,\s*[^{,]+)*::after\s*\{[^}]*border-radius~s', $css) === 1,
         'a chosen option carries a mark of its own');
     // The tick is an icon, so completion never depends on the fill colour.
     ok(preg_match('~\.pp-task__box\s*\{[^}]*place-items:\s*center~s', $css) === 1, 'the tick is drawn inside its box');

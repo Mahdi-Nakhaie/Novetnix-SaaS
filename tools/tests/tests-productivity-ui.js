@@ -24,6 +24,7 @@ const ROOT = path.resolve(__dirname, '../..');
 const SCRIPT = path.join(ROOT, 'public/assets/productivity.js');
 const MARKUP = path.join(__dirname, 'productivity-fixture.html');
 const FREE_MARKUP = path.join(__dirname, 'productivity-fixture-free.html');
+const NOTES_MARKUP = path.join(__dirname, 'productivity-notes.html');
 const source = fs.readFileSync(SCRIPT, 'utf8');
 
 let pass = 0, fail = 0;
@@ -45,7 +46,7 @@ function boot(markup, options = {}) {
     const chosen = select.querySelector('option[selected]') || select.querySelector('option');
     if (chosen) select.value = chosen.getAttribute('value') ?? '';
   });
-  const root = dom.querySelector('[data-pp-hub]');
+  const root = dom.querySelector('[data-pp-hub], [data-pp-allnotes]');
   const calls = [];
   const assigned = [];
   const confirms = [];
@@ -155,8 +156,10 @@ function pressSubmit(form) {
     const state = note.querySelector('[data-pp-save-state]');
     const body = note.querySelector('textarea[name="body"]');
     ok(!!body, 'the note form is found');
-    ok(state.dataset.state === 'idle', 'it starts idle, showing the server\'s own stamp');
-    ok(state.textContent.includes('آخرین ویرایش'), 'and that stamp is the server\'s last-edit label', state.textContent);
+    ok(state.dataset.state === 'idle', 'it starts idle, saying what the box does');
+    ok((note.querySelector('.pp-note__stamp') || {}).textContent?.match(/[۰-۹]/),
+        'and the note\'s own date sits in its top strip', (note.querySelector('.pp-note__stamp') || {}).textContent);
+    ok(state.textContent.includes('ذخیرهٔ خودکار'), 'while the foot of the card names the save mode', state.textContent);
     const original = body.value;
     body.value = 'متن تازه';
     body.dispatch('input');
@@ -233,6 +236,9 @@ function pressSubmit(form) {
     });
     const task = root.querySelectorAll('[data-pp-task]')[1];
     const status = task.querySelector('select[name="status"]');
+    // The fixture's deadlines are relative to the day it was rendered, so the
+    // deadline to check is the one the page actually carries.
+    const dueValue = task.querySelector('input[name="due_at"]').value;
     ok(status.value === 'in_progress', 'the row starts on the status the server rendered', status.value);
     status.value = 'open';
     status.dispatch('change');
@@ -240,7 +246,7 @@ function pressSubmit(form) {
     ok(calls.length === 1, 'the status change is posted on its own');
     ok(calls[0].body.get('status') === 'open', 'with the chosen status');
     ok(calls[0].body.get('priority') === 'normal', 'and the untouched priority travels with it');
-    ok(calls[0].body.get('due_at') === '2026-12-01', 'as does the deadline', calls[0].body.get('due_at'));
+    ok(calls[0].body.get('due_at') === dueValue, 'as does the deadline, unchanged', calls[0].body.get('due_at'));
 
     const priority = task.querySelector('select[name="priority"]');
     priority.value = 'low';
@@ -548,6 +554,84 @@ function pressSubmit(form) {
     ok(form.querySelector('[data-pp-select]') && form.querySelector('[data-pp-date]'),
       'its selects and its deadline use the shared controls');
     ok(task.querySelector('.pp-task__delete') !== null, 'deleting lives in the row, not in the edit form');
+  }
+
+  console.log('\nthe notes leave the box they were written in');
+  {
+    const { root } = boot(markup);
+    const section = root.querySelector('[data-pp-notes]');
+    const create = root.querySelector('[data-pp-note-create]');
+    const rail = root.querySelector('[data-pp-notes-list]');
+    ok(!!create && !!rail, 'the writing box and the rail are two different things');
+    let ancestor = rail.parentNode;
+    let insideCreate = false;
+    while (ancestor) { if (ancestor === create) { insideCreate = true; break; } ancestor = ancestor.parentNode; }
+    ok(!insideCreate, 'the rail is not inside the box you type in');
+    ok(rail.querySelectorAll('[data-pp-note]').length <= 7, 'the rail holds at most seven notes',
+      rail.querySelectorAll('[data-pp-note]').length);
+    ok(section.dataset.ppNotesTotal !== undefined, 'while the section knows how many there are in all');
+    const tally = root.querySelector('[data-pp-notes-tally]');
+    ok(!!tally && /یادداشت/.test(tally.textContent), 'and the foot says how many of them it shows', tally && tally.textContent);
+    ok(!!root.querySelector('.pp-notes__all'), 'with the way to the rest of them');
+  }
+
+  console.log('\nthe all-notes page lists them and edits them in a popup');
+  {
+    const notesHtml = fs.readFileSync(NOTES_MARKUP, 'utf8');
+    const saved = [];
+    const { root } = boot(notesHtml, {
+      payload: (url, init) => {
+        const body = init && init.body;
+        let fields = {};
+        if (body && typeof body.forEach === 'function') body.forEach((value, key) => { fields[key] = value; });
+        saved.push({ url, fields });
+        return { ok: true, body: { ok: true, note: { id: Number(fields.id), revision: Number(fields.revision) + 1, title: fields.title, body: fields.body, updated_label: '۱۴۰۵/۰۹/۰۶' } } };
+      },
+    });
+    ok(root.getAttribute('data-pp-allnotes') !== null, 'the page is the all-notes one');
+    ok(!!root.querySelector('.pp-notes__rail--all'), 'its notes are laid out as a board');
+    ok(root.textContent.includes('همهٔ یادداشت‌ها'), 'titled for what it lists');
+    const back = root.querySelectorAll('a').find(link => (link.getAttribute('href') || '').includes('/dashboard/projects/'));
+    ok(!!back, 'with a way back to the organisation screen', back && back.textContent);
+    const dialog = root.querySelector('[data-pp-notes-modal]');
+    ok(!!dialog, 'the popup is in the page');
+    ok(dialog.getAttribute('open') === null, 'and starts closed');
+    const open = root.querySelector('[data-pp-notes-edit]');
+    ok(!!open, 'the edit button exists');
+    open.click();
+    ok(dialog.getAttribute('open') !== null, 'clicking it opens the popup');
+    const title = dialog.querySelector('[data-pp-notes-editor-title]');
+    const body = dialog.querySelector('[data-pp-notes-editor-body]');
+    const idField = dialog.querySelector('[data-pp-notes-editor-id]');
+    const revision = dialog.querySelector('[data-pp-notes-editor-revision]');
+    ok(title.value !== '' || body.value !== '', 'the current note is already in the fields');
+    const firstId = idField.value;
+    ok(Number(revision.value) > 0, 'with the revision it was read at');
+    title.value = 'عنوان تازه';
+    body.value = 'متن تازه';
+    const picker = dialog.querySelector('select[data-pp-notes-picker], [data-pp-notes-picker] select');
+    ok(!!picker, 'the popup can choose which note to edit');
+    if (picker.querySelectorAll('option').length > 1) {
+      picker.value = picker.querySelectorAll('option')[1].getAttribute('value');
+      picker.dispatch('change');
+      ok(idField.value !== firstId, 'and choosing another one loads that note');
+    }
+    title.value = 'عنوان تازه';
+    body.value = 'متن تازه';
+    const revisionRead = Number(revision.value);
+    dialog.querySelector('[data-pp-notes-editor]').dispatch('submit', { preventDefault() {} });
+    await DRAIN();
+    const sent = saved.find(call => call.fields && call.fields.action === 'save');
+    ok(!!sent, 'applying sends the note to the server', saved.length);
+    ok(sent && sent.fields.id === idField.value, 'for the note that was chosen');
+    ok(sent && String(sent.fields.title) === 'عنوان تازه', 'with the new title');
+    ok(sent && String(sent.fields.body) === 'متن تازه', 'and the new body');
+    ok(sent && Number(sent.fields.revision) === revisionRead, 'carrying the revision it read');
+    ok(dialog.getAttribute('open') === null, 'and closing the popup when the server accepts it');
+    const card = root.querySelector(`[data-pp-note][data-id="${idField.value}"]`);
+    ok(card && card.querySelector('textarea[name="body"]').value === 'متن تازه', 'the card behind it shows the new text');
+    ok(card && Number(card.querySelector('[data-pp-note-form] input[name="revision"]').value) > 1,
+      'and its revision moved on, so the next save cannot collide');
   }
 
   console.log('\n----------------------------------------');

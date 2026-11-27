@@ -65,5 +65,10 @@ $_SESSION['uid'] = (int)$free['id'];
 ob_start(); pp_project_page($free, pp_project_row((int)$free['id'], $freeProject)); $freeHtml = ob_get_clean();
 file_put_contents($out.'/productivity-fixture-free.html', $freeHtml);
 
+// The all-notes page, with the popup that edits them.
+$_SESSION['uid'] = (int)$pro['id'];
+ob_start(); pp_notes_page($pro, pp_project_row((int)$pro['id'], $proProject)); $notesHtml = ob_get_clean();
+file_put_contents($out.'/productivity-notes.html', $notesHtml);
+
 @unlink($db);
-echo 'wrote '.strlen($proHtml).' bytes (pro) and '.strlen($freeHtml).' bytes (free) to '.$out."\n";
+echo 'wrote '.strlen($proHtml).' bytes (pro), '.strlen($freeHtml).' bytes (free) and '.strlen($notesHtml).' bytes (notes) to '.$out."\n";

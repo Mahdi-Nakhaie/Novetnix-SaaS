@@ -61,6 +61,13 @@ function route(): void {
         if (!$projectRow) { page_not_found(); return; }
         head_page('سازمان پروژه · '.$projectRow['title'],'',true); notice(); pp_project_page($u,$projectRow); foot_page(true); return;
     }
+    // Every note of one project, with the popup that edits them. The project is
+    // resolved with the account's own id, exactly as above.
+    if (preg_match('~^dashboard/projects/([1-9][0-9]*)/notes$~D',$path,$notesMatch)) {
+        $u=require_user(); $projectRow=pp_project_row((int)$u['id'],(int)$notesMatch[1]);
+        if (!$projectRow) { page_not_found(); return; }
+        head_page('همهٔ یادداشت‌ها · '.$projectRow['title'],'',true); notice(); pp_notes_page($u,$projectRow); foot_page(true); return;
+    }
     $public=[''=>'home','courses'=>'courses','course'=>'course','projects'=>'projects','project'=>'project','about'=>'about','contact'=>'contact','community'=>'community','login'=>'login','verify'=>'verify'];
     if ($path==='' ) { head_page('یادگیری پایتون و هوش مصنوعی با پروژهٔ واقعی','Noventix؛ میزکار کد آنلاین، دوره‌های پروژه‌محور پایتون و هوش مصنوعی و مسیر یادگیری گام‌به‌گام به زبان فارسی. بدون نصب، مستقیم در مرورگر شروع کن.',false,true); notice(); page_landing(); foot_page(); return; }
     if ($path==='landing') { header('Location: '.url(''),true,301); return; }

@@ -169,13 +169,21 @@ function pp_organize_section(array $u,array $project,array $rules): void {
 
 /* ---- Sticky notes ------------------------------------------------------- */
 
+// How many notes the rail on the hub shows before "all notes" takes over.
+const PP_NOTES_RAIL = 7;
+
 function pp_notes_section(array $u,array $project): void {
     $userId=(int)$u['id']; $projectId=(int)$project['project_id'];
     $notes=pp_notes($userId,$projectId);
-    echo '<section class="pp-card pp-notes" aria-labelledby="pp-notes-title" data-pp-notes data-project="'.$projectId.'">';
+    $rail=array_slice($notes,0,PP_NOTES_RAIL);
+    $allHref=url('dashboard/projects/'.$projectId.'/notes');
+
+    echo '<section class="pp-card pp-notes" aria-labelledby="pp-notes-title" data-pp-notes data-project="'.$projectId.'" data-pp-notes-total="'.count($notes).'">';
     pp_card_head('pp-notes-title','note','یادداشت‌ها','فکرها، تصمیم‌ها و نکته‌های این پروژه؛ مستقل از کارها.','<span class="pp-count" data-pp-note-count>'.fa(count($notes)).'</span>');
     echo '<p class="pp-status" role="status" aria-live="polite" data-pp-note-message></p>';
 
+    // The box you write in. What you write never stacks up inside it: it lands
+    // in the rail below, which is its own surface.
     echo '<form class="pp-note-create" action="'.h(url('workspace/notes')).'" method="post" data-pp-note-create><input type="hidden" name="csrf" value="'.h(csrf()).'"><input type="hidden" name="action" value="create"><input type="hidden" name="project_id" value="'.$projectId.'">'
         .'<div class="pp-note-create__fields">'
         .'<label class="pp-note-create__title"><span>عنوان</span><input name="title" maxlength="'.PP_NOTE_TITLE_CHARS.'" placeholder="عنوان (اختیاری)" autocomplete="off"></label>'
@@ -183,22 +191,41 @@ function pp_notes_section(array $u,array $project): void {
         .'</div>'
         .'<div class="pp-note-create__foot"><small>متن یا عنوان کافی است.</small><button class="pp-btn pp-btn--primary pp-btn--sm">افزودن یادداشت</button></div></form>';
 
-    echo '<div class="pp-notes__empty"'.($notes?' hidden':'').' data-pp-notes-empty><span aria-hidden="true">'.panel_icon('note',24).'</span><strong>هنوز یادداشتی نداری</strong><p>یک نکته یا تصمیم پروژه را همین بالا بنویس؛ همان لحظه ذخیره می‌شود.</p></div>';
+    // The rail: a card of its own, scrolled sideways.
+    echo '<div class="pp-notes__railcard">';
+    echo '<div class="pp-notes__railhead"><h3 id="pp-notes-rail-title">یادداشت‌های این پروژه</h3>'
+        .'<p>'.($notes ? 'برای دیدن بقیه، نوار را افقی بکش.' : 'هنوز چیزی این‌جا نیست.').'</p></div>';
 
-    echo '<ul class="pp-notes__list" data-pp-notes-list>';
-    foreach ($notes as $note) pp_note_item($note);
-    echo '</ul></section>';
+    echo '<div class="pp-notes__empty"'.($notes?' hidden':'').' data-pp-notes-empty><span aria-hidden="true">'.panel_icon('note',28).'</span><strong>هنوز یادداشتی نداری</strong><p>یک نکته یا تصمیم پروژه را در کادر بالا بنویس؛ همان لحظه ذخیره می‌شود و همین‌جا می‌نشیند.</p></div>';
+
+    echo '<ul class="pp-notes__rail" data-pp-notes-list aria-labelledby="pp-notes-rail-title">';
+    foreach ($rail as $note) pp_note_item($note);
+    echo '</ul>';
+
+    echo '<footer class="pp-notes__foot">'
+        .'<span class="pp-notes__tally" data-pp-notes-tally>'.pp_notes_tally(count($rail),count($notes)).'</span>'
+        .'<a class="pp-btn pp-btn--ghost pp-btn--sm pp-notes__all" href="'.h($allHref).'">همهٔ یادداشت‌ها</a>'
+        .'</footer>';
+    echo '</div></section>';
+}
+
+// "۲ از ۹ یادداشت" while there are more than the rail holds, the total otherwise.
+function pp_notes_tally(int $shown,int $total): string {
+    if ($total === 0) return 'بدون یادداشت';
+    if ($total > $shown) return fa($shown).' از '.fa($total).' یادداشت';
+    return fa($total).' یادداشت';
 }
 
 function pp_note_item(array $note): void {
     $id=(int)$note['id'];
     echo '<li class="pp-note" id="note-'.$id.'" data-pp-note data-id="'.$id.'" data-revision="'.(int)$note['revision'].'">';
     echo '<div class="pp-note__top"><span class="pp-note__pin" aria-hidden="true"></span>';
+    echo '<p class="pp-note__stamp">'.h(jdate((string)$note['updated_at'])).'</p>';
     echo '<form class="pp-note__delete" action="'.h(url('workspace/notes')).'" method="post" data-pp-form><input type="hidden" name="csrf" value="'.h(csrf()).'"><input type="hidden" name="action" value="delete"><input type="hidden" name="id" value="'.$id.'"><input type="hidden" name="project_id" value="'.(int)$note['project_id'].'"><input type="hidden" name="revision" value="'.(int)$note['revision'].'"><button class="pp-chip-btn" data-confirm="'.h('این یادداشت حذف شود؟ متن آن پاک می‌شود و بازگشتی ندارد.').'" aria-label="حذف یادداشت">'.panel_icon('trash',20).'</button></form></div>';
     echo '<form class="pp-note__form" action="'.h(url('workspace/notes')).'" method="post" data-pp-note-form><input type="hidden" name="csrf" value="'.h(csrf()).'"><input type="hidden" name="action" value="save"><input type="hidden" name="id" value="'.$id.'"><input type="hidden" name="project_id" value="'.(int)$note['project_id'].'"><input type="hidden" name="revision" value="'.(int)$note['revision'].'">';
     echo '<label class="pp-note__title"><span class="sr-only">عنوان یادداشت</span><input name="title" maxlength="'.PP_NOTE_TITLE_CHARS.'" value="'.h((string)$note['title']).'" placeholder="بدون عنوان" autocomplete="off"></label>';
     echo '<label class="pp-note__body"><span class="sr-only">متن یادداشت</span><textarea name="body" rows="3" maxlength="'.PP_NOTE_BODY_CHARS.'" placeholder="متن یادداشت">'.h((string)$note['body']).'</textarea></label>';
-    echo '<div class="pp-note__foot"><span class="pp-save-state" data-pp-save-state data-state="idle">آخرین ویرایش: '.h(jdate((string)$note['updated_at'])).'</span><button class="pp-btn pp-btn--ghost pp-btn--sm">ذخیره</button></div></form>';
+    echo '<div class="pp-note__foot"><span class="pp-save-state" data-pp-save-state data-state="idle">ذخیرهٔ خودکار روشن</span><button class="pp-btn pp-btn--ghost pp-btn--sm">ذخیره</button></div></form>';
     echo '</li>';
 }
 
@@ -306,6 +333,13 @@ function pp_task_item(array $task,array $labels): void {
 
 /* ---- The page ----------------------------------------------------------- */
 
+// The one script every page here needs, cache-keyed by the file itself so a
+// deploy can never hide behind a version string nobody bumped.
+function pp_script_tag(string $file): string {
+    $stamp=@filemtime(__DIR__.'/../public/assets/'.$file);
+    return '<script src="/assets/'.h($file).'?v='.($stamp===false?'1':(string)$stamp).'" defer></script>';
+}
+
 function pp_project_page(array $u,array $project): void {
     $userId=(int)$u['id']; $projectId=(int)$project['project_id'];
     $rules=pp_organize_rules($u);
@@ -313,46 +347,128 @@ function pp_project_page(array $u,array $project): void {
     $categoryName='';
     if ($project['category_id']!==null) foreach ($categories as $category) if ((int)$category['id']===(int)$project['category_id']) $categoryName=(string)$category['name'];
     $tags=pp_project_tags($userId,$projectId);
-    $notesCount=count(pp_notes($userId,$projectId));
+    $notes=pp_notes($userId,$projectId);
     $taskRows=pp_tasks($userId,$projectId);
 
-    // Same rule as the panel stylesheet: the cache key follows the file, so a
-    // deploy can never be hidden behind a version string nobody bumped.
-    $scriptStamp=@filemtime(__DIR__.'/../public/assets/productivity.js');
-    echo '<script src="/assets/productivity.js?v='.($scriptStamp===false?'1':(string)$scriptStamp).'" defer></script>';
+    $openTasks=0; $doneTasks=0;
+    foreach ($taskRows as $task) { if ($task['status']==='done') $doneTasks++; else $openTasks++; }
+
+    echo pp_script_tag('productivity.js');
     echo '<main class="panel-content pp-hub" data-pp-hub data-project="'.$projectId.'" data-csrf="'.h(csrf()).'">';
     echo '<a class="pp-back" href="'.h(url('dashboard/projects')).'">'.panel_icon('chevron',18).' بازگشت به پروژه‌ها</a>';
 
-    // The header states what the project is and the two ways out of it; every
-    // figure the page knows lives in the metadata card beside it, once.
-    echo '<div class="pp-top">';
-    echo '<header class="pp-head"><div class="pp-head__copy"><span class="pn-eyebrow">سازمان پروژه</span><h1>'.h((string)$project['title']).'</h1><ul class="pp-head__chips">';
-    if ((int)$project['catalog_index']>=100) echo '<li class="pp-head__chip">'.panel_icon('badge',16).' پروژهٔ کاتالوگ '.fa((int)$project['catalog_index']-99).'</li>';
-    else echo '<li class="pp-head__chip">'.panel_icon('folder',16).' میزکار آزاد</li>';
-    if ($categoryName!=='') echo '<li class="pp-head__chip">'.panel_icon('folder',16).' '.h($categoryName).'</li>';
-    if (!$rules['paid']) echo '<li class="pp-head__chip pp-head__chip--lock">'.panel_icon('chain',16).' دسته و برچسب: پلن پرو</li>';
+    // -- The header: what the project is, then one line holding every badge and
+    //    both actions, then a brief that says something only this project can.
+    echo '<header class="pp-head">';
+    echo '<div class="pp-head__title"><span class="pn-eyebrow">سازمان پروژه</span><h1>'.h((string)$project['title']).'</h1></div>';
+    echo '<div class="pp-head__line"><ul class="pp-head__chips">';
+    if ((int)$project['catalog_index']>=100) echo '<li class="pp-head__chip">'.panel_icon('badge',18).' پروژهٔ کاتالوگ '.fa((int)$project['catalog_index']-99).'</li>';
+    else echo '<li class="pp-head__chip">'.panel_icon('folder',18).' میزکار آزاد</li>';
+    echo '<li class="pp-head__chip'.($categoryName===''?' pp-head__chip--muted':'').'">'.panel_icon('grid',18).($categoryName!==''?' '.h($categoryName):' بدون دسته').'</li>';
+    if (!$rules['paid']) echo '<li class="pp-head__chip pp-head__chip--lock">'.panel_icon('chain',18).' دسته و برچسب: پلن پرو</li>';
     foreach ($tags as $tag) { echo '<li class="pp-head__tag">'; pp_tag_chip($tag); echo '</li>'; }
-    echo '</ul></div>';
-    echo '<div class="pp-head__actions">'; linkto('dashboard/workspace/'.$projectId,'بازکردن میزکار','pp-btn pp-btn--primary'); linkto('dashboard/projects','فهرست پروژه‌ها','pp-btn pp-btn--ghost'); echo '</div>';
+    echo '</ul><div class="pp-head__actions">';
+    linkto('dashboard/workspace/'.$projectId,'بازکردن میزکار','pp-btn pp-btn--primary');
+    linkto('dashboard/projects','فهرست پروژه‌ها','pp-btn pp-btn--ghost');
+    echo '</div></div>';
+
+    $brief=[];
+    $brief[]=$categoryName!=='' ? 'دستهٔ این پروژه «'.$categoryName.'» است.' : 'این پروژه هنوز دسته‌ای ندارد.';
+    if ($rules['paid']) $brief[]=$tags ? fa(count($tags)).' برچسب روی آن نشسته است.' : 'هنوز برچسبی روی آن ننشسته‌ای.';
+    else $brief[]='دسته‌بندی و برچسب در پلن پرو فعال می‌شود؛ یادداشت و کار در پلن رایگان باز است.';
+    $brief[]=$openTasks>0
+        ? fa($openTasks).' کار باز و '.fa($doneTasks).' کار بسته دارد.'
+        : 'همهٔ کارهایش بسته شده است.';
+    $brief[]='یادداشت‌ها و کارهای این صفحه به فایل‌های میزکار دست نمی‌زنند؛ فایل و اجرای کد همان‌جا می‌مانند.';
+    echo '<p class="pp-head__brief">'.h(implode(' ',$brief)).'</p>';
     echo '</header>';
 
-    // One surface for every figure the project carries. The values come from
-    // the same row the page was built from — nothing here is derived or faked.
+    // -- Notes take the full width: the rail is horizontal, and a rail needs room.
+    pp_notes_section($u,$project);
+
+    // -- Organisation and the project's figures share the row underneath.
+    echo '<div class="pp-cols">';
+    pp_organize_section($u,$project,$rules);
     echo '<section class="pp-card pp-meta" aria-labelledby="pp-meta-title">';
     echo '<header class="pp-meta__head"><h2 id="pp-meta-title">'.panel_icon('spark',20).' اطلاعات پروژه</h2></header>';
     echo '<dl class="pp-meta__list">'
         .'<div class="pp-meta__row"><dt>'.panel_icon('file',20).'<span>حجم فایل</span></dt><dd>'.pp_bytes((int)$project['bytes']).'</dd></div>'
         .'<div class="pp-meta__row"><dt>'.panel_icon('version',20).'<span>نسخه</span></dt><dd>'.fa((int)$project['revision']).'</dd></div>'
         .'<div class="pp-meta__row"><dt>'.panel_icon('clock',20).'<span>آخرین تغییر</span></dt><dd>'.h(jdate((string)$project['updated_at'])).'</dd></div>'
-        .'<div class="pp-meta__row"><dt>'.panel_icon('note',20).'<span>یادداشت</span></dt><dd>'.fa($notesCount).'</dd></div>'
+        .'<div class="pp-meta__row"><dt>'.panel_icon('note',20).'<span>یادداشت</span></dt><dd>'.fa(count($notes)).'</dd></div>'
         .'<div class="pp-meta__row"><dt>'.panel_icon('check',20).'<span>کار</span></dt><dd>'.fa(count($taskRows)).'</dd></div>'
         .'</dl></section>';
     echo '</div>';
 
-    echo '<div class="pp-cols">';
-    pp_notes_section($u,$project);
-    pp_organize_section($u,$project,$rules);
-    echo '</div>';
     pp_tasks_section($u,$project);
     echo '</main>';
+}
+
+/* ---- Every note of the project, on its own page ------------------------- */
+
+function pp_notes_page(array $u,array $project): void {
+    $userId=(int)$u['id']; $projectId=(int)$project['project_id'];
+    $notes=pp_notes($userId,$projectId);
+    $hubHref=url('dashboard/projects/'.$projectId);
+
+    echo pp_script_tag('productivity.js');
+    echo '<main class="panel-content pp-hub pp-allnotes" data-pp-allnotes data-project="'.$projectId.'" data-csrf="'.h(csrf()).'">';
+
+    // Title and both ways out on one line, exactly as the hub states its own.
+    echo '<header class="pp-head pp-head--page">';
+    echo '<div class="pp-head__title"><span class="pn-eyebrow">'.h((string)$project['title']).'</span><h1>همهٔ یادداشت‌ها</h1></div>';
+    echo '<div class="pp-head__line"><ul class="pp-head__chips"><li class="pp-head__chip">'.panel_icon('note',18).' '.fa(count($notes)).' یادداشت</li></ul>';
+    echo '<div class="pp-head__actions">';
+    echo '<a class="pp-btn pp-btn--ghost" href="'.h($hubHref).'">'.panel_icon('chevron',18).' بازگشت به سازمان پروژه</a>';
+    echo '<button type="button" class="pp-btn pp-btn--primary" data-pp-notes-edit data-pp-requires-js>'.panel_icon('note',18).' ویرایش یادداشت‌ها</button>';
+    echo '</div></div>';
+    echo '<p class="pp-head__brief">'.($notes
+        ? 'همهٔ یادداشت‌های این پروژه، تازه‌ترین اول. هر یادداشت را همین‌جا ویرایش کن؛ تغییر همان لحظه ذخیره می‌شود.'
+        : 'این پروژه هنوز یادداشتی ندارد. از سازمان پروژه یکی اضافه کن؛ همین‌جا فهرست می‌شود.').'</p>';
+    echo '</header>';
+
+    echo '<p class="pp-status" role="status" aria-live="polite" data-pp-note-message></p>';
+
+    echo '<section class="pp-card pp-allnotes__board" aria-label="یادداشت‌های پروژه" data-pp-notes data-project="'.$projectId.'">';
+    echo '<div class="pp-notes__empty"'.($notes?' hidden':'').' data-pp-notes-empty><span aria-hidden="true">'.panel_icon('note',28).'</span><strong>هنوز یادداشتی نداری</strong><p>اولین یادداشت را از سازمان پروژه بنویس.</p></div>';
+    echo '<ul class="pp-notes__rail pp-notes__rail--all" data-pp-notes-list>';
+    foreach ($notes as $note) pp_note_item($note);
+    echo '</ul>';
+    echo '</section>';
+
+    pp_notes_editor($projectId,$notes);
+    echo '</main>';
+}
+
+// The popup the "edit notes" button opens: choose a note, see what it says now,
+// write what it should say, and apply. It posts the same fields the inline form
+// does, revision included, so an edit made elsewhere is still refused.
+function pp_notes_editor(int $projectId,array $notes): void {
+    if (!$notes) return;
+    $options=[];
+    $data=[];
+    foreach ($notes as $note) {
+        $label=trim((string)$note['title']);
+        if ($label==='') $label=mb_substr(trim((string)$note['body']),0,48);
+        if ($label==='') $label='یادداشت بی‌عنوان';
+        $options[(string)(int)$note['id']]=$label;
+        $data[]=['id'=>(int)$note['id'],'title'=>(string)$note['title'],'body'=>(string)$note['body'],'revision'=>(int)$note['revision'],'updated_label'=>jdate((string)$note['updated_at'])];
+    }
+    echo '<dialog class="pp-modal" data-pp-notes-modal aria-labelledby="pp-notes-modal-title">';
+    echo '<div class="pp-modal__panel">';
+    echo '<header class="pp-modal__head"><div><h2 id="pp-notes-modal-title">ویرایش یادداشت‌ها</h2><p>یادداشت را انتخاب کن، متن تازه را بنویس و تغییرات را اعمال کن.</p></div>'
+        .'<button type="button" class="pp-chip-btn" data-pp-notes-close aria-label="بستن">'.panel_icon('close',20).'</button></header>';
+    echo '<form class="pp-modal__body" action="'.h(url('workspace/notes')).'" method="post" data-pp-notes-editor>'
+        .'<input type="hidden" name="csrf" value="'.h(csrf()).'"><input type="hidden" name="action" value="save"><input type="hidden" name="project_id" value="'.$projectId.'">'
+        .'<input type="hidden" name="id" value="'.array_key_first($options).'" data-pp-notes-editor-id>'
+        .'<input type="hidden" name="revision" value="'.(int)($data[0]['revision'] ?? 1).'" data-pp-notes-editor-revision>'
+        .'<div class="pp-form-field">'.pp_select('pp-notes-picker','یادداشت','',$options,(string)array_key_first($options),'pp-select--wide','data-pp-notes-picker').'</div>'
+        .'<label class="pp-form-field"><span class="pp-field__label">عنوان</span><input name="title" maxlength="'.PP_NOTE_TITLE_CHARS.'" autocomplete="off" data-pp-notes-editor-title></label>'
+        .'<label class="pp-form-field"><span class="pp-field__label">متن</span><textarea name="body" rows="7" maxlength="'.PP_NOTE_BODY_CHARS.'" data-pp-notes-editor-body></textarea></label>'
+        .'<footer class="pp-modal__foot"><span class="pp-save-state" data-pp-notes-editor-state data-state="idle"></span>'
+        .'<button class="pp-btn pp-btn--ghost" type="button" data-pp-notes-close>انصراف</button>'
+        .'<button class="pp-btn pp-btn--primary">اعمال تغییرات</button></footer>'
+        .'</form>';
+    echo '</div></dialog>';
+    echo '<script type="application/json" data-pp-notes-data>'.json_encode($data,JSON_UNESCAPED_UNICODE|JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT).'</script>';
 }
