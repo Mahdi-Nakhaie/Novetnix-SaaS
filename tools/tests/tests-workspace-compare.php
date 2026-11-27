@@ -589,7 +589,7 @@ ok(str_contains($html,'data-ws-compare-hint role="status" aria-live="polite"'),'
 ok(str_contains($html,'role="group" aria-label="فیلتر نوع تغییر"'),'the change filters are a named group');
 ok(str_contains($html,'data-ws-compare-diff hidden dir="ltr" role="region"'),'the diff region starts hidden and stays left-to-right');
 ok(str_contains($html,'aria-label="تفاوت خط‌به‌خط"'),'and has an accessible name');
-ok(str_contains($html,'workspace.css?v=34') && str_contains($html,'workspace.js?v=35'),'the page loads the current assets');
+ok(str_contains($html,'workspace.css?v=34') && str_contains($html,'workspace.js?v=36'),'the page loads the current assets');
 // T06.5: the panel a reader actually sees. The dock keeps its own density, and
 // the two detail actions are real buttons in the markup, not styles on a link.
 ok(str_contains($html,'class="ws-pane ws-pane--versions"'),'the history pane carries its own scope class');

@@ -367,7 +367,7 @@ ok(str_contains($html,'data-ws-commit-detail hidden'),'the detail region starts 
 ok(str_contains($html,'data-ws-commit-snapshot role="status"'),'the snapshot status is announced to screen readers');
 ok(str_contains($html,'data-ws-commit-entries-title hidden'),'the file summary starts hidden until a commit is opened');
 ok(str_contains($html,'data-ws-pane="versions" dir="rtl"'),'the panel is rendered right-to-left');
-ok(str_contains($html,'workspace.css?v=34') && str_contains($html,'workspace.js?v=35'),'the page loads the current assets');
+ok(str_contains($html,'workspace.css?v=34') && str_contains($html,'workspace.js?v=36'),'the page loads the current assets');
 $view=(string)file_get_contents(ROOT.'/src/workspace_views.php');
 ok(str_contains($view,'data-ws-commit-detail'),'and has a detail region');
 $css=(string)file_get_contents(ROOT.'/public/assets/workspace.css');

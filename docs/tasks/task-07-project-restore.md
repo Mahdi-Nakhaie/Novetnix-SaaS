@@ -148,7 +148,7 @@ Responsive rules stack the fact grid and the entry list at ≤430px.
   POST, `WsRestoreRefused` mapping.
 - `src/router.php`: `workspace/restore-plan` in the GET allow-list.
 - `src/workspace_views.php`: restore button, note and dialog; asset pins
-  `workspace.css?v=34`, `workspace.js?v=35`.
+  `workspace.css?v=34`, `workspace.js?v=36`.
 - `public/assets/workspace.js`: commit-restore controller.
 - `public/assets/workspace.css`: dialog, facts, plan and entry rules.
 - `tools/tests/tests-workspace-restore.php` (new), `tools/tests/run.sh`,
@@ -238,14 +238,36 @@ and `noventix-pre-t07-20261127-155313.sqlite` (database).
 
 - `php -l` clean on the four PHP files; deployed files are md5-identical to the
   tested staging tree.
-- `/assets/workspace.css?v=34` → 200, 75,873 bytes; `/assets/workspace.js?v=35`
-  → 200, 194,584 bytes; both contain the new restore rules.
+- `/assets/workspace.css?v=34` → 200, 75,873 bytes; `/assets/workspace.js?v=36`
+  → 200, 194,846 bytes; both contain the new restore rules.
 - `GET /workspace/restore-plan`, `/workspace/commits`, `/workspace/commit-detail`,
   `/workspace/compare` → 303 to login; `POST /workspace/commit-restore` → 419
   (CSRF runs before anything else); `/` and `/login` → 200.
 - The workspace page rendered from the deployed tree contains the commit-restore
-  dialog and the v34/v35 pins.
+  dialog and the v34/v36 pins.
 - Live row counts unchanged: 52 versions, 25 projects, 13 users, 4 blobs.
+
+### Restore reported as failed although it succeeded
+
+Reported from production: restoring a saved version from «همهٔ نسخه‌ها» worked
+(every request in the access log answered 200) but the dialog said
+«بازیابی انجام نشد» and stayed open.
+
+- **Cause:** in `runRestore` the success path reloaded the editor and the
+  version list before writing its message, and `loadVersions()` rebuilds the
+  timeline, which clears `current`. The message then read `current.seq` on a
+  `null`, threw, and the outer `catch` replaced the success line with a failure
+  and skipped the `dialog.close()`. Confirmed in the DOM harness: status
+  `error`, text «بازیابی انجام نشد: Cannot read properties of null (reading
+  'seq')», dialog still open.
+- **Fix:** the version's seq and id are read once before the request, and the
+  message and the close use those values. The commit-restore path already kept
+  its own `plan` copy and was not affected.
+- **Test:** a new workspace-ui case drives the whole flow against the shipped
+  markup and asserts the success state, the message, the status line and the
+  closed dialog.
+- Redeployed 2026-11-27 with backup `pre-t07r-20261127-160751.tar.gz`; the pin
+  moved to `workspace.js?v=36` and the live asset serves the fix.
 
 The implementation commit is `5dc5953`; this report is committed after it, and
 the live tree already serves the code from `5dc5953` (deployed 2026-11-27).

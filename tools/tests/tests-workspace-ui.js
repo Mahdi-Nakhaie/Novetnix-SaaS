@@ -151,6 +151,38 @@ async function test(name, fn) {
     assert.ok(h.dom.querySelector('[data-ws-action="run"]').disabled, 'run stays disabled with no server copy');
   });
 
+  await test('restoring a saved version reports success, not a failure, and closes the dialog', async () => {
+    const versions = [
+      {id: 3, seq: 3, revision: 6, source: 'save', created_at: '2026-11-27 09:00:00', bytes: 40, restored_from: null, restored_at: null},
+      {id: 2, seq: 2, revision: 5, source: 'save', created_at: '2026-11-26 09:00:00', bytes: 40, restored_from: null, restored_at: null},
+    ];
+    const h = boot({fetch: url => {
+      if (/workspace\/versions\?/.test(url)) return {body: {policy: {enabled: true, plan: 'pro', limit: null, restore: true, days: null}, versions}};
+      if (/workspace\/version\?/.test(url)) return {body: {id: 2, seq: 2, revision: 5, source: 'save', created_at: '2026-11-26 09:00:00', bytes: 40, current: false,
+        policy: {enabled: true, plan: 'pro', restore: true},
+        files: [{path: 'main.py', kind: 'file', bytes: 30, sha256: 'x', text: "print('old')"}]}};
+      if (/workspace\/version-restore/.test(url)) return {body: {revision: 7, restored_from: 2, seq: 4, restored_at: '2026-11-27 10:00:00', entrypoint: 'main.py', bytes: 40}};
+      return undefined;
+    }});
+    await drain();
+    h.root.querySelector('[data-ws-history-tab="versions"]').click();
+    await drain();
+    h.root.querySelectorAll('.ws-timeline-button')[1].click();
+    await drain();
+    h.root.querySelector('[data-ws-restore-open]').click();
+    await drain();
+    const dialog = h.root.querySelector('[data-ws-restore-dialog]');
+    assert.strictEqual(dialog.open, true, 'the confirmation is shown before anything is replaced');
+    h.root.querySelector('[data-ws-restore-confirm]').click();
+    await drain();
+    const result = h.root.querySelector('[data-ws-restore-result]');
+    assert.strictEqual(result.dataset.state, 'success', 'a restore the server accepted is never reported as a failure');
+    assert.ok(!/انجام نشد/.test(result.textContent), 'the failure text is gone');
+    assert.ok(result.textContent.includes('نسخه ۲') && result.textContent.includes('۷'), 'the message names the restored version and the new revision');
+    assert.strictEqual(dialog.open, false, 'the dialog closes once the restore is confirmed');
+    assert.ok(h.hook('message').textContent.includes('بازیابی شد'), 'the page also reports the restore in its status line');
+  });
+
   const failed = results.filter(([ok]) => !ok);
   console.log(failed.length ? '\n' + failed.length + ' FAILED' : '\nALL WORKSPACE UI CASES PASSED');
   process.exit(failed.length ? 1 : 0);

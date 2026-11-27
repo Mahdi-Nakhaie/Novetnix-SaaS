@@ -2315,13 +2315,17 @@
     }
     async function runRestore() {
       if (!current || restoring) return;
+      // The list is rebuilt after a successful restore, which clears `current`;
+      // the confirmation's own version is read once, before that happens, so
+      // the success message names the version the reader chose.
+      const seq = current.seq, versionId = current.id;
       restoring = true;
       confirmRestore.disabled = true; confirmRestore.textContent = 'در حال بازیابی…';
       resultNode.hidden = false; resultNode.dataset.state = 'loading'; resultNode.textContent = 'در حال بازیابی نسخه؛ تغییری در فایل‌ها نمی‌دهی.';
       try {
-        const data = await request('/workspace/version-restore', form({revision, version: current.id}));
+        const data = await request('/workspace/version-restore', form({revision, version: versionId}));
         resultNode.dataset.state = 'success';
-        resultNode.textContent = 'نسخه ' + termNum(current.seq) + ' بازیابی شد؛ نسخه ' + termNum(data.revision) + ' اکنون فعال است. وضعیت قبلی به‌عنوان Snapshot نگه داشته شد.';
+        resultNode.textContent = 'نسخه ' + termNum(seq) + ' بازیابی شد؛ نسخه ' + termNum(data.revision) + ' اکنون فعال است. وضعیت قبلی به‌عنوان Snapshot نگه داشته شد.';
         restoring = false;
         // The editor is reloaded from the server so the files shown are the
         // ones that were just restored, not a stale browser copy. The restore
@@ -2333,7 +2337,7 @@
           reloaded = false;
           message('نسخه بازیابی شد، اما بازخوانی ویرایشگر انجام نشد: ' + reloadError.message);
         }
-        if (reloaded) message('نسخه ' + termNum(current.seq) + ' بازیابی شد؛ نسخه ' + termNum(data.revision) + ' اکنون فعال است.');
+        if (reloaded) message('نسخه ' + termNum(seq) + ' بازیابی شد؛ نسخه ' + termNum(data.revision) + ' اکنون فعال است.');
         if (dialog.open) dialog.close(); else dialog.removeAttribute('open');
         return;
       } catch (error) {
