@@ -1981,7 +1981,7 @@ body.is-panel:not(.is-admin) .pn-project__foot .stack-form {
 body.is-panel:not(.is-admin) .pn-project__foot .pn-btn,
 body.is-panel:not(.is-admin) .pn-project__foot .stack-form .pn-btn {
   width: 100%;
-  min-height: 46px;
+  min-height: 48px;
   padding: var(--nv-s2) var(--nv-s3);
   font-size: var(--pn-text-body);
   white-space: nowrap;
@@ -4100,13 +4100,14 @@ body.is-panel:not(.is-admin) .pn-project__organize {
   align-items: center;
   justify-content: center;
   gap: 0.45rem;
-  min-height: 44px;
+  width: 100%;
+  min-height: 48px;
   padding: 0 var(--nv-s4);
   border: 1px solid var(--nv-border);
   border-radius: var(--nv-r-md);
   background: var(--nv-surface-2);
   color: var(--pn-brand);
-  font-size: var(--pn-text-small);
+  font-size: var(--pn-text-body);
   font-weight: 700;
   text-align: center;
   text-decoration: none;
@@ -4131,7 +4132,7 @@ body.is-panel:not(.is-admin) .pn-project__toolrow > * { flex: 1 1 0; min-width: 
 body.is-panel:not(.is-admin) .pn-project__tool {
   width: 100%;
   justify-content: center;
-  min-height: 44px;
+  min-height: 48px;
   font-size: var(--pn-text-small);
   text-align: center;
 }
