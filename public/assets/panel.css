@@ -3309,7 +3309,7 @@ body.is-panel:not(.is-admin) .pn-limit__panel {
   flex-direction: column;
   gap: var(--nv-s5);
   padding: clamp(1.25rem, 3.4vw, 1.9rem);
-  border: 1px solid var(--nv-border);
+  border: 0;
   border-radius: var(--nv-r-2xl);
   background: #fff;
   box-shadow: var(--nv-shadow-lg);
@@ -4740,6 +4740,10 @@ body.is-panel:not(.is-admin) .pp-inline-form {
 
 body.is-panel:not(.is-admin) .pp-inline-form .pp-select { flex: 1 1 14rem; min-width: 0; }
 
+/* A dialog's fields wear the same coat as the hub's: a popup that opens over
+   the projects index is not inside .pp-hub, and its inputs must not fall back
+   to the browser's own box. */
+body.is-panel:not(.is-admin) .pp-modal :is(input[type="text"], input[type="date"], input:not([type]), textarea),
 body.is-panel:not(.is-admin) .pp-hub input[type="text"],
 body.is-panel:not(.is-admin) .pp-hub input[type="date"],
 body.is-panel:not(.is-admin) .pp-hub input:not([type]),
@@ -4759,10 +4763,12 @@ body.is-panel:not(.is-admin) .pp-hub textarea {
     background-color var(--nv-t-fast) var(--nv-ease);
 }
 
+body.is-panel:not(.is-admin) .pp-modal :is(input[type="text"], input[type="date"], input:not([type]), textarea):hover,
 body.is-panel:not(.is-admin) .pp-hub input:hover,
 body.is-panel:not(.is-admin) .pp-hub textarea:hover,
 body.is-panel:not(.is-admin) .pp-hub select:hover { border-color: var(--nv-slate); }
 
+body.is-panel:not(.is-admin) .pp-modal textarea,
 body.is-panel:not(.is-admin) .pp-hub textarea {
   min-height: 88px;
   max-height: 260px;
@@ -4771,6 +4777,7 @@ body.is-panel:not(.is-admin) .pp-hub textarea {
   line-height: 1.8;
 }
 
+body.is-panel:not(.is-admin) .pp-modal :is(input[type="text"], input[type="date"], input:not([type]), textarea):focus-visible,
 body.is-panel:not(.is-admin) .pp-hub input:focus-visible,
 body.is-panel:not(.is-admin) .pp-hub select:focus-visible,
 body.is-panel:not(.is-admin) .pp-hub textarea:focus-visible {
@@ -4779,6 +4786,7 @@ body.is-panel:not(.is-admin) .pp-hub textarea:focus-visible {
   border-color: var(--pn-brand);
 }
 
+body.is-panel:not(.is-admin) .pp-modal :is(input, textarea)::placeholder,
 body.is-panel:not(.is-admin) .pp-hub input::placeholder,
 body.is-panel:not(.is-admin) .pp-hub textarea::placeholder { color: var(--pn-muted); opacity: 1; }
 
@@ -5068,10 +5076,12 @@ body.pp-js.is-panel:not(.is-admin) .pp-date__trigger:focus-visible {
 }
 
 /* --- The calendar -------------------------------------------------------- */
+/* Neither popup wears an outline: a menu and the calendar are lifted off the
+   page by their shadow alone, so no second edge cuts into the card behind them. */
 body.pp-js.is-panel:not(.is-admin) .pp-datepicker {
   width: min(352px, calc(100vw - 16px));
   padding: var(--nv-s4);
-  border: 1px solid var(--nv-border);
+  border: 0;
   border-radius: var(--nv-r-xl);
   background: var(--nv-surface-1);
   box-shadow: var(--nv-shadow-md);
@@ -5683,11 +5693,15 @@ body.is-panel:not(.is-admin) .pn-rename[open]::backdrop {
   body.is-panel:not(.is-admin) .pp-task__modal[open]::backdrop { animation: none; }
 }
 
+/* A popup is a sheet of paper lifted off the page: its shadow is the only edge
+   it needs. A hairline here would draw a second outline inside the shadow and
+   read as a box drawn around the dialog, so every floating surface — dialog,
+   dropdown, calendar, sheet — is borderless. */
 body.is-panel:not(.is-admin) .pp-modal__panel {
   display: flex;
   flex-direction: column;
   max-height: min(88vh, 52rem);
-  border: 1px solid var(--pn-line);
+  border: 0;
   border-radius: var(--nv-r-xl);
   background: var(--nv-surface-1);
   box-shadow: var(--nv-shadow-lg);

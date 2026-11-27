@@ -42,7 +42,7 @@ function ws_category_remove_form(array $row,bool $enabled): void {
 // old inline panel did, and the popup is only opened by the script.
 function ws_rename_dialog(): void {
     echo '<dialog class="pp-modal pn-rename" data-pn-rename-dialog aria-labelledby="pn-rename-title"><div class="pp-modal__panel">';
-    echo '<header class="pp-modal__head"><div><h2 id="pn-rename-title">تغییر نام پروژه</h2><p>نام تازه‌ای برای این پروژه بنویس؛ فایل‌ها و تاریخچه دست‌نخورده می‌مانند.</p></div><button type="button" class="pp-chip-btn" data-pn-rename-close aria-label="بستن">'.panel_icon('close',20).'</button></header>';
+    echo '<header class="pp-modal__head"><div><h2 id="pn-rename-title">تغییر نام پروژه</h2></div><button type="button" class="pp-chip-btn" data-pn-rename-close aria-label="بستن">'.panel_icon('close',20).'</button></header>';
     echo '<form class="pp-modal__body" action="/workspace/rename" method="post"><input type="hidden" name="csrf" value="'.h(csrf()).'"><input type="hidden" name="id" value="" data-pn-rename-id><input type="hidden" name="revision" value="" data-pn-rename-revision>';
     echo '<label class="pp-form-field"><span class="pp-field__label">نام پروژه</span><input name="title" required maxlength="180" value="" autocomplete="off" data-pn-rename-title></label>';
     echo '<footer class="pp-modal__foot"><button type="button" class="pp-btn pp-btn--ghost" data-pn-rename-close>انصراف</button><button class="pp-btn pp-btn--primary">ذخیرهٔ نام</button></footer></form>';
