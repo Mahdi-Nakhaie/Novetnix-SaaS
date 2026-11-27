@@ -2223,64 +2223,6 @@ body.is-panel:not(.is-admin) .pn-project.is-trashed {
 
 body.is-panel:not(.is-admin) .pn-project.is-trashed .pn-project__topic { color: var(--nv-gold-strong); }
 
-/* --- Catalogue picker ---------------------------------------------------- */
-body.is-panel:not(.is-admin) .pn-projects__picker {
-  border: 1px solid var(--pn-line);
-  border-radius: var(--nv-r-xl);
-  background: var(--pn-surface);
-  padding: 0 var(--nv-s5);
-}
-
-body.is-panel:not(.is-admin) .pn-projects__picker[open] {
-  padding-block-end: var(--nv-s5);
-}
-
-body.is-panel:not(.is-admin) .pn-projects__picker > summary {
-  display: flex;
-  align-items: center;
-  gap: var(--nv-s3);
-  min-height: 56px;
-  padding-block: var(--nv-s3);
-  font-size: var(--pn-text-lead);
-  font-weight: 800;
-  color: var(--pn-ink);
-  cursor: pointer;
-  list-style: none;
-}
-
-body.is-panel:not(.is-admin) .pn-projects__picker > summary::-webkit-details-marker { display: none; }
-
-body.is-panel:not(.is-admin) .pn-projects__picker > summary::after {
-  content: "";
-  width: 9px;
-  height: 9px;
-  border-inline-end: 2px solid var(--pn-muted);
-  border-block-end: 2px solid var(--pn-muted);
-  transform: rotate(45deg);
-  transition: transform var(--nv-t-normal) var(--nv-ease);
-  flex: none;
-}
-
-body.is-panel:not(.is-admin) .pn-projects__picker[open] > summary::after { transform: rotate(-135deg); }
-
-body.is-panel:not(.is-admin) .pn-projects__picker > summary span {
-  color: var(--pn-muted);
-  font-size: var(--pn-text-small);
-  font-weight: 600;
-  margin-inline-start: auto;
-}
-
-body.is-panel:not(.is-admin) .pn-projects__picker .pn-projects__grid {
-  margin-block-end: var(--nv-s4);
-}
-
-body.is-panel:not(.is-admin) .pn-projects__topic-note {
-  margin: 0 0 var(--nv-s3);
-  font-size: var(--pn-text-small);
-  line-height: 1.9;
-  color: var(--pn-ink-2);
-}
-
 body.is-panel:not(.is-admin) .pn-projects [data-ws-message] {
   margin: 0;
   white-space: pre-wrap;
@@ -2289,11 +2231,6 @@ body.is-panel:not(.is-admin) .pn-projects [data-ws-message] {
 
 body.is-panel:not(.is-admin) .pn-projects [data-ws-message]:empty {
   display: none;
-}
-
-body.is-panel:not(.is-admin) .pn-projects__picker .pn-btn {
-  min-height: 40px;
-  font-size: var(--pn-text-body);
 }
 
 /* --- Categories ----------------------------------------------------------
@@ -2679,7 +2616,6 @@ body.is-panel:not(.is-admin) .pn-project {
   body.is-panel:not(.is-admin) .pn-projects__head h2 { font-size: 1.625rem; }
   body.is-panel:not(.is-admin) .pn-projects__kpis dd { font-size: 1.875rem; }
   body.is-panel:not(.is-admin) .pn-projects__trash,
-  body.is-panel:not(.is-admin) .pn-projects__picker,
   body.is-panel:not(.is-admin) .pn-categories { padding-inline: var(--nv-s4); }
 }
 
@@ -4375,6 +4311,23 @@ body.is-panel:not(.is-admin) .pp-head__actions .pp-btn {
   font-size: var(--pn-text-small);
 }
 
+/* Wide screens put the title, the badges and the buttons on one line: the
+   heading keeps the right edge and the 44px row ends at the left edge, both
+   centred on the same axis, and only the brief spans the full width. */
+@media (min-width: 1024px) {
+  body.is-panel:not(.is-admin) .pp-head {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: var(--nv-s5);
+  }
+
+  body.is-panel:not(.is-admin) .pp-head__title { grid-column: 1; grid-row: 1; }
+  body.is-panel:not(.is-admin) .pp-head__line { grid-column: 2; grid-row: 1; justify-content: flex-end; }
+  body.is-panel:not(.is-admin) .pp-head__chips { flex: 0 1 auto; justify-content: flex-end; }
+  body.is-panel:not(.is-admin) .pp-head__brief { grid-column: 1 / -1; }
+}
+
 /* The brief is the part that says something: it carries the category, the tag
    count and the open work, in sentences rather than in a run of numbers. */
 body.is-panel:not(.is-admin) .pp-head__brief {
@@ -5415,7 +5368,7 @@ body.is-panel:not(.is-admin) .pp-tags__list li form {
   border-radius: var(--nv-r-md);
 }
 
-body.is-panel:not(.is-admin) .pp-tags__list li form:hover { background: var(--nv-surface-1); }
+body.is-panel:not(.is-admin) .pp-tags__list li form:hover { background: var(--nv-surface-2); }
 
 body.is-panel:not(.is-admin) .pp-tag__name {
   display: inline-flex;
