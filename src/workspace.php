@@ -597,7 +597,9 @@ function ws_purge(int $userId): never {
             // run that proved it, and every other row names the project.
             q('DELETE FROM project_completions WHERE project_id=? AND user_id=?',[$projectId,$userId]);
             q('DELETE FROM workspace_dataset_imports WHERE project_id=? AND owner=?',[$projectId,$userId]);
-            q('DELETE FROM workspace_versions WHERE project_id=? AND owner_id=?',[$projectId,$userId]);
+            // Versions and their shared content go together: ws_version_purge()
+            // gives each blob back before the rows naming it disappear.
+            ws_version_purge($userId,$projectId);
             q('DELETE FROM workspace_terminal_sessions WHERE project_id=? AND owner_id=?',[$projectId,$userId]);
             q('DELETE FROM workspace_runs WHERE project_id=?',[$projectId]);
             foreach (['project_tag_links','project_notes','project_tasks'] as $table) if (ws_table_exists($table)) q('DELETE FROM '.$table.' WHERE project_id=? AND owner_id=?',[$projectId,$userId]);

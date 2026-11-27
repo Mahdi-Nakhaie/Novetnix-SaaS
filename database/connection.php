@@ -208,6 +208,11 @@ function db(): PDO {
         // second submission, so the guard lives in the schema, not in the view.
         $reviewMigration=$driver==='mysql' ? '/database/migrations/015_course_reviews.mysql.sql' : '/database/migrations/015_course_reviews.sqlite.sql';
         try { $db->exec(file_get_contents(dirname(__DIR__).$reviewMigration)); } catch (Throwable $e) { }
+        // Snapshot content is stored once per owner and hash. The migration only
+        // adds a table and two nullable columns; rows written before it keep
+        // their content in snapshot_json and stay readable.
+        $blobMigration=$driver==='mysql' ? '/database/migrations/016_workspace_version_blobs.mysql.sql' : '/database/migrations/016_workspace_version_blobs.sqlite.sql';
+        try { $db->exec(file_get_contents(dirname(__DIR__).$blobMigration)); } catch (Throwable $e) { }
         glossary_backfill_legacy($db);
         glossary_seed_initial_drafts($db);
         glossary_expand_categories($db);

@@ -150,6 +150,9 @@ function delete_account(int $userId): bool {
         q('DELETE FROM project_tasks WHERE owner_id=?',[$userId]);
         q('DELETE FROM project_categories WHERE user_id=?',[$userId]);
         q('DELETE FROM workspace_versions WHERE owner_id=? OR project_id IN (SELECT id FROM projects WHERE user_id=?)',[$userId,$userId]);
+        // The shared content of those versions belongs to the account alone, so
+        // it leaves with the rows that named it.
+        q('DELETE FROM workspace_version_blobs WHERE owner_id=?',[$userId]);
         q('DELETE FROM workspace_terminal_sessions WHERE owner_id=? OR project_id IN (SELECT id FROM projects WHERE user_id=?)',[$userId,$userId]);
         q('DELETE FROM workspace_runs WHERE project_id IN (SELECT id FROM projects WHERE user_id=?)',[$userId]);
         q('DELETE FROM project_workspaces WHERE project_id IN (SELECT id FROM projects WHERE user_id=?)',[$userId]);

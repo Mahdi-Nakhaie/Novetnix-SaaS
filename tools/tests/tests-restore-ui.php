@@ -23,7 +23,7 @@ $db=new PDO('sqlite:'.getenv('APP_DB'));
 $db->setAttribute(PDO::ATTR_ERRMODE,PDO::ERRMODE_EXCEPTION);
 $db->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE,PDO::FETCH_ASSOC);
 $db->exec(file_get_contents(ROOT.'/database/schema.sqlite.sql'));
-foreach (['001_glossary','002_darycheh','003_darycheh_admin','004_darycheh_products','005_cart_orders','006_contact_fields','007_project_categories','008_workspace_entrypoint','009_workspace_versions','010_workspace_version_restore'] as $file) {
+foreach (['001_glossary','002_darycheh','003_darycheh_admin','004_darycheh_products','005_cart_orders','006_contact_fields','007_project_categories','008_workspace_entrypoint','009_workspace_versions','010_workspace_version_restore','016_workspace_version_blobs'] as $file) {
     $path=ROOT.'/database/migrations/'.$file.'.sqlite.sql';
     if (is_file($path)) { try { $db->exec(file_get_contents($path)); } catch (Throwable $e) {} }
 }
@@ -102,7 +102,10 @@ if ($mode==='main') {
     ok(count($after)===count($before)+1,'نسخه‌های قبلی حفظ و رویداد بازیابی ثبت شد');
     $restored=end($after);
     ok((int)$restored['restored_from']===(int)$v1['id'] && $restored['restored_at']!==null,'نسخهٔ منبع و زمان بازیابی ثبت شد');
-    ok(q('SELECT files_json FROM project_workspaces WHERE project_id=?',[$pid])->fetchColumn()===q('SELECT snapshot_json FROM workspace_versions WHERE id=?',[(int)$v1['id']])->fetchColumn(),'محتوای فایل برابر نسخهٔ انتخاب‌شده است');
+    // The version's content now lives in shared blobs, so the comparison reads
+    // the version back through the engine instead of the storage column.
+    $chosen=ws_version_files_of_row($uid,q('SELECT * FROM workspace_versions WHERE id=?',[(int)$v1['id']])->fetch());
+    ok((string)q('SELECT files_json FROM project_workspaces WHERE project_id=?',[$pid])->fetchColumn()===json_encode((object)$chosen,JSON_THROW_ON_ERROR),'محتوای فایل برابر نسخهٔ انتخاب‌شده است');
     ok(count($before)===2 && (int)$before[1]['revision']===$revBefore && (int)$after[1]['id']===(int)$before[1]['id'],'نسخه‌های قبلی حذف یا بازنویسی نشدند');
     $show=ws_version_show($uid,$pid,(int)$v1['id']);
     ok(isset($show['policy']['restore']) && $show['policy']['restore']===true,'پنل نسخه پرچم restore را برمی‌گرداند');

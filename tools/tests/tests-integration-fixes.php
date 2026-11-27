@@ -44,10 +44,12 @@ $pid=ws_create($gold,0,'cmp-test');
 // recorded by the next save; both saves are needed before comparing.
 save($gold,$pid,['a.py'=>textfile("print(1)\n"),'keep.py'=>textfile("x=1\n")]);
 save($gold,$pid,['a.py'=>textfile("print(2)\n"),'keep.py'=>textfile("x=1\n"),'added.py'=>textfile("y=2\n")]);
-$rows=array_column(q('SELECT id,seq,snapshot_json FROM workspace_versions WHERE project_id=? ORDER BY seq',[$pid])->fetchAll(PDO::FETCH_ASSOC),null,'seq');
+$rows=array_column(q('SELECT id,seq FROM workspace_versions WHERE project_id=? ORDER BY seq',[$pid])->fetchAll(PDO::FETCH_ASSOC),null,'seq');
 same(array_keys($rows),[1,2],'each save records one version');
 $v1=(int)$rows[2]['id'];
-same(json_decode((string)$rows[2]['snapshot_json'],true)===['a.py'=>textfile("print(1)\n"),'keep.py'=>textfile("x=1\n")],true,'version 2 holds the a.py state');
+// Content is read back through the engine, which materialises it from the
+// shared blobs a version's manifest names.
+same(ws_version_files_of_row($gold,q('SELECT * FROM workspace_versions WHERE id=?',[$v1])->fetch())===['a.py'=>textfile("print(1)\n"),'keep.py'=>textfile("x=1\n")],true,'version 2 holds the a.py state');
 $cmp=ws_version_compare($gold,$pid,$v1,0);
 $status=[];
 foreach ($cmp['files'] as $f) $status[$f['path']]=$f['status'];

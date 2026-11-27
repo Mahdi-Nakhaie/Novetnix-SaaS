@@ -3,47 +3,245 @@ declare(strict_types=1);
 
 require_once __DIR__.'/entitlements.php';
 
-// Version recording only. A version is the immutable content of a project at
-// the moment just before it was changed, so opening the list shows the states
-// the project passed through. Restore and compare are separate tasks and are
-// deliberately absent here.
+// Version recording and reading. A version is the immutable content of a
+// project at the moment just before it was changed, so opening the list shows
+// the states the project passed through. Compare and restore are separate
+// concerns and keep their own sections below.
 //
-// Versions live in the database, never under the public web root. Every row
-// carries the project's owner id so a lookup can never be widened to another
-// account even if a project id is guessed.
+// Versions live in the database, never under the public web root, so there is
+// no filesystem boundary to keep consistent with the rows. Every row carries
+// the project's owner id so a lookup can never be widened to another account
+// even if a project id is guessed.
+//
+// Content is filed once per owner and hash. A version keeps a manifest of
+// paths, kinds, sizes and sha256 hashes, and the bytes live in
+// workspace_version_blobs. An edit that changes one file adds one blob instead
+// of a second copy of the whole project, while every version still reads back
+// exactly as it was written.
 
 const WS_VERSION_SOURCES = ['create','save','files'];
 
-function ws_version_digest(array $files): string {
-    // Stable over content only: same paths and same bytes always digest alike,
-    // so a save that changes nothing cannot append a duplicate row.
+// --- Storage primitives ---------------------------------------------------
+// A manifest entry is {kind,bytes,sha256}. The digest over a manifest is the
+// identity of a project state: two states with the same paths, kinds and
+// content always digest alike, whatever order they were stored in.
+
+// The decoded bytes of one stored file. A directory has none. Data that is not
+// valid base64 decodes to nothing; the integrity check on the whole snapshot is
+// what reports such a row, not this helper.
+function ws_version_raw(array $file): string {
+    if (($file['kind'] ?? '')==='directory') return '';
+    $raw=base64_decode((string)($file['data'] ?? ''),true);
+    return $raw===false ? '' : $raw;
+}
+
+function ws_version_manifest_of(array $files): array {
     ksort($files);
-    $parts=[];
+    $manifest=[];
     foreach ($files as $path=>$file) {
-        $parts[]=$path."\0".($file['kind'] ?? '')."\0".hash('sha256',base64_decode((string)($file['data'] ?? ''),true) ?: '');
+        $directory=($file['kind'] ?? '')==='directory';
+        $raw=$directory ? '' : ws_version_raw($file);
+        $manifest[(string)$path]=[
+            'kind'=>$directory ? 'directory' : 'file',
+            'bytes'=>strlen($raw),
+            // A directory hashes as empty content, so the digest of a manifest
+            // is the same value the inline snapshots of earlier releases used.
+            'sha256'=>hash('sha256',$raw),
+        ];
     }
+    return $manifest;
+}
+
+function ws_version_manifest_digest(array $manifest): string {
+    ksort($manifest);
+    $parts=[];
+    foreach ($manifest as $path=>$entry) $parts[]=$path."\0".($entry['kind'] ?? '')."\0".($entry['sha256'] ?? '');
     return hash('sha256',implode("\1",$parts));
 }
 
+function ws_version_digest(array $files): string {
+    return ws_version_manifest_digest(ws_version_manifest_of($files));
+}
+
+// The digest as it was computed before per-file hashes existed. It is used only
+// to verify rows written by an earlier release: back then a file whose content
+// was exactly "0" was hashed as an empty file, so those rows would fail the
+// current check although nothing is wrong with them. New rows never use it.
+function ws_version_digest_legacy(array $files): string {
+    ksort($files);
+    $parts=[];
+    foreach ($files as $path=>$file) $parts[]=$path."\0".($file['kind'] ?? '')."\0".hash('sha256',base64_decode((string)($file['data'] ?? ''),true) ?: '');
+    return hash('sha256',implode("\1",$parts));
+}
+
+// Everything one write needs about a state, computed in one pass.
+function ws_version_snapshot(array $files): array {
+    $manifest=ws_version_manifest_of($files);
+    return [
+        'files'=>$files,
+        'manifest'=>$manifest,
+        'digest'=>ws_version_manifest_digest($manifest),
+        // The stored size keeps the meaning it had before deduplication: the
+        // account is charged for the state it holds, not for the bytes the
+        // store happens to share with another version.
+        'bytes'=>strlen(json_encode((object)$files,JSON_THROW_ON_ERROR)),
+    ];
+}
+
+function ws_version_driver(): string {
+    return (string)db()->getAttribute(PDO::ATTR_DRIVER_NAME);
+}
+
+// Files one file's bytes once per owner and hash. Returns true only when this
+// call created the row, which is the one case where the bytes still need to be
+// read back and checked.
+function ws_version_blob_put(int $userId,string $sha,string $raw): bool {
+    $sql=ws_version_driver()==='mysql'
+        ? 'INSERT INTO workspace_version_blobs(owner_id,sha256,bytes,data,refs,created_at) VALUES (?,?,?,?,0,?) ON DUPLICATE KEY UPDATE sha256=sha256'
+        : 'INSERT INTO workspace_version_blobs(owner_id,sha256,bytes,data,refs,created_at) VALUES (?,?,?,?,0,?) ON CONFLICT(owner_id,sha256) DO NOTHING';
+    return q($sql,[$userId,$sha,strlen($raw),base64_encode($raw),gmdate('Y-m-d H:i:s')])->rowCount()===1;
+}
+
+// Reads stored bytes by hash and verifies each one against the hash it was
+// filed under. A missing or altered blob means a corrupt snapshot, not a bad
+// request, so it is raised as a runtime failure instead of a 4xx.
+function ws_version_blobs(int $userId,array $shas): array {
+    $shas=array_values(array_unique(array_filter($shas,static fn($sha): bool => is_string($sha) && $sha!=='')));
+    if (!$shas) return [];
+    $found=[];
+    foreach (array_chunk($shas,100) as $chunk) {
+        $marks=implode(',',array_fill(0,count($chunk),'?'));
+        foreach (q('SELECT sha256,data FROM workspace_version_blobs WHERE owner_id=? AND sha256 IN ('.$marks.')',[$userId,...$chunk])->fetchAll() as $row) {
+            $found[(string)$row['sha256']]=(string)$row['data'];
+        }
+    }
+    $bytes=[];
+    foreach ($shas as $sha) {
+        if (!isset($found[$sha])) throw new RuntimeException('محتوای یکی از فایل‌های این نسخه در دسترس نیست.');
+        $raw=base64_decode($found[$sha],true);
+        if ($raw===false || !hash_equals($sha,hash('sha256',$raw))) throw new RuntimeException('یکپارچگی محتوای این نسخه تأیید نشد.');
+        $bytes[$sha]=$raw;
+    }
+    return $bytes;
+}
+
+// The manifest of a stored row. Rows written before the manifest column existed
+// keep their content in snapshot_json; theirs is derived once per read.
+function ws_version_manifest_of_row(array $row): array {
+    $stored=(string)($row['manifest_json'] ?? '');
+    if ($stored!=='') {
+        $manifest=json_decode($stored,true,512,JSON_THROW_ON_ERROR);
+        if (!is_array($manifest)) throw new RuntimeException('فهرست فایل‌های این نسخه معتبر نیست.');
+        return $manifest;
+    }
+    $files=json_decode((string)($row['snapshot_json'] ?? ''),true,512,JSON_THROW_ON_ERROR);
+    return ws_version_manifest_of(is_array($files) ? $files : []);
+}
+
+// Materialises one version as the same files map the editor uses, verifying the
+// content on the way out. Both storage forms read through this one function, so
+// every caller sees identical files whichever release wrote the row.
+function ws_version_files_of_row(int $userId,array $row): array {
+    $manifestJson=(string)($row['manifest_json'] ?? '');
+    $stored=(string)($row['digest'] ?? '');
+    if ($manifestJson==='') {
+        $files=json_decode((string)($row['snapshot_json'] ?? ''),true,512,JSON_THROW_ON_ERROR);
+        if (!is_array($files)) throw new RuntimeException('محتوای این نسخه معتبر نیست.');
+        if ($stored!=='' && !hash_equals($stored,ws_version_digest($files)) && !hash_equals($stored,ws_version_digest_legacy($files))) {
+            throw new RuntimeException('یکپارچگی محتوای این نسخه تأیید نشد.');
+        }
+        return $files;
+    }
+    $manifest=ws_version_manifest_of_row($row);
+    // A directory has no content of its own, so only files name blobs.
+    $shas=[];
+    foreach ($manifest as $entry) if (($entry['kind'] ?? '')!=='directory') $shas[]=(string)$entry['sha256'];
+    $blobs=ws_version_blobs($userId,$shas);
+    $files=[];
+    foreach ($manifest as $path=>$entry) {
+        $directory=($entry['kind'] ?? '')==='directory';
+        $files[(string)$path]=['kind'=>$directory ? 'directory' : 'file','data'=>$directory ? '' : base64_encode($blobs[$entry['sha256']])];
+    }
+    if ($stored!=='' && !hash_equals($stored,ws_version_manifest_digest($manifest))) {
+        throw new RuntimeException('یکپارچگی محتوای این نسخه تأیید نشد.');
+    }
+    return $files;
+}
+
+// --- Recording ------------------------------------------------------------
 // Counts the bytes this account already holds in versions, optionally skipping
 // one project so a rewrite of that project is not double-counted.
 function ws_version_bytes(int $userId,int $exclude=0): int {
     return (int)q('SELECT COALESCE(SUM(bytes),0) FROM workspace_versions WHERE owner_id=? AND project_id<>?',[$userId,$exclude])->fetchColumn();
 }
 
+// Writes one version row and files its bytes. The caller must already hold the
+// account lock and run inside the transaction that changes the project, so a
+// version can never survive a change that was rolled back.
+function ws_version_insert(int $userId,int $projectId,int $seq,int $revision,array $snapshot,string $source,?int $restoredFrom=null,?string $message=null): int {
+    $wanted=[];
+    foreach ($snapshot['files'] as $file) {
+        if (($file['kind'] ?? '')==='directory') continue;
+        $raw=ws_version_raw($file);
+        $sha=hash('sha256',$raw);
+        if (!isset($wanted[$sha])) $wanted[$sha]=['raw'=>$raw,'refs'=>0];
+        $wanted[$sha]['refs']++;
+    }
+    $fresh=[];
+    foreach ($wanted as $sha=>$item) {
+        if (ws_version_blob_put($userId,$sha,$item['raw'])) $fresh[$sha]=true;
+        // One reference per manifest entry, so two files with the same content
+        // in one version are counted twice and released twice.
+        q('UPDATE workspace_version_blobs SET refs=refs+? WHERE owner_id=? AND sha256=?',[$item['refs'],$userId,$sha]);
+    }
+    if ($fresh) {
+        // A blob that was just written is read back and hashed before the row
+        // that names it exists, so a snapshot can never point at content the
+        // store does not actually hold.
+        ws_version_blobs($userId,array_keys($fresh));
+    }
+    $now=gmdate('Y-m-d H:i:s');
+    q('INSERT INTO workspace_versions(project_id,owner_id,seq,revision,snapshot_json,manifest_json,bytes,digest,source,created_at,restored_from,restored_at,message) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)',[
+        $projectId,$userId,$seq,$revision,'',json_encode((object)$snapshot['manifest'],JSON_THROW_ON_ERROR),
+        $snapshot['bytes'],$snapshot['digest'],$source,$now,
+        $restoredFrom,$restoredFrom===null ? null : $now,$message,
+    ]);
+    return $seq;
+}
+
+// Drops rows and gives their content back to the store. A blob is removed only
+// when the last manifest naming it is gone, and never below zero references, so
+// a counting slip can leave a stale blob behind but can never delete content a
+// live version still reads.
+function ws_version_release(int $userId,array $rows): void {
+    $refs=[];
+    foreach ($rows as $row) foreach (ws_version_manifest_of_row($row) as $entry) {
+        if (($entry['kind'] ?? '')==='directory') continue;
+        $sha=(string)($entry['sha256'] ?? '');
+        if ($sha==='') continue;
+        $refs[$sha]=($refs[$sha] ?? 0)+1;
+    }
+    foreach ($refs as $sha=>$count) q('UPDATE workspace_version_blobs SET refs=refs-? WHERE owner_id=? AND sha256=? AND refs>=?',[$count,$userId,$sha,$count]);
+    if ($refs) q('DELETE FROM workspace_version_blobs WHERE owner_id=? AND refs<=0',[$userId]);
+}
+
 // The row must be written inside the caller's transaction: a version that
 // survived a rolled-back save would show content that never was live.
-function ws_version_record(int $userId,array $project,string $source): ?int {
+// $message is the commit message slot for T06.2; nothing in this task sets it.
+function ws_version_record(int $userId,array $project,string $source,?string $message=null): ?int {
     if (!entitlement_versions_enabled(['id'=>$userId])) return null;
     $projectId=(int)$project['project_id'];
     $files=json_decode((string)$project['files_json'],true,512,JSON_THROW_ON_ERROR);
     if (!is_array($files)) return null;
-    $digest=ws_version_digest($files);
-    $json=json_encode((object)$files,JSON_THROW_ON_ERROR);
-    $bytes=strlen($json);
-    // Never store two identical states in a row for one project.
-    $last=q('SELECT id,digest FROM workspace_versions WHERE owner_id=? AND project_id=? ORDER BY seq DESC LIMIT 1',[$userId,$projectId])->fetch();
-    if ($last && hash_equals((string)$last['digest'],$digest)) return null;
+    $snapshot=ws_version_snapshot($files);
+    // Never store two identical states in a row for one project. A row from an
+    // earlier release may carry the old digest, so its manifest is what the
+    // comparison is made on.
+    $last=q('SELECT * FROM workspace_versions WHERE owner_id=? AND project_id=? ORDER BY seq DESC LIMIT 1',[$userId,$projectId])->fetch();
+    if ($last) {
+        $lastDigest=(string)($last['manifest_json'] ?? '')!=='' ? (string)$last['digest'] : ws_version_manifest_digest(ws_version_manifest_of_row($last));
+        if (hash_equals($lastDigest,$snapshot['digest'])) return null;
+    }
     $seq=(int)q('SELECT COALESCE(MAX(seq),0)+1 FROM workspace_versions WHERE project_id=?',[$projectId])->fetchColumn();
     $max=entitlement_version_max(['id'=>$userId]);
     if ($max!==null) {
@@ -52,27 +250,41 @@ function ws_version_record(int $userId,array $project,string $source): ?int {
     }
     $days=entitlement_version_days(['id'=>$userId]);
     if ($days!==null) {
-        q('DELETE FROM workspace_versions WHERE owner_id=? AND project_id=? AND created_at<?',[$userId,$projectId,gmdate('Y-m-d H:i:s',time()-$days*86400)]);
+        $before=gmdate('Y-m-d H:i:s',time()-$days*86400);
+        $old=q('SELECT * FROM workspace_versions WHERE owner_id=? AND project_id=? AND created_at<?',[$userId,$projectId,$before])->fetchAll();
+        if ($old) {
+            ws_version_release($userId,$old);
+            q('DELETE FROM workspace_versions WHERE owner_id=? AND project_id=? AND created_at<?',[$userId,$projectId,$before]);
+        }
     }
-    q('INSERT INTO workspace_versions(project_id,owner_id,seq,revision,snapshot_json,bytes,digest,source,created_at) VALUES (?,?,?,?,?,?,?,?,?)',[$projectId,$userId,$seq,(int)$project['revision'],$json,$bytes,$digest,$source,gmdate('Y-m-d H:i:s')]);
-    return $seq;
+    return ws_version_insert($userId,$projectId,$seq,(int)$project['revision'],$snapshot,$source,null,$message);
 }
 
+// --- Maintenance ----------------------------------------------------------
 function ws_version_trim(int $userId,int $projectId): void {
     $max=entitlement_version_max(['id'=>$userId]);
     if ($max===null) return;
-    $ids=q('SELECT id FROM workspace_versions WHERE owner_id=? AND project_id=? ORDER BY seq DESC LIMIT -1 OFFSET ?',[$userId,$projectId,$max])->fetchAll(PDO::FETCH_COLUMN);
-    foreach ($ids as $id) q('DELETE FROM workspace_versions WHERE id=? AND owner_id=?',[(int)$id,$userId]);
+    // LIMIT ... OFFSET is the portable form; SQLite and MySQL disagree about a
+    // negative LIMIT, which the earlier query relied on.
+    $cut=q('SELECT seq FROM workspace_versions WHERE owner_id=? AND project_id=? ORDER BY seq DESC LIMIT 1 OFFSET ?',[$userId,$projectId,$max])->fetchColumn();
+    if ($cut===false) return;
+    $rows=q('SELECT * FROM workspace_versions WHERE owner_id=? AND project_id=? AND seq<=?',[$userId,$projectId,(int)$cut])->fetchAll();
+    if (!$rows) return;
+    ws_version_release($userId,$rows);
+    q('DELETE FROM workspace_versions WHERE owner_id=? AND project_id=? AND seq<=?',[$userId,$projectId,(int)$cut]);
 }
 
 function ws_version_purge(int $userId,int $projectId): void {
+    $rows=q('SELECT * FROM workspace_versions WHERE owner_id=? AND project_id=?',[$userId,$projectId])->fetchAll();
+    if ($rows) ws_version_release($userId,$rows);
     q('DELETE FROM workspace_versions WHERE owner_id=? AND project_id=?',[$userId,$projectId]);
 }
 
+// --- Ownership and plan ---------------------------------------------------
 // Listing is scoped by the owner id passed in by the caller after ws_owned()
 // has already resolved the project for this account.
 function ws_version_list(int $userId,int $projectId): array {
-    return q('SELECT id,project_id,owner_id,seq,revision,bytes,source,created_at,restored_from,restored_at FROM workspace_versions WHERE owner_id=? AND project_id=? ORDER BY seq DESC LIMIT 200',[$userId,$projectId])->fetchAll();
+    return q('SELECT id,project_id,owner_id,seq,revision,bytes,source,created_at,restored_from,restored_at,message FROM workspace_versions WHERE owner_id=? AND project_id=? ORDER BY seq DESC LIMIT 200',[$userId,$projectId])->fetchAll();
 }
 
 // A single stored version, again scoped by owner and project so an id from
@@ -81,6 +293,10 @@ function ws_version_get(int $userId,int $projectId,int $versionId): array {
     $row=q('SELECT * FROM workspace_versions WHERE id=? AND owner_id=? AND project_id=?',[$versionId,$userId,$projectId])->fetch();
     if (!$row) throw new InvalidArgumentException('نسخه پیدا نشد.');
     return $row;
+}
+
+function ws_version_gate(int $userId): void {
+    if (!entitlement_versions_enabled(['id'=>$userId])) throw new InvalidArgumentException('تاریخچهٔ نسخه‌ها در پلن فعلی شما فعال نیست.');
 }
 
 // The panel is the only reader of these two calls, so the plan check lives
@@ -94,22 +310,94 @@ function ws_version_panel(int $userId,int $projectId): array {
     return ['policy'=>$policy,'versions'=>[]];
 }
 
+// --- Reading --------------------------------------------------------------
+// Metadata without content: what a history list or a commit detail needs.
+function ws_version_meta(int $userId,int $projectId,int $versionId): array {
+    ws_version_gate($userId);
+    $row=ws_version_get($userId,$projectId,$versionId);
+    return [
+        'id'=>(int)$row['id'],'seq'=>(int)$row['seq'],'revision'=>(int)$row['revision'],
+        'source'=>$row['source'],'message'=>$row['message'] ?? null,'created_at'=>$row['created_at'],
+        'bytes'=>(int)$row['bytes'],'digest'=>(string)$row['digest'],
+        'restored_from'=>$row['restored_from']===null ? null : (int)$row['restored_from'],
+        'restored_at'=>$row['restored_at'],
+    ];
+}
+
+// The file and folder manifest without any content: paths, kinds, sizes and
+// hashes, in the order the version stores them.
+function ws_version_manifest(int $userId,int $projectId,int $versionId): array {
+    ws_version_gate($userId);
+    $row=ws_version_get($userId,$projectId,$versionId);
+    $files=[];
+    foreach (ws_version_manifest_of_row($row) as $path=>$entry) {
+        $files[]=['path'=>(string)$path,'kind'=>(string)$entry['kind'],'bytes'=>(int)$entry['bytes'],'sha256'=>(string)$entry['sha256']];
+    }
+    return [
+        'id'=>(int)$row['id'],'seq'=>(int)$row['seq'],'revision'=>(int)$row['revision'],
+        'source'=>$row['source'],'message'=>$row['message'] ?? null,'created_at'=>$row['created_at'],
+        'bytes'=>(int)$row['bytes'],'digest'=>(string)$row['digest'],
+        'restored_from'=>$row['restored_from']===null ? null : (int)$row['restored_from'],
+        'restored_at'=>$row['restored_at'],'files'=>$files,
+    ];
+}
+
+// One historical file, read and verified on its own so a caller never has to
+// load the whole version to look at one path.
+function ws_version_file(int $userId,int $projectId,int $versionId,string $path): array {
+    ws_version_gate($userId);
+    if (!ws_path($path)) throw new InvalidArgumentException('مسیر فایل معتبر نیست.');
+    $row=ws_version_get($userId,$projectId,$versionId);
+    $manifest=ws_version_manifest_of_row($row);
+    if (!isset($manifest[$path])) throw new InvalidArgumentException('این فایل در نسخهٔ انتخاب‌شده وجود ندارد.');
+    $entry=$manifest[$path];
+    if (($entry['kind'] ?? '')==='directory') {
+        return ['path'=>$path,'kind'=>'directory','bytes'=>0,'sha256'=>(string)$entry['sha256'],'data'=>''];
+    }
+    if ((string)($row['manifest_json'] ?? '')==='') {
+        // An inline row keeps its content in the row itself; the whole version
+        // is materialised so its digest is verified before any of it is served.
+        $raw=ws_version_raw(ws_version_files_of_row($userId,$row)[$path]);
+    } else {
+        $raw=ws_version_blobs($userId,[$entry['sha256']])[$entry['sha256']];
+    }
+    return ['path'=>$path,'kind'=>'file','bytes'=>strlen($raw),'sha256'=>(string)$entry['sha256'],'data'=>$raw];
+}
+
+// Reads the whole version back and reports whether it still matches what was
+// recorded. Every check the readers perform runs here, so a repair tool or an
+// operator can ask the question without materialising the content.
+function ws_version_verify(int $userId,int $projectId,int $versionId): array {
+    ws_version_gate($userId);
+    $row=ws_version_get($userId,$projectId,$versionId);
+    $problems=[]; $files=[];
+    try {
+        $files=ws_version_files_of_row($userId,$row);
+        $manifest=ws_version_manifest_of($files);
+        if ((string)($row['manifest_json'] ?? '')!=='' && ws_version_manifest_of_row($row)!==$manifest) $problems[]='manifest';
+    } catch (Throwable $e) {
+        $problems[]='content';
+    }
+    return ['id'=>(int)$row['id'],'seq'=>(int)$row['seq'],'ok'=>$problems===[],'problems'=>$problems,'files'=>count($files),'bytes'=>(int)$row['bytes']];
+}
+
 function ws_version_show(int $userId,int $projectId,int $versionId): array {
     $policy=entitlement_versions_detail(['id'=>$userId]);
-    if (!entitlement_versions_enabled(['id'=>$userId])) throw new InvalidArgumentException('تاریخچهٔ نسخه‌ها در پلن فعلی شما فعال نیست.');
+    ws_version_gate($userId);
     $row=ws_version_get($userId,$projectId,$versionId);
-    $files=json_decode((string)$row['snapshot_json'],true,512,JSON_THROW_ON_ERROR);
+    $files=ws_version_files_of_row($userId,$row);
+    $manifest=ws_version_manifest_of($files);
     $view=[];
-    foreach ($files as $path=>$file) {
-        $directory=$file['kind']==='directory';
-        $raw=$directory ? '' : (string)base64_decode((string)($file['data'] ?? ''),true);
+    foreach ($manifest as $path=>$entry) {
+        $directory=$entry['kind']==='directory';
+        $raw=$directory ? '' : ws_version_raw($files[$path]);
         // Only text is returned to the panel; binary content would just be noise.
         $text=!$directory && mb_check_encoding($raw,'UTF-8') && !preg_match('/[\x00-\x08\x0E-\x1F]/',$raw);
-        $view[]=['path'=>(string)$path,'kind'=>$directory?'directory':'file','bytes'=>strlen($raw),'text'=>$text?$raw:null];
+        $view[]=['path'=>(string)$path,'kind'=>$directory?'directory':'file','bytes'=>strlen($raw),'sha256'=>$entry['sha256'],'text'=>$text?$raw:null];
     }
     $current=q('SELECT files_json FROM project_workspaces WHERE project_id=?',[$projectId])->fetchColumn();
-    $isCurrent=$current!==false && hash_equals(ws_version_digest(json_decode((string)$current,true,512,JSON_THROW_ON_ERROR) ?: []),(string)$row['digest']);
-    return ['id'=>(int)$row['id'],'seq'=>(int)$row['seq'],'revision'=>(int)$row['revision'],'source'=>$row['source'],'created_at'=>$row['created_at'],'bytes'=>(int)$row['bytes'],'current'=>$isCurrent,'restored_from'=>$row['restored_from']===null?null:(int)$row['restored_from'],'restored_at'=>$row['restored_at'],'files'=>$view,'policy'=>array_replace($policy,['restore'=>entitlement_restore_enabled(['id'=>$userId])])];
+    $isCurrent=$current!==false && hash_equals(ws_version_manifest_digest($manifest),ws_version_digest(json_decode((string)$current,true,512,JSON_THROW_ON_ERROR) ?: []));
+    return ['id'=>(int)$row['id'],'seq'=>(int)$row['seq'],'revision'=>(int)$row['revision'],'source'=>$row['source'],'message'=>$row['message'] ?? null,'created_at'=>$row['created_at'],'bytes'=>(int)$row['bytes'],'current'=>$isCurrent,'restored_from'=>$row['restored_from']===null?null:(int)$row['restored_from'],'restored_at'=>$row['restored_at'],'files'=>$view,'policy'=>array_replace($policy,['restore'=>entitlement_restore_enabled(['id'=>$userId])])];
 }
 
 // --- Compare --------------------------------------------------------------
@@ -125,7 +413,7 @@ function ws_version_lines(array $files): array {
     foreach ($files as $path=>$file) {
         $text=null;
         if (($file['kind'] ?? '')!=='directory' && !str_starts_with((string)$path,'datasets/')) {
-            $raw=(string)base64_decode((string)($file['data'] ?? ''),true);
+            $raw=ws_version_raw($file);
             if (mb_check_encoding($raw,'UTF-8') && !preg_match('/[\x00-\x08\x0E-\x1F]/',$raw)) $text=$raw;
         }
         $lines[(string)$path]=$text===null ? null : preg_split('/\r\n|\r|\n/',$text);
@@ -160,9 +448,9 @@ function ws_version_diff(array $old,array $new): array {
 }
 
 function ws_version_compare(int $userId,int $projectId,int $fromId,int $toId): array {
-    if (!entitlement_versions_enabled(['id'=>$userId])) throw new InvalidArgumentException('تاریخچهٔ نسخه‌ها در پلن فعلی شما فعال نیست.');
+    ws_version_gate($userId);
     $from=ws_version_get($userId,$projectId,$fromId);
-    $old=json_decode((string)$from['snapshot_json'],true,512,JSON_THROW_ON_ERROR);
+    $old=ws_version_files_of_row($userId,$from);
     if ($toId===0) {
         $current=q('SELECT files_json FROM project_workspaces WHERE project_id=?',[$projectId])->fetchColumn();
         if ($current===false) throw new InvalidArgumentException('پروژه پیدا نشد.');
@@ -170,7 +458,7 @@ function ws_version_compare(int $userId,int $projectId,int $fromId,int $toId): a
         $to=['id'=>0,'seq'=>null,'revision'=>null];
     } else {
         $to=ws_version_get($userId,$projectId,$toId);
-        $new=json_decode((string)$to['snapshot_json'],true,512,JSON_THROW_ON_ERROR);
+        $new=ws_version_files_of_row($userId,$to);
     }
     return [
         'from'=>['id'=>(int)$from['id'],'seq'=>(int)$from['seq'],'created_at'=>$from['created_at']],
@@ -194,8 +482,8 @@ function ws_version_restore(int $userId,int $projectId,int $revision,int $versio
         $version=ws_version_get($userId,$projectId,$versionId);
         // Validate the stored content with the same rules a save must pass, so a
         // restore can never introduce a size, type or structure the editor rejects.
-        $files=json_decode((string)$version['snapshot_json'],true,512,JSON_THROW_ON_ERROR);
-        if (!is_array($files) || !$files) throw new InvalidArgumentException('محتوای این نسخه معتبر نیست و بازیابی انجام نشد.');
+        $files=ws_version_files_of_row($userId,$version);
+        if (!$files) throw new InvalidArgumentException('محتوای این نسخه معتبر نیست و بازیابی انجام نشد.');
         $limits=ws_limits(ws_user_limits($userId));
         $manifest=ws_manifest(hf_local($files,$projectId),$limits['file'],$limits['project']);
         $refs=hf_refs($projectId);
@@ -209,11 +497,10 @@ function ws_version_restore(int $userId,int $projectId,int $revision,int $versio
         $saved=q('UPDATE project_workspaces SET files_json=?,bytes=?,revision=revision+1,updated_at=CURRENT_TIMESTAMP WHERE project_id=? AND revision=? AND deleted_at IS NULL',[$manifest['json'],$bytes,$projectId,$revision]);
         if ($saved->rowCount()!==1) { if ($ownsTransaction) $pdo->rollBack(); ws_fail('پروژه هم‌زمان تغییر کرده؛ بازیابی انجام نشد.',409); }
         // A restore event is a new row; the source version is left untouched.
-        $now=gmdate('Y-m-d H:i:s');
         $seq=(int)q('SELECT COALESCE(MAX(seq),0)+1 FROM workspace_versions WHERE project_id=?',[$projectId])->fetchColumn();
-        q('INSERT INTO workspace_versions(project_id,owner_id,seq,revision,snapshot_json,bytes,digest,source,created_at,restored_from,restored_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)',[$projectId,$userId,$seq,$revision+1,$manifest['json'],strlen($manifest['json']),ws_version_digest($manifest['files']),'save',$now,(int)$version['id'],$now]);
+        ws_version_insert($userId,$projectId,$seq,$revision+1,ws_version_snapshot($manifest['files']),'save',(int)$version['id']);
         ws_version_trim($userId,$projectId);
         if ($ownsTransaction) $pdo->commit();
-        return ['revision'=>$revision+1,'restored_from'=>(int)$version['id'],'seq'=>$seq,'restored_at'=>$now];
+        return ['revision'=>$revision+1,'restored_from'=>(int)$version['id'],'seq'=>$seq,'restored_at'=>gmdate('Y-m-d H:i:s')];
     } catch (Throwable $e) { if ($ownsTransaction && $pdo->inTransaction()) $pdo->rollBack(); throw $e; }
 }
