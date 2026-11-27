@@ -97,6 +97,21 @@ function pp_tag_chip(array $tag,string $extraClass=''): void {
     echo '<span class="pp-tag'.$color.($extraClass!==''?' '.$extraClass:'').'">'.h($tag['name']).'</span>';
 }
 
+// The tags of one project as they appear at the foot of its information card.
+// Printed by one function so a tag added without a reload and a tag that was
+// there at load are the same markup.
+function pp_meta_tags_block(array $tags): void {
+    echo '<div class="pp-meta__tags" data-pp-meta-tags><div class="pp-meta__tagshead"><h3>'.panel_icon('tag',18).' برچسب‌ها</h3><span class="pp-count pp-count--round">'.fa(count($tags)).'</span></div>';
+    if ($tags) {
+        echo '<ul class="pp-meta__taglist">';
+        foreach ($tags as $tag) { echo '<li class="pp-meta__tag">'; pp_tag_chip($tag); echo '</li>'; }
+        echo '</ul>';
+    } else {
+        echo '<p class="pp-meta__tagsempty">هنوز برچسبی روی این پروژه ننشسته است؛ از بخش سازمان یکی اضافه کن.</p>';
+    }
+    echo '</div>';
+}
+
 function pp_organize_section(array $u,array $project,array $rules): void {
     $userId=(int)$u['id']; $projectId=(int)$project['project_id'];
     $categories=$rules['paid'] ? project_category_list($userId) : [];
@@ -106,15 +121,16 @@ function pp_organize_section(array $u,array $project,array $rules): void {
     $current=$project['category_id']===null ? '' : (string)(int)$project['category_id'];
 
     echo '<section class="pp-card pp-organize" aria-labelledby="pp-organize-title">';
-    pp_card_head('pp-organize-title','tag','دسته و برچسب‌ها','برای پیدا کردن سریع پروژه بین کارهای دیگر.',$rules['paid'] ? '<span class="pp-count">'.fa(count($tags)).' برچسب</span>' : '');
+    pp_card_head('pp-organize-title','tag','دسته و برچسب‌ها','برای پیدا کردن سریع پروژه بین کارهای دیگر.',$rules['paid'] ? '<span class="pp-count pp-count--round" title="تعداد برچسب‌ها">'.fa(count($tags)).'</span>' : '');
     if (!$rules['paid']) {
         pp_upgrade_panel('دسته‌بندی و برچسب‌گذاری در پلن پرو','با پلن پرو پروژه‌ها را دسته‌بندی کن و برچسب بزن تا فهرست میزکارها با فیلتر دسته و برچسب باریک شود. یادداشت‌ها، کارها و فایل‌ها در پلن رایگان بدون محدودیت کار می‌کنند.');
         echo '</section>';
         return;
     }
 
-    // -- Category: one select and one save button, sized to their job
-    echo '<div class="pp-block"><div class="pp-block__head"><span class="pp-field__label">دسته‌بندی</span></div>';
+    // -- Category: one select and one save button, sized to their job. The
+    //    small "دسته‌بندی" caption is gone; the field names itself.
+    echo '<div class="pp-block pp-block--category">';
     if ($categories) {
         $options=[''=>'بدون دسته‌بندی'];
         foreach ($categories as $category) $options[(string)(int)$category['id']]=(string)$category['name'];
@@ -127,12 +143,12 @@ function pp_organize_section(array $u,array $project,array $rules): void {
     echo '</div>';
 
     // -- Tags attached to this project
-    echo '<div class="pp-block"><div class="pp-block__head"><span class="pp-field__label">برچسب‌های این پروژه</span>'.($attached?'<span class="pp-count">'.fa(count($attached)).'</span>':'').'</div>';
+    echo '<div class="pp-block"><div class="pp-block__head"><span class="pp-field__label">برچسب‌های این پروژه</span>'.($attached?'<span class="pp-count pp-count--round">'.fa(count($attached)).'</span>':'').'</div>';
     if ($attached) {
         echo '<ul class="pp-tags" data-pp-attached>';
         foreach ($attached as $tag) {
             echo '<li>'; pp_tag_chip($tag);
-            echo '<form action="'.h(url('workspace/tags')).'" method="post" data-pp-form class="pp-tag__remove"><input type="hidden" name="csrf" value="'.h(csrf()).'"><input type="hidden" name="action" value="detach"><input type="hidden" name="project_id" value="'.$projectId.'"><input type="hidden" name="tag_id" value="'.(int)$tag['id'].'"><button class="pp-chip-btn" aria-label="'.h('برداشتن برچسب '.$tag['name']).'">'.panel_icon('close',18).'</button></form></li>';
+            echo '<form action="'.h(url('workspace/tags')).'" method="post" data-pp-form class="pp-tag__remove"><input type="hidden" name="csrf" value="'.h(csrf()).'"><input type="hidden" name="action" value="detach"><input type="hidden" name="project_id" value="'.$projectId.'"><input type="hidden" name="tag_id" value="'.(int)$tag['id'].'"><button class="pp-chip-btn pp-chip-btn--tag" aria-label="'.h('برداشتن برچسب '.$tag['name']).'">'.panel_icon('close',18).'</button></form></li>';
         }
         echo '</ul>';
     } else {
@@ -152,19 +168,20 @@ function pp_organize_section(array $u,array $project,array $rules): void {
         }
     }
 
-    // -- Manage every tag, folded away until it is needed
-    echo '<details class="pp-tags__manage"><summary>'.panel_icon('tag',18).'<span>ساخت و مدیریت برچسب‌ها</span><span class="pp-count">'.fa(count($tags)).'</span></summary><div class="pp-tags__body">';
+    // -- Every tag, always open: creating one, seeing the whole list and
+    //    deleting one are the same job, and a collapsed panel hid two of them.
+    echo '<div class="pp-tags__manage"><div class="pp-tags__mhead"><span aria-hidden="true">'.panel_icon('tag',18).'</span><span class="pp-tags__mtitle">ساخت و مدیریت برچسب‌ها</span><span class="pp-count pp-count--round">'.fa(count($tags)).'</span></div><div class="pp-tags__body">';
     echo '<form class="pp-tag-create" action="'.h(url('workspace/tags')).'" method="post" data-pp-form><input type="hidden" name="csrf" value="'.h(csrf()).'"><input type="hidden" name="action" value="create"><input type="hidden" name="project_id" value="'.$projectId.'"><label><span>برچسب تازه</span><input name="name" required maxlength="'.PP_TAG_NAME_CHARS.'" placeholder="مثلاً تحلیل داده" autocomplete="off"></label><button class="pp-btn pp-btn--primary pp-btn--sm">افزودن</button></form>';
     if ($tags) {
         echo '<ul class="pp-tags__list">';
         foreach ($tags as $tag) {
-            echo '<li><form action="'.h(url('workspace/tags')).'" method="post" data-pp-form><input type="hidden" name="csrf" value="'.h(csrf()).'"><input type="hidden" name="action" value="delete"><input type="hidden" name="tag_id" value="'.(int)$tag['id'].'"><span class="pp-tag__name">'.h($tag['name']).' <small>'.fa((int)$tag['project_count']).' پروژه</small></span><button class="pp-chip-btn" data-confirm="'.h('برچسب «'.$tag['name'].'» حذف شود؟ از همهٔ پروژه‌ها برداشته می‌شود و پروژه‌ها حذف نمی‌شوند.').'" aria-label="'.h('حذف برچسب '.$tag['name']).'">'.panel_icon('trash',20).'</button></form></li>';
+            echo '<li><form action="'.h(url('workspace/tags')).'" method="post" data-pp-form><input type="hidden" name="csrf" value="'.h(csrf()).'"><input type="hidden" name="action" value="delete"><input type="hidden" name="tag_id" value="'.(int)$tag['id'].'"><span class="pp-tag__name">'.h($tag['name']).' <small>'.fa((int)$tag['project_count']).' پروژه</small></span><button class="pp-chip-btn pp-chip-btn--tag" data-confirm="'.h('برچسب «'.$tag['name'].'» حذف شود؟ از همهٔ پروژه‌ها برداشته می‌شود و پروژه‌ها حذف نمی‌شوند.').'" aria-label="'.h('حذف برچسب '.$tag['name']).'">'.panel_icon('trash',22).'</button></form></li>';
         }
         echo '</ul>';
     } else {
         echo '<p class="pp-hint">برچسب‌ها در همهٔ پروژه‌های فعال‌ات قابل استفاده‌اند؛ سقف هر حساب '.fa(PP_TAG_LIMIT).' برچسب است.</p>';
     }
-    echo '</div></details></section>';
+    echo '</div></div></section>';
 }
 
 /* ---- Sticky notes ------------------------------------------------------- */
@@ -221,7 +238,7 @@ function pp_note_item(array $note): void {
     echo '<li class="pp-note" id="note-'.$id.'" data-pp-note data-id="'.$id.'" data-revision="'.(int)$note['revision'].'">';
     echo '<div class="pp-note__top"><span class="pp-note__pin" aria-hidden="true"></span>';
     echo '<p class="pp-note__stamp">'.h(jdate((string)$note['updated_at'])).'</p>';
-    echo '<form class="pp-note__delete" action="'.h(url('workspace/notes')).'" method="post" data-pp-form><input type="hidden" name="csrf" value="'.h(csrf()).'"><input type="hidden" name="action" value="delete"><input type="hidden" name="id" value="'.$id.'"><input type="hidden" name="project_id" value="'.(int)$note['project_id'].'"><input type="hidden" name="revision" value="'.(int)$note['revision'].'"><button class="pp-chip-btn" data-confirm="'.h('این یادداشت حذف شود؟ متن آن پاک می‌شود و بازگشتی ندارد.').'" aria-label="حذف یادداشت">'.panel_icon('trash',20).'</button></form></div>';
+    echo '<form class="pp-note__delete" action="'.h(url('workspace/notes')).'" method="post" data-pp-form><input type="hidden" name="csrf" value="'.h(csrf()).'"><input type="hidden" name="action" value="delete"><input type="hidden" name="id" value="'.$id.'"><input type="hidden" name="project_id" value="'.(int)$note['project_id'].'"><input type="hidden" name="revision" value="'.(int)$note['revision'].'"><button class="pp-chip-btn" data-confirm="'.h('این یادداشت حذف شود؟ متن آن پاک می‌شود و بازگشتی ندارد.').'" aria-label="حذف یادداشت">'.panel_icon('trash',24).'</button></form></div>';
     echo '<form class="pp-note__form" action="'.h(url('workspace/notes')).'" method="post" data-pp-note-form><input type="hidden" name="csrf" value="'.h(csrf()).'"><input type="hidden" name="action" value="save"><input type="hidden" name="id" value="'.$id.'"><input type="hidden" name="project_id" value="'.(int)$note['project_id'].'"><input type="hidden" name="revision" value="'.(int)$note['revision'].'">';
     echo '<label class="pp-note__title"><span class="sr-only">عنوان یادداشت</span><input name="title" maxlength="'.PP_NOTE_TITLE_CHARS.'" value="'.h((string)$note['title']).'" placeholder="بدون عنوان" autocomplete="off"></label>';
     echo '<label class="pp-note__body"><span class="sr-only">متن یادداشت</span><textarea name="body" rows="3" maxlength="'.PP_NOTE_BODY_CHARS.'" placeholder="متن یادداشت">'.h((string)$note['body']).'</textarea></label>';
@@ -312,22 +329,27 @@ function pp_task_item(array $task,array $labels): void {
     if ($dueLabel!=='') echo '<span class="pp-task__due pp-task__due--'.$due.'">'.panel_icon('calendar',18).'<span data-pp-task-due-label>'.h($dueLabel).'</span></span>';
     echo '<span class="pp-task__stamp">آخرین تغییر '.h(jdate((string)$task['updated_at'])).'</span>';
     echo '</div></div>';
-    echo '<form class="pp-task__delete" action="'.h(url('workspace/tasks')).'" method="post" data-pp-form><input type="hidden" name="csrf" value="'.h(csrf()).'"><input type="hidden" name="action" value="delete"><input type="hidden" name="id" value="'.$id.'"><input type="hidden" name="project_id" value="'.(int)$task['project_id'].'"><input type="hidden" name="revision" value="'.(int)$task['revision'].'"><button class="pp-chip-btn" data-confirm="'.h('کار «'.$task['title'].'» حذف شود؟ این کار بازگشتی ندارد.').'" aria-label="'.h('حذف کار '.$task['title']).'">'.panel_icon('trash',20).'</button></form>';
+    echo '<div class="pp-task__actions">';
+    echo '<button type="button" class="pp-chip-btn pp-chip-btn--edit" data-pp-task-open aria-label="'.h('ویرایش کار '.$task['title']).'">'.panel_icon('pencil',22).'</button>';
+    echo '<form class="pp-task__delete" action="'.h(url('workspace/tasks')).'" method="post" data-pp-form><input type="hidden" name="csrf" value="'.h(csrf()).'"><input type="hidden" name="action" value="delete"><input type="hidden" name="id" value="'.$id.'"><input type="hidden" name="project_id" value="'.(int)$task['project_id'].'"><input type="hidden" name="revision" value="'.(int)$task['revision'].'"><button class="pp-chip-btn" data-confirm="'.h('کار «'.$task['title'].'» حذف شود؟ این کار بازگشتی ندارد.').'" aria-label="'.h('حذف کار '.$task['title']).'">'.panel_icon('trash',24).'</button></form>';
+    echo '</div>';
     echo '</div>';
 
-    // -- Edit mode: its own interface, opened on demand, labelled by its summary
-    echo '<details class="pp-task__edit" id="task-'.$id.'-panel"><summary><span aria-hidden="true">'.panel_icon('gear',20).'</span>ویرایش کار</summary>';
-    echo '<form class="pp-task__form" action="'.h(url('workspace/tasks')).'" method="post" data-pp-task-form><input type="hidden" name="csrf" value="'.h(csrf()).'"><input type="hidden" name="action" value="update"><input type="hidden" name="id" value="'.$id.'"><input type="hidden" name="project_id" value="'.(int)$task['project_id'].'"><input type="hidden" name="revision" value="'.(int)$task['revision'].'">';
+    // -- Edit mode: a popup that holds the whole task, opened by its pencil
+    echo '<dialog class="pp-modal pp-task__modal" id="task-'.$id.'-panel" data-pp-task-modal aria-labelledby="task-'.$id.'-edit-title"><div class="pp-modal__panel">';
+    echo '<header class="pp-modal__head"><div><h2 id="task-'.$id.'-edit-title">ویرایش کار</h2><p>عنوان، توضیح، وضعیت، اولویت و مهلت را همان‌جا که هست تغییر بده.</p></div><button type="button" class="pp-chip-btn" data-pp-task-close aria-label="بستن">'.panel_icon('close',20).'</button></header>';
+    echo '<form class="pp-modal__body pp-task__form" action="'.h(url('workspace/tasks')).'" method="post" data-pp-task-form><input type="hidden" name="csrf" value="'.h(csrf()).'"><input type="hidden" name="action" value="update"><input type="hidden" name="id" value="'.$id.'"><input type="hidden" name="project_id" value="'.(int)$task['project_id'].'"><input type="hidden" name="revision" value="'.(int)$task['revision'].'">';
     echo '<div class="pp-form-grid">'
-        .'<label class="pp-form-field"><span class="pp-field__label">عنوان</span><input name="title" maxlength="'.PP_TASK_TITLE_CHARS.'" value="'.h((string)$task['title']).'" autocomplete="off"></label>'
-        .'<label class="pp-form-field"><span class="pp-field__label">توضیح <small>اختیاری</small></span><textarea name="description" rows="3" maxlength="'.PP_TASK_DESCRIPTION_CHARS.'">'.h((string)$task['description']).'</textarea></label>'
+        .'<label class="pp-form-field pp-form-field--wide"><span class="pp-field__label">عنوان</span><input name="title" maxlength="'.PP_TASK_TITLE_CHARS.'" value="'.h((string)$task['title']).'" autocomplete="off"></label>'
+        .'<label class="pp-form-field pp-form-field--wide"><span class="pp-field__label">توضیح <small>اختیاری</small></span><textarea name="description" rows="4" maxlength="'.PP_TASK_DESCRIPTION_CHARS.'">'.h((string)$task['description']).'</textarea></label>'
         .'</div>';
     echo '<div class="pp-form-grid pp-form-grid--controls">'
         .'<div class="pp-form-field"><span class="pp-field__label">وضعیت</span>'.pp_select('task-'.$id.'-status','وضعیت','status',$labels['status'],$status).'</div>'
         .'<div class="pp-form-field"><span class="pp-field__label">اولویت</span>'.pp_select('task-'.$id.'-priority','اولویت','priority',$labels['priority'],$priority).'</div>'
         .'<div class="pp-form-field"><span class="pp-field__label">مهلت</span>'.pp_date('task-'.$id.'-due','مهلت','due_at',isset($task['due_at']) ? (string)$task['due_at'] : null).'</div>'
-        .'<div class="pp-form-actions"><span class="pp-save-state" data-pp-save-state data-state="idle"></span><button class="pp-btn pp-btn--primary pp-btn--sm">ذخیره</button></div>'
-        .'</div></form></details>';
+        .'</div>';
+    echo '<footer class="pp-modal__foot"><span class="pp-save-state" data-pp-save-state data-state="idle"></span><button type="button" class="pp-btn pp-btn--ghost" data-pp-task-close>انصراف</button><button class="pp-btn pp-btn--primary" data-pp-task-save>ذخیره</button></footer></form>';
+    echo '</div></dialog>';
     echo '</li>';
 }
 
@@ -366,7 +388,6 @@ function pp_project_page(array $u,array $project): void {
     else echo '<li class="pp-head__chip">'.panel_icon('folder',18).' میزکار آزاد</li>';
     echo '<li class="pp-head__chip'.($categoryName===''?' pp-head__chip--muted':'').'">'.panel_icon('grid',18).($categoryName!==''?' '.h($categoryName):' بدون دسته').'</li>';
     if (!$rules['paid']) echo '<li class="pp-head__chip pp-head__chip--lock">'.panel_icon('chain',18).' دسته و برچسب: پلن پرو</li>';
-    foreach ($tags as $tag) { echo '<li class="pp-head__tag">'; pp_tag_chip($tag); echo '</li>'; }
     echo '</ul><div class="pp-head__actions">';
     linkto('dashboard/workspace/'.$projectId,'بازکردن میزکار','pp-btn pp-btn--primary');
     linkto('dashboard/projects','فهرست پروژه‌ها','pp-btn pp-btn--ghost');
@@ -397,7 +418,12 @@ function pp_project_page(array $u,array $project): void {
         .'<div class="pp-meta__row"><dt>'.panel_icon('clock',20).'<span>آخرین تغییر</span></dt><dd>'.h(jdate((string)$project['updated_at'])).'</dd></div>'
         .'<div class="pp-meta__row"><dt>'.panel_icon('note',20).'<span>یادداشت</span></dt><dd>'.fa(count($notes)).'</dd></div>'
         .'<div class="pp-meta__row"><dt>'.panel_icon('check',20).'<span>کار</span></dt><dd>'.fa(count($taskRows)).'</dd></div>'
-        .'</dl></section>';
+        .'</dl>';
+    // The project's tags live here, at the foot of its information card, so the
+    // first section of the page stays about the project itself and the tags read
+    // as one more fact about it.
+    if ($rules['paid']) pp_meta_tags_block($tags);
+    echo '</section>';
     echo '</div>';
 
     pp_tasks_section($u,$project);

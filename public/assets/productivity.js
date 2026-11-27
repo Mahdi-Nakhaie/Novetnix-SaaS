@@ -63,6 +63,14 @@
     return fields;
   }
 
+  // A card the server just printed, as a live element. Parsing inside a
+  // template keeps the markup from running anything while it is detached.
+  function parseItem(html) {
+    const template = document.createElement('template');
+    template.innerHTML = String(html).trim();
+    return template.content.firstElementChild;
+  }
+
   /* ---------- Jalali calendar arithmetic ----------
    * The same break table and the same integer arithmetic the server uses to
    * print jdate(), so a date picked here and a date printed there always agree.
@@ -255,7 +263,13 @@
   }
 
   function refreshSelects() {
-    selectWrappers.forEach(syncSelect);
+    for (let index = selectWrappers.length - 1; index >= 0; index -= 1) {
+      const wrapper = selectWrappers[index];
+      // A section the server replaced leaves its old wrappers detached; they
+      // are dropped here so the list cannot grow without bound.
+      if (!wrapper.isConnected) selectWrappers.splice(index, 1);
+      else syncSelect(wrapper);
+    }
   }
 
   function enhanceSelect(wrapper) {
@@ -364,7 +378,11 @@
   }
 
   function refreshDates() {
-    dateWrappers.forEach(syncDate);
+    for (let index = dateWrappers.length - 1; index >= 0; index -= 1) {
+      const wrapper = dateWrappers[index];
+      if (!wrapper.isConnected) dateWrappers.splice(index, 1);
+      else syncDate(wrapper);
+    }
   }
 
   function enhanceDate(wrapper) {
@@ -639,12 +657,30 @@
       if (button) { button.disabled = true; button.dataset.label = button.textContent; button.textContent = 'در حال ذخیره…'; }
       try {
         const payload = await post('/workspace/notes', fields);
-        // The note's own markup comes from the server; reloading is how it
-        // arrives without a second, drifting copy of it in this file.
-        window.location.assign(`${projectHref}#note-${payload.note.id}`);
-        return;
+        const list = hub.querySelector('[data-pp-notes-list]');
+        const node = payload.note && payload.note.html ? parseItem(payload.note.html) : null;
+        if (!list || !node) {
+          // Without the server's markup the only safe way to show the note is
+          // the page that renders it.
+          window.location.assign(`${projectHref}#note-${payload.note.id}`);
+          return;
+        }
+        list.prepend(node);
+        bindNote(node);
+        noteCreate.reset();
+        if (notesSection && notesSection.dataset.ppNotesTotal !== undefined) {
+          notesSection.dataset.ppNotesTotal = String(Number(notesSection.dataset.ppNotesTotal || 0) + 1);
+        }
+        noteCount();
+        announce(noteMessage, 'یادداشت اضافه شد.', false);
+        if (typeof node.scrollIntoView === 'function') {
+          node.scrollIntoView({ block: 'nearest', inline: 'center', behavior: reduceMotion ? 'auto' : 'smooth' });
+        }
+        const titleField = noteCreate.querySelector('input[name="title"]');
+        if (titleField && typeof titleField.focus === 'function') titleField.focus();
       } catch (error) {
         announce(noteMessage, error.message, true);
+      } finally {
         if (button) { button.disabled = false; button.textContent = button.dataset.label || 'افزودن یادداشت'; }
       }
     });
@@ -822,12 +858,31 @@
     task.dataset.search = `${row.title || ''} ${row.description || ''}`.trim();
   }
 
+  // The task's edit form lives in a popup opened by the row's pencil; nothing
+  // on the row itself changes the stored task except the done checkbox.
+  function openTaskDialog(dialog) {
+    if (!dialog) return;
+    refreshSelects();
+    refreshDates();
+    if (typeof dialog.showModal === 'function') dialog.showModal();
+    else dialog.setAttribute('open', '');
+    const title = dialog.querySelector('input[name="title"]');
+    if (title && typeof title.focus === 'function') title.focus();
+  }
+
+  function closeTaskDialog(dialog) {
+    if (!dialog) return;
+    if (typeof dialog.close === 'function') dialog.close();
+    else dialog.removeAttribute('open');
+  }
+
   function bindTask(task) {
     const form = task.querySelector('[data-pp-task-form]');
     if (!form) return;
     const state = task.querySelector('[data-pp-save-state]');
     const checkbox = task.querySelector('[data-pp-task-done]');
-    const status = form.elements.status;
+    const dialog = task.querySelector('[data-pp-task-modal]');
+    const opener = task.querySelector('[data-pp-task-open]');
     let busy = false;
 
     const paint = (kind, text) => {
@@ -836,14 +891,14 @@
       state.textContent = text;
     };
 
-    async function save(quiet = false) {
+    async function save(closeAfter = false) {
       if (busy) return;
       busy = true;
-      if (!quiet) paint('saving', 'در حال ذخیره…');
+      paint('saving', 'در حال ذخیره…');
       try {
         const payload = await post('/workspace/tasks', formFields(form));
         const row = payload.task;
-        form.elements.revision.value = row.revision;
+        form.querySelectorAll('input[name="revision"]').forEach(field => { field.value = String(row.revision); });
         task.dataset.revision = String(row.revision);
         task.dataset.status = row.status;
         task.dataset.priority = row.priority;
@@ -852,14 +907,12 @@
         task.classList.toggle('is-overdue', row.due_state === 'overdue');
         if (checkbox) checkbox.checked = row.status === 'done';
         paintTask(task, row);
-        if (row.title !== undefined && form.elements.title) form.elements.title.value = row.title;
-        if (row.description !== undefined && form.elements.description) form.elements.description.value = row.description;
-        if (form.elements.due_at) form.elements.due_at.value = row.due_at || '';
         refreshSelects();
         refreshDates();
         paint('saved', 'ذخیره شد');
         taskCounts();
         applyTaskFilter();
+        if (closeAfter) closeTaskDialog(dialog);
       } catch (error) {
         paint('error', error.message);
         announce(taskMessage, error.message, true);
@@ -868,26 +921,26 @@
       }
     }
 
-    form.addEventListener('submit', event => { event.preventDefault(); save(); });
-    [status, form.elements.priority, form.elements.due_at].forEach(control => {
-      if (!control) return;
-      control.addEventListener('change', () => {
-        announce(taskMessage, '', false);
-        save();
-      });
+    form.addEventListener('submit', event => { event.preventDefault(); save(true); });
+    task.querySelectorAll('[data-pp-task-save]').forEach(button => {
+      button.addEventListener('click', event => { event.preventDefault(); save(true); });
     });
+    if (opener) opener.addEventListener('click', () => openTaskDialog(dialog));
+    task.querySelectorAll('[data-pp-task-close]').forEach(button => {
+      button.addEventListener('click', () => closeTaskDialog(dialog));
+    });
+    if (dialog) {
+      dialog.addEventListener('cancel', event => { event.preventDefault(); closeTaskDialog(dialog); });
+      dialog.addEventListener('click', event => { if (event.target === dialog) closeTaskDialog(dialog); });
+    }
     if (checkbox) {
       checkbox.addEventListener('change', () => {
-        status.value = checkbox.checked ? 'done' : 'open';
+        const status = form.elements.status;
+        if (status) status.value = checkbox.checked ? 'done' : 'open';
         refreshSelects();
-        save();
+        save(false);
       });
     }
-    // A title edit is saved on blur rather than on every keystroke: renaming a
-    // task is not the kind of change that should hit the database mid-word.
-    form.elements.title?.addEventListener('blur', () => save(true));
-    form.elements.description?.addEventListener('blur', () => save(true));
-    form.elements.description?.addEventListener('change', () => save(true));
   }
 
   // Each task carries its own edit form inside a native disclosure: it opens
@@ -897,38 +950,40 @@
   /* ---------- Destructive actions ask first ---------- */
   // The confirmation lives on the button, so it also covers the plain form post
   // when this file is not running. It asks before the submission, not after.
-  hub.querySelectorAll('[data-confirm]').forEach(button => {
-    button.addEventListener('click', event => {
-      if (!event.defaultPrevented && !window.confirm(button.dataset.confirm)) event.preventDefault();
-    });
+  // Delegated, because notes and tasks arrive after load without a reload.
+  hub.addEventListener('click', event => {
+    const button = event.target.closest('[data-confirm]');
+    if (!button || event.defaultPrevented) return;
+    if (!window.confirm(button.dataset.confirm)) event.preventDefault();
   });
 
   /* ---------- Delete: notes and tasks ---------- */
-  hub.querySelectorAll('[data-pp-note] [data-pp-form], [data-pp-task] [data-pp-form]').forEach(form => {
-    form.addEventListener('submit', async event => {
-      if (form.dataset.busy === '1') return;
-      // workspace.js already asked for confirmation on click for [data-confirm];
-      // this only intercepts the submission that follows a confirmed click.
-      event.preventDefault();
-      form.dataset.busy = '1';
-      const container = form.closest('[data-pp-note], [data-pp-task]');
-      const isNote = !!form.closest('[data-pp-note]');
-      try {
-        await post(form.getAttribute('action'), formFields(form));
-        container?.remove();
-        if (isNote) {
-          if (notesSection && notesSection.dataset.ppNotesTotal) {
-            notesSection.dataset.ppNotesTotal = String(Math.max(0, Number(notesSection.dataset.ppNotesTotal) - 1));
-          }
-          noteCount();
-          announce(noteMessage, 'یادداشت حذف شد.', false);
+  // One delegated submit covers every card on the page, including the ones the
+  // server printed after the last reload.
+  hub.addEventListener('submit', async event => {
+    const form = event.target.closest('[data-pp-form]');
+    if (!form) return;
+    const container = form.closest('[data-pp-note], [data-pp-task]');
+    if (!container) return;
+    if (form.dataset.busy === '1') return;
+    event.preventDefault();
+    form.dataset.busy = '1';
+    const isNote = !!form.closest('[data-pp-note]');
+    try {
+      await post(form.getAttribute('action'), formFields(form));
+      container.remove();
+      if (isNote) {
+        if (notesSection && notesSection.dataset.ppNotesTotal !== undefined) {
+          notesSection.dataset.ppNotesTotal = String(Math.max(0, Number(notesSection.dataset.ppNotesTotal) - 1));
         }
-        else { taskCounts(); applyTaskFilter(); announce(taskMessage, 'کار حذف شد.', false); }
-      } catch (error) {
-        form.dataset.busy = '';
-        announce(isNote ? noteMessage : taskMessage, error.message, true);
+        noteCount();
+        announce(noteMessage, 'یادداشت حذف شد.', false);
       }
-    });
+      else { taskCounts(); applyTaskFilter(); announce(taskMessage, 'کار حذف شد.', false); }
+    } catch (error) {
+      form.dataset.busy = '';
+      announce(isNote ? noteMessage : taskMessage, error.message, true);
+    }
   });
 
   /* ---------- Task create ---------- */
@@ -948,9 +1003,30 @@
       if (button) { button.disabled = true; button.dataset.label = button.textContent; button.textContent = 'در حال ذخیره…'; }
       try {
         const payload = await post('/workspace/tasks', fields);
-        window.location.assign(`${projectHref}#task-${payload.task.id}`);
+        const list = hub.querySelector('[data-pp-tasks-list]');
+        const node = payload.task && payload.task.html ? parseItem(payload.task.html) : null;
+        if (!list || !node) {
+          window.location.assign(`${projectHref}#task-${payload.task.id}`);
+          return;
+        }
+        list.prepend(node);
+        node.querySelectorAll('[data-pp-select]').forEach(enhanceSelect);
+        node.querySelectorAll('[data-pp-date]').forEach(enhanceDate);
+        bindTask(node);
+        taskCreate.reset();
+        refreshSelects();
+        refreshDates();
+        taskCounts();
+        applyTaskFilter();
+        announce(taskMessage, 'کار اضافه شد.', false);
+        if (typeof node.scrollIntoView === 'function') {
+          node.scrollIntoView({ block: 'nearest', behavior: reduceMotion ? 'auto' : 'smooth' });
+        }
+        const titleField = taskCreate.querySelector('input[name="title"]');
+        if (titleField && typeof titleField.focus === 'function') titleField.focus();
       } catch (error) {
         announce(taskMessage, error.message, true);
+      } finally {
         if (button) { button.disabled = false; button.textContent = button.dataset.label || 'افزودن'; }
       }
     });
@@ -1013,29 +1089,47 @@
   });
 
   /* ---------- Tags: toggle, create, delete ---------- */
-  const tagForms = Array.from(hub.querySelectorAll('.pp-organize [data-pp-form]'))
-    .filter(form => (form.getAttribute('action') || '').includes('/workspace/tags'));
-
-  tagForms.forEach(form => {
-    form.addEventListener('submit', async event => {
-      event.preventDefault();
-      if (form.dataset.busy === '1') return;
-      form.dataset.busy = '1';
-      const button = form.querySelector('button');
-      if (button) button.classList.add('is-busy');
-      try {
-        await post(form.getAttribute('action'), formFields(form));
-        // Tag chips, counts and the category select are rendered together by the
-        // server, so the page is asked for that state again.
-        window.location.assign(`${projectHref}#pp-organize-title`);
-      } catch (error) {
-        form.dataset.busy = '';
-        if (button) button.classList.remove('is-busy');
-        if (!reduceMotion) form.classList.add('is-error');
-        window.setTimeout(() => form.classList.remove('is-error'), 1200);
-        window.alert(error.message);
+  // Tag chips, counts, the category select and the tags on the project's own
+  // card are printed by the server together. After a tag action the server
+  // sends that markup back, so the page updates in place and never reloads.
+  function swapOrganize(payload) {
+    if (!payload) return;
+    const current = hub.querySelector('.pp-organize');
+    if (current && typeof payload.organize === 'string' && payload.organize.trim() !== '') {
+      const fresh = parseItem(payload.organize);
+      if (fresh) {
+        current.replaceWith(fresh);
+        fresh.querySelectorAll('[data-pp-select]').forEach(enhanceSelect);
+        fresh.querySelectorAll('[data-pp-date]').forEach(enhanceDate);
+        refreshSelects();
+        refreshDates();
       }
-    });
+    }
+    if (typeof payload.meta_tags === 'string' && payload.meta_tags.trim() !== '') {
+      const tagsCard = hub.querySelector('[data-pp-meta-tags]');
+      const fresh = parseItem(payload.meta_tags);
+      if (tagsCard && fresh) tagsCard.replaceWith(fresh);
+    }
+  }
+
+  hub.addEventListener('submit', async event => {
+    const form = event.target.closest('.pp-organize [data-pp-form]');
+    if (!form || !(form.getAttribute('action') || '').includes('/workspace/tags')) return;
+    event.preventDefault();
+    if (form.dataset.busy === '1') return;
+    form.dataset.busy = '1';
+    const button = form.querySelector('button');
+    if (button) button.classList.add('is-busy');
+    try {
+      const payload = await post(form.getAttribute('action'), formFields(form));
+      swapOrganize(payload);
+    } catch (error) {
+      form.dataset.busy = '';
+      if (button) button.classList.remove('is-busy');
+      if (!reduceMotion) form.classList.add('is-error');
+      window.setTimeout(() => form.classList.remove('is-error'), 1200);
+      window.alert(error.message);
+    }
   });
 
   /* ---------- Upgrade call to action ---------- */

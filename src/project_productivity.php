@@ -435,27 +435,28 @@ function pp_post(string $path): never {
         if ($projectId > 0) $back = 'dashboard/projects/' . $projectId;
         $action = (string)($_POST['action'] ?? '');
         if ($path === 'workspace/tags') {
+            $render = static fn(): array => ($projectId > 0 && function_exists('pp_organize_section')) ? pp_organize_payload($u, $rules, $projectId) : [];
             switch ($action) {
                 case 'create':
                     $tagId = pp_tag_create($userId, $rules, $_POST['name'] ?? '');
                     $projectId > 0 ? pp_tag_set($userId, $rules, $projectId, $tagId, true) : null;
                     $tag = q('SELECT id,name,color FROM project_tags WHERE id=? AND user_id=?', [$tagId, $userId])->fetch();
-                    if ($json) pp_reply(['ok' => true, 'tag' => ['id' => (int)$tag['id'], 'name' => $tag['name'], 'color' => $tag['color']]]);
+                    if ($json) pp_reply(['ok' => true, 'tag' => ['id' => (int)$tag['id'], 'name' => $tag['name'], 'color' => $tag['color']]] + $render());
                     flash('برچسب ساخته شد.');
                     break;
                 case 'attach':
                     pp_tag_set($userId, $rules, $projectId, (int)($_POST['tag_id'] ?? 0), true);
-                    if ($json) pp_reply(['ok' => true, 'attached' => true]);
+                    if ($json) pp_reply(['ok' => true, 'attached' => true] + $render());
                     flash('برچسب به پروژه اضافه شد.');
                     break;
                 case 'detach':
                     pp_tag_set($userId, $rules, $projectId, (int)($_POST['tag_id'] ?? 0), false);
-                    if ($json) pp_reply(['ok' => true, 'attached' => false]);
+                    if ($json) pp_reply(['ok' => true, 'attached' => false] + $render());
                     flash('برچسب از پروژه برداشته شد.');
                     break;
                 case 'delete':
                     pp_tag_delete($userId, $rules, (int)($_POST['tag_id'] ?? 0));
-                    if ($json) pp_reply(['ok' => true, 'deleted' => true]);
+                    if ($json) pp_reply(['ok' => true, 'deleted' => true] + $render());
                     flash('برچسب حذف شد؛ پروژه‌ها حذف نشدند.');
                     $back = 'dashboard/projects';
                     break;
@@ -521,12 +522,39 @@ function pp_post(string $path): never {
     redirect($back);
 }
 
+function pp_organize_payload(array $u, array $rules, int $projectId): array {
+    $userId = (int)$u['id'];
+    $project = pp_project_row($userId, $projectId);
+    if (!$project) return ['organize' => '', 'meta_tags' => ''];
+    ob_start();
+    pp_organize_section($u, $project, $rules);
+    $organize = (string)ob_get_clean();
+    ob_start();
+    if ($rules['paid']) pp_meta_tags_block(pp_project_tags($userId, $projectId));
+    $metaTags = (string)ob_get_clean();
+    return ['organize' => $organize, 'meta_tags' => $metaTags];
+}
+
 function pp_note_payload(int $userId, int $noteId): array {
     $row = pp_note_row($userId, $noteId);
-    return ['id' => (int)$row['id'], 'title' => $row['title'], 'body' => $row['body'], 'revision' => (int)$row['revision'], 'updated_at' => $row['updated_at'], 'updated_label' => jdate((string)$row['updated_at'])];
+    $html = '';
+    // The card's markup is printed by the same function the page uses, so a
+    // note added without a reload is identical to one that was always there.
+    if (function_exists('pp_note_item')) {
+        ob_start();
+        pp_note_item($row);
+        $html = (string)ob_get_clean();
+    }
+    return ['id' => (int)$row['id'], 'title' => $row['title'], 'body' => $row['body'], 'revision' => (int)$row['revision'], 'updated_at' => $row['updated_at'], 'updated_label' => jdate((string)$row['updated_at']), 'html' => $html];
 }
 
 function pp_task_payload(int $userId, int $taskId): array {
     $row = pp_task_row($userId, $taskId);
-    return ['id' => (int)$row['id'], 'title' => $row['title'], 'description' => $row['description'], 'status' => $row['status'], 'priority' => $row['priority'], 'due_at' => $row['due_at'], 'completed_at' => $row['completed_at'], 'revision' => (int)$row['revision'], 'updated_at' => $row['updated_at'], 'updated_label' => function_exists('jdate') ? jdate((string)$row['updated_at']) : '', 'due_state' => pp_task_due_state($row), 'due_label' => pp_task_due_label($row)];
+    $html = '';
+    if (function_exists('pp_task_item')) {
+        ob_start();
+        pp_task_item($row, pp_task_labels());
+        $html = (string)ob_get_clean();
+    }
+    return ['id' => (int)$row['id'], 'title' => $row['title'], 'description' => $row['description'], 'status' => $row['status'], 'priority' => $row['priority'], 'due_at' => $row['due_at'], 'completed_at' => $row['completed_at'], 'revision' => (int)$row['revision'], 'updated_at' => $row['updated_at'], 'updated_label' => function_exists('jdate') ? jdate((string)$row['updated_at']) : '', 'due_state' => pp_task_due_state($row), 'due_label' => pp_task_due_label($row), 'html' => $html];
 }
