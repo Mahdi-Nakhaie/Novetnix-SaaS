@@ -245,7 +245,6 @@
     const foot = card.querySelector('.pn-challenge__foot');
     const current = foot.querySelector('form[data-library-action]');
     if (!current) return;
-    const guide = foot.querySelector('.pn-challenge__guide');
 
     if (saved) {
       card.classList.remove('is-new', 'is-archived');
@@ -260,8 +259,9 @@
         foot.prepend(open);
       }
       open.href = '/dashboard/workspace/' + id;
+      // A saved project needs no "remove" button on its card: the card's job is
+      // to open the workbench and to link to the guide.
       current.remove();
-      foot.insertBefore(buildForm('/workspace/library/remove', current, 'حذف از فهرست من', 'pn-btn pn-btn--ghost'), guide);
     } else {
       card.classList.remove('is-saved');
       card.classList.add('is-archived');
