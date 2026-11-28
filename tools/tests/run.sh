@@ -216,7 +216,7 @@ load_runner_env() {
     [ -n "${PYTHON_RUNNER_URL:-}" ] && [ -n "${PYTHON_RUNNER_TOKEN:-}" ]
 }
 
-if wanted terminal || wanted terminal-ui; then
+if wanted terminal || wanted terminal-ui || wanted help; then
     load_runner_env || true
     if [ -z "${PYTHON_RUNNER_URL:-}" ] || [ -z "${PYTHON_RUNNER_TOKEN:-}" ]; then
         say "  SKIP terminal suites — the runtime endpoint is not configured."
@@ -236,6 +236,11 @@ if wanted terminal || wanted terminal-ui; then
         fi
         if wanted terminal-ui; then
             run_suite terminal-ui "$TESTS/tests-terminal-ui.php" "" "TEST_PORT=$PORT"
+        fi
+        # The Help Center is served by the same app and shares the seeded
+        # accounts, but it needs no runtime credentials of its own.
+        if wanted help; then
+            run_suite help "$TESTS/tests-help.php" "" "TEST_PORT=$PORT"
         fi
         # The capacity suite seeds its own database and starts last: it measures
         # wall time with real jobs, so it must not share a run with the others.

@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 require_once __DIR__.'/app.php';
+require_once __DIR__.'/help.php';
+require_once __DIR__.'/help_views.php';
 require_once __DIR__.'/workspace_views.php';
 require_once __DIR__.'/darycheh_views.php';
 require_once __DIR__.'/design_system_views.php';
@@ -41,6 +43,33 @@ function route(): void {
     if (preg_match('~^payment/sandbox/(S[a-f0-9]{34})$~D',$path,$sandboxMatch)) { payment_sandbox_page($sandboxMatch[1]); return; }
     if ($path==='dashboard/payment-history') { $u=require_user(); head_page('تاریخچه پرداخت','',true); notice(); echo '<main class="panel-content">'; payment_history($u); echo '</main>'; foot_page(true); return; }
     if ($path==='workspace/usage') { ws_usage_endpoint(require_user()); }
+    // The Help Center. Guides are Markdown files in docs/guides; the registry
+    // and renderer live in help.php, so adding a guide needs no route change.
+    // `project` is carried through the links so the way back to the terminal
+    // keeps the learner's active project, and it is validated against ownership.
+    if ($path==='dashboard/help' || preg_match('~^dashboard/help/([a-z0-9-]{2,64})$~D',$path,$helpMatch)) {
+        $u=require_user();
+        $helpProject=filter_var($_GET['project'] ?? null,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]) ?: null;
+        $helpQuery=trim((string)($_GET['q'] ?? ''));
+        if (mb_strlen($helpQuery)>80) $helpQuery=mb_substr($helpQuery,0,80);
+        if (isset($helpMatch[1])) {
+            $guide=help_guide($helpMatch[1]);
+            if (!$guide) {
+                http_response_code(404);
+                head_page('راهنما پیدا نشد','',true); notice();
+                echo '<main class="panel-content hlp"><div class="hlp-empty"><span class="hlp-empty__icon" aria-hidden="true">'.panel_icon('search',26).'</span><h3>این راهنما پیدا نشد</h3><p>ممکن است نشانی تغییر کرده باشد. فهرست راهنماها همیشه در مرکز راهنما در دسترس است.</p><a class="hlp-btn hlp-btn--primary" href="'.h(help_url('',$helpProject)).'">دیدن همهٔ راهنماها</a></div></main>';
+                foot_page(true); return;
+            }
+            head_page($guide['title'].' · مرکز راهنما',$guide['description'],true);
+            notice();
+            help_guide_page($guide,(int)$u['id'],$helpProject);
+        } else {
+            head_page('مرکز راهنما','راهنماهای بررسی‌شدهٔ میزکار NOVENTIX: ترمینال پایتون، پروژه‌ها، نسخه‌ها و تنظیمات حساب.',true);
+            notice();
+            help_page((int)$u['id'],$helpQuery,$helpProject);
+        }
+        foot_page(true); return;
+    }
     // Every GET the workspace page makes has to be listed here: ws_get() only
     // runs for these paths, and a path missing from this list falls through to
     // the HTML 404, which the page can only report as an unreadable answer.

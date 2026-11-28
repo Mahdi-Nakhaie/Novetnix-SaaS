@@ -37,7 +37,12 @@ function head_page(string $title,string $description='',bool $panel=false,bool $
         $stamp=@filemtime($path);
         return $stamp===false ? '1' : (string)$stamp;
     };
-    echo '<link rel="stylesheet" href="/assets/style.css?v=41">'.($adminPanel?'<link rel="stylesheet" href="/assets/design-system.css?v=1"><link rel="stylesheet" href="/assets/admin.css?v=1">':($panel?'<link rel="stylesheet" href="/assets/design-system.css?v=1"><link rel="stylesheet" href="/assets/panel.css?v='.$assetVer('panel.css').'"><script src="/assets/nv-select.js?v='.$assetVer('nv-select.js').'" defer></script><script src="/assets/panel.js?v=5" defer></script>':'')).'<script src="/assets/app.js?v=5" defer></script><script src="/assets/playback-events.js" defer></script>'.$darychehAssets.'</head><body class="'.($panel?'is-panel':'').($adminPanel?' is-admin':'').'"'.($panel && !$adminPanel?' data-pn-spa="'.h(implode(',',PANEL_SPA_SECTIONS)).'"':'').'>';
+    // The Help Center is a full page load (it is not an SPA section), and its
+    // own stylesheet and script are versioned the same way.
+    $helpAssets=($path==='dashboard/help' || str_starts_with($path,'dashboard/help/'))
+        ? '<link rel="stylesheet" href="/assets/help.css?v='.$assetVer('help.css').'"><script src="/assets/help.js?v='.$assetVer('help.js').'" defer></script>'
+        : '';
+    echo '<link rel="stylesheet" href="/assets/style.css?v=41">'.($adminPanel?'<link rel="stylesheet" href="/assets/design-system.css?v=1"><link rel="stylesheet" href="/assets/admin.css?v=1">':($panel?'<link rel="stylesheet" href="/assets/design-system.css?v=1"><link rel="stylesheet" href="/assets/panel.css?v='.$assetVer('panel.css').'"><script src="/assets/nv-select.js?v='.$assetVer('nv-select.js').'" defer></script><script src="/assets/panel.js?v=5" defer></script>':'')).'<script src="/assets/app.js?v=5" defer></script><script src="/assets/playback-events.js" defer></script>'.$darychehAssets.$helpAssets.'</head><body class="'.($panel?'is-panel':'').($adminPanel?' is-admin':'').'"'.($panel && !$adminPanel?' data-pn-spa="'.h(implode(',',PANEL_SPA_SECTIONS)).'"':'').'>';
     echo '<div class="noventix-loading" id="noventix-loading" role="status" aria-live="polite" hidden><div class="noventix-loading-card"><span class="noventix-loading-mark" aria-hidden="true">N</span><strong>Noventix</strong><span class="noventix-loading-track" aria-hidden="true"><span></span></span><p>در حال آماده‌سازی فضای یادگیری...</p></div></div>';
     if ($panel) { panel_nav(); return; }
     echo '<header class="site-header"><div class="container header-inner"><a href="/" class="brand" aria-label="Noventix، صفحه اصلی"><img src="/assets/noventix-logo.webp?v=2" alt="Noventix" width="72" height="72"><span class="brand-name" lang="en" dir="ltr">Noventix</span></a><nav class="main-nav" aria-label="ناوبری اصلی">';
@@ -126,7 +131,7 @@ function panel_nav_groups(array $me): array {
     $groups=[
         'فضای یادگیری'=>['dashboard'=>'نمای کلی','dashboard/learning'=>'مسیر یادگیری','dashboard/projects'=>'پروژه‌ها','dashboard/challenges'=>'چالش‌ها'],
         'ابزارها'=>['dashboard/workspace'=>'میزکار پایتون','dashboard/darycheh'=>'دریچه','dashboard/nova'=>'Nova AI'],
-        'جامعه و پشتیبانی'=>['dashboard/community'=>'انجمن','messages'=>'پیام‌ها','dashboard/support'=>'پشتیبانی'],
+        'جامعه و پشتیبانی'=>['dashboard/community'=>'انجمن','messages'=>'پیام‌ها','dashboard/help'=>'مرکز راهنما','dashboard/support'=>'پشتیبانی'],
         'حساب من'=>['dashboard/profile'=>'پروفایل','member/'.$me['id']=>'پروفایل مهارتی','dashboard/gamification'=>'پیشرفت و امتیازها','dashboard/activity'=>'فعالیت و Streak','dashboard/subscription'=>'اشتراک','dashboard/settings'=>'تنظیمات'],
     ];
     if (!COMMERCE_ENABLED) {
@@ -143,6 +148,7 @@ function panel_nav_groups(array $me): array {
 function panel_section_label(string $path): string {
     global $me;
     if ($path==='dashboard' || $path==='') return 'نمای کلی';
+    if ($path==='dashboard/help' || str_starts_with($path,'dashboard/help/')) return 'مرکز راهنما';
     foreach (panel_nav_groups($me) as $group) foreach ($group as $href=>$label) if ($path===$href) return $label;
     return 'پنل من';
 }
@@ -156,6 +162,7 @@ function panel_nav(): void {
         : ['dashboard'=>'نمای کلی','dashboard/learning'=>'مسیر یادگیری','dashboard/projects'=>'پروژه‌ها','dashboard/challenges'=>'چالش‌ها','dashboard/community'=>'انجمن','messages'=>'پیام‌ها','dashboard/nova'=>'Nova AI','dashboard/subscription'=>'اشتراک','dashboard/support'=>'پشتیبانی','dashboard/gamification'=>'پیشرفت و امتیازها','dashboard/activity'=>'فعالیت و Streak','dashboard/profile'=>'پروفایل','dashboard/settings'=>'تنظیمات'];
     $items['dashboard/workspace']='میزکار پایتون';
     $items['dashboard/darycheh']='دریچه';
+    if ($role!=='admin') $items['dashboard/help']='مرکز راهنما';
     if ($role!=='admin') $items['member/'.$me['id']]='پروفایل مهارتی';
     if ($role==='admin') {
         $items['dashboard/workspace-templates']='تمرین‌های پایتون';
@@ -168,7 +175,7 @@ function panel_nav(): void {
     $icons=[
         'dashboard'=>'grid','dashboard/learning'=>'route','dashboard/projects'=>'folder','dashboard/challenges'=>'flag',
         'dashboard/workspace'=>'terminal','dashboard/darycheh'=>'window','dashboard/nova'=>'spark',
-        'dashboard/community'=>'users','messages'=>'mail','dashboard/support'=>'lifebuoy',
+        'dashboard/community'=>'users','messages'=>'mail','dashboard/support'=>'lifebuoy','dashboard/help'=>'note',
         'dashboard/profile'=>'user','dashboard/gamification'=>'award','dashboard/activity'=>'calendar',
         'dashboard/subscription'=>'card','dashboard/settings'=>'gear','member/'.$me['id']=>'badge',
     ];
