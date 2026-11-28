@@ -216,7 +216,7 @@ load_runner_env() {
     [ -n "${PYTHON_RUNNER_URL:-}" ] && [ -n "${PYTHON_RUNNER_TOKEN:-}" ]
 }
 
-if wanted terminal || wanted terminal-ui || wanted help || wanted concurrency; then
+if wanted terminal || wanted terminal-ui || wanted terminal-security || wanted help || wanted concurrency; then
     load_runner_env || true
     if [ -z "${PYTHON_RUNNER_URL:-}" ] || [ -z "${PYTHON_RUNNER_TOKEN:-}" ]; then
         say "  SKIP terminal suites — the runtime endpoint is not configured."
@@ -236,6 +236,20 @@ if wanted terminal || wanted terminal-ui || wanted help || wanted concurrency; t
         fi
         if wanted terminal-ui; then
             run_suite terminal-ui "$TESTS/tests-terminal-ui.php" "" "TEST_PORT=$PORT"
+        fi
+        # The security suite seeds its own database and document root: one of
+        # its cases points the terminal at a runner that is not there, and that
+        # switch must not be reachable from the suites above.
+        if wanted terminal-security; then
+            say "\n== terminal-security (seed)"
+            ( cd "$WORK" && env APP_ROOT="$ROOT" "$PHP" "$TESTS/tests-terminal-security.php" seed ) 2>&1 | tail -n 5
+            SEC_PORT=$((PORT+1))
+            "$PHP" -S "127.0.0.1:$SEC_PORT" -t /tmp/noventix-terminal-security/public >"$WORK/server-security.log" 2>&1 &
+            SEC_SERVER=$!
+            sleep 2
+            run_suite terminal-security "$TESTS/tests-terminal-security.php" "" "TEST_PORT=$SEC_PORT" -- cases
+            kill "$SEC_SERVER" 2>/dev/null
+            wait "$SEC_SERVER" 2>/dev/null
         fi
         # The Help Center is served by the same app and shares the seeded
         # accounts, but it needs no runtime credentials of its own.

@@ -82,7 +82,12 @@ def main():
                 pass
         process.wait()
         out.seek(0); err.seek(0)
-        stdout, stderr = out.read(131_072), err.read(131_072)
+        # One byte past the budget is read from each stream, so a program that
+        # finished before the polling loop could see its output is still
+        # recognised as over the limit. Reading exactly the budget made a single
+        # flooded stream indistinguishable from a full one, and a large print
+        # was silently cut instead of reported as output_limit.
+        stdout, stderr = out.read(131_073), err.read(131_073)
         if len(stdout) + len(stderr) > 131_072:
             state = 'output_limit'
         used = resource.getrusage(resource.RUSAGE_CHILDREN)

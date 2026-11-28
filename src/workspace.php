@@ -803,6 +803,10 @@ function ws_post(string $path): never {
             // only edits files. Checked before any run row is written.
             if ($terminal==='' && !entitlement_has($u,'execution')) ws_fail('اجرای کد پایتون در پلن شما فعال نیست؛ با ارتقای پلن فعال می‌شود.',403);
             $pdo=db(); $pdo->beginTransaction();
+            // Whether this request is the one that wrote the run row. A retry
+            // with the same request key answers with the run it already made, so
+            // only the first attempt may spend a session command slot.
+            $created=false;
             try {
                 ws_lock_user($userId);
                 $stale=gmdate('Y-m-d H:i:s',time()-max(60,entitlement_quota(entitlement_effective_plan($u),'exec_seconds')+60));
@@ -886,12 +890,15 @@ function ws_post(string $path): never {
                     // recorded cost never exceeds what the run could consume.
                     $reserve=min(WS_EXEC_MAX_SECONDS,entitlement_quota(entitlement_effective_plan($u),'exec_seconds'));
                     ws_usage_operation($userId,'run',(string)$key,$reserve,entitlement_quota(entitlement_effective_plan($u),'ram_mb'));
+                    $created=true;
                 }
                 $pdo->commit();
             } catch (Throwable $e) { if ($pdo->inTransaction()) $pdo->rollBack(); throw $e; }
-            // Counted only after the run row is committed: a command that was
-            // never recorded must not consume a session slot.
-            if ($sessionId!=='') ws_terminal_record($userId,$id,$sessionId);
+            // Counted only after the run row is committed, and only for the
+            // attempt that created it: a command that was never recorded must
+            // not consume a session slot, and a repeated request must not spend
+            // a second one for a run that already exists.
+            if ($created && $sessionId!=='') ws_terminal_record($userId,$id,$sessionId);
             if (!$run['remote_id']) {
                 $plan=entitlement_effective_plan($u);
                 $payload=['owner'=>$userId,'request_id'=>'p'.$id.'-'.$key,'entrypoint'=>$run['entrypoint'],'dataset_paths'=>array_keys(array_filter(json_decode($run['snapshot_json'],true,512,JSON_THROW_ON_ERROR),static fn($file)=>($file['kind'] ?? '')==='dataset')),'files'=>ws_manifest(hf_materialize($id,json_decode($run['snapshot_json'],true,512,JSON_THROW_ON_ERROR)))['files'],
