@@ -985,21 +985,21 @@
     // once the log has left the bottom; it was hidden exactly when needed.
     termEl('jump').hidden = atEnd;
     const fragment = document.createDocumentFragment();
+    let index = 0;
     for (const chunk of termChunks) {
       const line = document.createElement('span');
-      if (chunk.kind === 'input') line.className = 'ws-term-line ws-term-line-input';
+      if (chunk.kind === 'input') line.className = 'ws-term-line ws-term-line-input' + (index > 0 ? ' ws-term-line--sep' : '');
       else if (chunk.kind === 'error') line.className = 'ws-term-line ws-term-line-error';
       else if (chunk.kind === 'note') line.className = 'ws-term-line ws-term-line-note';
       line.textContent = chunk.text;
       fragment.append(line);
+      index++;
     }
     log.replaceChildren(fragment);
-    if (!termChunks.length) {
-      const empty = document.createElement('span');
-      empty.className = 'ws-term-line ws-term-line-note';
-      empty.textContent = 'NOVENTIX · Python Terminal — برای دیدن فرمان‌های مجاز help را بزن.';
-      log.append(empty);
-    }
+    // The empty state is a real element, so it can explain the first step and
+    // offer example commands; it disappears the moment there is output.
+    const empty = termEl('empty');
+    if (empty) empty.hidden = termChunks.length > 0;
     termAutoScroll(atEnd);
   };
   // The log survives a page reload for this browser tab, which is the lifetime
@@ -1048,6 +1048,11 @@
     // session object itself left the panel with no way back after expiry.
     if (termEl('connect')) termEl('connect').disabled = connected || !termPolicy?.enabled;
     if (termEl('disconnect')) termEl('disconnect').disabled = !connected;
+    // A suggestion only fills the field, so it is offered exactly when the
+    // field itself can be used.
+    if (term) term.querySelectorAll('[data-ws-term-suggest]').forEach(chip => {
+      chip.disabled = !connected || !termPolicy?.enabled || termState === 'running';
+    });
     if (typeof refreshButtons === 'function' && ready) refreshButtons();
   }
   async function termOpen() {
@@ -1196,6 +1201,14 @@
     termEl('stop').addEventListener('click', () => termStop());
     termEl('clear').addEventListener('click', () => { termChunks = []; termSave(); termRender(); termEl('jump').hidden = true; commandInput.focus(); });
     termEl('jump').addEventListener('click', () => { term.pinned = true; termAutoScroll(true); });
+    term.querySelectorAll('[data-ws-term-suggest]').forEach(chip => {
+      chip.addEventListener('click', () => {
+        if (commandInput.disabled) return;
+        commandInput.value = chip.dataset.wsTermSuggest || '';
+        commandInput.focus();
+        commandInput.setSelectionRange(commandInput.value.length, commandInput.value.length);
+      });
+    });
     commandInput.addEventListener('keydown', event => {
       if (!['ArrowUp', 'ArrowDown'].includes(event.key) || commandInput.disabled) return;
       event.preventDefault();
