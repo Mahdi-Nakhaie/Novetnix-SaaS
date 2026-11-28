@@ -12,7 +12,7 @@ require_once __DIR__.'/project_productivity_views.php';
 require_once __DIR__.'/icons.php';
 
 function ws_assets(): void {
-    echo '<link rel="stylesheet" href="/assets/workspace.css?v=35"><script src="/assets/workspace.js?v=39" defer></script>';
+    echo '<link rel="stylesheet" href="/assets/workspace.css?v=35"><script src="/assets/workspace.js?v=40" defer></script>';
 }
 
 // A topic is written in full in the catalogue; on a card it is a label, so

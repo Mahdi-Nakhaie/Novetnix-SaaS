@@ -59,6 +59,12 @@ function ui_assert_markup(string $html,string $label): void {
     // contract silently testing an old asset.
     if (!preg_match('/workspace\.js\?v=(\d+)/',(string)file_get_contents(ROOT.'/src/workspace_views.php'),$v)) ui_bad('the views file does not pin a script version');
     if (!str_contains($html,'workspace.js?v='.$v[1])) ui_bad("$label page does not serve the current script (v".$v[1].')');
+    // A command run from the terminal must be marked as terminal-owned before
+    // the poll starts; without that flag the panel writes the result into the
+    // Output pane and the terminal log only ever shows the command line.
+    $js=(string)file_get_contents(ROOT.'/public/assets/workspace.js');
+    if (!preg_match('/function termRun\(command\)[\s\S]*?termOwned = true;[\s\S]*?await poll\(\);/',$js))
+        ui_bad('the terminal submit path does not mark the run as terminal-owned');
     ui_ok("$label page renders the whole terminal panel, log and input are LTR");
 }
 

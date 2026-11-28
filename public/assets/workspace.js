@@ -761,7 +761,7 @@
       termPending = state.pending_run.entrypoint === 'noventix_terminal.py' ? state.pending_run : null;
       if (!termPending && state.pending_run.remote_id) runId = Number(state.pending_run.id);
       else if (!termPending) { requestKey = state.pending_run.request_key; pendingEntry = state.pending_run.entrypoint; }
-      else if (state.pending_run.remote_id) runId = Number(state.pending_run.id);
+      else if (state.pending_run.remote_id) { runId = Number(state.pending_run.id); termOwned = true; }
     }
     if (state.entrypoint && !state.pending_run) entry.value = state.entrypoint;
     runBudget = state.budget || null; planInfo = state.plan || null; capabilities = state.capabilities || null; planStatus = state.plan_status || null;
@@ -1118,6 +1118,9 @@
         terminal_command: command, terminal_session: termSession.id, assess: '0',
       }));
       runId = data.local_id; result = null;
+      // This run belongs to the terminal panel: its output is printed into the
+      // terminal log after the command line, not into the Output pane.
+      termOwned = true;
       termState = 'running';
       runState.textContent = 'در حال اجرا'; runState.dataset.state = 'running';
       termSetProcess('running', 'در حال اجرا');
