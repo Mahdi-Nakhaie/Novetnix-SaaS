@@ -165,8 +165,9 @@
 .hlp-guide-head__body{min-width:0}
 .hlp-title--guide{font-size:clamp(26px,3vw,32px)}
 .hlp-guide-meta{margin:10px 0 0;font-size:14px;line-height:1.8;color:var(--hlp-muted)}
+/* The chevron points left by default, which is forward in RTL; every back
+   link mirrors it so the arrow agrees with the direction it travels. */
 .hlp-guide-head__back{align-self:center;white-space:nowrap}
-.hlp-guide-head__back svg{transform:none}
 
 .hlp-guide{display:grid;grid-template-columns:250px minmax(0,1fr);gap:28px;align-items:start}
 

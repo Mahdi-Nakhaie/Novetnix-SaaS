@@ -46,6 +46,63 @@ function h_lacks(string $html,string $needle,string $what): void {
     if (str_contains($html,$needle)) h_bad("unexpected $what ($needle)");
 }
 
+// A structural audit of the page as the browser receives it: one H1, no
+// skipped heading levels, unique ids, ARIA references that resolve, and every
+// form control named. These are the defects a screenshot cannot show and a
+// stylesheet cannot cause, so they belong in the suite rather than in a note.
+function h_structure(string $html,string $page): void {
+    $doc=new DOMDocument();
+    $previous=libxml_use_internal_errors(true);
+    $doc->loadHTML('<?xml encoding="UTF-8">'.$html);
+    libxml_clear_errors();
+    libxml_use_internal_errors($previous);
+    $x=new DOMXPath($doc);
+    $main=$x->query('//main[@data-hlp-root]')->item(0);
+    if ($main===null) h_bad("$page: no Help Center main landmark");
+
+    $h1=$x->query('.//h1',$main);
+    if ($h1->length!==1) h_bad("$page: expected one H1, found ".$h1->length);
+
+    $last=0;
+    foreach ($x->query('.//h1|.//h2|.//h3|.//h4',$main) as $heading) {
+        $level=(int)substr($heading->nodeName,1);
+        if ($last>0 && $level>$last+1) h_bad("$page: heading jumps from h$last to h$level (".trim($heading->textContent).')');
+        $last=$level;
+    }
+
+    $seen=[];
+    foreach ($x->query('//*[@id]') as $node) {
+        $id=$node->getAttribute('id');
+        if (isset($seen[$id])) h_bad("$page: duplicate id \"$id\"");
+        $seen[$id]=true;
+    }
+
+    foreach (['aria-labelledby','aria-controls','aria-describedby'] as $attribute) {
+        foreach ($x->query('//*[@'.$attribute.']') as $node) {
+            foreach (preg_split('/\s+/',trim($node->getAttribute($attribute))) as $id) {
+                if ($id!=='' && !isset($seen[$id])) h_bad("$page: $attribute points at a missing id \"$id\"");
+            }
+        }
+    }
+
+    foreach ($x->query('.//button',$main) as $button) {
+        $label=trim($button->textContent);
+        if ($label==='' && trim($button->getAttribute('aria-label'))==='') h_bad("$page: a button has no accessible name");
+        if (!$button->hasAttribute('type')) h_bad("$page: a button has no type and would submit its form");
+    }
+
+    foreach ($x->query('.//input|.//textarea|.//select',$main) as $field) {
+        if (in_array($field->getAttribute('type'),['hidden','submit','button'],true)) continue;
+        $named=false;
+        for ($up=$field;$up!==null;$up=$up->parentNode) if ($up->nodeName==='label') { $named=true; break; }
+        $id=$field->getAttribute('id');
+        if (!$named && $id!=='') $named=$x->query('//label[@for="'.$id.'"]')->length>0;
+        if (!$named) h_bad("$page: a form control (".($id ?: $field->nodeName).") has no label");
+    }
+    h_ok("$page: one H1, ordered headings, unique ids, resolving ARIA, labelled controls");
+}
+
+
 // The guides the deployed app serves, read from the guide files themselves.
 // Parsing them here rather than calling the page's registry keeps this check
 // independent: a guide that the renderer silently dropped would still be
@@ -195,5 +252,26 @@ $guideCss=preg_match('/help\.css\?v=(\d+)/',$landing,$css);
 if (!$guideCss) h_bad('no versioned help stylesheet');
 h_has($landing,'help.css?v='.$css[1],'pinned stylesheet version');
 h_ok('the Help Center loads its own versioned assets, not the workspace bundle');
+
+echo "\nstructure and accessibility of the rendered pages\n";
+h_structure($landing,'the landing page');
+h_structure($hits,'the results page');
+h_structure($empty,'the empty-search page');
+h_structure($guide,'the guide page');
+
+echo "\nresponsive and motion rules in the stylesheet\n";
+$css=(string)file_get_contents(ROOT.'/public/assets/help.css');
+foreach ([1024,760,430] as $breakpoint) {
+    if (!str_contains($css,'@media (max-width:'.$breakpoint.'px)')) h_bad("no $breakpoint px breakpoint");
+}
+// Only the table may be wider than the smallest phone, and only because its
+// wrapper scrolls it; any other wide floor would push the page sideways.
+preg_match_all('/([^{}]+)\{[^{}]*min-width:\s*(\d+)px/',$css,$rules,PREG_SET_ORDER);
+$wide=[];
+foreach ($rules as $rule) if ((int)$rule[2]>320) $wide[]=trim($rule[1]);
+if (array_unique($wide)!==['.hlp-table']) h_bad('wide min-width outside the scrollable table: '.implode(', ',array_unique($wide)));
+if (!preg_match('/\.hlp-table-wrap\{[^}]*overflow:auto/',$css)) h_bad('the table wrapper does not scroll');
+if (!str_contains($css,'prefers-reduced-motion:reduce')) h_bad('no reduced-motion block');
+h_ok('breakpoints at 1024/760/430, one scrollable wide element, reduced motion honoured');
 
 echo "\nALL HELP CENTER CASES PASSED\n";

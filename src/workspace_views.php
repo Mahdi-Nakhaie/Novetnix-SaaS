@@ -7,24 +7,14 @@ require_once __DIR__.'/project_productivity.php';
 // The per-project hub is part of the projects section: loading its views here
 // means the router reaches them the same way every other projects screen does.
 require_once __DIR__.'/project_productivity_views.php';
+// The icon set lives on its own so a view that renders without the panel shell
+// still has it; see src/icons.php.
+require_once __DIR__.'/icons.php';
 
 function ws_assets(): void {
     echo '<link rel="stylesheet" href="/assets/workspace.css?v=35"><script src="/assets/workspace.js?v=39" defer></script>';
 }
 
-// The terminal pane draws its own two glyphs. They are the same paths the panel
-// uses, kept here because this file must render on its own: the editor is
-// exercised by suites that load it without the panel shell, and a view that
-// silently depended on another file's load order would break them.
-function ws_term_icon(string $name, int $size = 18): string {
-    $paths = [
-        'terminal' => '<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M7.2 9.4 10 12l-2.8 2.6M13 15h4"/>',
-        'note' => '<path d="M6 3.5h8.6L19 7.9V19a1.5 1.5 0 0 1-1.5 1.5H6A1.5 1.5 0 0 1 4.5 19V5A1.5 1.5 0 0 1 6 3.5Z"/><path d="M14.4 4v4.2h4.2"/><path d="M8 12h8M8 15.5h5.5"/>',
-    ];
-    $path = $paths[$name] ?? '';
-    if ($path === '') return '';
-    return '<svg width="'.$size.'" height="'.$size.'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'.$path.'</svg>';
-}
 // A topic is written in full in the catalogue; on a card it is a label, so
 // the one long name that never fits is shown as the abbreviation learners use.
 function ws_topic_label(string $topic): string {
@@ -556,14 +546,14 @@ function ws_editor(array $u,int $id): void {
     // Help Center can offer a way back to this exact workspace.
     $termGuide='/dashboard/help/workspace-terminal?project='.$id;
     echo '<div class="ws-pane ws-pane--term" id="ws-pane-terminal" role="tabpanel" aria-labelledby="ws-tab-terminal" data-ws-pane="terminal" data-ws-term>';
-    echo '<header class="ws-termbar"><div class="ws-term-id"><span class="ws-term-id__icon" aria-hidden="true">'.ws_term_icon('terminal',18).'</span><span class="ws-term-id__text"><span class="ws-term-id__eyebrow" lang="en" dir="ltr">PYTHON TERMINAL</span><strong class="ws-term-id__title">ترمینال پروژه</strong><span class="ws-term-id__project" title="'.h($name).'">'.h($name).'</span></span></div>';
+    echo '<header class="ws-termbar"><div class="ws-term-id"><span class="ws-term-id__icon" aria-hidden="true">'.panel_icon('terminal',18).'</span><span class="ws-term-id__text"><span class="ws-term-id__eyebrow" lang="en" dir="ltr">PYTHON TERMINAL</span><strong class="ws-term-id__title">ترمینال پروژه</strong><span class="ws-term-id__project" title="'.h($name).'">'.h($name).'</span></span></div>';
     echo '<span class="ws-term-badge" data-ws-term-session role="status" aria-live="polite" data-state="closed">نشست: ایجاد نشده</span>';
     echo '<span class="ws-term-meta-line"><span class="ws-term-fact">وضعیت <b data-ws-term-process data-state="idle">آماده</b></span><span class="ws-term-fact">سهمیه <b data-ws-term-quota>—</b></span><span class="ws-term-fact">زمان <b data-ws-term-clock dir="ltr">0.0s</b></span></span>';
-    echo '<div class="ws-term-actions"><button type="button" class="ws-tool" data-ws-term-connect>اتصال</button><button type="button" class="ws-tool" data-ws-term-disconnect disabled>قطع</button><button type="button" class="ws-tool" data-ws-term-clear>پاک‌کردن</button><button type="button" class="ws-tool ws-tool--danger" data-ws-term-stop disabled><span aria-hidden="true">■</span> توقف</button><a class="ws-term-guide" href="'.h($termGuide).'">'.ws_term_icon('note',16).'<span>راهنمای ترمینال</span></a></div></header>';
+    echo '<div class="ws-term-actions"><button type="button" class="ws-tool" data-ws-term-connect>اتصال</button><button type="button" class="ws-tool" data-ws-term-disconnect disabled>قطع</button><button type="button" class="ws-tool" data-ws-term-clear>پاک‌کردن</button><button type="button" class="ws-tool ws-tool--danger" data-ws-term-stop disabled><span aria-hidden="true">■</span> توقف</button><a class="ws-term-guide" href="'.h($termGuide).'">'.panel_icon('note',16).'<span>راهنمای ترمینال</span></a></div></header>';
     echo '<div class="ws-term-locked" data-ws-term-locked hidden><h3>ترمینال در پلن فعلی شما فعال نیست</h3><p data-ws-term-lockedText>ترمینال اختصاصی Python در پلن پرو فعال است.</p><a href="/courses#plans">مشاهدهٔ پلن‌ها و ارتقا</a></div>';
     echo '<p class="ws-term-status" data-ws-term-status role="status" aria-live="polite" hidden></p>';
     echo '<div class="ws-term-body" data-ws-term-body><div class="ws-term-viewport"><pre class="ws-term-log" data-ws-term-log dir="ltr" tabindex="0" aria-label="خروجی ترمینال، جهت چپ به راست"></pre>';
-    echo '<div class="ws-term-empty" data-ws-term-empty><span class="ws-term-empty__icon" aria-hidden="true">'.ws_term_icon('terminal',22).'</span><h3>ترمینال آماده است</h3><p>برای شروع «اتصال» را بزن، بعد یک فرمان پایتون بنویس؛ هر فرمان در محیط ایزوله و بدون شبکه اجرا می‌شود.</p><div class="ws-term-empty__chips" role="group" aria-label="فرمان‌های پیشنهادی"><button type="button" data-ws-term-suggest="'.h('print("Hello NOVENTIX")').'" disabled>print("Hello NOVENTIX")</button><button type="button" data-ws-term-suggest="python main.py" disabled>python main.py</button><button type="button" data-ws-term-suggest="help" disabled>help</button></div></div>';
+    echo '<div class="ws-term-empty" data-ws-term-empty><span class="ws-term-empty__icon" aria-hidden="true">'.panel_icon('terminal',22).'</span><h3>ترمینال آماده است</h3><p>برای شروع «اتصال» را بزن، بعد یک فرمان پایتون بنویس؛ هر فرمان در محیط ایزوله و بدون شبکه اجرا می‌شود.</p><div class="ws-term-empty__chips" role="group" aria-label="فرمان‌های پیشنهادی"><button type="button" data-ws-term-suggest="'.h('print("Hello NOVENTIX")').'" disabled>print("Hello NOVENTIX")</button><button type="button" data-ws-term-suggest="python main.py" disabled>python main.py</button><button type="button" data-ws-term-suggest="help" disabled>help</button></div></div>';
     echo '<button type="button" class="ws-term-jump" data-ws-term-jump hidden>↓ پایان</button></div>';
     echo '<form class="ws-term-form" data-ws-term-form><span class="ws-term-prompt" aria-hidden="true" dir="ltr"><span data-ws-term-path>/workspace</span><b>$</b></span><label class="sr-only" for="ws-command">فرمان ترمینال</label><input id="ws-command" data-ws-command dir="ltr" maxlength="2000" autocomplete="off" autocapitalize="off" spellcheck="false" autocorrect="off" placeholder="python main.py" aria-describedby="ws-terminal-help" disabled><button type="submit" class="ws-term-run" data-ws-term-submit disabled><span class="ws-term-run__icon" aria-hidden="true">▶</span><span>اجرا</span></button></form>';
     echo '<p class="ws-term-help" id="ws-terminal-help">فرمان‌ها داخل Runtime ایزوله و از ریشهٔ پروژه اجرا می‌شوند. سرور هر فرمان را بر اساس پلن بررسی می‌کند. <a href="'.h($termGuide).'">راهنمای کامل ترمینال</a></p></div></div>';

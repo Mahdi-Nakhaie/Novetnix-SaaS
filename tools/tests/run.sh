@@ -216,7 +216,7 @@ load_runner_env() {
     [ -n "${PYTHON_RUNNER_URL:-}" ] && [ -n "${PYTHON_RUNNER_TOKEN:-}" ]
 }
 
-if wanted terminal || wanted terminal-ui || wanted help; then
+if wanted terminal || wanted terminal-ui || wanted help || wanted concurrency; then
     load_runner_env || true
     if [ -z "${PYTHON_RUNNER_URL:-}" ] || [ -z "${PYTHON_RUNNER_TOKEN:-}" ]; then
         say "  SKIP terminal suites — the runtime endpoint is not configured."
