@@ -281,6 +281,11 @@ function db(): PDO {
         // holds when two retries arrive at the same moment.
         $commitMigration=$driver==='mysql' ? '/database/migrations/017_workspace_commits.mysql.sql' : '/database/migrations/017_workspace_commits.sqlite.sql';
         try { $db->exec(file_get_contents(dirname(__DIR__).$commitMigration)); } catch (Throwable $e) { }
+        // A Professional editor setting is a preference per account, never a
+        // capability: the plan gate stays in the code, and a lapsed Pro account
+        // keeps its row so a renewal restores the same editor.
+        $editorSettingsMigration=$driver==='mysql' ? '/database/migrations/019_editor_settings.mysql.sql' : '/database/migrations/019_editor_settings.sqlite.sql';
+        try { $db->exec(file_get_contents(dirname(__DIR__).$editorSettingsMigration)); } catch (Throwable $e) { }
         db_widen_version_sources($db,$driver);
         glossary_backfill_legacy($db);
         glossary_seed_initial_drafts($db);

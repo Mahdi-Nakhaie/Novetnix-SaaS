@@ -16,7 +16,9 @@ function project_category_limit(?array $user): ?int {
     return $limit>0 ? $limit : null;
 }
 function project_category_plan_rules(?array $user): array {
-    $plan=entitlement_plan($user);
+    // The effective plan, so a temporary grant reads as Pro everywhere the
+    // panel asks, instead of only in the paid check below it.
+    $plan=entitlement_effective_plan($user);
     $paid=entitlement_can_customize_categories($user);
     return [
         'plan'=>$plan,
@@ -111,7 +113,8 @@ function project_category_assign(int $userId,array $rules,int $projectId,mixed $
     if (!is_string($rawCategory)) throw new InvalidArgumentException('دسته‌بندی انتخاب‌شده معتبر نیست.');
     $categoryId=$rawCategory==='' ? null : filter_var($rawCategory,FILTER_VALIDATE_INT);
     if ($categoryId===false || ($categoryId!==null && $categoryId<1)) throw new InvalidArgumentException('دسته‌بندی انتخاب‌شده معتبر نیست.');
-    // A free account may create and view categories but not file projects into them.
+    // Categories are a Pro feature, so filing a project into one is gated too:
+    // the chosen category is refused rather than stored.
     if ($categoryId!==null) project_category_require_paid($rules,'اختصاص پروژه به دسته‌بندی');
     $project=q('SELECT p.id,w.title FROM projects p LEFT JOIN project_workspaces w ON w.project_id=p.id WHERE p.id=? AND p.user_id=?',[$projectId,$userId])->fetch();
     if (!$project) throw new InvalidArgumentException('پروژه پیدا نشد.');

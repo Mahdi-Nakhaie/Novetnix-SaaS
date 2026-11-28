@@ -86,6 +86,7 @@ db_suites=(
     "entitlements|tests-entitlements.php|ENT_DB"
     "entitlements-required|tests-entitlements-required.php|SIX_DB"
     "plan-changes|tests-plan-changes.php|PLAN_DB"
+    "plan-display|tests-plan-display.php|PLAN_DISPLAY_DB"
     "subscription-consolidation|tests-subscription-consolidation.php|CONSOLIDATE_DB"
     "subscription-ui|tests-subscription-ui.php|SUB_UI_DB"
     "courses-page|tests-courses-page.php|COURSES_DB"
@@ -106,6 +107,7 @@ db_suites=(
     "workspace-history|tests-workspace-history.php|HISTORY_DB"
     "workspace-compare|tests-workspace-compare.php|COMPARE_DB"
     "workspace-restore|tests-workspace-restore.php|RESTORE_DB"
+    "editor-capabilities|tests-editor-capabilities.php|EDITOR_DB"
 )
 for entry in "${db_suites[@]}"; do
     IFS='|' read -r name file var <<<"$entry"

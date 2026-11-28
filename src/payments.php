@@ -177,7 +177,7 @@ function payment_callback(): never {
 function payment_checkout(): void {
     global $plan;
     $ready=payment_available();
-    echo '<div class="sub-hero"><div><span class="eyebrow">اشتراک Noventix</span><h1>پلن مناسب مسیرت را انتخاب کن</h1><p>هر پلن دسترسی به بخشی از محتوای منتشرشده را باز می‌کند. اشتراک '.fa(BILLING_PERIOD_DAYS).' روزه است و پس از تأیید پرداخت فعال می‌شود.</p></div><div class="sub-current"><span>پلن فعلی</span><strong>'.h(PLANS[$plan]['name']).'</strong></div></div>';
+    echo '<div class="sub-hero"><div><span class="eyebrow">اشتراک Noventix</span><h1>پلن مناسب مسیرت را انتخاب کن</h1><p>هر پلن دسترسی به بخشی از محتوای منتشرشده را باز می‌کند. اشتراک '.h(plan_period_phrase()).' است و پس از تأیید پرداخت فعال می‌شود.</p></div><div class="sub-current"><span>پلن فعلی</span><strong>'.h(PLANS[$plan]['name']).'</strong></div></div>';
     if (payment_sandbox_enabled()) echo '<div class="sub-notice" role="status"><strong>پرداخت در حالت آزمایشی است.</strong><span>درگاه واقعی هنوز تنظیم نشده؛ خریدها از صفحهٔ پرداخت آزمایشی عبور می‌کنند و هیچ مبلغی از حساب شما کسر نمی‌شود.</span></div>';
     echo '<div class="sub-plans">';
     foreach (PLANS as $key=>$p) {
@@ -188,9 +188,9 @@ function payment_checkout(): void {
         if ($featured) echo '<span class="sub-plan-flag">پیشنهاد ما</span>';
         echo '<header class="sub-plan-head"><h2>'.h($p['name']).'</h2><span class="sub-plan-tag">'.h($p['tag']).'</span></header>';
         echo '<p class="sub-plan-summary">'.h($p['summary']).'</p>';
-        echo '<div class="sub-plan-price">'.money((int)$p['price']).'<small>/ '.fa(BILLING_PERIOD_DAYS).' روز</small></div>';
+        echo '<div class="sub-plan-price">'.money((int)$p['price']).'<small>/ '.plan_period_label().'</small></div>';
         echo '<ul class="sub-plan-features">';
-        foreach ($p['features'] as $feature) echo '<li>'.h($feature).'</li>';
+        foreach (plan_features($key) as $feature) echo '<li>'.h($feature).'</li>';
         echo '</ul>';
         // A subscription buys plan capabilities; it never buys a course.
         echo '<p class="sub-plan-note">دوره‌های پولی جدا از اشتراک خریداری می‌شوند.</p>';
@@ -202,12 +202,13 @@ function payment_checkout(): void {
     echo '<section class="sub-compare"><div class="section-header"><span class="eyebrow">مقایسهٔ پلن‌ها</span><h2>امکانات هر پلن در یک نگاه</h2></div><div class="sub-compare-scroll" role="region" tabindex="0" aria-label="جدول مقایسهٔ امکانات پلن‌ها"><table class="sub-compare-table"><caption>مقایسهٔ امکانات پلن‌های Noventix</caption><thead><tr><th scope="col">امکانات</th>';
     foreach (PLANS as $key=>$p) if ($p['price']) echo '<th scope="col">'.h($p['name']).'</th>';
     echo '</tr></thead><tbody>';
-    // Rows come from the same COMPARISON table the public page renders, so the
-    // panel can never show a figure the backend or the public page disagrees with.
+    // Rows come from the same table the public page renders, figures included
+    // from PLANS, so the panel can never show a value the backend disagrees with.
     $rows=[];
+    $table=comparison_table();
     foreach (COMPARISON_GROUPS as $group=>$labels) {
         $rows[]=['__group'=>$group];
-        foreach ($labels as $label) if (isset(COMPARISON[$label])) $rows[]=['__row'=>[$label,COMPARISON[$label]]];
+        foreach ($labels as $label) if (isset($table[$label])) $rows[]=['__row'=>[$label,$table[$label]]];
     }
     foreach ($rows as $row) {
         if (isset($row['__group'])) { echo '<tr class="plan-comparison-group"><th scope="rowgroup" colspan="'.(count(array_filter(PLANS,fn($p)=>$p['price']))+1).'">'.h($row['__group']).'</th></tr>'; continue; }
@@ -217,7 +218,7 @@ function payment_checkout(): void {
     echo '</tbody></table></div></section>';
     echo '<section class="sub-terms"><h2>شرایط پرداخت</h2><div class="sub-terms-grid">';
     foreach ([
-        ['مدت اشتراک','هر پرداخت یک دورهٔ '.fa(BILLING_PERIOD_DAYS).' روزه فعال می‌کند و از لحظهٔ تأیید پرداخت محاسبه می‌شود.'],
+        ['مدت اشتراک','هر پرداخت یک دورهٔ '.plan_period_phrase().' فعال می‌کند و از لحظهٔ تأیید پرداخت محاسبه می‌شود.'],
         ['تمدید','تمدید همان پلن به زمان باقی‌ماندهٔ شما اضافه می‌شود و روزی از دست نمی‌رود.'],
         ['تغییر پلن','با تغییر پلن، دورهٔ جدید از همان روز شروع می‌شود و ماندهٔ پلن قبلی منتقل نمی‌شود.'],
         ['فعال‌سازی','دسترسی فقط پس از تأیید پرداخت توسط درگاه فعال می‌شود؛ ثبت درخواست به‌تنهایی اشتراک نمی‌سازد.'],

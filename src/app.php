@@ -4,8 +4,10 @@ require_once __DIR__.'/data.php';
 require_once dirname(__DIR__).'/database/connection.php';
 require_once __DIR__.'/auth.php';
 require_once __DIR__.'/entitlements.php';
+require_once __DIR__.'/editor_capabilities.php';
 require_once __DIR__.'/exam.php';
 require_once __DIR__.'/workspace.php';
+require_once __DIR__.'/editor_tools.php';
 require_once __DIR__.'/project_categories.php';
 require_once __DIR__.'/project_productivity.php';
 require_once __DIR__.'/darycheh.php';
@@ -28,7 +30,9 @@ require_once __DIR__.'/glossary.php';
 require_once __DIR__.'/glossary_admin.php';
 function h(mixed $value): string { return htmlspecialchars((string)$value, ENT_QUOTES|ENT_SUBSTITUTE, 'UTF-8'); }
 // Array form is required: three-argument strtr() maps bytes, which corrupts multibyte Persian digits.
-function fa(int|string $v): string { return strtr((string)$v,['0'=>'۰','1'=>'۱','2'=>'۲','3'=>'۳','4'=>'۴','5'=>'۵','6'=>'۶','7'=>'۷','8'=>'۸','9'=>'۹']); }
+// The digit map itself lives in data.php (plan_number), so the plan figures and
+// the rest of the interface always format numbers the same way.
+function fa(int|string $v): string { return plan_number((string)$v); }
 function latin_digits(string $v): string { return strtr($v,['۰'=>'0','۱'=>'1','۲'=>'2','۳'=>'3','۴'=>'4','۵'=>'5','۶'=>'6','۷'=>'7','۸'=>'8','۹'=>'9','٠'=>'0','١'=>'1','٢'=>'2','٣'=>'3','٤'=>'4','٥'=>'5','٦'=>'6','٧'=>'7','٨'=>'8','٩'=>'9']); }
 // Request categories offered on the contact form. The same list is validated
 // server-side, so the select cannot be widened by editing the posted HTML.

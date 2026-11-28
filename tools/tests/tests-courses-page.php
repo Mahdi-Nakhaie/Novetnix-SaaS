@@ -338,7 +338,7 @@ echo "\nplans are exactly Free and Pro\n";
     ok(str_contains($html,'ساخت حساب رایگان'),'the free CTA is the registration flow');
     ok(str_contains($html,'ارتقا به این پلن'),'the pro CTA is the upgrade flow');
     ok(str_contains($html,'payment/start'),'the pro CTA posts to the real checkout');
-    ok(str_contains($html,'تومان / هر ۳۰ روز'),'the billing period comes from BILLING_PERIOD_DAYS');
+    ok(str_contains($html,'تومان / هر '.plan_period_label()),'the billing period is the one-month label derived from BILLING_PERIOD_DAYS');
     ok(!str_contains($html,'<span class="pill">برای شروع</span>'),'the unnecessary plan badges are gone');
     ok(str_contains($html,'خرید اشتراک، دوره‌های پولی را باز نمی‌کند'),'the page states that Pro does not include paid courses');
 }
@@ -364,6 +364,14 @@ echo "\nthe comparison table shows real entitlements\n";
     ok(str_contains($body,'مدیریت امنیت حساب'),'security rows are still listed');
     ok(COMPARISON['مدیریت امنیت حساب'][0]===COMPARISON['مدیریت امنیت حساب'][1],'security is identical across both plans');
     ok(COMPARISON['مدیریت حساب کاربری'][0]===COMPARISON['مدیریت حساب کاربری'][1],'account management is identical across both plans');
+    // Every figure the table prints is the one PLANS enforces; these strings are
+    // the values of the live plan table, so a stale number fails the page test.
+    foreach ([money(8990000),'۳ پروژه','۵۰ پروژه','۲۵۶ مگابایت','۲ گیگابایت','۱۰۰ مگابایت','۵۰۰۰ مگابایت','۱۰ ثانیه','۶۰ ثانیه','۶۰ اجرا','۲۰۰۰ اجرا','۷۲ ساعت کاری','۸ ساعت کاری'] as $figure)
+        ok(str_contains($body,$figure),'the table prints the live plan figure: '.$figure);
+    ok(str_contains($body,'۱ گیگابایت'),'the Pro project size stays an exact 1 GB');
+    ok(preg_match('/دسته‌بندی و سازمان‌دهی پروژه<\/th>\s*<td><span class="cmp cmp--no"/u',$body)===1,'categories and tags are marked Pro-only for Free, as the backend enforces');
+    foreach (['برنز','نقره‌ای','طلایی','تیتانیوم','Bronze','Silver','Gold','Titanium'] as $retired)
+        ok(!str_contains($html,$retired),'no retired plan is shown: '.$retired);
     foreach (['گواهی تکمیل دوره','نشان‌های دستاورد'] as $absent) {
         ok(!isset(COMPARISON[$absent]),"a feature the product does not deliver is not promised: $absent");
     }

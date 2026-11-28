@@ -22,6 +22,14 @@
 .plan-comparison-table thead{background:var(--brand-soft);color:var(--brand)}.plan-comparison-table th:first-child{text-align:start;min-width:180px}.plan-comparison-table tbody th{font-weight:600;color:var(--ink-2)}.plan-comparison-table tbody tr:last-child>*{border-bottom:0}.plan-comparison-table tbody tr:nth-child(even){background:#faf9fc}.plan-comparison-table tr.plan-comparison-group>*{background:var(--ink);color:#fff;font-weight:800;font-size:.8125rem;letter-spacing:.02em;text-align:start;padding-block:12px}
 .plan-feature-pending{font-size:.875rem;color:var(--ink-2)}
 .plan-comparison-lock{position:absolute;inset:0;pointer-events:none;overflow:hidden}.plan-comparison-lock .plan-chain{position:absolute;inset-block-start:50%;inset-inline-start:-10%;width:120%;transform:translateY(-50%) rotate(-8deg)}.plan-comparison-lock .plan-coming-soon{padding:12px 32px;font-size:1.25rem}
+.plan-editor-split{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-block-start:20px}
+.plan-editor-split__card{padding:20px 22px;border:1px solid var(--line);border-radius:var(--r-lg);background:#fff}
+.plan-editor-split__card--pro{border-color:var(--brand);background:var(--brand-soft)}
+.plan-editor-split__card h3{margin:0 0 4px;font-size:1.0625rem}
+.plan-editor-split__card>p{margin:0 0 12px;color:var(--ink-2);font-size:.875rem}
+.plan-editor-split__card ul{margin:0;padding-inline-start:1.1rem;display:grid;gap:4px;color:var(--ink-2);font-size:.9rem;line-height:1.9}
+.plan-editor-split__card li::marker{color:var(--brand)}
+@media(max-width:760px){.plan-editor-split{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:560px){.plan-comparison{scroll-margin-block-start:100px}.plan-comparison-table th,.plan-comparison-table td{padding:16px 12px}.plan-comparison-table caption{padding:16px}}
 @media(max-width:1100px){.upcoming-plans{grid-template-columns:repeat(2,minmax(0,1fr))}.upcoming-plan .plan-description{min-height:6em}}
 @media(max-width:560px){.upcoming-plans{grid-template-columns:minmax(0,1fr);gap:20px}.upcoming-plan .plan-description{min-height:0}.pricing-start{align-items:stretch;flex-direction:column;padding:24px}}

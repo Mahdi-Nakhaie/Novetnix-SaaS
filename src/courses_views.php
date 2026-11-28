@@ -588,16 +588,26 @@ function courses_comparison_section(): void {
     echo '<div class="plan-comparison-shell"><div class="plan-comparison-scroll" role="region" tabindex="0" aria-label="جدول مقایسهٔ پلن رایگان و پرو">'
         .'<table class="plan-comparison-table"><caption>مقایسهٔ امکانات پلن رایگان و پرو</caption>'
         .'<thead><tr><th scope="col">امکانات</th><th scope="col">رایگان</th><th scope="col">پرو</th></tr></thead><tbody>';
+    $table=comparison_table();
     foreach (COMPARISON_GROUPS as $group=>$rows) {
         echo '<tr class="plan-comparison-group"><th scope="rowgroup" colspan="3">'.h($group).'</th></tr>';
         foreach ($rows as $label) {
-            if (!isset(COMPARISON[$label])) continue;
+            if (!isset($table[$label])) continue;
             echo '<tr><th scope="row">'.h($label).'</th>';
-            foreach (array_slice(COMPARISON[$label],0,2) as $value) echo '<td>'.comparison_cell($value).'</td>';
+            foreach (array_slice($table[$label],0,2) as $value) echo '<td>'.comparison_cell($value).'</td>';
             echo '</tr>';
         }
     }
-    echo '</tbody></table></div></div></div></section>';
+    echo '</tbody></table></div></div>';
+    // The editor's own split, written straight from the catalogue the editor
+    // page and every editor endpoint gate on. A capability added there appears
+    // here without a second edit, and nothing the product cannot do is listed.
+    echo '<div class="plan-editor-split" id="editor-capabilities">'
+        .'<article class="plan-editor-split__card"><h3>ویرایشگر استاندارد پایتون</h3><p>برای هر دو پلن رایگان و پرو</p><ul>';
+    foreach (editor_capability_labels(EDITOR_TIER_STANDARD) as $label) echo '<li>'.h($label).'</li>';
+    echo '</ul></article><article class="plan-editor-split__card plan-editor-split__card--pro"><h3>ویرایشگر حرفه‌ای پایتون</h3><p>فقط با پلن پرو</p><ul>';
+    foreach (editor_capability_labels(EDITOR_TIER_PROFESSIONAL) as $label) echo '<li>'.h($label).'</li>';
+    echo '</ul></article></div></div></section>';
 }
 
 /* The three steps anyone takes through the catalogue. Every circle is a real

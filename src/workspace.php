@@ -464,6 +464,10 @@ function ws_get(string $path): never {
         if (str_starts_with($path,'workspace/datasets-')) hf_get($path,$userId);
         if ($path==='workspace/runtime') ws_reply(200,ws_runner('GET','/health'));
         if ($path==='workspace/run-state') ws_reply(200,ws_run_sync(ws_run_owned($userId,(int)($_GET['id'] ?? 0)),$userId));
+        // A cross-file search and the two-version comparison are Pro editor
+        // capabilities; the gate runs before any project row is read, so a Free
+        // request learns nothing about another account's request either way.
+        if ($path==='workspace/search') ws_editor_search($userId,$u);
         $row=ws_owned($userId,(int)($_GET['id'] ?? 0));
         if ($path==='workspace/versions') {
             // ws_owned() already proved this account owns the project; the list
@@ -506,6 +510,7 @@ function ws_get(string $path): never {
         if ($path==='workspace/version-compare') {
             // to=0 compares against the live state; both sides are resolved by
             // ws_version_get(), so no id from another account can be reached.
+            editor_require($u,'editor.diff_view');
             ws_reply(200,ws_version_compare($userId,(int)$row['project_id'],(int)($_GET['version'] ?? 0),(int)($_GET['to'] ?? 0)));
         }
         // Two commits of this project. The ids are parsed here so a hand-made
@@ -513,6 +518,7 @@ function ws_get(string $path): never {
         // at; everything else — ownership, plan, snapshot integrity — is
         // decided inside the comparison service.
         if ($path==='workspace/compare' || $path==='workspace/compare-diff') {
+            editor_require($u,'editor.diff_view');
             $from=filter_var($_GET['from'] ?? '',FILTER_VALIDATE_INT);
             $to=filter_var($_GET['to'] ?? '',FILTER_VALIDATE_INT);
             if ($from===false || $to===false || $from<1 || $to<1) throw new InvalidArgumentException('شناسهٔ کامیت‌های مقایسه معتبر نیست.');
@@ -545,8 +551,9 @@ function ws_get(string $path): never {
         // would refuse or hide what it would allow.
         $liveProjects=(int)q('SELECT COUNT(*) FROM project_workspaces w JOIN projects p ON p.id=w.project_id WHERE p.user_id=? AND w.deleted_at IS NULL',[$userId])->fetchColumn();
         $usage=ws_usage_snapshot($u,$userId);
-        ws_reply(200,['id'=>(int)$row['project_id'],'pending_run'=>$pending?:null,'revision'=>(int)$row['revision'],'title'=>$row['title'],'files'=>(object)$material,'dataset_paths'=>array_keys(hf_refs((int)$row['project_id'])),'entrypoint'=>$row['entrypoint'] ?? 'main.py','multi_file'=>entitlement_multi_file_detail($u,$sources),'runner_ready'=>ws_runner_ready(),'plan'=>entitlement_current($u),'capabilities'=>entitlement_workspace_capabilities($u),'budget'=>entitlement_run_budget($u,$userId),'plan_status'=>ws_plan_status($u,$userId),'versions'=>entitlement_versions_detail($u),'terminal'=>entitlement_terminal_detail($u),'usage'=>$usage,'projects'=>['open'=>$liveProjects,'limit'=>ws_limits($u)['projects']]]);
+        ws_reply(200,['id'=>(int)$row['project_id'],'pending_run'=>$pending?:null,'revision'=>(int)$row['revision'],'title'=>$row['title'],'files'=>(object)$material,'dataset_paths'=>array_keys(hf_refs((int)$row['project_id'])),'entrypoint'=>$row['entrypoint'] ?? 'main.py','multi_file'=>entitlement_multi_file_detail($u,$sources),'runner_ready'=>ws_runner_ready(),'plan'=>entitlement_current($u),'capabilities'=>entitlement_workspace_capabilities($u),'editor'=>editor_bundle($u)+['formatter_ready'=>editor_formatter_ready()],'budget'=>entitlement_run_budget($u,$userId),'plan_status'=>ws_plan_status($u,$userId),'versions'=>entitlement_versions_detail($u),'terminal'=>entitlement_terminal_detail($u),'usage'=>$usage,'projects'=>['open'=>$liveProjects,'limit'=>ws_limits($u)['projects']]]);
     } catch (WsRestoreRefused $e) { ws_reply($e->status,['error'=>$e->getMessage(),'code'=>$e->reason]); }
+    catch (EditorCapabilityRefused $e) { ws_reply(403,['error'=>$e->getMessage(),'code'=>'editor_capability']); }
     catch (WsHistoryRefused $e) { ws_fail($e->getMessage(),$e->status); }
     catch (WsRunnerRejected $e) { ws_fail($e->getMessage(),$e->httpStatus,$e->reason); }
     catch (InvalidArgumentException $e) { ws_fail($e->getMessage()); } catch (HfError $e) { ws_fail($e->getMessage(),503); } catch (Throwable $e) { ws_fail('خواندن پروژه یا سرویس اجرا ممکن نشد.',503); }
@@ -711,6 +718,10 @@ function ws_post(string $path): never {
     $u=require_user(); $userId=(int)$u['id'];
     try {
         if (str_starts_with($path,'workspace/datasets-')) hf_post($path,$userId);
+        // Editor services that answer JSON and touch no project row directly.
+        // Each one runs its own capability gate before doing any work.
+        if ($path==='workspace/format') ws_editor_format($userId,$u);
+        if ($path==='workspace/editor-settings') ws_editor_settings_post($userId,$u);
         if ($path==='workspace/admin-template-save') ws_template_save();
         if ($path==='workspace/create') {
             if (isset($_POST['challenge_index'])) {
@@ -962,6 +973,8 @@ function ws_post(string $path): never {
         ws_reply($e->status,['error'=>$e->getMessage(),'code'=>$e->reason]);
     } catch (WsHistoryRefused $e) {
         ws_fail($e->getMessage(),$e->status);
+    } catch (EditorCapabilityRefused $e) {
+        ws_reply(403,['error'=>$e->getMessage(),'code'=>'editor_capability']);
     } catch (WsProjectLimit $e) {
         // A plan limit is answered with its own code so the Library can offer
         // the upgrade instead of printing a generic error. The offer names the

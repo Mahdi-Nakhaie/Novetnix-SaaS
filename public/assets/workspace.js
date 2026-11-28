@@ -2,6 +2,11 @@
   'use strict';
   const messageNode = document.querySelector('[data-ws-message]');
   const message = text => { if (messageNode) messageNode.textContent = text; };
+  // A Pro subscription can lapse while this page is open. The server refuses the
+  // next Professional request with editor_capability; this handle lets the
+  // editor section react in place, so the page drops to the Standard editor
+  // without a reload that would throw away unsaved work.
+  const editorGate = {revoked: false, revoke: null};
   // A request that never reached the server has no server message to show, so
   // it is marked here and replaced with one plain sentence instead of the
   // browser's own "Failed to fetch". The caller keeps its unsaved state.
@@ -47,6 +52,7 @@
       const error = new Error(result.error || 'درخواست انجام نشد.');
       error.status = response.status;
       error.body = result;
+      if (result.code === 'editor_capability' && editorGate.revoke) editorGate.revoke();
       throw error;
     }
     return result;
@@ -409,6 +415,9 @@
     const locked = busy || downloading !== null;
     code.readOnly = datasetPaths.has(selected) || locked;
     actionNodes.forEach(button => {
+      // A control outside the account's plan carries the server's own lock mark
+      // and is never re-enabled here, so the page cannot grant a capability.
+      if (button.dataset.locked) { button.disabled = true; return; }
       // The panel toggles and the file creators are always available: refusing
       // them until the project loads would make the page feel broken.
       if (!['explorer', 'bottom', 'find', 'versions'].includes(button.dataset.wsAction)) button.disabled = !ready || locked;
@@ -434,6 +443,7 @@
     const syncNode = root.querySelector('[data-ws-sync]');
     if (syncNode && dirty && !['conflict', 'offline'].includes(syncNode.dataset.state)) setSync('dirty', '');
     refreshFind();
+    capabilityButtons();
   }
   // Buttons keep an icon span first, so the label is a separate text node.
   function setActionLabel(button, label) {
@@ -463,8 +473,9 @@
   const KEYWORDS = new Set('False None True and as assert async await break class continue def del elif else except finally for from global if import in is lambda nonlocal not or pass raise return try while with yield match case'.split(' '));
   const BUILTINS = new Set('print len range str int float bool list dict set tuple sum min max abs round sorted enumerate zip map filter open input type isinstance super object repr format any all'.split(' '));
   const escapeHtml = text => text.replace(/[&<>]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;'}[c]));
-  function tokenize(text) {
-    let out = '', i = 0;
+  function tokenize(text, paint) {
+    let out = '', i = 0, depth = 0;
+    const marks = paint && paint.marks ? paint.marks : null;
     const push = (cls, value) => { out += cls ? '<span class="' + cls + '">' + escapeHtml(value) + '</span>' : escapeHtml(value); };
     while (i < text.length) {
       const rest = text.slice(i);
@@ -482,6 +493,15 @@
       }
       const number = /^(?:0[xXbBoO][0-9a-fA-F_]+|\d[\d_]*(?:\.\d[\d_]*)?(?:[eE][+-]?\d+)?)/.exec(rest);
       if (number) { push('tok-number', number[0]); i += number[0].length; continue; }
+      // A marked offset is a bracket the caret sits on or its partner; the mark
+      // is what paints it, so the position itself stays the textarea's.
+      if (marks && marks.has(i)) { push(marks.get(i), text[i]); i++; continue; }
+      if (paint && paint.colors) {
+        const ch = text[i];
+        if ('([{'.includes(ch)) { push('tok-br-' + ((depth % 4) + 1), ch); depth++; i++; continue; }
+        if (')]}'.includes(ch)) { depth = Math.max(0, depth - 1); push('tok-br-' + ((depth % 4) + 1), ch); i++; continue; }
+      }
+      if (paint && paint.whitespace && text[i] === ' ') { push('tok-space', '·'); i++; continue; }
       push('', text[i]); i++;
     }
     return out;
@@ -490,7 +510,8 @@
     if (!highlight) return;
     // A trailing newline needs one extra blank line so the view scrolls with
     // the textarea; without it the last line sits a row above the caret.
-    highlight.innerHTML = tokenize(code.value) + '\n';
+    highlight.innerHTML = tokenize(code.value, paintOptions()) + '\n';
+    editorPainted();
   }
   function stashBuffer() {
     if (selected && files[selected]?.kind === 'file' && !code.disabled && !binary(selected)) {
@@ -499,7 +520,7 @@
       files[selected].data = encode(code.value);
     }
   }
-  function commitEditor() { stashBuffer(); }
+  function commitEditor() { stashBuffer(); stashSplitPane(); }
   /* Open-file tabs. A tab exists for every file that was opened in this
      session; its dot says whether this tab holds unsaved changes. */
   function renderTabs() {
@@ -531,6 +552,8 @@
     if (dirtySet.has(name) && !confirm('تغییرات ذخیره‌نشدهٔ «' + name + '» کنار گذاشته شود؟')) return;
     const index = openFiles.indexOf(name);
     if (index >= 0) openFiles.splice(index, 1);
+    if (index >= 0) noteClosedTab(name);
+    splitForget(name);
     dirtySet.delete(name); buffers.delete(name);
     if (selected === name) {
       const next = openFiles[Math.min(index, openFiles.length - 1)] || '';
@@ -754,6 +777,7 @@
     selected = ''; files = {...state.files}; datasetPaths = new Set(state.dataset_paths || []); revision = state.revision; runner = state.runner_ready; ready = true;
     buffers.clear(); dirtySet.clear(); dirty = false;
     openFiles.length = 0;
+    resetSplitPane();
     setSync('saved', '');
     if (state.pending_run) {
       // A terminal job left in flight belongs to its previous session. It is
@@ -1337,6 +1361,10 @@
     finally { busy = false; refreshButtons(); }
   }
   async function act(action) {
+    // Editor capability actions (search across files, snippets, formatting,
+    // split view, diff, settings) are dispatched first; each one is also
+    // re-checked on the server by the same capability catalogue.
+    if (capabilityAct(action)) return;
     // Panel switches never wait on the project: they only change what is shown.
     if (action === 'find') { toggleFind(); return; }
     if (action === 'versions') { showPane('versions'); return; }
@@ -2541,12 +2569,12 @@
   })();
   actionNodes.forEach(node => node.addEventListener('click', () => act(node.dataset.wsAction)));
   code.addEventListener('input', () => { markDirty(); updateLines(); refreshButtons(); });
-  code.addEventListener('scroll', () => { lines.scrollTop = code.scrollTop; });
+  code.addEventListener('scroll', () => { lines.scrollTop = code.scrollTop; editorScrolled(); });
   code.addEventListener('click', cursorLabel);
   code.addEventListener('keyup', event => { if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'PageUp', 'PageDown'].includes(event.key)) cursorLabel(); });
   code.addEventListener('select', cursorLabel);
   code.addEventListener('keydown', event => {
-    if (event.key === 'Tab' && !code.readOnly && !code.disabled) { event.preventDefault(); code.setRangeText('    ', code.selectionStart, code.selectionEnd, 'end'); markDirty(); updateLines(); }
+    if (event.key === 'Tab' && !code.readOnly && !code.disabled) { event.preventDefault(); editorIndent(event.shiftKey); }
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') { event.preventDefault(); act('save'); }
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'f') { event.preventDefault(); act('find'); }
     if (event.key === 'Escape' && !findBar.hidden) { event.preventDefault(); act('find'); }
@@ -2567,6 +2595,25 @@
     const needle = findInput ? findInput.value : '';
     matches = [];
     if (!needle || !code.value) return;
+    const modes = findModes();
+    if (modes.regex || modes.case || modes.word) {
+      // The advanced modes are a Pro capability; a pattern that does not compile
+      // yields no matches instead of an exception, and the count says why.
+      let pattern;
+      try {
+        const body = modes.regex ? needle : needle.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        pattern = new RegExp(modes.word ? '(?<![\\w])' + body + '(?![\\w])' : body, 'g' + (modes.case ? '' : 'i'));
+      } catch (_) { findPatternError = true; return; }
+      findPatternError = false;
+      let hit;
+      while ((hit = pattern.exec(code.value)) !== null) {
+        matches.push(hit.index);
+        if (hit[0].length === 0) pattern.lastIndex++;
+        if (matches.length > 2000) break;
+      }
+      return;
+    }
+    findPatternError = false;
     const haystack = code.value.toLowerCase();
     const query = needle.toLowerCase();
     let at = haystack.indexOf(query);
@@ -2576,7 +2623,7 @@
     if (!matches.length) { code.setSelectionRange(0, 0); return; }
     matchIndex = (index + matches.length) % matches.length;
     const start = matches[matchIndex];
-    code.focus(); code.setSelectionRange(start, start + (findInput.value || '').length);
+    code.focus(); code.setSelectionRange(start, start + matchLengthAt(start));
     const line = code.value.slice(0, start).split('\n').length;
     const lineHeight = parseFloat(getComputedStyle(code).lineHeight) || 24;
     const scroller = root.querySelector('[data-ws-code-wrap]');
@@ -2588,8 +2635,8 @@
     findMatches();
     if (!keepIndex) { matchIndex = -1; }
     if (findCount) {
-      findCount.textContent = !(findInput.value) ? '' : matches.length ? fa(matches.length) + ' مورد' + (matchIndex >= 0 ? ' · ' + fa(matchIndex + 1) : '') : 'یافت نشد';
-      findCount.dataset.state = findInput.value && !matches.length ? 'error' : '';
+      findCount.textContent = !(findInput.value) ? '' : findPatternError ? 'الگوی نامعتبر' : matches.length ? fa(matches.length) + ' مورد' + (matchIndex >= 0 ? ' · ' + fa(matchIndex + 1) : '') : 'یافت نشد';
+      findCount.dataset.state = findInput.value && (!matches.length || findPatternError) ? 'error' : '';
     }
     const replaceOne = root.querySelector('[data-ws-replace-one]');
     const replaceAll = root.querySelector('[data-ws-replace-all]');
@@ -2605,11 +2652,11 @@
       // Replacing every match is one edit, from the end backwards, so earlier
       // offsets stay valid while later ones are rewritten.
       let text = code.value;
-      for (let at = matches.length - 1; at >= 0; at--) text = text.slice(0, matches[at]) + replaceInput.value + text.slice(matches[at] + needle.length);
+      for (let at = matches.length - 1; at >= 0; at--) text = text.slice(0, matches[at]) + replaceInput.value + text.slice(matches[at] + matchLengthAt(matches[at]));
       code.value = text;
     } else {
       const start = matches[matchIndex >= 0 ? matchIndex : 0];
-      code.setRangeText(replaceInput.value, start, start + needle.length, 'end');
+      code.setRangeText(replaceInput.value, start, start + matchLengthAt(start), 'end');
     }
     markDirty(); updateLines(); refreshButtons(); refreshFind(false);
   }
@@ -2873,10 +2920,10 @@
     if (scroller && (theme === 'dark' || theme === 'light')) scroller.dataset.theme = theme;
     const themeSelect = root.querySelector('[data-ws-theme]');
     if (themeSelect && (theme === 'dark' || theme === 'light')) themeSelect.value = theme;
+    // A font size is a Professional setting: without that capability the editor
+    // keeps its default size instead of applying a value the plan excludes.
     const size = Number(stored('wsCodeSize'));
-    if (scroller && size >= 12 && size <= 20) scroller.style.setProperty('--ws-code-size', size + 'px');
-    const sizeSelect = root.querySelector('[data-ws-font]');
-    if (sizeSelect && size >= 12 && size <= 20) sizeSelect.value = String(size);
+    if (scroller && size >= 12 && size <= 20 && can('editor.advanced_settings')) scroller.style.setProperty('--ws-code-size', size + 'px');
     if (stored('wsBottomOpen') === '0') closeBottom();
     const lastTab = stored('wsBottomTab');
     if (lastTab) showPane(lastTab);
@@ -2889,11 +2936,6 @@
     const scroller = root.querySelector('[data-ws-code-wrap]');
     if (scroller) scroller.dataset.theme = event.currentTarget.value;
     store('wsCodeTheme', event.currentTarget.value);
-  });
-  root.querySelector('[data-ws-font]')?.addEventListener('change', event => {
-    const scroller = root.querySelector('[data-ws-code-wrap]');
-    if (scroller) scroller.style.setProperty('--ws-code-size', event.currentTarget.value + 'px');
-    store('wsCodeSize', event.currentTarget.value);
   });
   /* Resizing: pointer drag plus arrow keys, so both a mouse and a keyboard can
      size the panels. The last size is written when the drag ends. */
@@ -2968,6 +3010,851 @@
     store('wsBottomHeight', Math.min(next, Math.round(window.innerHeight * 0.7)));
   });
   window.addEventListener('resize', syncMobile, {passive: true});
+  /* ---------------------------------------------------------------------
+     Editor capabilities. The page receives its tier, every granted capability
+     name and the saved settings from the server; Standard features are always
+     on, Professional ones are only initialised when their name is in that
+     list. Every Pro action that touches project data is checked again on the
+     server by the same catalogue, so editing the page cannot grant it.
+     --------------------------------------------------------------------- */
+  const editorTier = root.dataset.wsEditorTier || 'standard';
+  const editorFeatureSet = new Set(String(root.dataset.wsEditorFeatures || '').split(',').filter(Boolean));
+  // Revocation is one-way for the life of the page: once the server has said the
+  // account no longer owns a Professional capability, the page stops offering
+  // every Professional control until the next server render.
+  const can = feature => !editorGate.revoked && editorFeatureSet.has(feature);
+  // The server also says whether its formatter binary is installed. When it is
+  // not, the Pro formatting control stays disabled instead of failing on use.
+  const formatterReady = root.dataset.wsEditorFormatter !== '0';
+  let editorSettings = {font_size: 14, tab_size: 4, minimap: true, word_wrap: false, line_highlight: true, bracket_colors: true, whitespace: false, sticky_scroll: true, breadcrumbs: true};
+  try { Object.assign(editorSettings, JSON.parse(root.dataset.wsEditorSettings || '{}') || {}); } catch (_) { /* the defaults above stay */ }
+  const professional = () => can('editor.advanced_settings');
+  // A Professional setting is only read when its capability is granted; a Free
+  // page falls back to the Standard behaviour instead of honouring it.
+  const setting = (key, fallback) => professional() ? Boolean(editorSettings[key] ?? fallback) : fallback;
+  const indentUnit = () => ' '.repeat(professional() ? Math.max(2, Math.min(8, Number(editorSettings.tab_size) || 4)) : 4);
+  const decodeSafe = name => { try { return decode(files[name].data); } catch (_) { return ''; } };
+  const lineHeight = () => parseFloat(getComputedStyle(code).lineHeight) || 24;
+  let wrapOverride = null;
+  const wrapped = () => wrapOverride === null ? (professional() && Boolean(editorSettings.word_wrap)) : wrapOverride;
+
+  let bracketMarks = new Map();
+  function bracketMarksFor(text, caret) {
+    const marks = new Map();
+    const openers = '([{', closers = ')]}';
+    const pairs = {'(': ')', '[': ']', '{': '}'};
+    const back = {')': '(', ']': '[', '}': '{'};
+    let at = -1;
+    if (openers.includes(text[caret] || '')) at = caret;
+    else if (caret > 0 && closers.includes(text[caret - 1] || '')) at = caret - 1;
+    if (at < 0) return marks;
+    const open = text[at], close = pairs[open] || back[open];
+    const forward = openers.includes(open) && pairs[open] !== undefined;
+    let depth = 0, found = -1;
+    if (forward) {
+      for (let i = at; i < text.length; i++) {
+        if (text[i] === open) depth++;
+        else if (text[i] === close) { depth--; if (depth === 0) { found = i; break; } }
+      }
+    } else {
+      for (let i = at; i >= 0; i--) {
+        if (text[i] === close) depth++;
+        else if (text[i] === open) { depth--; if (depth === 0) { found = i; break; } }
+      }
+    }
+    marks.set(at, found >= 0 ? 'tok-bracket-pair' : 'tok-bracket-bad');
+    if (found >= 0) marks.set(found, 'tok-bracket-pair');
+    return marks;
+  }
+  function refreshBracketMarks() { bracketMarks = bracketMarksFor(code.value, code.selectionStart); }
+  function paintOptions(marks = bracketMarks) {
+    return {
+      marks,
+      // Bracket colouring and whitespace rendering are Pro capabilities with
+      // their own settings; a Free page paints neither.
+      colors: can('editor.bracket_pair_colorization') && (professional() ? Boolean(editorSettings.bracket_colors) : true),
+      whitespace: can('editor.advanced_whitespace') && professional() && Boolean(editorSettings.whitespace),
+    };
+  }
+
+  const editorHostNode = root.querySelector('.ws-editor-host');
+  const editorScrollNode = root.querySelector('[data-ws-code-wrap]');
+  const minimapNode = root.querySelector('[data-ws-minimap]');
+  const minimapCanvas = root.querySelector('[data-ws-minimap-canvas]');
+  const crumbsNode = root.querySelector('[data-ws-breadcrumbs]');
+  const stickyNode = root.querySelector('[data-ws-sticky]');
+  const splitNode = root.querySelector('[data-ws-split]');
+  const codeAreaNode = code.closest('.ws-code-area');
+  let lineHighlight = null;
+  if (codeAreaNode) {
+    lineHighlight = document.createElement('div');
+    lineHighlight.className = 'ws-line-highlight';
+    lineHighlight.hidden = true;
+    codeAreaNode.insertBefore(lineHighlight, codeAreaNode.firstChild);
+  }
+
+  /* --- Standard editing: indentation, pairs, line operations ------------ */
+  function blockLines(start, end) {
+    const text = code.value;
+    const first = text.lastIndexOf('\n', Math.max(0, start - 1)) + 1;
+    let last = text.indexOf('\n', end);
+    if (last < 0) last = text.length;
+    return {first, last, lines: text.slice(first, last).split('\n')};
+  }
+  function editorIndent(outdent) {
+    const text = code.value, start = code.selectionStart, end = code.selectionEnd;
+    const unit = indentUnit();
+    const {first, lines} = blockLines(start, end);
+    if (start === end && !outdent) {
+      code.setRangeText(unit, start, end, 'end');
+      markDirty(); updateLines(); cursorLabel();
+      return;
+    }
+    let cursorStart = start, cursorEnd = end, offset = first;
+    const positions = lines.map(line => { const at = offset; offset += line.length + 1; return at; });
+    for (let i = lines.length - 1; i >= 0; i--) {
+      if (!lines[i].trim() && lines.length > 1) continue;
+      const pos = positions[i];
+      if (outdent) {
+        const match = /^(\t| +)/.exec(lines[i]);
+        if (!match) continue;
+        const remove = Math.min(match[0] === '\t' ? 1 : match[0].length, unit.length);
+        code.setRangeText('', pos, pos + remove, 'preserve');
+        if (pos < cursorStart) cursorStart = Math.max(pos, cursorStart - remove);
+        if (pos < cursorEnd) cursorEnd = Math.max(pos, cursorEnd - remove);
+      } else {
+        code.setRangeText(unit, pos, pos, 'end');
+        if (pos < cursorStart) cursorStart += unit.length;
+        cursorEnd += unit.length;
+      }
+    }
+    code.setSelectionRange(Math.max(0, cursorStart), Math.max(0, cursorEnd));
+    markDirty(); updateLines(); cursorLabel();
+  }
+  function editorNewline(event) {
+    const text = code.value, start = code.selectionStart, end = code.selectionEnd;
+    if (start !== end) return;
+    const lineStart = text.lastIndexOf('\n', start - 1) + 1;
+    const before = text.slice(lineStart, start);
+    const indent = /^[ \t]*/.exec(before)[0];
+    const body = before.trimEnd();
+    if (!body) return;
+    const extra = /(:|\(|\[|\{)$/.test(body) ? indentUnit() : '';
+    event.preventDefault();
+    code.setRangeText('\n' + indent + extra, start, end, 'end');
+    markDirty(); updateLines(); cursorLabel();
+  }
+  const PAIRS = {'(': ')', '[': ']', '{': '}', '"': '"', "'": "'"};
+  function editorPair(event) {
+    const key = event.key, start = code.selectionStart, end = code.selectionEnd;
+    if (PAIRS[key]) {
+      // Inside a word a quote is text, not a pair.
+      if ((key === '"' || key === "'") && /[\w]/.test(code.value[start - 1] || '')) return;
+      event.preventDefault();
+      const picked = code.value.slice(start, end);
+      if (picked) {
+        code.setRangeText(key + picked + PAIRS[key], start, end, 'end');
+        code.setSelectionRange(start + 1, start + 1 + picked.length);
+      } else {
+        code.setRangeText(key + PAIRS[key], start, end, 'end');
+        code.setSelectionRange(start + 1, start + 1);
+      }
+      markDirty(); updateLines(); cursorLabel();
+      return;
+    }
+    const closers = {')': '(', ']': '[', '}': '{'};
+    if (closers[key] && start === end && code.value[start] === key) {
+      event.preventDefault();
+      code.setSelectionRange(start + 1, start + 1);
+      cursorLabel();
+    }
+  }
+  function toggleComment() {
+    const text = code.value, start = code.selectionStart, end = code.selectionEnd;
+    const {first, last, lines} = blockLines(start, end);
+    const meaningful = lines.filter(line => line.trim());
+    if (!meaningful.length) return;
+    const allCommented = meaningful.every(line => /^\s*#/.test(line));
+    const next = lines.map(line => {
+      if (!line.trim()) return line;
+      if (allCommented) return line.replace(/^(\s*)#\s?/, '$1');
+      const indent = /^\s*/.exec(line)[0];
+      return indent + '# ' + line.slice(indent.length);
+    }).join('\n');
+    code.setRangeText(next, first, last, 'select');
+    markDirty(); updateLines(); cursorLabel();
+  }
+  function duplicateLine() {
+    const text = code.value, caret = code.selectionEnd;
+    const start = text.lastIndexOf('\n', Math.max(0, caret - 1)) + 1;
+    let end = text.indexOf('\n', caret);
+    if (end < 0) end = text.length;
+    const line = text.slice(start, end);
+    code.setRangeText('\n' + line, end, end, 'end');
+    markDirty(); updateLines(); cursorLabel();
+  }
+  function moveLine(direction) {
+    const text = code.value, caret = code.selectionStart;
+    const start = text.lastIndexOf('\n', Math.max(0, caret - 1)) + 1;
+    let end = text.indexOf('\n', caret);
+    if (end < 0) end = text.length;
+    const line = text.slice(start, end);
+    if (direction < 0) {
+      if (start === 0) return;
+      const prevStart = text.lastIndexOf('\n', start - 2) + 1;
+      const prev = text.slice(prevStart, start - 1);
+      code.setRangeText(line + '\n' + prev, prevStart, end, 'end');
+      const nextCaret = prevStart + line.length + 1 + (caret - start);
+      code.setSelectionRange(nextCaret, nextCaret);
+    } else {
+      if (end >= text.length) return;
+      const nextEnd = text.indexOf('\n', end + 1);
+      const stop = nextEnd < 0 ? text.length : nextEnd;
+      const nextLine = text.slice(end + 1, stop);
+      code.setRangeText(nextLine + '\n' + line, start, stop, 'end');
+      const nextCaret = start + nextLine.length + 1 + (caret - start);
+      code.setSelectionRange(nextCaret, nextCaret);
+    }
+    markDirty(); updateLines(); cursorLabel();
+  }
+  function toggleWrap() {
+    wrapOverride = !wrapped();
+    applyEditorSettings();
+    message(wrapped() ? 'شکستن خطوط روشن شد.' : 'شکستن خطوط خاموش شد.');
+  }
+
+  /* --- Go to line -------------------------------------------------------- */
+  const gotoDialog = root.querySelector('[data-ws-goto-dialog]');
+  const gotoInput = root.querySelector('[data-ws-goto-input]');
+  const gotoNote = root.querySelector('[data-ws-goto-note]');
+  // Dialog open/close come from the page-level helpers above; the editor uses
+  // the same <dialog> behaviour as the other popups.
+  function gotoLine(number) {
+    const list = code.value.split('\n');
+    const wanted = Number(number);
+    if (!Number.isInteger(wanted) || wanted < 1 || wanted > list.length) return false;
+    let offset = 0;
+    for (let i = 1; i < wanted; i++) offset += list[i - 1].length + 1;
+    code.focus();
+    code.setSelectionRange(offset, offset);
+    code.scrollTop = Math.max(0, (wanted - 3) * lineHeight());
+    lines.scrollTop = code.scrollTop;
+    cursorLabel(); refreshBracketMarks(); paintCode(); editorScrolled();
+    return true;
+  }
+  function attemptGoto() {
+    const count = code.value.split('\n').length;
+    if (!gotoInput) return;
+    if (!gotoLine(gotoInput.value)) {
+      gotoNote.textContent = 'شمارهٔ خط باید عددی بین ۱ و ' + fa(count) + ' باشد.';
+      gotoNote.dataset.state = 'error';
+      gotoInput.focus(); gotoInput.select();
+      return;
+    }
+    gotoNote.textContent = ''; gotoNote.dataset.state = '';
+    closeDialog(gotoDialog);
+  }
+  function openGoto() {
+    if (!gotoDialog || !gotoInput) return;
+    const row = code.value.slice(0, code.selectionStart).split('\n').length;
+    gotoInput.value = String(row);
+    gotoNote.textContent = ''; gotoNote.dataset.state = '';
+    openDialog(gotoDialog);
+    gotoInput.focus(); gotoInput.select();
+  }
+  if (gotoInput) gotoInput.addEventListener('keydown', event => { if (event.key === 'Enter') { event.preventDefault(); attemptGoto(); } });
+  root.querySelector('[data-ws-goto-go]')?.addEventListener('click', attemptGoto);
+  if (gotoDialog) gotoDialog.addEventListener('submit', event => { event.preventDefault(); closeDialog(gotoDialog); });
+
+  /* --- Find modes (Professional advanced find and replace) --------------- */
+  let findPatternError = false;
+  const findCaseNode = root.querySelector('[data-ws-find-case]');
+  const findWordNode = root.querySelector('[data-ws-find-word]');
+  const findRegexNode = root.querySelector('[data-ws-find-regex]');
+  const findModesNode = root.querySelector('[data-ws-find-modes]');
+  if (findModesNode) findModesNode.hidden = !can('editor.advanced_find_replace');
+  function findModes() {
+    if (!can('editor.advanced_find_replace')) return {case: false, word: false, regex: false};
+    return {case: Boolean(findCaseNode && findCaseNode.checked), word: Boolean(findWordNode && findWordNode.checked), regex: Boolean(findRegexNode && findRegexNode.checked)};
+  }
+  function matchLengthAt(position) {
+    const needle = findInput.value;
+    const modes = findModes();
+    if (!modes.regex) return needle.length;
+    try {
+      const hit = code.value.slice(position).match(new RegExp('^(?:' + needle + ')', modes.case ? '' : 'i'));
+      return hit && hit[0] ? hit[0].length : needle.length;
+    } catch (_) { return needle.length; }
+  }
+  [findCaseNode, findWordNode, findRegexNode].forEach(node => node?.addEventListener('change', () => refreshFind(false)));
+
+  /* --- Minimap (Professional) ------------------------------------------- */
+  function renderMinimap() {
+    if (!minimapNode || !minimapCanvas || minimapNode.hidden) return;
+    const width = minimapNode.clientWidth, height = minimapNode.clientHeight;
+    if (!width || !height) return;
+    const context = minimapCanvas.getContext('2d');
+    if (!context) return;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    minimapCanvas.width = Math.round(width * dpr);
+    minimapCanvas.height = Math.round(height * dpr);
+    context.setTransform(dpr, 0, 0, dpr, 0, 0);
+    context.clearRect(0, 0, width, height);
+    const list = code.value.split('\n');
+    if (list.length > 6000) return;
+    const dark = editorScrollNode?.dataset.theme === 'dark';
+    const rowHeight = Math.min(3, Math.max(1, height / Math.max(1, list.length)));
+    const unit = width / 96;
+    for (let i = 0; i < list.length; i++) {
+      const line = list[i];
+      if (!line.trim()) continue;
+      const indent = line.length - line.trimStart().length;
+      const length = Math.min(line.trim().length, 88);
+      context.fillStyle = /^\s*(?:async\s+def|def|class)\b/.test(line) ? (dark ? '#C59BF0' : '#6A0DAD')
+        : /^\s*#/.test(line) ? (dark ? '#8A8399' : '#9AA1AB')
+        : /^\s*(?:import|from)\b/.test(line) ? (dark ? '#A9C4DE' : '#3F4B57')
+        : (dark ? '#7C7189' : '#B9AFC4');
+      context.fillRect(4 + indent * unit * 0.9, i * rowHeight, Math.max(1, length * unit), Math.max(1, rowHeight - 0.4));
+    }
+    const total = Math.max(1, code.scrollHeight);
+    const viewTop = (code.scrollTop / total) * height;
+    const viewHeight = Math.max(6, (code.clientHeight / total) * height);
+    context.fillStyle = dark ? 'rgba(255,255,255,.10)' : 'rgba(106,13,173,.08)';
+    context.fillRect(0, viewTop, width, viewHeight);
+  }
+  minimapNode?.addEventListener('click', event => {
+    const bounds = minimapNode.getBoundingClientRect();
+    const ratio = Math.min(1, Math.max(0, (event.clientY - bounds.top) / bounds.height));
+    code.scrollTop = Math.max(0, ratio * code.scrollHeight - code.clientHeight / 2);
+    lines.scrollTop = code.scrollTop;
+    editorScrolled();
+  });
+
+  /* --- Breadcrumbs, sticky block header, current-line highlight ---------- */
+  function symbolPath() {
+    const chain = [];
+    for (const line of code.value.slice(0, code.selectionStart).split('\n')) {
+      const header = /^(\s*)(?:async\s+def|def|class)\s+([A-Za-z_]\w*)/.exec(line);
+      if (!header) continue;
+      const indent = header[1].replace(/\t/g, '    ').length;
+      while (chain.length && chain[chain.length - 1].indent >= indent) chain.pop();
+      chain.push({indent, name: header[2]});
+    }
+    return chain.slice(-3).map(entry => entry.name);
+  }
+  function renderBreadcrumbs() {
+    if (!crumbsNode || crumbsNode.hidden) return;
+    const parts = [];
+    if (selected) {
+      const segments = selected.split('/');
+      segments.forEach((segment, index) => {
+        if (index) parts.push('<span aria-hidden="true">›</span>');
+        parts.push(index === segments.length - 1 ? '<b>' + escapeHtml(segment) + '</b>' : escapeHtml(segment));
+      });
+    }
+    const context = symbolPath();
+    if (context.length) { parts.push('<span aria-hidden="true">›</span>'); parts.push(context.map(escapeHtml).join(' › ')); }
+    crumbsNode.innerHTML = parts.join(' ');
+  }
+  function renderSticky() {
+    if (!stickyNode || stickyNode.hidden) return;
+    const list = code.value.split('\n');
+    const first = Math.min(list.length - 1, Math.max(0, Math.floor(code.scrollTop / lineHeight())));
+    const current = list[first] || '';
+    const currentIndent = current.length - current.trimStart().length;
+    let label = '';
+    for (let i = first - 1; i >= 0; i--) {
+      const line = list[i];
+      if (!line.trim()) continue;
+      const indent = line.length - line.trimStart().length;
+      if (/^\s*(?:async\s+def|def|class)\b/.test(line) && indent < Math.max(1, currentIndent)) { label = line.trimEnd(); break; }
+    }
+    stickyNode.textContent = label;
+  }
+  function renderLineHighlight() {
+    if (!lineHighlight) return;
+    const visible = professional() && setting('line_highlight', true);
+    if (!visible || !selected || code.disabled) { lineHighlight.hidden = true; return; }
+    const row = code.value.slice(0, code.selectionStart).split('\n').length - 1;
+    const height = lineHeight();
+    const top = 12 + row * height - code.scrollTop;
+    lineHighlight.style.top = top + 'px';
+    lineHighlight.style.height = height + 'px';
+    lineHighlight.hidden = top < -height || top > code.clientHeight;
+  }
+  function editorPainted() { renderMinimap(); renderLineHighlight(); renderBreadcrumbs(); renderSticky(); }
+  function editorScrolled() { renderSticky(); renderLineHighlight(); renderMinimap(); }
+  function editorCaretMoved() { refreshBracketMarks(); paintCode(); cursorLabel(); }
+
+  /* --- Split editor (Professional) -------------------------------------- */
+  let splitPath = '', splitCode = null, splitHighlight = null, splitLines = null, splitLine = null, splitWrapNode = null;
+  function buildSplit() {
+    if (!splitNode || splitNode.dataset.built === '1') return;
+    if (!editorHostNode || !editorScrollNode) return;
+    splitNode.innerHTML = '<div class="ws-split__head"><label>فایل مقابل<select data-ws-split-file aria-label="فایل پنل مقابل"></select></label><button type="button" class="ws-tool" data-ws-split-close aria-label="بستن پنل مقابل">✕</button></div>'
+      + '<div class="ws-editor-scroll" data-ws-split-wrap dir="ltr" data-theme="light"><div class="ws-gutter" aria-hidden="true"><pre data-ws-split-lines aria-hidden="true">1</pre></div>'
+      + '<div class="ws-code-area"><div class="ws-line-highlight" data-ws-split-line hidden></div><pre class="ws-highlight" aria-hidden="true"><code data-ws-split-highlight></code></pre>'
+      + '<textarea data-ws-split-code spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" wrap="off" dir="ltr" aria-label="ویرایشگر پنل مقابل" disabled></textarea></div></div>';
+    const panes = document.createElement('div');
+    panes.className = 'ws-editor-panes';
+    editorHostNode.insertBefore(panes, editorScrollNode);
+    panes.append(editorScrollNode, splitNode);
+    splitNode.dataset.built = '1';
+    splitWrapNode = splitNode.querySelector('[data-ws-split-wrap]');
+    splitCode = splitNode.querySelector('[data-ws-split-code]');
+    splitHighlight = splitNode.querySelector('[data-ws-split-highlight]');
+    splitLines = splitNode.querySelector('[data-ws-split-lines]');
+    splitLine = splitNode.querySelector('[data-ws-split-line]');
+    splitNode.querySelector('[data-ws-split-close]')?.addEventListener('click', () => { splitNode.hidden = true; message('ویرایشگر دوقسمتی بسته شد.'); });
+    splitNode.querySelector('[data-ws-split-file]')?.addEventListener('change', event => splitSelect(event.currentTarget.value));
+    splitCode.addEventListener('input', () => {
+      if (!splitPath) return;
+      buffers.set(splitPath, splitCode.value);
+      if (files[splitPath]) files[splitPath].data = encode(splitCode.value);
+      dirtySet.add(splitPath);
+      syncDirty();
+      paintSplit();
+      refreshButtons();
+    });
+    splitCode.addEventListener('keydown', event => {
+      if (event.key === 'Tab') {
+        event.preventDefault();
+        splitCode.setRangeText(indentUnit(), splitCode.selectionStart, splitCode.selectionEnd, 'end');
+        splitCode.dispatchEvent(new Event('input'));
+      }
+    });
+    splitCode.addEventListener('scroll', () => { if (splitLines) splitLines.scrollTop = splitCode.scrollTop; });
+    ['keyup', 'click', 'select'].forEach(name => splitCode.addEventListener(name, () => { paintSplit(); }));
+  }
+  function refreshSplitOptions() {
+    const selectNode = splitNode?.querySelector('[data-ws-split-file]');
+    if (!selectNode) return;
+    selectNode.replaceChildren();
+    const empty = document.createElement('option');
+    empty.value = ''; empty.textContent = 'فایلی انتخاب نشده';
+    selectNode.append(empty);
+    openFiles.filter(name => files[name]?.kind === 'file' && !binary(name)).forEach(name => {
+      const option = document.createElement('option');
+      option.value = name; option.textContent = name;
+      selectNode.append(option);
+    });
+    selectNode.value = splitPath;
+  }
+  function splitSelect(path) {
+    if (!splitCode) return;
+    stashSplitPane();
+    splitPath = path && files[path]?.kind === 'file' && !binary(path) ? path : '';
+    const selectNode = splitNode?.querySelector('[data-ws-split-file]');
+    if (selectNode) selectNode.value = splitPath;
+    if (!splitPath) {
+      splitCode.value = ''; splitCode.disabled = true; splitCode.placeholder = 'یک فایل را از فهرست بالا انتخاب کن.';
+      splitHighlight.innerHTML = ''; splitLines.textContent = '1';
+      if (splitLine) splitLine.hidden = true;
+      return;
+    }
+    splitCode.disabled = false;
+    splitCode.readOnly = datasetPaths.has(splitPath);
+    splitCode.placeholder = '';
+    splitCode.value = buffers.has(splitPath) ? buffers.get(splitPath) : decodeSafe(splitPath);
+    paintSplit();
+  }
+  function paintSplit() {
+    if (!splitCode || !splitHighlight || splitCode.disabled) return;
+    splitHighlight.innerHTML = tokenize(splitCode.value, paintOptions(bracketMarksFor(splitCode.value, splitCode.selectionStart))) + '\n';
+    const count = splitCode.value.split('\n').length;
+    splitLines.textContent = Array.from({length: count}, (_, i) => i + 1).join('\n');
+    if (splitLine) {
+      const row = splitCode.value.slice(0, splitCode.selectionStart).split('\n').length - 1;
+      const height = lineHeight();
+      const top = 12 + row * height - splitCode.scrollTop;
+      splitLine.style.top = top + 'px';
+      splitLine.style.height = height + 'px';
+      splitLine.hidden = !professional() || !setting('line_highlight', true) || top < -height || top > splitCode.clientHeight;
+    }
+  }
+  function stashSplitPane() {
+    if (!splitPath || !splitCode || splitCode.disabled) return;
+    buffers.set(splitPath, splitCode.value);
+    if (files[splitPath]) files[splitPath].data = encode(splitCode.value);
+  }
+  function splitForget(name) {
+    if (!splitPath || splitPath !== name) return;
+    splitPath = '';
+    if (splitCode) { splitCode.value = ''; splitCode.disabled = true; }
+    if (splitHighlight) splitHighlight.innerHTML = '';
+    if (splitLine) splitLine.hidden = true;
+  }
+  function resetSplitPane() {
+    splitPath = '';
+    if (splitNode) splitNode.hidden = true;
+    if (splitCode) { splitCode.value = ''; splitCode.disabled = true; }
+    if (splitHighlight) splitHighlight.innerHTML = '';
+  }
+  function toggleSplit() {
+    buildSplit();
+    if (!splitNode) return;
+    if (!splitNode.hidden) { splitNode.hidden = true; message('ویرایشگر دوقسمتی بسته شد.'); return; }
+    splitNode.hidden = false;
+    refreshSplitOptions();
+    const other = openFiles.find(name => name !== selected && files[name]?.kind === 'file' && !binary(name));
+    splitSelect(other || '');
+    applyEditorSettings();
+    message('ویرایشگر دوقسمتی باز شد؛ فایل دوم را از فهرست بالای پنل مقابل انتخاب کن.');
+  }
+
+  /* --- Tabs: close others and reopen closed ----------------------------- */
+  const closedTabs = [];
+  function noteClosedTab(name) {
+    if (!name) return;
+    closedTabs.push(name);
+    if (closedTabs.length > 12) closedTabs.shift();
+  }
+  function closeOtherTabs() {
+    const others = openFiles.filter(name => name !== selected);
+    if (!others.length) { message('تب دیگری باز نیست.'); return; }
+    const dirtyCount = others.filter(name => dirtySet.has(name)).length;
+    if (dirtyCount && !confirm('تغییرات ذخیره‌نشدهٔ ' + dirtyCount.toLocaleString('fa-IR') + ' تب دیگر کنار گذاشته شود؟')) return;
+    [...others].forEach(name => {
+      const index = openFiles.indexOf(name);
+      if (index < 0) return;
+      openFiles.splice(index, 1);
+      noteClosedTab(name);
+      splitForget(name);
+      dirtySet.delete(name); buffers.delete(name);
+    });
+    syncDirty(); renderTabs(); refreshButtons();
+  }
+  function reopenTab() {
+    const name = closedTabs.pop();
+    if (!name) { message('تب بسته‌شده‌ای برای بازگشایی نیست.'); return; }
+    if (!files[name] || files[name].kind !== 'file') { message('فایل «' + name + '» دیگر در پروژه نیست.'); return; }
+    select(name);
+    message('تب «' + name + '» بازگشایی شد.');
+  }
+  function toggleMinimap() {
+    if (!minimapNode) return;
+    minimapNode.hidden = !minimapNode.hidden;
+    if (!minimapNode.hidden) renderMinimap();
+    message(minimapNode.hidden ? 'نقشهٔ کد بسته شد.' : 'نقشهٔ کد باز شد؛ با کلیک روی آن، بخش همان‌جای کد نمایش داده می‌شود.');
+  }
+
+  /* --- Select all occurrences (Professional) ---------------------------- */
+  function selectOccurrences() {
+    let start = code.selectionStart, end = code.selectionEnd;
+    const text = code.value;
+    if (start === end) {
+      const left = text.slice(0, start).match(/[\w.]+$/);
+      const right = text.slice(start).match(/^[\w.]+/);
+      if (!left && !right) { message('نشانگر روی یک نام نیست؛ یک واژه را انتخاب کن و دوباره بزن.'); return; }
+      start -= left ? left[0].length : 0;
+      end += right ? right[0].length : 0;
+      code.setSelectionRange(start, end);
+    }
+    const word = text.slice(start, end);
+    if (!word) return;
+    if (findBar.hidden) toggleFind();
+    findInput.value = word;
+    if (findCaseNode) findCaseNode.checked = true;
+    if (findWordNode) findWordNode.checked = true;
+    refreshFind(false);
+    findInput.focus(); findInput.select();
+    message('همهٔ تکرارهای «' + word + '» برای جایگزینی مشخص شدند (' + fa(matches.length) + ' مورد)؛ متن جایگزین را بنویس و «همه» را بزن.');
+  }
+
+  /* --- Project search (Professional) ------------------------------------ */
+  const projectSearchDialog = root.querySelector('[data-ws-editor-search]');
+  const projectSearchInput = root.querySelector('[data-ws-editor-search-input]');
+  const projectSearchCase = root.querySelector('[data-ws-editor-search-case]');
+  const projectSearchStatus = root.querySelector('[data-ws-editor-search-status]');
+  const projectSearchResults = root.querySelector('[data-ws-editor-search-results]');
+  const projectSearchGo = root.querySelector('[data-ws-editor-search-go]');
+  let projectSearchToken = 0;
+  function openProjectSearch() {
+    if (!projectSearchDialog) return;
+    const picked = code.value.slice(code.selectionStart, code.selectionEnd);
+    if (picked && !picked.includes('\n') && picked.length <= 80) projectSearchInput.value = picked;
+    projectSearchStatus.textContent = 'فقط فایل‌های پایتون همین پروژه بررسی می‌شوند.';
+    projectSearchStatus.dataset.state = '';
+    projectSearchResults.replaceChildren();
+    openDialog(projectSearchDialog);
+    projectSearchInput.focus(); projectSearchInput.select();
+  }
+  function renderProjectSearch(data) {
+    projectSearchResults.replaceChildren();
+    const hits = Array.isArray(data.results) ? data.results : [];
+    projectSearchStatus.textContent = hits.length
+      ? fa(hits.length) + ' نتیجه' + (data.truncated ? ' · فهرست کوتاه شد؛ عبارت دقیق‌تری بزن' : '')
+      : 'نتیجه‌ای در فایل‌های پایتون پروژه یافت نشد.';
+    projectSearchStatus.dataset.state = hits.length ? '' : 'error';
+    hits.forEach(hit => {
+      const item = document.createElement('li');
+      const button = document.createElement('button');
+      button.type = 'button';
+      const file = document.createElement('span'); file.className = 'ws-hit-file'; file.textContent = hit.file;
+      const line = document.createElement('span'); line.className = 'ws-hit-line'; line.textContent = 'خط ' + fa(hit.line);
+      const text = document.createElement('span'); text.className = 'ws-hit-text'; text.textContent = hit.text;
+      button.append(file, line, text);
+      button.addEventListener('click', () => { closeDialog(projectSearchDialog); jumpToHit(hit); });
+      item.append(button);
+      projectSearchResults.append(item);
+    });
+  }
+  function jumpToHit(hit) {
+    if (!files[hit.file] || files[hit.file].kind !== 'file') { message('این فایل در نسخهٔ فعلی پروژه نیست.'); return; }
+    select(hit.file);
+    gotoLine(hit.line);
+  }
+  async function runProjectSearch() {
+    const query = projectSearchInput.value.trim();
+    if (!query) {
+      projectSearchStatus.textContent = 'متن جست‌وجو را بنویس.';
+      projectSearchStatus.dataset.state = 'error';
+      projectSearchInput.focus();
+      return;
+    }
+    const token = ++projectSearchToken;
+    projectSearchGo.disabled = true;
+    projectSearchStatus.textContent = 'در حال جست‌وجو…';
+    projectSearchStatus.dataset.state = '';
+    try {
+      const data = await request('/workspace/search?id=' + project + '&q=' + encodeURIComponent(query) + '&case=' + (projectSearchCase && projectSearchCase.checked ? '1' : '0'));
+      if (token !== projectSearchToken) return;
+      renderProjectSearch(data);
+    } catch (error) {
+      if (token !== projectSearchToken) return;
+      projectSearchStatus.textContent = error.message;
+      projectSearchStatus.dataset.state = 'error';
+    } finally {
+      projectSearchGo.disabled = false;
+    }
+  }
+  projectSearchGo?.addEventListener('click', runProjectSearch);
+  projectSearchInput?.addEventListener('keydown', event => { if (event.key === 'Enter') { event.preventDefault(); runProjectSearch(); } });
+  projectSearchDialog?.addEventListener('submit', event => { event.preventDefault(); closeDialog(projectSearchDialog); });
+
+  /* --- Python snippets (Professional) ------------------------------------ */
+  const SNIPPETS = [
+    {name: 'تابع', hint: 'تعریف تابع با پارامتر و docstring', code: 'def function_name(arg):\n    """توضیح کوتاه تابع."""\n    return arg\n'},
+    {name: 'شرط if / else', hint: 'ساختار شرط ساده', code: 'if condition:\n    pass\nelse:\n    pass\n'},
+    {name: 'حلقهٔ for', hint: 'پیمایش یک بازه', code: 'for item in items:\n    print(item)\n'},
+    {name: 'کلاس', hint: 'کلاس با سازنده', code: 'class Example:\n    def __init__(self, value):\n        self.value = value\n'},
+    {name: 'try / except', hint: 'مدیریت خطا', code: 'try:\n    result = risky_call()\nexcept Exception as error:\n    print(error)\n'},
+    {name: 'بلوک main', hint: 'نقطهٔ ورود برنامه', code: 'def main():\n    pass\n\n\nif __name__ == "__main__":\n    main()\n'},
+    {name: 'خواندن CSV با pandas', hint: 'بارگذاری دیتافریم', code: 'import pandas as pd\n\ndata = pd.read_csv("data.csv")\nprint(data.head())\n'},
+    {name: 'نمودار matplotlib', hint: 'رسم و نمایش نمودار', code: 'import matplotlib.pyplot as plt\n\nplt.plot(x, y)\nplt.show()\n'},
+  ];
+  function insertSnippet(text) {
+    if (code.readOnly || code.disabled) { message('در این فایل امکان درج قطعه‌کد نیست.'); return; }
+    const start = code.selectionStart, end = code.selectionEnd;
+    const prefix = start > 0 && code.value[start - 1] !== '\n' ? '\n' : '';
+    code.setRangeText(prefix + text, start, end, 'end');
+    code.focus();
+    markDirty(); updateLines(); cursorLabel();
+    message('قطعه‌کد در محل نشانگر درج شد و تا ذخیره، تغییر ذخیره‌نشده است.');
+  }
+  function openSnippets() {
+    const dialog = root.querySelector('[data-ws-snippets]');
+    const list = root.querySelector('[data-ws-snippet-list]');
+    if (!dialog || !list) return;
+    list.replaceChildren();
+    SNIPPETS.forEach(snippet => {
+      const item = document.createElement('li');
+      const button = document.createElement('button');
+      button.type = 'button';
+      const title = document.createElement('strong'); title.textContent = snippet.name;
+      const hint = document.createElement('small'); hint.textContent = snippet.hint;
+      const preview = document.createElement('code');
+      preview.textContent = snippet.code.split('\n').slice(0, 3).join('\n');
+      button.append(title, hint, preview);
+      button.addEventListener('click', () => { insertSnippet(snippet.code); closeDialog(dialog); });
+      item.append(button);
+      list.append(item);
+    });
+    openDialog(dialog);
+  }
+  root.querySelector('[data-ws-snippets-close]')?.addEventListener('click', () => closeDialog(root.querySelector('[data-ws-snippets]')));
+
+  /* --- Python formatting (Professional) ---------------------------------- */
+  async function formatFile() {
+    if (!selected || files[selected]?.kind !== 'file' || !/\.py$/i.test(selected)) {
+      message('برای قالب‌بندی، یک فایل پایتون را باز کن.');
+      return;
+    }
+    if (datasetPaths.has(selected)) { message('فایل‌های دیتاست فقط‌خواندنی‌اند؛ قالب‌بندی روی آن‌ها انجام نمی‌شود.'); return; }
+    if (busy) return;
+    busy = true; refreshButtons();
+    const payload = new FormData();
+    payload.append('csrf', csrf); payload.append('id', String(project));
+    payload.append('path', selected); payload.append('content', code.value);
+    try {
+      const data = await request('/workspace/format', payload);
+      if (!data.changed) { message('این فایل از قبل با نتیجهٔ قالب‌بندی یکسان است.'); return; }
+      code.value = data.content;
+      markDirty(); updateLines(); cursorLabel(); refreshButtons();
+      message('قالب‌بندی اعمال شد و به‌صورت تغییر ذخیره‌نشده ماند؛ برای نگهداری، ذخیره کن.');
+    } catch (error) {
+      if (error.body && error.body.code === 'formatter_unavailable') {
+        const button = actionNodes.find(node => node.dataset.wsAction === 'format');
+        if (button) { button.disabled = true; button.dataset.locked = '1'; button.title = 'قالب‌بند پایتون روی این سرور در دسترس نیست'; }
+      }
+      message(error.message);
+    } finally {
+      busy = false; refreshButtons();
+    }
+  }
+
+  /* --- Diff: the existing Version History comparison -------------------- */
+  function openDiff() {
+    showPane('versions');
+    const compare = root.querySelector('[data-ws-compare]');
+    if (compare && typeof compare.scrollIntoView === 'function') compare.scrollIntoView({block: 'nearest'});
+    const from = root.querySelector('[data-ws-compare-from]');
+    if (from && typeof from.focus === 'function') from.focus();
+    message('مقایسهٔ نسخه‌ها در «تاریخچه» باز شد؛ دو نسخه را انتخاب کن. بازکردن مقایسه، فایل‌ها را تغییر نمی‌دهد.');
+  }
+
+  /* --- Professional editor settings ------------------------------------- */
+  async function saveEditorSettings() {
+    const status = root.querySelector('[data-ws-settings-status]');
+    const payload = new FormData();
+    // Only the fields the server names: settings belong to the account, not to a
+    // project, and the endpoint rejects any key it does not know.
+    payload.append('csrf', csrf);
+    root.querySelectorAll('[data-ws-setting]').forEach(field => {
+      const key = field.dataset.wsSetting;
+      payload.append(key, field.type === 'checkbox' ? (field.checked ? '1' : '0') : String(field.value));
+    });
+    try {
+      const data = await request('/workspace/editor-settings', payload);
+      editorSettings = Object.assign({}, editorSettings, data.settings || {});
+      applyEditorSettings();
+      paintCode();
+      if (status) { status.textContent = 'تنظیمات ذخیره شد؛ پس از بازخوانی صفحه هم همین‌ها اعمال می‌شوند.'; status.dataset.state = 'success'; }
+    } catch (error) {
+      if (status) { status.textContent = 'ذخیره نشد: ' + error.message; status.dataset.state = 'error'; }
+    }
+  }
+  function openSettings() {
+    const dialog = root.querySelector('[data-ws-editor-settings]');
+    if (!dialog) return;
+    root.querySelectorAll('[data-ws-setting]').forEach(field => {
+      const key = field.dataset.wsSetting;
+      if (!(key in editorSettings)) return;
+      if (field.type === 'checkbox') field.checked = Boolean(editorSettings[key]);
+      else field.value = String(editorSettings[key]);
+    });
+    const status = root.querySelector('[data-ws-settings-status]');
+    if (status) { status.textContent = 'این تنظیمات برای حساب تو ذخیره می‌شود و با پایان اشتراک پرو حذف نمی‌شود.'; status.dataset.state = ''; }
+    openDialog(dialog);
+  }
+  root.querySelector('[data-ws-settings-save]')?.addEventListener('click', saveEditorSettings);
+  root.querySelector('[data-ws-editor-settings]')?.addEventListener('submit', event => { event.preventDefault(); closeDialog(root.querySelector('[data-ws-editor-settings]')); });
+
+  function applyEditorSettings() {
+    const size = Math.max(12, Math.min(20, Number(editorSettings.font_size) || 14));
+    [editorScrollNode, splitWrapNode].filter(Boolean).forEach(node => {
+      // A downgrade removes the Pro size instead of leaving the last Pro value
+      // behind as an inline style the Standard editor would keep.
+      if (professional()) node.style.setProperty('--ws-code-size', size + 'px');
+      else node.style.removeProperty('--ws-code-size');
+      node.style.setProperty('--ws-tab-size', professional() ? String(Math.max(2, Math.min(8, Number(editorSettings.tab_size) || 4))) : '4');
+      node.dataset.wrap = wrapped() ? 'on' : 'off';
+      const area = node.querySelector('textarea');
+      if (area) area.wrap = wrapped() ? 'soft' : 'off';
+    });
+    if (minimapNode) minimapNode.hidden = !(can('editor.minimap') && setting('minimap', true));
+    if (crumbsNode) crumbsNode.hidden = !(can('editor.breadcrumbs') && setting('breadcrumbs', true));
+    if (stickyNode) stickyNode.hidden = !(can('editor.sticky_scroll') && setting('sticky_scroll', true));
+    editorPainted();
+  }
+
+  /* --- Dispatch, buttons and shortcuts ---------------------------------- */
+  function requireCapability(feature) {
+    if (can(feature)) return true;
+    message('این قابلیت در پلن فعلی فعال نیست؛ برای استفاده، پلن را به پرو ارتقا بده.');
+    return false;
+  }
+  function capabilityAct(action) {
+    switch (action) {
+      case 'search-files': if (!requireCapability('editor.search_across_files')) return true; openProjectSearch(); return true;
+      case 'snippets': if (!requireCapability('editor.code_snippets')) return true; openSnippets(); return true;
+      case 'format': if (!requireCapability('editor.python_formatting')) return true; formatFile(); return true;
+      case 'split': if (!requireCapability('editor.split_view')) return true; toggleSplit(); return true;
+      case 'diff': if (!requireCapability('editor.diff_view')) return true; openDiff(); return true;
+      case 'select-occurrences': if (!requireCapability('editor.select_all_occurrences')) return true; selectOccurrences(); return true;
+      case 'minimap': if (!requireCapability('editor.minimap')) return true; toggleMinimap(); return true;
+      case 'settings': if (!requireCapability('editor.advanced_settings')) return true; openSettings(); return true;
+      case 'close-others': if (!requireCapability('editor.close_other_tabs')) return true; closeOtherTabs(); return true;
+      case 'reopen-tab': if (!requireCapability('editor.reopen_closed_tab')) return true; reopenTab(); return true;
+      default: return false;
+    }
+  }
+  function capabilityButtons() {
+    const fileReady = Boolean(selected) && files[selected]?.kind === 'file' && !binary(selected) && !datasetPaths.has(selected) && !code.disabled;
+    const allowed = {
+      'format': fileReady && formatterReady,
+      'select-occurrences': fileReady,
+      'split': Boolean(selected),
+      'close-others': openFiles.filter(name => name !== selected).length > 0,
+      'reopen-tab': closedTabs.length > 0,
+    };
+    if (!formatterReady) actionNodes.forEach(node => {
+      if (node.dataset.wsAction === 'format' && !node.dataset.locked) node.title = 'قالب‌بند پایتون روی این سرور در دسترس نیست';
+    });
+    Object.entries(allowed).forEach(([action, granted]) => {
+      actionNodes.forEach(node => {
+        if (node.dataset.wsAction !== action || node.dataset.locked) return;
+        node.disabled = !granted || busy || !ready;
+      });
+    });
+    if (splitNode && splitNode.dataset.built === '1' && !splitNode.hidden) {
+      // Both panes never edit the same buffer: the second pane moves to another
+      // open file instead of holding a second copy that could overwrite this one.
+      if (splitPath && splitPath === selected) splitSelect(openFiles.find(name => name !== selected && files[name]?.kind === 'file' && !binary(name)) || '');
+      refreshSplitOptions();
+    }
+  }
+
+  // The server refused a Professional request: the subscription has lapsed (or
+  // the account was moved off Pro) while this page was open. Close the Pro
+  // surfaces the page built itself, lock their controls, and keep every file,
+  // tab and unsaved buffer exactly as it is — the downgrade costs no data.
+  editorGate.revoke = () => {
+    if (editorGate.revoked) return;
+    editorGate.revoked = true;
+    if (splitNode) splitNode.hidden = true;
+    if (minimapNode) minimapNode.hidden = true;
+    if (stickyNode) stickyNode.hidden = true;
+    if (crumbsNode) crumbsNode.hidden = true;
+    if (findModesNode) findModesNode.hidden = true;
+    actionNodes.forEach(node => {
+      if (!node.dataset.wsEditorFeature) return;
+      node.disabled = true;
+      node.dataset.locked = '1';
+      node.title = 'این قابلیت ویژهٔ پلن پرو است';
+    });
+    // The font size, tab size and wrap the Pro settings applied are put back to
+    // the Standard values, without touching the buffer or the selected file.
+    applyEditorSettings();
+    message('اشتراک پرو فعال نیست؛ ویرایشگر به حالت استاندارد برگشت. فایل‌ها و تغییرات شما دست‌نخورده مانده‌اند.');
+  };
+  code.addEventListener('keydown', event => {
+    if (code.readOnly || code.disabled) return;    const mod = event.ctrlKey || event.metaKey;
+    const key = event.key.toLowerCase();
+    if (mod && !event.shiftKey && key === 'g') { event.preventDefault(); openGoto(); return; }
+    if (mod && event.shiftKey && key === 'd') { event.preventDefault(); duplicateLine(); return; }
+    if (mod && !event.shiftKey && event.key === '/') { event.preventDefault(); toggleComment(); return; }
+    if (mod && event.shiftKey && key === 'l') { if (!requireCapability('editor.select_all_occurrences')) return; event.preventDefault(); selectOccurrences(); return; }
+    if (event.altKey && !mod && event.key === 'ArrowUp') { event.preventDefault(); moveLine(-1); return; }
+    if (event.altKey && !mod && event.key === 'ArrowDown') { event.preventDefault(); moveLine(1); return; }
+    if (event.altKey && !mod && key === 'z') { event.preventDefault(); toggleWrap(); return; }
+    if (event.key === 'Enter' && !event.shiftKey && !mod && !event.altKey) { editorNewline(event); return; }
+    if (event.key.length === 1 && !mod && !event.altKey) editorPair(event);
+  });
+  ['keyup', 'click', 'select'].forEach(name => code.addEventListener(name, () => editorCaretMoved()));
+  window.addEventListener('resize', renderMinimap, {passive: true});
+  applyEditorSettings();
+
   applyStoredLayout();
   /* Reconnection: the browser telling us the link is back is the signal to
      resume what a lost connection paused, not to reload data over the buffer.

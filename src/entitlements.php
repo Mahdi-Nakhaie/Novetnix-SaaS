@@ -51,7 +51,7 @@ function entitlement_plan_catalogue(): array {
             'period_days'=>entitlement_period_days($id),
             'purchasable'=>function_exists('plan_is_purchasable') ? plan_is_purchasable($id) : false,
             'summary'=>$plan['summary'],
-            'features'=>array_values($plan['features']),
+            'features'=>array_values(plan_features($id)),
             'quotas'=>$plan['quotas'],
         ];
     }
@@ -358,9 +358,9 @@ function entitlement_terminal_detail(?array $user): array {
 }
 
 // --- Project categories --------------------------------------------------
-// Basic categories (create, view, delete) are open to Free. Renaming and
-// assigning a project to a category need Pro. The numeric cap is a central
-// setting, not a plan value, so it is never invented here.
+// Categories and tags are a Pro feature: creating, renaming, deleting or
+// filing a project into one all go through this gate. The numeric cap is a
+// central setting, not a plan value, so it is never invented here.
 const PROJECT_CATEGORY_FULL_PLAN = 'pro';
 function entitlement_can_customize_categories(?array $user): bool {
     if (!$user || empty($user['id'])) return false;
@@ -368,9 +368,11 @@ function entitlement_can_customize_categories(?array $user): bool {
 }
 
 // --- Glossary ------------------------------------------------------------
-function entitlement_can_glossary_specialized(?array $user): bool {
-    return entitlement_at_least(entitlement_effective_plan($user),'pro');
-}
+// The published glossary is open to every account: the public glossary route
+// applies no plan gate, and Free's own feature line promises the whole
+// glossary. There is deliberately no Pro-only glossary capability here — a
+// helper that claimed one, while nothing enforced it, made the plan table say
+// something the backend did not do.
 
 // --- The دریچه feature ---------------------------------------------------
 // Pro only; the threshold is configuration, not a hardcoded name.

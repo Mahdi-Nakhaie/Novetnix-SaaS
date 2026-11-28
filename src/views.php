@@ -44,7 +44,7 @@ function head_page(string $title,string $description='',bool $panel=false,bool $
     $helpAssets=($path==='dashboard/help' || str_starts_with($path,'dashboard/help/'))
         ? '<link rel="stylesheet" href="/assets/help.css?v='.$assetVer('help.css').'"><script src="/assets/help.js?v='.$assetVer('help.js').'" defer></script>'
         : '';
-    echo '<link rel="stylesheet" href="/assets/style.css?v=41">'.($adminPanel?'<link rel="stylesheet" href="/assets/design-system.css?v=1"><link rel="stylesheet" href="/assets/admin.css?v=1">':($panel?'<link rel="stylesheet" href="/assets/design-system.css?v=1"><link rel="stylesheet" href="/assets/panel.css?v='.$assetVer('panel.css').'"><script src="/assets/nv-select.js?v='.$assetVer('nv-select.js').'" defer></script><script src="/assets/panel.js?v=5" defer></script>':'')).'<script src="/assets/app.js?v=5" defer></script><script src="/assets/playback-events.js" defer></script>'.$darychehAssets.$helpAssets.'</head><body class="'.($panel?'is-panel':'').($adminPanel?' is-admin':'').'"'.($panel && !$adminPanel?' data-pn-spa="'.h(implode(',',PANEL_SPA_SECTIONS)).'"':'').'>';
+    echo '<link rel="stylesheet" href="/assets/style.css?v=42">'.($adminPanel?'<link rel="stylesheet" href="/assets/design-system.css?v=1"><link rel="stylesheet" href="/assets/admin.css?v=1">':($panel?'<link rel="stylesheet" href="/assets/design-system.css?v=1"><link rel="stylesheet" href="/assets/panel.css?v='.$assetVer('panel.css').'"><script src="/assets/nv-select.js?v='.$assetVer('nv-select.js').'" defer></script><script src="/assets/panel.js?v=5" defer></script>':'')).'<script src="/assets/app.js?v=5" defer></script><script src="/assets/playback-events.js" defer></script>'.$darychehAssets.$helpAssets.'</head><body class="'.($panel?'is-panel':'').($adminPanel?' is-admin':'').'"'.($panel && !$adminPanel?' data-pn-spa="'.h(implode(',',PANEL_SPA_SECTIONS)).'"':'').'>';
     echo '<div class="noventix-loading" id="noventix-loading" role="status" aria-live="polite" hidden><div class="noventix-loading-card"><span class="noventix-loading-mark" aria-hidden="true">N</span><strong>Noventix</strong><span class="noventix-loading-track" aria-hidden="true"><span></span></span><p>در حال آماده‌سازی فضای یادگیری...</p></div></div>';
     if ($panel) { panel_nav(); return; }
     echo '<header class="site-header"><div class="container header-inner"><a href="/" class="brand" aria-label="Noventix، صفحه اصلی"><img src="/assets/noventix-logo.webp?v=2" alt="Noventix" width="72" height="72"><span class="brand-name" lang="en" dir="ltr">Noventix</span></a><nav class="main-nav" aria-label="ناوبری اصلی">';
@@ -267,8 +267,8 @@ function upcoming_plan_cards(): void {
         $p=PLANS[$id];
         echo '<article class="upcoming-plan plan-'.h($id).'" aria-label="پلن '.h($p['name']).'">';
         echo '<span class="eyebrow">'.h($p['tag']).'</span><h2>پلن '.h($p['name']).'</h2><p class="plan-description">'.h($p['summary']).'</p><ul class="plan-focus">';
-        foreach (array_slice($p['features'],0,3) as $item) echo '<li>'.h($item).'</li>';
-        echo '</ul><div class="plan-price">'.($p['price']?money((int)$p['price']):'رایگان').'<small>'.($p['price']?'/ ۳۰ روز':'برای همیشه').'</small></div>';
+        foreach (array_slice(plan_features($id),0,3) as $item) echo '<li>'.h($item).'</li>';
+        echo '</ul><div class="plan-price">'.($p['price']?money((int)$p['price']):'رایگان').'<small>'.($p['price']?'/ '.plan_period_label():'برای همیشه').'</small></div>';
         plan_cta($id,$id==='pro',$GLOBALS['me'] ?? null);
         echo '</article>';
     }
@@ -306,10 +306,10 @@ function plan_cards(bool $short=false,string $variant='light'): void {
             $featured=$id==='pro';
             echo '<article class="planx'.($featured?' planx--pro':'').'" data-plan="'.h($id).'">';
             echo '<h3 class="planx__name">'.h($p['name']).'</h3>';
-            echo '<p class="planx__price">'.($p['price']?money((int)$p['price']):'رایگان').($p['price']?'<small>تومان / هر '.fa(BILLING_PERIOD_DAYS).' روز</small>':'<small>برای همیشه</small>').'</p>';
+            echo '<p class="planx__price">'.($p['price']?money((int)$p['price']):'رایگان').($p['price']?'<small>تومان / هر '.plan_period_label().'</small>':'<small>برای همیشه</small>').'</p>';
             echo '<p class="planx__desc">'.h($p['summary']).'</p>';
             echo '<ul class="planx__list">';
-            foreach (array_slice($p['features'],0,4) as $feature) echo '<li>'.h($feature).'</li>';
+            foreach (array_slice(plan_features($id),0,4) as $feature) echo '<li>'.h($feature).'</li>';
             echo '</ul>';
             echo '<div class="planx__cta">';
             plan_cta($id,$featured,$me ?? null);
@@ -322,10 +322,11 @@ function plan_cards(bool $short=false,string $variant='light'): void {
     foreach ($available as $id) {
         $p=PLANS[$id];
         $featured=$id==='pro';
-        echo '<article class="price-card '.($featured?'featured':'').'" data-plan="'.h($id).'"'.($featured?' aria-label="پیشنهاد ما"':'').'><div class="card-top"><span class="pill">'.h($p['tag']).'</span>'.($featured?'<span class="popular">پیشنهاد ما</span>':'').'</div><h3>'.h($p['name']).'</h3><p class="muted">'.h($p['summary']).'</p><div class="price">'.($p['price']?money($p['price']):'رایگان').'<small>'.($p['price']?'/ ماه':'برای همیشه').'</small></div><div class="card-divider"></div><ul class="check-list">';
-        foreach (array_slice($p['features'],0,$short?3:count($p['features'])) as $feature) echo '<li>'.h($feature).'</li>';
+        echo '<article class="price-card '.($featured?'featured':'').'" data-plan="'.h($id).'"'.($featured?' aria-label="پیشنهاد ما"':'').'><div class="card-top"><span class="pill">'.h($p['tag']).'</span>'.($featured?'<span class="popular">پیشنهاد ما</span>':'').'</div><h3>'.h($p['name']).'</h3><p class="muted">'.h($p['summary']).'</p><div class="price">'.($p['price']?money($p['price']):'رایگان').'<small>'.($p['price']?'/ '.plan_period_label():'برای همیشه').'</small></div><div class="card-divider"></div><ul class="check-list">';
+        $features=plan_features($id);
+        foreach (array_slice($features,0,$short?3:count($features)) as $feature) echo '<li>'.h($feature).'</li>';
         echo '</ul>';
-        if (!$short && !empty($p['limits'])) { echo '<div class="plan-limits"><span class="eyebrow">سقف دقیق این پلن</span><table><tbody>'; foreach ($p['limits'] as [$label,$value]) echo '<tr><th scope="row">'.h($label).'</th><td>'.h($value).'</td></tr>'; echo '</tbody></table></div>'; }
+        if (!$short) { $limits=plan_limits($id); echo '<div class="plan-limits"><span class="eyebrow">سقف دقیق این پلن</span><table><tbody>'; foreach ($limits as [$label,$value]) echo '<tr><th scope="row">'.h($label).'</th><td>'.h($value).'</td></tr>'; echo '</tbody></table></div>'; }
         plan_cta($id,$featured,$me ?? null);
         echo '</article>';
     }
@@ -750,7 +751,7 @@ function panel(string $sub): void {
 }
 function admin_panel(string $sub): void {
     if ($sub==='subscriptions') {
-        echo '<div class="panel-heading"><h1>اشتراک‌ها</h1><p>فعال‌سازی دستی فقط بعد از تأیید پرداخت از مسیر رسمی انجام شود.</p></div><div class="panel-card narrow"><h2>فعال‌سازی اشتراک ۳۰ روزه</h2>'; form_start('admin/activate','stack-form'); echo '<label>شماره موبایل کاربر<input name="phone" type="tel" dir="ltr" placeholder="09123456789" required></label><label>پلن<select name="plan">'; foreach (PLANS as $id=>$p) if($id!=='free') echo '<option value="'.h($id).'">'.h($p['name']).'</option>'; echo '</select></label><button class="btn btn-primary">فعال‌سازی پس از تأیید پرداخت</button></form></div><div class="panel-card"><h2>اشتراک‌های اخیر</h2><div class="table-wrap"><table><thead><tr><th>شماره</th><th>پلن</th><th>وضعیت</th><th>پایان (UTC)</th></tr></thead><tbody>'; foreach (q('SELECT u.phone,s.plan,s.status,s.expires_at FROM subscriptions s JOIN users u ON u.id=s.user_id ORDER BY s.id DESC LIMIT 50')->fetchAll() as $r) echo '<tr><td dir="ltr">'.h($r['phone']).'</td><td>'.h(PLANS[$r['plan']]['name'] ?? $r['plan']).'</td><td>'.h($r['status']).'</td><td dir="ltr">'.h($r['expires_at']).'</td></tr>'; echo '</tbody></table></div></div>';
+        echo '<div class="panel-heading"><h1>اشتراک‌ها</h1><p>فعال‌سازی دستی فقط بعد از تأیید پرداخت از مسیر رسمی انجام شود.</p></div><div class="panel-card narrow"><h2>فعال‌سازی اشتراک '.h(plan_period_phrase()).'</h2>'; form_start('admin/activate','stack-form'); echo '<label>شماره موبایل کاربر<input name="phone" type="tel" dir="ltr" placeholder="09123456789" required></label><label>پلن<select name="plan">'; foreach (PLANS as $id=>$p) if($id!=='free') echo '<option value="'.h($id).'">'.h($p['name']).'</option>'; echo '</select></label><button class="btn btn-primary">فعال‌سازی پس از تأیید پرداخت</button></form></div><div class="panel-card"><h2>اشتراک‌های اخیر</h2><div class="table-wrap"><table><thead><tr><th>شماره</th><th>پلن</th><th>وضعیت</th><th>پایان (UTC)</th></tr></thead><tbody>'; foreach (q('SELECT u.phone,s.plan,s.status,s.expires_at FROM subscriptions s JOIN users u ON u.id=s.user_id ORDER BY s.id DESC LIMIT 50')->fetchAll() as $r) echo '<tr><td dir="ltr">'.h($r['phone']).'</td><td>'.h(PLANS[$r['plan']]['name'] ?? $r['plan']).'</td><td>'.h($r['status']).'</td><td dir="ltr">'.h($r['expires_at']).'</td></tr>'; echo '</tbody></table></div></div>';
     } elseif ($sub==='users') {
         panel_head('کاربران','فهرست حساب‌های ثبت‌شده و وضعیت Lead و یادگیری آن‌ها.');
         try {
@@ -854,11 +855,13 @@ function admin_panel(string $sub): void {
         echo '<div class="panel-card"><h2>توزیع پلن‌ها</h2><div class="table-wrap"><table><thead><tr><th>پلن</th><th>اشتراک فعال</th></tr></thead><tbody>'; foreach (PLANS as $id=>$p) echo '<tr><td>'.h($p['name']).'</td><td>'.fa((int)q("SELECT COUNT(*) FROM subscriptions WHERE plan=? AND status='active' AND expires_at>?",[$id,gmdate('Y-m-d H:i:s')])->fetchColumn()).'</td></tr>'; echo '</tbody></table></div></div>';
     } elseif ($sub==='subscriptions') {
         $active=(int)q("SELECT COUNT(*) FROM subscriptions WHERE status='active' AND expires_at>?",[gmdate('Y-m-d H:i:s')])->fetchColumn();
-        $limit=(int)$active; $used=$limit;
-        panel_head('مدیریت اشتراک‌ها','وضعیت پلن‌ها و مصرف ظرفیت.');
-        echo '<div class="sub-layout"><section class="panel-card"><h2>Usage</h2><div class="usage-row"><span>AI Credits</span><strong>'.fa($used).' از '.fa($limit).'∞</strong></div><div class="progress"><span style="width:'.max(2,round($used/$limit*100)).'%"></span></div><div class="usage-row"><span>Projects</span><strong>نامحدود</strong></div></section>';
-        echo '<section class="plan-tile"><span class="eyebrow">Current Plan</span><h2>'.h(PLANS[$plan]['name']).'</h2><p>تمدید: '.jdate(entitlement_period_end(time())).'</p>'; linkto('courses#plans','ارتقای پلن','btn btn-gold'); echo '</section></div>';
-        echo '<div class="panel-card narrow"><h2>فعال‌سازی اشتراک ۳۰ روزه</h2>'; form_start('admin/activate','stack-form'); echo '<label>شماره موبایل کاربر<input name="phone" type="tel" dir="ltr" placeholder="09123456789" required></label><label>پلن<select name="plan">'; foreach (PLANS as $id=>$p) if($id!=='free') echo '<option value="'.h($id).'">'.h($p['name']).'</option>'; echo '</select></label><button class="btn btn-primary">فعال‌سازی پس از تأیید پرداخت</button></form></div>';
+        $proActive=(int)q("SELECT COUNT(DISTINCT user_id) FROM subscriptions WHERE plan='pro' AND status='active' AND expires_at>?",[gmdate('Y-m-d H:i:s')])->fetchColumn();
+        panel_head('مدیریت اشتراک‌ها','وضعیت اشتراک‌های فعال و پلن فروش.');
+        // Only figures the tables really hold: a subscriber count, not an
+        // invented usage meter, and the price/period the checkout charges.
+        echo '<div class="sub-layout"><section class="panel-card"><h2>اشتراک‌های فعال</h2><div class="usage-row"><span>کاربر با پلن پرو فعال</span><strong>'.fa($proActive).'</strong></div><div class="usage-row"><span>کل ردیف‌های اشتراک فعال</span><strong>'.fa($active).'</strong></div></section>';
+        echo '<section class="plan-tile"><span class="eyebrow">پلن فروش</span><h2>پلن '.h(PLANS['pro']['name']).'</h2><p>'.money((int)PLANS['pro']['price']).' برای '.h(plan_period_phrase()).'</p>'; linkto('dashboard/payment-history','تاریخچهٔ پرداخت‌ها','btn btn-gold'); echo '</section></div>';
+        echo '<div class="panel-card narrow"><h2>فعال‌سازی اشتراک '.h(plan_period_phrase()).'</h2>'; form_start('admin/activate','stack-form'); echo '<label>شماره موبایل کاربر<input name="phone" type="tel" dir="ltr" placeholder="09123456789" required></label><label>پلن<select name="plan">'; foreach (PLANS as $id=>$p) if($id!=='free') echo '<option value="'.h($id).'">'.h($p['name']).'</option>'; echo '</select></label><button class="btn btn-primary">فعال‌سازی پس از تأیید پرداخت</button></form></div>';
         echo '<div class="panel-card"><h2>اشتراک‌های اخیر</h2><div class="table-wrap"><table><thead><tr><th>شماره</th><th>پلن</th><th>وضعیت</th><th>پایان</th></tr></thead><tbody>'; foreach (q('SELECT u.phone,s.plan,s.status,s.expires_at FROM subscriptions s JOIN users u ON u.id=s.user_id ORDER BY s.id DESC LIMIT 50')->fetchAll() as $r) echo '<tr><td dir="ltr">'.h($r['phone']).'</td><td>'.h(PLANS[$r['plan']]['name'] ?? $r['plan']).'</td><td>'.h($r['status']).'</td><td>'.h(jdate($r['expires_at'])).'</td></tr>'; echo '</tbody></table></div></div>';
     } elseif ($sub==='support') {
         panel_head('پشتیبانی','تیکت‌های باز و اولویت‌بندی آن‌ها.');
@@ -950,7 +953,7 @@ function page_landing(): void {
     };
     echo '<section class="lp__section lp__section--tinted"><div class="lp__container"><div class="lp__head lp__head--center"><span class="lp__eyebrow">چرا Noventix</span><h2 class="lp__title">کاملاً متفاوت با مسیری که تا حالا رفته‌اید</h2><p class="lp__lede">ما کارهای دشوار محیط توسعه را از سر راهتان برداشته‌ایم تا فقط روی یادگیری و ساختن تمرکز کنید.</p></div><div class="lp-diff">';
 
-    echo '<div class="lp-diff__row"><div class="lp-diff__body"><span class="lp-diff__kicker" aria-hidden="true">۱ / محیط آماده</span><h3>میزکار کد، بدون نصب و بدون تنظیمات</h3><p>در مرورگر کد بنویس، فایل و پوشه بساز و امن اجرا کن. لازم نیست برای اولین تمرین، محیط توسعه راه بیندازی؛ منابع همان لحظه در اختیار توست.</p></div><div class="lp-diff__visual"><div class="lp-mini"><div class="lp-mini__status"><span class="lp-mini__status-dot" aria-hidden="true"></span><span>محیط اجرا آماده است</span><span class="lp-mini__status-meta">READY</span></div><div class="lp-quota"><div class="lp-quota__cell"><strong>۵ ثانیه</strong><span>زمان اجرای هر پروژه</span></div><div class="lp-quota__cell"><strong>۱۲۸ MB</strong><span>حافظهٔ اجرا</span></div><div class="lp-quota__cell"><strong>Python 3</strong><span>نسخهٔ پیش‌فرض</span></div><div class="lp-quota__cell"><strong>ذخیرهٔ خودکار</strong><span>بدون از دست رفتن کار</span></div></div></div></div></div>';
+    echo '<div class="lp-diff__row"><div class="lp-diff__body"><span class="lp-diff__kicker" aria-hidden="true">۱ / محیط آماده</span><h3>میزکار کد، بدون نصب و بدون تنظیمات</h3><p>در مرورگر کد بنویس، فایل و پوشه بساز و امن اجرا کن. لازم نیست برای اولین تمرین، محیط توسعه راه بیندازی؛ منابع همان لحظه در اختیار توست.</p></div><div class="lp-diff__visual"><div class="lp-mini"><div class="lp-mini__status"><span class="lp-mini__status-dot" aria-hidden="true"></span><span>محیط اجرا آماده است</span><span class="lp-mini__status-meta">READY</span></div><div class="lp-quota"><div class="lp-quota__cell"><strong>'.plan_number((int)PLANS['free']['quotas']['exec_seconds']).' ثانیه</strong><span>زمان اجرای هر پروژه</span></div><div class="lp-quota__cell"><strong>'.plan_size((int)PLANS['free']['quotas']['ram_mb']).'</strong><span>حافظهٔ اجرا</span></div><div class="lp-quota__cell"><strong>Python 3</strong><span>نسخهٔ پیش‌فرض</span></div><div class="lp-quota__cell"><strong>ذخیرهٔ خودکار</strong><span>بدون از دست رفتن کار</span></div></div></div></div></div>';
 
     echo '<div class="lp-diff__row"><div class="lp-diff__body"><span class="lp-diff__kicker" aria-hidden="true">۲ / مسیر روشن</span><h3>جلسه‌ها گام‌به‌گام باز می‌شوند</h3><p>هر جلسه با محتوای روشن و کوتاه شروع می‌شود و تا آزمون آن را نگذرانی، جلسهٔ بعد باز نمی‌شود. این ساختار باعث می‌شود پیشرفت واقعی و نه ظاهری داشته باشی.</p></div><div class="lp-diff__visual"><div class="lp-mini"><ul class="lp-timeline"><li class="lp-timeline__item lp-timeline__item--ok"><strong>جلسهٔ اول تکمیل شد</strong><span class="lp-timeline__meta">آزمون ۱۰۰٪ · باز شد</span></li><li class="lp-timeline__item lp-timeline__item--ok"><strong>جلسهٔ دوم تکمیل شد</strong><span class="lp-timeline__meta">آزمون ۱۰۰٪ · باز شد</span></li><li class="lp-timeline__item lp-timeline__item--run"><strong>جلسهٔ سوم — در حال یادگیری</strong><span class="lp-timeline__meta">آزمون پایان جلسه</span></li><li class="lp-timeline__item"><strong>جلسهٔ چهارم</strong><span class="lp-timeline__meta">پس از عبور از آزمون قبل</span></li></ul></div></div></div>';
 
@@ -1030,8 +1033,8 @@ function page_landing(): void {
     foreach ($planOrder as $id) {
         $p=PLANS[$id];
         $featured=$id==='pro';
-        echo '<article class="lp-plan'.($featured?' lp-plan--featured':'').'" data-plan="'.h($id).'"><span class="lp-plan__tag">'.h($p['tag']).'</span><h3 class="lp-plan__name">پلن '.h($p['name']).'</h3><div class="lp-plan__price">'.money((int)$p['price']).'<small> / ماه</small></div><p class="lp-plan__desc">'.h($p['summary']).'</p><ul class="lp-plan__list">';
-        foreach (array_slice($p['features'],0,4) as $feature) echo '<li>'.h($feature).'</li>';
+        echo '<article class="lp-plan'.($featured?' lp-plan--featured':'').'" data-plan="'.h($id).'"><span class="lp-plan__tag">'.h($p['tag']).'</span><h3 class="lp-plan__name">پلن '.h($p['name']).'</h3><div class="lp-plan__price">'.($p['price']?money((int)$p['price']).'<small> / '.plan_period_label().'</small>':'رایگان<small> برای همیشه</small>').'</div><p class="lp-plan__desc">'.h($p['summary']).'</p><ul class="lp-plan__list">';
+        foreach (array_slice(plan_features($id),0,4) as $feature) echo '<li>'.h($feature).'</li>';
         echo '</ul><div class="lp-plan__cta">';
         if (plan_is_available($id)) { plan_purchase_button($id,'lp__btn '.($featured?'lp__btn--gold':'lp__btn--primary').' lp__btn--sm lp__btn--block'); }
         else linkto('courses#plans','دیدن جزئیات پلن','lp__btn lp__btn--ghost lp__btn--sm lp__btn--block');
@@ -1045,7 +1048,7 @@ function page_landing(): void {
         ['میزکار کد به چه دانشی نیاز دارد؟','فقط آشنایی مقدماتی با پایتون کافی است. جلسه‌ها از مفاهیم پایه شروع می‌شوند و اگر تجربهٔ قبلی نداری، از مسیر مقدماتی و مقاله‌های آموزشی وارد شو.'],
         ['اجرای کد چقدر امن است؟','کدها در محیط ایزوله و با سهمیهٔ منابع محدود اجرا می‌شوند. زمان اجرا، حافظه و حجم فایل هر پلن مشخص است و اعداد دقیق در صفحهٔ قیمت‌گذاری آمده است.'],
         ['آیا رمز عبور و اطلاعات من محافظت می‌شود؟','حساب‌ها با شماره و رمز محافظت می‌شوند و دسترسی به هر بخش با پلن یا خرید دوره تعیین می‌شود. جزئیات در صفحهٔ حریم خصوصی توضیح داده شده است.'],
-        ['هزینهٔ پلن‌ها چطور محاسبه می‌شود؟','پلن‌ها دورهٔ ۳۰ روزه دارند و قیمت هر پلن در همین صفحه نمایش داده می‌شود. برای خرید دوره‌های مستقل، مسیر سبد خرید جدا از پلن است.'],
+        ['هزینهٔ پلن‌ها چطور محاسبه می‌شود؟','پلن‌ها دورهٔ '.plan_period_phrase().' دارند و قیمت هر پلن در همین صفحه نمایش داده می‌شود. برای خرید دوره‌های مستقل، مسیر سبد خرید جدا از پلن است.'],
         ['می‌توانم بعداً پلنم را تغییر دهم؟','بله. امکانات و سقف منابعت از پلن فعلی خوانده می‌شود؛ برای ارتقا به صفحهٔ قیمت‌گذاری برو و پلن مناسب را انتخاب کن.'],
     ];
     foreach ($faqs as $i=>[$q,$a]) echo '<details class="lp-faq__item"'.($i===0?' open':'').'><summary>'.h($q).'</summary><div class="lp-faq__body"><p>'.h($a).'</p></div></details>';

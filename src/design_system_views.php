@@ -76,7 +76,7 @@ function ds_showcase(): void {
         .'<input class="nv-input nv-input--ltr" id="ds-email" dir="ltr" value="user@noventix.ir" aria-invalid="true" aria-describedby="ds-email-error">'
         .'<span class="nv-field__error" id="ds-email-error">این نشانی معتبر نیست.</span></div>'
         .'<div class="nv-field"><label class="nv-field__label" for="ds-plan">پلن</label>'
-        .'<select class="nv-select" id="ds-plan"><option>رایگان</option><option selected>نقره‌ای</option><option>طلایی</option></select></div>'
+        .'<select class="nv-select" id="ds-plan"><option selected>رایگان</option><option>پرو</option></select></div>'
         .'<div class="nv-field"><label class="nv-field__label" for="ds-note">یادداشت</label>'
         .'<textarea class="nv-textarea" id="ds-note" rows="3" placeholder="اختیاری"></textarea></div>'
         .'</div><div class="nv-row" style="margin-block-start:var(--nv-s4)">'

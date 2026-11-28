@@ -73,7 +73,7 @@ function route(): void {
     // Every GET the workspace page makes has to be listed here: ws_get() only
     // runs for these paths, and a path missing from this list falls through to
     // the HTML 404, which the page can only report as an unreadable answer.
-    if (in_array($path,['workspace/project-solution','workspace/data','workspace/download','workspace/run-state','workspace/runtime','workspace/datasets-search','workspace/datasets-detail','workspace/datasets-state','workspace/versions','workspace/version','workspace/version-compare','workspace/commits','workspace/commit-detail','workspace/restore-plan','workspace/compare','workspace/compare-diff'],true)) ws_get($path);
+    if (in_array($path,['workspace/project-solution','workspace/data','workspace/download','workspace/run-state','workspace/runtime','workspace/search','workspace/datasets-search','workspace/datasets-detail','workspace/datasets-state','workspace/versions','workspace/version','workspace/version-compare','workspace/commits','workspace/commit-detail','workspace/restore-plan','workspace/compare','workspace/compare-diff'],true)) ws_get($path);
     if ($path==='dashboard/workspace' || preg_match('~^dashboard/workspace/([1-9][0-9]*)$~D',$path,$workspaceMatch)) {
         $u=require_user(); $workspaceId=isset($workspaceMatch[1])?(int)$workspaceMatch[1]:0;
         if ($workspaceId) ws_owned((int)$u['id'],$workspaceId);
@@ -134,11 +134,11 @@ function route(): void {
     // page. A permanent redirect keeps old links and search results working.
     if ($path==='pricing') { header('Location: '.url('courses#plans'),true,301); return; }
     if ($path==='about') { head_page('درباره ما','فلسفهٔ آموزشی Noventix: تبدیل تلاش یادگیری به پیشرفت واقعی؛ داستان، مأموریت، روش یادگیری و ارزش‌های ما.',false,true); notice(); page_about(); foot_page(); return; }
-    if ($path==='contact') { head_page('تماس با ما','فرم ارسال پیام به تیم پشتیبانی Noventix.'); notice(); page_contact(); foot_page(); return; }
+    if ($path==='contact') { head_page('تماس با ما','فرم ارسال پیام به تیم پشتیبانی Noventix.',false,true); notice(); page_contact(); foot_page(); return; }
     if ($path==='community') { page_community(); return; }
     if ($path==='help') { head_page('مرکز راهنما','راهنمای شروع حساب، مسیر یادگیری، میزکار کد، انجمن و پشتیبانی Noventix.'); notice(); page_help(); foot_page(); return; }
-    if ($path==='terms') { head_page('قوانین و مقررات','شرایط استفاده از سایت، پنل، میزکار کد و انجمن Noventix به زبان ساده.'); notice(); page_terms(); foot_page(); return; }
-    if ($path==='privacy') { head_page('حریم خصوصی','نحوه نگهداری و استفاده از اطلاعات شما در Noventix.'); notice(); page_privacy(); foot_page(); return; }
+    if ($path==='terms') { head_page('قوانین و مقررات','شرایط استفاده از سایت، پنل، میزکار کد و انجمن Noventix به زبان ساده.',false,true); notice(); page_terms(); foot_page(); return; }
+    if ($path==='privacy') { head_page('حریم خصوصی','نحوه نگهداری و استفاده از اطلاعات شما در Noventix.',false,true); notice(); page_privacy(); foot_page(); return; }
     // Public plan catalogue: price, currency and period come from the backend
     // so no client hardcodes them. The account endpoint is signed-in only.
     if ($path==='api/plans') {
