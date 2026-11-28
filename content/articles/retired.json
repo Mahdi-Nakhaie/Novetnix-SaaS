@@ -1,0 +1,441 @@
+{
+  "release": "blog-removal-20261128",
+  "retired_at": "2026-11-28",
+  "reason": "Content review: the previous editorial set was withdrawn from publication; the full archival copy is kept outside the web root.",
+  "backup": "/var/backups/noventix/blog-removal-20261128",
+  "count": 48,
+  "articles": [
+    {
+      "slug": "ai-foundations",
+      "url": "https://noventix.ir/articles/ai-foundations",
+      "title": "هوش مصنوعی چیست؟ راهنمای شروع از مفهوم تا پروژه",
+      "category": "مبانی هوش مصنوعی",
+      "bytes": 20168,
+      "sha256": "b8f50b2bbe6de3c6bcdcef23d3ac455c60029379c7d6b5659af9e1bcabdadeea",
+      "word_count": 1985
+    },
+    {
+      "slug": "python-for-data",
+      "url": "https://noventix.ir/articles/python-for-data",
+      "title": "آموزش پایتون برای تحلیل داده؛ از صفر تا گزارش فروش",
+      "category": "پایتون",
+      "bytes": 19976,
+      "sha256": "ad7c8f2f3be83be19279ea7276b4516d2ab0138d64441556ae5d31e18f07a5f3",
+      "word_count": 1999
+    },
+    {
+      "slug": "math-for-ml",
+      "url": "https://noventix.ir/articles/math-for-ml",
+      "title": "ریاضیات یادگیری ماشین؛ آمار، احتمال و جبر خطی کاربردی",
+      "category": "ریاضی و آمار",
+      "bytes": 19882,
+      "sha256": "bd5b34dbe646665d418cd574532611395b9bcc4c2bf98b8817297eb73e6c1aed",
+      "word_count": 2004
+    },
+    {
+      "slug": "numpy-arrays",
+      "url": "https://noventix.ir/articles/numpy-arrays",
+      "title": "آموزش NumPy؛ آرایه، محور و Broadcasting با مثال",
+      "category": "محاسبات عددی",
+      "bytes": 19425,
+      "sha256": "51a2b48b0e17db47859dd45fa158ac9e038f4c64d5b1f54bbde38ebf698e96fd",
+      "word_count": 1963
+    },
+    {
+      "slug": "pandas-cleaning",
+      "url": "https://noventix.ir/articles/pandas-cleaning",
+      "title": "پاک‌سازی داده با Pandas؛ از فایل خام تا جدول قابل‌اعتماد",
+      "category": "تحلیل داده",
+      "bytes": 19984,
+      "sha256": "a526817f6c3b827c53dacab5d113249b527b6ff1c3cf0e9838a38b8eeb0a37e0",
+      "word_count": 1982
+    },
+    {
+      "slug": "data-visualization",
+      "url": "https://noventix.ir/articles/data-visualization",
+      "title": "مصورسازی داده با Matplotlib و Seaborn؛ نمودار درست بسازید",
+      "category": "مصورسازی داده",
+      "bytes": 20190,
+      "sha256": "6ce62be0bb6e7f8e6a89c7d9b0ecd31b5055ddf440451ce59d1d2b140ab0b7f7",
+      "word_count": 2014
+    },
+    {
+      "slug": "sql-for-analysis",
+      "url": "https://noventix.ir/articles/sql-for-analysis",
+      "title": "آموزش SQL برای تحلیل داده؛ گزارش درست با JOIN و GROUP BY",
+      "category": "پایگاه داده",
+      "bytes": 19407,
+      "sha256": "f3b2970d13dc2ef4461e647b10ade7ee671dd2b8c2709cf1a0b9b24bdd22804b",
+      "word_count": 1963
+    },
+    {
+      "slug": "machine-learning",
+      "url": "https://noventix.ir/articles/machine-learning",
+      "title": "یادگیری ماشین چیست؟ از تعریف مسئله تا اولین مدل پایتون",
+      "category": "یادگیری ماشین",
+      "bytes": 20058,
+      "sha256": "cd65009a259c3546ebe7dcc27df52efb5760445c7ed24579076e80c4addc1875",
+      "word_count": 1912
+    },
+    {
+      "slug": "model-evaluation",
+      "url": "https://noventix.ir/articles/model-evaluation",
+      "title": "ارزیابی مدل و نشت داده؛ چرا دقت بالا همیشه معتبر نیست؟",
+      "category": "ارزیابی مدل",
+      "bytes": 19613,
+      "sha256": "55ee773ab3e2d062d454dab1f298367d10a43501012a33f557c610e15ea6027f",
+      "word_count": 1893
+    },
+    {
+      "slug": "deep-learning",
+      "url": "https://noventix.ir/articles/deep-learning",
+      "title": "یادگیری عمیق چیست؟ شبکهٔ عصبی از مفهوم تا تمرین عملی",
+      "category": "یادگیری عمیق",
+      "bytes": 20516,
+      "sha256": "13d541bb955592a677fc8a3410c80ec9ee08f65b74ae91076bfd401bff109770",
+      "word_count": 1974
+    },
+    {
+      "slug": "persian-nlp",
+      "url": "https://noventix.ir/articles/persian-nlp",
+      "title": "آموزش NLP فارسی؛ از Hazm تا تحلیل احساسات قابل‌ارزیابی",
+      "category": "پردازش زبان طبیعی",
+      "bytes": 20132,
+      "sha256": "27a9dfd84682054e8f39d21a8138c88bc7c31fdc27ae9bb1ee354d3952375dd7",
+      "word_count": 1934
+    },
+    {
+      "slug": "fastapi-deployment",
+      "url": "https://noventix.ir/articles/fastapi-deployment",
+      "title": "استقرار مدل با FastAPI؛ از پیش‌بینی محلی تا API قابل‌اعتماد",
+      "category": "استقرار مدل",
+      "bytes": 20462,
+      "sha256": "61b7cec92c098c2dacbc1c56a8de9ae1645b4c7658f1c1e5f6c1792d51899b18",
+      "word_count": 1892
+    },
+    {
+      "slug": "python-basics-hello",
+      "url": "https://noventix.ir/articles/python-basics-hello",
+      "title": "نصب و اجرای پایتون؛ اولین برنامه از صفر",
+      "category": "پایتون از صفر",
+      "bytes": 5477,
+      "sha256": "8c1c92a532349027b87714d21a8d72e4000564ac7b8673c82ee65fef197ecea9",
+      "word_count": 554
+    },
+    {
+      "slug": "python-basics-receipt",
+      "url": "https://noventix.ir/articles/python-basics-receipt",
+      "title": "متغیر و عملگر در پایتون؛ محاسبهٔ یک رسید",
+      "category": "پایتون از صفر",
+      "bytes": 5191,
+      "sha256": "d11615b5344a4d7afaa0c837f971ed989709833db66850484e4601487f8b6143",
+      "word_count": 545
+    },
+    {
+      "slug": "python-basics-temperature",
+      "url": "https://noventix.ir/articles/python-basics-temperature",
+      "title": "نوع داده و تبدیل واحد؛ از رشته تا عدد",
+      "category": "پایتون از صفر",
+      "bytes": 5328,
+      "sha256": "c269227ec8cb317bbd7f3d8d2f16a6462c3ad21856b465a78db67a558167a27c",
+      "word_count": 547
+    },
+    {
+      "slug": "python-basics-conditions",
+      "url": "https://noventix.ir/articles/python-basics-conditions",
+      "title": "شرط‌ها در پایتون؛ if و مرزهای تصمیم",
+      "category": "پایتون از صفر",
+      "bytes": 5018,
+      "sha256": "6e5f7e7583375fa4d21d0239c49b470a756cf99cbd2eba6db238cf5b0d17d937",
+      "word_count": 522
+    },
+    {
+      "slug": "python-basics-loops",
+      "url": "https://noventix.ir/articles/python-basics-loops",
+      "title": "حلقهٔ for و باقیمانده؛ پردازش چند عدد",
+      "category": "پایتون از صفر",
+      "bytes": 5151,
+      "sha256": "feac68c28ba94d48955a95ae790d2bd3727ea4cc57c58f18029a87f373a4ded0",
+      "word_count": 528
+    },
+    {
+      "slug": "python-basics-lists",
+      "url": "https://noventix.ir/articles/python-basics-lists",
+      "title": "لیست در پایتون؛ طول، کمینه، بیشینه و میانگین",
+      "category": "پایتون از صفر",
+      "bytes": 5369,
+      "sha256": "9c0b5f6b4243216e7a329b3502b43c895ac3ab369c17095f42bc1865c59001e6",
+      "word_count": 530
+    },
+    {
+      "slug": "python-basics-strings",
+      "url": "https://noventix.ir/articles/python-basics-strings",
+      "title": "رشته‌ها و متن فارسی؛ شمارش واژه با split",
+      "category": "پایتون از صفر",
+      "bytes": 5378,
+      "sha256": "7fe06d72fb3a331e8cd1ae36f2dd58ef8e0c8412100a2abe65a513ce559d87f9",
+      "word_count": 529
+    },
+    {
+      "slug": "python-basics-search",
+      "url": "https://noventix.ir/articles/python-basics-search",
+      "title": "فیلترکردن لیست؛ جست‌وجوی متنی قابل پیش‌بینی",
+      "category": "پایتون از صفر",
+      "bytes": 5398,
+      "sha256": "8102cbdf2fdeaaa66699944527e2352a24940a0bc43c357441be666f2ad30b53",
+      "word_count": 523
+    },
+    {
+      "slug": "python-basics-dictionary",
+      "url": "https://noventix.ir/articles/python-basics-dictionary",
+      "title": "دیکشنری در پایتون؛ کلید، مقدار و تجمیع",
+      "category": "پایتون از صفر",
+      "bytes": 5312,
+      "sha256": "db31ce376443295e0f271ccd07bbd5252846ec79b3877be5752bde0b94eeba6f",
+      "word_count": 517
+    },
+    {
+      "slug": "python-basics-functions",
+      "url": "https://noventix.ir/articles/python-basics-functions",
+      "title": "تابع در پایتون؛ ورودی، خروجی و مسئولیت مشخص",
+      "category": "پایتون از صفر",
+      "bytes": 5344,
+      "sha256": "98c39d48ddb09d71909a6f38b8d181c5424ffda15d0e328277ac556fd834676d",
+      "word_count": 520
+    },
+    {
+      "slug": "python-basics-boolean",
+      "url": "https://noventix.ir/articles/python-basics-boolean",
+      "title": "منطق بولی و any؛ ساخت یک بررسی‌گر آموزشی",
+      "category": "پایتون از صفر",
+      "bytes": 5437,
+      "sha256": "35e68f175bc084cab7e8995b4c3f950bdfb6cff4175318fcfc02d643d0a21f7a",
+      "word_count": 531
+    },
+    {
+      "slug": "python-basics-sets",
+      "url": "https://noventix.ir/articles/python-basics-sets",
+      "title": "مجموعه و حذف تکرار؛ حفظ ترتیب داده‌ها",
+      "category": "پایتون از صفر",
+      "bytes": 5432,
+      "sha256": "de8ce9376356725a73ed2723f4a7e6841084edbb668b5a4a93f5ef35b25d3ece",
+      "word_count": 521
+    },
+    {
+      "slug": "python-basics-reports",
+      "url": "https://noventix.ir/articles/python-basics-reports",
+      "title": "شکستن مسئله به تابع‌ها؛ گزارش نمرات",
+      "category": "پایتون از صفر",
+      "bytes": 5562,
+      "sha256": "bcf0b12408f82a1b20683a16efad808b66293f9f3d1dfa14aa48a8b3cf513ac2",
+      "word_count": 518
+    },
+    {
+      "slug": "python-basics-unicode",
+      "url": "https://noventix.ir/articles/python-basics-unicode",
+      "title": "یونیکد و translate؛ عادی‌سازی رقم‌های فارسی",
+      "category": "پایتون از صفر",
+      "bytes": 5446,
+      "sha256": "526571162f06ec4c05920159e513236d10f2124152fc4941ef5a0cd799f7af54",
+      "word_count": 524
+    },
+    {
+      "slug": "python-basics-csv",
+      "url": "https://noventix.ir/articles/python-basics-csv",
+      "title": "کتابخانهٔ استاندارد csv؛ خواندن جدول بدون نصب بسته",
+      "category": "پایتون از صفر",
+      "bytes": 5541,
+      "sha256": "8881351c65860211d564be483c206a482b60a74873d012efd35244f8dc35483a",
+      "word_count": 530
+    },
+    {
+      "slug": "python-basics-json",
+      "url": "https://noventix.ir/articles/python-basics-json",
+      "title": "JSON و تنظیمات؛ تفاوت متن و ساختار داده",
+      "category": "پایتون از صفر",
+      "bytes": 5440,
+      "sha256": "23742841ae87cbe1c8017f0fee5ba67b60e905fbb1911e3cb574b43adcc78692",
+      "word_count": 525
+    },
+    {
+      "slug": "python-basics-paths",
+      "url": "https://noventix.ir/articles/python-basics-paths",
+      "title": "pathlib و نام فایل؛ مسیر را مثل داده پردازش کنید",
+      "category": "پایتون از صفر",
+      "bytes": 5430,
+      "sha256": "2792bac5d1e503ae49eace16612965d89bc29479c239693adf6f92d5826fc0fa",
+      "word_count": 529
+    },
+    {
+      "slug": "python-basics-exceptions",
+      "url": "https://noventix.ir/articles/python-basics-exceptions",
+      "title": "خطایابی در پایتون؛ try و except هدفمند",
+      "category": "پایتون از صفر",
+      "bytes": 5443,
+      "sha256": "0d2536c8daabc7cc4fcfe328c0a341e1638fe1da4de1391969af1bcecae06955",
+      "word_count": 531
+    },
+    {
+      "slug": "python-basics-dates",
+      "url": "https://noventix.ir/articles/python-basics-dates",
+      "title": "تاریخ در پایتون؛ محاسبهٔ فاصلهٔ روزها",
+      "category": "پایتون از صفر",
+      "bytes": 5380,
+      "sha256": "fe14902cc8d0d87d9976da75af37d8cb7828c1ef049a6723ab82356e37f0a13a",
+      "word_count": 526
+    },
+    {
+      "slug": "python-basics-statistics",
+      "url": "https://noventix.ir/articles/python-basics-statistics",
+      "title": "ماژول statistics؛ میانگین و میانه چه فرقی دارند؟",
+      "category": "پایتون از صفر",
+      "bytes": 5386,
+      "sha256": "8443f01dcf53b0367e5a5991d9dd4602b7073bf52a4ebc0eda804d3758dc268b",
+      "word_count": 522
+    },
+    {
+      "slug": "python-basics-decimal",
+      "url": "https://noventix.ir/articles/python-basics-decimal",
+      "title": "Decimal و دقت مالی؛ گردکردن را صریح تعریف کنید",
+      "category": "پایتون از صفر",
+      "bytes": 5276,
+      "sha256": "06ade4aac98a05ea07f1f25e0dfd0d62f9c9ef71a2273f695dcdecc8f6caa702",
+      "word_count": 523
+    },
+    {
+      "slug": "python-basics-testing",
+      "url": "https://noventix.ir/articles/python-basics-testing",
+      "title": "تست تابع در پایتون؛ assert و مثال نقض",
+      "category": "پایتون از صفر",
+      "bytes": 5438,
+      "sha256": "729b4da6c7784d54b7b607a4c39952cda921458b8d0055e9ebf92116f608c78e",
+      "word_count": 532
+    },
+    {
+      "slug": "python-basics-numpy",
+      "url": "https://noventix.ir/articles/python-basics-numpy",
+      "title": "محیط مجازی، pip و شروع NumPy از صفر",
+      "category": "پایتون از صفر",
+      "bytes": 5589,
+      "sha256": "455b6350daf8a6677d287d217852eebe4ca9eb4b338ac3db9d44f90978e34250",
+      "word_count": 559
+    },
+    {
+      "slug": "python-basics-pandas",
+      "url": "https://noventix.ir/articles/python-basics-pandas",
+      "title": "شروع Pandas؛ از دیکشنری تا DataFrame و groupby",
+      "category": "پایتون از صفر",
+      "bytes": 5706,
+      "sha256": "e66fccfce24bd6e2824c2d0328b66815a9a29b9badae6741d8745caae0cf0c11",
+      "word_count": 555
+    },
+    {
+      "slug": "python-expense-aggregation",
+      "url": "https://noventix.ir/articles/python-expense-aggregation",
+      "title": "تجمیع هزینه‌ها در پایتون؛ از رکورد خام تا گزارش دسته‌ای",
+      "category": "پایتون کاربردی",
+      "bytes": 7019,
+      "sha256": "eb3964b6b8b779db90dcc792540437074ec16716b94e664b2e23a4546c23089a",
+      "word_count": 660
+    },
+    {
+      "slug": "python-validation-contracts",
+      "url": "https://noventix.ir/articles/python-validation-contracts",
+      "title": "اعتبارسنجی رشته در پایتون؛ قرارداد روشن به‌جای شرط‌های مبهم",
+      "category": "پایتون کاربردی",
+      "bytes": 7727,
+      "sha256": "8e0883dfb1a5383cd48e7c675e54f53587722c39606b1f9f1a2407d8b44e2753",
+      "word_count": 708
+    },
+    {
+      "slug": "python-log-levels",
+      "url": "https://noventix.ir/articles/python-log-levels",
+      "title": "تحلیل سطح لاگ در پایتون؛ شمارش رخدادها با خروجی قابل‌اعتماد",
+      "category": "مهندسی نرم‌افزار",
+      "bytes": 6703,
+      "sha256": "32d33c1c86b98aa2470ea365fe2accd0fcddfc72b1a2e5abb346909a9c18a565",
+      "word_count": 678
+    },
+    {
+      "slug": "python-tax-rounding",
+      "url": "https://noventix.ir/articles/python-tax-rounding",
+      "title": "محاسبهٔ مالیات سبد خرید با Decimal؛ سیاست گردکردن در پایتون",
+      "category": "محاسبات دقیق",
+      "bytes": 7241,
+      "sha256": "9e4ae31705135fd631a3bc58a8fafebe4d9f88b291df7c28a6cfa30dc0d41fb4",
+      "word_count": 693
+    },
+    {
+      "slug": "python-name-normalization",
+      "url": "https://noventix.ir/articles/python-name-normalization",
+      "title": "پاک‌سازی نام‌های تکراری در پایتون با حفظ ترتیب و متن اصلی",
+      "category": "پردازش متن",
+      "bytes": 7021,
+      "sha256": "0bab6605f5b6acdd07f6300b32914453aebaf2a2ec6e0ec789aa98ee574215da",
+      "word_count": 681
+    },
+    {
+      "slug": "python-date-intervals",
+      "url": "https://noventix.ir/articles/python-date-intervals",
+      "title": "اختلاف تاریخ در پایتون؛ بازهٔ نیمه‌باز، سال کبیسه و ورودی نامعتبر",
+      "category": "پایتون کاربردی",
+      "bytes": 7092,
+      "sha256": "d7aa2bb561611042f6382ffa455f11c9aa2003c1133295750b63cf3ea5e807d0",
+      "word_count": 671
+    },
+    {
+      "slug": "python-stable-ranking",
+      "url": "https://noventix.ir/articles/python-stable-ranking",
+      "title": "رتبه‌بندی چندکلیدی در پایتون؛ امتیاز نزولی و تساوی قابل‌تکرار",
+      "category": "الگوریتم‌های پایتون",
+      "bytes": 7006,
+      "sha256": "2d39fee3944cec6b1c2442143889e4f46a3557d29c9ba4224a168397e9ed4967",
+      "word_count": 667
+    },
+    {
+      "slug": "python-budget-invariants",
+      "url": "https://noventix.ir/articles/python-budget-invariants",
+      "title": "کنترل بودجه با پایتون؛ ناوردا، مرز مجاز و گزارش بدون ابهام",
+      "category": "طراحی و آزمون",
+      "bytes": 6726,
+      "sha256": "dd66c661bf2414bcbb178757a6a2409a3084bfd02615872c5b4d2501d233a7cd",
+      "word_count": 659
+    },
+    {
+      "slug": "python-frequency-ratios",
+      "url": "https://noventix.ir/articles/python-frequency-ratios",
+      "title": "جدول فراوانی و نسبت در پایتون؛ از Counter تا گزارش دادهٔ نامتوازن",
+      "category": "آمار کاربردی",
+      "bytes": 6948,
+      "sha256": "09d9b3894f82977e4038c4f20dc904aa2634a4900a15b14e36baa2649294a858",
+      "word_count": 663
+    },
+    {
+      "slug": "python-matrix-axes",
+      "url": "https://noventix.ir/articles/python-matrix-axes",
+      "title": "جمع سطر و ستون ماتریس در پایتون؛ محور، شکل داده و قطر اصلی",
+      "category": "محاسبات عددی",
+      "bytes": 6829,
+      "sha256": "5d2a12fa4fc0cdcf37ed6bc6b7d5969dc4ff6ce5bc76c5bb15ed4eca9f737a6f",
+      "word_count": 658
+    },
+    {
+      "slug": "python-payload-contracts",
+      "url": "https://noventix.ir/articles/python-payload-contracts",
+      "title": "اعتبارسنجی دیکشنری ورودی در پایتون؛ قرارداد payload و نوع داده",
+      "category": "مهندسی نرم‌افزار",
+      "bytes": 7411,
+      "sha256": "1f3e2f18b2800d785181652a5a5f354bb26f4ceee0b6d0af012a2a23884c8f5e",
+      "word_count": 701
+    },
+    {
+      "slug": "python-metric-scorecards",
+      "url": "https://noventix.ir/articles/python-metric-scorecards",
+      "title": "ساخت کارت امتیاز در پایتون؛ میانگین، آستانه و محدودیت تفسیر",
+      "category": "تحلیل و گزارش",
+      "bytes": 7079,
+      "sha256": "51b6ebf64dab383468fcf9da59ba2481914edcaa09091163bc342ff51e5ebd23",
+      "word_count": 676
+    }
+  ]
+}

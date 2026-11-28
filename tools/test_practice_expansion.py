@@ -1,37 +1,37 @@
-import contextlib
-import io
 import json
 import os
 from pathlib import Path
-import re
 import shutil
 import subprocess
 import unittest
 
 ROOT = Path(os.environ.get('NOVENTIX_TEST_ROOT', Path(__file__).resolve().parents[1]))
 PROJECTS = json.loads((ROOT / 'curriculum/catalog.json').read_text())
-ARTICLES = json.loads((ROOT / 'content/articles/catalog.json').read_text())
+RETIRED = json.loads((ROOT / 'content/articles/retired.json').read_text())
+RETIRED_SLUGS = {item['slug'] for item in RETIRED['articles']}
 GLOSSARY = json.loads((ROOT / 'curriculum/glossary-practice-expansion.json').read_text())
 
 
 class PracticeExpansionTests(unittest.TestCase):
     def test_counts_unique_identifiers_and_cross_links(self):
         self.assertEqual(len(PROJECTS), 48)
-        self.assertEqual(len(ARTICLES), 48)
+        self.assertEqual(RETIRED['count'], 48)
         self.assertEqual(len({p['key'] for p in PROJECTS}), 48)
-        self.assertEqual(len({a['slug'] for a in ARTICLES}), 48)
+        self.assertEqual(len(RETIRED_SLUGS), 48)
         cases = json.loads((ROOT / 'curriculum/beginner_cases.json').read_text())
         guidance = json.loads((ROOT / 'curriculum/project-guidance.json').read_text())
         self.assertEqual({p['key'] for p in PROJECTS}, set(guidance))
+        self.assertFalse((ROOT / 'content/articles/catalog.json').exists())
         for index, project in enumerate(PROJECTS[36:], 36):
             with self.subTest(project=project['key']):
-                article = next(a for a in ARTICLES if a.get('project_index') == index)
-                self.assertEqual(project['prerequisite_articles'], [article['slug']])
-                self.assertEqual(article['series'], 'python-practice')
+                # The linked article was withdrawn; the project keeps a single
+                # retired reference that must never resolve to a live route.
+                self.assertEqual(len(project['prerequisite_articles']), 1)
+                self.assertIn(project['prerequisite_articles'][0], RETIRED_SLUGS)
                 self.assertGreaterEqual(len(cases[project['key']]), 4)
                 self.assertIn([project['example']['input'], project['example']['output']], cases[project['key']])
 
-    def test_all_new_cases_and_article_examples_execute(self):
+    def test_all_new_cases_execute(self):
         cases = json.loads((ROOT / 'curriculum/beginner_cases.json').read_text())
         for project in PROJECTS[36:]:
             with self.subTest(project=project['key']):
@@ -39,22 +39,6 @@ class PracticeExpansionTests(unittest.TestCase):
                 exec(compile((ROOT / 'curriculum/solutions' / (project['key'] + '.py')).read_text(), project['key'], 'exec'), namespace)
                 for payload, expected in cases[project['key']]:
                     self.assertEqual(namespace['solve'](payload), expected)
-        for article in ARTICLES[-12:]:
-            text = (ROOT / 'content/articles' / (article['slug'] + '.txt')).read_text()
-            project = PROJECTS[article['project_index']]
-            for code in re.findall(r'```python\n(.*?)```', text, re.S):
-                output = io.StringIO()
-                with contextlib.redirect_stdout(output):
-                    exec(compile(code, article['slug'], 'exec'), {})
-                self.assertTrue(output.getvalue().strip())
-            expected = json.loads(re.findall(r'```json\n(.*?)```', text, re.S)[0])
-            self.assertEqual(expected, project['example']['output'])
-            self.assertTrue(130 <= len(article['description']) <= 160)
-            self.assertLessEqual(len(article['seo_title'] + ' | Noventix'), 65)
-            self.assertGreaterEqual(len(re.sub(r'```.*?```', '', text, flags=re.S).split()), 600)
-            self.assertGreaterEqual(text.count('\n## '), 9)
-            for slug in article['related']:
-                self.assertIn(slug, {a['slug'] for a in ARTICLES})
 
     def test_glossary_exactly_one_hundred_new_classified_entries(self):
         entries = GLOSSARY['entries']

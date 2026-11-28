@@ -38,7 +38,7 @@ class UpcomingPricingTest(unittest.TestCase):
         self.assertIn('pricing-terms', plans)
 
     def test_home_link_targets_the_courses_comparison(self):
-        self.assertIn("linkto('articles#plans','مشاهدهٔ امکانات پلن‌ها'", body(VIEWS, 'home'))
+        self.assertIn("linkto('courses#plans','مشاهدهٔ امکانات پلن‌ها'", body(VIEWS, 'home'))
         self.assertIn('id="plan-features"', body(VIEWS, 'plan_section'))
 
     def test_comparison_is_accessible_and_pending(self):

@@ -113,7 +113,7 @@ class ReleaseHttpTest(unittest.TestCase):
 
     def register(self, client, phone, first='اکبر'):
         self.assertEqual(client.request('/login')[0], 200)
-        response = client.post('/auth/request', {'first_name': first, 'last_name': 'آزمایشی', 'phone': phone, 'password': 'FixturePass123'})
+        response = client.post('/auth/request', {'first_name': first, 'last_name': 'آزمایشی', 'phone': phone, 'password': 'FixturePass123', 'password_confirmation': 'FixturePass123'})
         self.assertEqual(response[0], 303)
         self.assertEqual(response[1].get('Location'), '/admin-login' if phone == '09990000000' else '/dashboard')
 

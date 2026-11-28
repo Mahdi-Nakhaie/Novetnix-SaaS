@@ -9,13 +9,19 @@ function seo_origin(): ?string {
     return $value;
 }
 function seo_public_path(string $path): bool {
-    return in_array($path,['','courses','courses/all','articles','projects','about','contact','terms','privacy','glossary'],true)
+    // The empty blog index is reachable for visitors but is not a search
+    // landing page while it has no posts; it stays out of the sitemap and is
+    // marked noindex until the first article returns.
+    $core=['','courses','courses/all','projects','about','contact','terms','privacy','glossary'];
+    if ($path==='articles') return count(articles())>0;
+    return in_array($path,$core,true)
         || (bool)preg_match('~^(course/[a-z0-9-]+|project/[0-9]+|glossary/[a-z0-9-]+)$~D',$path)
         || (str_starts_with($path,'articles/') && article_entry(substr($path,9))!==null);
 }
 function seo_head(string $title,string $description,bool $panel,bool $indexable): void {
     global $path;
-    $indexable=$indexable && !$panel && seo_public_path($path) && http_response_code()!==404;
+    $gone=in_array(http_response_code(),[404,410],true);
+    $indexable=$indexable && !$panel && seo_public_path($path) && !$gone;
     echo '<meta name="robots" content="'.($indexable?'index,follow':'noindex,follow').'">';
     $full=$title==='خانه' ? 'Noventix | از یادگیری تا ساختن' : $title.' | Noventix';
     $article=str_starts_with($path,'articles/') ? article_entry(substr($path,9)) : null;
@@ -62,8 +68,12 @@ function seo_head(string $title,string $description,bool $panel,bool $indexable)
     }
 }
 function seo_routes(): array {
-    $paths=['','courses','courses/all','articles','projects','about','contact','terms','privacy','glossary'];
-    foreach (articles() as $article) $paths[]='articles/'.$article['slug'];
+    $paths=['','courses','courses/all','projects','about','contact','terms','privacy','glossary'];
+    // No articles, no blog entry: an empty listing stays out of the sitemap.
+    if (count(articles())>0) {
+        $paths[]='articles';
+        foreach (articles() as $article) $paths[]='articles/'.$article['slug'];
+    }
     foreach (published_courses() as $course) $paths[]='course/'.$course['slug'];
     foreach (array_keys(PROJECTS) as $index) $paths[]='project/'.$index;
     foreach (q("SELECT slug FROM glossary_terms WHERE publication_status='published' ORDER BY slug")->fetchAll(PDO::FETCH_COLUMN) as $slug) $paths[]='glossary/'.$slug;

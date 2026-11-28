@@ -124,8 +124,10 @@ function route(): void {
     if ($path==='articles') { page_articles(); return; }
     if (preg_match('~^articles/([a-z0-9-]+)$~D',$path,$articleMatch)) {
         $article=article_entry($articleMatch[1]);
-        if (!$article) { page_not_found(); return; }
-        page_article($article); return;
+        if ($article) { page_article($article); return; }
+        // A historical article URL is gone for good; anything else is unknown.
+        if (retired_article_slug($articleMatch[1])) { page_gone(); return; }
+        page_not_found(); return;
     }
     if (str_starts_with($path,'course/')) { page_course(trim(substr($path,7))); return; }
     if ($path==='projects') { head_page('پروژه‌ها','پروژه‌های واقعی پایتون، علم داده و هوش مصنوعی برای تبدیل دانش به مهارت.',false,true); notice(); page_projects(); foot_page(); return; }
@@ -332,7 +334,7 @@ function page_course(string $slug): void {
 }
 function page_projects(): void {
     echo '<main><section class="page-hero container projects-hero"><span class="eyebrow">پروژه‌ها</span><h1>یادگیری با ساختن، نه فقط خواندن</h1><p>'.fa(count(PROJECTS)).' پروژه؛ از ۲۴ تمرین پایتون مقدماتی تا یادگیری ماشین، با پیش‌نیاز، ورودی، خروجی و ارزیابی واقعی.</p>';
-    linkto('articles/python-basics-hello','اولین بار است پایتون می‌نویسید؟ از اینجا شروع کنید','btn btn-primary');
+    linkto('project/12','اولین بار است پایتون می‌نویسید؟ از اینجا شروع کنید','btn btn-primary');
     echo '</section><section class="section container">'; project_cards(); echo '</section></main>';
 }
 function page_project(string $index): void {
