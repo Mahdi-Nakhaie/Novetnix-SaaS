@@ -1,0 +1,3 @@
+# Search-only exclusions (ripgrep reads this; git does not).
+# Generated deploy snapshots duplicate real source and bury matches.
+outputs/deploy/
