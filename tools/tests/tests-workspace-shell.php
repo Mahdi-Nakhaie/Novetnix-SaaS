@@ -266,5 +266,48 @@ foreach ($rules as $rule) {
 ok($leaks === [], 'every rule is scoped to a workspace class or hook ('.implode(', ', array_slice(array_unique($leaks), 0, 5)).')');
 ok(str_contains($css, '.ws-ide>*{direction:rtl}'), 'the panels inside the flipped grid keep the page direction');
 
+// ── 8. the notebook keeps a bounded box at every width ─────────────────────
+echo "\nthe notebook surface scrolls instead of growing the page\n";
+ok(str_contains($html, 'data-ws-notebook'), 'the notebook surface is rendered in the editor');
+ok(!str_contains($html, 'data-ws-nb-switch'), 'no toggle invites the reader into a notebook that is not a file');
+preg_match('~<section class="ws-notebook"[^>]*>~', $html, $nbOpen);
+ok($nbOpen !== [] && str_contains($nbOpen[0], ' hidden'), 'it stays out of the way until a .ipynb is opened');
+$nbToolbar = '';
+if (preg_match('~<div class="ws-nb-toolbar"[^>]*>(.*?)<p class="ws-nb-empty"~s', $html, $m)) $nbToolbar = $m[1];
+ok($nbToolbar !== '', 'the notebook toolbar is rendered');
+$toolsAt = strpos($nbToolbar, 'ws-nb-toolbar__group--tools');
+$runAt = strpos($nbToolbar, 'ws-nb-toolbar__group--run');
+ok($toolsAt !== false && $runAt !== false && $toolsAt < $runAt,
+    'the document controls come first, so the run controls land at the reading end');
+foreach (['run' => 'اجرای سلول', 'run-next' => 'اجرای سلول و رفتن به بعدی', 'run-all' => 'اجرای همهٔ سلول‌ها', 'restart' => 'راه‌اندازی دوبارهٔ هسته'] as $action => $label) {
+    ok((bool)preg_match('~data-ws-nb="'.$action.'"[^>]*aria-label="'.preg_quote($label, '~').'"[^>]*title="'.preg_quote($label, '~').'"~u', $nbToolbar),
+        "{$action} is an icon with the Persian tooltip «{$label}»");
+}
+foreach (['add-code' => '+ سلول کد', 'add-markdown' => '+ سلول متن', 'up' => '↑ بالا', 'down' => '↓ پایین', 'type' => 'تبدیل نوع', 'remove' => 'حذف سلول', 'clear' => 'پاک‌کردن خروجی'] as $action => $label) {
+    ok((bool)preg_match('~data-ws-nb="'.$action.'"[^>]*>'.preg_quote($label, '~').'</button>~u', $nbToolbar),
+        "{$action} is a labelled button the reader can name ({$label})");
+}
+foreach ($widths as $width) {
+    ok(effective($rules, '.ws-nb-toolbar__group--run', 'margin-inline-start', $width) === 'auto',
+        "{$width}px: the run controls hold the end of the toolbar");
+    ok(effective($rules, '.ws-nb-cells', 'overflow', $width) === 'auto'
+        && effective($rules, '.ws-nb-cells', 'min-height', $width) === '0',
+        "{$width}px: the cell list is the one scroller, so many cells never stretch the page");
+    ok(effective($rules, '.ws-nb-cells>*', 'flex', $width) === '0 0 auto',
+        "{$width}px: a cell keeps its own height instead of being squeezed");
+    $source = effective($rules, '.ws-nb-source', 'max-height', $width) ?? '';
+    ok(str_ends_with($source, 'vh') || px($source) !== null,
+        "{$width}px: a long cell is bounded ({$source})");
+    ok(effective($rules, '.ws-nb-source', 'resize', $width) === 'vertical',
+        "{$width}px: the reader can still enlarge a cell by hand");
+    $out = effective($rules, '.ws-nb-out__text', 'max-height', $width) ?? '';
+    ok(str_contains($out, '--ws-nb-out-lines') && effective($rules, '.ws-nb-out__text', 'overflow', $width) === 'auto',
+        "{$width}px: a long output scrolls inside its own block");
+    ok((px(effective($rules, '.ws-nb-toolbar .ws-tool', 'min-height', $width)) ?? 0) >= 36.0,
+        "{$width}px: a notebook control is a real touch target");
+    ok((px(effective($rules, '.ws-nb-toolbar .ws-tool--icon', 'width', $width)) ?? 0) >= 38.0,
+        "{$width}px: an icon control keeps its square box");
+}
+
 echo "\n----------------------------------------\n{$pass} passed, {$fail} failed\n";
 exit($fail === 0 ? 0 : 1);
