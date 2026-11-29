@@ -262,7 +262,12 @@ function entitlement_run_quota(?array $user): int {
     return (int)entitlement_quota(entitlement_effective_plan($user),'run_per_5h');
 }
 function entitlement_run_used(int $userId,int $windowSeconds=WORKSPACE_WINDOW_SECONDS): int {
-    return (int)q('SELECT COUNT(*) FROM workspace_runs r JOIN projects p ON p.id=r.project_id WHERE p.user_id=? AND r.created_at>=?',[$userId,gmdate('Y-m-d H:i:s',time()-$windowSeconds)])->fetchColumn();
+    $since=gmdate('Y-m-d H:i:s',time()-$windowSeconds);
+    $runs=(int)q('SELECT COUNT(*) FROM workspace_runs r JOIN projects p ON p.id=r.project_id WHERE p.user_id=? AND r.created_at>=?',[$userId,$since])->fetchColumn();
+    // A notebook cell is one execution too. Without this, running cells in a
+    // notebook would be an unlimited way around the plan's execution quota.
+    $cells=(int)q("SELECT COUNT(*) FROM workspace_usage WHERE owner_id=? AND operation='notebook' AND created_at>=?",[$userId,$since])->fetchColumn();
+    return $runs+$cells;
 }
 // Returns ['limit'=>int,'used'=>int,'remaining'=>int,'reset_at'=>utc string|'null'].
 function entitlement_run_budget(?array $user,int $userId): array {

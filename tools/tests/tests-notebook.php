@@ -1,0 +1,352 @@
+<?php
+declare(strict_types=1);
+
+/* T10.0 — Jupyter-style notebooks with a persistent Python kernel.
+ *
+ * Two layers, deliberately separate:
+ *
+ *   · the document and its access rules — creation, ordering, autosave with a
+ *     revision, plan gates, ownership — proved against a fresh database;
+ *   · the kernel — the whole reason the feature exists. These cases run real
+ *     cells through the real runner and assert what came back: that a variable,
+ *     a function and an import survive between cells, that two notebooks never
+ *     see each other's namespace, that a restart forgets everything, that an
+ *     interrupt ends a cell but not the kernel, and that a shutdown leaves
+ *     nothing running. They are skipped, loudly, when the runner is not
+ *     configured — a notebook that only pretends to persist is not this task.
+ *
+ * Every endpoint answers with ws_reply() and exits, so each request runs in a
+ * child (fixtures/notebook-endpoint.php) through ws_get()/ws_post(), the same
+ * dispatch the browser uses.
+ *
+ * Run through tools/tests/run.sh, which supplies a fresh SQLite database and
+ * the runner endpoint when the host has one.
+ */
+
+define('ROOT', getenv('APP_ROOT') ?: '/var/www/noventix');
+putenv('DB_DSN=sqlite:'.(getenv('NOTEBOOK_DB') ?: '/tmp/nv-notebook/db.sqlite'));
+require ROOT.'/src/app.php';
+
+$pass = 0; $fail = 0; $skip = 0;
+function ok(bool $condition, string $label): void {
+    global $pass, $fail;
+    if ($condition) { $pass++; echo "  ok  $label\n"; }
+    else { $fail++; echo "  FAIL $label\n"; }
+}
+function same(mixed $got, mixed $want, string $label): void {
+    global $pass, $fail;
+    if ($got === $want) { $pass++; echo "  ok  $label\n"; }
+    else { $fail++; echo "  FAIL $label (got ".var_export($got, true).', expected '.var_export($want, true).")\n"; }
+}
+function skipped(string $label): void {
+    global $skip; $skip++; echo "  SKIP $label\n";
+}
+
+// ---- Fixtures -------------------------------------------------------------
+function account(string $phone, string $plan = 'free'): int {
+    q('INSERT INTO users(name,phone) VALUES (?,?)', ['نوتبوک', $phone]);
+    $id = (int)db()->lastInsertId();
+    q("INSERT INTO subscriptions(user_id,plan,status,starts_at,expires_at) VALUES (?,?,'active',?,?)",
+      [$id, $plan, gmdate('Y-m-d H:i:s', time() - 3600), gmdate('Y-m-d H:i:s', time() + 86400)]);
+    return $id;
+}
+function project(int $uid, array $files = ['main.py' => "x = 500\n"]): int {
+    $pid = ws_create($uid, 0, 'notebook-project');
+    $clean = [];
+    foreach ($files as $path => $text) $clean[$path] = ['kind' => 'file', 'data' => base64_encode($text)];
+    $manifest = ws_manifest($clean);
+    q('UPDATE project_workspaces SET files_json=?,bytes=?,revision=revision+1 WHERE project_id=?',
+      [$manifest['json'], $manifest['bytes'], $pid]);
+    return $pid;
+}
+function request(array $spec): array {
+    $script = __DIR__.'/fixtures/notebook-endpoint.php';
+    $command = escapeshellarg(getenv('PHP_BIN') ?: PHP_BINARY).' -d display_errors=0 '.escapeshellarg($script).' '
+        .escapeshellarg(base64_encode(json_encode($spec, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR)));
+    $lines = [];
+    exec($command.' 2>/dev/null', $lines, $status);
+    $raw = implode("\n", $lines);
+    // The child hands back the status it set next to the body it wrote, because
+    // ws_reply() exits before either can be read here.
+    $envelope = json_decode($raw, true);
+    if (is_array($envelope) && array_key_exists('status', $envelope) && array_key_exists('body', $envelope)) {
+        $status = (int)$envelope['status'];
+        $raw = (string)$envelope['body'];
+    }
+    return ['status' => $status, 'raw' => $raw, 'json' => json_decode($raw, true)];
+}
+function post(int $uid, string $path, array $body): array {
+    // Every write the page makes carries the token from its own markup; the
+    // fixture session holds the same value, so a request built here reaches
+    // the handler exactly as the browser's does.
+    return request(['uid' => $uid, 'method' => 'POST', 'path' => $path,
+        'post' => $body + ['csrf' => 'test-token']]);
+}
+function get(int $uid, string $path, array $query): array {
+    return request(['uid' => $uid, 'method' => 'GET', 'path' => $path, 'get' => $query]);
+}
+function notebook(int $uid, int $pid): array {
+    $answer = get($uid, 'workspace/notebook', ['id' => $pid]);
+    return is_array($answer['json']) ? $answer['json'] : [];
+}
+function code_cell(array $doc): ?string {
+    foreach ($doc['cells'] ?? [] as $cell) if (($cell['type'] ?? '') === 'code') return $cell['id'];
+    return null;
+}
+// Runs one cell and waits for the answer the backend stored for it. A start
+// the server refused is reported here: without it, the only symptom downstream
+// is a missing output and the reason the cell never ran is lost.
+function run_cell(int $uid, int $pid, string $cell, string $code, int $wait = 45): array {
+    $start = post($uid, 'workspace/notebook-execute', ['id' => $pid, 'cell' => $cell, 'code' => $code]);
+    if ($start['status'] !== 202 || (string)($start['json']['token'] ?? '') === '') {
+        echo '  the cell was not accepted: '.$start['status'].' '.json_encode($start['json'], JSON_UNESCAPED_UNICODE)."\n";
+        return ['transport' => $start];
+    }
+    $token = (string)$start['json']['token'];
+    $deadline = microtime(true) + $wait;
+    while (microtime(true) < $deadline) {
+        $poll = get($uid, 'workspace/notebook-cell', ['id' => $pid, 'token' => $token]);
+        if (($poll['json']['state'] ?? '') === 'done') return $poll['json'];
+        usleep(400000);
+    }
+    return ['state' => 'timeout'];
+}
+function runner_configured(): bool { return ws_runner_ready(); }
+
+// ==== Document and access ==================================================
+
+echo "\n-- document\n";
+$alice = account('09120000101');
+$bob = account('09120000102');
+$pid = project($alice);
+
+$doc = notebook($alice, $pid);
+same($doc['revision'] ?? null, 1, 'a notebook is created on first open at revision 1');
+same(count($doc['cells'] ?? []), 1, 'a new notebook starts with one cell');
+same($doc['cells'][0]['type'] ?? null, 'code', 'the first cell is a code cell');
+same($doc['kernel']['state'] ?? null, 'stopped', 'a new notebook has no kernel running');
+same($doc['can_run'] ?? null, true, 'the free plan may run cells');
+
+$cell = $doc['cells'][0]['id'];
+$saved = post($alice, 'workspace/notebook-save', ['id' => $pid, 'revision' => 1, 'cells' => json_encode([
+    ['id' => $cell, 'type' => 'markdown', 'source' => "# عنوان\nمتن توضیح"],
+    ['id' => nb_uuid(), 'type' => 'code', 'source' => 'print(1)'],
+])]);
+same($saved['status'], 200, 'saving a notebook is accepted');
+$fresh = notebook($alice, $pid);
+same($fresh['revision'] ?? null, 2, 'a save advances the revision');
+same(array_column($fresh['cells'], 'type'), ['markdown', 'code'], 'cell order and type survive a reload');
+same($fresh['cells'][0]['source'] ?? null, "# عنوان\nمتن توضیح", 'cell text survives a reload');
+
+$stale = post($alice, 'workspace/notebook-save', ['id' => $pid, 'revision' => 1, 'cells' => json_encode([
+    ['id' => $cell, 'type' => 'code', 'source' => 'x = 1'],
+])]);
+same($stale['status'], 409, 'an outdated revision is refused');
+same($stale['json']['code'] ?? null, 'notebook_conflict', 'the conflict carries a code the panel can act on');
+same(count(notebook($alice, $pid)['cells']), 2, 'a refused save changes nothing');
+
+$badType = post($alice, 'workspace/notebook-save', ['id' => $pid, 'revision' => 2, 'cells' => json_encode([
+    ['id' => $cell, 'type' => 'shell', 'source' => 'ls'],
+])]);
+same($badType['status'], 422, 'an unknown cell type is refused');
+$duplicate = post($alice, 'workspace/notebook-save', ['id' => $pid, 'revision' => 2, 'cells' => json_encode([
+    ['id' => $cell, 'type' => 'code', 'source' => '1'],
+    ['id' => $cell, 'type' => 'code', 'source' => '2'],
+])]);
+same($duplicate['status'], 422, 'a repeated cell id is refused');
+$huge = post($alice, 'workspace/notebook-save', ['id' => $pid, 'revision' => 2, 'cells' => json_encode([
+    ['id' => $cell, 'type' => 'code', 'source' => str_repeat('x', NB_MAX_CELL_BYTES + 1)],
+])]);
+same($huge['status'], 422, 'an oversized cell is refused');
+
+echo "\n-- ownership\n";
+same(get($bob, 'workspace/notebook', ['id' => $pid])['status'], 404, 'another account cannot open the notebook');
+same(post($bob, 'workspace/notebook-save', ['id' => $pid, 'revision' => 2, 'cells' => '[]'])['status'], 404,
+     'another account cannot save into it');
+same(post($bob, 'workspace/notebook-execute', ['id' => $pid, 'cell' => $cell, 'code' => '1'])['status'], 404,
+     'another account cannot run a cell in it');
+same((int)q('SELECT COUNT(*) FROM workspace_notebooks WHERE project_id=?', [$pid])->fetchColumn(), 1,
+     'refused requests created no extra notebook');
+
+echo "\n-- cleared outputs\n";
+// Seeded directly: this checks the write path, not the kernel.
+q('UPDATE workspace_notebooks SET outputs_json=? WHERE project_id=?',
+  [json_encode([$cell => ['status' => 'ok', 'stdout' => "1\n", 'stderr' => '', 'error' => '', 'result' => null, 'images' => [], 'truncated' => false, 'at' => gmdate('Y-m-d H:i:s')]]), $pid]);
+same(array_key_exists($cell, notebook($alice, $pid)['outputs']), true, 'a saved output is returned with the document');
+post($alice, 'workspace/notebook-clear', ['id' => $pid, 'cell' => $cell]);
+same(count(notebook($alice, $pid)['outputs']), 0, 'clearing one cell removes its output');
+
+echo "\n-- rendered surface\n";
+$render = request(['uid' => $alice, 'method' => 'RENDER', 'id' => $pid]);
+foreach ([
+    'data-ws-notebook' => 'the notebook surface is rendered',
+    'data-ws-nb="run-all"' => 'Run All is a real control',
+    'data-ws-nb="interrupt"' => 'Interrupt Kernel is a real control',
+    'data-ws-nb="restart"' => 'Restart Kernel is a real control',
+    'data-ws-nb="shutdown"' => 'Shutdown Kernel is a real control',
+    'data-ws-nb="add-code"' => 'Add Code Cell is a real control',
+    'data-ws-nb="add-markdown"' => 'Add Markdown Cell is a real control',
+    'data-ws-nb="clear-all"' => 'Clear Outputs is a real control',
+    'data-ws-nb-state' => 'Kernel Status is shown',
+    '/assets/notebook.js' => 'the notebook script is loaded',
+] as $needle => $label) ok(str_contains($render['raw'], $needle), $label);
+
+// ==== Real kernel ==========================================================
+
+if (!runner_configured()) {
+    skipped('the kernel cases need PYTHON_RUNNER_URL/PYTHON_RUNNER_TOKEN; set NV_RUNNER_ENV and re-run');
+} else {
+    // The runner is shared with the live site, so the baseline is what this
+    // suite found, not zero: the last case compares against it.
+    $baseline = (int)(ws_runner('GET', '/health')['kernels'] ?? 0);
+    echo "\n-- the brief's own example\n";
+    $pid = project($alice);
+    $doc = notebook($alice, $pid);
+    $c1 = $doc['cells'][0]['id'];
+    post($alice, 'workspace/notebook-save', ['id' => $pid, 'revision' => 1, 'cells' => json_encode([
+        ['id' => $c1, 'type' => 'code', 'source' => ''],
+    ])]);
+    $doc = notebook($alice, $pid);
+
+    $a = run_cell($alice, $pid, $doc['cells'][0]['id'], "x = 100\nname = \"Noventix\"");
+    same($a['output']['status'] ?? null, 'ok', 'cell 1 runs');
+    $b = run_cell($alice, $pid, $doc['cells'][0]['id'], "y = 200\nprint(x + y)\nprint(name)");
+    same($b['output']['stdout'] ?? null, "300\nNoventix\n", 'cell 2 sees cell 1\'s variables');
+    $c = run_cell($alice, $pid, $doc['cells'][0]['id'], "def calculate(a, b):\n    return a * b\n\ncalculate(x, y)");
+    same($c['output']['result'] ?? null, '20000', 'cell 3 defines a function and shows the final expression');
+    same($c['output']['status'] ?? null, 'ok', 'cell 3 ends without an error');
+    same($c['execution_count'] ?? null, 3, 'the kernel counts the cells it has run');
+    same(notebook($alice, $pid)['kernel']['execution_count'] ?? null, 3, 'the stored document reports the same count');
+
+    echo "\n-- acceptance tests 2 and 3\n";
+    $greet = run_cell($alice, $pid, $doc['cells'][0]['id'], "def greet():\n    return \"Hello Noventix\"");
+    same($greet['output']['status'] ?? null, 'ok', 'a function can be defined');
+    same(run_cell($alice, $pid, $doc['cells'][0]['id'], 'greet()')['output']['result'] ?? null, "'Hello Noventix'",
+         'the function returns its value in the next cell');
+    run_cell($alice, $pid, $doc['cells'][0]['id'], 'import math');
+    same(run_cell($alice, $pid, $doc['cells'][0]['id'], 'math.sqrt(144)')['output']['result'] ?? null, '12.0',
+         'an import survives into the next cell');
+
+    echo "\n-- a cell error does not end the kernel\n";
+    $failure = run_cell($alice, $pid, $doc['cells'][0]['id'], "open('does-not-exist.txt')");
+    same($failure['output']['status'] ?? null, 'error', 'a failing cell is reported as an error');
+    ok(str_contains((string)($failure['output']['error'] ?? ''), 'FileNotFoundError'), 'the traceback names the exception');
+    ok(!str_contains((string)($failure['output']['error'] ?? ''), 'kernel.py'), 'the traceback hides the runner\'s own frames');
+    same(notebook($alice, $pid)['kernel']['state'] ?? null, 'idle', 'the kernel is idle and usable after an error');
+    same(run_cell($alice, $pid, $doc['cells'][0]['id'], 'x')['output']['result'] ?? null, '100',
+         'the namespace is intact after the error');
+
+    echo "\n-- test 4: notebooks are isolated\n";
+    $second = project($bob);
+    $doc2 = notebook($bob, $second);
+    $leak = run_cell($bob, $second, $doc2['cells'][0]['id'], 'print(secret_value if False else name)');
+    same($leak['output']['status'] ?? null, 'error', 'a second notebook cannot see the first notebook\'s names');
+    ok(str_contains((string)($leak['output']['error'] ?? ''), 'NameError'), 'the failure is a NameError, not a stale value');
+    $kernelOne = (string)q('SELECT kernel_id FROM workspace_notebooks WHERE project_id=?', [$pid])->fetchColumn();
+    $kernelTwo = (string)q('SELECT kernel_id FROM workspace_notebooks WHERE project_id=?', [$second])->fetchColumn();
+    ok($kernelOne !== '' && $kernelTwo !== '' && $kernelOne !== $kernelTwo, 'each notebook has its own kernel identity');
+    same(run_cell($alice, $pid, $doc['cells'][0]['id'], 'name')['output']['result'] ?? null, "'Noventix'",
+         'the first notebook still has its own namespace');
+
+    echo "\n-- test 5: restart forgets\n";
+    $restart = post($alice, 'workspace/notebook-restart', ['id' => $pid]);
+    same($restart['status'], 200, 'restart is accepted');
+    same($restart['json']['execution_count'] ?? null, 0, 'restart resets the execution counter');
+    $after = run_cell($alice, $pid, $doc['cells'][0]['id'], 'name');
+    same($after['output']['status'] ?? null, 'error', 'the old variable is gone after a restart');
+    ok(str_contains((string)($after['output']['error'] ?? ''), 'NameError'), 'and the error says why');
+    same($after['execution_count'] ?? null, 1, 'the fresh kernel counts from one');
+
+    echo "\n-- test 7: interrupt\n";
+    run_cell($alice, $pid, $doc['cells'][0]['id'], 'kept = 42');
+    $loop = post($alice, 'workspace/notebook-execute', [
+        'id' => $pid, 'cell' => $doc['cells'][0]['id'], 'code' => "import time\nwhile True: time.sleep(0.05)",
+    ]);
+    same($loop['status'], 202, 'a long cell starts');
+    usleep(1200000);
+    $busy = post($alice, 'workspace/notebook-execute', ['id' => $pid, 'cell' => $doc['cells'][0]['id'], 'code' => '1']);
+    same($busy['status'], 429, 'a second cell is refused while one runs');
+    same($busy['json']['code'] ?? null, 'cell_running', 'the refusal says the cell is running');
+    $interrupted = post($alice, 'workspace/notebook-interrupt', ['id' => $pid]);
+    same($interrupted['status'], 200, 'interrupt is accepted');
+    $deadline = microtime(true) + 20;
+    $answer = null;
+    while (microtime(true) < $deadline) {
+        $poll = get($alice, 'workspace/notebook-cell', ['id' => $pid, 'token' => $loop['json']['token']]);
+        if (($poll['json']['state'] ?? '') === 'done') { $answer = $poll['json']; break; }
+        usleep(300000);
+    }
+    same($answer['output']['status'] ?? null, 'interrupted', 'the interrupted cell reports it was stopped');
+    same(notebook($alice, $pid)['kernel']['state'] ?? null, 'idle', 'the kernel survives an interrupt');
+    same(run_cell($alice, $pid, $doc['cells'][0]['id'], 'kept')['output']['result'] ?? null, '42',
+         'the namespace survives an interrupt');
+
+    echo "\n-- test 8: the cell deadline\n";
+    $slow = run_cell($alice, $pid, $doc['cells'][0]['id'], "while True:\n    pass", 90);
+    same($slow['output']['status'] ?? null, 'timeout', 'a cell past the plan ceiling is stopped');
+    same(notebook($alice, $pid)['kernel']['state'] ?? null, 'idle', 'the kernel is usable after a timeout');
+
+    echo "\n-- test 11: the sandbox still holds\n";
+    // /etc/passwd belongs to the image itself, so reading it proves nothing.
+    // What the sandbox must not expose is the host's own tree and the runner's
+    // credentials, and the interpreter must not run as a privileged user.
+    $host = run_cell($alice, $pid, $doc['cells'][0]['id'], "open('/var/www/noventix/src/app.php').read(10)");
+    same($host['output']['status'] ?? null, 'error', 'the host application tree is not readable from a kernel');
+    $secrets = run_cell($alice, $pid, $doc['cells'][0]['id'], "open('/etc/noventix-runner.env').read(10)");
+    same($secrets['output']['status'] ?? null, 'error', 'the runner credentials are not readable from a kernel');
+    $writes = run_cell($alice, $pid, $doc['cells'][0]['id'], "open('/opt/runner/probe.txt', 'w').write('x')");
+    same($writes['output']['status'] ?? null, 'error', 'the image is read-only inside a kernel');
+    same(run_cell($alice, $pid, $doc['cells'][0]['id'], "import os\nos.getuid()")['output']['result'] ?? null,
+         '65532', 'the interpreter runs as the unprivileged sandbox user');
+    $network = run_cell($alice, $pid, $doc['cells'][0]['id'], "import socket\nsocket.create_connection(('1.1.1.1', 53), 2)");
+    same($network['output']['status'] ?? null, 'error', 'a kernel cannot open a network connection');
+    same(run_cell($alice, $pid, $doc['cells'][0]['id'], "open('main.py').read().strip()")['output']['result'] ?? null,
+         "'x = 500'", 'the project files are present in the sandbox');
+    $kernelOne = (string)q('SELECT kernel_id FROM workspace_notebooks WHERE project_id=?', [$pid])->fetchColumn();
+    $refused = false;
+    try { ws_runner('GET', '/kernels/'.$kernelOne.'?owner='.$bob); }
+    catch (WsRunnerMissing $e) { $refused = true; }
+    ok($refused, 'the runner refuses another account\'s kernel identity');
+
+    echo "\n-- test 12: shutdown leaves nothing running\n";
+    $before = (int)(ws_runner('GET', '/health')['kernels'] ?? 0);
+    $off = post($alice, 'workspace/notebook-shutdown', ['id' => $pid]);
+    same($off['status'], 200, 'shutdown is accepted');
+    same($off['json']['kernel']['state'] ?? null, 'stopped', 'the document records the kernel as stopped');
+    $gone = false;
+    try { ws_runner('GET', '/kernels/'.$kernelOne.'?owner='.$alice); }
+    catch (WsRunnerMissing $e) { $gone = true; }
+    ok($gone, 'the kernel is gone from the runner after shutdown');
+    $after = (int)(ws_runner('GET', '/health')['kernels'] ?? 0);
+    ok($after < $before, 'the runner holds one fewer kernel');
+    $revived = run_cell($alice, $pid, $doc['cells'][0]['id'], "x = 7\nx");
+    // A failure here has to name the reply, or "null" is all the log can say.
+    if (($revived['output']['result'] ?? null) !== '7') echo '  revived reply: '.json_encode($revived, JSON_UNESCAPED_UNICODE)."\n";
+    same($revived['output']['result'] ?? null, '7', 'the next cell starts a fresh kernel on demand');
+
+    echo "\n-- tearing a project down releases its kernel\n";
+    $kernelLive = (string)q('SELECT kernel_id FROM workspace_notebooks WHERE project_id=?', [$pid])->fetchColumn();
+    $pdo = db(); $pdo->beginTransaction();
+    $erased = nb_purge_row($alice, $pid);
+    $pdo->commit();
+    same($erased, $kernelLive, 'the notebook row yields the kernel it owned');
+    same((int)q('SELECT COUNT(*) FROM workspace_notebooks WHERE project_id=?', [$pid])->fetchColumn(), 0,
+         'the notebook row is removed with the project');
+    nb_kernel_stop($alice, $erased);
+    $stopped = false;
+    try { ws_runner('GET', '/kernels/'.$kernelLive.'?owner='.$alice); }
+    catch (WsRunnerMissing $e) { $stopped = true; }
+    ok($stopped, 'the kernel named by the deleted row is stopped');
+
+    echo "\n-- the suite leaves nothing behind\n";
+    // The second notebook was left running on purpose: it is what proved the two
+    // namespaces are separate. Closing it here is the difference between a run
+    // that can be repeated and one that fills the runner's capacity.
+    $closed = post($bob, 'workspace/notebook-shutdown', ['id' => $second]);
+    same($closed['status'], 200, 'the second notebook shuts down');
+    $left = (int)(ws_runner('GET', '/health')['kernels'] ?? 0);
+    same($left, $baseline, 'no kernel outlives the suite');
+}
+echo "\n";
+printf("notebook: %d passed, %d failed, %d skipped\n", $pass, $fail, $skip);
+exit($fail === 0 ? 0 : 1);

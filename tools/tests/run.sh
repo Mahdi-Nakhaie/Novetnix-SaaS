@@ -267,6 +267,27 @@ if wanted terminal || wanted terminal-ui || wanted terminal-security || wanted h
     fi
 fi
 
+# The notebook surface is driven against the shipped script with a DOM double:
+# rendering, run order, autosave and escaping, with no browser.
+if wanted notebook-ui; then
+    if command -v node >/dev/null 2>&1; then
+        printf '\n== notebook-ui\n'
+        if node "$TESTS/tests-notebook-ui.js"; then PASSED=$((PASSED+1)); else FAILED=$((FAILED+1)); say "  FAILED: notebook-ui"; fi
+    else
+        say "  SKIP notebook-ui — no JavaScript engine on this host."
+    fi
+fi
+
+# Notebooks. The document cases need only a database; the kernel cases run real
+# cells, so they are skipped with a visible reason when the runner endpoint is
+# not configured. The credentials arrive through load_runner_env, never argv.
+if wanted notebook; then
+    load_runner_env || true
+    if ! fresh_db "$WORK/notebook"; then say "  FAILED: cannot create database for notebook"; FAILED=$((FAILED+1)); else
+        run_suite notebook "$TESTS/tests-notebook.php" "" "NOTEBOOK_DB=$WORK/notebook/db.sqlite"
+    fi
+fi
+
 printf '\n----------------------------------------\n'
 printf 'suites passed: %d, failed: %d\n' "$PASSED" "$FAILED"
 if [ "$FAILED" -eq 0 ]; then say "ALL SUITES PASSED"; else say "SOME SUITES FAILED"; fi

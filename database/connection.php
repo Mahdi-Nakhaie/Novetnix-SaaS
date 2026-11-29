@@ -286,6 +286,11 @@ function db(): PDO {
         // keeps its row so a renewal restores the same editor.
         $editorSettingsMigration=$driver==='mysql' ? '/database/migrations/019_editor_settings.mysql.sql' : '/database/migrations/019_editor_settings.sqlite.sql';
         try { $db->exec(file_get_contents(dirname(__DIR__).$editorSettingsMigration)); } catch (Throwable $e) { }
+        // A notebook is a document plus the identity of the kernel that runs it;
+        // the interpreter itself lives only in the runner, so this table holds
+        // no runtime state that could go stale.
+        $notebookMigration=$driver==='mysql' ? '/database/migrations/020_workspace_notebooks.mysql.sql' : '/database/migrations/020_workspace_notebooks.sqlite.sql';
+        try { $db->exec(file_get_contents(dirname(__DIR__).$notebookMigration)); } catch (Throwable $e) { }
         db_widen_version_sources($db,$driver);
         glossary_backfill_legacy($db);
         glossary_seed_initial_drafts($db);

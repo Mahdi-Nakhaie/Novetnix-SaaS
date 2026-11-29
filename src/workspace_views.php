@@ -12,7 +12,34 @@ require_once __DIR__.'/project_productivity_views.php';
 require_once __DIR__.'/icons.php';
 
 function ws_assets(): void {
-    echo '<link rel="stylesheet" href="/assets/workspace.css?v=36"><script src="/assets/workspace.js?v=43" defer></script>';
+    echo '<link rel="stylesheet" href="/assets/workspace.css?v=37"><script src="/assets/workspace.js?v=44" defer></script><script src="/assets/notebook.js?v=1" defer></script>';
+}
+
+// The notebook is a second surface inside the same editor, not a second
+// workspace: it shares the shell, the project, the plan gates and the styles,
+// and it is only visible when the reader switches to it. The controls are
+// rendered here with the rest of the toolbar so their labels and states follow
+// the same design system instead of being assembled by the script.
+function ws_notebook_view(int $id): void {
+    $button=static fn(string $action,string $label,string $title,string $extra=''): string =>
+        '<button type="button" class="ws-tool'.$extra.'" data-ws-nb="'.$action.'" title="'.h($title).'">'.$label.'</button>';
+    echo '<section class="ws-notebook" id="ws-notebook" data-ws-notebook data-ws-nb-project="'.$id.'" aria-labelledby="ws-notebook-title" hidden>';
+    echo '<header class="ws-nb-head"><div class="ws-nb-title"><span class="ws-micro-label">NOTEBOOK</span><h2 id="ws-notebook-title">نوتبوک پایتون</h2><p class="ws-nb-lead">هر سلول در همان هستهٔ زندهٔ این نوتبوک اجرا می‌شود؛ متغیرها، توابع و importها بین سلول‌ها باقی می‌مانند.</p></div><div class="ws-nb-kernel" data-ws-nb-kernel-box><span class="ws-nb-kernel__dot" data-ws-nb-dot aria-hidden="true"></span><span class="ws-nb-kernel__state" data-ws-nb-state role="status" aria-live="polite">هسته: خاموش</span><span class="ws-nb-kernel__meta" data-ws-nb-meta></span></div></header>';
+    echo '<div class="ws-nb-toolbar" role="toolbar" aria-label="ابزارهای نوتبوک">'
+        .'<div class="ws-nb-toolbar__group">'.$button('run','<span class="ws-icon" aria-hidden="true">▷</span>اجرای سلول','اجرای سلول انتخاب‌شده (Ctrl/Cmd+Enter)',' ws-tool--run')
+        .$button('run-below','اجرای سلول و بعدی‌ها','اجرای سلول انتخاب‌شده و همهٔ سلول‌های بعد از آن')
+        .$button('run-all','<span class="ws-icon" aria-hidden="true">▶▶</span>اجرای همه','اجرای همهٔ سلول‌های کد از ابتدا',' ws-tool--primary')
+        .'</div><div class="ws-nb-toolbar__group">'.$button('interrupt','توقف هسته','توقف اجرای سلول جاری بدون بستن هسته',' ws-tool--danger')
+        .$button('restart','راه‌اندازی دوباره','پاک‌کردن حافظهٔ هسته و ساخت محیط پایتون تازه')
+        .$button('shutdown','خاموش‌کردن هسته','بستن هسته و آزادکردن منابع آن')
+        .'</div><div class="ws-nb-toolbar__group">'.$button('add-code','+ کد','افزودن سلول کد')
+        .$button('add-markdown','+ متن','افزودن سلول متن')
+        .$button('clear-all','پاک‌کردن خروجی‌ها','پاک‌کردن خروجی همهٔ سلول‌ها')
+        .'</div><p class="ws-nb-save" data-ws-nb-save role="status" aria-live="polite">در حال بارگذاری نوتبوک…</p></div>';
+    echo '<div class="ws-nb-cells" data-ws-nb-cells></div>';
+    echo '<p class="ws-nb-empty" data-ws-nb-empty hidden>این نوتبوک هنوز سلولی ندارد؛ با «+ کد» شروع کنید.</p>';
+    echo '<p class="ws-nb-hint">Ctrl/Cmd+Enter اجرای سلول، Shift+Enter اجرا و رفتن به سلول بعد. ترتیب و متن سلول‌ها خودکار ذخیره می‌شود.</p>';
+    echo '</section>';
 }
 
 // A topic is written in full in the catalogue; on a card it is a label, so
@@ -535,7 +562,7 @@ function ws_editor(array $u,int $id): void {
     echo '<nav class="ws-explorer__links" aria-label="ابزارهای دیگر"><a href="#ws-datasets-title">کتابخانهٔ دیتاست</a><a href="/dashboard/challenges">همهٔ چالش‌ها</a></nav>';
     echo '</aside>';
 
-    echo '<section class="ws-main" aria-label="ویرایشگر کد"><div class="ws-tabbar" role="tablist" aria-label="فایل‌های باز" data-ws-file-tabs></div><div class="ws-tabbar__tools" role="group" aria-label="مدیریت تب‌ها">'.$proControl('close-others','editor.close_other_tabs','بستن سایر تب‌ها').$proControl('reopen-tab','editor.reopen_closed_tab','بازگشایی تب بسته‌شده').'</div><div class="ws-toolbar" role="toolbar" aria-label="ابزارهای ویرایشگر"><div class="ws-toolbar__group"><button type="button" class="ws-tool ws-tool--primary" data-ws-action="save" disabled title="ذخیره (Ctrl/Cmd+S)"><span class="ws-icon" aria-hidden="true">◆</span><span class="ws-action-label">ذخیره</span></button><button type="button" class="ws-tool ws-tool--run" data-ws-action="run" disabled><span class="ws-icon" aria-hidden="true">▷</span><span class="ws-action-label">اجرا</span></button><button type="button" class="ws-tool ws-tool--danger" data-ws-action="cancel" disabled><span class="ws-icon" aria-hidden="true">■</span><span class="ws-action-label">توقف</span></button><button type="button" class="ws-tool" data-ws-action="new-file" aria-expanded="false" disabled>فایل جدید</button></div><div class="ws-toolbar__group"><button type="button" class="ws-tool" data-ws-action="find" aria-pressed="false" title="جستجو در فایل (Ctrl/Cmd+F)" disabled><span class="ws-icon" aria-hidden="true">⌕</span>جستجو</button><button type="button" class="ws-tool" data-ws-action="commit" disabled title="ثبت یک کامیت از وضعیت فعلی پروژه">کامیت</button><button type="button" class="ws-tool" data-ws-action="versions" disabled>تاریخچه</button><label class="ws-font">تم<select data-ws-theme aria-label="تم ویرایشگر"><option value="light">روشن</option><option value="dark">تیره</option></select></label></div><div class="ws-toolbar__group ws-toolbar__group--pro" role="group" aria-label="ابزارهای حرفه‌ای ویرایشگر">'
+    echo '<section class="ws-main" aria-label="ویرایشگر کد"><div class="ws-tabbar" role="tablist" aria-label="فایل‌های باز" data-ws-file-tabs></div><div class="ws-tabbar__tools" role="group" aria-label="مدیریت تب‌ها"><button type="button" class="ws-tool ws-nb-switch" data-ws-nb-switch="file" aria-pressed="true">ویرایشگر فایل</button><button type="button" class="ws-tool ws-nb-switch" data-ws-nb-switch="notebook" aria-pressed="false">نوتبوک</button>'.$proControl('close-others','editor.close_other_tabs','بستن سایر تب‌ها').$proControl('reopen-tab','editor.reopen_closed_tab','بازگشایی تب بسته‌شده').'</div><div class="ws-toolbar" role="toolbar" aria-label="ابزارهای ویرایشگر"><div class="ws-toolbar__group"><button type="button" class="ws-tool ws-tool--primary" data-ws-action="save" disabled title="ذخیره (Ctrl/Cmd+S)"><span class="ws-icon" aria-hidden="true">◆</span><span class="ws-action-label">ذخیره</span></button><button type="button" class="ws-tool ws-tool--run" data-ws-action="run" disabled><span class="ws-icon" aria-hidden="true">▷</span><span class="ws-action-label">اجرا</span></button><button type="button" class="ws-tool ws-tool--danger" data-ws-action="cancel" disabled><span class="ws-icon" aria-hidden="true">■</span><span class="ws-action-label">توقف</span></button><button type="button" class="ws-tool" data-ws-action="new-file" aria-expanded="false" disabled>فایل جدید</button></div><div class="ws-toolbar__group"><button type="button" class="ws-tool" data-ws-action="find" aria-pressed="false" title="جستجو در فایل (Ctrl/Cmd+F)" disabled><span class="ws-icon" aria-hidden="true">⌕</span>جستجو</button><button type="button" class="ws-tool" data-ws-action="commit" disabled title="ثبت یک کامیت از وضعیت فعلی پروژه">کامیت</button><button type="button" class="ws-tool" data-ws-action="versions" disabled>تاریخچه</button><label class="ws-font">تم<select data-ws-theme aria-label="تم ویرایشگر"><option value="light">روشن</option><option value="dark">تیره</option></select></label></div><div class="ws-toolbar__group ws-toolbar__group--pro" role="group" aria-label="ابزارهای حرفه‌ای ویرایشگر">'
         .$proControl('search-files','editor.search_across_files','جست‌وجو در پروژه').$proControl('snippets','editor.code_snippets','قطعه‌کد').$proControl('format','editor.python_formatting','قالب‌بندی').$proControl('split','editor.split_view','دوقسمتی').$proControl('diff','editor.diff_view','مقایسهٔ نسخه‌ها').$proControl('select-occurrences','editor.select_all_occurrences','همهٔ تکرارها').$proControl('minimap','editor.minimap','نقشه').$proControl('settings','editor.advanced_settings','تنظیمات')
         .'</div></div>'
         .($editorPro ? '' : '<p class="ws-toolbar__lock" data-ws-editor-lock role="status">ابزارهای حرفه‌ای ویرایشگر (جست‌وجو در پروژه، قطعه‌کد، قالب‌بندی، ویرایشگر دوقسمتی، مقایسهٔ نسخه‌ها، انتخاب همهٔ تکرارها، نقشهٔ کد و تنظیمات پیشرفته) در پلن پرو فعال‌اند. <a href="/courses#plans">ارتقا به پرو</a></p>');
@@ -545,6 +572,7 @@ function ws_editor(array $u,int $id): void {
     echo '<nav class="ws-crumbs" data-ws-breadcrumbs dir="ltr" aria-label="مسیر فایل و ساختار کد" hidden></nav>';
     echo '<div class="ws-sticky" data-ws-sticky dir="ltr" aria-hidden="true" hidden></div>';
     echo '<div class="ws-editor-scroll" data-ws-code-wrap dir="ltr" data-theme="light"><div class="ws-gutter" aria-hidden="true"><pre data-ws-lines aria-hidden="true">1</pre></div><div class="ws-code-area"><pre class="ws-highlight" aria-hidden="true"><code dir="ltr" data-ws-highlight></code></pre><textarea id="ws-code" data-ws-code spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" wrap="off" disabled dir="ltr" aria-label="ویرایشگر کد و متن فایل"></textarea></div><div class="ws-minimap" data-ws-minimap hidden aria-hidden="true"><canvas data-ws-minimap-canvas></canvas></div></div><div class="ws-split" data-ws-split hidden></div><div class="ws-image-preview" data-ws-image-preview hidden><img data-ws-image alt="پیش‌نمایش تصویر انتخاب‌شده از پروژه"><p>تصویر ذخیره‌شدهٔ پروژه؛ برای دریافت نسخهٔ اصلی از لینک دانلود استفاده کن.</p></div></div>';
+    ws_notebook_view($id);
     echo '<div class="ws-editor-status"><span data-ws-editor-status>Python · UTF-8</span><span class="ws-cursor" data-ws-cursor>Ln 1, Col 1</span><span>Tab: ۴ · Ctrl/Cmd+S ذخیره</span></div>';
     echo '<div class="ws-runbar"><label>فایل اجرایی<input data-ws-entry value="main.py" dir="ltr" maxlength="160"></label><p class="ws-entry-note" data-ws-entry-note></p>'.($definition?'<button type="button" class="ws-tool ws-assess-button" data-ws-action="assess" disabled>ارزیابی چالش</button>':'').'<button type="button" class="ws-tool" data-ws-action="reload" disabled>بازخوانی از سرور</button></div>';
     // Editor dialogs. They are rendered for every account but only reachable

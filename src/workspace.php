@@ -18,6 +18,7 @@ require_once __DIR__.'/workspace_diff.php';
 require_once __DIR__.'/workspace_terminal.php';
 require_once __DIR__.'/workspace_usage.php';
 require_once __DIR__.'/workspace_plan.php';
+require_once __DIR__.'/notebook.php';
 
 // Storage ceilings follow the account's plan (quotas in src/data.php) so the
 // limits advertised on the pricing page are the ones enforced here. They are
@@ -357,16 +358,20 @@ final class WsRunnerRejected extends RuntimeException {
 function ws_runner_ready(): bool {
     return extension_loaded('curl') && (bool)config_value('PYTHON_RUNNER_URL') && (bool)config_value('PYTHON_RUNNER_TOKEN');
 }
-function ws_runner(string $method,string $path,?array $payload=null): array {
+// `$timeout` and `$scope` exist for the kernel API: starting a sandbox is
+// slower than a job submission, and a kernel's refusals mean something
+// different from a run's, so they are translated where the caller can act on
+// them instead of being reported as a run failure.
+function ws_runner(string $method,string $path,?array $payload=null,int $timeout=5,string $scope='job'): array {
     if (!ws_runner_ready()) throw new WsRunnerRejected('سرویس اجرای ایزوله راه‌اندازی نشده؛ ذخیره فایل‌ها در دسترس است.',503);
     $base=rtrim((string)config_value('PYTHON_RUNNER_URL'),'/');
     $url=parse_url($base);
     if (!$url || ($url['scheme'] ?? '')!=='https' || isset($url['user']) || isset($url['query']) || isset($url['fragment'])) throw new WsRunnerRejected('پیکربندی سرویس اجرا معتبر نیست.',503);
     $curl=curl_init($base.$path);
-    curl_setopt_array($curl,[CURLOPT_CUSTOMREQUEST=>$method,CURLOPT_RETURNTRANSFER=>true,CURLOPT_FOLLOWLOCATION=>false,CURLOPT_PROTOCOLS=>CURLPROTO_HTTPS,CURLOPT_CONNECTTIMEOUT=>2,CURLOPT_TIMEOUT=>5,CURLOPT_HTTPHEADER=>['Authorization: Bearer '.config_value('PYTHON_RUNNER_TOKEN'),'Content-Type: application/json'],CURLOPT_WRITEFUNCTION=>static function($ch,string $chunk) use (&$response): int { $response=($response ?? '').$chunk; return strlen($response)>8388608?0:strlen($chunk); }]);
+    curl_setopt_array($curl,[CURLOPT_CUSTOMREQUEST=>$method,CURLOPT_RETURNTRANSFER=>true,CURLOPT_FOLLOWLOCATION=>false,CURLOPT_PROTOCOLS=>CURLPROTO_HTTPS,CURLOPT_CONNECTTIMEOUT=>2,CURLOPT_TIMEOUT=>$timeout,CURLOPT_HTTPHEADER=>['Authorization: Bearer '.config_value('PYTHON_RUNNER_TOKEN'),'Content-Type: application/json'],CURLOPT_WRITEFUNCTION=>static function($ch,string $chunk) use (&$response): int { $response=($response ?? '').$chunk; return strlen($response)>8388608?0:strlen($chunk); }]);
     if ($payload!==null) curl_setopt($curl,CURLOPT_POSTFIELDS,json_encode($payload,JSON_THROW_ON_ERROR));
     $response=''; $ok=curl_exec($curl); $status=(int)curl_getinfo($curl,CURLINFO_RESPONSE_CODE); curl_close($curl);
-    if ($status===404) throw new WsRunnerMissing('The runner no longer holds this job.');
+    if ($status===404) throw new WsRunnerMissing($scope==='kernel'?'The runner no longer holds this kernel.':'The runner no longer holds this job.');
     // 422 is the runner refusing the payload itself (path, entrypoint, limits
     // or the project size the sandbox accepts), which is the caller's input,
     // not an outage; reporting it as 503 would hide a fixable problem.
@@ -378,9 +383,14 @@ function ws_runner(string $method,string $path,?array $payload=null): array {
     if ($status===429) {
         $decoded=json_decode($response,true,16);
         $reason=is_array($decoded) && is_string($decoded['code'] ?? null) ? $decoded['code'] : null;
+        if ($scope==='kernel') {
+            if ($reason==='kernel_busy') throw new WsRunnerRejected('یک سلول در این نوتبوک هنوز در حال اجراست؛ تا پایان یا توقف آن صبر کنید.',429,'kernel_busy');
+            throw new WsRunnerRejected('هستهٔ اجرای نوتبوک در این لحظه در دسترس نیست؛ ظرفیت اجرای هم‌زمان سرور تکمیل است.',429,'capacity');
+        }
         if ($reason==='owner_capacity') throw new WsRunnerRejected('یک اجرا از این حساب هنوز در حال انجام است؛ تا پایان یا توقف آن صبر کنید.',429,'owner_capacity');
         throw new WsRunnerRejected('ظرفیت اجرای سرور در این لحظه تکمیل است؛ چند لحظه بعد دوباره تلاش کنید.',429,'capacity');
     }
+    if ($scope==='kernel' && $status===503) throw new WsRunnerRejected('هستهٔ اجرای نوتبوک پاسخ نداد؛ با راه‌اندازی دوبارهٔ هسته ادامه دهید.',503,'kernel_unavailable');
     if ($ok===false || $status<200 || $status>=300) throw new WsRunnerRejected('ارتباط با سرویس اجرا ناموفق بود؛ درخواست یکسان را دوباره بررسی کنید.',503,'runner_unavailable');
     $result=json_decode($response,true,512,JSON_THROW_ON_ERROR);
     if (!is_array($result)) throw new RuntimeException('Invalid runner response.');
@@ -464,6 +474,20 @@ function ws_get(string $path): never {
         if (str_starts_with($path,'workspace/datasets-')) hf_get($path,$userId);
         if ($path==='workspace/runtime') ws_reply(200,ws_runner('GET','/health'));
         if ($path==='workspace/run-state') ws_reply(200,ws_run_sync(ws_run_owned($userId,(int)($_GET['id'] ?? 0)),$userId));
+        // The notebook document and its kernel state. Ownership is proved by
+        // ws_owned() inside the service, before any row is read.
+        if ($path==='workspace/notebook') {
+            $projectId=(int)($_GET['id'] ?? 0);
+            ws_owned($userId,$projectId);
+            ws_reply(200,nb_get($userId,$u,$projectId));
+        }
+        if ($path==='workspace/notebook-cell') {
+            $projectId=(int)($_GET['id'] ?? 0);
+            $token=(string)($_GET['token'] ?? '');
+            if (!preg_match('/^[a-f0-9-]{36}$/D',$token)) throw new InvalidArgumentException('نشانگر سلول معتبر نیست.');
+            ws_owned($userId,$projectId);
+            ws_reply(200,nb_cell_poll($userId,$projectId,$token));
+        }
         // A cross-file search and the two-version comparison are Pro editor
         // capabilities; the gate runs before any project row is read, so a Free
         // request learns nothing about another account's request either way.
@@ -621,6 +645,9 @@ function ws_archive(int $userId,int $projectId,int $revision): array {
         if ($moved->rowCount()!==1) { $pdo->rollBack(); ws_conflict('نسخه پروژه تغییر کرده است؛ صفحه را تازه کنید.',$projectId); }
         $pdo->commit();
     } catch (Throwable $e) { if ($pdo->inTransaction()) $pdo->rollBack(); throw $e; }
+    // An archived notebook is not being edited; its interpreter is released
+    // rather than held until the idle policy notices. The cells stay saved.
+    nb_archive_stop($userId,$projectId);
     return ['saved'=>true,'archived'=>true,'revision'=>$revision+1];
 }
 // Restoring counts against the plan's active-project ceiling exactly the way
@@ -700,6 +727,9 @@ function ws_purge(int $userId): never {
             // the lazy session expiry cannot drift apart.
             ws_terminal_purge($userId,$projectId);
             q('DELETE FROM workspace_runs WHERE project_id=?',[$projectId]);
+            // The notebook row goes with the project; its sandbox is stopped
+            // once this transaction commits, so a slow runner cannot block it.
+            $notebookKernel=nb_purge_row($userId,$projectId);
             foreach (['project_tag_links','project_notes','project_tasks'] as $table) if (ws_table_exists($table)) q('DELETE FROM '.$table.' WHERE project_id=? AND owner_id=?',[$projectId,$userId]);
             if (q('DELETE FROM project_workspaces WHERE project_id=? AND deleted_at IS NOT NULL',[$projectId])->rowCount()!==1) throw new RuntimeException('Workspace delete refused.');
             if (q('DELETE FROM projects WHERE id=? AND user_id=?',[$projectId,$userId])->rowCount()!==1) throw new RuntimeException('Project delete refused.');
@@ -707,6 +737,7 @@ function ws_purge(int $userId): never {
         } catch (Throwable $e) { if ($pdo->inTransaction()) $pdo->rollBack(); throw $e; }
     } catch (InvalidArgumentException $e) { $message=$e->getMessage(); $kind='error'; }
     catch (Throwable $e) { $message='حذف دائمی انجام نشد؛ پروژه و فایل‌های آن حفظ شدند.'; $kind='error'; }
+    nb_kernel_stop($userId,$notebookKernel ?? null);
     // The private dataset files belong to the project too. They are removed
     // only once the rows are committed, so a rollback never loses them.
     foreach ($imports as $job) { try { hf_erase($job); } catch (Throwable $e) { error_log('dataset erase failed: '.$e->getMessage()); } }
@@ -761,6 +792,9 @@ function ws_post(string $path): never {
             } catch (Throwable $e) { if ($pdo->inTransaction()) $pdo->rollBack(); throw $e; }
             ws_reply(200,['id'=>(int)$state['id'],'index'=>$index,'saved'=>false]);
         }
+        // A notebook names its project the same way the editor does and proves
+        // ownership before touching a cell or a kernel.
+        if (str_starts_with($path,'workspace/notebook-')) nb_post($path,$userId,$u);
         // Lifecycle transitions answer from the state they find, so they run
         // before the generic ownership read below (which 404s an archived row).
         if ($path==='workspace/rename') ws_rename($userId);
