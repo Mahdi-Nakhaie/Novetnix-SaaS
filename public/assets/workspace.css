@@ -244,10 +244,16 @@
 .ws-editor-scroll[data-theme=dark]{--ws-code-bg:#1A1620;--ws-code-text:#E9E4EF;--ws-code-muted:#8C8199;--ws-code-line:#2A2433}
 .ws-gutter{position:sticky;inset-inline-start:0;z-index:2;flex:0 0 auto;background:var(--ws-code-bg);border-inline-end:1px solid var(--ws-code-line);user-select:none}
 .ws-gutter pre{margin:0;padding:12px 8px 12px 10px;color:var(--ws-code-muted);font:var(--ws-code-size)/var(--ws-line-height) ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;text-align:end;white-space:pre;min-width:3.2rem}
-.ws-code-area{position:relative;flex:1 1 auto;min-width:0;display:flex}
-.ws-highlight,.ws-code-area textarea{margin:0;padding:12px 16px;border:0;font:var(--ws-code-size)/var(--ws-line-height) ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;tab-size:var(--ws-tab-size,4);letter-spacing:0;white-space:pre;overflow-wrap:normal}
-.ws-highlight{position:absolute;inset:0;min-width:100%;height:100%;pointer-events:none;overflow:hidden;color:var(--ws-code-text);background:transparent}
-.ws-code-area textarea{position:relative;z-index:1;flex:1 1 auto;min-width:100%;width:100%;min-height:100%;resize:none;background:transparent;color:transparent;caret-color:var(--ws-primary);overflow:hidden;box-shadow:none;border-radius:0}
+/* The painted copy sizes the code area and the textarea covers it exactly.
+   That order is what keeps the caret honest: the textarea is the element the
+   browser maps clicks into, so its box must be identical to the text the
+   reader sees — same origin, same width, same height. A textarea given a
+   height of its own would clip its text and answer clicks for offsets that
+   are no longer on screen, which is how a caret lands on the wrong character. */
+.ws-code-area{position:relative;flex:0 0 auto;width:max-content;min-width:100%;min-height:100%;display:block}
+.ws-highlight,.ws-code-area textarea{margin:0;padding:12px 16px;border:0;font:var(--ws-code-size)/var(--ws-line-height) ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;tab-size:var(--ws-tab-size,4);letter-spacing:0;word-spacing:0;font-kerning:none;font-variant-ligatures:none;white-space:pre;overflow-wrap:normal}
+.ws-highlight{position:relative;display:block;min-width:100%;pointer-events:none;color:var(--ws-code-text);background:transparent}
+.ws-code-area textarea{position:absolute;inset:0;z-index:1;width:100%;height:100%;resize:none;background:transparent;color:transparent;caret-color:var(--ws-primary);overflow:hidden;box-shadow:none;border-radius:0}
 .ws-code-area textarea::selection{background:rgba(106,13,173,.22)}
 .ws-code-area textarea:focus{outline:none}
 .ws-code-area textarea:focus-visible{outline:none}
@@ -917,6 +923,9 @@ button.ws-problem:hover,button.ws-problem:focus-visible{background:var(--ws-seco
 .ws-line-highlight[hidden]{display:none}
 .ws-editor-scroll[data-theme=dark] .ws-line-highlight{background:rgba(255,255,255,.06)}
 .ws-editor-scroll[data-wrap=on] :is(.ws-highlight,.ws-code-area textarea){white-space:pre-wrap;overflow-wrap:anywhere}
+/* Wrapped text only wraps inside a box that has a width, so the code area
+   stops sizing itself to the longest line. */
+.ws-editor-scroll[data-wrap=on] .ws-code-area{width:auto;flex:1 1 auto;min-width:100%}
 .ws-highlight .tok-bracket-pair{background:rgba(106,13,173,.16);border-radius:2px}
 .ws-highlight .tok-bracket-bad{background:rgba(190,30,45,.18);text-decoration:underline wavy var(--ws-danger)}
 .ws-highlight .tok-br-1{color:#6A0DAD}
@@ -975,28 +984,35 @@ button.ws-problem:hover,button.ws-problem:focus-visible{background:var(--ws-seco
    code background, their toolbars use the workspace tool buttons, and the
    kernel state uses the same pill as the runtime line.
    --------------------------------------------------------------------------- */
-.ws-nb-switch[aria-pressed=true]{background:var(--ws-primary-soft);border-color:var(--ws-primary-line);color:var(--ws-primary-strong);font-weight:700}
-.ws-main[data-ws-mode=notebook]>:not(.ws-tabbar):not(.ws-tabbar__tools):not(.ws-notebook){display:none}
+/* A notebook file replaces the code surface inside the same editor, so the
+   pane's toolbar keeps meaning: Save writes the .ipynb, Run runs the cell. */
+.ws-main[data-ws-mode=notebook] .ws-editor-scroll,.ws-main[data-ws-mode=notebook] .ws-split,.ws-main[data-ws-mode=notebook] .ws-image-preview,.ws-main[data-ws-mode=notebook] .ws-crumbs,.ws-main[data-ws-mode=notebook] .ws-sticky,.ws-main[data-ws-mode=notebook] .ws-editor-status,.ws-main[data-ws-mode=notebook] .ws-runbar,.ws-main[data-ws-mode=notebook] .ws-findbar{display:none}
 .ws-notebook{display:flex;flex-direction:column;flex:1 1 auto;min-height:0;background:var(--ws-sunken)}
 .ws-notebook[hidden]{display:none}
-.ws-nb-head{display:flex;align-items:flex-start;justify-content:space-between;gap:.8rem;flex-wrap:wrap;padding:.7rem .85rem;border-bottom:1px solid var(--ws-line);background:var(--ws-surface)}
-.ws-nb-title h2{font-size:1.125rem}
-.ws-nb-lead{margin:.15rem 0 0;color:var(--ws-muted);font-size:0.875rem;line-height:1.9;max-width:60ch}
-.ws-nb-kernel{display:inline-flex;align-items:center;gap:.45rem;padding:.25rem .7rem;border:1px solid var(--ws-line);border-radius:999px;background:var(--ws-sunken);color:var(--ws-text-2);font-size:0.875rem;white-space:nowrap}
+.ws-nb-head{display:flex;align-items:flex-start;justify-content:space-between;gap:var(--ws-space-3);flex-wrap:wrap;padding:var(--ws-space-3) var(--ws-space-4);border-bottom:1px solid var(--ws-line);background:var(--ws-surface)}
+.ws-nb-title h2{font-size:1.25rem;line-height:1.5}
+.ws-nb-lead{margin:.2rem 0 0;color:var(--ws-muted);font-size:0.9375rem;line-height:1.9;max-width:60ch}
+.ws-nb-side{display:flex;align-items:center;gap:var(--ws-space-2);flex-wrap:wrap;justify-content:flex-end}
+.ws-nb-kernel{display:inline-flex;align-items:center;gap:.45rem;padding:.3rem .75rem;border:1px solid var(--ws-line);border-radius:999px;background:var(--ws-sunken);color:var(--ws-text-2);font-size:0.9375rem;white-space:nowrap}
 .ws-nb-kernel__dot{width:8px;height:8px;border-radius:50%;background:var(--ws-line-strong);flex:0 0 auto}
 .ws-nb-kernel__dot[data-state=idle]{background:var(--ws-ok)}
 .ws-nb-kernel__dot[data-state=busy],.ws-nb-kernel__dot[data-state=starting]{background:var(--ws-accent);animation:ws-blink 1.2s ease-in-out infinite}
 .ws-nb-kernel__dot[data-state=interrupted]{background:var(--ws-secondary)}
 .ws-nb-kernel__dot[data-state=error],.ws-nb-kernel__dot[data-state=unavailable]{background:var(--ws-danger)}
 .ws-nb-kernel__meta{color:var(--ws-muted);font-size:0.875rem}
-.ws-nb-toolbar{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;padding:.45rem .85rem;border-bottom:1px solid var(--ws-line);background:var(--ws-surface)}
-.ws-nb-toolbar__group{display:flex;gap:.3rem;flex-wrap:wrap;padding-inline-end:.5rem;border-inline-end:1px solid var(--ws-line)}
-.ws-nb-toolbar__group:last-of-type{border-inline-end:0}
-.ws-nb-save{margin:0;margin-inline-start:auto;font-size:0.875rem;color:var(--ws-muted);min-height:1.2em;max-width:34ch;text-align:end}
+/* Two groups, one job each: the document controls read as words on the left,
+   the run controls are icons on the right with the label in their tooltip. */
+.ws-nb-toolbar{display:flex;align-items:center;gap:var(--ws-space-3);flex-wrap:wrap;padding:var(--ws-space-2) var(--ws-space-4);border-bottom:1px solid var(--ws-line);background:var(--ws-surface)}
+.ws-nb-toolbar__group{display:flex;align-items:center;gap:var(--ws-space-1);flex-wrap:wrap}
+.ws-nb-toolbar__group--run{margin-inline-start:auto;gap:var(--ws-space-1)}
+.ws-nb-toolbar .ws-tool{min-height:36px;font-size:1rem}
+.ws-nb-toolbar .ws-tool--icon{width:38px;height:38px;min-height:38px;padding:0}
+.ws-nb-save{margin:0;font-size:0.875rem;color:var(--ws-muted);min-height:1.2em;max-width:34ch;text-align:end}
 .ws-nb-save[data-state=saved]{color:var(--ws-ok)}
 .ws-nb-save[data-state=saving],.ws-nb-save[data-state=pending]{color:#6B4C00}
 .ws-nb-save[data-state=error],.ws-nb-save[data-state=conflict]{color:var(--ws-danger);font-weight:600}
-.ws-nb-cells{display:flex;flex-direction:column;gap:.7rem;flex:1 1 auto;min-height:0;overflow:auto;padding:.85rem;scroll-behavior:smooth}
+.ws-nb-cells{display:flex;flex-direction:column;gap:var(--ws-space-2);flex:1 1 auto;min-height:0;overflow:auto;padding:var(--ws-space-3) var(--ws-space-4);scroll-behavior:smooth}
+.ws-nb-cells>*{flex:0 0 auto}
 .ws-nb-cell{border:1px solid var(--ws-line);border-radius:10px;background:var(--ws-surface);box-shadow:0 1px 0 rgba(40,18,62,.03);overflow:hidden}
 .ws-nb-cell.is-selected{border-color:var(--ws-primary-line);box-shadow:0 0 0 2px var(--ws-primary-soft)}
 .ws-nb-cell.is-running{border-color:var(--ws-accent);box-shadow:0 0 0 2px var(--ws-accent-soft)}
@@ -1006,17 +1022,17 @@ button.ws-problem:hover,button.ws-problem:focus-visible{background:var(--ws-seco
 .ws-nb-cell.is-running .ws-nb-cell__index::after{content:"…";margin-inline-start:.2rem;color:var(--ws-accent);animation:ws-blink 1.1s ease-in-out infinite}
 .ws-nb-cell__type{font:600 0.875rem/1.6 ui-monospace,monospace;letter-spacing:.1em;color:var(--ws-muted);text-transform:uppercase}
 .ws-nb-cell__tools{display:flex;gap:.15rem;margin-inline-start:auto}
-.ws-nb-cell__tool{width:26px;height:26px;display:inline-flex;align-items:center;justify-content:center;border:1px solid transparent;border-radius:6px;background:transparent;color:var(--ws-muted);font:0.875rem/1 ui-monospace,monospace;cursor:pointer}
+.ws-nb-cell__tool{width:30px;height:30px;display:inline-flex;align-items:center;justify-content:center;border:1px solid transparent;border-radius:6px;background:transparent;color:var(--ws-muted);font:0.875rem/1 ui-monospace,monospace;cursor:pointer}
 .ws-nb-cell__tool:hover:not(:disabled){border-color:var(--ws-line-strong);background:var(--ws-primary-soft);color:var(--ws-primary-strong)}
 .ws-nb-cell__tool:disabled{opacity:.35;cursor:not-allowed}
-.ws-nb-source{display:block;width:100%;box-sizing:border-box;min-height:74px;max-height:60vh;resize:vertical;padding:.55rem .7rem;border:0;background:var(--ws-code-bg);color:var(--ws-code-text);font:0.875rem/1.75 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;tab-size:4;white-space:pre;overflow:auto}
+.ws-nb-source{display:block;width:100%;box-sizing:border-box;min-height:76px;max-height:60vh;resize:vertical;padding:.6rem .75rem;border:0;background:var(--ws-code-bg);color:var(--ws-code-text);font:1rem/1.75 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;tab-size:4;white-space:pre;overflow:auto}
 .ws-nb-source:focus{outline:none;background:#FFFDF7}
-.ws-nb-source--md{white-space:pre-wrap;font-family:inherit;font-size:0.875rem;direction:rtl;text-align:start}
+.ws-nb-source--md{white-space:pre-wrap;font-family:inherit;font-size:1rem;line-height:1.9;direction:rtl;text-align:start}
 .ws-nb-md-toggle{margin:.35rem .6rem 0;padding:.15rem .5rem;border:1px solid var(--ws-line);border-radius:6px;background:var(--ws-surface);color:var(--ws-text-2);font:inherit;font-size:0.875rem;cursor:pointer}
 .ws-nb-md-toggle:hover{border-color:var(--ws-primary-line);background:var(--ws-primary-soft)}
 .ws-nb-cell[data-md-mode=preview]>.ws-nb-source{display:none}
 .ws-nb-cell[data-md-mode=edit]>.ws-md{display:none}
-.ws-md{padding:.35rem .7rem .6rem;color:var(--ws-text);font-size:0.875rem;line-height:1.95}
+.ws-md{padding:.35rem .75rem .6rem;color:var(--ws-text);font-size:1rem;line-height:1.95}
 .ws-md-h{margin:.2rem 0;font-size:.95rem}
 .ws-md-p{margin:.15rem 0}
 .ws-md-muted{color:var(--ws-muted)}
@@ -1031,7 +1047,10 @@ button.ws-problem:hover,button.ws-problem:focus-visible{background:var(--ws-seco
 .ws-nb-out__block{display:grid;gap:.15rem;padding:.4rem .6rem;border-top:1px solid var(--ws-code-line)}
 .ws-nb-out__block:first-child{border-top:0}
 .ws-nb-out__label{font:600 0.875rem/1.6 ui-monospace,monospace;letter-spacing:.12em;text-transform:uppercase;color:var(--ws-muted)}
-.ws-nb-out__text{margin:0;padding:0;border:0;background:transparent;color:var(--ws-text);font:0.875rem/1.75 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere;direction:ltr;text-align:left;max-height:340px;overflow:auto}
+/* A long output scrolls inside its own block. The cap is driven by the line
+   count the cell reports, so a 400-line traceback cannot push the next cell
+   out of the panel and a two-line print does not leave a scrollbar. */
+.ws-nb-out__text{margin:0;padding:0;border:0;background:transparent;color:var(--ws-text);font:0.9375rem/1.7 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere;direction:ltr;text-align:left;max-height:calc(var(--ws-nb-out-lines,24) * 1.7em);overflow:auto}
 .ws-nb-out__text--err{color:var(--ws-danger)}
 .ws-nb-out__text--value{color:var(--ws-primary-strong);font-weight:600}
 .ws-nb-out__note{margin:0;padding:.1rem .6rem .4rem;color:#6B4C00;font-size:0.875rem}
@@ -1044,7 +1063,7 @@ button.ws-problem:hover,button.ws-problem:focus-visible{background:var(--ws-seco
   .ws-nb-cell__tool{width:30px;height:30px}
   .ws-nb-save{margin-inline-start:0;text-align:start;max-width:none}
   .ws-nb-cells{padding:.55rem}
-  .ws-nb-source{min-height:90px;font-size:0.875rem}
+  .ws-nb-source{min-height:90px;font-size:0.9375rem}
 }
 
 /* ---------------------------------------------------------------------------

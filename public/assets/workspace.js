@@ -564,6 +564,9 @@
   root.querySelector('[data-ws-upload]').addEventListener('change', refreshUploads);
   root.querySelector('[data-ws-zip]').addEventListener('change', refreshUploads);
   const binary = name => /\.(png|joblib|pkl|npy|npz)$/i.test(name);
+  // A notebook is a file like any other for the explorer and the tabs, but it
+  // is edited by notebook.js: the cell document, not the JSON it is stored in.
+  const notebookFile = name => /\.ipynb$/i.test(name || '');
   const pathValid = path => typeof path === 'string' && path.length <= 160 && /^[A-Za-z0-9_][A-Za-z0-9_. /-]*$/.test(path) && path.split('/').every(p => p && !p.startsWith('.') && p.trim() === p);
   const encode = text => { const bytes = new TextEncoder().encode(text); let raw = ''; for (const byte of bytes) raw += String.fromCharCode(byte); return btoa(raw); };
   const decode = data => new TextDecoder('utf-8', {fatal: true}).decode(Uint8Array.from(atob(data), c => c.charCodeAt(0)));
@@ -580,7 +583,9 @@
       if (!['explorer', 'sidebar', 'bottom', 'find', 'versions', 'project-settings', 'collapse-tree', 'clear-output'].includes(button.dataset.wsAction)) button.disabled = !ready || locked;
     });
     const budgetSpent = runBudget !== null && runBudget.limit > 0 && runBudget.remaining === 0;
-    buttons.run.disabled = !ready || locked || !runner || budgetSpent;
+    // A notebook runs its cells through its own kernel; the Python runner
+    // executes one entry file and would only be confused by an .ipynb.
+    buttons.run.disabled = !ready || locked || !runner || budgetSpent || (notebookActive() && notebookFile(selected));
     setActionLabel(buttons.run, active() ? 'بررسی وضعیت اجرا' : requestKey ? 'تلاش مجدد' : budgetSpent ? 'سهمیهٔ اجرا تکمیل شد' : 'اجرا');
     buttons.cancel.disabled = !ready || locked || !active();
     if (termEl('stop')) termEl('stop').disabled = !ready || !active();
@@ -592,7 +597,9 @@
     commandInput.disabled = commandSubmit.disabled = !ready || locked || !runner || active() || requestKey !== null || !(termSession && termSession.state === 'open');
     buttons.upload.disabled = !ready || locked || !uploadsValid;
     setActionLabel(buttons.upload, busy ? 'در حال پردازش…' : 'بارگذاری فایل‌های انتخابی');
-    buttons.save.disabled = !ready || locked || !selected || binary(selected) || datasetPaths.has(selected) || code.disabled;
+    // A notebook's file is saved even though its textarea is empty: the cell
+    // document is what gets written.
+    buttons.save.disabled = !ready || locked || !selected || binary(selected) || datasetPaths.has(selected) || (code.disabled && !(notebookActive() && notebookFile(selected)));
     // A plan without version history has no commits either; the same policy
     // the version panel reads decides it, and the server refuses regardless.
     if (buttons.commit) buttons.commit.disabled = !ready || locked || Boolean(versionPolicy && versionPolicy.enabled === false && versionPolicy.plan !== 'pro');
@@ -675,6 +682,7 @@
     editorPainted();
   }
   function stashBuffer() {
+    if (selected && notebookFile(selected)) return;
     if (selected && files[selected]?.kind === 'file' && !code.disabled && !binary(selected)) {
       buffers.set(selected, code.value);
       if (datasetPaths.has(selected)) return;
@@ -737,6 +745,63 @@
     dirtySet.add(selected);
     syncDirty();
   }
+  /* ---- Notebook surface -------------------------------------------------
+     One document at a time is shown, and it is the file the tabs selected.
+     workspace.js owns the tabs and the toolbar; notebook.js owns the cells, the
+     kernel and the .ipynb write. They talk through the notebook element only:
+     `ws:notebook` carries an instruction down, `ws:notebook-state` reports
+     back whether the file on disk is behind the cells on screen. */
+  const notebookRoot = () => root.querySelector('[data-ws-notebook]');
+  const notebookActive = () => { const box = notebookRoot(); return Boolean(box && !box.hidden); };
+  function notebookTell(detail) {
+    const box = notebookRoot();
+    if (!box) return false;
+    box.dispatchEvent(new CustomEvent('ws:notebook', {detail}));
+    return true;
+  }
+  function setNotebookSurface(on, path) {
+    const box = notebookRoot();
+    if (!box) return;
+    const main = box.closest('.ws-main');
+    if (on) {
+      if (main) main.dataset.wsMode = 'notebook';
+      box.hidden = false;
+      notebookTell({type: 'open', path});
+    } else {
+      if (!box.hidden) notebookTell({type: 'close', path: box.dataset.wsNbPath || ''});
+      box.hidden = true;
+      if (main) delete main.dataset.wsMode;
+    }
+  }
+  /* The .ipynb is written through the notebook's own save, because the cells
+     are the source of truth and only notebook.js has them. On success the
+     project revision and the file's bytes in this tab move together, so a
+     later project save writes the same notebook the server already holds. */
+  async function saveNotebook() {
+    const path = selected;
+    const ask = {type: 'save', path};
+    ask.done = new Promise((resolve, reject) => { ask.resolve = resolve; ask.reject = reject; });
+    if (!notebookTell(ask)) throw new Error('نوتبوک باز نیست.');
+    setSync('dirty', 'در حال نوشتن فایل نوتبوک');
+    try {
+      const answer = await ask.done;
+      if (files[path]) files[path].data = answer.data;
+      revision = answer.revision;
+      dirtySet.delete(path);
+      syncDirty();
+      setSync('saved', '');
+      message('نوتبوک «' + path + '» ذخیره شد؛ نسخه ' + revision.toLocaleString('fa-IR') + '.', 'success');
+      refreshButtons();
+      return answer;
+    } catch (error) {
+      dirtySet.add(path);
+      syncDirty();
+      setSync('error', error.message);
+      message('ذخیرهٔ نوتبوک انجام نشد: ' + error.message, 'error');
+      refreshButtons();
+      throw error;
+    }
+  }
   /* Loads a file's text into the editor without ever writing it back: a switch
      to another tab is not an edit. */
   function loadFile(name, allowDirectory) {
@@ -746,24 +811,27 @@
     const item = files[selected];
     const preview = root.querySelector('[data-ws-image-preview]');
     const scroller = root.querySelector('[data-ws-code-wrap]');
+    const notebook = Boolean(item?.kind === 'file' && notebookFile(selected));
     code.readOnly = datasetPaths.has(selected) || downloading !== null;
-    code.disabled = !item || item.kind === 'directory' || binary(selected);
+    code.disabled = !item || item.kind === 'directory' || binary(selected) || notebook;
     code.value = '';
-    if (item && item.kind === 'file' && !binary(selected)) {
+    if (item && item.kind === 'file' && !binary(selected) && !notebook) {
       if (buffers.has(selected)) code.value = buffers.get(selected);
       else {
         try { code.value = decode(item.data); }
         catch (_) { code.disabled = true; message('فایل UTF-8 نیست؛ بدون تبدیل دانلود کنید.'); }
       }
     }
-    if (item && item.kind === 'file' && !binary(selected)) code.disabled = false;
+    if (item && item.kind === 'file' && !binary(selected) && !notebook) code.disabled = false;
     download.hidden = !item || item.kind !== 'file';
     download.href = '/workspace/download?id=' + project + '&file=' + encodeURIComponent(selected);
     if (previewUrl) URL.revokeObjectURL(previewUrl); previewUrl = null;
     if (preview) preview.hidden = true;
     if (scroller) scroller.hidden = false;
-    const ipynbBar = root.querySelector('[data-ws-ipynb-bar]');
-    if (ipynbBar) ipynbBar.hidden = !(item?.kind === 'file' && /\.ipynb$/i.test(selected));
+    // Selecting an .ipynb shows the cell surface in place of the code frame;
+    // any other file puts the code frame back. The path is the whole contract
+    // with notebook.js — it reads the document for that file from the server.
+    setNotebookSurface(notebook, selected);
     if (item?.kind === 'file' && /\.png$/i.test(selected)) {
       previewUrl = pngUrl(item.data);
       if (previewUrl && preview) { root.querySelector('[data-ws-image]').src = previewUrl; preview.hidden = false; scroller.hidden = true; }
@@ -1032,6 +1100,7 @@
      version conflict is reported as such, and the older side is never written
      over the newer one. */
   async function save() {
+    if (notebookActive() && notebookFile(selected)) return saveNotebook();
     commitEditor();
     try {
       const state = await request('/workspace/save', form({files: JSON.stringify(files)}));
@@ -2794,7 +2863,11 @@
   })();
   actionNodes.forEach(node => node.addEventListener('click', () => act(node.dataset.wsAction)));
   code.addEventListener('input', () => { markDirty(); updateLines(); refreshButtons(); });
-  code.addEventListener('scroll', () => { lines.scrollTop = code.scrollTop; editorScrolled(); });
+  // One scroll box: the frame around the code, not the textarea inside it. The
+  // textarea is sized to its text, so it never scrolls and never carries an
+  // offset of its own for the rest of the editor to disagree with.
+  const codeScroller = () => root.querySelector('[data-ws-code-wrap]');
+  codeScroller()?.addEventListener('scroll', editorScrolled);
   code.addEventListener('click', cursorLabel);
   code.addEventListener('keyup', event => { if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'PageUp', 'PageDown'].includes(event.key)) cursorLabel(); });
   code.addEventListener('select', cursorLabel);
@@ -3497,8 +3570,7 @@
     for (let i = 1; i < wanted; i++) offset += list[i - 1].length + 1;
     code.focus();
     code.setSelectionRange(offset, offset);
-    code.scrollTop = Math.max(0, (wanted - 3) * lineHeight());
-    lines.scrollTop = code.scrollTop;
+    revealLine(wanted);
     cursorLabel(); refreshBracketMarks(); paintCode(); editorScrolled();
     return true;
   }
@@ -3576,17 +3648,17 @@
         : (dark ? '#7C7189' : '#B9AFC4');
       context.fillRect(4 + indent * unit * 0.9, i * rowHeight, Math.max(1, length * unit), Math.max(1, rowHeight - 0.4));
     }
-    const total = Math.max(1, code.scrollHeight);
-    const viewTop = (code.scrollTop / total) * height;
-    const viewHeight = Math.max(6, (code.clientHeight / total) * height);
+    const box = editorScrollNode;
+    const total = Math.max(1, box ? box.scrollHeight : 1);
+    const viewTop = ((box ? box.scrollTop : 0) / total) * height;
+    const viewHeight = Math.max(6, ((box ? box.clientHeight : height) / total) * height);
     context.fillStyle = dark ? 'rgba(255,255,255,.10)' : 'rgba(106,13,173,.08)';
     context.fillRect(0, viewTop, width, viewHeight);
   }
   minimapNode?.addEventListener('click', event => {
     const bounds = minimapNode.getBoundingClientRect();
     const ratio = Math.min(1, Math.max(0, (event.clientY - bounds.top) / bounds.height));
-    code.scrollTop = Math.max(0, ratio * code.scrollHeight - code.clientHeight / 2);
-    lines.scrollTop = code.scrollTop;
+    if (editorScrollNode) editorScrollNode.scrollTop = Math.max(0, ratio * editorScrollNode.scrollHeight - editorScrollNode.clientHeight / 2);
     editorScrolled();
   });
 
@@ -3618,8 +3690,12 @@
   }
   function renderSticky() {
     if (!stickyNode || stickyNode.hidden) return;
+    // The minimap reads the frame that actually scrolls. The line highlight
+    // below sits in the text's own coordinates, so it takes the row and the
+    // scroll offset from the same box the reader moves.
+    const scrolled = editorScrollNode ? editorScrollNode.scrollTop : 0;
     const list = code.value.split('\n');
-    const first = Math.min(list.length - 1, Math.max(0, Math.floor(code.scrollTop / lineHeight())));
+    const first = Math.min(list.length - 1, Math.max(0, Math.floor(scrolled / lineHeight())));
     const current = list[first] || '';
     const currentIndent = current.length - current.trimStart().length;
     let label = '';
@@ -3637,13 +3713,29 @@
     if (!visible || !selected || code.disabled) { lineHighlight.hidden = true; return; }
     const row = code.value.slice(0, code.selectionStart).split('\n').length - 1;
     const height = lineHeight();
-    const top = 12 + row * height - code.scrollTop;
+    // The highlight is a child of the code area, so its top is the row's own
+    // offset — the frame's scroll is already applied to the whole area.
+    const top = 12 + row * height;
     lineHighlight.style.top = top + 'px';
     lineHighlight.style.height = height + 'px';
-    lineHighlight.hidden = top < -height || top > code.clientHeight;
+    const box = editorScrollNode;
+    if (!box) { lineHighlight.hidden = false; return; }
+    lineHighlight.hidden = top + height < box.scrollTop || top > box.scrollTop + box.clientHeight;
   }
   function editorPainted() { renderMinimap(); renderLineHighlight(); renderBreadcrumbs(); renderSticky(); }
   function editorScrolled() { renderSticky(); renderLineHighlight(); renderMinimap(); }
+  // Bring a row into view without moving the caret: the scroll belongs to the
+  // frame, so the row's top is measured against the frame's own scroll offset.
+  function revealLine(row) {
+    const box = editorScrollNode;
+    if (!box) return;
+    const height = lineHeight();
+    const top = 12 + Math.max(0, row - 1) * height;
+    if (top < box.scrollTop + height || top + height > box.scrollTop + box.clientHeight) {
+      box.scrollTop = Math.max(0, top - height * 2);
+    }
+    editorScrolled();
+  }
   function editorCaretMoved() { refreshBracketMarks(); paintCode(); cursorLabel(); }
 
   /* --- Split editor (Professional) -------------------------------------- */
@@ -3683,7 +3775,7 @@
         splitCode.dispatchEvent(new Event('input'));
       }
     });
-    splitCode.addEventListener('scroll', () => { if (splitLines) splitLines.scrollTop = splitCode.scrollTop; });
+    splitWrapNode?.addEventListener('scroll', () => paintSplit());
     ['keyup', 'click', 'select'].forEach(name => splitCode.addEventListener(name, () => { paintSplit(); }));
   }
   function refreshSplitOptions() {
@@ -3726,10 +3818,13 @@
     if (splitLine) {
       const row = splitCode.value.slice(0, splitCode.selectionStart).split('\n').length - 1;
       const height = lineHeight();
-      const top = 12 + row * height - splitCode.scrollTop;
+      const top = 12 + row * height;
       splitLine.style.top = top + 'px';
       splitLine.style.height = height + 'px';
-      splitLine.hidden = !professional() || !setting('line_highlight', true) || top < -height || top > splitCode.clientHeight;
+      const box = splitWrapNode;
+      const scrolled = box ? box.scrollTop : 0;
+      const visible = box ? box.clientHeight : 0;
+      splitLine.hidden = !professional() || !setting('line_highlight', true) || top + height < scrolled || top > scrolled + visible;
     }
   }
   function stashSplitPane() {
@@ -4632,29 +4727,16 @@
   termNewButton?.addEventListener('click', () => { termAddTab(true); if (activeTerminal) commandInput?.focus(); });
 
   /* ---- Notebook file bridge ------------------------------------------ */
-  function openNotebookMode() {
-    const switcher = root.querySelector('[data-ws-nb-switch="notebook"]');
-    if (switcher) switcher.click();
-  }
-  root.querySelector('[data-ws-ipynb-open]')?.addEventListener('click', openNotebookMode);
-  root.querySelector('[data-ws-ipynb-import]')?.addEventListener('click', async event => {
-    if (!selected || !/\.ipynb$/i.test(selected)) return;
-    const button = event.currentTarget;
-    const accepted = await askConfirm({
-      title: 'بارگذاری فایل در نوتبوک',
-      body: 'سلول‌های «' + selected + '» جای سلول‌های فعلی نوتبوک پروژه را می‌گیرند. خروجی‌های ذخیره‌شده پاک می‌شوند و فایل خودش تغییری نمی‌کند.',
-      confirm: 'بارگذاری',
-    });
-    if (!accepted) return;
-    button.disabled = true;
-    try {
-      const data = await request('/workspace/notebook-import', form({path: selected}));
-      message(fa(data.imported) + ' سلول از «' + selected + '» در نوتبوک بارگذاری شد.', 'success');
-      openNotebookMode();
-      document.dispatchEvent(new Event('ws:notebook-changed'));
-    } catch (error) {
-      message(error.message, 'error');
-    } finally { button.disabled = false; }
+  // The notebook reports whether the .ipynb on the server is behind the cells
+  // on screen; that is exactly the tab dot's meaning, so it feeds the same
+  // set the rest of the workspace uses to warn before closing a file.
+  notebookRoot()?.addEventListener('ws:notebook-state', event => {
+    const detail = event.detail || {};
+    if (!detail.path) return;
+    if (detail.dirty) dirtySet.add(detail.path);
+    else if (files[detail.path] && dirtySet.has(detail.path)) dirtySet.delete(detail.path);
+    syncDirty();
+    refreshButtons();
   });
 
   /* ---- Keyboard map --------------------------------------------------- */

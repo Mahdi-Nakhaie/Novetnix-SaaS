@@ -92,6 +92,11 @@ async function test(name, fn) {
     g.reload.disabled = false;
     g.reload.click();
     await drain();
+    // Destructive actions confirm through the page's own dialog now, not the
+    // browser's; the server copy loads only after its button is pressed.
+    assert.strictEqual(dataLoads, before, 'nothing is reloaded before the confirmation');
+    h.dom.querySelector('[data-ws-confirm-ok]').dispatch('click');
+    await drain();
     assert.strictEqual(dataLoads, before + 1, 'the confirmed reload fetched the server copy');
     assert.strictEqual(g.code.value, "print('main')\n", 'the editor shows the server copy');
   });
@@ -126,8 +131,7 @@ async function test(name, fn) {
   });
 
   await test('closing the last tab of a dirty file asks before discarding', async () => {
-    let asked = 0;
-    const h = boot({confirm: () => { asked++; return false; }});
+    const h = boot();
     const g = gui(h);
     await drain();
     g.code.value = "print('unsaved')\n";
@@ -135,8 +139,14 @@ async function test(name, fn) {
     const close = h.dom.querySelector('.ws-filetab__close');
     assert.ok(close, 'the open file has a close control');
     close.click();
-    assert.strictEqual(asked, 1, 'the discard is confirmed first');
+    await drain();
+    const dialog = h.dom.querySelector('[data-ws-confirm-dialog]');
+    assert.ok(dialog && dialog.open, 'the discard is confirmed first');
+    assert.ok(g.text(dialog.querySelector('[data-ws-confirm-body]')).includes('کنار گذاشته'), 'the dialog says what is at risk');
+    h.dom.querySelector('[data-ws-confirm-cancel]').dispatch('click');
+    await drain();
     assert.strictEqual(g.code.value, "print('unsaved')\n", 'declining the confirmation keeps the buffer');
+    assert.ok(h.dom.querySelector('.ws-filetab__close'), 'declining keeps the tab open');
   });
 
   const failed = results.filter(ok => !ok).length;

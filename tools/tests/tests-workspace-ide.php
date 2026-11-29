@@ -150,8 +150,11 @@ ok(str_contains($html,'data-ws-plot-dialog'),'the plot preview is a dialog');
 ok(str_contains($html,'data-ws-plot-image'),'the plot preview shows the image');
 ok(str_contains($html,'data-ws-tabbar-more'),'the open-file tabs have a management menu');
 ok(str_contains($html,'data-ws-menu'),'there is one shared menu');
-ok(str_contains($html,'data-ws-ipynb-bar'),'a notebook file announces what it is');
-ok(str_contains($html,'data-ws-ipynb-import'),'and offers the import action');
+// The notebook is no longer announced by a banner over the JSON: the surface
+// itself lives in the editor, and the tabs decide when it is shown.
+ok(str_contains($html,'data-ws-notebook'),'the notebook surface is part of the editor');
+ok(str_contains($html,'data-ws-nb-cells'),'and holds the cell document');
+ok(!str_contains($html,'data-ws-ipynb-bar'),'nothing asks the reader to import JSON by hand');
 ok(str_contains($html,'data-ws-tree-filter'),'the explorer can filter the tree by name');
 ok(str_contains($html,'data-ws-term-copy'),'the terminal log can be copied');
 ok(str_contains($html,'data-ws-action="clear-output"'),'the output pane can be cleared');
@@ -187,7 +190,7 @@ $manifest=ws_manifest($files);
 q('UPDATE project_workspaces SET files_json=?,bytes=?,revision=revision+1 WHERE project_id=?',[$manifest['json'],$manifest['bytes'],$pid]);
 $before=revision($pid);
 $_POST=['id'=>(string)$pid,'path'=>'analysis.ipynb'];
-$result=nb_import($uid,$pid);
+$result=nb_import($uid,$pid,'analysis.ipynb');
 same(2,$result['imported'],'only code and markdown cells are imported');
 $row=q('SELECT * FROM workspace_notebooks WHERE project_id=? AND user_id=?',[$pid,$uid])->fetch();
 $cells=json_decode((string)$row['cells_json'],true,512);

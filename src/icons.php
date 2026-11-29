@@ -71,6 +71,10 @@ function panel_icon(string $name,int $size=20): string {
         'occurrences'=>'<rect x="3.6" y="5" width="16.8" height="4" rx="1.4"/><rect x="3.6" y="11" width="16.8" height="4" rx="1.4"/><path d="M3.6 19h11.6"/>',
         'minimap'=>'<path d="M4 5.5h8.5M4 9.5h12M4 13.5h6M4 17.5h10"/><path d="M19.5 5v14"/>',
         'search-files'=>'<circle cx="10.4" cy="10.4" r="5.9"/><path d="M14.7 14.7 20 20"/><path d="M6.4 3.4h8"/><path d="M3.4 6.4v-1a2 2 0 0 1 2-2"/>',
+        // The notebook's run controls: play, then play and move on, then play
+        // everything. The bar after each triangle is what tells them apart.
+        'play-next'=>'<path d="M6 5.4v13.2L14.6 12z"/><path d="M18 5.4v13.2"/>',
+        'play-all'=>'<path d="M4.6 5.6v12.8L11.4 12z"/><path d="M11.8 5.6v12.8L18.6 12z"/><path d="M21 5.6v12.8"/>',
     ];
     $body=$paths[$name] ?? $paths['grid'];
     return '<svg viewBox="0 0 24 24" width="'.$size.'" height="'.$size.'" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'.$body.'</svg>';

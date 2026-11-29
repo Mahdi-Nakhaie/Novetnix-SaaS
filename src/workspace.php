@@ -491,15 +491,19 @@ function ws_get(string $path): never {
         // ws_owned() inside the service, before any row is read.
         if ($path==='workspace/notebook') {
             $projectId=(int)($_GET['id'] ?? 0);
+            // The document is the .ipynb the reader opened, named by its path
+            // in the project; the empty path is the project-wide notebook.
+            $document=nb_path((string)($_GET['document'] ?? ''));
             ws_owned($userId,$projectId);
-            ws_reply(200,nb_get($userId,$u,$projectId));
+            ws_reply(200,nb_get($userId,$u,$projectId,$document));
         }
         if ($path==='workspace/notebook-cell') {
             $projectId=(int)($_GET['id'] ?? 0);
             $token=(string)($_GET['token'] ?? '');
             if (!preg_match('/^[a-f0-9-]{36}$/D',$token)) throw new InvalidArgumentException('نشانگر سلول معتبر نیست.');
+            $document=nb_path((string)($_GET['document'] ?? ''));
             ws_owned($userId,$projectId);
-            ws_reply(200,nb_cell_poll($userId,$projectId,$token));
+            ws_reply(200,nb_cell_poll($userId,$projectId,$token,$document));
         }
         // A cross-file search and the two-version comparison are Pro editor
         // capabilities; the gate runs before any project row is read, so a Free
@@ -742,7 +746,7 @@ function ws_purge(int $userId): never {
             q('DELETE FROM workspace_runs WHERE project_id=?',[$projectId]);
             // The notebook row goes with the project; its sandbox is stopped
             // once this transaction commits, so a slow runner cannot block it.
-            $notebookKernel=nb_purge_row($userId,$projectId);
+            $notebookKernels=nb_purge_row($userId,$projectId);
             foreach (['project_tag_links','project_notes','project_tasks'] as $table) if (ws_table_exists($table)) q('DELETE FROM '.$table.' WHERE project_id=? AND owner_id=?',[$projectId,$userId]);
             if (q('DELETE FROM project_workspaces WHERE project_id=? AND deleted_at IS NOT NULL',[$projectId])->rowCount()!==1) throw new RuntimeException('Workspace delete refused.');
             if (q('DELETE FROM projects WHERE id=? AND user_id=?',[$projectId,$userId])->rowCount()!==1) throw new RuntimeException('Project delete refused.');
@@ -750,7 +754,7 @@ function ws_purge(int $userId): never {
         } catch (Throwable $e) { if ($pdo->inTransaction()) $pdo->rollBack(); throw $e; }
     } catch (InvalidArgumentException $e) { $message=$e->getMessage(); $kind='error'; }
     catch (Throwable $e) { $message='حذف دائمی انجام نشد؛ پروژه و فایل‌های آن حفظ شدند.'; $kind='error'; }
-    nb_kernel_stop($userId,$notebookKernel ?? null);
+    nb_kernels_stop($userId,$notebookKernels ?? []);
     // The private dataset files belong to the project too. They are removed
     // only once the rows are committed, so a rollback never loses them.
     foreach ($imports as $job) { try { hf_erase($job); } catch (Throwable $e) { error_log('dataset erase failed: '.$e->getMessage()); } }

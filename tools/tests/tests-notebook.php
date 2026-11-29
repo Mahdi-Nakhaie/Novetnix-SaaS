@@ -180,16 +180,90 @@ echo "\n-- rendered surface\n";
 $render = request(['uid' => $alice, 'method' => 'RENDER', 'id' => $pid]);
 foreach ([
     'data-ws-notebook' => 'the notebook surface is rendered',
-    'data-ws-nb="run-all"' => 'Run All is a real control',
-    'data-ws-nb="interrupt"' => 'Interrupt Kernel is a real control',
+    'data-ws-nb="run"' => 'Run Cell is a real control',
+    'data-ws-nb="run-next"' => 'Run Cell and Next is a real control',
+    'data-ws-nb="run-all"' => 'Run All Cells is a real control',
     'data-ws-nb="restart"' => 'Restart Kernel is a real control',
-    'data-ws-nb="shutdown"' => 'Shutdown Kernel is a real control',
     'data-ws-nb="add-code"' => 'Add Code Cell is a real control',
     'data-ws-nb="add-markdown"' => 'Add Markdown Cell is a real control',
-    'data-ws-nb="clear-all"' => 'Clear Outputs is a real control',
+    'data-ws-nb="up"' => 'Move Cell Up is a real control',
+    'data-ws-nb="down"' => 'Move Cell Down is a real control',
+    'data-ws-nb="type"' => 'Change Cell Type is a real control',
+    'data-ws-nb="remove"' => 'Delete Cell is a real control',
+    'data-ws-nb="clear"' => 'Clear Output is a real control',
     'data-ws-nb-state' => 'Kernel Status is shown',
+    'data-ws-nb-save' => 'the save state of the file is shown',
+    'data-ws-nb-interrupt' => 'Interrupt is offered while a cell runs',
     '/assets/notebook.js' => 'the notebook script is loaded',
+    'data-ws-nb-kernel-box' => 'the kernel has its own status chip',
+    'ws-nb-toolbar__group--run' => 'the run controls are grouped apart from the document controls',
 ] as $needle => $label) ok(str_contains($render['raw'], $needle), $label);
+ok(!str_contains($render['raw'], 'data-ws-nb-switch'), 'the notebook is not a mode the reader has to switch into');
+ok(!str_contains($render['raw'], 'data-ws-ipynb-bar'), 'the raw JSON is never offered as an editor view');
+
+// ==== One document per .ipynb ==============================================
+
+// The notebook is opened by clicking a file, so a project may hold several
+// notebooks at once. These cases prove the document follows the path: the
+// cells come from that file, saving one file leaves the other alone, and the
+// write produces a real nbformat document rather than the editor's JSON.
+echo "\n-- one document per file\n";
+$nb = ['cells' => [
+    ['cell_type' => 'code', 'id' => 'aaaaaaaa-1111-4111-8111-111111111111', 'metadata' => ['tags' => ['demo']],
+     'source' => ["x = 10\n", 'print(x)'], 'execution_count' => null, 'outputs' => []],
+    ['cell_type' => 'markdown', 'id' => 'bbbbbbbb-2222-4222-8222-222222222222', 'metadata' => [],
+     'source' => ['# عنوان']],
+], 'metadata' => ['kernelspec' => ['name' => 'python3', 'display_name' => 'Python 3']], 'nbformat' => 4, 'nbformat_minor' => 5];
+$filesPid = project($alice, [
+    'analysis.ipynb' => json_encode($nb, JSON_UNESCAPED_UNICODE),
+    'other.ipynb' => json_encode(['cells' => [['cell_type' => 'code', 'id' => 'cccccccc-3333-4333-8333-333333333333',
+        'metadata' => [], 'source' => ['print("other")'], 'execution_count' => null, 'outputs' => []]],
+        'metadata' => [], 'nbformat' => 4, 'nbformat_minor' => 5], JSON_UNESCAPED_UNICODE),
+    'notes.txt' => 'not a notebook',
+]);
+$fileDoc = get($alice, 'workspace/notebook', ['id' => $filesPid, 'document' => 'analysis.ipynb'])['json'] ?? [];
+same($fileDoc['path'] ?? null, 'analysis.ipynb', 'the document is read for the file that was clicked');
+same(array_column($fileDoc['cells'] ?? [], 'type'), ['code', 'markdown'], 'the cells come from the .ipynb, not from a starter template');
+same($fileDoc['cells'][0]['source'] ?? null, "x = 10\nprint(x)", 'cell source is joined from its lines exactly');
+same($fileDoc['revision'] ?? null, 1, 'a file-backed notebook starts at revision 1');
+
+$edited = post($alice, 'workspace/notebook-save', ['id' => $filesPid, 'document' => 'analysis.ipynb', 'revision' => 1,
+    'cells' => json_encode([
+        ['id' => $fileDoc['cells'][0]['id'], 'type' => 'code', 'source' => "x = 10\ny = 20\nprint(x + y)"],
+        ['id' => $fileDoc['cells'][1]['id'], 'type' => 'markdown', 'source' => '# عنوان'],
+        ['id' => nb_uuid(), 'type' => 'code', 'source' => 'print("added")'],
+    ])]);
+same($edited['status'], 200, 'the file document accepts a save');
+
+$written = post($alice, 'workspace/notebook-file-save', ['id' => $filesPid, 'document' => 'analysis.ipynb']);
+same($written['status'], 200, 'the .ipynb can be written');
+$ipynb = json_decode((string)base64_decode((string)($written['json']['data'] ?? ''), true), true);
+ok(is_array($ipynb), 'the written file is JSON');
+same($ipynb['nbformat'] ?? null, 4, 'the written file is nbformat 4');
+same(count($ipynb['cells'] ?? []), 3, 'every cell is written');
+same($ipynb['cells'][0]['cell_type'] ?? null, 'code', 'cell types are written');
+same(implode('', $ipynb['cells'][0]['source'] ?? []), "x = 10\ny = 20\nprint(x + y)", 'cell source is written in nbformat line form');
+ok(isset($ipynb['cells'][0]['id']) && strlen((string)$ipynb['cells'][0]['id']) === 36, 'every cell keeps an id');
+same($ipynb['metadata']['kernelspec']['name'] ?? null, 'python3', 'the kernelspec names the interpreter that runs it');
+$stored = json_decode((string)base64_decode((string)(nb_project_files($alice, $filesPid)['analysis.ipynb']['data'] ?? ''), true), true);
+same(count($stored['cells'] ?? []), 3, 'the project file now holds the saved notebook');
+
+$otherDoc = get($alice, 'workspace/notebook', ['id' => $filesPid, 'document' => 'other.ipynb'])['json'] ?? [];
+same($otherDoc['path'] ?? null, 'other.ipynb', 'the second file opens its own document');
+same(count($otherDoc['cells'] ?? []), 1, 'the second file is not given the first file\'s cells');
+same($otherDoc['cells'][0]['source'] ?? null, 'print("other")', 'the second file keeps its own source');
+same((int)$otherDoc['revision'], 1, 'the second file has its own revision');
+same((int)(get($alice, 'workspace/notebook', ['id' => $filesPid, 'document' => 'analysis.ipynb'])['json']['revision'] ?? 0), 2,
+     'saving one file does not touch the other');
+
+same(post($alice, 'workspace/notebook-file-save', ['id' => $filesPid, 'document' => 'notes.txt'])['status'], 422,
+     'a path that is not an .ipynb is refused');
+same(post($alice, 'workspace/notebook-file-save', ['id' => $filesPid, 'document' => 'missing.ipynb'])['status'], 422,
+     'a path that is not in the project is refused');
+same(post($alice, 'workspace/notebook-file-save', ['id' => $filesPid])['status'], 422,
+     'a write without a document is refused instead of writing the project-wide notebook');
+same(get($bob, 'workspace/notebook', ['id' => $filesPid, 'document' => 'analysis.ipynb'])['status'], 404,
+     'another account cannot read the document by its path');
 
 // ==== Real kernel ==========================================================
 
@@ -329,10 +403,12 @@ if (!runner_configured()) {
     $pdo = db(); $pdo->beginTransaction();
     $erased = nb_purge_row($alice, $pid);
     $pdo->commit();
-    same($erased, $kernelLive, 'the notebook row yields the kernel it owned');
+    // A project holds one document per .ipynb it has opened, so the purge
+    // yields every kernel it owned, not just the first.
+    ok(is_array($erased) && in_array($kernelLive, $erased, true), 'the notebook rows yield the kernels they owned');
     same((int)q('SELECT COUNT(*) FROM workspace_notebooks WHERE project_id=?', [$pid])->fetchColumn(), 0,
-         'the notebook row is removed with the project');
-    nb_kernel_stop($alice, $erased);
+         'the notebook rows are removed with the project');
+    nb_kernels_stop($alice, $erased);
     $stopped = false;
     try { ws_runner('GET', '/kernels/'.$kernelLive.'?owner='.$alice); }
     catch (WsRunnerMissing $e) { $stopped = true; }

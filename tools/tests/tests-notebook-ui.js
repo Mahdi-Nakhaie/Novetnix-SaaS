@@ -2,8 +2,14 @@
 //
 // The real notebook.js is executed in a small DOM double with a stubbed fetch
 // and a controlled clock, so what is tested is the script that ships: how it
-// renders the document the server returns, in what order it runs cells, how it
-// shows an output and how it escapes markdown. No browser is opened.
+// opens the file the explorer selected, renders the document the server
+// returns, in what order it runs cells, how it shows an output, how it escapes
+// markdown and what it sends when the file is saved. No browser is opened.
+//
+// The workspace only ever talks to this surface through one element: it
+// dispatches `ws:notebook` with an instruction and reads `ws:notebook-state`
+// back. The test drives exactly that contract, so a change that breaks the
+// bridge fails here rather than in a tab.
 
 'use strict';
 const fs = require('fs');
@@ -50,6 +56,11 @@ class El {
     this.dir = '';
     this.selectionStart = 0;
     this.selectionEnd = 0;
+    this.style = {
+      props: {},
+      setProperty(name, value) { this.props[name] = String(value); },
+      getPropertyValue(name) { return this.props[name] || ''; },
+    };
     this.dataset = new Proxy({}, {
       get: (_, key) => this.getAttribute('data-' + kebab(String(key))),
       set: (_, key, value) => { this.setAttribute('data-' + kebab(String(key)), String(value)); return true; },
@@ -80,9 +91,11 @@ class El {
     this.value = this.value.slice(0, start) + text + this.value.slice(end);
     this.selectionStart = this.selectionEnd = start + text.length;
   }
-  focus() { document.activeElement = this; }
+  focus() { document.activeElement = this; document.activeElement?.fire?.('focus'); }
   setSelectionRange(start, end) { this.selectionStart = start; this.selectionEnd = end; }
+  scrollIntoView() { this.scrolled = true; }
   addEventListener(type, handler) { (this.listeners[type] = this.listeners[type] || []).push(handler); }
+  dispatchEvent(event) { (this.listeners[event.type] || []).slice().forEach(handler => handler(event)); return true; }
   async fire(type, event = {}) {
     const detail = Object.assign({type, preventDefault() {}, stopPropagation() {}}, event);
     for (const handler of this.listeners[type] || []) await handler(detail);
@@ -136,36 +149,57 @@ class FormDataDouble {
   get(key) { return Object.prototype.hasOwnProperty.call(this.fields, key) ? this.fields[key] : null; }
 }
 const calls = [];
-let doc = null;
+const docs = {};
+let projectRevision = 40;
 const results = new Map();
 const json = (status, body) => Promise.resolve({
   ok: status >= 200 && status < 300, status,
   headers: {get: () => 'application/json; charset=utf-8'},
   json: () => Promise.resolve(body),
 });
+const query = url => Object.fromEntries(new URL(url, 'https://example.test').searchParams);
 async function fetchStub(url, options) {
   const body = options && options.body ? options.body.fields : {};
   calls.push({url, method: options && options.method, body});
-  if (url.startsWith('/workspace/notebook?id=')) return json(200, JSON.parse(JSON.stringify(doc)));
-  if (url.startsWith('/workspace/notebook-save')) return json(200, {saved: true, revision: (doc.revision += 1)});
+  if (url.startsWith('/workspace/notebook?id=')) {
+    const which = query(url).document || '';
+    const doc = docs[which];
+    if (!doc) return json(422, {error: 'مسیر نوتبوک معتبر نیست.'});
+    return json(200, JSON.parse(JSON.stringify(doc)));
+  }
+  if (url.startsWith('/workspace/notebook-save')) {
+    const doc = docs[body.document];
+    doc.revision += 1;
+    doc.cells = JSON.parse(body.cells);
+    return json(200, {saved: true, revision: doc.revision, path: body.document});
+  }
+  if (url.startsWith('/workspace/notebook-file-save')) {
+    const doc = docs[body.document];
+    if (!doc) return json(422, {error: 'این سند به فایلی از پروژه متصل نیست.'});
+    projectRevision += 1;
+    const written = JSON.stringify({nbformat: 4, cells: doc.cells});
+    return json(200, {saved: true, path: body.document, bytes: written.length, data: Buffer.from(written).toString('base64'), revision: projectRevision});
+  }
   if (url.startsWith('/workspace/notebook-execute')) {
-    const token = 'tok-' + body.cell + '-' + calls.filter(c => c.url.includes('notebook-execute')).length;
+    const token = 'tok-' + body.cell + '-' + calls.filter(call => call.url.includes('notebook-execute')).length;
     results.set(token, {state: 'done', cell: body.cell, execution_count: 1,
       output: {status: 'ok', stdout: 'ran ' + body.cell + '\n', stderr: '', error: '', result: null, images: [], truncated: false}});
     return json(202, {cell: body.cell, token, kernel: {state: 'starting'}, seconds: 10});
   }
   if (url.startsWith('/workspace/notebook-cell')) {
-    const token = decodeURIComponent(url.split('token=')[1]);
+    const token = query(url).token;
     return json(200, results.get(token) || {state: 'running'});
   }
   if (url.startsWith('/workspace/notebook-clear')) {
-    delete doc.outputs[body.cell];
-    if (!body.cell) doc.outputs = {};
+    const doc = docs[body.document];
+    if (body.cell) delete doc.outputs[body.cell]; else doc.outputs = {};
     return json(200, {cleared: body.cell || 'all'});
   }
   if (url.startsWith('/workspace/notebook-interrupt')) return json(200, {kernel: {state: 'interrupted'}});
-  if (url.startsWith('/workspace/notebook-restart')) return json(200, {kernel: {state: 'starting'}, execution_count: 0});
-  if (url.startsWith('/workspace/notebook-shutdown')) return json(200, {kernel: {state: 'stopped'}});
+  if (url.startsWith('/workspace/notebook-restart')) {
+    docs[body.document].kernel = {state: 'starting', execution_count: 0};
+    return json(200, {kernel: {state: 'starting'}, execution_count: 0});
+  }
   return json(404, {error: 'unexpected ' + url});
 }
 
@@ -176,71 +210,91 @@ const main = new El('section'); main.className = 'ws-main';
 const notebook = new El('section'); notebook.className = 'ws-notebook';
 notebook.dataset.wsNotebook = ''; notebook.dataset.wsNbProject = '7'; notebook.hidden = true;
 const head = new El('header'); head.className = 'ws-nb-head';
+const nameNode = new El('h2'); nameNode.dataset.wsNbName = '';
+head.appendChild(nameNode);
 head.appendChild(el('span', {'data-ws-nb-dot': ''}));
 head.appendChild(el('span', {'data-ws-nb-state': ''}));
 head.appendChild(el('span', {'data-ws-nb-meta': ''}));
-const toolbar = new El('div'); toolbar.className = 'ws-nb-toolbar';
 const saveNode = new El('p'); saveNode.dataset.wsNbSave = '';
-toolbar.appendChild(saveNode);
+head.appendChild(saveNode);
+const toolbar = new El('div'); toolbar.className = 'ws-nb-toolbar';
 const cellsNode = new El('div'); cellsNode.dataset.wsNbCells = '';
 const empty = new El('p'); empty.dataset.wsNbEmpty = ''; empty.hidden = true;
-notebook.appendChild(head); notebook.appendChild(toolbar); notebook.appendChild(cellsNode); notebook.appendChild(empty);
-const switchFile = new El('button'); switchFile.dataset.wsNbSwitch = 'file';
-const switchNotebook = new El('button'); switchNotebook.dataset.wsNbSwitch = 'notebook';
+notebook.appendChild(head); notebook.appendChild(toolbar); notebook.appendChild(empty); notebook.appendChild(cellsNode);
 main.appendChild(notebook);
 shell.appendChild(main);
 document.body.appendChild(shell);
-document.body.appendChild(switchFile);
-document.body.appendChild(switchNotebook);
 function el(tag, attributes) {
   const node = new El(tag);
   Object.entries(attributes || {}).forEach(([key, value]) => node.setAttribute(key, value));
   return node;
 }
+// The toolbar exactly as ws_notebook_view() renders it: document actions with
+// words on the left, run actions as icons on the right, and the interrupt
+// control in the header that exists only while a cell runs.
 const toolButtons = {};
-['run', 'run-below', 'run-all', 'interrupt', 'restart', 'shutdown', 'add-code', 'add-markdown', 'clear-all'].forEach(name => {
-  const button = el('button', {'data-ws-nb': name});
-  button.disabled = name === 'interrupt';
+['add-code', 'add-markdown', 'up', 'down', 'type', 'remove', 'clear'].forEach(name => {
+  const button = el('button', {'data-ws-nb': name, 'data-ws-nb-needs': 'cell'});
   toolButtons[name] = button;
   toolbar.appendChild(button);
 });
+['run', 'run-next', 'run-all', 'restart'].forEach(name => {
+  const button = el('button', {'data-ws-nb': name});
+  toolButtons[name] = button;
+  toolbar.appendChild(button);
+});
+const interrupt = el('button', {'data-ws-nb': 'interrupt', 'data-ws-nb-interrupt': ''});
+interrupt.hidden = true;
+toolButtons.interrupt = interrupt;
+head.appendChild(interrupt);
 
-// ---- the document the server returns ------------------------------------
-doc = {
-  project: 7, revision: 4, runner_ready: true, can_run: true, seconds: 10,
-  kernel: {id: 'k-1', state: 'idle', execution_count: 2, error: ''},
-  cells: [
-    {id: cellIds[0], type: 'code', source: 'x = 100'},
-    {id: cellIds[1], type: 'markdown', source: '# عنوان\n**پررنگ** و <script>alert(1)</script>'},
-    {id: cellIds[2], type: 'code', source: 'print(x)'},
-  ],
-  outputs: {[cellIds[0]]: {status: 'error', stdout: '', stderr: '', error: 'NameError: name x is not defined',
-    result: null, images: [], truncated: false}},
-  pending: null,
-};
+// ---- the documents the server returns -----------------------------------
+const makeDoc = (which, cells, outputs) => ({
+  project: 7, path: which, revision: 4, runner_ready: true, can_run: true, seconds: 10,
+  kernel: {id: 'k-' + which, state: 'idle', execution_count: 2, error: ''},
+  cells, outputs, pending: null,
+});
+docs['analysis.ipynb'] = makeDoc('analysis.ipynb', [
+  {id: cellIds[0], type: 'code', source: 'x = 100'},
+  {id: cellIds[1], type: 'markdown', source: '# عنوان\n**پررنگ** و <script>alert(1)</script>'},
+  {id: cellIds[2], type: 'code', source: 'print(x)'},
+], {[cellIds[0]]: {status: 'error', stdout: '', stderr: '', error: 'NameError: name x is not defined',
+  result: null, images: [], truncated: false}});
+docs['other.ipynb'] = makeDoc('other.ipynb', [{id: '99999999-9999-4999-8999-999999999999', type: 'code', source: 'print("other")'}], {});
 
 // ---- run the shipped script ---------------------------------------------
+class CustomEventDouble {
+  constructor(type, init) { this.type = type; this.detail = init && init.detail; }
+  preventDefault() {}
+}
 const context = {
   document, window: {addEventListener() {}, confirm: () => true},
   fetch: fetchStub, FormData: FormDataDouble, crypto: {randomUUID: () => 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'},
-  setTimeout: setTimeoutFake, clearTimeout: clearTimeoutFake, console,
-  encodeURIComponent, Promise, Set, Map, JSON, Object, Array, String, Number, Math, Boolean, Error, Date,
+  setTimeout: setTimeoutFake, clearTimeout: clearTimeoutFake, console, CustomEvent: CustomEventDouble,
+  encodeURIComponent, Promise, Set, Map, JSON, Object, Array, String, Number, Math, Boolean, Error, Date, URL,
 };
 vm.createContext(context);
 vm.runInContext(fs.readFileSync(SCRIPT, 'utf8'), context, {filename: SCRIPT});
 
+const tell = detail => notebook.dispatchEvent(new CustomEventDouble('ws:notebook', {detail}));
+const states = [];
+notebook.addEventListener('ws:notebook-state', event => states.push(event.detail));
+
 (async () => {
-  console.log('-- opening the notebook');
+  console.log('-- opening a notebook file');
   ok(notebook.hidden, 'the notebook surface starts hidden');
-  await switchNotebook.fire('click');
+  calls.length = 0;
+  tell({type: 'open', path: 'analysis.ipynb'});
   await advance(10);
-  ok(!notebook.hidden, 'choosing the notebook shows it');
-  same(main.dataset.wsMode, 'notebook', 'the editor switches to notebook mode');
+  ok(!notebook.hidden, 'opening an .ipynb shows the surface');
+  same(query(calls.find(call => call.url.startsWith('/workspace/notebook?id=')).url).document, 'analysis.ipynb', 'the read names the file it opens');
   same(cellsNode.querySelectorAll('.ws-nb-cell').length, 3, 'every saved cell is rendered');
-  const labels = cellsNode.querySelectorAll('.ws-nb-cell__index').map(node => node.textContent);
-  same(labels, ['[1]', '[2]', '[3]'], 'cells are numbered in document order');
+  same(cellsNode.querySelectorAll('.ws-nb-cell__index').map(node => node.textContent), ['[۱]', '[۲]', '[۳]'], 'cells are numbered in document order');
+  same(nameNode.textContent, 'analysis.ipynb', 'the header names the open file');
   same(notebook.querySelector('[data-ws-nb-state]').textContent, 'هسته: آماده', 'the kernel state is shown in words');
   same(notebook.querySelector('[data-ws-nb-meta]').textContent, '۰۲ اجرا', 'the execution count is shown');
+  same(saveNode.dataset.state, 'saved', 'a file that matches its saved copy says so');
+  same(states.at(-1), {path: 'analysis.ipynb', dirty: false}, 'the tab is told the file is on disk');
 
   console.log('-- markdown');
   const markdown = cellsNode.querySelectorAll('.ws-md')[0];
@@ -260,19 +314,31 @@ vm.runInContext(fs.readFileSync(SCRIPT, 'utf8'), context, {filename: SCRIPT});
   await first.fire('keydown', {key: 'Enter', ctrlKey: true});
   await advance(5000);
   same(calls.filter(call => call.url.includes('notebook-execute')).length, 1, 'Ctrl+Enter starts exactly one cell');
-  same(calls.find(call => call.url.includes('notebook-execute')).body.cell, cellIds[0], 'the focused cell is the one that ran');
-  same(calls.find(call => call.url.includes('notebook-execute')).body.code, 'x = 100', 'the cell text is what the editor holds');
+  const execute = calls.find(call => call.url.includes('notebook-execute'));
+  same(execute.body.cell, cellIds[0], 'the focused cell is the one that ran');
+  same(execute.body.code, 'x = 100', 'the cell text is what the editor holds');
+  same(execute.body.document, 'analysis.ipynb', 'the run names the open notebook');
+  same(query(calls.find(call => call.url.includes('notebook-cell')).url).document, 'analysis.ipynb', 'the poll reads the same notebook');
   const ranOut = cellsNode.querySelector('[data-ws-nb-out="' + cellIds[0] + '"]');
   ok(ranOut.textContent.includes('ran ' + cellIds[0]), 'the new output replaces the old one under the same cell');
   same(notebook.querySelector('[data-ws-nb-state]').textContent, 'هسته: آماده', 'the kernel returns to ready after a cell');
+  same(states.at(-1).dirty, true, 'a new output marks the file as behind its saved copy');
 
-  console.log('-- running everything');
+  console.log('-- running everything and moving on');
   calls.length = 0;
   await toolButtons['run-all'].fire('click');
   await advance(20000);
-  const executed = calls.filter(call => call.url.includes('notebook-execute')).map(call => call.body.cell);
-  same(executed, [cellIds[0], cellIds[2]], 'Run All runs code cells in document order and skips markdown');
-  same(toolButtons['run'].disabled, false, 'the run controls come back when the queue is empty');
+  same(calls.filter(call => call.url.includes('notebook-execute')).map(call => call.body.cell), [cellIds[0], cellIds[2]], 'Run All runs code cells in document order and skips markdown');
+  same(toolButtons.run.disabled, false, 'the run controls come back when the queue is empty');
+  // Run and next: the cell runs, then the following cell takes the focus, so
+  // a reader can walk a notebook with one key.
+  calls.length = 0;
+  await first.fire('focus');
+  await toolButtons['run-next'].fire('click');
+  await advance(5000);
+  same(calls.filter(call => call.url.includes('notebook-execute')).map(call => call.body.cell), [cellIds[0]], 'run and next runs the selected cell only');
+  ok(document.activeElement === cellsNode.querySelector('[data-ws-nb-source="' + cellIds[1] + '"]'), 'run and next moves the focus to the following cell');
+  await first.fire('focus');
 
   console.log('-- autosave');
   calls.length = 0;
@@ -285,38 +351,75 @@ vm.runInContext(fs.readFileSync(SCRIPT, 'utf8'), context, {filename: SCRIPT});
   const savedCells = JSON.parse(saveCall.body.cells);
   same(savedCells[2].source, 'print(x + 1)', 'the saved document holds the new text');
   same(saveCall.body.revision, '4', 'the save names the revision it was built on');
-  same(Object.keys(saveCall.body).sort(), ['cells', 'csrf', 'id', 'revision'], 'autosave sends only the fields the endpoint accepts');
+  same(saveCall.body.document, 'analysis.ipynb', 'the save names the file it belongs to');
+  same(Object.keys(saveCall.body).sort(), ['cells', 'csrf', 'document', 'id', 'revision'], 'autosave sends only the fields the endpoint accepts');
 
-  console.log('-- adding and reordering');
+  console.log('-- writing the .ipynb');
   calls.length = 0;
+  let written = null;
+  tell({type: 'save', path: 'analysis.ipynb', resolve: answer => { written = answer; }, reject: error => { written = {error}; }});
+  await advance(10);
+  const write = calls.find(call => call.url.includes('notebook-file-save'));
+  ok(Boolean(write), 'a save request writes the file');
+  same(write.body.document, 'analysis.ipynb', 'the write names the open file');
+  ok(written && !written.error, 'the workspace gets the answer it waited for');
+  ok(written && typeof written.data === 'string' && written.data.length > 0, 'the answer carries the bytes the server wrote');
+  same(written && written.revision, 41, 'the answer carries the project revision');
+  same(states.at(-1).dirty, false, 'the tab is told the file is now on disk');
+  same(saveNode.dataset.state, 'saved', 'the header agrees with the tab');
+
+  console.log('-- adding, moving and changing a cell');
   await toolButtons['add-markdown'].fire('click');
   same(cellsNode.querySelectorAll('.ws-nb-cell').length, 4, 'a markdown cell can be added');
+  same(cellsNode.querySelectorAll('.ws-nb-cell').map(node => node.dataset.type), ['code', 'markdown', 'markdown', 'code'], 'the new cell lands after the selected one');
   const lastCell = cellsNode.querySelectorAll('.ws-nb-cell')[3];
   await lastCell.querySelector('[data-nb-cell="up"]').fire('click');
-  const types = cellsNode.querySelectorAll('.ws-nb-cell').map(node => node.dataset.type);
-  same(types, ['code', 'markdown', 'markdown', 'code'], 'a cell can be moved up without losing the others');
-
-  console.log('-- clearing');
-  calls.length = 0;
-  await toolButtons['clear-all'].fire('click');
+  same(cellsNode.querySelectorAll('.ws-nb-cell').map(node => node.dataset.type), ['code', 'markdown', 'code', 'markdown'], 'a cell can be moved up without losing the others');
+  ok(Boolean(cellsNode.querySelector('.is-selected')), 'the moved cell stays selected');
+  toolButtons['type'].disabled = false;
+  await toolButtons['type'].fire('click');
   await advance(10);
-  same(cellsNode.querySelectorAll('.ws-nb-out').filter(node => node.textContent).length, 0, 'clear all empties every output');
-  ok(calls.some(call => call.url.includes('notebook-clear')), 'the clear is stored, not only hidden');
+  same(cellsNode.querySelector('.is-selected').dataset.type, 'markdown', 'the selected code cell becomes a markdown cell');
+  await toolButtons['type'].fire('click');
+  await advance(10);
+  same(cellsNode.querySelector('.is-selected').dataset.type, 'code', 'and back again');
+
+  console.log('-- clearing an output');
+  calls.length = 0;
+  const firstIndex = cellsNode.querySelector('[data-ws-nb-source="' + cellIds[0] + '"]');
+  await firstIndex.fire('focus');
+  await toolButtons['clear'].fire('click');
+  await advance(10);
+  same(cellsNode.querySelector('[data-ws-nb-out="' + cellIds[0] + '"]').textContent, '', 'the selected cell loses its output');
+  ok(calls.some(call => call.url.includes('notebook-clear') && call.body.cell === cellIds[0]), 'the clear is stored, not only hidden');
+
+  console.log('-- switching files');
+  calls.length = 0;
+  const third = cellsNode.querySelector('[data-ws-nb-source="' + cellIds[2] + '"]');
+  third.value = 'print("unsaved edit")';
+  await third.fire('input');
+  tell({type: 'open', path: 'other.ipynb'});
+  await advance(20);
+  ok(calls.some(call => call.url.includes('notebook-save') && call.body.document === 'analysis.ipynb'), 'the file that is leaving is flushed before the next one opens');
+  same(query(calls.find(call => call.url.startsWith('/workspace/notebook?id=')).url).document, 'other.ipynb', 'the new file is read by its path');
+  same(cellsNode.querySelectorAll('.ws-nb-cell').length, 1, 'the new file replaces the cells on screen');
+  same(nameNode.textContent, 'other.ipynb', 'the header follows the file');
 
   console.log('-- kernel controls');
-  await toolButtons['shutdown'].fire('click');
-  await advance(10);
-  same(notebook.querySelector('[data-ws-nb-state]').textContent, 'هسته: خاموش', 'shutdown shows the kernel as off');
-
-  console.log('-- a notebook file imported by the workspace reloads the document');
-  // The workspace imports a real .ipynb and tells this surface to reread the
-  // server; what is on screen must be the new document, not the old cells.
+  tell({type: 'open', path: 'analysis.ipynb'});
+  await advance(20);
   calls.length = 0;
-  doc = {...doc, revision: 9, cells: [{id: cellIds[0], type: 'code', source: 'imported = True'}]};
-  document.fire('ws:notebook-changed');
+  await toolButtons['restart'].fire('click');
   await advance(10);
-  ok(calls.some(call => call.url.includes('/workspace/notebook?')), 'the import makes the notebook read the server again');
-  same(cellsNode.querySelectorAll('.ws-nb-cell').map(node => node.dataset.type), ['code'], 'the imported document replaces the cells on screen');
+  const restart = calls.find(call => call.url.includes('notebook-restart'));
+  same(restart.body.document, 'analysis.ipynb', 'restart names the notebook whose kernel it restarts');
+  same(notebook.querySelector('[data-ws-nb-state]').textContent, 'هسته: در حال راه‌اندازی', 'restart shows the kernel starting again');
+  ok(cellsNode.querySelectorAll('.ws-nb-cell').length === docs['analysis.ipynb'].cells.length, 'restarting the kernel keeps every cell and its source');
+
+  console.log('-- closing');
+  tell({type: 'close', path: 'analysis.ipynb'});
+  await advance(10);
+  ok(true, 'closing the surface does not throw on a clean document');
 
   console.log('');
   console.log('notebook-ui: ' + pass + ' passed, ' + fail + ' failed');

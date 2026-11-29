@@ -291,6 +291,26 @@ function db(): PDO {
         // no runtime state that could go stale.
         $notebookMigration=$driver==='mysql' ? '/database/migrations/020_workspace_notebooks.mysql.sql' : '/database/migrations/020_workspace_notebooks.sqlite.sql';
         try { $db->exec(file_get_contents(dirname(__DIR__).$notebookMigration)); } catch (Throwable $e) { }
+        // A notebook belongs to one .ipynb file. The rebuild carries the old
+        // project-wide document over under the empty path, so an environment
+        // that already had a notebook keeps it. Unlike the other migrations
+        // this one has to be asked first: it replaces the table, so re-running
+        // it on every connect would collapse every file's document back into
+        // the empty path. The path column is the mark that it already ran.
+        $notebookPathMigration=$driver==='mysql' ? '/database/migrations/021_notebook_paths.mysql.sql' : '/database/migrations/021_notebook_paths.sqlite.sql';
+        $notebookPathsReady=false;
+        try {
+            if ($driver==='sqlite') {
+                foreach ($db->query('PRAGMA table_info(workspace_notebooks)') as $column) {
+                    if (($column['name'] ?? '')==='path') { $notebookPathsReady=true; break; }
+                }
+            } else {
+                $notebookPathsReady=(bool)$db->query("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='workspace_notebooks' AND COLUMN_NAME='path'")->fetchColumn();
+            }
+        } catch (Throwable $e) { }
+        if (!$notebookPathsReady) {
+            try { $db->exec(file_get_contents(dirname(__DIR__).$notebookPathMigration)); } catch (Throwable $e) { }
+        }
         db_widen_version_sources($db,$driver);
         glossary_backfill_legacy($db);
         glossary_seed_initial_drafts($db);
