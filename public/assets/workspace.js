@@ -1776,6 +1776,9 @@
       finally { busy = false; add.disabled = false; refreshButtons(); await hfRefresh().catch(error => hfText(error.message)); }
     });
     hfDetail.append(add); hfText(data.files.length ? 'فایل‌ها را انتخاب کنید؛ دریافت فقط برای قالب و حجم مجاز فعال است.' : 'این دیتاست فایل کوچک و سازگار با MVP ندارد.');
+    // The details open below the list inside one scroll container, so bring them
+    // to the reader instead of leaving the new panel under the fold.
+    hfDetail.scrollIntoView({block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'});
   }
   async function hfContinue(job) {
     if (downloading) return;
@@ -1818,22 +1821,51 @@
       hfImports.append(card);
     });
   }
-  root.querySelector('[data-hf-search]').addEventListener('submit', async event => {
-    event.preventDefault(); const button = event.currentTarget.querySelector('button'); button.disabled = true; button.textContent = 'در حال جست‌وجو…'; hfResults.setAttribute('aria-busy', 'true'); hfText('در حال جست‌وجوی منابع عمومی…');
+  // One search routine serves both the button and typing. A sequence number
+  // stops a slow answer from replacing the results of a newer query, because
+  // live search can have two requests in flight at once.
+  let searchSeq = 0, searchTimer = 0;
+  async function hfSearch(query) {
+    const seq = ++searchSeq;
+    hfResults.setAttribute('aria-busy', 'true'); hfText('در حال جست‌وجوی منابع عمومی…');
     try {
-      const query = root.querySelector('[data-hf-query]').value.trim();
       const data = await request('/workspace/datasets-search?id=' + project + '&q=' + encodeURIComponent(query));
+      if (seq !== searchSeq) return;
       hfResults.replaceChildren(); hfDetail.hidden = true;
       data.datasets.forEach(dataset => {
         const card = hfNode('article', ''); hfMetadata(dataset, card);
         const inspect = hfNode('button', 'بررسی فایل‌ها'); inspect.className = 'btn btn-outline'; inspect.type = 'button';
-        inspect.addEventListener('click', async () => { inspect.disabled = true; try { await hfShow(dataset.id); } catch (error) { hfText(error.message); } finally { inspect.disabled = false; } });
+        inspect.addEventListener('click', async () => {
+          hfResults.querySelectorAll('article[aria-current]').forEach(other => other.removeAttribute('aria-current'));
+          card.setAttribute('aria-current', 'true');
+          inspect.disabled = true; try { await hfShow(dataset.id); } catch (error) { hfText(error.message); } finally { inspect.disabled = false; }
+        });
+        // The whole card is the target, so choosing a dataset never depends on
+        // hitting a small button; links inside it keep their own behaviour.
+        card.addEventListener('click', event => {
+          if (event.target.closest('a, button, input, label')) return;
+          inspect.click();
+        });
         card.append(inspect); hfResults.append(card);
       });
       if (!data.datasets.length) { const empty = hfNode('p', 'نتیجه‌ای پیدا نشد؛ یک نام کوتاه‌تر یا موضوع دیگری را امتحان کن.'); empty.className = 'ws-dataset-empty'; hfResults.append(empty); }
       hfText(data.datasets.length ? data.datasets.length.toLocaleString('fa-IR') + ' دیتاست پیدا شد؛ برای انتخاب فایل‌ها، جزئیات را بررسی کن.' : 'دیتاست عمومی سازگار با جست‌وجو پیدا نشد.');
-    } catch (error) { hfText(error.message); }
-    finally { button.disabled = false; button.textContent = 'جست‌وجوی دیتاست'; hfResults.setAttribute('aria-busy', 'false'); }
+    } catch (error) { if (seq === searchSeq) hfText(error.message); }
+    finally { if (seq === searchSeq) hfResults.setAttribute('aria-busy', 'false'); }
+  }
+  root.querySelector('[data-hf-search]').addEventListener('submit', event => {
+    event.preventDefault();
+    clearTimeout(searchTimer);
+    const query = root.querySelector('[data-hf-query]').value.trim();
+    if (query.length >= 2) hfSearch(query);
+  });
+  // Typing is the search: after a short pause the list updates on its own, and
+  // the button stays as an explicit way to repeat the same query.
+  root.querySelector('[data-hf-query]').addEventListener('input', event => {
+    clearTimeout(searchTimer);
+    const query = event.currentTarget.value.trim();
+    if (query.length < 2) return;
+    searchTimer = setTimeout(() => hfSearch(query), 400);
   });
   root.querySelector('[data-hf-refresh]').addEventListener('click', () => hfRefresh().catch(error => hfText(error.message)));
   hfRefresh().catch(error => hfText(error.message));

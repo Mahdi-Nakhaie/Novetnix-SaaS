@@ -183,6 +183,23 @@ async function test(name, fn) {
     assert.ok(h.hook('message').textContent.includes('بازیابی شد'), 'the page also reports the restore in its status line');
   });
 
+  await test('typing a dataset query searches on its own and the chosen result stays marked', async () => {
+    const h = boot();
+    await drain();
+    const input = h.dom.querySelector('[data-hf-query]');
+    input.value = 'iris';
+    input.dispatch('input');
+    await sleep(450);
+    await drain();
+    const cards = h.dom.querySelectorAll('[data-hf-results] article');
+    assert.strictEqual(cards.length, 1, 'the list is filled from the typed query, without a button press');
+    cards[0].click();
+    await drain();
+    assert.strictEqual(cards[0].getAttribute('aria-current'), 'true', 'the picked card stays marked beside its details');
+    const detail = h.dom.querySelector('[data-hf-detail]');
+    assert.strictEqual(detail.hidden, false, 'the details of that dataset open below the list');
+  });
+
   const failed = results.filter(([ok]) => !ok);
   console.log(failed.length ? '\n' + failed.length + ' FAILED' : '\nALL WORKSPACE UI CASES PASSED');
   process.exit(failed.length ? 1 : 0);

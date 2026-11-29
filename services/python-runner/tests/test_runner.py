@@ -34,6 +34,25 @@ def job(request_id='p7-0b6a0e0e-1111-4111-8111-111111111111', owner=7, limits=No
     return payload
 
 
+class ManifestTest(unittest.TestCase):
+    """A notebook the workspace stores must not make a payload invalid.
+
+    The workspace has kept .ipynb files since notebooks existed, but the
+    runner's allow-list did not include the extension, so one saved notebook
+    refused every run and every kernel start in that project as a bad request.
+    """
+
+    def test_a_saved_notebook_is_accepted_and_kept(self):
+        notebook = json.dumps({'cells': [], 'metadata': {}, 'nbformat': 4,
+                               'nbformat_minor': 5}).encode()
+        clean = server.manifest({
+            'main.py': {'kind': 'file', 'data': base64.b64encode(b'print(1)').decode()},
+            'analysis.ipynb': {'kind': 'file', 'data': base64.b64encode(notebook).decode()},
+        })
+        self.assertEqual(clean['analysis.ipynb']['kind'], 'file')
+        self.assertEqual(base64.b64decode(clean['analysis.ipynb']['data']), notebook)
+
+
 class JobLimitsTest(unittest.TestCase):
     def test_defaults_apply_when_the_backend_sends_none(self):
         self.assertEqual(server.job_limits({}), server.DEFAULT_LIMITS)

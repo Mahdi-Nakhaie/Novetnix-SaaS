@@ -113,15 +113,17 @@ ok(str_contains($html, '<span class="ws-brand__word" lang="en" dir="ltr">NOVENTI
 ok(str_contains($router, "head_page(\$workspaceId ? 'Noventix Studio'"), 'the editor page carries the same document title');
 ok(!preg_match('~پایتون استودیو|Python Studio~u', $html), 'no surface still calls it Python Studio');
 
-// ── 2. the rail is the leftmost column ──────────────────────────────────────
-echo "\nthe activity rail is the left edge of the workbench\n";
+// ── 2. the rail is the rightmost column ─────────────────────────────────────
+echo "\nthe activity rail is the right edge of the workbench\n";
 foreach ($widths as $width) {
     if ($width > 900) {
-        ok(effective($rules, '.ws-ide', 'direction', $width) === 'ltr',
-            "{$width}px: the workbench lays its columns out in physical order");
+        // The page is RTL, so the first grid track is the physical right edge:
+        // the rail sits on the right and the editor keeps the remaining width.
+        ok(effective($rules, '.ws-ide', 'direction', $width) === 'rtl',
+            "{$width}px: the workbench lays its columns out in reading order, right to left");
         $cols = effective($rules, '.ws-ide', 'grid-template-columns', $width) ?? '';
         ok(str_starts_with(trim($cols), 'var(--ws-activity-w)'),
-            "{$width}px: the first column is the rail, so it is the leftmost surface");
+            "{$width}px: the first column is the rail, so it is the rightmost surface");
     } else {
         $rows = effective($rules, '.ws-ide', 'grid-template-rows', $width) ?? '';
         ok(str_contains($rows, 'auto'), "{$width}px: the rail becomes a strip above the editor");
@@ -224,7 +226,9 @@ foreach ([768, 1024, 1440] as $width) {
         ok(str_contains($cols, 'var(--ws-activity-w)') && str_contains($cols, 'var(--ws-side-w)'),
             "{$width}px: rail, sidebar and editor all keep their own track");
         $side = effective($rules, '.ws-ide', '--ws-side-w', $width) ?? '';
-        ok(px($side) !== null ? px($side) <= 300.0 : true, "{$width}px: the sidebar stays under 300px ({$side})");
+        // The explorer was widened for full dataset titles and long file names;
+        // it still has to leave the editor the larger share of the workbench.
+        ok(px($side) !== null ? px($side) <= 320.0 : true, "{$width}px: the sidebar stays under 320px ({$side})");
     }
 }
 $scroll = effective($rules, '.ws-editor-scroll', 'overflow', 1440) ?? '';

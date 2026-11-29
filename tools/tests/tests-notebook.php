@@ -414,6 +414,44 @@ if (!runner_configured()) {
     catch (WsRunnerMissing $e) { $stopped = true; }
     ok($stopped, 'the kernel named by the deleted row is stopped');
 
+    echo "\n-- a project that holds a notebook still runs\n";
+    // The runner stages the project's files for both a kernel and a job, and
+    // its allow-list used to name every workspace extension except .ipynb.
+    // One saved notebook therefore refused the whole payload, so Python runs
+    // and Notebook cells both failed with an invalid-request answer even
+    // though the code was fine.
+    //
+    // The project this suite already owns is reused instead of a fourth one:
+    // the account is on the free plan, whose ceiling is three, and the point is
+    // the payload's shape, not how many projects exist.
+    $withNb = $pid;
+    // The revival above still holds this project's earlier kernel, and bob's
+    // kernel is live too: the runner fits two, so the slot has to be free
+    // before this case asks for its own.
+    post($alice, 'workspace/notebook-shutdown', ['id' => $pid]);
+    $nbFiles = ws_manifest([
+        'main.py' => ['kind' => 'file', 'data' => base64_encode("x = 500\n")],
+        'notebook.ipynb' => ['kind' => 'file', 'data' => base64_encode(json_encode([
+            'cells' => [['cell_type' => 'code', 'id' => 'dddddddd-4444-4444-8444-444444444444',
+                'metadata' => [], 'execution_count' => null, 'outputs' => [], 'source' => ['value = 21']]],
+            'metadata' => [], 'nbformat' => 4, 'nbformat_minor' => 5,
+        ], JSON_UNESCAPED_UNICODE))],
+    ]);
+    q('UPDATE project_workspaces SET files_json=?, bytes=?, revision=revision+1 WHERE project_id=?',
+      [$nbFiles['json'], $nbFiles['bytes'], $withNb]);
+    $nbFile = get($alice, 'workspace/notebook', ['id' => $withNb, 'document' => 'notebook.ipynb'])['json'] ?? [];
+    $nbCell = code_cell($nbFile);
+    ok($nbCell !== null, 'the .ipynb beside the code opens as its own notebook');
+    // The cell's own source assigns the variable; the next request reads it, so
+    // the assertion also proves the namespace survived between the two calls.
+    run_cell($alice, $withNb, (string)$nbCell, 'value = 21');
+    same(run_cell($alice, $withNb, (string)$nbCell, 'value * 2')['output']['result'] ?? null, '42',
+         'a kernel starts in a project that contains a notebook');
+    same(run_cell($alice, $withNb, (string)$nbCell, "open('notebook.ipynb').read(1)")['output']['result'] ?? null,
+         "'{'", 'the notebook file is staged in the sandbox, not dropped');
+    same(post($alice, 'workspace/notebook-shutdown', ['id' => $withNb])['status'], 200,
+         'the notebook used for this check shuts down');
+
     echo "\n-- the suite leaves nothing behind\n";
     // The second notebook was left running on purpose: it is what proved the two
     // namespaces are separate. Closing it here is the difference between a run

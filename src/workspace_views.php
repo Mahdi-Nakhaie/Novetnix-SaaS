@@ -12,7 +12,7 @@ require_once __DIR__.'/project_productivity_views.php';
 require_once __DIR__.'/icons.php';
 
 function ws_assets(): void {
-    echo '<link rel="stylesheet" href="/assets/workspace.css?v=43"><script src="/assets/workspace.js?v=49" defer></script><script src="/assets/notebook.js?v=3" defer></script>';
+    echo '<link rel="stylesheet" href="/assets/workspace.css?v=44"><script src="/assets/workspace.js?v=50" defer></script><script src="/assets/notebook.js?v=3" defer></script>';
 }
 
 // The notebook is a way of editing a .ipynb file, not a second workspace: it
@@ -31,8 +31,7 @@ function ws_notebook_view(int $id): void {
         '<button type="button" class="ws-tool ws-tool--icon'.$extra.'" data-ws-nb="'.$name.'" data-tip="'.h($title).'" aria-label="'.h($title).'" title="'.h($title).'">'.panel_icon($iconName,20).'</button>';
     echo '<section class="ws-notebook" id="ws-notebook" data-ws-notebook data-ws-nb-project="'.$id.'" aria-labelledby="ws-notebook-title" hidden>';
     echo '<header class="ws-nb-head"><div class="ws-nb-title"><span class="ws-micro-label">JUPYTER NOTEBOOK</span>'
-        .'<h2 id="ws-notebook-title"><span data-ws-nb-name>نوتبوک پایتون</span></h2>'
-        .'<p class="ws-nb-lead">هر سلول در همان هستهٔ زندهٔ این نوتبوک اجرا می‌شود؛ متغیرها، توابع و importها بین سلول‌ها باقی می‌مانند.</p></div>'
+        .'<h2 id="ws-notebook-title"><span data-ws-nb-name>نوتبوک پایتون</span></h2></div>'
         .'<div class="ws-nb-side"><div class="ws-nb-kernel" data-ws-nb-kernel-box><span class="ws-nb-kernel__dot" data-ws-nb-dot aria-hidden="true"></span><span class="ws-nb-kernel__state" data-ws-nb-state role="status" aria-live="polite">هسته: خاموش</span><span class="ws-nb-kernel__meta" data-ws-nb-meta></span></div>'
         // Interrupting belongs beside the kernel it interrupts, and it only
         // exists while something is running, so the toolbar stays calm.

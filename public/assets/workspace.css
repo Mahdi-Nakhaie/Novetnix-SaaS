@@ -21,12 +21,12 @@
   --ws-shadow-1:0 1px 2px #28123E0F;--ws-shadow-2:0 10px 30px -18px #28123E55;
   --ws-ease:cubic-bezier(.2,.7,.3,1);--ws-fast:120ms;--ws-slow:220ms;
   --ws-font-ui:inherit;--ws-font-code:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
-  --ws-dock-h:270px;--ws-side-w:292px;--ws-activity-w:56px;
+  --ws-dock-h:330px;--ws-side-w:312px;--ws-activity-w:56px;
   /* The workbench is a card on the panel surface, not the surface itself. The
      gutter is declared here so the card and the editor height below it always
      agree on how much room the page edges take. */
   --ws-gutter:clamp(0.75rem,1.4vw,1.25rem);
-  display:grid;grid-template-rows:auto auto minmax(0,1fr);gap:var(--ws-space-3);width:100%;max-width:1680px;margin-inline:auto;min-width:0;padding:var(--ws-gutter);
+  display:grid;grid-template-rows:auto auto minmax(0,1fr);gap:var(--ws-space-3);width:100%;max-width:1840px;margin-inline:auto;min-width:0;padding:var(--ws-gutter);
   color:var(--ws-text);font-size:1.0625rem;line-height:1.75;
 }
 .ws-shell[hidden]{display:none}
@@ -87,10 +87,11 @@
 /* One grid for the whole IDE: activity rail, sidebar, its handle, the editor,
    and the dock spanning the bottom. Negative space is a 5px handle, so nothing
    in the editor ever sits against an edge. */
-.ws-ide{display:grid;grid-template-columns:var(--ws-activity-w) minmax(0,var(--ws-side-w)) 5px minmax(0,1fr);grid-template-rows:minmax(0,1fr) 5px minmax(0,var(--ws-dock-h));gap:0;background:var(--ws-surface);border:1px solid var(--ws-line);border-radius:var(--ws-radius-lg);overflow:hidden;min-height:600px;height:calc(100vh - 204px - (var(--ws-gutter) * 2));height:calc(100dvh - 204px - (var(--ws-gutter) * 2));box-shadow:var(--ws-shadow-1);direction:ltr}
+.ws-ide{display:grid;grid-template-columns:var(--ws-activity-w) minmax(0,var(--ws-side-w)) 5px minmax(0,1fr);grid-template-rows:minmax(0,1fr) 5px minmax(0,var(--ws-dock-h));gap:0;background:var(--ws-surface);border:1px solid var(--ws-line);border-radius:var(--ws-radius-lg);overflow:hidden;min-height:600px;height:calc(100vh - 204px - (var(--ws-gutter) * 2));height:calc(100dvh - 204px - (var(--ws-gutter) * 2));box-shadow:var(--ws-shadow-1);direction:rtl}
 /* The workbench lays its columns in reading order — rail, sidebar, editor — so
-   the activity bar is the leftmost surface. Every panel inside returns to the
-   page's own direction; only the axis of the grid is flipped. */
+   in this right-to-left page the activity bar is the rightmost surface. Every
+   panel inside returns to the page's own direction; only the axis of the grid
+   is flipped. */
 .ws-ide>*{direction:rtl}
 .ws-resizer{background:var(--ws-page);border-inline:1px solid var(--ws-line);cursor:col-resize;touch-action:none;position:relative;z-index:2}
 .ws-resizer::after{content:'';position:absolute;inset:0;margin:auto;width:2px;height:22px;background:var(--ws-line-strong);border-radius:2px;transition:background var(--ws-fast) var(--ws-ease)}
@@ -119,7 +120,7 @@
 .ws-activity__badge{position:absolute;top:6px;inset-inline-end:8px;min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:var(--ws-danger);color:#fff;font:700 0.875rem/20px var(--ws-font-code);text-align:center}
 .ws-activity__spacer{flex:1 1 auto;min-height:var(--ws-space-4)}
 .ws-activity__item--quiet{border-top:1px solid var(--ws-line);border-radius:0;margin-top:var(--ws-space-1)}
-.ws-activity{border-inline-start:1px solid var(--ws-line);border-inline-end:0}
+.ws-activity{border-inline-start:0;border-inline-end:1px solid var(--ws-line)}
 /* One tooltip, drawn from data-tip, for every icon-only control in the
    workbench. It is attached to the control's inline-end (the side facing the
    editor), stays inside the viewport because it never grows past 22rem, and
@@ -127,8 +128,8 @@
 .ws-shell [data-tip]{position:relative}
 .ws-shell [data-tip]::after{content:attr(data-tip);position:absolute;z-index:60;inset-inline-start:calc(100% + .5rem);top:50%;translate:0 -50%;max-width:22rem;padding:.35rem .6rem;border-radius:var(--ws-radius-sm);background:#28123E;color:#fff;font:500 .875rem/1.6 var(--ws-font-ui);white-space:nowrap;opacity:0;pointer-events:none;visibility:hidden;transition:opacity var(--ws-fast) var(--ws-ease),visibility var(--ws-fast) var(--ws-ease)}
 .ws-shell [data-tip]:hover::after,.ws-shell [data-tip]:focus-visible::after{opacity:1;visibility:visible}
-/* The rail is the leftmost column, so its bubbles open toward the editor. */
-.ws-activity [data-tip]::after{inset-inline-start:calc(100% + .35rem)}
+/* The rail is the rightmost column, so its bubbles open toward the editor. */
+.ws-activity [data-tip]::after{inset-inline-start:auto;inset-inline-end:calc(100% + .35rem);text-align:center}
 /* A toolbar button can sit on either edge of the editor, so its bubble opens
    below the control where it can never leave the workbench. */
 .ws-toolbar [data-tip]::after{inset-inline-start:50%;top:calc(100% + .4rem);translate:-50% 0}
@@ -141,12 +142,17 @@
 /* Sidebar --------------------------------------------------------------- */
 .ws-sidebar{grid-column:2/3;grid-row:1/2;display:flex;flex-direction:column;min-width:0;min-height:0;background:var(--ws-sunken);overflow:hidden}
 .ws-sidebar__head{display:flex;align-items:center;gap:var(--ws-space-2);padding:var(--ws-space-3) var(--ws-space-3) var(--ws-space-2);border-bottom:1px solid var(--ws-line)}
-.ws-sidebar__title{flex:1;min-width:0;font-size:1.0625rem;font-weight:700;letter-spacing:.02em;color:var(--ws-text);margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ws-sidebar__title{flex:1;min-width:0;font-size:1.0625rem;font-weight:700;letter-spacing:.02em;color:var(--ws-text);margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}
 .ws-sidebar__collapse{display:grid;place-items:center;width:26px;height:26px;padding:0;border:0;background:transparent;color:var(--ws-muted);border-radius:var(--ws-radius-sm);cursor:pointer}
 .ws-sidebar__collapse:hover{background:var(--ws-secondary-soft);color:var(--ws-text)}
 .ws-side-view{display:flex;flex-direction:column;gap:var(--ws-space-2);flex:1 1 auto;min-height:0;overflow:auto;padding:var(--ws-space-2) var(--ws-space-3) var(--ws-space-3)}
 .ws-side-view[hidden]{display:none}
 .ws-side-view .ws-pane--side{flex:1 1 auto;padding:0;overflow:visible;gap:var(--ws-space-3)}
+/* The panel headings opened from the rail are short labels, not prose: they
+   read better centred over the column they title. Lists inside stay aligned to
+   the reading edge. */
+.ws-side-view .ws-section-heading{justify-content:center;text-align:center}
+.ws-side-view .ws-micro-label{text-align:center}
 .ws-side-search{display:grid;gap:var(--ws-space-2);padding:var(--ws-space-3);border:1px solid var(--ws-line);border-radius:var(--ws-radius);background:var(--ws-surface)}
 .ws-side-search label{display:grid;gap:var(--ws-space-1);font-size:0.875rem;color:var(--ws-muted)}
 .ws-side-search input[type=text],.ws-side-search input:not([type]){min-height:36px;padding:.35rem .55rem;border:1px solid var(--ws-line-strong);border-radius:var(--ws-radius-sm);background:var(--ws-surface);color:var(--ws-text);font:0.875rem var(--ws-font-code)}
@@ -474,7 +480,7 @@ button.ws-problem:hover,button.ws-problem:focus-visible{background:var(--ws-seco
 .ws-commits{display:flex;flex-direction:column;gap:.7rem;min-width:0}
 .ws-commits__body{display:grid;grid-template-columns:minmax(15rem,21rem) minmax(0,1fr);gap:1rem;min-height:0;align-items:start}
 .ws-commits__list{display:flex;flex-direction:column;gap:.5rem;min-width:0}
-.ws-commit-list{list-style:none;margin:0;padding:0 0 0 .85rem;display:grid;gap:.4rem;overflow:auto;border-inline-start:1px solid var(--ws-line);max-height:26rem;scrollbar-width:thin}
+.ws-commit-list{list-style:none;margin:0;padding:0 0 0 .85rem;display:grid;gap:.4rem;overflow:visible;border-inline-start:1px solid var(--ws-line);scrollbar-width:thin}
 .ws-commit-item{position:relative;margin:0}
 .ws-commit-item::before{content:'';position:absolute;inset-inline-start:-1.1rem;top:1.5rem;width:9px;height:9px;border-radius:50%;background:var(--ws-surface);border:2px solid var(--ws-line-strong);transition:border-color .14s ease,background-color .14s ease}
 .ws-commit-item:has([aria-pressed=true])::before{background:var(--ws-primary);border-color:var(--ws-primary)}
@@ -536,13 +542,18 @@ button.ws-problem:hover,button.ws-problem:focus-visible{background:var(--ws-seco
 .ws-compare__field{display:flex;flex-direction:column;gap:.35rem;font-size:.875rem;font-weight:600;color:var(--ws-text-2);min-width:0;flex:1 1 13rem}
 /* Without the panel's select enhancer this is the control the reader sees, so
    it carries the same border, radius and focus treatment as the trigger. */
-.ws-compare__field select{min-height:44px;padding:.4rem 2.5rem .4rem .75rem;border:1px solid var(--ws-line-strong);border-radius:10px;background:var(--ws-surface);color:var(--ws-text);font:inherit;font-size:1rem;min-width:0;max-width:100%;appearance:none;-webkit-appearance:none;background-image:url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23708090' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9.5l6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right .75rem center;background-size:18px 18px;cursor:pointer}
+.ws-compare__field select{min-height:44px;padding:.35rem 2.4rem .35rem .7rem;border:1px solid var(--ws-line-strong);border-radius:10px;background:var(--ws-surface);color:var(--ws-text);font:inherit;font-size:1rem;min-width:0;max-width:100%;appearance:none;-webkit-appearance:none;background-image:url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23708090' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9.5l6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right .75rem center;background-size:18px 18px;cursor:pointer}
 .ws-compare__field select:hover:not(:disabled){border-color:var(--ws-secondary)}
 .ws-compare__field select:disabled{opacity:.6;cursor:not-allowed}
 /* The panel's shared dropdown is 54px/21px by default; in the dock it takes the
    dock's density while keeping the same trigger, menu and keyboard behaviour. */
 .ws-pane--versions .nv-select{display:block;min-width:0}
-.ws-pane--versions .nv-select__trigger{min-height:44px;padding:.4rem .75rem;border-radius:10px;font-size:1rem}
+.ws-pane--versions .nv-select__trigger{min-height:44px;padding:.35rem .7rem;border-radius:10px;font-size:1rem}
+/* The panel's shared dropdown is built for full-width forms — 21px option text
+   in 50px rows. Inside the workbench it follows the studio's own density, so
+   an open version picker no longer towers over the controls beside it. */
+body.nv-js.is-panel .ws-shell .nv-select__menu{padding:4px;gap:1px;border-radius:10px;max-height:min(18rem,55vh)}
+body.nv-js.is-panel .ws-shell .nv-select__option{min-height:36px;padding:0 .6rem;font-size:1rem;line-height:1.5}
 .ws-compare__swap{min-width:44px;min-height:44px;padding:.2rem;font-size:1.05rem;border-radius:10px}
 .ws-compare__swap:disabled{opacity:.45;cursor:not-allowed}
 .ws-compare__go{min-height:44px;padding:.4rem 1.35rem;font-size:1rem;font-weight:600}
@@ -609,7 +620,7 @@ button.ws-problem:hover,button.ws-problem:focus-visible{background:var(--ws-seco
 .ws-diff-sr{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 
 /* E. All versions (restore view) ---------------------------------------- */
-.ws-timeline{list-style:none;margin:0 0 0 .3rem;padding:0 0 0 .85rem;display:grid;gap:.3rem;overflow:auto;border-inline-start:1px solid var(--ws-line);max-height:26rem;scrollbar-width:thin}
+.ws-timeline{list-style:none;margin:0 0 0 .3rem;padding:0 0 0 .85rem;display:grid;gap:.3rem;overflow:visible;border-inline-start:1px solid var(--ws-line);scrollbar-width:thin}
 .ws-timeline-item{position:relative;margin:0}
 .ws-timeline-item::before{content:'';position:absolute;inset-inline-start:-1.1rem;top:1.15rem;width:9px;height:9px;border-radius:50%;background:var(--ws-surface);border:2px solid var(--ws-line-strong);transition:border-color .14s ease,background-color .14s ease}
 .ws-timeline-item:has([aria-pressed=true])::before{background:var(--ws-primary);border-color:var(--ws-primary)}
@@ -756,13 +767,21 @@ button.ws-problem:hover,button.ws-problem:focus-visible{background:var(--ws-seco
 .ws-dataset-policy summary{font-weight:500;min-height:26px;cursor:pointer}
 .ws-dataset-policy p{max-width:80ch}
 .ws-datasets [data-hf-message]{min-height:2.2rem;padding:.4rem .6rem;border-inline-start:3px solid var(--ws-secondary);background:var(--ws-sunken);border-radius:6px;color:var(--ws-text-2);font-size:0.875rem;white-space:pre-wrap}
-.ws-dataset-results{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:.6rem;max-height:420px;overflow:auto}
+/* The library lives in the dock, which is the element that scrolls. Capping
+   the result grid as well gave the pane a second, smaller viewport, so the
+   reader could not reach the end of a list without scrolling inside a box
+   inside the panel. One scroll container, the full width of the dock. */
+.ws-dataset-results{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:.6rem}
 .ws-dataset-results article,[data-hf-detail]{padding:.7rem .8rem;border:1px solid var(--ws-line);border-radius:8px;overflow-wrap:anywhere;margin-block:.4rem;min-width:0}
-.ws-dataset-results article{display:flex;flex-direction:column;gap:.4rem}
+.ws-dataset-results article{display:flex;flex-direction:column;gap:.4rem;cursor:pointer;transition:border-color var(--ws-fast) var(--ws-ease),box-shadow var(--ws-fast) var(--ws-ease)}
+.ws-dataset-results article:hover{border-color:var(--ws-line-strong)}
+/* The card the reader picked stays marked, so the details panel below it has
+   an obvious owner even after the list is scrolled. */
+.ws-dataset-results article[aria-current=true]{border-color:var(--ws-primary);box-shadow:0 0 0 2px var(--ws-primary-soft)}
 .ws-dataset-results article h3,[data-hf-detail] h3{margin:0;font:600 1rem/1.6 ui-monospace,monospace;color:var(--ws-text);overflow-wrap:anywhere;text-align:left}
 .ws-dataset-description{margin:0;color:var(--ws-text-2);font-size:0.875rem;line-height:1.8;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .ws-dataset-results article>.btn{margin:0;margin-top:auto;align-self:stretch;min-height:32px;font-size:0.875rem}
-.ws-dataset-files{display:grid;gap:.3rem;max-height:240px;overflow:auto;margin-block:.6rem;padding:.4rem;border:1px solid var(--ws-line);border-radius:8px;background:var(--ws-sunken)}
+.ws-dataset-files{display:grid;gap:.3rem;max-height:320px;overflow:auto;margin-block:.6rem;padding:.4rem;border:1px solid var(--ws-line);border-radius:8px;background:var(--ws-sunken)}
 .ws-dataset-files label{display:grid;grid-template-columns:20px 40px minmax(0,1fr);gap:.5rem;align-items:center;padding:.3rem .4rem;border-radius:6px;cursor:pointer}
 .ws-dataset-files label:hover{background:var(--ws-secondary-soft)}
 .ws-dataset-files label:has(input:checked){background:var(--ws-primary-soft)}
@@ -798,7 +817,7 @@ button.ws-problem:hover,button.ws-problem:focus-visible{background:var(--ws-seco
   .ws-activity__item{min-height:46px}
   .ws-main{grid-column:2/3}
   .ws-resizer[data-ws-resize=sidebar]{display:none}
-  .ws-sidebar{position:absolute;inset-block:0;left:var(--ws-activity-w);z-index:16;width:min(320px,calc(100vw - 64px));border-inline:1px solid var(--ws-line);box-shadow:var(--ws-shadow-2)}
+  .ws-sidebar{position:absolute;inset-block:0;inset-inline-start:var(--ws-activity-w);z-index:16;width:min(340px,calc(100vw - 64px));border-inline:1px solid var(--ws-line);box-shadow:var(--ws-shadow-2)}
   .ws-ide[data-sidebar=open]::after{content:'';position:absolute;inset:0;background:rgba(26,12,38,.24);z-index:12}
   .ws-ide[data-sidebar=closed]>.ws-sidebar{display:none}
   .ws-icon-btn__text{display:inline}
@@ -975,7 +994,7 @@ button.ws-problem:hover,button.ws-problem:focus-visible{background:var(--ws-seco
   .ws-split{border-inline-start:0;border-top:1px solid var(--ws-line)}
   .ws-minimap{display:none}
 }
-@media(prefers-reduced-motion:reduce){.ws-shell *{scroll-behavior:auto;transition:none;animation:none}}
+@media(prefers-reduced-motion:reduce){.ws-shell *,.ws-shell *::backdrop{scroll-behavior:auto;transition:none;animation:none}}
 
 /* ---------------------------------------------------------------------------
    Notebook
@@ -1096,9 +1115,9 @@ button.ws-problem:hover,button.ws-problem:focus-visible{background:var(--ws-seco
 .ws-tabbar__more:hover{background:var(--ws-primary-soft);color:var(--ws-primary-strong)}
 
 /* The one menu shared by the explorer, the tabs and the activity overflow. */
-.ws-menu{position:fixed;z-index:95;min-width:210px;max-width:min(300px,calc(100vw - 16px));padding:6px;border:1px solid var(--ws-line-strong);border-radius:var(--ws-radius);background:var(--ws-surface);box-shadow:0 26px 60px -32px #28123E66;display:grid;gap:2px;font-size:0.875rem;transform-origin:top;animation:ws-menu-in var(--ws-fast) var(--ws-ease)}
+.ws-menu{position:fixed;z-index:95;min-width:196px;max-width:min(300px,calc(100vw - 16px));padding:5px;border:1px solid var(--ws-line-strong);border-radius:var(--ws-radius);background:var(--ws-surface);box-shadow:0 26px 60px -32px #28123E66;display:grid;gap:1px;font-size:0.875rem;transform-origin:top;animation:ws-menu-in var(--ws-fast) var(--ws-ease)}
 .ws-menu[hidden]{display:none}
-.ws-menu button{display:flex;align-items:center;gap:.55rem;width:100%;min-height:34px;padding:.3rem .55rem;border:0;border-radius:var(--ws-radius-sm);background:transparent;color:var(--ws-text-2);font:inherit;text-align:start;cursor:pointer}
+.ws-menu button{display:flex;align-items:center;gap:.5rem;width:100%;min-height:32px;padding:.22rem .5rem;border:0;border-radius:var(--ws-radius-sm);background:transparent;color:var(--ws-text-2);font:inherit;text-align:start;cursor:pointer}
 .ws-menu button:hover,.ws-menu button:focus-visible{background:var(--ws-primary-soft);color:var(--ws-primary-strong);outline:none}
 .ws-menu button[disabled]{opacity:.45;cursor:not-allowed}
 .ws-menu button[data-danger]{color:var(--ws-danger)}
@@ -1138,6 +1157,13 @@ button.ws-problem:hover,button.ws-problem:focus-visible{background:var(--ws-seco
 /* Project settings and evaluation dialogs. */
 .ws-project-dialog{width:min(560px,calc(100vw - 2rem));padding:0;border:1px solid var(--ws-line-strong);border-radius:var(--ws-radius-lg);background:var(--ws-surface);color:var(--ws-text);direction:rtl;text-align:right;box-shadow:0 32px 70px -40px #28123E77}
 .ws-project-dialog::backdrop{background:rgba(26,12,38,.42)}
+/* Every popup in the workspace rises into place instead of appearing in one
+   frame, and its backdrop fades with it. One duration, one easing curve, and
+   the reduced-motion rule below turns all of it off at once. */
+.ws-editor-dialog[open],.ws-project-dialog[open],.ws-restore-dialog[open]{animation:ws-dialog-in 180ms var(--ws-ease)}
+.ws-editor-dialog::backdrop,.ws-project-dialog::backdrop,.ws-restore-dialog::backdrop{animation:ws-backdrop-in 180ms var(--ws-ease)}
+@keyframes ws-dialog-in{from{opacity:0;transform:translateY(10px) scale(.985)}to{opacity:1;transform:none}}
+@keyframes ws-backdrop-in{from{opacity:0}to{opacity:1}}
 .ws-project-dialog__form{padding:var(--ws-space-4) var(--ws-space-4) var(--ws-space-5);display:grid;gap:var(--ws-space-3)}
 .ws-project-dialog__head{display:flex;align-items:flex-start;justify-content:space-between;gap:var(--ws-space-3)}
 .ws-project-dialog__head h2{margin:.1rem 0 0;font-size:1.125rem;overflow-wrap:anywhere}

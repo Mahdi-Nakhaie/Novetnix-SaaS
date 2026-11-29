@@ -334,6 +334,11 @@ function boot(opts = {}) {
     } :
     /\/workspace\/versions/.test(url) ? {policy: {enabled: true, plan: 'pro', limit: 20}, versions: []} :
     /\/workspace\/datasets-state/.test(url) ? {imports: []} :
+    /\/workspace\/datasets-search/.test(url) ? {datasets: [{id: 'owner/iris', description: 'گل‌های آیریس', formats: ['csv'],
+      approximate_bytes: 4096, license: 'cc0-1.0', source: 'https://example.invalid/iris'}]} :
+    /\/workspace\/datasets-detail/.test(url) ? {id: 'owner/iris', description: 'گل‌های آیریس', formats: ['csv'],
+      approximate_bytes: 4096, license: 'cc0-1.0', source: 'https://example.invalid/iris', revision: 'a1b2c3',
+      notice: 'فایل‌های کوچک و سازگار با قالب‌های مجاز.', files: [{path: 'iris.csv', size: 4096}]} :
     {files: {'main.py': {kind: 'file', data: Buffer.from("print('main')\n").toString('base64')}}, revision: 5, runner_ready: true, dataset_paths: [],
      plan: {plan: 'pro'}, capabilities: {terminal: true, concurrency: 3, run_per_5h: 50}, budget: {limit: 50, used: 1, remaining: 49, reset_at: null},
      versions: {plan: 'pro', enabled: true, limit: null, days: null}, terminal: {plan: 'pro', enabled: true, full: true},
