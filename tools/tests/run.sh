@@ -108,6 +108,7 @@ db_suites=(
     "workspace-compare|tests-workspace-compare.php|COMPARE_DB"
     "workspace-restore|tests-workspace-restore.php|RESTORE_DB"
     "editor-capabilities|tests-editor-capabilities.php|EDITOR_DB"
+    "workspace-ide|tests-workspace-ide.php|IDE_DB"
 )
 for entry in "${db_suites[@]}"; do
     IFS='|' read -r name file var <<<"$entry"
@@ -124,6 +125,13 @@ fi
 # viewport the brief lists. It needs no database and no browser.
 if wanted responsive; then
     run_suite responsive "$TESTS/tests-responsive-audit.php" ""
+fi
+
+# The workbench shell acceptance checks: the rail, the toolbar groups, the type
+# scale and the spacing ramp, read from the deployed CSS and the rendered page
+# at the widths T1 names.
+if wanted workspace-shell; then
+    run_suite workspace-shell "$TESTS/tests-workspace-shell.php" ""
 fi
 
 # The exclusive-FAQ behaviour is a plain unit test of the shipped script, run
@@ -269,6 +277,18 @@ fi
 
 # The notebook surface is driven against the shipped script with a DOM double:
 # rendering, run order, autosave and escaping, with no browser.
+# The IDE shell is driven against the rendered markup: the rail, the sidebar
+# views, the dock, the context menu, the dialogs and the terminal tabs. The
+# real markup and the shipped script, no browser.
+if wanted workspace-ide-ui; then
+    if command -v node >/dev/null 2>&1; then
+        printf '\n== workspace-ide-ui\n'
+        if node "$TESTS/tests-workspace-ide-ui.js"; then PASSED=$((PASSED+1)); else FAILED=$((FAILED+1)); say "  FAILED: workspace-ide-ui"; fi
+    else
+        say "  SKIP workspace-ide-ui — no JavaScript engine on this host."
+    fi
+fi
+
 if wanted notebook-ui; then
     if command -v node >/dev/null 2>&1; then
         printf '\n== notebook-ui\n'

@@ -592,9 +592,9 @@ ok(str_contains($html,'aria-label="تفاوت خط‌به‌خط"'),'and has an 
 // The pins are read from the view, so bumping an asset version cannot leave
 // this contract silently checking the old files.
 $view=(string)file_get_contents(ROOT.'/src/workspace_views.php');
-$cssPin=str_contains($view,'workspace.css?v=36');
+$cssPin=(bool)preg_match('~workspace\.css\?v=(\d+)~',$view,$cssVersion);
 $jsPin=(bool)preg_match('~workspace\.js\?v=(\d+)~',$view,$jsVersion);
-ok($cssPin && $jsPin && str_contains($html,'workspace.css?v=36') && str_contains($html,'workspace.js?v='.$jsVersion[1]),'the page loads the current assets');
+ok($cssPin && $jsPin && str_contains($html,'workspace.css?v='.$cssVersion[1]) && str_contains($html,'workspace.js?v='.$jsVersion[1]),'the page loads the current assets');
 // T06.5: the panel a reader actually sees. The dock keeps its own density, and
 // the two detail actions are real buttons in the markup, not styles on a link.
 ok(str_contains($html,'class="ws-pane ws-pane--versions"'),'the history pane carries its own scope class');

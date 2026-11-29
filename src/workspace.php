@@ -75,7 +75,7 @@ function ws_manifest(mixed $files,?int $fileLimit=null,?int $projectLimit=null):
     foreach ($files as $path=>$file) {
         if (!is_string($path) || !ws_path($path) || !is_array($file)) throw new InvalidArgumentException('مسیر فایل معتبر نیست.');
         $directory=($file['kind'] ?? '')==='directory';
-        if (!$directory && !in_array(strtolower(pathinfo($path,PATHINFO_EXTENSION)),['py','txt','csv','json','md','png','joblib','pkl','npy','npz'],true)) throw new InvalidArgumentException('نوع فایل پشتیبانی نمی‌شود.');
+        if (!$directory && !in_array(strtolower(pathinfo($path,PATHINFO_EXTENSION)),['py','ipynb','txt','csv','json','md','png','joblib','pkl','npy','npz'],true)) throw new InvalidArgumentException('نوع فایل پشتیبانی نمی‌شود.');
         $encoded=$directory ? '' : ($file['data'] ?? null);
         if (!is_string($encoded) || strlen($encoded)>4*intdiv($fileLimit,3)+4) throw new InvalidArgumentException('حجم فایل از سقف پلن شما بیشتر است؛ حداکثر '.number_format(intdiv($fileLimit,1048576)).' مگابایت.');
         $raw=base64_decode($encoded,true);
@@ -266,13 +266,26 @@ function ws_op_apply(array &$files,string $operation,string $path,string $parent
     if (in_array($operation,['file','folder'],true)) {
         if ($exists) throw new InvalidArgumentException('مسیری با این نام از قبل وجود دارد.');
         if ($operation==='file' && $readonly) throw new InvalidArgumentException('این پوشه فقط‌خواندنی است؛ فایل دیتاست را نمی‌توان تغییر داد.');
-        if ($operation==='file' && !in_array(strtolower(pathinfo($path,PATHINFO_EXTENSION)),['py','txt','csv','json','md','png','joblib','pkl','npy','npz'],true)) throw new InvalidArgumentException('نوع فایل پشتیبانی نمی‌شود.');
+        if ($operation==='file' && !in_array(strtolower(pathinfo($path,PATHINFO_EXTENSION)),['py','ipynb','txt','csv','json','md','png','joblib','pkl','npy','npz'],true)) throw new InvalidArgumentException('نوع فایل پشتیبانی نمی‌شود.');
         if ($parent!=='') {
             if (!isset($files[$parent])) { if ($operation==='file') throw new InvalidArgumentException('پوشهٔ مقصد وجود ندارد.'); }
             elseif ($files[$parent]['kind']!=='directory') throw new InvalidArgumentException('مسیر والد یک فایل است، نه پوشه.');
             $path=$parent.'/'.$path;
         }
-        $files[$path]=['kind'=>$operation==='folder'?'directory':'file','data'=>''];
+        // A notebook is a real nbformat-4 document from the moment it exists,
+        // so opening it in Jupyter elsewhere works and our own reader never has
+        // to guess. Every other file starts empty.
+        $data='';
+        if ($operation==='file' && strtolower(pathinfo($path,PATHINFO_EXTENSION))==='ipynb') {
+            $data=base64_encode(json_encode([
+                'cells'=>[['cell_type'=>'code','execution_count'=>null,'metadata'=>[],
+                    'outputs'=>[],'source'=>["print(\"Hello NOVENTIX\")\n"]]],
+                'metadata'=>['kernelspec'=>['display_name'=>'Python 3','language'=>'python','name'=>'python3'],
+                    'language_info'=>['name'=>'python']],
+                'nbformat'=>4,'nbformat_minor'=>5,
+            ],JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES|JSON_PRETTY_PRINT|JSON_THROW_ON_ERROR)."\n");
+        }
+        $files[$path]=['kind'=>$operation==='folder'?'directory':'file','data'=>$data];
         // Creating a/b/c also needs a/b to exist as a folder.
         $parts=explode('/',$path); array_pop($parts); $prefix='';
         foreach ($parts as $part) {

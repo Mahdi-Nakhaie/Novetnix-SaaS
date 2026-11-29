@@ -685,5 +685,31 @@ foreach ($widths as $width) {
     ok((px($tabs) ?? 0.0) >= 40.0, "{$width}px: a history tab is a real target (".round(px($tabs) ?? 0.0).'px)');
 }
 
+echo "\nthe IDE shell keeps every surface usable at every width\n";
+foreach ($widths as $width) {
+    $narrow = $width <= 900;
+    $tablet = $width <= 1024;
+    $cols = effective($rules, '.ws-ide', 'grid-template-columns', $width) ?? '';
+    ok($narrow ? (substr_count($cols, 'minmax') >= 1 && !str_contains($cols, 'var(--ws-activity-w)'))
+               : str_contains($cols, 'var(--ws-activity-w)'),
+        "{$width}px: the editor keeps the width, with the rail beside it or above it");
+    $pos = effective($rules, '.ws-sidebar', 'position', $width) ?? 'static';
+    ok($narrow ? $pos === 'fixed' : ($tablet ? $pos === 'absolute' : $pos === 'static'),
+        "{$width}px: the sidebar is a drawer on narrow screens and a column on desktop");
+    $dir = effective($rules, '.ws-activity', 'flex-direction', $width) ?? 'column';
+    ok($narrow ? $dir === 'row' : $dir === 'column', "{$width}px: the rail turns into a strip on a phone");
+    $dock = effective($rules, '.ws-bottom', 'display', $width) ?? 'flex';
+    ok($narrow ? in_array($dock, ['none', 'flex'], true) : $dock === 'flex',
+        "{$width}px: the dock is a sheet or a panel, never detached from the page");
+    $dockTabs = px(effective($rules, '.ws-bottom__tabs', 'min-height', $width) ?? '') ?? 0.0;
+    ok($dockTabs >= 36.0, "{$width}px: a dock tab is a real target (".round($dockTabs).'px)');
+    $rail = px(effective($rules, '.ws-activity__item', 'min-height', $width) ?? '') ?? 0.0;
+    ok($rail >= 44.0, "{$width}px: a rail entry is a touch target (".round($rail).'px)');
+    $danger = px(effective($rules, '.ws-project-dialog__danger .ws-tool', 'min-height', $width) ?? '') ?? 0.0;
+    ok($danger >= 38.0, "{$width}px: the destructive action is big enough to press (".round($danger).'px)');
+    $toastBottom = effective($rules, '.ws-toasts', 'bottom', $width) ?? '';
+    ok($toastBottom !== '', "{$width}px: the toast stack is placed, not left to the document flow");
+}
+
 echo "\n----------------------------------------\n{$pass} passed, {$fail} failed\n";
 exit($fail === 0 ? 0 : 1);

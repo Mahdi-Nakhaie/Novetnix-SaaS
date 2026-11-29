@@ -370,9 +370,9 @@ ok(str_contains($html,'data-ws-pane="versions" dir="rtl"'),'the panel is rendere
 // The pins are read from the view, so bumping an asset version cannot leave
 // this contract silently checking the old files.
 $view=(string)file_get_contents(ROOT.'/src/workspace_views.php');
-$jsVersion=null;
-ok(str_contains($view,'workspace.css?v=36') && preg_match('~workspace\.js\?v=(\d+)~',$view,$jsVersion)
-    && str_contains($html,'workspace.css?v=36') && str_contains($html,'workspace.js?v='.$jsVersion[1]),'the page loads the current assets');
+$jsVersion=null;$cssVersion=null;
+ok(preg_match('~workspace\.css\?v=(\d+)~',$view,$cssVersion) && preg_match('~workspace\.js\?v=(\d+)~',$view,$jsVersion)
+    && str_contains($html,'workspace.css?v='.$cssVersion[1]) && str_contains($html,'workspace.js?v='.$jsVersion[1]),'the page loads the current assets');
 ok(str_contains($view,'data-ws-commit-detail'),'and has a detail region');
 $css=(string)file_get_contents(ROOT.'/public/assets/workspace.css');
 ok(str_contains($css,'.ws-commits__body{grid-template-columns:minmax(0,1fr)}'),'the history collapses to one column on narrow screens');

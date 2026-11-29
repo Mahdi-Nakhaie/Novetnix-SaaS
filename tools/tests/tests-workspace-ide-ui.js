@@ -1,0 +1,309 @@
+// T10 — the Workspace IDE shell, driven against the markup the server renders
+// and the script that ships.
+//
+// The page is parsed from outputs/editor-fixture.html (rendered by the server
+// for the same reason the versioning suites use it), and workspace.js runs in
+// the DOM double with a stubbed fetch. What is checked here is the behaviour a
+// redesign is most likely to break silently: which surface a rail entry opens,
+// whether the rail and the dock agree, that destructive actions go through the
+// page's own dialogs, that a toast is a toast, and that terminal tabs keep
+// their own logs.
+
+'use strict';
+const assert = require('assert');
+const {boot, drain, sleep} = require('./ui-harness.js');
+
+const results = [];
+async function test(name, fn) {
+  try { await fn(); results.push([true, name]); console.log('  ok  ' + name); }
+  catch (error) { results.push([false, name]); console.log('  FAIL ' + name + '\n       ' + String(error.message).split('\n')[0]); }
+}
+const q = (h, selector) => h.root.querySelector(selector);
+const pressed = (h, view) => q(h, '[data-ws-view="' + view + '"]').getAttribute('aria-pressed');
+const sideOpen = h => q(h, '[data-ws-workbench]').dataset.sidebar === 'open';
+
+(async () => {
+  await test('the rail opens each dock view and keeps its own selection in step', async () => {
+    const h = boot();
+    await drain();
+    q(h, '[data-ws-view="versions"]').click();
+    assert.strictEqual(q(h, '[data-ws-pane="versions"]').hidden, false, 'the history pane is shown');
+    assert.strictEqual(pressed(h, 'versions'), 'true', 'its rail entry is selected');
+    assert.strictEqual(pressed(h, 'terminal'), 'false', 'the previous entry is not');
+    q(h, '[data-ws-view="terminal"]').click();
+    assert.strictEqual(q(h, '[data-ws-pane="terminal"]').hidden, false, 'the terminal pane is shown');
+    assert.strictEqual(q(h, '[data-ws-pane="versions"]').hidden, true, 'history is hidden again');
+    assert.strictEqual(pressed(h, 'terminal'), 'true', 'the terminal entry is selected');
+  });
+
+  await test('history and the dataset library are dock views with a named chip', async () => {
+    const h = boot();
+    await drain();
+    const chip = q(h, '[data-ws-dock-view]');
+    q(h, '[data-ws-view="versions"]').click();
+    assert.strictEqual(chip.hidden, false, 'the chip names the view on screen');
+    assert.ok(chip.textContent.includes('تاریخچه'), 'it names history: ' + chip.textContent);
+    q(h, '[data-ws-view="datasets"]').click();
+    assert.ok(chip.textContent.includes('دیتاست'), 'it names the dataset library');
+    q(h, '[data-ws-view="terminal"]').click();
+    assert.strictEqual(chip.hidden, true, 'a primary tab needs no chip');
+  });
+
+  await test('explorer and search open the sidebar; resource usage opens it too', async () => {
+    const h = boot();
+    await drain();
+    q(h, '[data-ws-action="sidebar"]').click();
+    assert.strictEqual(sideOpen(h), false, 'the toggle closes the sidebar');
+    q(h, '[data-ws-view="explorer"]').click();
+    assert.strictEqual(sideOpen(h), true, 'the explorer opens it again');
+    q(h, '[data-ws-view="search"]').click();
+    assert.strictEqual(q(h, '[data-ws-side="search"]').hidden, false, 'the search view is shown');
+    assert.strictEqual(q(h, '[data-ws-side="explorer"]').hidden, true, 'only one sidebar view is shown');
+    q(h, '[data-ws-view="resources"]').click();
+    assert.strictEqual(q(h, '[data-ws-pane="resources"]').hidden, false, 'resource usage is shown');
+    assert.strictEqual(q(h, '[data-ws-pane="terminal"]').hidden, false, 'and the dock was not touched');
+    await drain();
+    assert.ok(h.calls.some(c => c.url.includes('/workspace/usage')), 'opening it reads the server snapshot');
+  });
+
+  await test('the sidebar state is remembered for the next visit', async () => {
+    const h = boot();
+    await drain();
+    q(h, '[data-ws-action="sidebar"]').click();
+    assert.strictEqual(h.storage.get('wsSidebarOpen'), '0', 'closing is stored');
+    q(h, '[data-ws-action="sidebar"]').click();
+    assert.strictEqual(h.storage.get('wsSidebarOpen'), '1', 'opening is stored');
+  });
+
+  await test('right click on a file opens the file menu and Escape closes it', async () => {
+    const h = boot();
+    await drain();
+    const menu = q(h, '[data-ws-menu]');
+    // The file row the tree built for main.py.
+    const row = Array.from(q(h, '[data-ws-tree]').querySelectorAll('[data-name]')).find(node => node.dataset.name === 'main.py');
+    assert.ok(row, 'the tree rendered a row for main.py');
+    row.dispatch('contextmenu', {bubbles: true, clientX: 40, clientY: 40, preventDefault() {}});
+    assert.strictEqual(menu.hidden, false, 'the menu opens');
+    const labels = Array.from(menu.querySelectorAll('button')).map(button => button.textContent);
+    for (const wanted of ['باز کردن', 'تغییر نام', 'حذف', 'کپی مسیر', 'دانلود فایل']) {
+      assert.ok(labels.some(label => label.includes(wanted)), 'the menu offers ' + wanted + ': ' + labels.join(' | '));
+    }
+    const escape = (h.documentListeners.keydown || [])[0];
+    assert.ok(escape, 'the document listens for Escape');
+    escape({key: 'Escape', preventDefault() {}});
+    assert.strictEqual(menu.hidden, true, 'Escape closes it');
+  });
+
+  await test('the tab menu lists the open files and closes them through the page', async () => {
+    const h = boot();
+    await drain();
+    q(h, '[data-ws-tabbar-more]').click();
+    const menu = q(h, '[data-ws-menu]');
+    assert.strictEqual(menu.hidden, false, 'the tab menu opens');
+    assert.ok(menu.textContent.includes('main.py'), 'it lists the open file');
+    assert.ok(menu.textContent.includes('بستن همه'), 'and the bulk actions');
+  });
+
+  await test('deleting a file asks in the page dialog, not the browser one', async () => {
+    let browserConfirm = 0;
+    const h = boot({confirm: () => { browserConfirm += 1; return true; }});
+    await drain();
+    const row = Array.from(q(h, '[data-ws-tree]').querySelectorAll('[data-name]')).find(node => node.dataset.name === 'main.py');
+    row.dispatch('contextmenu', {bubbles: true, clientX: 40, clientY: 40, preventDefault() {}});
+    const remove = Array.from(q(h, '[data-ws-menu]').querySelectorAll('button')).find(button => button.textContent.includes('حذف'));
+    remove.click();
+    const dialog = q(h, '[data-ws-confirm-dialog]');
+    assert.strictEqual(dialog.open, true, 'the page dialog is open');
+    assert.ok(dialog.textContent.includes('main.py'), 'it names the file');
+    assert.strictEqual(browserConfirm, 0, 'the browser confirm box was not used');
+    q(h, '[data-ws-confirm-cancel]').click();
+    assert.strictEqual(dialog.open, false, 'cancelling closes it');
+    assert.ok(!h.calls.some(c => /operation=delete/.test(String(c.body || ''))), 'and sends no delete');
+  });
+
+  await test('confirming that dialog deletes through the real endpoint', async () => {
+    const h = boot();
+    await drain();
+    const row = Array.from(q(h, '[data-ws-tree]').querySelectorAll('[data-name]')).find(node => node.dataset.name === 'main.py');
+    row.dispatch('contextmenu', {bubbles: true, clientX: 40, clientY: 40, preventDefault() {}});
+    Array.from(q(h, '[data-ws-menu]').querySelectorAll('button')).find(button => button.textContent.includes('حذف')).click();
+    q(h, '[data-ws-confirm-ok]').click();
+    await drain();
+    const call = h.calls.find(c => String(c.body || '').includes('operation=delete') || String(c.url).includes('/workspace/files'));
+    assert.ok(call, 'the files endpoint was called');
+  });
+
+  await test('project deletion is a dialog that names the project and confirms once', async () => {
+    const h = boot();
+    await drain();
+    q(h, '[data-ws-action="delete"]').click();
+    const dialog = q(h, '[data-ws-delete-dialog]');
+    assert.strictEqual(dialog.open, true, 'the confirmation opens');
+    assert.ok(dialog.textContent.includes('fixture project'), 'it names the project');
+    q(h, '[data-ws-delete-confirm]').click();
+    await drain();
+    assert.ok(h.calls.some(c => c.url.includes('/workspace/delete')), 'the delete request is sent');
+  });
+
+  await test('a save reports through a toast with a timer and a close control', async () => {
+    const h = boot();
+    await drain();
+    const host = q(h, '[data-ws-toasts]');
+    const before = host.children.length;
+    q(h, '[data-ws-action="save"]').click();
+    await drain(); await sleep(5); await drain();
+    assert.strictEqual(host.children.length, before + 1, 'the save added exactly one toast');
+    const toast = host.children[host.children.length - 1];
+    assert.strictEqual(toast.className, 'ws-toast', 'it is a toast');
+    assert.ok(toast.textContent.includes('ذخیره'), 'it reports the save: ' + toast.textContent.slice(0, 60));
+    assert.ok(toast.querySelector('[data-ws-dock-view]') === null, 'the toast is not the dock chip');
+    assert.ok(toast.querySelectorAll('.ws-toast__timer').length === 1, 'it carries a timer line');
+    assert.ok(q(h, '[data-ws-message]').textContent.includes('ذخیره'), 'the live status line still carries it');
+    const close = toast.querySelectorAll('.ws-toast__close')[0];
+    assert.ok(close, 'it can be closed by hand');
+    close.click();
+    await sleep(220);
+    assert.ok(!host.children.includes(toast), 'closing removes it');
+  });
+
+  await test('terminal tabs open, switch and close without mixing their logs', async () => {
+    const h = boot();
+    await drain();
+    q(h, '[data-ws-term-connect]').click();
+    await drain();
+    const tabs = () => Array.from(q(h, '[data-ws-term-tabs]').querySelectorAll('.ws-term-tab'));
+    assert.strictEqual(tabs().length, 1, 'one terminal before adding');
+    const add = q(h, '[data-ws-term-new]');
+    assert.strictEqual(add.disabled, false, 'the add control is usable once the plan is known');
+    add.click();
+    await drain();
+    assert.strictEqual(tabs().length, 2, 'a second terminal tab exists');
+    assert.strictEqual(tabs()[1].getAttribute('aria-selected'), 'true', 'the new tab is active');
+    assert.strictEqual(q(h, '[data-ws-term-log]').textContent, '', 'its log starts empty');
+    tabs()[0].click();
+    await drain();
+    assert.strictEqual(tabs()[0].getAttribute('aria-selected'), 'true', 'switching back selects the first');
+    const close = tabs()[1].querySelectorAll('.ws-term-tab__close')[0];
+    close.click();
+    await drain();
+    assert.strictEqual(tabs().length, 1, 'closing removes the tab');
+  });
+
+  await test('a run result opens the evaluation report with the server criteria', async () => {
+    const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+    const h = boot({fetch: url => {
+      if (/\/workspace\/run-state/.test(url)) return {body: {
+        state: 'succeeded', stdout: 'ok\n', stderr: '', exit_code: 0, xp_awarded: 60, xp: 60,
+        files: {'chart.png': {kind: 'file', data: png}},
+        assessment: {passed: false, version: 'v', key: 'k', checks: [
+          {name: 'معیار ۱: صحت پاسخ', passed: true, execution_state: 'succeeded'},
+          {name: 'معیار ۲: دقت مدل', passed: false, execution_state: 'succeeded'},
+        ]},
+      }};
+      if (/\/workspace\/run(\?|$)/.test(url)) return {body: {local_id: 9}};
+      return null;
+    }});
+    await drain();
+    q(h, '[data-ws-action="run"]').click();
+    await drain(); await sleep(20); await drain(); await sleep(20); await drain();
+    const section = q(h, '[data-ws-assessment]');
+    assert.strictEqual(section.hidden, false, 'the run reports its assessment');
+    q(h, '[data-ws-assessment-open]').click();
+    const dialog = q(h, '[data-ws-eval-dialog]');
+    assert.strictEqual(dialog.open, true, 'the report dialog opens');
+    const criteria = dialog.querySelectorAll('.ws-eval-criterion');
+    assert.strictEqual(criteria.length, 2, 'one row per server criterion');
+    assert.ok(criteria[0].textContent.includes('معیار ۱'), 'the first criterion keeps its name');
+    assert.strictEqual(criteria[0].dataset.passed, 'true', 'and its own verdict');
+    assert.strictEqual(criteria[1].dataset.passed, 'false', 'the failed one is not shown as passed');
+    const summary = dialog.querySelector('[data-ws-eval-summary]').textContent;
+    assert.ok(summary.includes('۵۰٪'), 'the success percentage is the real ratio: ' + summary);
+    const toggle = criteria[1].querySelectorAll('.ws-eval-criterion__toggle')[0];
+    const body = criteria[1].querySelectorAll('.ws-eval-criterion__body')[0];
+    assert.strictEqual(body.hidden, true, 'details start folded');
+    toggle.click();
+    assert.strictEqual(body.hidden, false, 'and open on demand');
+  });
+
+  await test('an output plot opens the preview dialog, not a raw link', async () => {
+    const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+    const h = boot({fetch: url => {
+      if (/\/workspace\/run-state/.test(url)) return {body: {state: 'succeeded', stdout: '', stderr: '', exit_code: 0, files: {'chart.png': {kind: 'file', data: png}}}};
+      if (/\/workspace\/run(\?|$)/.test(url)) return {body: {local_id: 9}};
+      return null;
+    }});
+    await drain();
+    q(h, '[data-ws-action="run"]').click();
+    await drain(); await sleep(20); await drain(); await sleep(20); await drain();
+    const open = q(h, '[data-ws-plots]').querySelector('.ws-plot-card-button');
+    assert.ok(open, 'the plot is a real image, not a link');
+    open.click();
+    const dialog = q(h, '[data-ws-plot-dialog]');
+    assert.strictEqual(dialog.open, true, 'the preview opens');
+    assert.strictEqual(q(h, '[data-ws-plot-image]').src, 'blob:x', 'it shows the same blob');
+    assert.strictEqual(q(h, '[data-ws-plot-download]').getAttribute('download'), 'chart.png', 'and offers the file download');
+  });
+
+  await test('the keyboard map opens the sidebar and the dock', async () => {
+    const h = boot();
+    await drain();
+    const handlers = h.documentListeners.keydown || [];
+    assert.ok(handlers.length, 'a document-level key handler exists');
+    const press = () => handlers.forEach(handler => handler({key: 'b', ctrlKey: true, metaKey: false, altKey: false, target: {closest: () => null}, preventDefault() {}}));
+    press();
+    assert.strictEqual(sideOpen(h), false, 'Ctrl+B closes the sidebar');
+    press();
+    assert.strictEqual(sideOpen(h), true, 'and opens it again');
+  });
+
+  await test('the explorer filter narrows the tree without losing the folders above a match', async () => {
+    const h = boot({fetch: url => /\/workspace\/data\?/.test(url) ? {body: {
+      files: {
+        'main.py': {kind: 'file', data: Buffer.from("print('main')\n").toString('base64')},
+        'lib': {kind: 'directory', data: ''},
+        'lib/models.py': {kind: 'file', data: Buffer.from('x=1\n').toString('base64')},
+        'notes.md': {kind: 'file', data: Buffer.from('# n\n').toString('base64')},
+      },
+      revision: 5, runner_ready: true, dataset_paths: [],
+      capabilities: {terminal: true, concurrency: 3}, budget: {limit: 50, remaining: 49},
+      versions: {plan: 'pro', enabled: true}, terminal: {plan: 'pro', enabled: true},
+      plan_status: {read_only: false},
+    }} : null});
+    await drain();
+    const rows = () => Array.from(q(h, '[data-ws-tree]').querySelectorAll('[data-name]')).map(node => node.dataset.name);
+    const all = rows();
+    assert.ok(all.includes('notes.md') && all.includes('lib/models.py'), 'the whole tree is rendered first');
+    const field = q(h, '[data-ws-tree-filter]');
+    field.value = 'models';
+    field.dispatch('input');
+    const filtered = rows();
+    assert.ok(filtered.includes('lib/models.py'), 'the match stays');
+    assert.ok(filtered.includes('lib'), 'its folder stays so the path is readable');
+    assert.ok(!filtered.includes('notes.md'), 'an unrelated file is hidden');
+    field.value = 'zzz';
+    field.dispatch('input');
+    assert.strictEqual(rows().length, 0, 'a query with no match leaves no rows');
+    assert.ok(q(h, '[data-ws-tree]').textContent.includes('پیدا نشد'), 'and says so');
+  });
+
+  await test('clearing the output pane empties what it shows without erasing the run', async () => {
+    const h = boot({fetch: url => {
+      if (/\/workspace\/run-state/.test(url)) return {body: {state: 'succeeded', stdout: 'hello\n', stderr: 'boom', exit_code: 0, files: {}}};
+      if (/\/workspace\/run(\?|$)/.test(url)) return {body: {local_id: 9}};
+      return null;
+    }});
+    await drain();
+    q(h, '[data-ws-action="run"]').click();
+    await drain(); await sleep(20); await drain(); await sleep(20); await drain();
+    assert.ok(q(h, '[data-ws-output]').textContent.includes('hello'), 'the run output is there');
+    q(h, '[data-ws-action="clear-output"]').click();
+    await drain();
+    assert.strictEqual(q(h, '[data-ws-output]').textContent, '', 'the pane is empty');
+    assert.strictEqual(q(h, '[data-ws-errors]').textContent, '', 'the error panel is empty too');
+    assert.strictEqual(q(h, '[data-ws-problem-count]').textContent, '۰', 'problems are cleared with it');
+  });
+
+  const failed = results.filter(r => !r[0]).length;
+  console.log('\nworkspace-ide-ui: ' + results.length + ' cases, ' + failed + ' failed');
+  process.exit(failed ? 1 : 0);
+})();

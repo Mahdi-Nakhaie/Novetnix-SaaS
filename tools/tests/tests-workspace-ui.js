@@ -130,7 +130,7 @@ async function test(name, fn) {
     assert.strictEqual(h.storage.get('wsCodeSize'), '17', 'the font size is stored');
     const resizer = h.dom.querySelector('[data-ws-resize="bottom"]');
     resizer.dispatch('keydown', {key: 'Home'});
-    assert.strictEqual(h.storage.get('wsBottomHeight'), '260', 'a resized panel is kept for the next visit');
+    assert.strictEqual(h.storage.get('wsBottomHeight'), '270', 'a resized panel is kept for the next visit');
   });
 
   await test('a plan without terminal shows the locked panel instead of a working prompt', async () => {

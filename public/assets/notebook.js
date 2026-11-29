@@ -643,6 +643,15 @@
     }
   }
 
+  // The workspace can replace this document from a real .ipynb file it just
+  // imported; the notebook rereads the server instead of showing stale cells.
+  document.addEventListener('ws:notebook-changed', () => {
+    if (!state.loaded) return;
+    state.loaded = false;
+    state.saveTimer = null;
+    load();
+  });
+
   window.addEventListener('beforeunload', event => {
     if (state.saveTimer || state.saving) {
       event.preventDefault();

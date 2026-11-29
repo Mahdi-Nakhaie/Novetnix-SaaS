@@ -1,0 +1,270 @@
+<?php
+declare(strict_types=1);
+
+/* Acceptance checks for the workbench shell (T1).
+ *
+ * The task asks for a specific skeleton — a left activity rail with icons only,
+ * a two-group editor toolbar, a readable type scale, one spacing ramp and a
+ * layout that holds at 360/390/768/1024/1440 — and for each of those to be a
+ * property of the shipped CSS and markup, not of a mock. This suite reads the
+ * deployed stylesheet and the rendered editor page and asserts exactly those
+ * properties at each width. It needs no database and no browser.
+ *
+ *   APP_ROOT=/var/www/noventix php tools/tests/tests-workspace-shell.php
+ */
+
+define('ROOT', getenv('APP_ROOT') ?: '/var/www/noventix');
+
+$pass = 0;
+$fail = 0;
+function ok(bool $condition, string $label): void {
+    global $pass, $fail;
+    if ($condition) { $pass++; echo "  ok  $label\n"; }
+    else { $fail++; echo "  FAIL $label\n"; }
+}
+
+$css = (string)file_get_contents(ROOT.'/public/assets/workspace.css');
+$html = @file_get_contents(ROOT.'/tools/tests/editor-fixture.html');
+if (!is_string($html) || $html === '') { $html = ''; }
+$views = (string)file_get_contents(ROOT.'/src/workspace_views.php');
+$router = (string)file_get_contents(ROOT.'/src/router.php');
+
+// ── a small cascade reader: the sheet only uses @media and @keyframes ────────
+function css_rules(string $css, array $at = []): array {
+    $css = (string)preg_replace('~/\*.*?\*/~s', '', $css);
+    $rules = [];
+    $i = 0; $len = strlen($css);
+    while ($i < $len) {
+        $open = strpos($css, '{', $i);
+        $semi = strpos($css, ';', $i);
+        if ($open === false) break;
+        if ($semi !== false && $semi < $open) { $i = $semi + 1; continue; }
+        $prelude = trim(substr($css, $i, $open - $i));
+        $depth = 0; $j = $open;
+        for (; $j < $len; $j++) {
+            if ($css[$j] === '{') $depth++;
+            elseif ($css[$j] === '}') { $depth--; if ($depth === 0) break; }
+        }
+        $body = substr($css, $open + 1, $j - $open - 1);
+        if (str_starts_with($prelude, '@media')) {
+            $rules = array_merge($rules, css_rules($body, array_merge($at, [trim(substr($prelude, 6))])));
+        } elseif ($prelude !== '' && $prelude[0] !== '@') {
+            $decls = [];
+            foreach (explode(';', $body) as $pair) {
+                if (!str_contains($pair, ':')) continue;
+                [$prop, $value] = explode(':', $pair, 2);
+                $decls[strtolower(trim($prop))] = (string)preg_replace('~\s+~', ' ', trim($value));
+            }
+            $selectors = [];
+            $depth = 0; $buffer = '';
+            for ($k = 0, $n = strlen($prelude); $k < $n; $k++) {
+                $ch = $prelude[$k];
+                if ($ch === '(' || $ch === '[') $depth++;
+                elseif ($ch === ')' || $ch === ']') $depth = max(0, $depth - 1);
+                if ($ch === ',' && $depth === 0) {
+                    $selectors[] = (string)preg_replace('~\s+~', ' ', trim($buffer)); $buffer = ''; continue;
+                }
+                $buffer .= $ch;
+            }
+            $selectors[] = (string)preg_replace('~\s+~', ' ', trim($buffer));
+            $rules[] = ['selectors' => $selectors, 'decls' => $decls, 'at' => $at];
+        }
+        $i = $j + 1;
+    }
+    return $rules;
+}
+
+function width_matches(array $at, int $width): bool {
+    foreach ($at as $condition) {
+        foreach (explode(' and ', strtolower($condition)) as $part) {
+            $part = trim($part);
+            if (preg_match('~max-width:\s*([0-9.]+)px~', $part, $m) && $width > (float)$m[1]) return false;
+            if (preg_match('~min-width:\s*([0-9.]+)px~', $part, $m) && $width < (float)$m[1]) return false;
+            if (str_contains($part, 'prefers-reduced-motion') || str_contains($part, 'hover')) return false;
+        }
+    }
+    return true;
+}
+
+function effective(array $rules, string $selector, string $prop, int $width): ?string {
+    $hit = null;
+    foreach ($rules as $rule) {
+        if (!width_matches($rule['at'], $width)) continue;
+        if (!in_array($selector, $rule['selectors'], true)) continue;
+        if (isset($rule['decls'][$prop])) $hit = $rule['decls'][$prop];
+    }
+    return $hit;
+}
+
+function px(?string $value): ?float {
+    if ($value === null) return null;
+    if (preg_match('~^(-?[0-9.]+)px$~', trim($value), $m)) return (float)$m[1];
+    if (preg_match('~^(-?[0-9.]+)rem$~', trim($value), $m)) return (float)$m[1] * 16.0;
+    return null;
+}
+
+$rules = css_rules($css);
+$widths = [360, 390, 768, 1024, 1440];
+
+// ── 1. the product name ─────────────────────────────────────────────────────
+echo "\nthe environment is called Noventix Studio\n";
+ok(str_contains($html, '<span class="ws-brand__word" lang="en" dir="ltr">NOVENTIX</span><span class="ws-brand__sub" lang="en" dir="ltr">Studio</span>'),
+    'the header prints NOVENTIX Studio');
+ok(str_contains($router, "head_page(\$workspaceId ? 'Noventix Studio'"), 'the editor page carries the same document title');
+ok(!preg_match('~پایتون استودیو|Python Studio~u', $html), 'no surface still calls it Python Studio');
+
+// ── 2. the rail is the leftmost column ──────────────────────────────────────
+echo "\nthe activity rail is the left edge of the workbench\n";
+foreach ($widths as $width) {
+    if ($width > 900) {
+        ok(effective($rules, '.ws-ide', 'direction', $width) === 'ltr',
+            "{$width}px: the workbench lays its columns out in physical order");
+        $cols = effective($rules, '.ws-ide', 'grid-template-columns', $width) ?? '';
+        ok(str_starts_with(trim($cols), 'var(--ws-activity-w)'),
+            "{$width}px: the first column is the rail, so it is the leftmost surface");
+    } else {
+        $rows = effective($rules, '.ws-ide', 'grid-template-rows', $width) ?? '';
+        ok(str_contains($rows, 'auto'), "{$width}px: the rail becomes a strip above the editor");
+    }
+    $rail = effective($rules, '.ws-activity', 'grid-column', $width) ?? '';
+    ok($width <= 900 ? $rail === '1/-1' : $rail === '1/2', "{$width}px: the rail owns its own track ({$rail})");
+}
+
+// ── 3. icons only, square rail ──────────────────────────────────────────────
+echo "\nthe rail is icons only and square\n";
+ok(!str_contains($html, 'ws-activity__label'), 'no label is rendered beside a rail icon');
+preg_match_all('~<button[^>]*class="ws-activity__item[^"]*"[^>]*>~', $html, $railButtons);
+ok(count($railButtons[0]) === 8, 'the rail renders its seven tools and the project settings entry ('.count($railButtons[0]).')');
+$missingTip = array_values(array_filter($railButtons[0], static fn (string $b): bool => !preg_match('~title="[^"]+"~', $b) || !preg_match('~aria-label="[^"]+"~', $b)));
+ok($missingTip === [], 'every rail entry carries a Persian tooltip and an accessible name');
+ok(str_contains($html, 'data-ws-view="datasets"') && str_contains($html, 'data-ws-view="resources"') && str_contains($html, 'data-ws-view="versions"') && str_contains($html, 'data-ws-view="terminal"'),
+    'files, search, datasets, resources, terminal and history are all reachable from the rail');
+foreach ($widths as $width) {
+    $radius = effective($rules, '.ws-activity__item', 'border-radius', $width);
+    ok($radius === '0', "{$width}px: a rail entry is square (".($radius ?? 'unset').')');
+    $height = px(effective($rules, '.ws-activity__item', 'min-height', $width));
+    ok(($height ?? 0) >= 44.0, "{$width}px: a rail entry is a real touch target (".round((float)$height).'px)');
+}
+
+// ── 4. the toolbar is two icon groups ───────────────────────────────────────
+echo "\nthe editor toolbar is two icon groups\n";
+$toolbar = '';
+if (preg_match('~<div class="ws-toolbar"[^>]*>(.*?)</div></div>~s', $html, $m)) $toolbar = $m[1];
+ok($toolbar !== '', 'the toolbar is rendered');
+$primary = '';
+if (preg_match('~<div class="ws-toolbar__group ws-toolbar__group--primary">(.*?)</div>~s', $html, $m)) $primary = $m[1];
+$tools = '';
+if (preg_match('~<div class="ws-toolbar__group ws-toolbar__group--tools">(.*?)</div>~s', $html, $m)) $tools = $m[1];
+ok($primary !== '', 'the run controls have their own group');
+ok($tools !== '', 'the project tools have their own group');
+foreach (['save' => 'ذخیره', 'run' => 'اجرای فایل', 'cancel' => 'توقف اجرا'] as $action => $label) {
+    $found = (bool)preg_match('~data-ws-action="'.$action.'"[^>]*~', $primary, $btn);
+    ok($found, "{$action} sits in the run group");
+    ok($found && str_contains($btn[0], 'aria-label="'.$label.'"'), "{$action} is named for a screen reader");
+}
+// Nothing but the icon and the visually hidden label may sit inside the three
+// buttons: a visible word beside the glyph is what the brief forbids.
+$visibleText = trim((string)preg_replace('~<span class="ws-icon"[^>]*>.*?</span>|<span class="ws-action-label">.*?</span>~s', '', $primary));
+ok(strip_tags($visibleText) === '', 'Save, Run and Stop draw no text beside their icon');
+ok(str_contains($css, '.ws-toolbar .ws-action-label{position:absolute;width:1px;height:1px'), 'the label stays in the document for assistive technology only');
+foreach (['commit' => 'ثبت کامیت', 'versions' => 'تاریخچهٔ نسخه‌ها', 'find' => 'جستجو در فایل', 'search-files' => 'جست‌وجو در پروژه', 'snippets' => 'قطعه‌کد', 'settings' => 'تنظیمات ویرایشگر'] as $action => $label) {
+    ok(str_contains($tools, 'data-ws-action="'.$action.'"'), "{$action} sits in the tool group");
+    ok((bool)preg_match('~data-ws-action="'.$action.'"[^>]*aria-label="'.preg_quote($label, '~').'"~u', $tools), "{$action} has the Persian tooltip «{$label}»");
+}
+ok(substr_count($html, 'class="ws-toolbar__group') === 3, 'the toolbar has three groups, not a wall of buttons');
+ok(effective($rules, '.ws-toolbar__group', 'flex-wrap', 1440) === 'nowrap', 'a group never wraps inside itself');
+foreach (['save' => 20, 'run' => 20, 'cancel' => 20] as $action => $size) {
+    ok((bool)preg_match('~data-ws-action="'.$action.'"[^>]*>\s*<span class="ws-icon"[^>]*><svg[^>]*width="'.$size.'"~', $html), "{$action}'s icon is {$size}px");
+}
+ok(preg_match('~<span class="ws-activity__icon"[^>]*><svg[^>]*width="22"~', $html) === 1, 'a rail icon is 22px, inside the 20-24px range');
+
+// ── 5. typography and spacing are values, not tokens alone ──────────────────
+echo "\nthe type scale and the spacing ramp are applied in the rules\n";
+foreach ($widths as $width) {
+    $shell = px(effective($rules, '.ws-shell', 'font-size', $width));
+    ok(($shell ?? 0) >= 17.0, "{$width}px: the workbench body text is at least 17px (".round((float)$shell, 1).'px)');
+    $button = px(effective($rules, '.ws-tool', 'font-size', $width));
+    ok(($button ?? 0) >= 16.0, "{$width}px: a button label is at least 16px (".round((float)$button, 1).'px)');
+    $panel = px(effective($rules, '.ws-sidebar__title', 'font-size', $width));
+    ok(($panel ?? 0) >= 17.0, "{$width}px: a panel title is at least 17px (".round((float)$panel, 1).'px)');
+    $section = px(effective($rules, '.ws-section-heading h3', 'font-size', $width));
+    ok(($section ?? 0) >= 19.0, "{$width}px: a section title is at least 19px (".round((float)$section, 1).'px)');
+}
+// No hand-written size may undercut the readable floor: 14px for secondary copy.
+preg_match_all('~font-size:\s*([0-9.]+)(rem|px)~', $css, $literal, PREG_SET_ORDER);
+$under = [];
+foreach ($literal as [, $value, $unit]) {
+    $pxValue = $unit === 'rem' ? (float)$value * 16.0 : (float)$value;
+    if ($pxValue < 14.0) $under[] = $value.$unit;
+}
+ok($under === [], 'no font-size literal falls under 14px ('.implode(', ', array_slice($under, 0, 6)).')');
+preg_match_all('~font:\s*(?:\d{3}\s+)?([0-9.]+)(rem|px)~', $css, $short, PREG_SET_ORDER);
+$small = [];
+foreach ($short as [, $value, $unit]) {
+    $pxValue = $unit === 'rem' ? (float)$value * 16.0 : (float)$value;
+    if ($pxValue < 14.0) $small[] = $value.$unit;
+}
+ok($small === [], 'no font shorthand falls under 14px either ('.implode(', ', array_slice($small, 0, 6)).')');
+ok(str_contains($css, '--ws-space-1:4px;--ws-space-2:8px;--ws-space-3:12px;--ws-space-4:16px;--ws-space-5:24px'),
+    'the spacing ramp is declared once, on the shell');
+foreach (['.ws-shell' => 'gap', '.ws-toolbar' => 'padding', '.ws-side-view' => 'padding'] as $selector => $prop) {
+    $value = effective($rules, $selector, $prop, 1440) ?? '';
+    ok(str_contains($value, 'var(--ws-space-'), "{$selector} takes its {$prop} from the ramp ({$value})");
+}
+$loud = array_values(array_filter(explode("\n", $css), static fn (string $line): bool => str_contains($line, '!important')));
+$unjustified = array_values(array_filter($loud, static fn (string $line): bool => !preg_match('~\[hidden\]|animation:none!important;transition:none!important~', $line)));
+ok($unjustified === [], '!important is only used to guard [hidden] and to stop motion ('.count($loud).' lines, '.count($unjustified).' unjustified)');
+
+// ── 6. the editor keeps the space ───────────────────────────────────────────
+echo "\nthe editor keeps the largest share of the workbench\n";
+foreach ([768, 1024, 1440] as $width) {
+    $cols = effective($rules, '.ws-ide', 'grid-template-columns', $width) ?? '';
+    ok(str_contains($cols, 'minmax(0,1fr)'), "{$width}px: the editor track is the flexible one");
+    if ($width > 1024) {
+        ok(str_contains($cols, 'var(--ws-activity-w)') && str_contains($cols, 'var(--ws-side-w)'),
+            "{$width}px: rail, sidebar and editor all keep their own track");
+        $side = effective($rules, '.ws-ide', '--ws-side-w', $width) ?? '';
+        ok(px($side) !== null ? px($side) <= 300.0 : true, "{$width}px: the sidebar stays under 300px ({$side})");
+    }
+}
+$scroll = effective($rules, '.ws-editor-scroll', 'overflow', 1440) ?? '';
+ok($scroll === 'auto', 'the code surface scrolls on both axes in its own box');
+ok(effective($rules, '.ws-editor-scroll', 'min-height', 1440) !== null, 'the code surface has a floor but no ceiling');
+$height = effective($rules, '.ws-ide', 'height', 1440) ?? '';
+ok(str_contains($height, 'dvh'), 'the workbench fills the viewport height ({$height})');
+$shadow = effective($rules, '.ws-ide', 'box-shadow', 1440) ?? '';
+ok(str_contains($shadow, 'var(--ws-shadow-1)'), 'the container carries the light shadow, not a heavy one');
+// The workbench is a card on the panel surface: it must keep a gutter from the
+// page edges at every width, and the editor height must subtract that gutter so
+// the card still ends inside the viewport instead of hanging off the bottom.
+$gutter = '';
+if (preg_match('~--ws-gutter:\s*clamp\(\s*([0-9.]+)(rem|px)~', $css, $g)) $gutter = $g[1].$g[2];
+$gutterPx = px($gutter);
+ok($gutterPx !== null && $gutterPx >= 12.0, 'the page gutter never drops below 12px ('.($gutter ?: 'unset').')');
+foreach ($widths as $width) {
+    $pad = effective($rules, '.ws-shell', 'padding', $width) ?? '';
+    ok(str_contains($pad, 'var(--ws-gutter)'), "{$width}px: the workbench keeps its gutter from the page edges ({$pad})");
+}
+ok(str_contains($css, 'calc(100dvh - 204px - (var(--ws-gutter) * 2))'), 'the editor height subtracts the gutter, so the card still fits the viewport');
+$radius = effective($rules, '.ws-ide', 'border-radius', 1440) ?? '';
+if (preg_match('~var\((--[a-z0-9-]+)\)~', $radius, $token)) $radius = effective($rules, '.ws-shell', $token[1], 1440) ?? '';
+$radiusPx = px($radius);
+ok($radiusPx !== null && $radiusPx > 0, 'the container is rounded as one card ('.$radius.')');
+
+// ── 7. the stylesheet stays inside the workspace ────────────────────────────
+echo "\nthe stylesheet cannot leak into the rest of the site\n";
+$leaks = [];
+foreach ($rules as $rule) {
+    foreach ($rule['selectors'] as $selector) {
+        $selector = trim($selector);
+        if ($selector === '' || str_starts_with($selector, '%')) continue;
+        // A rule is safe when a workspace class or one of its own data hooks is
+        // in the selector; a bare element rule would restyle other pages.
+        if (!preg_match('~\.ws-|\[data-ws-|\[data-hf-|\[hidden\]|\.ws-shell~', $selector)) $leaks[] = $selector;
+    }
+}
+ok($leaks === [], 'every rule is scoped to a workspace class or hook ('.implode(', ', array_slice(array_unique($leaks), 0, 5)).')');
+ok(str_contains($css, '.ws-ide>*{direction:rtl}'), 'the panels inside the flipped grid keep the page direction');
+
+echo "\n----------------------------------------\n{$pass} passed, {$fail} failed\n";
+exit($fail === 0 ? 0 : 1);

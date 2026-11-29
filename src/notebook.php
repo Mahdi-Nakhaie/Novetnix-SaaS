@@ -135,6 +135,46 @@ function nb_save(int $userId,array $u,int $projectId): array {
     return ['saved'=>true,'revision'=>$revision+1];
 }
 
+// A real .ipynb file can seed the project notebook. The file is read, never
+// written: its cells become the document, so what runs is what the file said,
+// and the file itself stays exactly as the user saved it. An import while a
+// cell is running is refused — the pending answer belongs to a cell that is
+// about to disappear.
+function nb_import(int $userId,int $projectId): array {
+    $path=trim((string)($_POST['path'] ?? ''));
+    if ($path==='' || !ws_path($path) || !str_ends_with(strtolower($path),'.ipynb')) throw new InvalidArgumentException('فایل نوتبوک معتبر نیست؛ مسیر باید به یک فایل ipynb اشاره کند.');
+    $pdo=db(); $pdo->beginTransaction();
+    try {
+        ws_lock_user($userId);
+        $workspace=ws_owned($userId,$projectId);
+        $files=json_decode((string)$workspace['files_json'],true,512,JSON_THROW_ON_ERROR);
+        $item=$files[$path] ?? null;
+        if (!is_array($item) || ($item['kind'] ?? '')!=='file') throw new InvalidArgumentException('این فایل در پروژه نیست.');
+        $raw=base64_decode((string)($item['data'] ?? ''),true);
+        if ($raw===false || strlen($raw)>NB_MAX_SOURCE_BYTES*2) throw new InvalidArgumentException('محتوای فایل نوتبوک قابل خواندن نیست.');
+        $doc=json_decode($raw,true,512);
+        if (!is_array($doc) || (int)($doc['nbformat'] ?? 0)<4 || !is_array($doc['cells'] ?? null)) throw new InvalidArgumentException('ساختار فایل ipynb معتبر نیست.');
+        $cells=[];
+        foreach ($doc['cells'] as $cell) {
+            if (!is_array($cell)) continue;
+            $type=(string)($cell['cell_type'] ?? '');
+            if (!in_array($type,['code','markdown'],true)) continue;
+            $source=$cell['source'] ?? '';
+            if (is_array($source)) $source=implode('',$source);
+            if (!is_string($source)) continue;
+            $cells[]=['id'=>nb_uuid(),'type'=>$type,'source'=>$source];
+        }
+        if (!$cells) throw new InvalidArgumentException('این فایل هیچ سلول کد یا متنی ندارد.');
+        $cells=nb_cells($cells);
+        $row=nb_row($userId,$projectId);
+        if (nb_pending($row)!==null) throw new InvalidArgumentException('نوتبوک در حال اجراست؛ پیش از بارگذاری فایل، اجرا را متوقف یا تمام کن.');
+        q('UPDATE workspace_notebooks SET cells_json=?,outputs_json=?,pending_json=NULL,revision=revision+1,execution_count=0,updated_at=CURRENT_TIMESTAMP WHERE project_id=? AND user_id=?',
+            [json_encode($cells,JSON_THROW_ON_ERROR),'{}',$projectId,$userId]);
+        $pdo->commit();
+    } catch (Throwable $e) { if ($pdo->inTransaction()) $pdo->rollBack(); throw $e; }
+    return ['imported'=>count($cells),'path'=>$path];
+}
+
 // Clearing is a document write, not a kernel action: an output that was saved
 // stays cleared after a refresh, and a cell that is running keeps its pending
 // answer until it finishes.
@@ -429,6 +469,7 @@ function nb_post(string $path,int $userId,array $u): never {
     ws_owned($userId,$projectId);
     $row=nb_row($userId,$projectId);
     if ($path==='workspace/notebook-save') { ws_reply(200,nb_save($userId,$u,$projectId)); }
+    if ($path==='workspace/notebook-import') { ws_reply(200,nb_import($userId,$projectId)); }
     if ($path==='workspace/notebook-clear') { ws_reply(200,nb_clear($userId,$projectId)); }
     if ($path==='workspace/notebook-execute') { ws_reply(202,nb_execute($userId,$u,$projectId)); }
     if ($path==='workspace/notebook-interrupt') { ws_reply(200,['kernel'=>nb_interrupt($userId,$row)]); }

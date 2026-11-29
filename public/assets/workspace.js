@@ -1,7 +1,61 @@
 (() => {
   'use strict';
   const messageNode = document.querySelector('[data-ws-message]');
-  const message = text => { if (messageNode) messageNode.textContent = text; };
+  /* Notifications. The status node keeps the last sentence for assistive
+     technology; the visible form is a toast with a timer line and a close
+     button. Repeating the same sentence resets its own toast instead of
+     stacking duplicates, and the stack is capped so a burst of events can
+     never cover the editor. */
+  const TOAST_TITLES = {success: 'انجام شد', error: 'خطا', warning: 'توجه', info: 'اطلاع'};
+  const TOAST_ICONS = {success: '✓', error: '!', warning: '!', info: 'i'};
+  const TOAST_LIMIT = 4;
+  function showToast(text, kind) {
+    const host = document.querySelector('[data-ws-toasts]');
+    if (!host) return;
+    kind = TOAST_TITLES[kind] ? kind : 'info';
+    const last = host.lastElementChild;
+    if (last && last.dataset.text === text) { armToast(last); return; }
+    while (host.children.length >= TOAST_LIMIT) host.firstElementChild.remove();
+    const toast = document.createElement('div');
+    toast.className = 'ws-toast'; toast.dataset.kind = kind; toast.dataset.text = text;
+    toast.setAttribute('role', kind === 'error' ? 'alert' : 'status');
+    const icon = document.createElement('span'); icon.className = 'ws-toast__icon'; icon.textContent = TOAST_ICONS[kind]; icon.setAttribute('aria-hidden', 'true');
+    const body = document.createElement('span'); body.className = 'ws-toast__text';
+    const title = document.createElement('strong'); title.className = 'ws-toast__title'; title.textContent = TOAST_TITLES[kind];
+    const line = document.createElement('span'); line.className = 'ws-toast__body'; line.textContent = text;
+    body.append(title, line);
+    const close = document.createElement('button'); close.type = 'button'; close.className = 'ws-toast__close'; close.textContent = '✕'; close.setAttribute('aria-label', 'بستن پیام');
+    close.addEventListener('click', () => leaveToast(toast));
+    const timer = document.createElement('span'); timer.className = 'ws-toast__timer'; timer.setAttribute('aria-hidden', 'true');
+    toast.append(icon, body, close, timer);
+    host.append(toast);
+    armToast(toast);
+  }
+  function armToast(toast) {
+    const life = toast.dataset.kind === 'error' ? 9000 : 5500;
+    if (toast._timer) clearTimeout(toast._timer);
+    const bar = toast.querySelector('.ws-toast__timer');
+    if (bar) {
+      bar.style.animationDuration = life + 'ms';
+      // Restart the line when the same sentence arrives again.
+      bar.style.animation = 'none'; void bar.offsetWidth; bar.style.animation = '';
+    }
+    toast._timer = setTimeout(() => leaveToast(toast), life);
+  }
+  function leaveToast(toast) {
+    if (!toast || toast.dataset.leaving) return;
+    if (toast._timer) clearTimeout(toast._timer);
+    toast.dataset.leaving = 'true';
+    setTimeout(() => toast.remove(), 170);
+  }
+  // Until the page has loaded its project, a sentence belongs to the silent
+  // status line: the initial "loading" state is not an event worth a toast.
+  let notificationsArmed = false;
+  function message(text, kind) {
+    if (!text) return;
+    if (messageNode) messageNode.textContent = text;
+    if (notificationsArmed) showToast(text, kind || 'info');
+  }
   // A Pro subscription can lapse while this page is open. The server refuses the
   // next Professional request with editor_capability; this handle lets the
   // editor section react in place, so the page drops to the Standard editor
@@ -251,6 +305,13 @@
   });
   const root = document.querySelector('[data-ws-project]');
   if (!root) return;
+  // Icon-only controls explain themselves with a Persian tooltip. The title is
+  // moved to data-tip so the page draws its own bubble — same wording, same
+  // direction — instead of the browser's native one appearing alongside it.
+  root.querySelectorAll('.ws-activity__item[title],.ws-toolbar .ws-tool--icon[title]').forEach(node => {
+    if (!node.dataset.tip) node.dataset.tip = node.title;
+    node.removeAttribute('title');
+  });
   const project = Number(root.dataset.wsProject);
   const csrf = root.dataset.csrf;
   const code = root.querySelector('[data-ws-code]');
@@ -291,12 +352,85 @@
   const subTabs = Array.from(root.querySelectorAll('[data-ws-sub]'));
   const shell = root;
   const workbench = root.querySelector('[data-ws-workbench]');
+  /* The dock and the sidebar share one selection model. Every view lives in
+     exactly one place — Terminal, Output, Problems, History and Datasets in the
+     dock; Explorer, Search and Resources in the sidebar — so showing a view
+     opens the surface that holds it and lights the matching activity item. The
+     two navigations can therefore never disagree about what is on screen. */
+  const sidePanes = new Set(['resources']);
+  const sideTitles = {explorer: 'فایل‌های پروژه', search: 'جست‌وجو در پروژه', resources: 'مصرف منابع'};
+  const dockTitles = {versions: 'تاریخچهٔ نسخه‌ها', datasets: 'کتابخانهٔ دیتاست'};
+  const activity = Array.from(root.querySelectorAll('[data-ws-view]'));
+  const sideViews = Array.from(root.querySelectorAll('[data-ws-side]'));
+  const sideTitle = root.querySelector('[data-ws-side-title]');
+  const fileCount = root.querySelector('[data-ws-file-count]');
+  const dockView = root.querySelector('[data-ws-dock-view]');
+  let currentView = 'explorer';
+  /* The rail reports what is actually on screen, not what was clicked last: the
+     sidebar entry is pressed while its view is open, and a dock entry is pressed
+     while that pane is the one in the dock. Two surfaces can therefore be
+     visible at once and both read correctly. */
+  function refreshActivity() {
+    const sidebarOpen = workbench.dataset.sidebar === 'open';
+    const dockOpen = workbench.dataset.bottom !== 'closed';
+    // Only the dock's own panes decide a dock entry; the sidebar holds a pane
+    // of its own (resource usage) that must not be mistaken for one.
+    const dock = root.querySelector('[data-ws-bottom]');
+    const shown = Array.from((dock || root).querySelectorAll('[data-ws-pane]')).find(pane => !pane.hidden);
+    const dockView = shown ? shown.dataset.wsPane : '';
+    activity.forEach(item => {
+      const view = item.dataset.wsView;
+      const side = sideTitles[view] !== undefined;
+      item.setAttribute('aria-pressed', String(side ? sidebarOpen && currentView === view : dockOpen && dockView === view));
+    });
+  }
+  function syncActivity(view) {
+    sideViews.forEach(pane => { pane.hidden = pane.dataset.wsSide !== view; });
+    if (sideTitle) sideTitle.textContent = sideTitles[view] || 'نوار کناری';
+    if (fileCount) fileCount.hidden = view !== 'explorer';
+    // A sidebar view that is also a named pane (resource usage) is shown and
+    // hidden by the same selection, so the rail and the pane cannot disagree.
+    root.querySelectorAll('[data-ws-side] [data-ws-pane]').forEach(pane => { pane.hidden = pane.dataset.wsPane !== view; });
+  }
+  function setSidebar(open, persist = true) {
+    workbench.dataset.sidebar = open ? 'open' : 'closed';
+    root.querySelectorAll('[data-ws-action="sidebar"]').forEach(button => button.setAttribute('aria-expanded', String(open)));
+    if (persist) store('wsSidebarOpen', open ? '1' : '0');
+    refreshActivity();
+  }
+  function showSide(name) {
+    currentView = name;
+    syncActivity(name);
+    setSidebar(true);
+    if (name === 'resources') loadResources();
+    if (name === 'search') {
+      const field = root.querySelector('[data-ws-side-search-input]');
+      if (field) { field.focus(); field.select(); }
+    }
+    try { localStorage.setItem('wsSideView', name); } catch (_) {}
+    refreshActivity();
+  }
+  function updateDockView(name) {
+    if (!dockView) return;
+    const title = dockTitles[name];
+    dockView.hidden = !title;
+    if (!title) { dockView.replaceChildren(); return; }
+    dockView.replaceChildren();
+    const label = document.createElement('span'); label.textContent = title;
+    const close = document.createElement('button');
+    close.type = 'button'; close.className = 'ws-dock__view-close'; close.textContent = '✕';
+    close.setAttribute('aria-label', 'بستن ' + title);
+    close.addEventListener('click', () => showPane('terminal'));
+    dockView.append(label, close);
+  }
   /* Bottom panel. `plots` is not a panel of its own: it is the second tab of
      Output, so it both selects Output and that subtab. */
   function showPane(name) {
     const wanted = name === 'plots' ? 'output' : name;
+    if (sidePanes.has(wanted)) { showSide(wanted); return; }
     tabs.forEach(tab => { const on = tab.dataset.wsBt === wanted; tab.setAttribute('aria-selected', String(on)); tab.tabIndex = on ? 0 : -1; });
     root.querySelectorAll('[data-ws-pane]').forEach(pane => { pane.hidden = pane.dataset.wsPane !== wanted; });
+    refreshActivity();
     if (name === 'plots') showSubPane('plots');
     if (name === 'plots' || name === 'output') showSubPane(name === 'plots' ? 'plots' : 'result');
     if (wanted === 'resources') loadResources();
@@ -305,7 +439,10 @@
       else if (versionsRefresh) versionsRefresh();
     }
     if (wanted === 'problems') renderProblems();
-    if (wanted !== null) openBottom();
+    updateDockView(wanted);
+    openBottom();
+    refreshActivity();
+    if (window.innerWidth <= 900) setMobileView('bottom');
     try { localStorage.setItem('wsBottomTab', wanted); } catch (_) {}
   }
   function showSubPane(name) {
@@ -321,6 +458,9 @@
       showSubPane(subTabs[next].dataset.wsSub); subTabs[next].focus();
     });
   });
+  // Every control that names a dock pane is a tab, including the activity rail
+  // entries for Terminal, Problems, History and Datasets; one handler drives all
+  // of them, so a new entry only has to carry data-ws-bt.
   tabs.forEach(function (tab, index) {
     tab.addEventListener('click', () => showPane(tab.dataset.wsBt));
     tab.addEventListener('keydown', event => {
@@ -330,13 +470,22 @@
       showPane(tabs[next].dataset.wsBt); tabs[next].focus();
     });
   });
+  // Explorer and Search live in the sidebar and carry no dock tab of their own.
+  activity.filter(item => !item.dataset.wsBt).forEach(item => {
+    item.addEventListener('click', () => {
+      if (workbench.dataset.sidebar === 'open' && item.getAttribute('aria-pressed') === 'true') { setSidebar(false); return; }
+      showSide(item.dataset.wsView);
+    });
+  });
   function openBottom() {
     workbench.dataset.bottom = 'open';
+    refreshActivity();
     root.querySelector('[data-ws-action="bottom"]')?.setAttribute('aria-expanded', 'true');
     try { sessionStorage.setItem('wsBottomOpen', '1'); } catch (_) {}
   }
   function closeBottom() {
     workbench.dataset.bottom = 'closed';
+    refreshActivity();
     root.querySelector('[data-ws-action="bottom"]')?.setAttribute('aria-expanded', 'false');
     try { sessionStorage.setItem('wsBottomOpen', '0'); } catch (_) {}
   }
@@ -356,10 +505,18 @@
       artifactUrls.push(url);
       const card = document.createElement('figure');
       const image = document.createElement('img'); image.src = url; image.alt = 'نمودار یا تصویر خروجی: ' + name; image.loading = 'lazy';
+      // The image itself opens the preview: the link is the whole picture, not
+      // a caption word, and the same blob is what the download saves.
+      const open = document.createElement('button');
+      open.type = 'button'; open.className = 'ws-plot-card-button';
+      open.setAttribute('aria-label', 'بزرگ‌نمایی نمودار ' + name);
+      open.append(image);
+      open.addEventListener('click', () => openPlot(url, name));
       const caption = document.createElement('figcaption');
       const title = document.createElement('span'); title.textContent = name; title.dir = 'ltr';
+      const zoom = document.createElement('button'); zoom.type = 'button'; zoom.className = 'ws-text-link ws-plot-zoom'; zoom.textContent = 'بزرگ‌نمایی'; zoom.addEventListener('click', () => openPlot(url, name));
       const download = document.createElement('a'); download.href = url; download.download = name.split('/').pop(); download.textContent = 'دانلود PNG';
-      caption.append(title, download); card.append(image, caption); gallery.append(card);
+      caption.append(title, zoom, download); card.append(open, caption); gallery.append(card);
     }
     root.querySelector('[data-ws-plot-count]').textContent = artifactUrls.length.toLocaleString('fa-IR');
     if (!artifactUrls.length) { const empty = document.createElement('p'); empty.className = 'ws-plots-empty'; empty.textContent = 'نموداری در خروجی این اجرا وجود ندارد. نمودار را باز نگه دار یا با plt.savefig("chart.png") ذخیره کن.'; gallery.append(empty); }
@@ -420,7 +577,7 @@
       if (button.dataset.locked) { button.disabled = true; return; }
       // The panel toggles and the file creators are always available: refusing
       // them until the project loads would make the page feel broken.
-      if (!['explorer', 'bottom', 'find', 'versions'].includes(button.dataset.wsAction)) button.disabled = !ready || locked;
+      if (!['explorer', 'sidebar', 'bottom', 'find', 'versions', 'project-settings', 'collapse-tree', 'clear-output'].includes(button.dataset.wsAction)) button.disabled = !ready || locked;
     });
     const budgetSpent = runBudget !== null && runBudget.limit > 0 && runBudget.remaining === 0;
     buttons.run.disabled = !ready || locked || !runner || budgetSpent;
@@ -429,9 +586,10 @@
     if (termEl('stop')) termEl('stop').disabled = !ready || !active();
     if (buttons.assess) buttons.assess.disabled = !ready || locked || !runner || active() || requestKey !== null;
     buttons.apply.disabled = !ready || locked || active() || dirty || !result || !['succeeded', 'program_error'].includes(result.state) || result.revision !== revision;
-    buttons['remove-file'].disabled = !ready || locked || !selected || datasetPaths.has(selected);
+    // Rename and delete live in the explorer's context menu now; the toolbar
+    // keeps them for the tree's own keyboard users only when they exist.
+    for (const action of ['remove-file', 'rename']) if (buttons[action]) buttons[action].disabled = !ready || locked || !selected || datasetPaths.has(selected);
     commandInput.disabled = commandSubmit.disabled = !ready || locked || !runner || active() || requestKey !== null || !(termSession && termSession.state === 'open');
-    buttons.rename.disabled = !ready || locked || !selected || datasetPaths.has(selected);
     buttons.upload.disabled = !ready || locked || !uploadsValid;
     setActionLabel(buttons.upload, busy ? 'در حال پردازش…' : 'بارگذاری فایل‌های انتخابی');
     buttons.save.disabled = !ready || locked || !selected || binary(selected) || datasetPaths.has(selected) || code.disabled;
@@ -450,6 +608,9 @@
     if (!button) return;
     const text = button.querySelector('.ws-action-label');
     if (text) text.textContent = label; else button.textContent = label;
+    // The label is not painted beside the icon, so the same words have to reach
+    // the reader through the tooltip and the accessible name.
+    if (button.dataset.tip) { button.dataset.tip = label; button.setAttribute('aria-label', label); }
   }
   function cursorLabel() {
     const node = root.querySelector('[data-ws-cursor]');
@@ -548,8 +709,8 @@
       tabBar.append(tab);
     }
   }
-  function closeFile(name) {
-    if (dirtySet.has(name) && !confirm('تغییرات ذخیره‌نشدهٔ «' + name + '» کنار گذاشته شود؟')) return;
+  async function closeFile(name) {
+    if (dirtySet.has(name) && !(await askConfirm({title: 'بستن تب', body: 'تغییرات ذخیره‌نشدهٔ «' + name + '» کنار گذاشته می‌شود. پیش از بستن می‌توانی ذخیره کنی.', confirm: 'بستن بدون ذخیره'}))) return;
     const index = openFiles.indexOf(name);
     if (index >= 0) openFiles.splice(index, 1);
     if (index >= 0) noteClosedTab(name);
@@ -601,6 +762,8 @@
     if (previewUrl) URL.revokeObjectURL(previewUrl); previewUrl = null;
     if (preview) preview.hidden = true;
     if (scroller) scroller.hidden = false;
+    const ipynbBar = root.querySelector('[data-ws-ipynb-bar]');
+    if (ipynbBar) ipynbBar.hidden = !(item?.kind === 'file' && /\.ipynb$/i.test(selected));
     if (item?.kind === 'file' && /\.png$/i.test(selected)) {
       previewUrl = pngUrl(item.data);
       if (previewUrl && preview) { root.querySelector('[data-ws-image]').src = previewUrl; preview.hidden = false; scroller.hidden = true; }
@@ -618,12 +781,46 @@
     loadFile(name);
     renderTree();
   }
+  function treeKind(name) {
+    const ext = String(name).split('.').pop().toLowerCase();
+    if (['py','ipynb','csv','json','md','png','txt','pkl','joblib','npy','npz'].includes(ext)) return ext;
+    return String(name).includes('.') ? 'file' : 'text';
+  }
+  function treeMark(name) {
+    const kind = treeKind(name);
+    const marks = {py: 'py', ipynb: 'nb', csv: 'cs', json: '{}', md: 'md', png: '▧', txt: 'tx', pkl: 'pk', joblib: 'pk', npy: 'np', npz: 'np'};
+    return marks[kind] || '•';
+  }
+  function treeSortMode() { try { return localStorage.getItem('wsTreeSort') || 'name'; } catch (_) { return 'name'; } }
+  function treeCompare(mode) {
+    if (mode !== 'type') return (a, b) => a.localeCompare(b);
+    // Type order groups a project by what its files are, with folders first and
+    // the extension deciding the rest; ties fall back to the path.
+    const ext = name => String(name).split('.').pop().toLowerCase();
+    return (a, b) => {
+      const da = files[a].kind === 'directory', db = files[b].kind === 'directory';
+      if (da !== db) return da ? -1 : 1;
+      if (!da && ext(a) !== ext(b)) return ext(a).localeCompare(ext(b));
+      return a.localeCompare(b);
+    };
+  }
   function renderTree() {
     tree.replaceChildren();
     renameField = null;
-    const names = Object.keys(files).sort((a, b) => a.localeCompare(b));
-    root.querySelector('[data-ws-file-count]').textContent = names.filter(name => files[name].kind === 'file').length.toLocaleString('fa-IR');
-    if (!names.length) { const empty = document.createElement('p'); empty.textContent = 'اولین فایل پروژه را بساز یا بارگذاری کن.'; empty.className = 'ws-tree-empty'; tree.append(empty); return; }
+    const sortMode = treeSortMode();
+    const allNames = Object.keys(files).sort(treeCompare(sortMode));
+    const query = (root.querySelector('[data-ws-tree-filter]')?.value || '').trim().toLowerCase();
+    // A filter keeps a matching row and every folder on the way to it, so the
+    // tree never shows a file without the path that leads to it.
+    const names = query === '' ? allNames : allNames.filter(name => name.toLowerCase().includes(query) || allNames.some(other => other.toLowerCase().includes(query) && other.startsWith(name + '/')));
+    if (query !== '' && !names.length) {
+      root.querySelector('[data-ws-file-count]').textContent = '۰';
+      const empty = document.createElement('p'); empty.className = 'ws-tree-empty';
+      empty.textContent = 'فایلی با این نام پیدا نشد.';
+      tree.append(empty); return;
+    }
+    root.querySelector('[data-ws-file-count]').textContent = allNames.filter(name => files[name].kind === 'file').length.toLocaleString('fa-IR');
+    if (!allNames.length) { const empty = document.createElement('p'); empty.textContent = 'اولین فایل پروژه را بساز یا بارگذاری کن.'; empty.className = 'ws-tree-empty'; tree.append(empty); return; }
     const children = new Map([['', []]]);
     const ensure = path => { if (!children.has(path)) children.set(path, []); return children.get(path); };
     names.forEach(name => {
@@ -636,11 +833,7 @@
       const list = document.createElement('ul');
       list.className = 'ws-tree-group'; list.setAttribute('role', 'group');
       if (parent !== '') list.style.setProperty('--ws-depth', String(depth));
-      (children.get(parent) || []).sort((a, b) => {
-        const da = files[a].kind === 'directory', db = files[b].kind === 'directory';
-        if (da !== db) return da ? -1 : 1;
-        return a.localeCompare(b);
-      }).forEach(name => {
+      (children.get(parent) || []).sort(treeCompare(sortMode)).forEach(name => {
         const item = document.createElement('li'); item.className = 'ws-tree-item';
         const isDir = files[name].kind === 'directory';
         const open = isDir && !collapsed.has(name);
@@ -662,8 +855,13 @@
         button.style.setProperty('--ws-depth', String(depth));
         button.setAttribute('aria-level', String(depth + 1));
         button.setAttribute('aria-pressed', String(selected === name));
+        button.dataset.name = name; button.setAttribute('data-name', name);
         const icon = document.createElement('span'); icon.className = 'ws-tree-icon'; icon.setAttribute('aria-hidden', 'true');
-        icon.textContent = isDir ? (open ? '▾' : '▸') : '·';
+        // The caret for a folder, a type mark for a file. The extension drives
+        // the colour through data-kind so a notebook reads differently from a
+        // module or a dataset at a glance.
+        icon.textContent = isDir ? (open ? '▾' : '▸') : treeMark(name);
+        icon.dataset.kind = isDir ? 'folder' : treeKind(name);
         const path = document.createElement('span'); path.className = 'ws-file-path'; path.textContent = name.split('/').pop();
         button.append(icon, path);
         if (datasetPaths.has(name)) { const lock = document.createElement('small'); lock.textContent = 'فقط‌خواندنی'; lock.dir = 'rtl'; button.append(lock); }
@@ -774,7 +972,7 @@
     finally { loading = false; }
     // A load that raced another tab's save must not replace the editor with a
     // newer state than the revision this tab will send next.
-    selected = ''; files = {...state.files}; datasetPaths = new Set(state.dataset_paths || []); revision = state.revision; runner = state.runner_ready; ready = true;
+    selected = ''; files = {...state.files}; datasetPaths = new Set(state.dataset_paths || []); revision = state.revision; runner = state.runner_ready; ready = true; notificationsArmed = true;
     buffers.clear(); dirtySet.clear(); dirty = false;
     openFiles.length = 0;
     resetSplitPane();
@@ -838,7 +1036,7 @@
     try {
       const state = await request('/workspace/save', form({files: JSON.stringify(files)}));
       revision = state.revision; dirtySet.clear(); syncDirty(); updateLines();
-      message('فایل‌ها در حساب شما ذخیره شدند؛ نسخه ' + revision.toLocaleString('fa-IR') + '.');
+      message('فایل‌ها در حساب شما ذخیره شدند؛ نسخه ' + revision.toLocaleString('fa-IR') + '.', 'success');
       setSync('saved', '');
       refreshButtons();
     } catch (error) {
@@ -847,13 +1045,13 @@
       if (error.status === 409) {
         const onServer = Number.isInteger(error.body?.revision) ? ' نسخهٔ فعلی روی سرور: ' + error.body.revision.toLocaleString('fa-IR') + '.' : '';
         setSync('conflict', error.message);
-        message('ذخیره نشد: ' + error.message + onServer + ' تغییرات این تب از بین نرفته و روی سرور نوشته نشده‌اند؛ برای ادامه، نسخهٔ ذخیره‌شده را بازخوانی کنید.');
+        message('ذخیره نشد: ' + error.message + onServer + ' تغییرات این تب از بین نرفته و روی سرور نوشته نشده‌اند؛ برای ادامه، نسخهٔ ذخیره‌شده را بازخوانی کنید.', 'error');
       } else if (error.transport) {
         setSync('offline', error.message);
-        message('ذخیره نشد: ' + error.message);
+        message('ذخیره نشد: ' + error.message, 'error');
       } else {
         setSync('error', error.message);
-        message('ذخیره نشد: ' + error.message);
+        message('ذخیره نشد: ' + error.message, 'error');
       }
       updateLines();
       throw error;
@@ -890,6 +1088,7 @@
       else {
         if (termOwned) termSettle(state);
         const assessment = root.querySelector('[data-ws-assessment]');
+        recordAssessment(state.assessment, state);
         assessment.hidden = !state.assessment;
         const checks = root.querySelector('[data-ws-checks]'); checks.replaceChildren();
         if (state.assessment) {
@@ -904,7 +1103,7 @@
         if (plots) showPane('plots');
         else if (state.stderr && !termOwned) showPane('output');
         result = state; runId = null; requestKey = null; pendingCommand = ''; pendingAssess = false; termOwned = false; runStartedAt = null;
-        message('اجرا پایان یافت؛ برای نگهداری فایل‌های تولیدشده دکمه ذخیره خروجی را بزنید.');
+        message('اجرا پایان یافت؛ برای نگهداری فایل‌های تولیدشده دکمه ذخیره خروجی را بزنید.', state.stderr ? 'warning' : 'success');
         // The plan's counters moved because of this run; refresh what is shown
         // the next time Resource Usage is opened rather than polling for it.
         usageSnapshot = null;
@@ -956,8 +1155,12 @@
      runner produced and nothing else. Commands run one at a time; the stop
      button cancels the running job and the panel reports the state it got back. */
   const term = root.querySelector('[data-ws-term]');
+  const termTabsHost = root.querySelector('[data-ws-term-tabs]');
+  const termNewButton = root.querySelector('[data-ws-term-new]');
   let termSession = null, termPolicy = null, termState = 'idle', termPolling = false;
   let termTimer = null, termStarted = 0, termChunks = [];
+  let termTabs = [], activeTerminal = null, termTabSeq = 0;
+  let lastAssessment = null, lastRunPayload = null;
   const termNum = value => Number(value).toLocaleString('fa-IR');
   const termEl = name => term && term.querySelector('[data-ws-term-' + name + ']');
   const termStatus = text => {
@@ -1002,6 +1205,7 @@
     node.textContent = (left === null ? 'نامحدود' : left + ' فرمان') + (termPolicy.seconds > 0 ? ' · ' + termNum(termPolicy.seconds) + ' ثانیه' : '');
   };
   const termRender = () => {
+    if (activeTerminal) activeTerminal.chunks = termChunks;
     const log = termEl('log');
     if (!log) return;
     const atEnd = log.scrollHeight - log.scrollTop - log.clientHeight < 40;
@@ -1028,7 +1232,7 @@
   };
   // The log survives a page reload for this browser tab, which is the lifetime
   // of a terminal session. It is per project and never leaves the browser.
-  const termStore = () => 'wsTermLog:' + project;
+  const termStore = () => 'wsTermLog:' + project + ':' + (activeTerminal ? activeTerminal.key : 't1');
   const termSave = () => { try { sessionStorage.setItem(termStore(), JSON.stringify(termChunks.slice(-800))); } catch (error) { /* storage full or blocked */ } };
   const termRestore = () => {
     try { const raw = sessionStorage.getItem(termStore()); if (raw) termChunks = JSON.parse(raw); } catch (error) { termChunks = []; }
@@ -1065,7 +1269,9 @@
     termQuota();
   }
   function termRefresh() {
+    if (activeTerminal) activeTerminal.session = termSession;
     termSessionLabel(); termQuota(); termPathLabel();
+    renderTermTabs();
     const connected = !!termSession && termSession.state === 'open';
     // A session that is closed or expired is exactly when a new one is needed,
     // so only a live connection blocks the connect button. Keying it on the
@@ -1226,6 +1432,14 @@
     termEl('connect').addEventListener('click', () => termOpen());
     termEl('disconnect').addEventListener('click', () => termClose(false));
     termEl('stop').addEventListener('click', () => termStop());
+    const copyLog = () => {
+      const text = termChunks.map(chunk => chunk.text).join('\n');
+      if (!text) { message('خروجی‌ای برای کپی وجود ندارد.', 'warning'); return; }
+      const done = () => message('خروجی ترمینال کپی شد.', 'success');
+      const failed = () => message('کپی در این مرورگر ممکن نشد؛ متن را دستی انتخاب کن.', 'warning');
+      if (navigator.clipboard?.writeText) navigator.clipboard.writeText(text).then(done, failed); else failed();
+    };
+    termEl('copy')?.addEventListener('click', copyLog);
     termEl('clear').addEventListener('click', () => { termChunks = []; termSave(); termRender(); termEl('jump').hidden = true; commandInput.focus(); });
     termEl('jump').addEventListener('click', () => { term.pinned = true; termAutoScroll(true); });
     term.querySelectorAll('[data-ws-term-suggest]').forEach(chip => {
@@ -1283,6 +1497,7 @@
   root.querySelector('[data-ws-create-cancel]').addEventListener('click', closeCreate);
   createInput.addEventListener('keydown', event => { if (event.key === 'Escape') { event.preventDefault(); closeCreate(); } });
   // A dropped row that lands outside any folder is ignored, not an error.
+  root.querySelector('[data-ws-tree-filter]')?.addEventListener('input', () => renderTree());
   tree.addEventListener('dragover', event => { if (dragging) event.preventDefault(); });
   tree.addEventListener('drop', event => { if (dragging && !event.defaultPrevented) event.preventDefault(); });
   // Creating while a folder is selected puts the new entry inside it.
@@ -1308,7 +1523,7 @@
     else if (operation === 'rename' && state.files[values.target]) selected = values.target;
     else if (operation === 'delete') selected = '';
     select(selected);
-    message('تغییرات ساختار فایل‌ها ذخیره شد؛ نسخه ' + revision.toLocaleString('fa-IR') + '.');
+    message('تغییرات ساختار فایل‌ها ذخیره شد؛ نسخه ' + revision.toLocaleString('fa-IR') + '.', 'success');
   }
   // --- Inline creation ---------------------------------------------------
   // The two toolbar buttons open one small form instead of a permanent field,
@@ -1368,19 +1583,20 @@
     // Panel switches never wait on the project: they only change what is shown.
     if (action === 'find') { toggleFind(); return; }
     if (action === 'versions') { showPane('versions'); return; }
-    if (action === 'explorer') {
-      const open = workbench.dataset.explorer !== 'open';
-      workbench.dataset.explorer = open ? 'open' : 'closed';
-      actionNodes.filter(node => node.dataset.wsAction === 'explorer').forEach(node => node.setAttribute('aria-expanded', String(open)));
-      try { sessionStorage.setItem('wsExplorerOpen', open ? '1' : '0'); } catch (_) {}
-      if (window.innerWidth <= 1100) setMobileView(open ? 'explorer' : 'editor');
+    if (action === 'explorer' || action === 'sidebar') {
+      const open = workbench.dataset.sidebar !== 'open';
+      setSidebar(open);
+      if (window.innerWidth <= 900) setMobileView(open ? 'explorer' : 'editor');
       return;
     }
     if (action === 'bottom') {
       if (workbench.dataset.bottom === 'closed') openBottom(); else closeBottom();
-      if (window.innerWidth <= 1100) setMobileView(workbench.dataset.bottom === 'closed' ? 'editor' : 'bottom');
+      if (window.innerWidth <= 900) setMobileView(workbench.dataset.bottom === 'closed' ? 'editor' : 'bottom');
       return;
     }
+    if (action === 'project-settings') { openProjectDialog(); return; }
+    if (action === 'refresh-tree') { if (ready && !busy && !dirty) load(true); else if (dirty) message('پیش از بازخوانی فهرست، تغییرات را ذخیره کن.', 'warning'); return; }
+    if (action === 'collapse-tree') { Object.keys(files).forEach(name => { if (files[name].kind === 'directory') collapsed.add(name); }); renderTree(); return; }
     if (busy || !ready || downloading !== null) return;
     if (action === 'commit') { if (openCommitDialog) openCommitDialog(); return; }
     if (action === 'new-file' || action === 'new-folder') {
@@ -1394,15 +1610,16 @@
       // The confirmation above is the user agreeing to discard the buffer, so
       // the load is forced; without it the dirty guard would refuse the reload
       // the user just approved and the button would look broken.
-      if (action === 'reload' && (!dirty || confirm('تغییرات ذخیره‌نشده کنار گذاشته شوند؟'))) await load(true);
+      if (action === 'reload' && (!dirty || await askConfirm({title: 'بازخوانی از سرور', body: 'تغییرات ذخیره‌نشدهٔ این تب کنار گذاشته می‌شود و نسخهٔ سرور بارگذاری می‌شود.', confirm: 'بازخوانی'}))) await load(true);
       if (action === 'move') {
         throw new Error('برای انتقال، فایل یا پوشه را با ماوس یا لمس بکش و روی پوشهٔ مقصد رها کن.');
       }
       if (action === 'remove-file' && selected) {
         const children = Object.keys(files).filter(path => path.startsWith(selected + '/'));
         const label = files[selected].kind === 'directory' ? 'پوشه' : 'فایل';
-        if (!confirm(label + ' «' + selected + '»' + (children.length ? ' و ' + children.length.toLocaleString('fa-IR') + ' مورد داخل آن' : '') + ' حذف شود؟')) return;
         if (datasetPaths.has(selected)) throw new Error('فایل‌های دیتاست فقط‌خواندنی‌اند.');
+        const accepted = await askConfirm({title: 'حذف ' + label, body: label + ' «' + selected + '»' + (children.length ? ' و ' + children.length.toLocaleString('fa-IR') + ' مورد داخل آن' : '') + ' از پروژه حذف می‌شود. این عمل از همین صفحه برگشت‌پذیر نیست؛ نسخهٔ قبلی در تاریخچه باقی می‌ماند.', confirm: 'حذف'});
+        if (!accepted) return;
         await fsOp('delete', {path: selected, recursive: children.length ? '1' : '0'});
       }
       if (action === 'upload') {
@@ -1415,6 +1632,16 @@
         await request('/workspace/upload', data); await load(true);
         root.querySelector('[data-ws-upload]').value = ''; root.querySelector('[data-ws-zip]').value = ''; refreshUploads();
       }
+      if (action === 'clear-output') {
+        if (runId) { message('یک اجرا در جریان است؛ پس از پایان آن خروجی را پاک کن.', 'warning'); return; }
+        output.textContent = '';
+        root.querySelector('[data-ws-errors]').textContent = '';
+        root.querySelector('[data-ws-error-panel]').hidden = true;
+        root.querySelector('[data-ws-assessment]').hidden = true;
+        runProblems = []; renderProblems(); renderPlots({}); showSubPane('result');
+        runState.textContent = 'اجرا نشده'; runState.dataset.state = 'idle';
+        message('خروجی پنل پاک شد؛ نتیجهٔ اجرا روی سرور تغییری نکرد.', 'info');
+      }
       if (action === 'run') await startRun();
       if (action === 'assess') await startRun('', true);
       if (action === 'cancel' && runId) { await request('/workspace/cancel', form({run_id: runId})); await poll(); }
@@ -1422,9 +1649,7 @@
         if (dirty) throw new Error('ابتدا تغییرات را ذخیره کنید؛ خروجی روی نسخه جدید بازنویسی نمی‌شود.');
         await request('/workspace/apply-output', form({run_id: result.local_id})); result = null; await load(true);
       }
-      if (action === 'delete' && confirm('پروژه به سطل بازیافت منتقل شود؟')) {
-        await request('/workspace/delete', form()); location.assign('/dashboard/workspace');
-      }
+      if (action === 'delete') openDeleteDialog();
     } catch (error) {
       // save() already wrote the explanation for its own failures — including
       // which revision the server holds on a conflict — so a generic re-fill
@@ -2731,11 +2956,23 @@
     return [...frames, ...editorWarnings()];
   }
   function renderProblemCount() {
+    const problems = currentProblems();
     const badge = root.querySelector('[data-ws-problem-count]');
-    if (!badge) return;
-    const count = currentProblems().length;
-    badge.textContent = fa(count);
-    badge.dataset.state = count ? 'error' : '';
+    const rail = root.querySelector('[data-ws-activity-problems]');
+    const errors = problems.filter(problem => (problem.severity || 'error') === 'error').length;
+    const warnings = problems.length - errors;
+    if (badge) { badge.textContent = fa(problems.length); badge.dataset.state = problems.length ? 'error' : ''; }
+    // The activity rail carries the same number as the dock tab, so a closed
+    // panel still reports that the last run left something to read.
+    if (rail) {
+      rail.hidden = problems.length === 0;
+      rail.textContent = fa(problems.length);
+      rail.title = fa(errors) + ' خطا · ' + fa(warnings) + ' هشدار';
+    }
+    const summary = root.querySelector('[data-ws-problems-summary]');
+    if (summary) summary.textContent = problems.length
+      ? fa(errors) + ' خطا و ' + fa(warnings) + ' هشدار از اجرای آخر و ویرایشگر'
+      : 'شمارش خطاها و هشدارها';
   }
   function renderProblems() {
     const list = root.querySelector('[data-ws-problems]');
@@ -2911,10 +3148,10 @@
   const stored = key => { try { return localStorage.getItem(key); } catch (_) { return null; } };
   const store = (key, value) => { try { localStorage.setItem(key, String(value)); } catch (_) {} };
   function applyStoredLayout() {
-    const width = Number(stored('wsExplorerWidth'));
-    if (width >= 200 && width <= 560) root.style.setProperty('--ws-explorer-w', width + 'px');
+    const width = Number(stored('wsSidebarWidth') || stored('wsExplorerWidth'));
+    if (width >= 220 && width <= 520) root.style.setProperty('--ws-side-w', width + 'px');
     const height = Number(stored('wsBottomHeight'));
-    if (height >= 140) root.style.setProperty('--ws-panel-h', Math.min(height, Math.round(window.innerHeight * 0.7)) + 'px');
+    if (height >= 140) root.style.setProperty('--ws-dock-h', Math.min(height, Math.round(window.innerHeight * 0.7)) + 'px');
     const theme = stored('wsCodeTheme');
     const scroller = root.querySelector('[data-ws-code-wrap]');
     if (scroller && (theme === 'dark' || theme === 'light')) scroller.dataset.theme = theme;
@@ -2924,14 +3161,31 @@
     // keeps its default size instead of applying a value the plan excludes.
     const size = Number(stored('wsCodeSize'));
     if (scroller && size >= 12 && size <= 20 && can('editor.advanced_settings')) scroller.style.setProperty('--ws-code-size', size + 'px');
+    const fontSelect = root.querySelector('[data-ws-font]');
+    if (fontSelect && size >= 12 && size <= 20) fontSelect.value = String(size);
     if (stored('wsBottomOpen') === '0') closeBottom();
     const lastTab = stored('wsBottomTab');
-    if (lastTab) showPane(lastTab);
+    const dockable = lastTab && !sidePanes.has(lastTab);
+    if (dockable) showPane(lastTab);
     else if (!capabilities || capabilities.terminal !== false) showPane('terminal');
     else showPane('output');
-    try { if (sessionStorage.getItem('wsExplorerOpen') === '1') { workbench.dataset.explorer = 'open'; } else { workbench.dataset.explorer = 'closed'; } } catch (_) { workbench.dataset.explorer = 'closed'; }
+    // The sidebar keeps one view at a time and remembers which one. A narrow
+    // screen starts with it closed so the editor is the first thing on screen.
+    const view = stored('wsSideView');
+    currentView = view && sideTitles[view] ? view : 'explorer';
+    syncActivity(currentView);
+    if (window.innerWidth <= 1024) setSidebar(false, false);
+    else setSidebar(stored('wsSidebarOpen') !== '0', false);
     syncMobile();
   }
+  root.querySelector('[data-ws-font]')?.addEventListener('change', event => {
+    const select = event.currentTarget;
+    const size = Number(select.value);
+    if (!can('editor.advanced_settings')) { select.value = '15'; message('اندازهٔ قلم ویرایشگر قابلیت پلن پرو است.', 'warning'); return; }
+    const scroller = root.querySelector('[data-ws-code-wrap]');
+    if (scroller && size >= 12 && size <= 20) scroller.style.setProperty('--ws-code-size', size + 'px');
+    store('wsCodeSize', size);
+  });
   root.querySelector('[data-ws-theme]')?.addEventListener('change', event => {
     const scroller = root.querySelector('[data-ws-code-wrap]');
     if (scroller) scroller.dataset.theme = event.currentTarget.value;
@@ -2942,26 +3196,29 @@
   function makeResizer(node) {
     if (!node) return;
     const kind = node.dataset.wsResize;
-    const horizontal = kind === 'explorer';
+    const horizontal = kind === 'sidebar';
     const apply = value => {
-      if (horizontal) root.style.setProperty('--ws-explorer-w', Math.max(200, Math.min(560, Math.round(value))) + 'px');
+      if (horizontal) root.style.setProperty('--ws-side-w', Math.max(220, Math.min(520, Math.round(value))) + 'px');
       else {
         const max = Math.round(window.innerHeight * 0.7);
-        root.style.setProperty('--ws-panel-h', Math.max(140, Math.min(max, Math.round(value))) + 'px');
+        root.style.setProperty('--ws-dock-h', Math.max(150, Math.min(max, Math.round(value))) + 'px');
       }
     };
     const current = () => {
-      if (horizontal) return parseFloat(getComputedStyle(root).getPropertyValue('--ws-explorer-w')) || 280;
-      return parseFloat(getComputedStyle(root).getPropertyValue('--ws-panel-h')) || 260;
+      if (horizontal) return parseFloat(getComputedStyle(root).getPropertyValue('--ws-side-w')) || 292;
+      return parseFloat(getComputedStyle(root).getPropertyValue('--ws-dock-h')) || 270;
     };
-    const persist = () => store(horizontal ? 'wsExplorerWidth' : 'wsBottomHeight', Math.round(current()));
+    const persist = () => store(horizontal ? 'wsSidebarWidth' : 'wsBottomHeight', Math.round(current()));
     node.addEventListener('pointerdown', event => {
       if (event.button !== 0) return;
       event.preventDefault();
       node.setPointerCapture(event.pointerId);
       node.dataset.active = 'true'; root.dataset.dragging = 'true';
       const startX = event.clientX, startY = event.clientY, startValue = current();
-      const move = moveEvent => apply(startValue + (horizontal ? moveEvent.clientX - startX : startY - moveEvent.clientY));
+      // The sidebar sits at the reading-start edge, so dragging toward the
+      // editor widens it; the direction of that gesture flips with the layout.
+      const dir = getComputedStyle(root).direction === 'rtl' ? -1 : 1;
+      const move = moveEvent => apply(startValue + (horizontal ? dir * (moveEvent.clientX - startX) : startY - moveEvent.clientY));
       const up = () => {
         node.removeEventListener('pointermove', move);
         node.removeEventListener('pointerup', up);
@@ -2977,7 +3234,7 @@
       const keys = horizontal ? ['ArrowLeft', 'ArrowRight'] : ['ArrowUp', 'ArrowDown'];
       if (!keys.includes(event.key) && event.key !== 'Home') return;
       event.preventDefault();
-      if (event.key === 'Home') apply(horizontal ? 280 : 260);
+      if (event.key === 'Home') apply(horizontal ? 292 : 270);
       else {
         const step = event.key === 'ArrowRight' || event.key === 'ArrowDown' ? 24 : -24;
         apply(current() + (horizontal ? step : -step));
@@ -2987,14 +3244,17 @@
   }
   root.querySelectorAll('[data-ws-resize]').forEach(makeResizer);
   function syncMobile() {
-    const wide = window.innerWidth > 1100;
-    if (wide) { delete root.dataset.mobile; root.querySelectorAll('[data-ws-mobile-view]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.wsMobileView === 'editor'))); }
-    else if (!root.dataset.mobile) root.dataset.mobile = 'editor';
+    const phone = window.innerWidth <= 900;
+    if (!phone) delete root.dataset.mobile;
+    else if (!['editor', 'explorer', 'bottom'].includes(root.dataset.mobile)) root.dataset.mobile = 'editor';
     root.querySelectorAll('[data-ws-mobile-view]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.wsMobileView === (root.dataset.mobile || 'editor'))));
   }
   function setMobileView(view) {
+    if (!['editor', 'explorer', 'bottom'].includes(view)) view = 'editor';
     root.dataset.mobile = view;
     if (view === 'bottom') openBottom();
+    if (view === 'explorer') setSidebar(true);
+    if (view === 'editor' && window.innerWidth <= 900) setSidebar(false, false);
     syncMobile();
   }
   root.querySelectorAll('[data-ws-mobile-view]').forEach(button => button.addEventListener('click', () => setMobileView(button.dataset.wsMobileView)));
@@ -3004,9 +3264,9 @@
     if (window.innerWidth <= 1100) setMobileView('editor'); else closeBottom();
   });
   root.querySelector('[data-ws-bottom-size]')?.addEventListener('click', () => {
-    const currentHeight = parseFloat(getComputedStyle(root).getPropertyValue('--ws-panel-h')) || 260;
-    const next = currentHeight < 300 ? Math.round(window.innerHeight * 0.55) : 260;
-    root.style.setProperty('--ws-panel-h', Math.min(next, Math.round(window.innerHeight * 0.7)) + 'px');
+    const currentHeight = parseFloat(getComputedStyle(root).getPropertyValue('--ws-dock-h')) || 270;
+    const next = currentHeight < 320 ? Math.round(window.innerHeight * 0.55) : 270;
+    root.style.setProperty('--ws-dock-h', Math.min(next, Math.round(window.innerHeight * 0.7)) + 'px');
     store('wsBottomHeight', Math.min(next, Math.round(window.innerHeight * 0.7)));
   });
   window.addEventListener('resize', syncMobile, {passive: true});
@@ -3509,11 +3769,11 @@
     closedTabs.push(name);
     if (closedTabs.length > 12) closedTabs.shift();
   }
-  function closeOtherTabs() {
+  async function closeOtherTabs() {
     const others = openFiles.filter(name => name !== selected);
     if (!others.length) { message('تب دیگری باز نیست.'); return; }
     const dirtyCount = others.filter(name => dirtySet.has(name)).length;
-    if (dirtyCount && !confirm('تغییرات ذخیره‌نشدهٔ ' + dirtyCount.toLocaleString('fa-IR') + ' تب دیگر کنار گذاشته شود؟')) return;
+    if (dirtyCount && !(await askConfirm({title: 'بستن تب‌ها', body: 'تغییرات ذخیره‌نشدهٔ ' + dirtyCount.toLocaleString('fa-IR') + ' تب دیگر کنار گذاشته می‌شود.', confirm: 'بستن'}))) return;
     [...others].forEach(name => {
       const index = openFiles.indexOf(name);
       if (index < 0) return;
@@ -3879,7 +4139,7 @@
      server enforces the plan again on every command. */
   async function termInit() {
     if (!term) return;
-    termRestore(); termRender();
+    termAddTab(true);
     try {
       const data = await request('/workspace/terminal-open', form({revision}));
       termSession = data;
@@ -3901,6 +4161,511 @@
     message(error.message);
     if (error.transport) { root.dataset.wsConnection = 'offline'; setSync('offline', error.message); }
   });
+  /* ---------------------------------------------------------------------
+     Workspace shell. Everything below is the IDE layer added on top of the
+     editor that already exists: the project dialog, the shared menu, the
+     explorer's context actions, project search in the sidebar, the evaluation
+     report, the plot preview, terminal tabs and the keyboard map. None of it
+     duplicates a request or re-implements a rule the server owns.
+     --------------------------------------------------------------------- */
+  function showDialogNode(dialog) {
+    if (!dialog) return;
+    if (typeof dialog.showModal === 'function') dialog.showModal(); else dialog.setAttribute('open', '');
+  }
+  function hideDialogNode(dialog) {
+    if (!dialog) return;
+    if (dialog.open) dialog.close(); else dialog.removeAttribute('open');
+  }
+
+  /* One confirmation dialog for every destructive action, so the page never
+     falls back to the browser's own confirm box. The promise resolves true
+     only when the reader presses the confirming button. */
+  const confirmDialog = root.querySelector('[data-ws-confirm-dialog]');
+  let confirmResolve = null;
+  function askConfirm(options) {
+    if (!confirmDialog) return Promise.resolve(false);
+    confirmDialog.querySelector('[data-ws-confirm-title]').textContent = options.title || 'تأیید عملیات';
+    confirmDialog.querySelector('[data-ws-confirm-body]').textContent = options.body || '';
+    const ok = confirmDialog.querySelector('[data-ws-confirm-ok]');
+    ok.textContent = options.confirm || 'تأیید';
+    ok.dataset.danger = options.danger === false ? 'false' : 'true';
+    showDialogNode(confirmDialog);
+    ok.focus();
+    return new Promise(resolve => { confirmResolve = resolve; });
+  }
+  function settleConfirm(value) {
+    hideDialogNode(confirmDialog);
+    if (confirmResolve) { const done = confirmResolve; confirmResolve = null; done(value); }
+  }
+  if (confirmDialog) {
+    confirmDialog.querySelector('[data-ws-confirm-ok]').addEventListener('click', () => settleConfirm(true));
+    confirmDialog.querySelector('[data-ws-confirm-cancel]').addEventListener('click', event => { event.preventDefault(); settleConfirm(false); });
+    confirmDialog.addEventListener('cancel', event => { event.preventDefault(); settleConfirm(false); });
+    confirmDialog.addEventListener('click', event => { if (event.target === confirmDialog) settleConfirm(false); });
+  }
+
+  /* Project settings: identity, plan and the destructive action, reachable from
+     the top bar, the activity rail and each menu, never pinned to the page. */
+  const projectDialog = root.querySelector('[data-ws-project-dialog]');
+  function openProjectDialog() {
+    if (!projectDialog) return;
+    showDialogNode(projectDialog);
+    projectDialog.querySelector('[data-ws-project-dialog-close]')?.focus();
+  }
+  root.querySelectorAll('[data-ws-project-dialog-close]').forEach(button => button.addEventListener('click', () => hideDialogNode(projectDialog)));
+  projectDialog?.addEventListener('click', event => { if (event.target === projectDialog) hideDialogNode(projectDialog); });
+
+  const deleteDialog = root.querySelector('[data-ws-delete-dialog]');
+  const deleteResult = root.querySelector('[data-ws-delete-result]');
+  function openDeleteDialog() {
+    if (!deleteDialog) return;
+    if (deleteResult) { deleteResult.hidden = true; deleteResult.textContent = ''; deleteResult.dataset.state = ''; }
+    const confirmButton = deleteDialog.querySelector('[data-ws-delete-confirm]');
+    if (confirmButton) { confirmButton.disabled = false; confirmButton.textContent = 'انتقال به سطل بازیافت'; }
+    showDialogNode(deleteDialog);
+  }
+  deleteDialog?.querySelector('[data-ws-delete-cancel]')?.addEventListener('click', event => { event.preventDefault(); hideDialogNode(deleteDialog); });
+  deleteDialog?.querySelector('[data-ws-delete-confirm]')?.addEventListener('click', async event => {
+    const button = event.currentTarget;
+    button.disabled = true; button.textContent = 'در حال انتقال…';
+    try {
+      await request('/workspace/delete', form());
+      message('پروژه به سطل بازیافت منتقل شد؛ بازیابی از فهرست پروژه‌ها ممکن است.', 'success');
+      location.assign('/dashboard/workspace');
+    } catch (error) {
+      button.disabled = false; button.textContent = 'انتقال به سطل بازیافت';
+      if (deleteResult) { deleteResult.hidden = false; deleteResult.dataset.state = 'error'; deleteResult.textContent = error.message; }
+      message(error.message, 'error');
+    }
+  });
+
+  /* ---- Shared menu ---------------------------------------------------- */
+  const menu = root.querySelector('[data-ws-menu]');
+  let menuClose = null, menuOpener = null;
+  function closeMenu() {
+    if (!menu || menu.hidden) return;
+    const back = menuClose; menuClose = null;
+    menu.hidden = true; menu.replaceChildren();
+    menu.style.left = ''; menu.style.top = '';
+    if (menuOpener) menuOpener.setAttribute('aria-expanded', 'false');
+    menuOpener = null;
+    if (back) back();
+  }
+  function openMenu(items, place) {
+    if (!menu) return;
+    closeMenu();
+    menu.replaceChildren();
+    for (const item of items) {
+      if (!item) { menu.append(document.createElement('hr')); continue; }
+      if (item.label && item.heading) { const label = document.createElement('p'); label.className = 'ws-menu__label'; label.textContent = item.label; menu.append(label); continue; }
+      const button = document.createElement('button');
+      button.type = 'button'; button.setAttribute('role', 'menuitem');
+      if (item.danger) button.dataset.danger = 'true';
+      if (item.disabled) button.disabled = true;
+      const icon = document.createElement('span'); icon.className = 'ws-menu__icon'; icon.setAttribute('aria-hidden', 'true'); icon.textContent = item.glyph || '';
+      const text = document.createElement('span'); text.textContent = item.label;
+      button.append(icon, text);
+      button.addEventListener('click', () => { const run = item.run; closeMenu(); if (run) run(); });
+      menu.append(button);
+    }
+    menu.hidden = false;
+    // Place it at the pointer, then pull it inside the viewport by its real size
+    // so a menu opened near an edge never leaves half of itself off screen.
+    const rect = menu.getBoundingClientRect();
+    const pad = 8;
+    let left = place.x, top = place.y;
+    if (place.anchor) {
+      const box = place.anchor.getBoundingClientRect();
+      left = getComputedStyle(root).direction === 'rtl' ? box.left : box.right - rect.width;
+      top = box.bottom + 4;
+    }
+    left = Math.min(Math.max(pad, left), Math.max(pad, window.innerWidth - rect.width - pad));
+    top = Math.min(Math.max(pad, top), Math.max(pad, window.innerHeight - rect.height - pad));
+    menu.style.left = Math.round(left) + 'px';
+    menu.style.top = Math.round(top) + 'px';
+    if (place.opener) { menuOpener = typeof place.opener === 'string' ? root.querySelector(place.opener) : place.opener; if (menuOpener) menuOpener.setAttribute('aria-expanded', 'true'); }
+    menuClose = place.onClose || null;
+    menuButtons(menu)[0]?.focus();
+  }
+  document.addEventListener('pointerdown', event => { if (menu && !menu.hidden && !menu.contains(event.target)) closeMenu(); }, true);
+  document.addEventListener('keydown', event => { if (event.key === 'Escape' && menu && !menu.hidden) { event.preventDefault(); closeMenu(); } });
+  window.addEventListener('scroll', () => closeMenu(), {passive: true, capture: true});
+  const menuButtons = node => Array.from(node.querySelectorAll('button')).filter(button => !button.disabled);
+  menu?.addEventListener('keydown', event => {
+    const buttons = menuButtons(menu);
+    if (!buttons.length) return;
+    const at = buttons.indexOf(document.activeElement);
+    if (event.key === 'ArrowDown') { event.preventDefault(); buttons[(at + 1 + buttons.length) % buttons.length].focus(); }
+    if (event.key === 'ArrowUp') { event.preventDefault(); buttons[(at - 1 + buttons.length) % buttons.length].focus(); }
+  });
+
+  /* ---- Explorer actions ---------------------------------------------- */
+  function copyPath(name) {
+    const done = () => message('مسیر «' + name + '» کپی شد.', 'success');
+    const failed = () => message('کپی مسیر در این مرورگر ممکن نشد؛ مسیر را دستی انتخاب کن.', 'warning');
+    if (navigator.clipboard?.writeText) navigator.clipboard.writeText(name).then(done, failed);
+    else failed();
+  }
+  function explorerMenu(name, place) {
+    const item = files[name];
+    if (!item) return;
+    const isDir = item.kind === 'directory';
+    const readOnly = datasetPaths.has(name);
+    const items = [];
+    items.push({label: 'باز کردن', run: () => select(name)});
+    if (isDir) {
+      items.push(null);
+      items.push({label: 'فایل جدید در این پوشه', run: () => { selected = name; openCreate('file'); }});
+      items.push({label: 'پوشهٔ جدید در این پوشه', run: () => { selected = name; openCreate('folder'); }});
+      items.push({label: 'بازخوانی فهرست', run: () => load(true)});
+    } else {
+      items.push({label: 'دانلود فایل', disabled: readOnly, run: () => location.assign('/workspace/download?id=' + project + '&file=' + encodeURIComponent(name))});
+    }
+    items.push(null);
+    items.push({label: 'تغییر نام', disabled: readOnly, run: () => { selected = name; beginRename(); }});
+    items.push({label: 'حذف', danger: true, disabled: readOnly, run: () => { selected = name; select(name); act('remove-file'); }});
+    items.push({label: 'کپی مسیر', run: () => copyPath(name)});
+    items.push(null);
+    items.push({label: 'ترتیب فایل‌ها', heading: true});
+    const sort = treeSortMode();
+    items.push({label: (sort === 'name' ? '✓ ' : '') + 'بر اساس نام', run: () => { try { localStorage.setItem('wsTreeSort', 'name'); } catch (_) {} renderTree(); }});
+    items.push({label: (sort === 'type' ? '✓ ' : '') + 'بر اساس نوع فایل', run: () => { try { localStorage.setItem('wsTreeSort', 'type'); } catch (_) {} renderTree(); }});
+    openMenu(items, place);
+  }
+  function treeRowMenu(button, x, y) {
+    const name = button.dataset.name || '';
+    if (!name) return;
+    if (!['directory'].includes(files[name]?.kind) && !files[name]) return;
+    explorerMenu(name, {x, y, opener: button});
+  }
+  // A right click is a file menu; a long press is the same menu for a touch
+  // screen, where no secondary click exists.
+  let pressTimer = 0, pressPoint = null;
+  tree.addEventListener('contextmenu', event => {
+    const row = event.target.closest('[data-name]');
+    if (!row) return;
+    event.preventDefault();
+    treeRowMenu(row, event.clientX, event.clientY);
+  });
+  tree.addEventListener('pointerdown', event => {
+    if (event.pointerType === 'mouse' || event.button !== 0) return;
+    const row = event.target.closest('[data-name]');
+    if (!row) return;
+    pressPoint = {x: event.clientX, y: event.clientY};
+    clearTimeout(pressTimer);
+    pressTimer = setTimeout(() => { if (pressPoint) treeRowMenu(row, pressPoint.x, pressPoint.y); pressPoint = null; }, 520);
+  });
+  const endPress = () => { clearTimeout(pressTimer); pressPoint = null; };
+  tree.addEventListener('pointerup', endPress);
+  tree.addEventListener('pointercancel', endPress);
+  tree.addEventListener('pointermove', event => {
+    if (!pressPoint) return;
+    if (Math.abs(event.clientX - pressPoint.x) > 10 || Math.abs(event.clientY - pressPoint.y) > 10) endPress();
+  });
+  root.querySelector('[data-ws-explorer-more]')?.addEventListener('click', event => {
+    const button = event.currentTarget;
+    if (!selected || !files[selected]) { message('ابتدا یک فایل یا پوشه را انتخاب کن.', 'warning'); return; }
+    const box = button.getBoundingClientRect();
+    explorerMenu(selected, {x: box.left, y: box.bottom + 4, anchor: button, opener: '[data-ws-explorer-more]'});
+  });
+
+  /* ---- Open-file tabs ------------------------------------------------- */
+  function tabMenu(place) {
+    const items = [{label: 'تب‌های باز', heading: true}];
+    if (!openFiles.length) items.push({label: 'فایلی باز نیست', disabled: true});
+    openFiles.forEach(name => items.push({label: (dirtySet.has(name) ? '● ' : '') + name, run: () => select(name)}));
+    items.push(null);
+    items.push({label: 'بستن همه', disabled: !openFiles.length, run: () => closeAllTabs()});
+    items.push({label: 'بستن تب‌های دیگر', disabled: openFiles.length < 2, run: () => closeTabsExcept(selected)});
+    openMenu(items, place);
+  }
+  async function closeAllTabs() {
+    const names = openFiles.slice();
+    const dirtyNames = names.filter(name => dirtySet.has(name));
+    if (dirtyNames.length && !(await askConfirm({title: 'بستن تب‌ها', body: 'تغییرات ذخیره‌نشدهٔ ' + fa(dirtyNames.length) + ' تب کنار گذاشته می‌شود.', confirm: 'بستن همه'}))) return;
+    names.forEach(name => { dirtySet.delete(name); buffers.delete(name); });
+    openFiles.length = 0;
+    loadFile('');
+  }
+  async function closeTabsExcept(keep) {
+    const names = openFiles.filter(name => name !== keep);
+    const dirtyNames = names.filter(name => dirtySet.has(name));
+    if (dirtyNames.length && !(await askConfirm({title: 'بستن تب‌های دیگر', body: 'تغییرات ذخیره‌نشدهٔ ' + fa(dirtyNames.length) + ' تب کنار گذاشته می‌شود.', confirm: 'بستن'}))) return;
+    names.forEach(name => { dirtySet.delete(name); buffers.delete(name); const at = openFiles.indexOf(name); if (at >= 0) openFiles.splice(at, 1); });
+    select(keep);
+  }
+  root.querySelector('[data-ws-tabbar-more]')?.addEventListener('click', event => {
+    const box = event.currentTarget.getBoundingClientRect();
+    tabMenu({x: box.left, y: box.bottom + 4, anchor: event.currentTarget, opener: '[data-ws-tabbar-more]'});
+  });
+
+  /* ---- Sidebar search ------------------------------------------------- */
+  const sideSearchForm = root.querySelector('[data-ws-side-search]');
+  const sideSearchInput = root.querySelector('[data-ws-side-search-input]');
+  const sideSearchCase = root.querySelector('[data-ws-side-search-case]');
+  const sideSearchStatus = root.querySelector('[data-ws-side-search-status]');
+  const sideSearchResults = root.querySelector('[data-ws-side-search-results]');
+  let sideSearchToken = 0;
+  async function runSideSearch() {
+    const query = (sideSearchInput?.value || '').trim();
+    if (!query) {
+      sideSearchStatus.textContent = 'متن جست‌وجو را بنویس.';
+      sideSearchStatus.dataset.state = 'error';
+      sideSearchInput.focus();
+      return;
+    }
+    const token = ++sideSearchToken;
+    sideSearchStatus.textContent = 'در حال جست‌وجو…';
+    sideSearchStatus.dataset.state = '';
+    try {
+      const data = await request('/workspace/search?id=' + project + '&q=' + encodeURIComponent(query) + '&case=' + (sideSearchCase?.checked ? '1' : '0'));
+      if (token !== sideSearchToken) return;
+      sideSearchResults.replaceChildren();
+      const hits = Array.isArray(data.results) ? data.results : [];
+      sideSearchStatus.textContent = hits.length ? fa(hits.length) + ' نتیجه' + (data.truncated ? ' · فهرست کوتاه شد' : '') : 'نتیجه‌ای یافت نشد.';
+      sideSearchStatus.dataset.state = hits.length ? '' : 'error';
+      hits.forEach(hit => {
+        const item = document.createElement('li');
+        const button = document.createElement('button'); button.type = 'button';
+        const file = document.createElement('span'); file.className = 'ws-hit-file'; file.textContent = hit.file;
+        const line = document.createElement('span'); line.className = 'ws-hit-line'; line.textContent = 'خط ' + fa(hit.line);
+        const text = document.createElement('span'); text.className = 'ws-hit-text'; text.textContent = hit.text;
+        button.append(file, line, text);
+        button.addEventListener('click', () => jumpToHit(hit));
+        item.append(button); sideSearchResults.append(item);
+      });
+    } catch (error) {
+      if (token !== sideSearchToken) return;
+      sideSearchStatus.textContent = error.message;
+      sideSearchStatus.dataset.state = 'error';
+      if (/پرو|فعال نیست|ارتقا/.test(error.message || '')) root.querySelector('[data-ws-side-search-lock]')?.removeAttribute('hidden');
+    }
+  }
+  sideSearchForm?.addEventListener('submit', event => { event.preventDefault(); runSideSearch(); });
+  // Project search is a Professional capability. A Standard account sees the
+  // reason on the view itself instead of a form whose every request the server
+  // would refuse; the server still decides, this only avoids a dead control.
+  if (!editorFeatureSet.has('editor.search_across_files')) {
+    const lock = root.querySelector('[data-ws-side-search-lock]');
+    if (lock) lock.hidden = false;
+    sideSearchForm?.querySelectorAll('input,button').forEach(field => { field.disabled = true; });
+    if (sideSearchStatus) sideSearchStatus.textContent = 'جست‌وجوی سراسری در پروژه ویژهٔ پلن پرو است.';
+  }
+
+  /* ---- Evaluation report --------------------------------------------- */
+  const evalDialog = root.querySelector('[data-ws-eval-dialog]');
+  function recordAssessment(assessment, state) {
+    lastAssessment = assessment || null;
+    lastRunPayload = state || null;
+  }
+  const EVAL_LABELS = {succeeded: 'اجرا موفق', failed: 'اجرا ناموفق', timeout: 'مهلت تمام شد', memory_limit: 'سقف حافظه', cancelled: 'متوقف شد', program_error: 'خطای برنامه'};
+  function openEvaluation() {
+    if (!evalDialog || !lastAssessment) { message('نتیجهٔ ارزیابی در دسترس نیست؛ یک بار دیگر ارزیابی را اجرا کن.', 'warning'); return; }
+    const checks = Array.isArray(lastAssessment.checks) ? lastAssessment.checks : [];
+    const passed = checks.filter(check => check.passed).length;
+    const failed = checks.length - passed;
+    const percent = checks.length ? Math.round((passed / checks.length) * 100) : 0;
+    const summary = evalDialog.querySelector('[data-ws-eval-summary]');
+    summary.replaceChildren();
+    const stat = (label, value, state) => {
+      const box = document.createElement('dl'); box.className = 'ws-eval-stat'; if (state) box.dataset.state = state;
+      const dt = document.createElement('dt'); dt.textContent = label;
+      const dd = document.createElement('dd'); dd.textContent = value;
+      box.append(dt, dd); return box;
+    };
+    summary.append(
+      stat('نتیجه', lastAssessment.passed ? 'قبول' : 'رد', lastAssessment.passed ? 'ok' : 'bad'),
+      stat('درصد موفقیت', fa(percent) + '٪'),
+      stat('معیار موفق', fa(passed)),
+      stat('معیار ناموفق', fa(failed)),
+      stat('امتیاز تجربه', lastRunPayload?.xp_awarded ? 'ثبت شد' : 'ثبت نشد', lastRunPayload?.xp_awarded ? 'ok' : '')
+    );
+    const bar = evalDialog.querySelector('[data-ws-eval-progress] span');
+    if (bar) bar.style.width = percent + '%';
+    const list = evalDialog.querySelector('[data-ws-eval-criteria]');
+    list.replaceChildren();
+    if (!checks.length) {
+      const empty = document.createElement('li'); empty.className = 'ws-eval-criterion__name'; empty.textContent = 'این اجرا معیار ارزیابی برنگرداند.'; list.append(empty);
+    }
+    checks.forEach((check, index) => {
+      const item = document.createElement('li');
+      item.className = 'ws-eval-criterion'; item.dataset.passed = String(!!check.passed);
+      const head = document.createElement('div'); head.className = 'ws-eval-criterion__head';
+      const mark = document.createElement('span'); mark.className = 'ws-eval-criterion__state'; mark.textContent = check.passed ? '✓' : '!'; mark.setAttribute('aria-hidden', 'true');
+      const name = document.createElement('h3'); name.className = 'ws-eval-criterion__name'; name.textContent = check.name || ('معیار ' + fa(index + 1));
+      const toggle = document.createElement('button'); toggle.type = 'button'; toggle.className = 'ws-eval-criterion__toggle';
+      toggle.setAttribute('aria-expanded', 'false'); toggle.setAttribute('aria-label', 'جزئیات این معیار'); toggle.textContent = '▾';
+      head.append(mark, name, toggle);
+      const body = document.createElement('div'); body.className = 'ws-eval-criterion__body'; body.hidden = true;
+      const verdict = document.createElement('p'); verdict.textContent = 'وضعیت: ' + (check.passed ? 'موفق' : 'ناموفق') + ' · اجرا: ' + (EVAL_LABELS[check.execution_state] || check.execution_state || 'نامشخص');
+      body.append(verdict);
+      if (check.execution_state && check.execution_state !== 'succeeded') {
+        const reason = document.createElement('p'); reason.textContent = 'این معیار به دلیل وضعیت اجرا (' + (EVAL_LABELS[check.execution_state] || check.execution_state) + ') ارزیابی نشد یا شکست خورد.';
+        body.append(reason);
+      }
+      if (!check.passed && lastRunPayload?.stderr) {
+        const code = document.createElement('code'); code.textContent = String(lastRunPayload.stderr).split('\n').slice(-12).join('\n');
+        const label = document.createElement('p'); label.textContent = 'بخشی از خطای اجرا:';
+        body.append(label, code);
+      }
+      toggle.addEventListener('click', () => { body.hidden = !body.hidden; toggle.setAttribute('aria-expanded', String(!body.hidden)); toggle.textContent = body.hidden ? '▾' : '▴'; });
+      item.append(head, body); list.append(item);
+    });
+    showDialogNode(evalDialog);
+  }
+  root.querySelector('[data-ws-assessment-open]')?.addEventListener('click', openEvaluation);
+  evalDialog?.querySelectorAll('[data-ws-eval-close]').forEach(button => button.addEventListener('click', () => hideDialogNode(evalDialog)));
+  evalDialog?.addEventListener('click', event => { if (event.target === evalDialog) hideDialogNode(evalDialog); });
+
+  /* ---- Plot preview --------------------------------------------------- */
+  const plotDialog = root.querySelector('[data-ws-plot-dialog]');
+  const plotImage = root.querySelector('[data-ws-plot-image]');
+  const plotDownload = root.querySelector('[data-ws-plot-download]');
+  function openPlot(url, name) {
+    if (!plotDialog || !plotImage) return;
+    plotImage.src = url; plotImage.alt = 'نمودار ' + name + ' در اندازهٔ بزرگ';
+    if (plotDownload) { plotDownload.setAttribute('href', url); plotDownload.setAttribute('download', String(name).split('/').pop()); }
+    showDialogNode(plotDialog);
+  }
+  plotDialog?.querySelectorAll('[data-ws-plot-close]').forEach(button => button.addEventListener('click', () => hideDialogNode(plotDialog)));
+  plotDialog?.addEventListener('click', event => { if (event.target === plotDialog) hideDialogNode(plotDialog); });
+
+  /* ---- Terminal tabs -------------------------------------------------- */
+  function termTabLimit() {
+    const cap = Number(termPolicy?.sessions || 0);
+    return cap > 0 ? cap : 8;
+  }
+  function renderTermTabs() {
+    if (!termTabsHost) return;
+    termTabsHost.replaceChildren();
+    termTabs.forEach(tab => {
+      const button = document.createElement('button');
+      button.type = 'button'; button.className = 'ws-term-tab'; button.setAttribute('role', 'tab');
+      button.setAttribute('aria-selected', String(tab === activeTerminal));
+      button.dataset.termKey = tab.key;
+      const dot = document.createElement('span'); dot.className = 'ws-term-tab__dot';
+      dot.dataset.state = tab.session?.state === 'open' ? 'open' : 'closed';
+      dot.setAttribute('aria-hidden', 'true');
+      const label = document.createElement('span'); label.textContent = tab.name;
+      const close = document.createElement('button'); close.type = 'button'; close.className = 'ws-term-tab__close'; close.textContent = '✕';
+      close.setAttribute('aria-label', 'بستن ' + tab.name);
+      close.addEventListener('click', event => { event.stopPropagation(); termCloseTab(tab); });
+      button.append(dot, label, close);
+      button.addEventListener('click', () => termActivateTab(tab));
+      button.addEventListener('dblclick', event => { event.preventDefault(); termRenameTab(tab, label); });
+      termTabsHost.append(button);
+    });
+    if (termNewButton) {
+      termTabsHost.append(termNewButton);
+      termNewButton.disabled = !(termPolicy?.enabled) || termTabs.length >= termTabLimit();
+      termNewButton.title = termTabs.length >= termTabLimit()
+        ? 'سقف نشست‌های هم‌زمان این پلن تکمیل است'
+        : 'ترمینال جدید';
+    }
+  }
+  function termRenameTab(tab, label) {
+    const field = document.createElement('input');
+    field.type = 'text'; field.maxLength = 40; field.value = tab.name; field.className = 'ws-term-tab__rename';
+    field.setAttribute('aria-label', 'نام ترمینال');
+    label.replaceWith(field);
+    field.focus(); field.select();
+    const commit = () => {
+      const name = field.value.trim().slice(0, 40);
+      if (name) tab.name = name;
+      renderTermTabs();
+    };
+    field.addEventListener('keydown', event => {
+      if (event.key === 'Enter') { event.preventDefault(); commit(); }
+      else if (event.key === 'Escape') { event.preventDefault(); renderTermTabs(); }
+      event.stopPropagation();
+    });
+    field.addEventListener('blur', commit);
+    field.addEventListener('click', event => event.stopPropagation());
+  }
+  function termActivateTab(tab) {
+    if (!tab || tab === activeTerminal) return;
+    if (activeTerminal) { activeTerminal.session = termSession; activeTerminal.chunks = termChunks; }
+    activeTerminal = tab;
+    termSession = tab.session || null;
+    termChunks = Array.isArray(tab.chunks) ? tab.chunks : [];
+    if (!termChunks.length) { termRestore(); tab.chunks = termChunks; }
+    termState = 'idle'; termStarted = 0; clearTimeout(termTimer);
+    if (termEl('clock')) termEl('clock').textContent = '0.0s';
+    termStatus('');
+    termSetProcess('idle', 'آماده');
+    termRender(); termRefresh(); renderTermTabs();
+  }
+  function termAddTab(activate = true) {
+    if (termTabs.length >= termTabLimit()) {
+      message('سقف نشست‌های هم‌زمان این پلن تکمیل است؛ یک ترمینال را ببند.', 'warning');
+      return null;
+    }
+    termTabSeq += 1;
+    const tab = {key: 't' + termTabSeq, name: 'ترمینال ' + fa(termTabs.length + 1), session: null, chunks: []};
+    termTabs.push(tab);
+    if (activate) termActivateTab(tab);
+    renderTermTabs();
+    return tab;
+  }
+  async function termCloseTab(tab) {
+    if (tab === activeTerminal && runId && termOwned) {
+      message('یک فرمان از این ترمینال در حال اجراست؛ نخست آن را متوقف کن.', 'warning');
+      return;
+    }
+    const session = tab === activeTerminal ? termSession : tab.session;
+    if (tab === activeTerminal) { activeTerminal = null; termSession = null; }
+    if (session && session.state === 'open') {
+      try { await request('/workspace/terminal-close', form({session: session.id})); } catch (_) { /* the tab still closes */ }
+    }
+    try { sessionStorage.removeItem('wsTermLog:' + project + ':' + tab.key); } catch (_) {}
+    const at = termTabs.indexOf(tab);
+    if (at >= 0) termTabs.splice(at, 1);
+    if (!termTabs.length) {
+      termTabs = [];
+      termChunks = [];
+      termAddTab(true);
+      return;
+    }
+    if (!activeTerminal) termActivateTab(termTabs[Math.max(0, Math.min(at, termTabs.length - 1))]);
+    else renderTermTabs();
+  }
+  termNewButton?.addEventListener('click', () => { termAddTab(true); if (activeTerminal) commandInput?.focus(); });
+
+  /* ---- Notebook file bridge ------------------------------------------ */
+  function openNotebookMode() {
+    const switcher = root.querySelector('[data-ws-nb-switch="notebook"]');
+    if (switcher) switcher.click();
+  }
+  root.querySelector('[data-ws-ipynb-open]')?.addEventListener('click', openNotebookMode);
+  root.querySelector('[data-ws-ipynb-import]')?.addEventListener('click', async event => {
+    if (!selected || !/\.ipynb$/i.test(selected)) return;
+    const button = event.currentTarget;
+    const accepted = await askConfirm({
+      title: 'بارگذاری فایل در نوتبوک',
+      body: 'سلول‌های «' + selected + '» جای سلول‌های فعلی نوتبوک پروژه را می‌گیرند. خروجی‌های ذخیره‌شده پاک می‌شوند و فایل خودش تغییری نمی‌کند.',
+      confirm: 'بارگذاری',
+    });
+    if (!accepted) return;
+    button.disabled = true;
+    try {
+      const data = await request('/workspace/notebook-import', form({path: selected}));
+      message(fa(data.imported) + ' سلول از «' + selected + '» در نوتبوک بارگذاری شد.', 'success');
+      openNotebookMode();
+      document.dispatchEvent(new Event('ws:notebook-changed'));
+    } catch (error) {
+      message(error.message, 'error');
+    } finally { button.disabled = false; }
+  });
+
+  /* ---- Keyboard map --------------------------------------------------- */
+  document.addEventListener('keydown', event => {
+    const typing = event.target.closest('input,textarea,select,[contenteditable="true"]') && !event.target.dataset.wsCode;
+    if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
+    if (event.key.toLowerCase() === 'b' && !typing) { event.preventDefault(); act('sidebar'); }
+    if (event.key === '`') { event.preventDefault(); act('bottom'); commandInput?.focus(); }
+    if (event.key.toLowerCase() === 'p' && !event.shiftKey && (event.ctrlKey)) { event.preventDefault(); showPane('terminal'); commandInput?.focus(); }
+  });
+
 })();
 /* Project lists: one controller behind both the workspace list and the
    challenge catalogue. Search, the selects, the ordering and the mobile sheet
@@ -4099,4 +4864,5 @@
       state: (a, b) => (a.dataset.state === b.dataset.state ? 0 : (a.dataset.state === 'active' ? -1 : 1)),
     },
   });
+
 })();

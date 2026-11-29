@@ -42,6 +42,35 @@ function panel_icon(string $name,int $size=20): string {
         'file'=>'<path d="M7 3.5h6.6L18 7.9V19a1.5 1.5 0 0 1-1.5 1.5H7A1.5 1.5 0 0 1 5.5 19V5A1.5 1.5 0 0 1 7 3.5Z"/><path d="M13.3 4v4.2h4.4"/>',
         'version'=>'<path d="M12 3.2 20 7.6v8.8L12 20.8 4 16.4V7.6z"/><path d="M4 7.6 12 12l8-4.4M12 12v8.8"/>',
         'measures'=>'<path d="M4 9.2h16M4 14.8h16M8 6.4v5.6M15 6.4v5.6M11 12.4v5.6M19 12.4v5.6"/>',
+        // The workspace IDE. These name the tools the reader switches between,
+        // so each shape has to be recognisable at 18-20px without its label.
+        'files'=>'<path d="M8 3.5h5.4L18 8.1V17a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V5.5a2 2 0 0 1 2-2Z"/><path d="M13.2 4v4.3h4.4"/>',
+        'alert'=>'<circle cx="12" cy="12" r="8.4"/><path d="M12 7.6v5.2"/><path d="M12 16.2h.01"/>',
+        'database'=>'<ellipse cx="12" cy="6" rx="7.4" ry="2.8"/><path d="M4.6 6v12c0 1.5 3.3 2.8 7.4 2.8s7.4-1.3 7.4-2.8V6"/><path d="M4.6 12c0 1.5 3.3 2.8 7.4 2.8s7.4-1.3 7.4-2.8"/>',
+        'sidebar'=>'<rect x="3" y="4" width="18" height="16" rx="2.6"/><path d="M9 4v16"/>',
+        'panel'=>'<rect x="3" y="4" width="18" height="16" rx="2.6"/><path d="M3 14.5h18"/>',
+        'play'=>'<path d="M8 5.2v13.6L19 12z"/>',
+        'stop'=>'<rect x="6.4" y="6.4" width="11.2" height="11.2" rx="1.6"/>',
+        'save'=>'<path d="M5 4h11.2L20 7.8V19a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1Z"/><path d="M8 4v5h7V4"/><path d="M8 20v-6h8v6"/>',
+        'more'=>'<circle cx="5.5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="18.5" cy="12" r="1.2"/>',
+        'refresh'=>'<path d="M19.5 9.5A7.8 7.8 0 1 0 20 13"/><path d="M20 4.5v5h-5"/>',
+        'collapse'=>'<path d="M6 5.5 12 11.5 18 5.5"/><path d="M6 12.5 12 18.5 18 12.5"/>',
+        'download'=>'<path d="M12 4v11"/><path d="M7.4 10.8 12 15.4l4.6-4.6"/><path d="M5 19.5h14"/>',
+        'copy'=>'<rect x="8" y="8" width="12" height="12" rx="2.4"/><path d="M16 8V6.4A2.4 2.4 0 0 0 13.6 4H6.4A2.4 2.4 0 0 0 4 6.4v7.2A2.4 2.4 0 0 0 6.4 16H8"/>',
+        'chevron-down'=>'<path d="M6 9.5l6 6 6-6"/>',
+        'chevron-right'=>'<path d="M9.5 6l6 6-6 6"/>',
+        'split'=>'<rect x="3" y="4" width="18" height="16" rx="2.4"/><path d="M12 4v16"/>',
+        'notebook'=>'<rect x="5" y="3.5" width="14" height="17" rx="2.2"/><path d="M8.6 8h6.8M8.6 12h6.8M8.6 16h4.2"/>',
+        'settings'=>'<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
+        // Toolbar shapes. Every one of these sits alone in a button with no
+        // label beside it, so the outline has to name the action by itself.
+        'commit'=>'<circle cx="12" cy="12" r="3.4"/><path d="M12 3.2v5.4M12 15.4v5.4"/>',
+        'snippets'=>'<path d="M9.4 5.4 4.6 12l4.8 6.6"/><path d="M14.6 5.4 19.4 12l-4.8 6.6"/>',
+        'format'=>'<path d="M4 6h16M4 12h10M4 18h13"/><path d="M17.4 15.6 20 18l-2.6 2.4"/>',
+        'diff'=>'<rect x="3.4" y="4" width="7.2" height="16" rx="2"/><rect x="13.4" y="4" width="7.2" height="16" rx="2"/><path d="M6 9h1.9M16 15h1.9"/>',
+        'occurrences'=>'<rect x="3.6" y="5" width="16.8" height="4" rx="1.4"/><rect x="3.6" y="11" width="16.8" height="4" rx="1.4"/><path d="M3.6 19h11.6"/>',
+        'minimap'=>'<path d="M4 5.5h8.5M4 9.5h12M4 13.5h6M4 17.5h10"/><path d="M19.5 5v14"/>',
+        'search-files'=>'<circle cx="10.4" cy="10.4" r="5.9"/><path d="M14.7 14.7 20 20"/><path d="M6.4 3.4h8"/><path d="M3.4 6.4v-1a2 2 0 0 1 2-2"/>',
     ];
     $body=$paths[$name] ?? $paths['grid'];
     return '<svg viewBox="0 0 24 24" width="'.$size.'" height="'.$size.'" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'.$body.'</svg>';

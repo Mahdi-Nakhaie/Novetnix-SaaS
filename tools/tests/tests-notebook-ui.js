@@ -102,7 +102,10 @@ class El {
     return null;
   }
 }
-const document = { activeElement: null, body: new El('body') };
+const documentListeners = {};
+const document = { activeElement: null, body: new El('body'),
+  addEventListener(type, fn) { (documentListeners[type] ||= []).push(fn); },
+  fire(type, detail) { (documentListeners[type] || []).slice().forEach(fn => fn({type, detail})); } };
 document.createElement = tag => new El(tag);
 document.createTextNode = text => { const node = new El('#text'); node._text = String(text); return node; };
 document.querySelector = selector => document.body.querySelector(selector);
@@ -304,6 +307,16 @@ vm.runInContext(fs.readFileSync(SCRIPT, 'utf8'), context, {filename: SCRIPT});
   await toolButtons['shutdown'].fire('click');
   await advance(10);
   same(notebook.querySelector('[data-ws-nb-state]').textContent, 'هسته: خاموش', 'shutdown shows the kernel as off');
+
+  console.log('-- a notebook file imported by the workspace reloads the document');
+  // The workspace imports a real .ipynb and tells this surface to reread the
+  // server; what is on screen must be the new document, not the old cells.
+  calls.length = 0;
+  doc = {...doc, revision: 9, cells: [{id: cellIds[0], type: 'code', source: 'imported = True'}]};
+  document.fire('ws:notebook-changed');
+  await advance(10);
+  ok(calls.some(call => call.url.includes('/workspace/notebook?')), 'the import makes the notebook read the server again');
+  same(cellsNode.querySelectorAll('.ws-nb-cell').map(node => node.dataset.type), ['code'], 'the imported document replaces the cells on screen');
 
   console.log('');
   console.log('notebook-ui: ' + pass + ' passed, ' + fail + ' failed');
