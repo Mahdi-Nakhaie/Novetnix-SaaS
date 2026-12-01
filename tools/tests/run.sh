@@ -226,7 +226,7 @@ load_runner_env() {
     [ -n "${PYTHON_RUNNER_URL:-}" ] && [ -n "${PYTHON_RUNNER_TOKEN:-}" ]
 }
 
-if wanted terminal || wanted terminal-ui || wanted terminal-security || wanted help || wanted concurrency; then
+if wanted terminal || wanted terminal-ui || wanted terminal-security || wanted help || wanted notebook || wanted concurrency; then
     load_runner_env || true
     if [ -z "${PYTHON_RUNNER_URL:-}" ] || [ -z "${PYTHON_RUNNER_TOKEN:-}" ]; then
         say "  SKIP terminal suites — the runtime endpoint is not configured."
@@ -265,6 +265,15 @@ if wanted terminal || wanted terminal-ui || wanted terminal-security || wanted h
         # accounts, but it needs no runtime credentials of its own.
         if wanted help; then
             run_suite help "$TESTS/tests-help.php" "" "TEST_PORT=$PORT"
+        fi
+        # The notebook suite: its document rules run against a fresh database
+        # and its kernel cases run real cells through the same runner, so
+        # "a variable survives between cells" is proved against the runner
+        # rather than simulated in the page.
+        if wanted notebook; then
+            if fresh_db "$WORK/notebook"; then
+                run_suite notebook "$TESTS/tests-notebook.php" "" "NOTEBOOK_DB=$WORK/notebook/db.sqlite"
+            else say "  FAILED: cannot create database for notebook"; FAILED=$((FAILED+1)); fi
         fi
         # The capacity suite seeds its own database and starts last: it measures
         # wall time with real jobs, so it must not share a run with the others.
