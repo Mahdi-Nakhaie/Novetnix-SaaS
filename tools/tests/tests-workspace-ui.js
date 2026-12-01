@@ -499,6 +499,19 @@ async function test(name, fn) {
     assert.strictEqual(h.hook('sync').dataset.state, 'saved', 'and it never marks the file dirty');
   });
 
+  await test('Ctrl+Shift+L selects every occurrence of the word under the caret', async () => {
+    const h = boot();
+    await drain();
+    const code = h.hook('code');
+    code.value = 'total = total + total\n';
+    code.setSelectionRange(0, 0);
+    code.dispatch('keydown', {key: 'L', ctrlKey: true, shiftKey: true, metaKey: false, altKey: false});
+    await drain();
+    assert.strictEqual(h.hook('findbar').hidden, false, 'the find popup opens on the word');
+    assert.strictEqual(h.hook('find-input').value, 'total', 'the word under the caret is the query');
+    assert.ok(h.root.querySelector('[data-ws-find-count]').textContent.includes('۳'), 'all three occurrences are counted');
+  });
+
   const failed = results.filter(([ok]) => !ok);
   console.log(failed.length ? '\n' + failed.length + ' FAILED' : '\nALL WORKSPACE UI CASES PASSED');
   process.exit(failed.length ? 1 : 0);

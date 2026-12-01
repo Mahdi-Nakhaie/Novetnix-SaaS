@@ -1416,6 +1416,10 @@
     const log = termEl('log');
     if (!log) return;
     const atEnd = log.scrollHeight - log.scrollTop - log.clientHeight < 40;
+    // Replacing the children drops the scroll offset to zero, so the offset the
+    // reader had is read first and put back: scrolling up must survive the next
+    // line of output instead of snapping the log back to its top.
+    const previousTop = log.scrollTop;
     // The jump button exists to leave an auto-following log, so it is shown only
     // once the log has left the bottom; it was hidden exactly when needed.
     termEl('jump').hidden = atEnd;
@@ -1435,7 +1439,9 @@
     // offer example commands; it disappears the moment there is output.
     const empty = termEl('empty');
     if (empty) empty.hidden = termChunks.length > 0;
-    termAutoScroll(atEnd);
+    const pinned = term.pinned !== false || atEnd;
+    log.scrollTop = pinned ? log.scrollHeight : previousTop;
+    termEl('jump').hidden = log.scrollHeight - log.scrollTop - log.clientHeight < 40;
   };
   // The log survives a page reload for this browser tab, which is the lifetime
   // of a terminal session. It is per project and never leaves the browser.
@@ -2295,7 +2301,7 @@
       // once it lands instead of starting a second overlapping one.
       if (loading) { queued = true; return; }
       loading = true; more.disabled = true;
-      setStatus('در حال بارگذاری کامیت‌ها…', 'loading');
+      setStatus('', 'loading');
       if (reset) { next = null; list.replaceChildren(); detail.hidden = true; current = null; }
       try {
         const data = await request('/workspace/commits?id=' + project + '&limit=' + PAGE + (reset || next === null ? '' : '&before=' + next));
@@ -3006,7 +3012,7 @@
     }
     let loadedOnce = false;
     async function loadVersions() {
-      setStatus('در حال بارگذاری تاریخچه…', 'loading'); locked.hidden = true; setVersionsBodyOpen(false);
+      setStatus('', 'loading'); locked.hidden = true; setVersionsBodyOpen(false);
       refresh.disabled = true; refresh.setAttribute('aria-busy', 'true');
       try { renderList(await request('/workspace/versions?id=' + project)); loadedOnce = true; }
       catch (error) { setStatus(error.message, 'error'); locked.hidden = true; setVersionsBodyOpen(false); }
@@ -4468,7 +4474,7 @@
       case 'format': if (!requireCapability('editor.python_formatting')) return true; formatFile(); return true;
       case 'split': if (!requireCapability('editor.split_view')) return true; toggleSplit(); return true;
       case 'diff': if (!requireCapability('editor.diff_view')) return true; openDiff(); return true;
-      case 'select-occurrences': if (!requireCapability('editor.select_all_occurrences')) return true; selectOccurrences(); return true;
+      case 'select-occurrences': selectOccurrences(); return true;
       case 'minimap': if (!requireCapability('editor.minimap')) return true; toggleMinimap(); return true;
       case 'settings': if (!requireCapability('editor.advanced_settings')) return true; openSettings(); return true;
       case 'close-others': if (!requireCapability('editor.close_other_tabs')) return true; closeOtherTabs(); return true;
@@ -4531,7 +4537,7 @@
     if (mod && !event.shiftKey && key === 'g') { event.preventDefault(); openGoto(); return; }
     if (mod && event.shiftKey && key === 'd') { event.preventDefault(); duplicateLine(); return; }
     if (mod && !event.shiftKey && event.key === '/') { event.preventDefault(); toggleComment(); return; }
-    if (mod && event.shiftKey && key === 'l') { if (!requireCapability('editor.select_all_occurrences')) return; event.preventDefault(); selectOccurrences(); return; }
+    if (mod && event.shiftKey && key === 'l') { event.preventDefault(); selectOccurrences(); return; }
     if (event.altKey && !mod && event.key === 'ArrowUp') { event.preventDefault(); moveLine(-1); return; }
     if (event.altKey && !mod && event.key === 'ArrowDown') { event.preventDefault(); moveLine(1); return; }
     if (event.altKey && !mod && key === 'z') { event.preventDefault(); toggleWrap(); return; }

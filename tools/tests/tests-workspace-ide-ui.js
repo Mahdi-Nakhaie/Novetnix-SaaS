@@ -167,27 +167,18 @@ const sideOpen = h => q(h, '[data-ws-workbench]').dataset.sidebar === 'open';
     assert.ok(!host.children.includes(toast), 'closing removes it');
   });
 
-  await test('terminal tabs open, switch and close without mixing their logs', async () => {
+  await test('the terminal is a single session with no way to open another', async () => {
     const h = boot();
     await drain();
     q(h, '[data-ws-term-connect]').click();
     await drain();
-    const tabs = () => Array.from(q(h, '[data-ws-term-tabs]').querySelectorAll('.ws-term-tab'));
-    assert.strictEqual(tabs().length, 1, 'one terminal before adding');
-    const add = q(h, '[data-ws-term-new]');
-    assert.strictEqual(add.disabled, false, 'the add control is usable once the plan is known');
-    add.click();
-    await drain();
-    assert.strictEqual(tabs().length, 2, 'a second terminal tab exists');
-    assert.strictEqual(tabs()[1].getAttribute('aria-selected'), 'true', 'the new tab is active');
-    assert.strictEqual(q(h, '[data-ws-term-log]').textContent, '', 'its log starts empty');
-    tabs()[0].click();
-    await drain();
-    assert.strictEqual(tabs()[0].getAttribute('aria-selected'), 'true', 'switching back selects the first');
-    const close = tabs()[1].querySelectorAll('.ws-term-tab__close')[0];
-    close.click();
-    await drain();
-    assert.strictEqual(tabs().length, 1, 'closing removes the tab');
+    assert.strictEqual(q(h, '[data-ws-term-tabs]'), null, 'there is no terminal tab strip');
+    assert.strictEqual(q(h, '[data-ws-term-new]'), null, 'there is no add-terminal control');
+    const log = q(h, '[data-ws-term-log]');
+    assert.ok(log, 'the one terminal log is present');
+    assert.strictEqual(q(h, '.ws-term-id__title').textContent, 'ترمینال پروژه', 'the panel names itself');
+    assert.strictEqual(q(h, '.ws-term-id__project').textContent, 'fixture project', 'the project name sits under the title');
+    assert.strictEqual(q(h, '.ws-term-id__eyebrow'), null, 'no English product line sits above the title');
   });
 
   await test('a run result opens the evaluation report with the server criteria', async () => {
