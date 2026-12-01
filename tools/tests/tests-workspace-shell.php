@@ -553,6 +553,24 @@ ok(effective($rules, '.ws-pane--library .ws-dataset-search', 'position', 1440) =
 ok(effective($rules, '.ws-dataset-results', 'grid-template-columns', 1440) !== '',
     'the cards lay themselves out in a grid, not a row that can overflow');
 
+// ── 7j. version history has both of its routes ────────────────────────────
+echo "\nversion history opens from the dock and from the rail, onto one pane\n";
+$dockTabVersions = str_contains($dockTabs, 'data-ws-bt="versions"');
+ok($dockTabVersions, 'the dock carries a history tab');
+ok(str_contains($html, 'aria-controls="ws-pane-versions"'), 'that tab names the pane it opens');
+$railVersions = '';
+if (preg_match('~<button[^>]*data-ws-view="versions"[^>]*>~', $html, $m)) $railVersions = $m[0];
+ok($railVersions !== '', 'the activity rail carries a history entry too');
+ok(str_contains($railVersions, 'data-ws-bt="versions"'),
+    'and it opens the same pane, so both routes read one source instead of two copies');
+ok(str_contains($html, 'id="ws-pane-versions"'), 'the history pane itself is rendered once');
+ok(str_contains($html, 'data-ws-versions') && str_contains($html, 'data-ws-commit-list'),
+    'it holds both the version list and the commit list');
+ok(effective($rules, '.ws-pane', 'overflow', 1440) === 'auto',
+    'the pane scrolls on its own, so a long history never stretches the dock');
+ok(str_contains($html, 'data-ws-compare-from') && str_contains($html, 'data-ws-compare-to'),
+    'two versions can be compared from that pane');
+
 // ── 8. the notebook keeps a bounded box at every width ─────────────────────
 echo "\nthe notebook surface scrolls instead of growing the page\n";
 ok(str_contains($html, 'data-ws-notebook'), 'the notebook surface is rendered in the editor');
