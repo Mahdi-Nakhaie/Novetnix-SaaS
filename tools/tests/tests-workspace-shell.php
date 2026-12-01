@@ -264,10 +264,18 @@ foreach ($short as [, $value, $unit]) {
 ok($small === [], 'no font shorthand falls under 14px either ('.implode(', ', array_slice($small, 0, 6)).')');
 ok(str_contains($css, '--ws-space-1:4px;--ws-space-2:8px;--ws-space-3:12px;--ws-space-4:16px;--ws-space-5:24px'),
     'the spacing ramp is declared once, on the shell');
-foreach (['.ws-shell' => 'gap', '.ws-toolbar' => 'padding', '.ws-side-view' => 'padding'] as $selector => $prop) {
+foreach (['.ws-toolbar' => 'padding', '.ws-side-view' => 'padding'] as $selector => $prop) {
     $value = effective($rules, $selector, $prop, 1440) ?? '';
     ok(str_contains($value, 'var(--ws-space-'), "{$selector} takes its {$prop} from the ramp ({$value})");
 }
+// Stage 2 §4.1: the bar is the workbench's first row, not a card floating above
+// it, so the two surfaces share one edge instead of the old 12px of air.
+$shellGap = effective($rules, '.ws-shell', 'gap', 1440) ?? '';
+ok($shellGap === '0', "the top bar and the workbench share one edge, with no seam ({$shellGap})");
+$barRadius = effective($rules, '.ws-topbar', 'border-radius', 1440) ?? '';
+ok($barRadius === '0', "the bar is square in all four corners ({$barRadius})");
+$barBottom = effective($rules, '.ws-topbar', 'border-bottom', 1440) ?? '';
+ok(str_contains($barBottom, '0'), "the bar leaves the single seam line to the workbench below it ({$barBottom})");
 $loud = array_values(array_filter(explode("\n", $css), static fn (string $line): bool => str_contains($line, '!important')));
 $unjustified = array_values(array_filter($loud, static fn (string $line): bool => !preg_match('~\[hidden\]|animation:none!important;transition:none!important~', $line)));
 ok($unjustified === [], '!important is only used to guard [hidden] and to stop motion ('.count($loud).' lines, '.count($unjustified).' unjustified)');
@@ -299,8 +307,10 @@ $scroll = effective($rules, '.ws-editor-scroll', 'overflow', 1440) ?? '';
 ok($scroll === 'auto', 'the code surface scrolls on both axes in its own box');
 ok(effective($rules, '.ws-editor-scroll', 'min-height', 1440) === '0',
     'the code surface takes the height its row leaves, instead of forcing a floor it cannot fit in');
-$height = effective($rules, '.ws-ide', 'height', 1440) ?? '';
-ok(str_contains($height, 'dvh'), 'the workbench fills the viewport height ({$height})');
+$height = effective($rules, '.ws-shell', 'min-height', 1440) ?? '';
+ok(str_contains($height, 'dvh'), 'the shell measures itself against the viewport ({$height})');
+$fill = effective($rules, '.ws-ide', 'flex', 1440) ?? '';
+ok(str_starts_with(trim($fill), '1 1 auto'), 'the workbench takes the height the bar leaves instead of a fixed sum ({$fill})');
 $shadow = effective($rules, '.ws-ide', 'box-shadow', 1440) ?? '';
 ok(str_contains($shadow, 'var(--ws-shadow-1)'), 'the container carries the light shadow, not a heavy one');
 // R1: the workbench fills the content column it is given. The site's own
@@ -321,7 +331,7 @@ foreach ($widths as $width) {
 }
 $block = effective($rules, '.ws-shell', 'padding-block', 1440) ?? '';
 ok(str_contains($block, 'var(--ws-gutter)'), 'the vertical gutter still comes from the shell ({$block})');
-ok(str_contains($css, 'calc(100dvh - 204px - (var(--ws-gutter) * 2))'), 'the editor height subtracts the gutter, so the workbench still fits the viewport');
+ok(str_contains($css, 'min-height:calc(100dvh - 204px - var(--ws-gutter))'), 'the shell subtracts the one gutter it keeps, so the workbench still fits the viewport');
 $radius = effective($rules, '.ws-ide', 'border-radius', 1440) ?? '';
 ok($radius === '0', 'the main container is square, with no rounding ('.$radius.')');
 ok(str_contains($css, '.ws-ide{border-radius:0;margin-bottom:62px}'), 'the phone layout keeps the container square as well');
@@ -394,6 +404,38 @@ ok($kernelChip !== [] && str_contains($kernelChip[1], 'هسته'),
     'the top bar carries the kernel state, so entry shows the interpreter even before a notebook is opened');
 ok(str_contains($css, '.ws-state[data-state=starting]::before'), 'a booting kernel reads as work in progress');
 ok(str_contains($css, '.ws-state[data-state=unavailable]'), 'a kernel that is not there reads as a fault, not as idle');
+
+// ── 7c. tab management sits at the reading start, and nothing nags ─────────
+echo "\nthe tab controls hold the right edge and the bar carries no permanent notices\n";
+$main = '';
+if (preg_match('~<section class="ws-main".*?<div class="ws-toolbar"~s', $html, $m)) $main = $m[0];
+ok($main !== '', 'the editor column is rendered');
+$stripAt = strpos($main, 'class="ws-tabstrip"');
+$toolsAt = strpos($main, 'class="ws-tabbar__tools"');
+$tabsAt = strpos($main, 'class="ws-tabbar"');
+ok($stripAt !== false, 'the tab row and its controls share one strip');
+ok($toolsAt !== false && $tabsAt !== false && $toolsAt < $tabsAt,
+    'the management controls are declared before the tabs, so they hold the right edge in RTL');
+ok(str_contains($main, 'data-ws-tabbar-more'), 'the ⋯ menu is in that group, not on a second row');
+ok(str_contains($main, 'aria-label="مدیریت تب‌ها"'), 'the group is named for assistive technology');
+ok(effective($rules, '.ws-tabstrip', 'display', 1440) === 'flex', 'the strip lays its two parts on one line');
+ok(effective($rules, '.ws-tabbar', 'flex', 1440) === '1 1 auto',
+    'the tabs take the room left beside the controls, so a long name never pushes them');
+ok(effective($rules, '.ws-tabbar__tools', 'justify-content', 1440) === 'flex-start',
+    'the controls start at the reading edge instead of right-aligning to the far end');
+ok(str_contains((string)effective($rules, '.ws-tabbar__tools', 'border-inline-end', 1440), '1px'),
+    'the divider faces the tabs, so the controls read as their own group');
+// §11: the three notices the brief names are gone from the bar, and a healthy
+// save leaves no chip at all.
+foreach (['موتور اجرا', 'همهٔ تغییرات روی سرور ذخیره شده است', 'اجرا مانده'] as $gone) {
+    ok(!str_contains($html, $gone), "the bar no longer shows «{$gone}» as a permanent box");
+}
+ok(!preg_match('~data-ws-top-runtime|data-ws-plan(?=[\s>])~', $html),
+    'the runtime and plan chips are not rendered at all');
+ok(str_contains($css, '.ws-state:empty{display:none}'),
+    'an empty chip takes no room, so a saved session shows no badge');
+ok(str_contains($html, 'data-ws-runtime'), 'the runtime package line still exists in Output, where it explains a run');
+ok(str_contains($html, 'data-ws-resources'), 'the plan and its allowances are still reachable in the resources view');
 
 // ── 8. the notebook keeps a bounded box at every width ─────────────────────
 echo "\nthe notebook surface scrolls instead of growing the page\n";

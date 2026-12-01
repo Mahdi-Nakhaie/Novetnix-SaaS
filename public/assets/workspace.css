@@ -25,14 +25,24 @@
   /* The file column may grow to this and no further; the editor column keeps
      at least --ws-editor-min, so opening the panel never collapses the code. */
   --ws-side-max:460px;--ws-editor-min:420px;
-  /* The workbench fills the content column it is given. The page's own sidebar
-     is outside this element, so 100% here means "the whole content area", never
-     a wider-than-screen shell; only the vertical gutter is kept. */
+  /* The shell fills the content column it is given and stacks its two surfaces
+     without a seam: the top bar and the workbench touch, and the workbench
+     takes whatever height is left, so the page never ends in a band of white.
+     The page's own sidebar is outside this element, so 100% here means "the
+     whole content area", never a wider-than-screen shell; only the top gutter
+     is kept, because the sticky page bar above it needs its breathing room. */
   --ws-gutter:clamp(0.875rem,1.4vw,1.25rem);
-  display:grid;grid-template-rows:auto auto minmax(0,1fr);gap:var(--ws-space-3);width:100%;max-width:none;margin-inline:0;min-width:0;padding-block:var(--ws-gutter);padding-inline:0;
+  display:flex;flex-direction:column;gap:0;width:100%;max-width:none;margin-inline:0;min-width:0;padding-block:var(--ws-gutter) 0;padding-inline:0;
+  min-height:calc(100dvh - 204px - var(--ws-gutter));
   color:var(--ws-text);font-size:1.0625rem;line-height:1.75;
 }
 .ws-shell[hidden]{display:none}
+/* The workspace is the one page whose content is an app frame. The page body
+   hands it exactly the height the sticky page bar leaves, so the editor ends on
+   the bottom edge instead of above a band of empty page — and the shell keeps
+   its own viewport floor for a browser that cannot stretch it. */
+body.is-panel .panel-body:has(> .ws-shell){min-height:100dvh}
+body.is-panel .panel-body:has(> .ws-shell)>.ws-shell{flex:1 1 auto}
 .ws-shell :is(button,input,select,textarea,a,summary):focus-visible{outline:2px solid var(--ws-primary);outline-offset:2px;border-radius:6px}
 .ws-shell [hidden]{display:none!important}
 .ws-shell :is(h2,h3){color:var(--ws-text);margin:0;line-height:1.5}
@@ -53,10 +63,17 @@
 .ws-text-link:hover{color:var(--ws-primary-strong)}
 .ws-message{margin:0;padding:.55rem .85rem;border:1px solid var(--ws-line);border-inline-start:3px solid var(--ws-secondary);border-radius:8px;background:var(--ws-surface);color:var(--ws-text-2);font-size:.875rem;white-space:pre-wrap;overflow-wrap:anywhere;min-height:2.6rem}
 .ws-plan-notice{margin:0;padding:.55rem .85rem;border:1px solid var(--ws-accent-line);border-inline-start:3px solid var(--ws-accent);border-radius:8px;background:var(--ws-accent-soft);color:#5A3F00;font-size:.875rem;white-space:pre-wrap}
+/* When the server reports a read-only plan it is a strip between the bar and
+   the workbench, so it stays square and joins the two surfaces like they do. */
+.ws-shell>.ws-plan-notice{border-radius:0;border-block:0;border-inline-start:3px solid var(--ws-accent)}
 .ws-noscript{padding:1rem;border:1px solid var(--ws-danger-line);background:var(--ws-danger-soft);border-radius:8px;color:var(--ws-danger)}
 
 /* A. Top navigation ----------------------------------------------------- */
-.ws-topbar{display:flex;align-items:center;gap:var(--ws-space-3);flex-wrap:wrap;padding:var(--ws-space-2) var(--ws-space-3);background:var(--ws-surface);border:1px solid var(--ws-line);border-radius:var(--ws-radius);min-height:64px}
+/* The bar is the workbench's own first row, not a card floating above it: it
+   is square, full width, and shares one border line with the grid below, so
+   the two surfaces read as one frame while the bar keeps its own surface and
+   its own controls. */
+.ws-topbar{display:flex;align-items:center;gap:var(--ws-space-3);flex-wrap:wrap;padding:var(--ws-space-2) var(--ws-space-3);background:var(--ws-surface);border:1px solid var(--ws-line);border-bottom:0;border-radius:0;min-height:64px}
 .ws-brand{display:inline-flex;flex-direction:column;text-decoration:none;line-height:1.2;padding-inline-end:.9rem;border-inline-end:1px solid var(--ws-line)}
 .ws-brand__word{font:800 1rem/1.2 ui-monospace,SFMono-Regular,Consolas,monospace;letter-spacing:.08em;color:var(--ws-primary)}
 .ws-brand__sub{font-size:0.9375rem;color:var(--ws-muted);letter-spacing:.02em}
@@ -98,7 +115,7 @@
 /* One grid for the whole IDE: activity rail, sidebar, its handle, the editor,
    and the dock spanning the bottom. Negative space is a 5px handle, so nothing
    in the editor ever sits against an edge. */
-.ws-ide{display:grid;grid-template-columns:var(--ws-activity-w) minmax(0,var(--ws-side-w)) 5px minmax(var(--ws-editor-min),1fr);grid-template-rows:minmax(0,1fr) 5px minmax(0,var(--ws-dock-h));gap:0;background:var(--ws-surface);border:1px solid var(--ws-line);border-radius:0;overflow:hidden;min-height:600px;height:calc(100vh - 204px - (var(--ws-gutter) * 2));height:calc(100dvh - 204px - (var(--ws-gutter) * 2));box-shadow:var(--ws-shadow-1);direction:rtl}
+.ws-ide{display:grid;grid-template-columns:var(--ws-activity-w) minmax(0,var(--ws-side-w)) 5px minmax(var(--ws-editor-min),1fr);grid-template-rows:minmax(0,1fr) 5px minmax(0,var(--ws-dock-h));gap:0;background:var(--ws-surface);border:1px solid var(--ws-line);border-radius:0;overflow:hidden;min-height:600px;flex:1 1 auto;height:auto;box-shadow:var(--ws-shadow-1);direction:rtl}
 /* The workbench lays its columns in reading order — rail, sidebar, editor — so
    in this right-to-left page the activity bar is the rightmost surface. Every
    panel inside returns to the page's own direction; only the axis of the grid
@@ -247,7 +264,10 @@
 
 /* C/D. Editor ----------------------------------------------------------- */
 .ws-main{grid-row:1/2;grid-column:4/5;display:flex;flex-direction:column;min-width:0;min-height:0;background:var(--ws-surface);border-inline-start:0}
-.ws-tabbar{display:flex;align-items:stretch;gap:2px;overflow-x:auto;background:var(--ws-sunken);border-bottom:1px solid var(--ws-line);min-height:40px;scrollbar-width:thin}
+/* One strip: tab management, then the tabs. The strip carries the divider line
+   and the tools keep the start edge, so the row never grows a second band. */
+.ws-tabstrip{display:flex;align-items:stretch;min-width:0;border-bottom:1px solid var(--ws-line);background:var(--ws-sunken)}
+.ws-tabbar{display:flex;align-items:stretch;gap:2px;overflow-x:auto;background:var(--ws-sunken);border-bottom:0;min-height:40px;scrollbar-width:thin;flex:1 1 auto;min-width:0}
 .ws-tabbar:empty::before{content:'فایلی باز نیست';display:flex;align-items:center;padding-inline:1rem;color:var(--ws-muted);font-size:0.875rem}
 .ws-tabbar__empty{display:flex;align-items:center;padding-inline:1rem;color:var(--ws-muted);font-size:0.875rem;margin:0}
 .ws-filetab{display:inline-flex;align-items:center;gap:.4rem;padding:0 .45rem 0 .85rem;border:0;border-bottom:2px solid transparent;background:transparent;color:var(--ws-muted);font:1rem/1 ui-monospace,SFMono-Regular,Consolas,monospace;cursor:pointer;white-space:nowrap;min-height:42px;direction:ltr}
@@ -903,8 +923,8 @@ body.nv-js.is-panel .ws-shell .nv-select__option{min-height:36px;padding:0 .6rem
   .ws-icon-btn__text{display:inline}
 }
 @media(max-width:900px){
-  .ws-shell{position:relative;gap:var(--ws-space-2);font-size:1.0625rem}
-  .ws-ide{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);height:calc(100vh - 240px - (var(--ws-gutter) * 2));height:calc(100dvh - 240px - (var(--ws-gutter) * 2));min-height:420px;--ws-dock-h:0px}
+  .ws-shell{position:relative;gap:0;font-size:1.0625rem;min-height:calc(100dvh - 240px - var(--ws-gutter))}
+  .ws-ide{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);flex:1 1 auto;height:auto;min-height:420px;--ws-dock-h:0px}
   .ws-activity{grid-column:1/-1;grid-row:1/2;flex-direction:row;align-items:stretch;gap:2px;padding:var(--ws-space-1);border-inline-end:0;border-bottom:1px solid var(--ws-line);overflow-x:auto}
   .ws-activity__item{flex:0 0 auto;min-width:56px;min-height:46px}
   .ws-activity__item[aria-pressed=true]::before{inset-block:auto;inset-inline:10px;bottom:-4px;width:auto;height:3px;border-radius:3px 3px 0 0}
@@ -999,7 +1019,11 @@ body.nv-js.is-panel .ws-shell .nv-select__option{min-height:36px;padding:0 .6rem
 .ws-tool--pro[data-locked]::before{content:'';position:absolute;top:5px;inset-inline-end:5px;width:6px;height:6px;border-radius:50%;background:var(--ws-accent)}
 .ws-toolbar__lock{margin:0;padding:.3rem .6rem;border-bottom:1px solid var(--ws-line);background:var(--ws-primary-soft);color:var(--ws-text-2);font-size:0.875rem;line-height:1.8}
 .ws-toolbar__lock a{color:var(--ws-primary-strong);font-weight:600}
-.ws-tabbar__tools{display:flex;justify-content:flex-end;gap:.3rem;flex-wrap:wrap;padding:.25rem .5rem;border-bottom:1px solid var(--ws-line);background:var(--ws-surface)}
+/* Tab management sits at the reading start of the strip — the right edge in
+   this page — and the tabs scroll away from it, so the ⋯ menu, Close Others and
+   Reopen never move when a name is long or another tab opens. The divider is
+   on the tools' inline-end, the side that faces the tabs. */
+.ws-tabbar__tools{display:flex;align-items:center;justify-content:flex-start;gap:.3rem;flex-wrap:nowrap;flex:0 0 auto;padding:.25rem .5rem;border-bottom:0;border-inline-end:1px solid var(--ws-line);background:var(--ws-surface)}
 .ws-tabbar__tools .ws-tool{min-height:34px;font-size:0.875rem}
 .ws-editor-panes{display:flex;flex:1 1 auto;min-height:0;min-width:0}
 .ws-editor-panes>.ws-editor-scroll{flex:1 1 50%;min-width:0}

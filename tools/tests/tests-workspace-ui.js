@@ -20,9 +20,12 @@ async function test(name, fn) {
   await test('the page boots against the real markup with every hook resolved', async () => {
     const h = boot();
     await drain();
+    // A saved buffer leaves no badge in the bar; the chip is only a warning
+    // light for unsaved, conflicted or offline work.
     assert.strictEqual(h.hook('sync').dataset.state, 'saved', 'the save line reports the loaded revision');
-    assert.ok(h.hook('plan').textContent.includes('پرو'), 'the plan chip names the real plan');
-    assert.ok(h.hook('top-runtime').dataset.state !== 'checking', 'the runtime chip resolves after the probe');
+    assert.strictEqual(h.hook('sync').textContent, '', 'and takes no room once there is nothing to warn about');
+    assert.strictEqual(h.dom.querySelector('[data-ws-plan]'), null, 'no permanent plan badge sits in the bar');
+    assert.strictEqual(h.dom.querySelector('[data-ws-top-runtime]'), null, 'the runtime chip is gone from the bar too');
     assert.ok(h.hook('code').value.includes('print'), 'the main file is loaded into the editor');
     assert.strictEqual(h.dom.querySelectorAll('[data-ws-action]').filter(n => n.dataset.wsAction === 'run').length, 1, 'exactly one run control exists');
   });

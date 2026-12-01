@@ -1176,7 +1176,6 @@
     renderMultiFile(state.multi_file);
     renderBudget();
     renderPlanStatus();
-    renderPlanChip();
     renderUsage();
     renderProblemCount();
     select(files['main.py'] ? 'main.py' : Object.keys(files)[0] || '');
@@ -1203,14 +1202,10 @@
     chip.dataset.state = value;
     chip.title = kernel.error ? String(kernel.error) : 'هستهٔ پایتون این پروژه';
   });
-  /* The runtime line exists twice — a compact chip in the top bar and the full
-     package list in Output — and both are written from this one function so
-     they can never disagree. */
+  /* The runtime line exists once, in Output, where the package list belongs
+     beside the run it explains. */
   function renderRuntimeState(label, state) {
-    const chip = root.querySelector('[data-ws-top-runtime]');
     const node = root.querySelector('[data-ws-runtime]');
-    const short = !runner ? 'موتور اجرا: در دسترس نیست' : state === 'ready' ? 'موتور اجرا: متصل' : state === 'checking' ? 'موتور اجرا: در حال بررسی' : 'موتور اجرا: قطع';
-    if (chip) { chip.textContent = short; chip.dataset.state = !runner ? 'offline' : state; }
     if (!node) return;
     if (!runner) { node.textContent = 'موتور اجرای Python در دسترس نیست؛ ذخیره و ویرایش فایل‌ها فعال است.'; node.dataset.state = 'offline'; return; }
     if (state !== 'ready') { node.textContent = 'در حال بررسی اتصال به موتور Python…'; node.dataset.state = 'checking'; return; }
@@ -1259,13 +1254,16 @@
     }
   }
   /* One line that says whether the buffer in this tab is on the server. It is
-     derived from `dirty` and the last request outcome, never assumed. */
+     derived from `dirty` and the last request outcome, never assumed. It is a
+     warning light rather than a permanent banner: once the buffer is saved the
+     chip empties and `.ws-state:empty` takes it out of the bar, because the
+     save itself is already reported once by the toast and the live line. */
   function setSync(state, note) {
     const node = root.querySelector('[data-ws-sync]');
     if (!node) return;
-    const labels = {saved: 'همهٔ تغییرات روی سرور ذخیره شده است', dirty: 'تغییرات ذخیره‌نشده — Ctrl/Cmd+S', conflict: 'تعارض نسخه — تغییرات این تب روی سرور نیست', offline: 'ارتباط قطع است — تغییرات این تب محفوظ است', error: 'آخرین ذخیره انجام نشد'};
+    const labels = {dirty: 'تغییرات ذخیره‌نشده — Ctrl/Cmd+S', conflict: 'تعارض نسخه — تغییرات این تب روی سرور نیست', offline: 'ارتباط قطع است — تغییرات این تب محفوظ است', error: 'آخرین ذخیره انجام نشد'};
     node.dataset.state = state;
-    node.textContent = labels[state] || '';
+    node.textContent = state === 'saved' ? '' : (labels[state] || '');
     node.title = note || '';
   }
   const labels = {queued: 'در صف', running: 'در حال اجرا', cancelling: 'در حال توقف', cancelled: 'متوقف‌شده', succeeded: 'موفق', program_error: 'خطای برنامه', dependency_error: 'وابستگی غیرمجاز یا نسخه ناسازگار', memory_limit: 'پایان سهمیه حافظه', cpu_limit: 'پایان سهمیه پردازنده', artifact_limit: 'محدودیت فایل خروجی', timeout: 'پایان مهلت اجرا', output_limit: 'خروجی بیش از حد مجاز', infrastructure_error: 'خطای زیرساخت اجرا'};
@@ -3476,16 +3474,9 @@
     }
   }
   root.querySelector('[data-ws-resources-refresh]')?.addEventListener('click', () => loadResources(true));
-  /* Plan chip in the top bar: the plan name and the two allowances that limit
-     a session most often (concurrent runs and the five-hour command budget). */
-  function renderPlanChip() {
-    const chip = root.querySelector('[data-ws-plan]');
-    if (!chip) return;
-    if (!planInfo) { chip.textContent = 'پلن: —'; return; }
-    chip.textContent = 'پلن ' + planLabel(planInfo.plan) + (runBudget && runBudget.limit ? ' · ' + fa(runBudget.remaining) + ' اجرا مانده' : '');
-    chip.dataset.plan = planInfo.plan || '';
-    chip.title = capabilities ? 'اجرای هم‌زمان تا ' + fa(capabilities.concurrency) + ' · ' + (capabilities.terminal ? 'ترمینال فعال' : 'ترمینال غیرفعال') : '';
-  }
+  /* The plan and its allowances are not a permanent badge in the top bar. They
+     are shown where they are acted on — the resources view reads them live
+     from /workspace/usage, and the project dialog names the plan. */
   /* ---------------------------------------------------------------------
      Layout: panel visibility and sizes belong to the user, so they are kept
      in this browser and restored on the next visit. A stored height or width
