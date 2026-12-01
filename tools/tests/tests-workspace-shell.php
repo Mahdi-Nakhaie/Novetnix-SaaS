@@ -491,6 +491,22 @@ $field = effective($rules, 'body.nv-js.is-panel .ws-shell .nv-select__trigger', 
 ok(px($field) !== null && px($field) >= 44,
     "a labelled field keeps a 44px target while the toolbar pickers shrink ({$field})");
 
+// ── 7f. the file type mark is one unbreakable word ─────────────────────────
+echo "\nthe py and nb marks beside a file name stay on one line\n";
+$markWidth = px(effective($rules, '.ws-tree-icon', 'min-width', 1440) ?? '') ?? 0.0;
+ok($markWidth >= 20, "the type mark's box is wide enough for two letters ({$markWidth}px)");
+ok(effective($rules, '.ws-tree-icon', 'flex', 1440) === '0 0 auto',
+    'the mark never shrinks, so a long file name cannot squeeze it');
+ok(effective($rules, '.ws-tree-icon', 'white-space', 1440) === 'nowrap',
+    'the mark is one unbreakable word, so the second letter cannot drop to a new line');
+$name = effective($rules, '.ws-file-path', 'text-overflow', 1440) ?? '';
+ok($name === 'ellipsis', "the file name is the part that gives way, and it ellipsises ({$name})");
+ok(effective($rules, '.ws-file-path', 'min-width', 1440) === '0',
+    'the name may shrink to nothing instead of pushing the mark out of the row');
+ok(str_contains($css, '.ws-tree-icon[data-kind=py]') && str_contains($css, '.ws-tree-icon[data-kind=ipynb]'),
+    'a Python file and a notebook are told apart by colour, not only by two letters');
+ok(str_contains($html, 'data-ws-tree-filter'), 'the explorer that shows these rows is still rendered');
+
 // ── 8. the notebook keeps a bounded box at every width ─────────────────────
 echo "\nthe notebook surface scrolls instead of growing the page\n";
 ok(str_contains($html, 'data-ws-notebook'), 'the notebook surface is rendered in the editor');

@@ -219,7 +219,16 @@ body.is-panel .panel-body:has(> .ws-shell)>.ws-shell{flex:1 1 auto}
 .ws-tree .ws-tree-group button[aria-pressed=true]{background:var(--ws-primary-soft);border-color:var(--ws-primary-line);color:var(--ws-primary-strong);font-weight:600}
 .ws-tree .ws-tree-group button[draggable=true]{cursor:grab}
 .ws-tree .ws-tree-group button[data-drop="1"]{outline:2px dashed var(--ws-primary);outline-offset:-2px;background:var(--ws-primary-soft)}
-.ws-tree-icon{display:grid;place-items:center;flex:0 0 14px;color:var(--ws-muted);font-size:0.875rem}
+/* The type mark is two letters — py, nb — so its box has to be wide enough for
+   both and must never shrink or break. The old rule pinned it to 14px at 14px
+   text, which is narrower than "py" is long, and the button's overflow-wrap
+   then pushed the second letter onto a line of its own. The name beside it is
+   the part that shrinks, and it ellipsises instead of pushing the mark. */
+.ws-tree-icon{display:grid;place-items:center;flex:0 0 auto;min-width:24px;min-height:20px;padding:0 .25rem;border-radius:4px;color:var(--ws-muted);font:600 0.875rem/1 ui-monospace,SFMono-Regular,Consolas,monospace;white-space:nowrap;overflow-wrap:normal;word-break:keep-all}
+.ws-tree-icon[data-kind=folder]{min-width:14px;min-height:0;padding:0;background:transparent;color:var(--ws-muted);font:400 0.875rem/1 inherit}
+.ws-tree-icon[data-kind=py]{background:var(--ws-primary-soft);color:var(--ws-primary-strong)}
+.ws-tree-icon[data-kind=ipynb]{background:var(--ws-accent-soft);color:var(--ws-accent)}
+.ws-tree-icon[data-kind=csv],.ws-tree-icon[data-kind=json],.ws-tree-icon[data-kind=npy],.ws-tree-icon[data-kind=npz]{background:var(--ws-sunken);color:var(--ws-text-2)}
 .ws-file-path{min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ws-tree button small{flex:0 0 auto;color:var(--ws-accent);font:600 0.875rem var(--font-body,inherit)}
 .ws-tree-caret{flex:0 0 1rem}
