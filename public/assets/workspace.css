@@ -925,7 +925,7 @@ body.nv-js.is-panel .ws-toolbar .nv-select__caret svg{width:14px;height:14px}
    panel is Persian; only the "no description" note is Persian and stays right. */
 .ws-dataset-head{display:flex;align-items:center;justify-content:space-between;gap:.6rem;min-width:0;flex-wrap:wrap}
 .ws-dataset-title{margin:0;flex:0 1 auto;min-width:0;font:600 1.0625rem/1.6 ui-monospace,monospace;color:var(--ws-text);overflow-wrap:anywhere;text-align:left}
-.ws-dataset-source{flex:0 0 auto;display:inline-flex;align-items:center;padding:.3rem .75rem;border:1px solid var(--ws-line-strong);border-radius:6px;background:var(--ws-surface);color:var(--ws-primary);font-size:0.8125rem;font-weight:600;text-decoration:none;white-space:nowrap}
+.ws-dataset-source{flex:0 0 auto;display:inline-flex;align-items:center;padding:.3rem .75rem;border:1px solid var(--ws-line-strong);border-radius:6px;background:var(--ws-surface);color:var(--ws-primary);font-size:0.875rem;font-weight:600;text-decoration:none;white-space:nowrap}
 .ws-dataset-source:hover{background:var(--ws-primary-soft);border-color:var(--ws-primary)}
 .ws-dataset-description{margin:0;color:var(--ws-text-2);font-size:0.9375rem;line-height:1.9;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .ws-dataset-description[dir=ltr]{text-align:left}
@@ -937,7 +937,7 @@ body.nv-js.is-panel .ws-toolbar .nv-select__caret svg{width:14px;height:14px}
 .ws-dataset-files label:has(input:checked){background:var(--ws-primary-soft)}
 .ws-dataset-files input[type=checkbox]{width:16px;height:16px;accent-color:var(--ws-primary);margin:0}
 .ws-dataset-files .ws-dataset-file-name{font:0.9375rem ui-monospace,monospace;color:var(--ws-text);overflow-wrap:anywhere;text-align:left}
-.ws-dataset-files .ws-dataset-file-size{font-size:0.8125rem;color:var(--ws-muted);text-align:right;white-space:nowrap}
+.ws-dataset-files .ws-dataset-file-size{font-size:0.875rem;color:var(--ws-muted);text-align:right;white-space:nowrap}
 [data-hf-detail]{background:var(--ws-primary-soft);border-color:var(--ws-primary-line);margin-block:.6rem}
 .ws-dataset-file-heading{font-size:1rem;color:var(--ws-text-2);margin-block:.6rem .3rem}
 .ws-section-heading{display:flex;justify-content:space-between;align-items:center;gap:.6rem;flex-wrap:wrap;margin-block:.9rem .4rem}
