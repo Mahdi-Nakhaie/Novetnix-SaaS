@@ -165,16 +165,25 @@ function div_with(string $html, string $class): string {
 echo "\nthe editor toolbar is one calm bar with an overflow menu\n";
 $toolbar = div_with($html, 'ws-toolbar');
 ok($toolbar !== '', 'the toolbar is rendered');
-$primary = div_with($html, 'ws-toolbar__group ws-toolbar__group--primary');
 $tools = div_with($html, 'ws-toolbar__group ws-toolbar__group--tools');
-ok($primary !== '', 'the run controls have their own group');
-ok($tools !== '', 'the project tools have their own group');
+$opts = div_with($html, 'ws-toolbar__group ws-toolbar__group--opts');
+ok($tools !== '', 'the editor icons have their own group');
+ok($opts !== '', 'the pickers and the overflow menu have their own group');
+// Save, Run and Stop are icons on the same rail as the editing tools, so the
+// run controls sit beside Split and the rest instead of a separate cluster.
 foreach (['save' => 'ذخیره', 'run' => 'اجرای فایل', 'cancel' => 'توقف اجرا'] as $action => $label) {
-    $found = (bool)preg_match('~data-ws-action="'.$action.'"[^>]*~', $primary, $btn);
-    ok($found, "{$action} sits in the run group");
+    $found = (bool)preg_match('~data-ws-action="'.$action.'"[^>]*~', $tools, $btn);
+    ok($found, "{$action} sits on the icon rail");
     ok($found && str_contains($btn[0], 'aria-label="'.$label.'"'), "{$action} is named for a screen reader");
 }
-$visibleText = trim((string)preg_replace('~<span class="ws-icon"[^>]*>.*?</span>|<span class="ws-action-label">.*?</span>~s', '', $primary));
+$at = -2;
+foreach (['save', 'run', 'cancel', 'commit', 'split', 'diff', 'minimap'] as $action) {
+    $next = strpos($tools, 'data-ws-action="'.$action.'"');
+    ok($next !== false && $next > $at, "{$action} keeps its place on the rail");
+    $at = $next;
+}
+ok(str_contains($tools, 'ws-toolbar__sep'), 'a hairline separates the run controls from the editing tools');
+$visibleText = trim((string)preg_replace('~<span class="ws-icon"[^>]*>.*?</span>|<span class="ws-action-label">.*?</span>~s', '', $tools));
 ok(strip_tags($visibleText) === '', 'Save, Run and Stop draw no text beside their icon');
 ok(str_contains($css, '.ws-toolbar .ws-action-label{position:absolute;width:1px;height:1px'), 'the label stays in the document for assistive technology only');
 // The six tools the brief keeps on the bar are all here, each with a tooltip.
@@ -182,21 +191,21 @@ foreach (['commit' => 'ثبت کامیت', 'split' => 'ویرایشگر دوقس
     ok(str_contains($tools, 'data-ws-action="'.$action.'"'), "{$action} stays directly on the bar");
     ok((bool)preg_match('~data-ws-action="'.$action.'"[^>]*aria-label="'.preg_quote($label, '~').'"~u', $tools), "{$action} has the Persian tooltip «{$label}»");
 }
-$panel = div_with($tools, 'ws-toolbar__more');
+$panel = div_with($opts, 'ws-toolbar__more');
 ok($panel !== '', 'the low-use tools live in one overflow panel');
-ok((bool)preg_match('~data-ws-toolbar-more-panel[^>]*hidden~', $tools), 'the panel is closed until it is asked for');
-ok(str_contains($tools, 'data-ws-toolbar-more'), 'one button opens the panel');
+ok((bool)preg_match('~data-ws-toolbar-more-panel[^>]*hidden~', $opts), 'the panel is closed until it is asked for');
+ok(str_contains($opts, 'data-ws-toolbar-more'), 'one button opens the panel');
 foreach (['versions' => 'تاریخچهٔ نسخه‌ها', 'find' => 'جستجو در فایل', 'search-files' => 'جست‌وجو در پروژه', 'snippets' => 'قطعه‌کد', 'settings' => 'تنظیمات ویرایشگر', 'format' => 'قالب‌بندی', 'select-occurrences' => 'همهٔ تکرارها'] as $action => $label) {
     ok(str_contains($panel, 'data-ws-action="'.$action.'"'), "{$action} is in the overflow panel");
     ok((bool)preg_match('~data-ws-action="'.$action.'"[^>]*aria-label="'.preg_quote($label, '~').'"~u', $panel), "{$action} is named in the panel");
 }
-ok(substr_count($html, 'class="ws-toolbar__group') === 3, 'the toolbar has three groups, not a wall of buttons');
+ok(substr_count($html, 'class="ws-toolbar__group') === 2, 'the toolbar has two groups — one rail of icons and one end for the pickers — not a wall of buttons');
 ok(effective($rules, '.ws-toolbar__group', 'flex-wrap', 1440) === 'nowrap', 'a group never wraps inside itself');
-// The bar reads: tools at the start, options next, the run controls at the end.
-ok((int)effective($rules, '.ws-toolbar__group--tools', 'order', 1440) < (int)effective($rules, '.ws-toolbar__group--primary', 'order', 1440),
-    'the editor tools sit before the run controls in the bar');
-ok(effective($rules, '.ws-toolbar__group--primary', 'margin-inline-start', 1440) === 'auto',
-    'the run controls hold the far end of the bar');
+// The bar reads: the icon rail at the start, the pickers and the ⋯ menu at the end.
+ok((int)effective($rules, '.ws-toolbar__group--tools', 'order', 1440) < (int)effective($rules, '.ws-toolbar__group--opts', 'order', 1440),
+    'the icon rail sits before the pickers in the bar');
+ok(effective($rules, '.ws-toolbar__group--opts', 'margin-inline-start', 1440) === 'auto',
+    'the pickers and the overflow menu hold the far end of the bar');
 ok(effective($rules, '.ws-toolbar__more', 'position', 1440) === 'absolute',
     'the overflow panel is a popup, not a row that pushes the code down');
 foreach (['save' => 20, 'run' => 20, 'cancel' => 20] as $action => $size) {
@@ -352,8 +361,8 @@ if (preg_match('~<div class="ws-nb-toolbar"[^>]*>(.*?)<p class="ws-nb-empty"~s',
 ok($nbToolbar !== '', 'the notebook toolbar is rendered');
 $toolsAt = strpos($nbToolbar, 'ws-nb-toolbar__group--tools');
 $runAt = strpos($nbToolbar, 'ws-nb-toolbar__group--run');
-ok($toolsAt !== false && $runAt !== false && $toolsAt < $runAt,
-    'the document controls come first, so the run controls land at the reading end');
+ok($toolsAt !== false && $runAt !== false && $runAt < $toolsAt,
+    'the run icons come first, so they hold the reading start and the buttons take the reading end');
 foreach (['run' => 'اجرای سلول', 'run-next' => 'اجرای سلول و رفتن به بعدی', 'run-all' => 'اجرای همهٔ سلول‌ها', 'restart' => 'راه‌اندازی دوبارهٔ هسته'] as $action => $label) {
     ok((bool)preg_match('~data-ws-nb="'.$action.'"[^>]*aria-label="'.preg_quote($label, '~').'"[^>]*title="'.preg_quote($label, '~').'"~u', $nbToolbar),
         "{$action} is an icon with the Persian tooltip «{$label}»");
@@ -363,8 +372,8 @@ foreach (['add-code' => '+ سلول کد', 'add-markdown' => '+ سلول متن'
         "{$action} is a labelled button the reader can name ({$label})");
 }
 foreach ($widths as $width) {
-    ok(effective($rules, '.ws-nb-toolbar__group--run', 'margin-inline-start', $width) === 'auto',
-        "{$width}px: the run controls hold the end of the toolbar");
+    ok(effective($rules, '.ws-nb-toolbar__group--tools', 'margin-inline-start', $width) === 'auto',
+        "{$width}px: the named buttons hold the reading end of the toolbar");
     ok(effective($rules, '.ws-nb-cells', 'overflow', $width) === 'auto'
         && effective($rules, '.ws-nb-cells', 'min-height', $width) === '0',
         "{$width}px: the cell list is the one scroller, so many cells never stretch the page");

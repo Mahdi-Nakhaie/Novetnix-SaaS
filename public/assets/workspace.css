@@ -231,12 +231,16 @@
 .ws-filetab__close:hover{background:var(--ws-secondary-line);color:var(--ws-text)}
 .ws-toolbar{display:flex;align-items:center;justify-content:space-between;gap:var(--ws-space-2);flex-wrap:wrap;padding:var(--ws-space-2) var(--ws-space-3);border-bottom:1px solid var(--ws-line);background:var(--ws-surface)}
 .ws-toolbar__group{display:flex;align-items:center;gap:var(--ws-space-1);flex-wrap:nowrap;min-width:0;position:relative}
-/* The tools sit at the reading start of the bar and the run controls at its end,
-   so the destructive Stop is never next to a file action. The order is set here
-   rather than in the markup so the tab order still follows the page. */
+/* Every icon of the editor — Save, Run, Stop and the editing tools — reads as one
+   rail at the start of the bar, so the run controls sit next to Split and the
+   rest. The reading end holds what is not an icon: the font and theme pickers
+   with the overflow menu at its far edge. The order is set here rather than in
+   the markup so the tab order still follows the page. */
 .ws-toolbar__group--tools{order:1}
-.ws-toolbar__group--opts{order:2;margin-inline-start:0;padding-inline-start:var(--ws-space-2);border-inline-start:1px solid var(--ws-line)}
-.ws-toolbar__group--primary{order:3;gap:var(--ws-space-2);margin-inline-start:auto}
+.ws-toolbar__group--opts{order:2;gap:var(--ws-space-1);margin-inline-start:auto;padding-inline-start:var(--ws-space-2);border-inline-start:1px solid var(--ws-line)}
+.ws-toolbar__group--opts>*{order:1}
+.ws-toolbar__group--opts .ws-toolbar__more-btn{order:2}
+.ws-toolbar__sep{flex:0 0 auto;align-self:center;width:1px;height:20px;margin-inline:var(--ws-space-1);background:var(--ws-line)}
 /* Low-use editor tools live behind one button instead of a wall of icons. The
    panel is a popup: it takes no room in the bar and is gone as soon as an entry
    is chosen. */
@@ -903,12 +907,11 @@ body.nv-js.is-panel .ws-shell .nv-select__option{min-height:36px;padding:0 .6rem
   .ws-topbar__actions{margin-inline-start:auto}
   .ws-ide{border-radius:0;margin-bottom:62px}
   .ws-toolbar{justify-content:flex-start;flex-wrap:wrap;padding:var(--ws-space-1) var(--ws-space-2)}
-  /* Two rows on a phone: the editor options and the run controls stay on the
-     first line, the project tools wrap to the second. */
+  /* Two rows on a phone: the icon rail wraps to a full second line, and the
+     pickers with the overflow menu keep the first line at its end. */
   .ws-toolbar__group{flex:0 0 auto;flex-wrap:nowrap}
   .ws-toolbar__group--tools{order:2;flex:1 1 100%;flex-wrap:wrap;padding-inline-start:0;border-inline-start:0}
-  .ws-toolbar__group--opts{order:1;margin-inline-start:0;padding-inline-start:0;border-inline-start:0}
-  .ws-toolbar__group--primary{order:1;margin-inline-start:auto}
+  .ws-toolbar__group--opts{order:1;margin-inline-start:auto;padding-inline-start:0;border-inline-start:0}
   .ws-toolbar__more{min-width:0;width:min(16rem,calc(100vw - 1.5rem))}
   .ws-toolbar .ws-tool--icon{width:44px;height:44px;min-height:44px}
   .ws-tool{min-height:40px}
@@ -968,7 +971,7 @@ body.nv-js.is-panel .ws-shell .nv-select__option{min-height:36px;padding:0 .6rem
 .ws-tool--pro[data-locked]::before{content:'';position:absolute;top:5px;inset-inline-end:5px;width:6px;height:6px;border-radius:50%;background:var(--ws-accent)}
 .ws-toolbar__lock{margin:0;padding:.3rem .6rem;border-bottom:1px solid var(--ws-line);background:var(--ws-primary-soft);color:var(--ws-text-2);font-size:0.875rem;line-height:1.8}
 .ws-toolbar__lock a{color:var(--ws-primary-strong);font-weight:600}
-.ws-tabbar__tools{display:flex;gap:.3rem;flex-wrap:wrap;padding:.25rem .5rem;border-bottom:1px solid var(--ws-line);background:var(--ws-surface)}
+.ws-tabbar__tools{display:flex;justify-content:flex-end;gap:.3rem;flex-wrap:wrap;padding:.25rem .5rem;border-bottom:1px solid var(--ws-line);background:var(--ws-surface)}
 .ws-tabbar__tools .ws-tool{min-height:34px;font-size:0.875rem}
 .ws-editor-panes{display:flex;flex:1 1 auto;min-height:0;min-width:0}
 .ws-editor-panes>.ws-editor-scroll{flex:1 1 50%;min-width:0}
@@ -1075,7 +1078,10 @@ body.nv-js.is-panel .ws-shell .nv-select__option{min-height:36px;padding:0 .6rem
    the run controls are icons on the right with the label in their tooltip. */
 .ws-nb-toolbar{display:flex;align-items:center;gap:var(--ws-space-3);flex-wrap:wrap;padding:var(--ws-space-2) var(--ws-space-4);border-bottom:1px solid var(--ws-line);background:var(--ws-surface)}
 .ws-nb-toolbar__group{display:flex;align-items:center;gap:var(--ws-space-1);flex-wrap:wrap}
-.ws-nb-toolbar__group--run{margin-inline-start:auto;gap:var(--ws-space-1)}
+/* The run controls are icons and hold the start of the bar; the document
+   controls are named buttons and take the reading end, so the two never mix. */
+.ws-nb-toolbar__group--run{margin-inline-start:0;gap:var(--ws-space-1)}
+.ws-nb-toolbar__group--tools{margin-inline-start:auto}
 .ws-nb-toolbar .ws-tool{min-height:36px;font-size:1rem}
 .ws-nb-toolbar .ws-tool--icon{width:38px;height:38px;min-height:38px;padding:0}
 .ws-nb-save{margin:0;font-size:0.875rem;color:var(--ws-muted);min-height:1.2em;max-width:34ch;text-align:end}
