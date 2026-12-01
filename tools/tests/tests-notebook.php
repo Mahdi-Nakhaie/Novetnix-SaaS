@@ -273,6 +273,30 @@ if (!runner_configured()) {
     // The runner is shared with the live site, so the baseline is what this
     // suite found, not zero: the last case compares against it.
     $baseline = (int)(ws_runner('GET', '/health')['kernels'] ?? 0);
+
+    echo "\n-- the kernel is ready before the first cell\n";
+    // An existing project is warmed rather than a fourth one: the suite's own
+    // plan ceiling is a feature checked elsewhere, and the point here is the
+    // kernel, not another project.
+    $warmPid = $filesPid;
+    $warm = post($alice, 'workspace/notebook-warm', ['id' => $warmPid]);
+    same($warm['status'], 200, 'entering the workspace can ask for a kernel');
+    same($warm['json']['can_run'] ?? null, true, 'the answer says whether this plan may run');
+    same($warm['json']['kernel']['state'] ?? null, 'idle', 'the kernel is ready before any cell is run');
+    $warmKernel = $warm['json']['kernel']['id'] ?? '';
+    $warmCount = (int)(ws_runner('GET', '/health')['kernels'] ?? 0);
+    same(post($alice, 'workspace/notebook-warm', ['id' => $warmPid])['json']['kernel']['id'] ?? null, $warmKernel,
+         'a second entry keeps the same kernel');
+    same((int)(ws_runner('GET', '/health')['kernels'] ?? 0), $warmCount, 'and starts no second sandbox');
+    $warmDoc = notebook($alice, $warmPid);
+    same($warmDoc['kernel']['id'] ?? null, $warmKernel, 'the document reports the warmed kernel');
+    // The first Run joins the kernel the workspace already has instead of
+    // replacing it: same sandbox, one more cell in it.
+    $warmRun = run_cell($alice, $warmPid, $warmDoc['cells'][0]['id'], 'print("warm")');
+    same($warmRun['output']['stdout'] ?? null, "warm\n", 'the first cell runs on the warmed kernel');
+    same((int)(ws_runner('GET', '/health')['kernels'] ?? 0), $warmCount, 'running the first cell starts nothing new');
+    same(post($alice, 'workspace/notebook-shutdown', ['id' => $warmPid])['status'], 200, 'the warmed kernel shuts down');
+
     echo "\n-- the brief's own example\n";
     $pid = project($alice);
     $doc = notebook($alice, $pid);

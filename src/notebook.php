@@ -360,6 +360,31 @@ function nb_kernel_ensure(int $userId,array $u,array $row): array {
     return ['id'=>$identifier,'state'=>(string)($info['state'] ?? 'starting'),'execution_count'=>(int)($info['execution_count'] ?? 0),'error'=>''];
 }
 
+// Entering the workspace asks for the interpreter, not the first Run: the
+// panel can show a starting kernel while the sandbox boots, and a cell pressed
+// in the meantime waits on that same kernel instead of adding a second one.
+// The call is idempotent by construction — nb_kernel_ensure returns a kernel
+// that is already idle, busy or starting — and it never fails the page: a plan
+// without execution, an unreachable runner or a full host comes back as a
+// state the panel renders, each with its own message.
+function nb_warm(int $userId,array $u,int $projectId,string $path=''): array {
+    $row=nb_row($userId,$projectId,$path);
+    if (!entitlement_has($u,'execution')) {
+        return ['kernel'=>['id'=>(string)$row['kernel_id'],'state'=>'disabled','execution_count'=>(int)$row['execution_count'],'error'=>''],'can_run'=>false,'runner_ready'=>ws_runner_ready()];
+    }
+    if (!ws_runner_ready()) {
+        return ['kernel'=>['id'=>(string)$row['kernel_id'],'state'=>'unavailable','execution_count'=>(int)$row['execution_count'],'error'=>'سرویس اجرای ایزوله راه‌اندازی نشده است.'],'can_run'=>true,'runner_ready'=>false];
+    }
+    try {
+        return ['kernel'=>nb_kernel_ensure($userId,$u,$row),'can_run'=>true,'runner_ready'=>true];
+    } catch (Throwable $error) {
+        // Warming is a convenience; the Run button still reports the same
+        // failure when it is pressed, so this path only fills the indicator.
+        $state=$error instanceof WsRunnerRejected && in_array($error->reason,['capacity','kernel_busy'],true) ? 'queued' : 'error';
+        return ['kernel'=>['id'=>(string)$row['kernel_id'],'state'=>$state,'execution_count'=>(int)$row['execution_count'],'error'=>$error->getMessage()],'can_run'=>true,'runner_ready'=>true];
+    }
+}
+
 function nb_execute(int $userId,array $u,int $projectId,string $path=''): array {
     if (!entitlement_has($u,'execution')) ws_fail('اجرای کد پایتون در پلن شما فعال نیست؛ با ارتقای پلن فعال می‌شود.',403);
     $cell=trim((string)($_POST['cell'] ?? ''));
@@ -592,6 +617,7 @@ function nb_post(string $path,int $userId,array $u): never {
     if ($path==='workspace/notebook-file-save') { ws_reply(200,nb_file_save($userId,$projectId,$document)); }
     if ($path==='workspace/notebook-import') { ws_reply(200,nb_import($userId,$projectId,$document)); }
     if ($path==='workspace/notebook-clear') { ws_reply(200,nb_clear($userId,$projectId,$document)); }
+    if ($path==='workspace/notebook-warm') { ws_reply(200,nb_warm($userId,$u,$projectId,$document)); }
     if ($path==='workspace/notebook-execute') { ws_reply(202,nb_execute($userId,$u,$projectId,$document)); }
     if ($path==='workspace/notebook-interrupt') { ws_reply(200,['kernel'=>nb_interrupt($userId,$row)]); }
     if ($path==='workspace/notebook-restart') { ws_reply(200,['kernel'=>nb_restart($userId,$u,$row),'execution_count'=>0]); }

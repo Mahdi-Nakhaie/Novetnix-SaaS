@@ -34,7 +34,8 @@
   const STATE_LABELS = {
     starting: 'هسته: در حال راه‌اندازی', idle: 'هسته: آماده', busy: 'هسته: در حال اجرا',
     interrupted: 'هسته: متوقف‌شده', error: 'هسته: خطا', stopped: 'هسته: خاموش',
-    unavailable: 'هسته: در دسترس نیست',
+    unavailable: 'هسته: در دسترس نیست', queued: 'هسته: در انتظار ظرفیت',
+    disabled: 'هسته: نیازمند پلن اجرا',
   };
   const state = {
     path: '', loaded: false, revision: 0, cells: [], outputs: {}, pending: null,
@@ -794,6 +795,9 @@
     root.dataset.wsNbPath = path;
     if (nameNode) { nameNode.textContent = path; nameNode.title = path; }
     await load();
+    // Opening a notebook is the moment its own kernel should be ready, so the
+    // first cell does not wait for a boot that could have happened already.
+    if (state.canRun) warmKernel().catch(() => {});
   }
   function close() {
     // Switching tabs is not a save; the cell document is kept server-side by
@@ -839,6 +843,50 @@
     }
   }
 
+  // --- entry warm-up -----------------------------------------------------
+  //
+  // The interpreter is asked for when the workspace opens, not when the first
+  // cell runs. The server owns the decision: a plan without execution, a
+  // runner that is down or a full host all answer with a state instead of an
+  // error, and a second visit finds the same kernel because the warm call is
+  // idempotent. A kernel that is still booting is re-checked a few times; it
+  // is never requested a second time.
+  let warmTries = 0, warmTimer = 0;
+  // A document is warmed once per page load. The set is keyed by the document
+  // path, so opening a second notebook starts its own kernel and coming back
+  // to the first one does not ask again.
+  const warmedPaths = new Set();
+  function announce(detail) {
+    root.dispatchEvent(new CustomEvent('ws:kernel-warm', {detail}));
+  }
+  async function warmKernel(force) {
+    if (!force && warmedPaths.has(state.path)) return;
+    const path = state.path;
+    warmedPaths.add(path);
+    try {
+      const answer = await request('/workspace/notebook-warm', {id: project, document: path});
+      if (path !== state.path) return;
+      state.canRun = Boolean(answer.can_run);
+      state.runnerReady = Boolean(answer.runner_ready);
+      // A cell that is already running owns the display: a warm answer that
+      // crossed it would otherwise write "idle" over a busy kernel.
+      if (state.kernel.state !== 'busy') showKernel(answer.kernel);
+      announce(answer);
+      const kernelState = answer.kernel && answer.kernel.state;
+      if ((kernelState === 'starting' || kernelState === 'queued') && warmTries < 5) {
+        warmTries += 1;
+        clearTimeout(warmTimer);
+        warmTimer = setTimeout(() => { warmTries -= 1; warmKernel(path === state.path); }, 1800);
+      } else warmTries = 0;
+    } catch (error) {
+      // The workspace keeps working without a kernel; the indicator says why.
+      announce({kernel: {state: 'error', error: error.message}, can_run: false});
+    }
+  }
+  // A restarted or failed kernel is the same document's kernel, so the same
+  // idempotent call is what brings it back without creating another one.
+  function warmAfterAction() { warmedPaths.delete(state.path); warmTries = 0; warmKernel(true).catch(() => {}); }
+
   root.addEventListener('ws:notebook', event => {
     const detail = event.detail || {};
     if (detail.type === 'open') open(detail.path).catch(error => status(error.message, 'error'));
@@ -857,4 +905,8 @@
   });
 
   refreshStatus();
+  // Entering the workspace is what asks for the interpreter. The call is made
+  // once for the project's own notebook; a plan without execution or a runner
+  // that is down answers with a state, never an error.
+  warmKernel().catch(() => {});
 })();

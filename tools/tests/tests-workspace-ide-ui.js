@@ -285,6 +285,17 @@ const sideOpen = h => q(h, '[data-ws-workbench]').dataset.sidebar === 'open';
     field.dispatch('input');
     assert.strictEqual(rows().length, 0, 'a query with no match leaves no rows');
     assert.ok(q(h, '[data-ws-tree]').textContent.includes('پیدا نشد'), 'and says so');
+    // The clear control belongs to the field: it appears with a query, empties
+    // it, and hides again. The search button in the tools row reaches the same
+    // field, so there is one search in the panel, not two.
+    const clear = q(h, '[data-ws-tree-clear]');
+    assert.strictEqual(clear.hidden, false, 'the clear control appears once a query is typed');
+    clear.click();
+    assert.strictEqual(field.value, '', 'clearing empties the field');
+    assert.strictEqual(rows().length, all.length, 'and restores the whole tree');
+    assert.strictEqual(clear.hidden, true, 'the clear control hides again when there is nothing to clear');
+    q(h, '[data-ws-action="find-file"]').click();
+    assert.strictEqual(h.activeElement, field, 'the search button focuses the same field');
   });
 
   await test('clearing the output pane empties what it shows without erasing the run', async () => {

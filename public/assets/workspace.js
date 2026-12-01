@@ -552,26 +552,76 @@
     note.textContent = 'پروژه چندفایلی تا ' + info.limit.toLocaleString('fa-IR') + ' فایل پایتون؛ اکنون ' + Number(info.files || 0).toLocaleString('fa-IR') + ' فایل.';
     note.dataset.state = info.blocked ? 'limited' : 'ready';
   }
+  // The selection lives in this array, not in the file control: a FileList
+  // cannot be edited, and taking one file back out of a multi-file pick must
+  // leave the rest in place. The inputs are only the way a file gets in.
+  let uploadFiles = [], uploadZip = null;
+  const uploadLimits = () => {
+    const panel = root.querySelector('[data-ws-upload-panel]');
+    return {file: Number(panel?.dataset.wsLimitFile || 0), project: Number(panel?.dataset.wsLimitProject || 0)};
+  };
+  const fileKey = file => file.name + ':' + file.size + ':' + file.lastModified;
+  function sizeLabel(bytes) {
+    if (bytes >= 1048576) return (bytes / 1048576).toLocaleString('fa-IR', {maximumFractionDigits: 1}) + ' مگابایت';
+    return Math.max(1, Math.round(bytes / 1024)).toLocaleString('fa-IR') + ' کیلوبایت';
+  }
+  function uploadRow(file, onRemove) {
+    const item = document.createElement('li'); item.className = 'ws-upload-item';
+    const meta = document.createElement('div'); meta.className = 'ws-upload-item__meta';
+    const name = document.createElement('span'); name.className = 'ws-upload-item__name'; name.textContent = file.name; name.dir = 'ltr'; name.title = file.name;
+    const ext = (file.name.split('.').pop() || '').toUpperCase();
+    const size = document.createElement('small'); size.textContent = (ext ? ext + ' · ' : '') + sizeLabel(file.size);
+    meta.append(name, size);
+    const remove = document.createElement('button');
+    remove.type = 'button'; remove.className = 'ws-upload-item__remove';
+    remove.textContent = '✕';
+    remove.title = 'حذف از فهرست انتخاب‌شده';
+    remove.setAttribute('aria-label', 'حذف ' + file.name + ' از فهرست انتخاب‌شده');
+    remove.addEventListener('click', onRemove);
+    item.append(meta, remove);
+    return item;
+  }
   function refreshUploads() {
-    const items = [...root.querySelector('[data-ws-upload]').files];
-    const zip = root.querySelector('[data-ws-zip]').files[0];
     const list = root.querySelector('[data-ws-upload-list]'); list.replaceChildren();
+    const empty = root.querySelector('[data-ws-upload-empty]');
+    if (empty) empty.hidden = Boolean(uploadFiles.length || uploadZip);
+    uploadFiles.forEach((file, index) => {
+      list.append(uploadRow(file, () => { uploadFiles.splice(index, 1); refreshUploads(); }));
+    });
+    if (uploadZip) list.append(uploadRow(uploadZip, () => {
+      uploadZip = null;
+      const zipInput = root.querySelector('[data-ws-zip]'); if (zipInput) zipInput.value = '';
+      refreshUploads();
+    }));
+    const limits = uploadLimits();
     let error = '';
-    for (const file of [...items, ...(zip ? [zip] : [])]) {
-      const item = document.createElement('li');
-      const name = document.createElement('span'); name.textContent = file.name; name.dir = 'ltr';
-      const size = document.createElement('small'); size.textContent = (file.size / 1024).toLocaleString('fa-IR', {maximumFractionDigits: 1}) + ' کیلوبایت';
-      item.append(name, size); list.append(item);
-    }
-    if (items.some(file => file.size > 1048576 || !pathValid(file.name) || !/\.(py|csv|json|txt|md|png|joblib|pkl|npy|npz)$/i.test(file.name))) error = 'نام، قالب یا حجم فایل معتبر نیست؛ هر فایل حداکثر ۱ مگابایت.';
-    if (zip && (!/\.zip$/i.test(zip.name) || zip.size > 5242880)) error = 'مجموعه باید ZIP و حداکثر ۵ مگابایت باشد.';
-    if (items.length > 100 || items.reduce((total, file) => total + file.size, 0) > 5242880) error = 'مجموع فایل‌ها بیشتر از سهمیهٔ ۵ مگابایتی یا ۱۰۰ فایل است.';
-    uploadsValid = Boolean(items.length || zip) && !error;
-    const note = root.querySelector('[data-ws-upload-note]'); note.textContent = error || (uploadsValid ? 'آمادهٔ بارگذاری؛ فایل هم‌نام جایگزین می‌شود. سهمیه و محتوای ZIP روی سرور بررسی می‌شوند.' : 'هر فایل حداکثر ۱ مگابایت؛ کل پروژه ۵ مگابایت.'); note.dataset.error = String(Boolean(error));
+    if (uploadFiles.some(file => !pathValid(file.name) || !/\.(py|csv|json|txt|md|png|joblib|pkl|npy|npz)$/i.test(file.name))) error = 'نام یا قالب یکی از فایل‌ها مجاز نیست.';
+    else if (limits.file && uploadFiles.some(file => file.size > limits.file)) error = 'حجم یکی از فایل‌ها از سقف این پلن بیشتر است.';
+    else if (uploadZip && !/\.zip$/i.test(uploadZip.name)) error = 'مجموعه باید با پسوند ZIP باشد.';
+    else if (limits.project && uploadFiles.reduce((total, file) => total + file.size, 0) + (uploadZip ? uploadZip.size : 0) > limits.project) error = 'مجموع فایل‌ها از سقف حجم پروژه در این پلن بیشتر است.';
+    else if (uploadFiles.length > 100) error = 'در هر بار حداکثر ۱۰۰ فایل انتخاب می‌شود.';
+    uploadsValid = Boolean(uploadFiles.length || uploadZip) && !error;
+    const note = root.querySelector('[data-ws-upload-note]');
+    note.textContent = error || (uploadsValid ? 'آمادهٔ بارگذاری؛ بررسی نهایی حجم و محتوا روی سرور انجام می‌شود.' : 'فایلی انتخاب نشده است؛ با دکمهٔ «افزودن فایل به پروژه» شروع کن.');
+    note.dataset.error = String(Boolean(error));
     refreshButtons();
   }
-  root.querySelector('[data-ws-upload]').addEventListener('change', refreshUploads);
-  root.querySelector('[data-ws-zip]').addEventListener('change', refreshUploads);
+  root.querySelector('[data-ws-upload]')?.addEventListener('change', event => {
+    [...event.currentTarget.files].forEach(file => {
+      if (!uploadFiles.some(other => fileKey(other) === fileKey(file))) uploadFiles.push(file);
+    });
+    // Clearing the control is what lets the same file be picked again after it
+    // was removed from the list: an unchanged value fires no change event.
+    event.currentTarget.value = '';
+    refreshUploads();
+  });
+  root.querySelector('[data-ws-zip]')?.addEventListener('change', event => {
+    uploadZip = event.currentTarget.files[0] || null;
+    event.currentTarget.value = '';
+    refreshUploads();
+  });
+  root.querySelector('[data-ws-upload-open]')?.addEventListener('click', () => root.querySelector('[data-ws-upload]')?.click());
+  root.querySelector('[data-ws-zip-open]')?.addEventListener('click', () => root.querySelector('[data-ws-zip]')?.click());
   const binary = name => /\.(png|joblib|pkl|npy|npz)$/i.test(name);
   // A notebook is a file like any other for the explorer and the tabs, but it
   // is edited by notebook.js: the cell document, not the JSON it is stored in.
@@ -1135,6 +1185,24 @@
     probeRuntime();
     if (runId && !timer) poll();
   }
+  /* The kernel belongs to the notebook module; the top bar only repeats what
+     it reports, so a reader who never opens a notebook still sees whether the
+     interpreter is booting, ready or unavailable. */
+  const KERNEL_LABELS = {
+    checking: 'هسته: در حال بررسی', starting: 'هسته: در حال راه‌اندازی', idle: 'هسته: آماده',
+    busy: 'هسته: در حال اجرا', interrupted: 'هسته: متوقف', stopped: 'هسته: خاموش',
+    error: 'هسته: خطا', unavailable: 'هسته: در دسترس نیست', queued: 'هسته: در انتظار ظرفیت',
+    disabled: 'هسته: پلن اجرا لازم است',
+  };
+  root.addEventListener('ws:kernel-warm', event => {
+    const kernel = event.detail && event.detail.kernel;
+    const chip = root.querySelector('[data-ws-kernel]');
+    if (!chip || !kernel) return;
+    const value = String(kernel.state || 'stopped');
+    chip.textContent = KERNEL_LABELS[value] || KERNEL_LABELS.stopped;
+    chip.dataset.state = value;
+    chip.title = kernel.error ? String(kernel.error) : 'هستهٔ پایتون این پروژه';
+  });
   /* The runtime line exists twice — a compact chip in the top bar and the full
      package list in Output — and both are written from this one function so
      they can never disagree. */
@@ -1640,7 +1708,22 @@
   root.querySelector('[data-ws-create-cancel]').addEventListener('click', closeCreate);
   createInput.addEventListener('keydown', event => { if (event.key === 'Escape') { event.preventDefault(); closeCreate(); } });
   // A dropped row that lands outside any folder is ignored, not an error.
-  root.querySelector('[data-ws-tree-filter]')?.addEventListener('input', () => renderTree());
+  // One search field for file names: typing narrows the tree, the clear
+  // control appears only while there is something to clear, and the toolbar's
+  // search button is just a second way to reach the same field.
+  const treeFilterNode = root.querySelector('[data-ws-tree-filter]');
+  const treeClearNode = root.querySelector('[data-ws-tree-clear]');
+  function syncTreeFilter() {
+    if (treeClearNode) treeClearNode.hidden = !(treeFilterNode && treeFilterNode.value.trim());
+    renderTree();
+  }
+  treeFilterNode?.addEventListener('input', syncTreeFilter);
+  treeClearNode?.addEventListener('click', () => {
+    if (!treeFilterNode) return;
+    treeFilterNode.value = '';
+    syncTreeFilter();
+    treeFilterNode.focus();
+  });
   tree.addEventListener('dragover', event => { if (dragging) event.preventDefault(); });
   tree.addEventListener('drop', event => { if (dragging && !event.defaultPrevented) event.preventDefault(); });
   // Creating while a folder is selected puts the new entry inside it.
@@ -1780,6 +1863,11 @@
       // The confirmation above is the user agreeing to discard the buffer, so
       // the load is forced; without it the dirty guard would refuse the reload
       // the user just approved and the button would look broken.
+      if (action === 'find-file') {
+        showSide('explorer');
+        if (treeFilterNode) { treeFilterNode.focus(); treeFilterNode.select(); }
+        return;
+      }
       if (action === 'reload' && (!dirty || await askConfirm({title: 'بازخوانی از سرور', body: 'تغییرات ذخیره‌نشدهٔ این تب کنار گذاشته می‌شود و نسخهٔ سرور بارگذاری می‌شود.', confirm: 'بازخوانی'}))) await load(true);
       if (action === 'move') {
         throw new Error('برای انتقال، فایل یا پوشه را با ماوس یا لمس بکش و روی پوشهٔ مقصد رها کن.');
@@ -1796,11 +1884,14 @@
         if (!uploadsValid) throw new Error('ابتدا فایل معتبر انتخاب کن.');
         await save();
         const data = form();
-        for (const file of root.querySelector('[data-ws-upload]').files) data.append('files[]', file);
-        const zip = root.querySelector('[data-ws-zip]').files[0];
-        if (zip) data.append('archive', zip);
+        uploadFiles.forEach(file => data.append('files[]', file));
+        if (uploadZip) data.append('archive', uploadZip);
         await request('/workspace/upload', data); await load(true);
-        root.querySelector('[data-ws-upload]').value = ''; root.querySelector('[data-ws-zip]').value = ''; refreshUploads();
+        uploadFiles = []; uploadZip = null;
+        const filesInput = root.querySelector('[data-ws-upload]'), zipInput = root.querySelector('[data-ws-zip]');
+        if (filesInput) filesInput.value = '';
+        if (zipInput) zipInput.value = '';
+        refreshUploads();
       }
       if (action === 'clear-output') {
         if (runId) { message('یک اجرا در جریان است؛ پس از پایان آن خروجی را پاک کن.', 'warning'); return; }
@@ -3404,7 +3495,10 @@
   const store = (key, value) => { try { localStorage.setItem(key, String(value)); } catch (_) {} };
   function applyStoredLayout() {
     const width = Number(stored('wsSidebarWidth') || stored('wsExplorerWidth'));
-    if (width >= 220 && width <= 520) root.style.setProperty('--ws-side-w', width + 'px');
+    // A saved width is clamped to the same range the drag uses, so a value
+    // stored under an older layout cannot open the panel wider than the
+    // editor floor allows.
+    if (width > 0) root.style.setProperty('--ws-side-w', Math.max(240, Math.min(460, Math.round(width))) + 'px');
     const height = Number(stored('wsBottomHeight'));
     if (height >= 140) root.style.setProperty('--ws-dock-h', Math.min(height, Math.round(window.innerHeight * 0.7)) + 'px');
     const theme = stored('wsCodeTheme');
@@ -3453,7 +3547,9 @@
     const kind = node.dataset.wsResize;
     const horizontal = kind === 'sidebar';
     const apply = value => {
-      if (horizontal) root.style.setProperty('--ws-side-w', Math.max(220, Math.min(520, Math.round(value))) + 'px');
+      // The narrow end keeps the tree readable; the wide end stops before the
+      // editor column would drop under its own floor.
+      if (horizontal) root.style.setProperty('--ws-side-w', Math.max(240, Math.min(460, Math.round(value))) + 'px');
       else {
         const max = Math.round(window.innerHeight * 0.7);
         root.style.setProperty('--ws-dock-h', Math.max(150, Math.min(max, Math.round(value))) + 'px');
@@ -3922,10 +4018,42 @@
 
   /* --- Split editor (Professional) -------------------------------------- */
   let splitPath = '', splitCode = null, splitHighlight = null, splitLines = null, splitLine = null, splitWrapNode = null;
+  // Closing the second pane keeps whatever the first pane holds; only the
+  // second pane and its own file are let go, and the caret returns to the main
+  // editor so the next keystroke lands somewhere visible.
+  function closeSplitPane(quiet) {
+    if (!splitNode || splitNode.hidden) return;
+    splitNode.hidden = true;
+    setActivePane('main');
+    if (!quiet) message('پنل مقابل بسته شد؛ ویرایشگر اصلی و فایل باز آن دست‌نخورده ماند.');
+  }
+  // Close All is the pane plus every other tab: the main editor's own file is
+  // the one thing it never closes, which is what keeps its state intact. Tabs
+  // holding unsaved text are named in the confirmation before anything closes.
+  async function closeAllSplit() {
+    const others = openFiles.filter(name => name !== selected);
+    const dirtyOthers = others.filter(name => dirtySet.has(name));
+    if (dirtyOthers.length && !(await askConfirm({title: 'بستن همهٔ پنل‌ها', body: 'ویرایشگر دوقسمتی بسته می‌شود و ' + fa(dirtyOthers.length) + ' تب دیگر که تغییر ذخیره‌نشده دارند کنار گذاشته می‌شوند. فایل اصلی باز می‌ماند.', confirm: 'بستن همه'}))) return;
+    closeSplitPane(true);
+    others.forEach(name => {
+      dirtySet.delete(name); buffers.delete(name); splitForget(name);
+      const at = openFiles.indexOf(name); if (at >= 0) openFiles.splice(at, 1);
+    });
+    if (selected) select(selected); else loadFile('');
+    message('ویرایشگر دوقسمتی و تب‌های دیگر بسته شدند؛ فایل اصلی باز است.');
+  }
+  function splitMenu(anchor) {
+    const others = openFiles.filter(name => name !== selected);
+    openMenu([
+      {label: 'مدیریت ویرایشگر دوقسمتی', heading: true},
+      {label: 'بستن فایل مقابل', glyph: '✕', run: () => closeSplitPane()},
+      {label: 'بستن همهٔ پنل‌ها', glyph: '⧉', disabled: !others.length, run: () => { closeAllSplit().catch(error => message(error.message)); }},
+    ], {anchor, opener: anchor, onClose: () => anchor.setAttribute('aria-expanded', 'false')});
+  }
   function buildSplit() {
     if (!splitNode || splitNode.dataset.built === '1') return;
     if (!editorHostNode || !editorScrollNode) return;
-    splitNode.innerHTML = '<div class="ws-split__head"><label>فایل مقابل<select data-ws-split-file aria-label="فایل پنل مقابل"></select></label><button type="button" class="ws-tool" data-ws-split-close aria-label="بستن پنل مقابل">✕</button></div>'
+    splitNode.innerHTML = '<div class="ws-split__head"><label class="ws-split__label"><span class="ws-split__caption">فایل مقابل</span><select data-ws-split-file aria-label="فایل پنل مقابل"></select></label><button type="button" class="ws-tool ws-tool--icon ws-split__more" data-ws-split-more aria-haspopup="menu" aria-expanded="false" title="مدیریت ویرایشگر دوقسمتی" aria-label="مدیریت ویرایشگر دوقسمتی"><span aria-hidden="true">⋯</span></button></div>'
       + '<div class="ws-editor-scroll" data-ws-split-wrap dir="ltr" data-theme="light"><div class="ws-gutter" aria-hidden="true"><pre data-ws-split-lines aria-hidden="true">1</pre></div>'
       + '<div class="ws-code-area"><div class="ws-line-highlight" data-ws-split-line hidden></div><pre class="ws-highlight" aria-hidden="true"><code data-ws-split-highlight></code></pre>'
       + '<textarea data-ws-split-code spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" wrap="off" dir="ltr" aria-label="ویرایشگر پنل مقابل" disabled></textarea></div></div>';
@@ -3939,7 +4067,10 @@
     splitHighlight = splitNode.querySelector('[data-ws-split-highlight]');
     splitLines = splitNode.querySelector('[data-ws-split-lines]');
     splitLine = splitNode.querySelector('[data-ws-split-line]');
-    splitNode.querySelector('[data-ws-split-close]')?.addEventListener('click', () => { splitNode.hidden = true; setActivePane('main'); message('ویرایشگر دوقسمتی بسته شد.'); });
+    splitNode.querySelector('[data-ws-split-more]')?.addEventListener('click', event => {
+      event.stopPropagation();
+      splitMenu(event.currentTarget);
+    });
     splitNode.querySelector('[data-ws-split-file]')?.addEventListener('change', event => splitSelect(event.currentTarget.value));
     splitCode.addEventListener('input', () => {
       setActivePane('split');

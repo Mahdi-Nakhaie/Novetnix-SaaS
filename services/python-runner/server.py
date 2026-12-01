@@ -576,7 +576,12 @@ class Kernels:
             if existing is not None:
                 if existing.owner != owner:
                     raise LookupError('Not found')
-                if existing.state in ('idle', 'busy', 'interrupted'):
+                # A kernel that is still booting is the one this request asked
+                # for: returning it keeps the boot in progress instead of
+                # replacing it mid-start, which would leave the first container
+                # running but untracked. Only a kernel that has stopped or
+                # failed is replaced.
+                if existing.state in ('starting', 'idle', 'busy', 'interrupted'):
                     return existing
                 self._kernels.pop(identifier, None)
             if len(self._kernels) >= self.max_kernels:

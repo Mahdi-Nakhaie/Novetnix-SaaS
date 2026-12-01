@@ -180,6 +180,12 @@ async function fetchStub(url, options) {
     const written = JSON.stringify({nbformat: 4, cells: doc.cells});
     return json(200, {saved: true, path: body.document, bytes: written.length, data: Buffer.from(written).toString('base64'), revision: projectRevision});
   }
+  if (url.startsWith('/workspace/notebook-warm')) {
+    // The server decides; the stub answers with the document's own kernel, the
+    // way the backend reads it from the runner, and a free slot on the host.
+    const doc = docs[body.document || ''];
+    return json(200, {kernel: (doc && doc.kernel) || {id: 'k-warm', state: 'idle', execution_count: 0, error: ''}, can_run: true, runner_ready: true});
+  }
   if (url.startsWith('/workspace/notebook-execute')) {
     const token = 'tok-' + body.cell + '-' + calls.filter(call => call.url.includes('notebook-execute')).length;
     results.set(token, {state: 'done', cell: body.cell, execution_count: 1,
@@ -281,6 +287,17 @@ const states = [];
 notebook.addEventListener('ws:notebook-state', event => states.push(event.detail));
 
 (async () => {
+  console.log('-- entering the workspace');
+  // The interpreter is asked for as soon as the script starts, not when the
+  // first cell runs: one call, for the project's own notebook, and the header
+  // already reads ready.
+  await advance(10);
+  const warmCalls = calls.filter(call => call.url.startsWith('/workspace/notebook-warm'));
+  same(warmCalls.length, 1, 'entering the workspace asks for the kernel once');
+  same(warmCalls[0].body.document, '', 'the project notebook is the document warmed');
+  same(notebook.querySelector('[data-ws-nb-state]').textContent, 'هسته: آماده', 'the header shows the kernel ready before any cell runs');
+  same(notebook.dataset.kernel, 'idle', 'the surface carries the state the top bar repeats');
+
   console.log('-- opening a notebook file');
   ok(notebook.hidden, 'the notebook surface starts hidden');
   calls.length = 0;

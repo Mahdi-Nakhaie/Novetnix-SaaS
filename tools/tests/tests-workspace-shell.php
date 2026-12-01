@@ -276,14 +276,23 @@ ok($unjustified === [], '!important is only used to guard [hidden] and to stop m
 echo "\nthe editor keeps the largest share of the workbench\n";
 foreach ([768, 1024, 1440] as $width) {
     $cols = effective($rules, '.ws-ide', 'grid-template-columns', $width) ?? '';
-    ok(str_contains($cols, 'minmax(0,1fr)'), "{$width}px: the editor track is the flexible one");
+    ok(str_contains($cols, '1fr'), "{$width}px: the editor track is the flexible one");
     if ($width > 1024) {
         ok(str_contains($cols, 'var(--ws-activity-w)') && str_contains($cols, 'var(--ws-side-w)'),
             "{$width}px: rail, sidebar and editor all keep their own track");
-        $side = effective($rules, '.ws-ide', '--ws-side-w', $width) ?? '';
-        // The explorer was widened for full dataset titles and long file names;
-        // it still has to leave the editor the larger share of the workbench.
-        ok(px($side) !== null ? px($side) <= 320.0 : true, "{$width}px: the sidebar stays under 320px ({$side})");
+        // The base value is declared on the shell and the narrower screens
+        // override it on the workbench, so both are read in that order.
+        $varOf = static fn (string $prop): ?string => effective($rules, '.ws-ide', $prop, $width)
+            ?? effective($rules, '.ws-shell', $prop, $width);
+        $side = px($varOf('--ws-side-w') ?? '');
+        $floor = px($varOf('--ws-editor-min') ?? '');
+        // Stage 2 widened the explorer a little so long names and the upload
+        // panel fit; the editor keeps a declared floor of its own, and the grid
+        // holds that floor instead of letting the panel take its width.
+        ok($side !== null && $side <= 360.0, "{$width}px: the sidebar stays inside its widened range ({$side})");
+        ok($floor !== null && $floor >= 320.0, "{$width}px: the editor has a minimum width of its own ({$floor})");
+        ok(str_contains($cols, 'minmax(var(--ws-editor-min),1fr)'),
+            "{$width}px: the editor track cannot shrink below that floor");
     }
 }
 $scroll = effective($rules, '.ws-editor-scroll', 'overflow', 1440) ?? '';
@@ -350,9 +359,49 @@ foreach ($rules as $rule) {
 ok($leaks === [], 'every rule is scoped to a workspace class or hook ('.implode(', ', array_slice(array_unique($leaks), 0, 5)).')');
 ok(str_contains($css, '.ws-ide>*{direction:rtl}'), 'the panels inside the flipped grid keep the page direction');
 
+// ── 7b. the files panel: search, upload and the kernel chip ─────────────────
+echo "\nthe file panel searches, uploads against the plan and reports the kernel\n";
+$explorer = '';
+if (preg_match('~<section class="ws-side-view" data-ws-side="explorer".*?</section>~s', $html, $m)) $explorer = $m[0];
+ok($explorer !== '', 'the explorer view is rendered');
+ok(str_contains($explorer, 'data-ws-tree-filter') && str_contains($explorer, 'data-ws-tree-clear'),
+    'the file search is one field with its own clear control');
+preg_match('~<input data-ws-tree-filter[^>]*>~', $explorer, $filterInput);
+ok($filterInput !== [] && str_contains($filterInput[0], 'dir="rtl"'),
+    'the file search is declared right-to-left, so its Persian placeholder starts at the reading edge');
+ok($filterInput !== [] && str_contains($filterInput[0], 'placeholder="جست‌وجوی نام فایل…"'),
+    'the field says what it searches');
+ok(str_contains($explorer, 'data-ws-action="find-file"'),
+    'a visible search button opens the same field from the tools row');
+ok(!str_contains($explorer, '<details class="ws-upload-panel"'),
+    'upload is an open panel, not a fold that hides its own controls');
+ok(str_contains($explorer, 'data-ws-upload-open') && str_contains($explorer, 'data-ws-upload type="file"'),
+    'the visible button drives the real file control, it is not a look-alike');
+ok(str_contains($explorer, 'data-ws-upload-empty'), 'the selection list has an empty state of its own');
+preg_match('~data-ws-limit-file="(\d+)" data-ws-limit-project="(\d+)"~', $explorer, $limits);
+ok($limits !== [] && (int)$limits[1] > 0 && (int)$limits[2] >= (int)$limits[1],
+    'the panel carries the account\'s real per-file and per-project ceilings');
+ok(str_contains($explorer, 'data-ws-upload-limits'), 'those ceilings are written out for the reader, not only enforced later');
+ok(effective($rules, '.ws-upload-add', 'background', 1440) === 'var(--ws-primary)',
+    'the add-file button is the brand purple');
+ok(effective($rules, '.ws-upload-input', 'position', 1440) === 'absolute'
+    && str_contains($css, 'clip-path:inset(50%)'),
+    'the native file control is set aside, not styled as the interface');
+ok((px(effective($rules, '.ws-upload-item__remove', 'width', 1440)) ?? 0) >= 24.0,
+    'the remove control of a chosen file is a real target');
+preg_match('~<span class="ws-state" data-ws-kernel[^>]*>([^<]*)</span>~', $html, $kernelChip);
+ok($kernelChip !== [] && str_contains($kernelChip[1], 'هسته'),
+    'the top bar carries the kernel state, so entry shows the interpreter even before a notebook is opened');
+ok(str_contains($css, '.ws-state[data-state=starting]::before'), 'a booting kernel reads as work in progress');
+ok(str_contains($css, '.ws-state[data-state=unavailable]'), 'a kernel that is not there reads as a fault, not as idle');
+
 // ── 8. the notebook keeps a bounded box at every width ─────────────────────
 echo "\nthe notebook surface scrolls instead of growing the page\n";
 ok(str_contains($html, 'data-ws-notebook'), 'the notebook surface is rendered in the editor');
+// The editor host is a flex sibling of the notebook. Left as a flex item it
+// takes half the column while empty; dissolved, the notebook owns the height.
+ok(effective($rules, '.ws-main[data-ws-mode=notebook] .ws-editor-host', 'display', 1440) === 'contents',
+    'an open notebook takes the whole editor column, not half of it');
 ok(!str_contains($html, 'data-ws-nb-switch'), 'no toggle invites the reader into a notebook that is not a file');
 preg_match('~<section class="ws-notebook"[^>]*>~', $html, $nbOpen);
 ok($nbOpen !== [] && str_contains($nbOpen[0], ' hidden'), 'it stays out of the way until a .ipynb is opened');

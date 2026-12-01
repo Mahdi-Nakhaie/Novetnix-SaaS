@@ -239,6 +239,73 @@ async function test(name, fn) {
     assert.strictEqual(runCalls().pop().body.data.get('entrypoint'), 'main.py', 'and run follows it');
   });
 
+  await test('a chosen file can be taken back out of the upload list, and the ceilings come from the plan', async () => {
+    const h = boot();
+    await drain();
+    const input = h.root.querySelector('[data-ws-upload]');
+    assert.ok(input, 'the real file control exists');
+    input.files = [{name: 'data.csv', size: 2048, lastModified: 1}];
+    input.dispatch('change');
+    const list = h.root.querySelector('[data-ws-upload-list]');
+    assert.ok(list.textContent.includes('data.csv'), 'the chosen file is listed by its name');
+    assert.ok(list.textContent.includes('CSV'), 'and by its type');
+    const empty = h.root.querySelector('[data-ws-upload-empty]');
+    assert.strictEqual(empty.hidden, true, 'the empty state steps aside while a file is listed');
+    const remove = list.querySelector('.ws-upload-item__remove');
+    assert.ok(remove, 'the row carries its own remove control');
+    remove.click();
+    assert.strictEqual(list.querySelectorAll('.ws-upload-item').length, 0, 'removing drops only the chosen file from the temporary list');
+    assert.strictEqual(empty.hidden, false, 'the empty state comes back when the list is empty');
+    assert.ok(h.root.querySelector('[data-ws-upload-limits]').textContent.includes('مگابایت'),
+      'the panel states the account\'s real ceilings, not a fixed guess');
+    assert.strictEqual(h.root.querySelector('[data-ws-action="upload"]').disabled, true, 'with nothing chosen, upload stays disabled');
+  });
+
+  await test('the second pane is managed by a compact ⋯ menu, and Close All spares the main file', async () => {
+    const b64 = t => Buffer.from(t).toString('base64');
+    const files = {
+      'main.py': {kind: 'file', data: b64('print("MAIN FILE")\n')},
+      'second.py': {kind: 'file', data: b64('print("SECOND FILE")\n')},
+    };
+    const h = boot({fetch: url => {
+      if (url.includes('/workspace/data?')) return {body: {files, revision: 5, runner_ready: true, dataset_paths: [],
+        plan: {plan: 'pro'}, capabilities: {terminal: true}, budget: {limit: 50, used: 0, remaining: 50, reset_at: null},
+        versions: {plan: 'pro', enabled: true}, terminal: {plan: 'pro', enabled: true},
+        multi_file: {granted: true, limit: null, files: 2, multi_file: true, blocked: false}, plan_status: {read_only: false}}};
+      return undefined;
+    }});
+    await drain();
+    const row = name => h.root.querySelectorAll('[data-name]').find(n => n.getAttribute('data-name') === name);
+    row('second.py').click(); await drain();
+    row('main.py').click(); await drain();
+    h.root.querySelector('[data-ws-action="split"]').click(); await drain();
+    const split = h.root.querySelector('[data-ws-split]');
+    assert.ok(split && !split.hidden, 'the second pane is open');
+    // The oversized ✕ is gone: the head carries the picker and one ⋯ control.
+    assert.strictEqual(h.root.querySelector('[data-ws-split-close]'), null, 'no oversized close button sits beside the picker');
+    const more = h.root.querySelector('[data-ws-split-more]');
+    assert.ok(more, 'a compact ⋯ control manages the pane');
+    more.click(); await drain();
+    const menu = h.dom.querySelector('.ws-menu');
+    assert.ok(menu && !menu.hidden, 'the control opens a menu');
+    const buttons = [...menu.querySelectorAll('button')].map(button => button.textContent.trim());
+    assert.ok(buttons.some(text => text.includes('بستن فایل مقابل')), 'the menu closes the opposite pane');
+    assert.ok(buttons.some(text => text.includes('بستن همهٔ پنل‌ها')), 'Close All is offered as its own entry');
+    menu.querySelectorAll('button')[0].click(); await drain();
+    assert.strictEqual(h.root.querySelector('[data-ws-split]').hidden, true, 'closing the pane from the menu hides it');
+    assert.ok(h.hook('code').value.includes('MAIN FILE'), 'the main editor keeps its file and its text');
+    // Close All: the pane and the other tab go, the main file stays.
+    h.root.querySelector('[data-ws-action="split"]').click(); await drain();
+    h.root.querySelector('[data-ws-split-more]').click(); await drain();
+    const again = h.dom.querySelector('.ws-menu');
+    again.querySelectorAll('button')[1].click(); await drain();
+    assert.strictEqual(h.root.querySelector('[data-ws-split]').hidden, true, 'Close All closes the second pane');
+    assert.ok(h.hook('code').value.includes('MAIN FILE'), 'and leaves the main editor open on its own file');
+    const openTabs = [...h.root.querySelectorAll('.ws-filetab')].map(tab => tab.dataset.wsFile || '');
+    assert.ok(!openTabs.some(name => String(name).includes('second.py')), 'the other tab is closed');
+    assert.ok(openTabs.some(name => String(name).includes('main.py')), 'the main tab remains');
+  });
+
   await test('an error in the traceback becomes a Problems entry that jumps to its line', async () => {
     const h = boot({fetch: url => url.includes('/workspace/run') && !url.includes('run-state') ? {body: {local_id: 12, request_key: 'k', revision: 5}} : url.includes('/workspace/run-state') ? {body: {
       state: 'program_error', stdout: '', stderr: 'Traceback (most recent call last):\n  File "main.py", line 2, in <module>\n    boom\nNameError: name \'boom\' is not defined\n',
