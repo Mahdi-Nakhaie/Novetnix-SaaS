@@ -900,6 +900,11 @@ body.nv-js.is-panel .ws-toolbar .nv-select__caret svg{width:14px;height:14px}
 .ws-dataset-search{display:flex;align-items:end;gap:.6rem;padding:.6rem;background:var(--ws-sunken);border:1px solid var(--ws-line);border-radius:8px;margin-block:.4rem .6rem}
 .ws-dataset-search label{flex:1;display:grid;gap:.3rem;font-size:0.875rem;color:var(--ws-text-2);min-width:0}
 .ws-dataset-search input{width:100%;padding:.45rem .65rem;border:1px solid var(--ws-line-strong);border-radius:6px;background:#fff;color:var(--ws-text);font:inherit;min-height:36px}
+/* Clearing sits beside the field it clears, at the same height, and only while
+   there is something to clear. */
+.ws-dataset-clear{display:inline-grid;place-items:center;flex:0 0 auto;width:36px;height:36px;min-height:36px;padding:0;border:1px solid var(--ws-line-strong);border-radius:6px;background:var(--ws-surface);color:var(--ws-muted);cursor:pointer;align-self:end}
+.ws-dataset-clear[hidden]{display:none}
+.ws-dataset-clear:hover{background:var(--ws-danger-soft);border-color:var(--ws-danger-line);color:var(--ws-danger)}
 .ws-dataset-hints,.ws-dataset-tags{display:flex;flex-wrap:wrap;gap:.4rem}
 .ws-dataset-hints span,.ws-dataset-tags span{font-size:0.875rem;line-height:1.7;color:var(--ws-text-2);background:var(--ws-secondary-soft);border:1px solid var(--ws-line);padding:.1rem .5rem;border-radius:6px;overflow-wrap:anywhere}
 .ws-dataset-policy{margin-top:.4rem;color:var(--ws-muted);font-size:0.875rem;line-height:1.8}

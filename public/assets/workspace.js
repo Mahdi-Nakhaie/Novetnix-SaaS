@@ -2043,6 +2043,22 @@
     } catch (error) { if (seq === searchSeq) hfText(error.message); }
     finally { if (seq === searchSeq) hfResults.setAttribute('aria-busy', 'false'); }
   }
+  const hfClear = root.querySelector('[data-hf-clear]');
+  const HF_HINT = 'نام یا موضوع دیتاست را جست‌وجو کن؛ قبل از دریافت می‌توانی فایل‌ها و مجوز را بررسی کنی.';
+  // Clearing is its own action, not an empty keystroke: the query, the results
+  // and the message all go back to the state the panel opened in, and a search
+  // that was still in flight is dropped instead of repainting the list.
+  function hfReset() {
+    clearTimeout(searchTimer);
+    searchSeq += 1;
+    const input = root.querySelector('[data-hf-query]');
+    if (input) input.value = '';
+    if (hfResults) { hfResults.replaceChildren(); hfResults.setAttribute('aria-busy', 'false'); }
+    if (hfDetail) { hfDetail.hidden = true; hfDetail.replaceChildren(); }
+    if (hfClear) hfClear.hidden = true;
+    hfText(HF_HINT);
+  }
+  if (hfClear) hfClear.addEventListener('click', () => { hfReset(); root.querySelector('[data-hf-query]')?.focus(); });
   root.querySelector('[data-hf-search]').addEventListener('submit', event => {
     event.preventDefault();
     clearTimeout(searchTimer);
@@ -2050,11 +2066,14 @@
     if (query.length >= 2) hfSearch(query);
   });
   // Typing is the search: after a short pause the list updates on its own, and
-  // the button stays as an explicit way to repeat the same query.
+  // the button stays as an explicit way to repeat the same query. Emptying the
+  // field is the clear action, so a query that is no longer in the box never
+  // leaves its results behind to read as matches for nothing.
   root.querySelector('[data-hf-query]').addEventListener('input', event => {
     clearTimeout(searchTimer);
     const query = event.currentTarget.value.trim();
-    if (query.length < 2) return;
+    if (hfClear) hfClear.hidden = query === '';
+    if (query.length < 2) { if (query === '') hfReset(); return; }
     searchTimer = setTimeout(() => hfSearch(query), 400);
   });
   root.querySelector('[data-hf-refresh]').addEventListener('click', () => hfRefresh().catch(error => hfText(error.message)));

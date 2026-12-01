@@ -539,6 +539,20 @@ ok(effective($rules, '.ws-explorer__link', 'width', 1440) === '100%',
 ok(effective($rules, '.ws-explorer__link', 'justify-content', 1440) === 'center',
     'and centres its label');
 
+// ── 7i. the dataset library searches and clears ───────────────────────────
+echo "\nthe dataset library searches the real catalogue and can clear itself\n";
+ok(str_contains($html, 'data-hf-search') && str_contains($html, 'data-hf-query'),
+    'the library has a search form of its own');
+ok(str_contains($html, 'data-hf-clear'), 'and a control that clears what it found');
+ok(str_contains($html, 'data-hf-results'), 'results are rendered into their own region');
+ok(str_contains($html, 'data-hf-refresh'), 'the project\'s imported datasets can be re-read');
+ok(effective($rules, '.ws-pane--library .ws-dataset-body', 'overflow', 1440) === 'auto',
+    'the list scrolls inside the dock, so the last dataset is always reachable');
+ok(effective($rules, '.ws-pane--library .ws-dataset-search', 'position', 1440) === 'sticky',
+    'the search stays in view while the list scrolls under it');
+ok(effective($rules, '.ws-dataset-results', 'grid-template-columns', 1440) !== '',
+    'the cards lay themselves out in a grid, not a row that can overflow');
+
 // ── 8. the notebook keeps a bounded box at every width ─────────────────────
 echo "\nthe notebook surface scrolls instead of growing the page\n";
 ok(str_contains($html, 'data-ws-notebook'), 'the notebook surface is rendered in the editor');
