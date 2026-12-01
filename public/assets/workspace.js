@@ -561,24 +561,16 @@
     return {file: Number(panel?.dataset.wsLimitFile || 0), project: Number(panel?.dataset.wsLimitProject || 0)};
   };
   const fileKey = file => file.name + ':' + file.size + ':' + file.lastModified;
-  function sizeLabel(bytes) {
-    if (bytes >= 1048576) return (bytes / 1048576).toLocaleString('fa-IR', {maximumFractionDigits: 1}) + ' مگابایت';
-    return Math.max(1, Math.round(bytes / 1024)).toLocaleString('fa-IR') + ' کیلوبایت';
-  }
   function uploadRow(file, onRemove) {
     const item = document.createElement('li'); item.className = 'ws-upload-item';
-    const meta = document.createElement('div'); meta.className = 'ws-upload-item__meta';
-    const name = document.createElement('span'); name.className = 'ws-upload-item__name'; name.textContent = file.name; name.dir = 'ltr'; name.title = file.name;
-    const ext = (file.name.split('.').pop() || '').toUpperCase();
-    const size = document.createElement('small'); size.textContent = (ext ? ext + ' · ' : '') + sizeLabel(file.size);
-    meta.append(name, size);
     const remove = document.createElement('button');
     remove.type = 'button'; remove.className = 'ws-upload-item__remove';
     remove.textContent = '✕';
     remove.title = 'حذف از فهرست انتخاب‌شده';
     remove.setAttribute('aria-label', 'حذف ' + file.name + ' از فهرست انتخاب‌شده');
     remove.addEventListener('click', onRemove);
-    item.append(meta, remove);
+    const name = document.createElement('span'); name.className = 'ws-upload-item__name'; name.textContent = file.name; name.dir = 'ltr'; name.title = file.name;
+    item.append(remove, name);
     return item;
   }
   function refreshUploads() {
@@ -1088,20 +1080,11 @@
       return list;
     };
     tree.append(build('', 0));
-    const usage = root.querySelector('[data-ws-usage]');
-    if (usage) {
-      const used = names.reduce((total, name) => total + (files[name].kind === 'file' ? decodedSize(name) : 0), 0);
-      usage.textContent = names.length.toLocaleString('fa-IR') + ' مسیر · ' + (used / 1048576).toLocaleString('fa-IR', {maximumFractionDigits: 2}) + ' مگابایت از سقف پلن.';
-    }
   }
   function toggle(name) {
     if (collapsed.has(name)) collapsed.delete(name); else collapsed.add(name);
     renderTree();
   }
-  const decodedSize = name => {
-    const data = files[name]?.data || '';
-    return Math.max(0, Math.floor(data.length * 3 / 4) - (data.endsWith('==') ? 2 : data.endsWith('=') ? 1 : 0));
-  };
   function form(values = {}) {
     const data = new FormData();
     Object.entries({csrf, id: project, revision, ...values}).forEach(([key, value]) => data.append(key, String(value)));
@@ -1930,26 +1913,33 @@
   const hfText = text => { hfMessage.textContent = text; };
   const hfNode = (tag, text) => { const node = document.createElement(tag); node.textContent = text; return node; };
   const bytesLabel = bytes => bytes === null ? 'نامشخص' : Number(bytes).toLocaleString('fa-IR') + ' بایت';
-  function hfMetadata(dataset, container) {
-    const title = hfNode('h3', dataset.id); title.dir = 'ltr'; container.append(title);
-    const description = hfNode('p', dataset.description || 'توضیحی برای این دیتاست ثبت نشده است.'); description.className = 'ws-dataset-description'; container.append(description);
+  function hfMetadata(dataset, container, options = {}) {
+    const head = hfNode('div', ''); head.className = 'ws-dataset-head';
+    const title = hfNode('h3', dataset.id); title.dir = 'ltr'; title.className = 'ws-dataset-title'; head.append(title);
+    const source = hfNode('a', 'منبع و شرایط استفاده'); source.className = 'ws-dataset-source'; source.href = dataset.source; source.target = '_blank'; source.rel = 'noopener noreferrer'; head.append(source);
+    container.append(head);
+    if (options.compact) return;
+    const described = Boolean(dataset.description);
+    const description = hfNode('p', described ? dataset.description : 'توضیحی برای این دیتاست ثبت نشده است.');
+    description.className = 'ws-dataset-description';
+    // Dataset copy is English in practice, so it reads left to right; the
+    // Persian "no description" note, and any Persian description, stays right.
+    description.dir = described && !/[؀-ۿݐ-ݿ]/.test(dataset.description) ? 'ltr' : 'rtl';
+    container.append(description);
     const metadata = hfNode('div', ''); metadata.className = 'ws-dataset-tags';
     for (const text of [dataset.formats.join(' · ') || 'قالب نامشخص', bytesLabel(dataset.approximate_bytes), 'مجوز: ' + (Array.isArray(dataset.license) ? dataset.license.join('، ') : dataset.license || 'نامشخص')]) metadata.append(hfNode('span', text));
     container.append(metadata);
-    const source = hfNode('a', 'منبع و شرایط استفاده'); source.className = 'ws-text-link'; source.href = dataset.source; source.target = '_blank'; source.rel = 'noopener noreferrer'; container.append(source);
   }
   async function hfShow(id) {
     hfText('در حال بررسی دسترسی، نسخه و فایل‌ها…');
     const data = await request('/workspace/datasets-detail?id=' + project + '&dataset=' + encodeURIComponent(id));
-    hfDetail.replaceChildren(); hfDetail.hidden = false; hfMetadata(data, hfDetail);
-    hfDetail.append(hfNode('p', data.notice));
+    hfDetail.replaceChildren(); hfDetail.hidden = false; hfMetadata(data, hfDetail, {compact: true});
     const options = hfNode('div', ''); options.className = 'ws-dataset-files';
     data.files.forEach(file => {
       const label = hfNode('label', ''); const input = document.createElement('input'); input.type = 'checkbox'; input.value = file.path;
       const text = hfNode('span', file.path); text.className = 'ws-dataset-file-name'; text.dir = 'ltr';
       const size = hfNode('small', bytesLabel(file.size)); size.className = 'ws-dataset-file-size';
-      const kind = hfNode('span', file.path.split('.').pop().toUpperCase()); kind.className = 'ws-dataset-file-type';
-      label.append(input, kind, text, size); options.append(label);
+      label.append(input, text, size); options.append(label);
     });
     const heading = hfNode('h4', data.files.length.toLocaleString('fa-IR') + ' فایل قابل دریافت'); heading.className = 'ws-dataset-file-heading'; hfDetail.append(heading, options);
     const add = hfNode('button', 'افزودن فایل‌های انتخابی به پروژه'); add.className = 'btn btn-primary'; add.type = 'button'; add.disabled = !data.files.length;

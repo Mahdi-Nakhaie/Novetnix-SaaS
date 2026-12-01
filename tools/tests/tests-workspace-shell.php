@@ -391,7 +391,8 @@ ok(str_contains($explorer, 'data-ws-upload-empty'), 'the selection list has an e
 preg_match('~data-ws-limit-file="(\d+)" data-ws-limit-project="(\d+)"~', $explorer, $limits);
 ok($limits !== [] && (int)$limits[1] > 0 && (int)$limits[2] >= (int)$limits[1],
     'the panel carries the account\'s real per-file and per-project ceilings');
-ok(str_contains($explorer, 'data-ws-upload-limits'), 'those ceilings are written out for the reader, not only enforced later');
+ok(!str_contains($explorer, 'data-ws-upload-limits') && !str_contains($explorer, 'data-ws-usage'),
+    'the panel states no running size or ceiling line; the chosen files are listed by name only');
 ok(effective($rules, '.ws-upload-add', 'background', 1440) === 'var(--ws-primary)',
     'the add-file button is the brand purple');
 ok(effective($rules, '.ws-upload-input', 'position', 1440) === 'absolute'
@@ -548,10 +549,15 @@ ok(str_contains($html, 'data-hf-results'), 'results are rendered into their own 
 ok(str_contains($html, 'data-hf-refresh'), 'the project\'s imported datasets can be re-read');
 ok(effective($rules, '.ws-pane--library', 'overflow', 1440) === 'auto',
     'the list scrolls inside the dock, so the last dataset is always reachable');
-ok(effective($rules, '.ws-pane--library .ws-dataset-search', 'position', 1440) === 'sticky',
+ok(effective($rules, '.ws-pane--library .ws-dataset-searchrow', 'position', 1440) === 'sticky',
     'the search stays in view while the list scrolls under it');
 ok(effective($rules, '.ws-dataset-results', 'grid-template-columns', 1440) !== '',
     'the cards lay themselves out in a grid, not a row that can overflow');
+ok(str_contains($html, 'ws-dataset-guide') && str_contains($html, 'help/workspace-datasets'),
+    'the quota and terms are a button that opens their guide, not a paragraph in the panel');
+ok(str_contains($html, 'ws-dataset-hints'), 'the source and format badges sit with the library title');
+ok((px(effective($rules, '.ws-dataset-search input', 'min-height', 1440)) ?? 0) >= 44.0,
+    'the search field is a comfortable target, not a cramped one');
 
 // ── 7j. version history has both of its routes ────────────────────────────
 echo "\nversion history opens from the dock and from the rail, onto one pane\n";

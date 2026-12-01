@@ -251,16 +251,15 @@ async function test(name, fn) {
     input.dispatch('change');
     const list = h.root.querySelector('[data-ws-upload-list]');
     assert.ok(list.textContent.includes('data.csv'), 'the chosen file is listed by its name');
-    assert.ok(list.textContent.includes('CSV'), 'and by its type');
+    assert.ok(!/کیلوبایت|مگابایت|CSV ·/.test(list.textContent), 'the row carries only the name, not its type or size');
     const empty = h.root.querySelector('[data-ws-upload-empty]');
     assert.strictEqual(empty.hidden, true, 'the empty state steps aside while a file is listed');
     const remove = list.querySelector('.ws-upload-item__remove');
     assert.ok(remove, 'the row carries its own remove control');
+    assert.strictEqual(list.querySelector('.ws-upload-item').firstElementChild, remove, 'the remove control sits before the name');
     remove.click();
     assert.strictEqual(list.querySelectorAll('.ws-upload-item').length, 0, 'removing drops only the chosen file from the temporary list');
     assert.strictEqual(empty.hidden, false, 'the empty state comes back when the list is empty');
-    assert.ok(h.root.querySelector('[data-ws-upload-limits]').textContent.includes('مگابایت'),
-      'the panel states the account\'s real ceilings, not a fixed guess');
     assert.strictEqual(h.root.querySelector('[data-ws-action="upload"]').disabled, true, 'with nothing chosen, upload stays disabled');
   });
 
@@ -410,6 +409,42 @@ async function test(name, fn) {
     assert.strictEqual(cards[0].getAttribute('aria-current'), 'true', 'the picked card stays marked beside its details');
     const detail = h.dom.querySelector('[data-hf-detail]');
     assert.strictEqual(detail.hidden, false, 'the details of that dataset open below the list');
+  });
+
+  await test('a dataset card reads left to right, and its terms are a button', async () => {
+    const h = boot({fetch: url => {
+      if (/\/workspace\/datasets-search/.test(url)) return {body: {datasets: [
+        {id: 'owner/iris', description: 'A classic flower dataset.', formats: ['csv'], approximate_bytes: 4096, license: 'cc0-1.0', source: 'https://example.invalid/iris'},
+        {id: 'owner/bare', description: '', formats: ['json'], approximate_bytes: 2048, license: 'mit', source: 'https://example.invalid/bare'},
+      ]}};
+      if (/\/workspace\/datasets-detail/.test(url)) return {body: {id: 'owner/iris', description: 'A classic flower dataset.', formats: ['csv'],
+        approximate_bytes: 4096, license: 'cc0-1.0', source: 'https://example.invalid/iris', revision: 'a1b2c3',
+        notice: 'فایل‌های کوچک و سازگار.', files: [{path: 'iris.csv', size: 4096}]}};
+      return null;
+    }});
+    await drain();
+    const input = h.dom.querySelector('[data-hf-query]');
+    input.value = 'iris';
+    input.dispatch('input');
+    await sleep(450); await drain();
+    const cards = h.dom.querySelectorAll('[data-hf-results] article');
+    assert.strictEqual(cards.length, 2, 'both results are rendered');
+    assert.strictEqual(cards[0].querySelector('.ws-dataset-description').dir, 'ltr',
+      'an English description is laid out left to right');
+    assert.strictEqual(cards[1].querySelector('.ws-dataset-description').dir, 'rtl',
+      'the Persian "not recorded" note stays right to left');
+    assert.ok(cards[0].querySelector('.ws-dataset-title').dir === 'ltr', 'the dataset id reads left to right too');
+    const source = cards[0].querySelector('.ws-dataset-source');
+    assert.ok(source && source.textContent.includes('شرایط'), 'the terms are a button of their own');
+    cards[0].click();
+    await drain();
+    const detail = h.dom.querySelector('[data-hf-detail]');
+    assert.strictEqual(detail.querySelector('.ws-dataset-description'), null, 'the detail shows the title, not the description again');
+    assert.ok(detail.querySelector('.ws-dataset-source'), 'and carries the terms button');
+    const row = detail.querySelector('.ws-dataset-files label');
+    assert.strictEqual(row.firstElementChild.tagName, 'INPUT', 'the checkbox comes before the file name');
+    assert.strictEqual(row.lastElementChild.className, 'ws-dataset-file-size', 'the size closes the row');
+    assert.strictEqual(detail.querySelector('.ws-dataset-file-type'), null, 'no format chip repeats the extension');
   });
 
   // ---- R1: overflow menu, keyboard map and the find popup -----------------
