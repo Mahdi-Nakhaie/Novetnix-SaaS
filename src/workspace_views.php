@@ -636,7 +636,10 @@ function ws_editor(array $u,int $id): void {
         .'<p class="ws-upload-limits" data-ws-upload-limits>'.h($uploadLimitText).'</p>'
         .'<button type="button" class="ws-tool ws-tool--primary ws-upload-submit" data-ws-action="upload" disabled><span class="ws-action-label">بارگذاری فایل‌های انتخابی</span></button>'
         .'</section>';
-    echo '<nav class="ws-explorer__links" aria-label="ابزارهای دیگر"><a href="/dashboard/challenges">همهٔ چالش‌ها</a></nav>';
+    // The catalogue is a page of its own, so this is a link that looks and
+    // behaves like the panel's other controls: full width, one line, and a
+    // real destination rather than a label that only reads like a button.
+    echo '<nav class="ws-explorer__links" aria-label="ابزارهای دیگر"><a class="ws-tool ws-explorer__link" href="/dashboard/challenges">'.panel_icon('flag',15).'<span>همهٔ چالش‌ها</span></a></nav>';
     echo '</section>';
 
     // Search view (Professional): the same endpoint and result renderer the

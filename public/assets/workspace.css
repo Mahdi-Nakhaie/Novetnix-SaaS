@@ -239,20 +239,30 @@ body.is-panel .panel-body:has(> .ws-shell)>.ws-shell{flex:1 1 auto}
 .ws-create-hint{margin:0;font-size:0.875rem;line-height:1.7;color:var(--ws-muted);min-height:1.2em}
 .ws-create-actions{display:flex;gap:.4rem}
 .ws-create-actions .ws-tool{flex:1}
-.ws-explorer__links{display:flex;flex-wrap:wrap;gap:.75rem;font-size:0.875rem}
-.ws-explorer__links a{color:var(--ws-muted);text-decoration:none}
-.ws-explorer__links a:hover{color:var(--ws-primary);text-decoration:underline}
+/* One link out of the panel, drawn as a control rather than as a word in the
+   margin: the same full width as the buttons above it, centred, and with the
+   icon the challenges page carries in the rail so the destination is obvious. */
+.ws-explorer__links{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--ws-space-2);font-size:0.875rem;margin-top:var(--ws-space-2)}
+.ws-explorer__link{width:100%;min-width:0;display:inline-flex;align-items:center;justify-content:center;gap:.4rem;min-height:34px;padding:.3rem .6rem;border:1px solid var(--ws-line);border-radius:var(--ws-radius-sm);background:var(--ws-surface);color:var(--ws-text-2);text-decoration:none}
+.ws-explorer__link:hover{background:var(--ws-primary-soft);border-color:var(--ws-primary-line);color:var(--ws-primary-strong);text-decoration:none}
+.ws-explorer__link .ws-icon{display:inline-grid;place-items:center;flex:0 0 auto}
 /* Add-file panel. It is a section of the explorer rather than a framed box:
    a title, the brand-coloured picker, the files chosen so far, and the
    account's own ceilings read from the plan. The native file control is kept
    for assistive technology and for the picker itself, but it is not the
    control a reader sees — that is the button beside it. */
-.ws-upload-panel{display:grid;gap:var(--ws-space-2);min-width:0;margin-top:var(--ws-space-2);padding-top:var(--ws-space-3);border-top:1px solid var(--ws-line);font-size:0.875rem}
+/* The files panel is a column of full-width controls. Two half-width buttons
+   side by side left ragged edges on both, and the upload button read as one
+   option beside another rather than the panel's main action. Every control
+   here now takes the column's whole width and centres its own label, and the
+   panel's copy is centred with them so the block reads as one unit. */
+.ws-upload-panel{display:grid;gap:var(--ws-space-2);min-width:0;margin-top:var(--ws-space-2);padding-top:var(--ws-space-3);border-top:1px solid var(--ws-line);font-size:0.875rem;text-align:center}
 .ws-upload-panel__head{display:grid;gap:2px;min-width:0}
 .ws-upload-panel__head h3{margin:0;font-size:0.9375rem;font-weight:700;color:var(--ws-text)}
 .ws-upload-panel__hint{margin:0;color:var(--ws-muted);font-size:0.875rem;line-height:1.7}
-.ws-upload-actions{display:flex;flex-wrap:wrap;gap:var(--ws-space-2);min-width:0}
-.ws-upload-add{flex:1 1 11rem;background:var(--ws-primary);border-color:var(--ws-primary);color:#fff;font-weight:600}
+.ws-upload-actions{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--ws-space-2);min-width:0}
+.ws-upload-actions .ws-tool,.ws-upload-submit{width:100%;min-width:0;justify-content:center;text-align:center}
+.ws-upload-add{width:100%;background:var(--ws-primary);border-color:var(--ws-primary);color:#fff;font-weight:600}
 .ws-upload-add:hover:not(:disabled){background:var(--ws-primary-strong);border-color:var(--ws-primary-strong);color:#fff}
 /* Off-screen, not hidden: a file control that is not rendered cannot open. */
 .ws-upload-input{position:absolute;top:0;inset-inline-start:0;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
@@ -261,15 +271,15 @@ body.is-panel .panel-body:has(> .ws-shell)>.ws-shell{flex:1 1 auto}
 .ws-upload-list{list-style:none;padding:0;margin:0;display:grid;gap:var(--ws-space-1);max-height:190px;overflow:auto;min-width:0}
 .ws-upload-list:empty{display:none}
 .ws-upload-item{display:flex;align-items:center;gap:var(--ws-space-2);min-width:0;padding:.4rem .5rem;border-radius:var(--ws-radius-sm);background:var(--ws-sunken)}
-.ws-upload-item__meta{display:grid;gap:0;flex:1 1 auto;min-width:0}
-.ws-upload-item__name{font:.875rem/1.7 var(--ws-font-code);color:var(--ws-text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:start}
+.ws-upload-item__meta{display:grid;gap:0;flex:1 1 auto;min-width:0;justify-items:center;text-align:center}
+.ws-upload-item__name{max-width:100%;font:.875rem/1.7 var(--ws-font-code);color:var(--ws-text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center}
 .ws-upload-item__meta small{color:var(--ws-muted);font-size:0.875rem}
 .ws-upload-item__remove{flex:0 0 auto;display:grid;place-items:center;width:26px;height:26px;padding:0;border:0;border-radius:50%;background:transparent;color:var(--ws-muted);font:inherit;font-size:.875rem;line-height:1;cursor:pointer}
 .ws-upload-item__remove:hover{background:var(--ws-danger-soft);color:var(--ws-danger)}
 .ws-upload-note{margin:0;line-height:1.7;color:var(--ws-muted);font-size:0.875rem}
 .ws-upload-note[data-error=true]{color:var(--ws-danger)}
 .ws-upload-limits{margin:0;line-height:1.7;color:var(--ws-text-2);font-size:0.875rem}
-.ws-upload-submit{justify-self:start}
+.ws-upload-submit{justify-self:stretch}
 
 /* C/D. Editor ----------------------------------------------------------- */
 .ws-main{grid-row:1/2;grid-column:4/5;display:flex;flex-direction:column;min-width:0;min-height:0;background:var(--ws-surface);border-inline-start:0}

@@ -507,6 +507,38 @@ ok(str_contains($css, '.ws-tree-icon[data-kind=py]') && str_contains($css, '.ws-
     'a Python file and a notebook are told apart by colour, not only by two letters');
 ok(str_contains($html, 'data-ws-tree-filter'), 'the explorer that shows these rows is still rendered');
 
+// ── 7g. the files panel is a column of full-width controls ────────────────
+echo "\nthe files panel centres its copy and gives every control the whole width\n";
+ok(effective($rules, '.ws-upload-panel', 'text-align', 1440) === 'center',
+    'the panel\'s copy is centred with its controls');
+$actionCols = (string)effective($rules, '.ws-upload-actions', 'grid-template-columns', 1440);
+ok(str_contains($actionCols, '1fr'), "the upload actions stack in one column, not two half-width buttons ({$actionCols})");
+ok(effective($rules, '.ws-upload-actions .ws-tool', 'width', 1440) === '100%',
+    'every control in that column takes its full width');
+ok(effective($rules, '.ws-upload-add', 'width', 1440) === '100%',
+    'the add-file button takes the whole column');
+ok(effective($rules, '.ws-upload-add', 'background', 1440) === 'var(--ws-primary)',
+    'and it keeps the brand purple the rest of the panel uses for a primary action');
+ok(effective($rules, '.ws-upload-submit', 'width', 1440) === '100%',
+    'the upload button takes the whole column too');
+ok(effective($rules, '.ws-upload-empty', 'text-align', 1440) === 'center',
+    'the empty state is centred');
+ok(str_contains($explorer, 'data-ws-upload-list') && str_contains($explorer, 'data-ws-upload-empty'),
+    'a chosen file is listed, and removed from that list');
+
+// ── 7h. the way out to the catalogue is a button ──────────────────────────
+echo "\n«همهٔ چالش‌ها» is a control with a real destination\n";
+$link = '';
+if (preg_match('~<a[^>]*ws-explorer__link[^>]*>.*?</a>~s', $html, $m)) $link = $m[0];
+ok($link !== '', 'the catalogue link is rendered as a control, not as bare text');
+ok(str_contains($link, 'href="/dashboard/challenges"'), 'it points at the catalogue page that already exists');
+ok(str_contains($link, 'همهٔ چالش‌ها'), 'and its label is the one the brief names');
+ok(str_contains($link, 'panel_icon') || str_contains($link, '<svg'), 'it carries an icon, so it reads as a button');
+ok(effective($rules, '.ws-explorer__link', 'width', 1440) === '100%',
+    'it takes the panel\'s full width like the buttons above it');
+ok(effective($rules, '.ws-explorer__link', 'justify-content', 1440) === 'center',
+    'and centres its label');
+
 // ── 8. the notebook keeps a bounded box at every width ─────────────────────
 echo "\nthe notebook surface scrolls instead of growing the page\n";
 ok(str_contains($html, 'data-ws-notebook'), 'the notebook surface is rendered in the editor');
