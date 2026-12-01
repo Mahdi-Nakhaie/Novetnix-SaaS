@@ -117,12 +117,13 @@ ok(preg_match('/data-ws-view="datasets"[^>]*data-ws-bt="datasets"/',$html)===1,'
 ok(preg_match('/data-ws-view="explorer"[^>]*aria-controls="ws-sidebar"/',$html)===1,'explorer opens the sidebar');
 ok(preg_match('/data-ws-view="resources"[^>]*data-ws-bt="resources"/',$html)===1,'resource usage is a view of its own');
 
-echo "\nthe dock keeps the three runtime panels, and only those\n";
+echo "\nthe dock carries the runtime panels and the two libraries\n";
 $strip=substr($html,(int)strpos($html,'class="ws-bottom__tabs"'));
 $strip=substr($strip,0,(int)strpos($strip,'</div>'));
 preg_match_all('/data-ws-bt="([a-z]+)"/',$strip,$tabMatch);
-same($tabMatch[1],['terminal','output','problems'],'the dock tab strip is Terminal, Output and Problems');
-ok(str_contains($html,'data-ws-pane="versions"'),'the history view still has a pane in the dock');
+same($tabMatch[1],['terminal','output','problems','versions','datasets'],
+    'the dock tab strip is the three runtime panels plus history and the dataset library');
+ok(str_contains($html,'data-ws-pane="versions"'),'the history view has its pane in the dock');
 ok(str_contains($html,'data-ws-pane="datasets"'),'the dataset library has a dock pane');
 ok(str_contains($html,'class="ws-pane ws-pane--versions"'),'the history pane keeps its own scope class');
 
