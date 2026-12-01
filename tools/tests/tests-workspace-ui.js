@@ -150,6 +150,7 @@ async function test(name, fn) {
       return undefined;
     }});
     await drain();
+    const code = h.hook('code');
     const chip = () => h.hook('run-file').textContent;
     // The tree row carries the path in data-name; matching on it by hand keeps
     // the test independent of the double's selector parser.
@@ -171,6 +172,20 @@ async function test(name, fn) {
     h.root.querySelector('[data-ws-action="run"]').click();
     await drain(); await sleep(20); await drain();
     assert.strictEqual(runCalls().pop().body.data.get('entrypoint'), 'main.py', 'switching back runs main.py again');
+    // An edit that has not been saved yet must still reach the runner. Run
+    // saves first and posts the file on screen afterwards, so the text the
+    // runner executes is the text in the editor, not the previous save.
+    code.value = "print('MAIN FILE')\nprint('unsaved edit')\n";
+    code.dispatch('input');
+    h.root.querySelector('[data-ws-action="run"]').click();
+    await drain(); await sleep(20); await drain();
+    const urls = h.calls.map(c => c.url);
+    const saveAt = urls.findLastIndex(u => u.includes('/workspace/save'));
+    const runAt = urls.findLastIndex(u => /\/workspace\/run(\?|$)/.test(u));
+    assert.ok(saveAt >= 0 && runAt > saveAt, 'Run saves the unsaved edit before it asks the runner');
+    const manifest = JSON.parse(h.calls[saveAt].body.data.get('files'));
+    assert.strictEqual(Buffer.from(manifest['main.py'].data, 'base64').toString(), code.value, 'the saved text is the text on screen');
+    assert.strictEqual(h.calls[runAt].body.data.get('entrypoint'), 'main.py', 'the run names the file that was edited');
     // A file that is not Python is refused by name, and nothing is sent.
     const before = runCalls().length;
     row('notes.txt').click();
