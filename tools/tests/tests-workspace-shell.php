@@ -546,7 +546,7 @@ ok(str_contains($html, 'data-hf-search') && str_contains($html, 'data-hf-query')
 ok(str_contains($html, 'data-hf-clear'), 'and a control that clears what it found');
 ok(str_contains($html, 'data-hf-results'), 'results are rendered into their own region');
 ok(str_contains($html, 'data-hf-refresh'), 'the project\'s imported datasets can be re-read');
-ok(effective($rules, '.ws-pane--library .ws-dataset-body', 'overflow', 1440) === 'auto',
+ok(effective($rules, '.ws-pane--library', 'overflow', 1440) === 'auto',
     'the list scrolls inside the dock, so the last dataset is always reachable');
 ok(effective($rules, '.ws-pane--library .ws-dataset-search', 'position', 1440) === 'sticky',
     'the search stays in view while the list scrolls under it');
