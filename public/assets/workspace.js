@@ -3543,12 +3543,12 @@
       if (horizontal) root.style.setProperty('--ws-side-w', Math.max(240, Math.min(460, Math.round(value))) + 'px');
       else {
         const max = Math.round(window.innerHeight * 0.7);
-        root.style.setProperty('--ws-dock-h', Math.max(150, Math.min(max, Math.round(value))) + 'px');
+        root.style.setProperty('--ws-dock-h', Math.max(180, Math.min(max, Math.round(value))) + 'px');
       }
     };
     const current = () => {
       if (horizontal) return parseFloat(getComputedStyle(root).getPropertyValue('--ws-side-w')) || 292;
-      return parseFloat(getComputedStyle(root).getPropertyValue('--ws-dock-h')) || 270;
+      return parseFloat(getComputedStyle(root).getPropertyValue('--ws-dock-h')) || 420;
     };
     const persist = () => store(horizontal ? 'wsSidebarWidth' : 'wsBottomHeight', Math.round(current()));
     node.addEventListener('pointerdown', event => {
@@ -3606,8 +3606,8 @@
     if (window.innerWidth <= 1100) setMobileView('editor'); else closeBottom();
   });
   root.querySelector('[data-ws-bottom-size]')?.addEventListener('click', () => {
-    const currentHeight = parseFloat(getComputedStyle(root).getPropertyValue('--ws-dock-h')) || 270;
-    const next = currentHeight < 320 ? Math.round(window.innerHeight * 0.55) : 270;
+    const currentHeight = parseFloat(getComputedStyle(root).getPropertyValue('--ws-dock-h')) || 420;
+    const next = currentHeight < 420 ? Math.round(window.innerHeight * 0.62) : 420;
     root.style.setProperty('--ws-dock-h', Math.min(next, Math.round(window.innerHeight * 0.7)) + 'px');
     store('wsBottomHeight', Math.min(next, Math.round(window.innerHeight * 0.7)));
   });

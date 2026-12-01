@@ -437,6 +437,39 @@ ok(str_contains($css, '.ws-state:empty{display:none}'),
 ok(str_contains($html, 'data-ws-runtime'), 'the runtime package line still exists in Output, where it explains a run');
 ok(str_contains($html, 'data-ws-resources'), 'the plan and its allowances are still reachable in the resources view');
 
+// ── 7d. the dock is tall enough to work in, and its controls live on it ────
+echo "\nthe bottom panel is given room, and its own controls sit in its header\n";
+$dockH = px(effective($rules, '.ws-shell', '--ws-dock-h', 1440) ?? '') ?? 0.0;
+ok($dockH >= 400, "the terminal, output and problems panes open at a usable height ({$dockH}px)");
+$ideMin = px(effective($rules, '.ws-ide', 'min-height', 1440) ?? '') ?? 0.0;
+ok($ideMin >= $dockH + 200,
+    "the editor keeps its own floor above the taller dock ({$ideMin}px for a {$dockH}px panel)");
+$dockTabs = '';
+if (preg_match('~<div class="ws-bottom__tabs".*?</div>~s', $html, $m)) $dockTabs = $m[0];
+ok($dockTabs !== '', 'the dock header is rendered');
+ok(str_contains($dockTabs, 'data-ws-action="project-settings"'),
+    'project settings sits in the dock header, directly above the terminal');
+$topActions = '';
+if (preg_match('~<div class="ws-topbar__actions".*?</div>~s', $html, $m)) $topActions = $m[0];
+ok(!str_contains($topActions, 'data-ws-action="project-settings"'),
+    'the same button is no longer repeated in the top bar');
+
+// ── 7e. the workbench dropdowns keep their own scale ───────────────────────
+echo "\nthe dropdowns inside the workbench are cut to the workbench, not to a form\n";
+$trigger = effective($rules, 'body.nv-js.is-panel .ws-toolbar .nv-select__trigger', 'min-height', 1440) ?? '';
+ok(px($trigger) !== null && px($trigger) <= 32,
+    "an open control is a toolbar-sized trigger, not the panel's 54px form field ({$trigger})");
+$triggerFont = px(effective($rules, 'body.nv-js.is-panel .ws-toolbar .nv-select__trigger', 'font-size', 1440) ?? '') ?? 0.0;
+ok($triggerFont > 0 && $triggerFont <= 15,
+    "the trigger label is set at the workbench's own text size ({$triggerFont}px)");
+$option = effective($rules, '.ws-nv-menu .nv-select__option', 'min-height', 1440) ?? '';
+ok(px($option) !== null && px($option) <= 36, "a menu row is a compact line, not a 50px form row ({$option})");
+ok(str_contains($css, '.ws-nv-menu'),
+    'the menu is named on the shared layer, because the popup is drawn outside the shell');
+$field = effective($rules, 'body.nv-js.is-panel .ws-shell .nv-select__trigger', 'min-height', 1440) ?? '';
+ok(px($field) !== null && px($field) >= 44,
+    "a labelled field keeps a 44px target while the toolbar pickers shrink ({$field})");
+
 // ── 8. the notebook keeps a bounded box at every width ─────────────────────
 echo "\nthe notebook surface scrolls instead of growing the page\n";
 ok(str_contains($html, 'data-ws-notebook'), 'the notebook surface is rendered in the editor');

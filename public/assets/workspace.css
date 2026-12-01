@@ -21,7 +21,7 @@
   --ws-shadow-1:0 1px 2px #28123E0F;--ws-shadow-2:0 10px 30px -18px #28123E55;
   --ws-ease:cubic-bezier(.2,.7,.3,1);--ws-fast:120ms;--ws-slow:220ms;
   --ws-font-ui:inherit;--ws-font-code:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
-  --ws-dock-h:330px;--ws-side-w:344px;--ws-activity-w:56px;
+  --ws-dock-h:420px;--ws-side-w:344px;--ws-activity-w:56px;
   /* The file column may grow to this and no further; the editor column keeps
      at least --ws-editor-min, so opening the panel never collapses the code. */
   --ws-side-max:460px;--ws-editor-min:420px;
@@ -115,7 +115,7 @@ body.is-panel .panel-body:has(> .ws-shell)>.ws-shell{flex:1 1 auto}
 /* One grid for the whole IDE: activity rail, sidebar, its handle, the editor,
    and the dock spanning the bottom. Negative space is a 5px handle, so nothing
    in the editor ever sits against an edge. */
-.ws-ide{display:grid;grid-template-columns:var(--ws-activity-w) minmax(0,var(--ws-side-w)) 5px minmax(var(--ws-editor-min),1fr);grid-template-rows:minmax(0,1fr) 5px minmax(0,var(--ws-dock-h));gap:0;background:var(--ws-surface);border:1px solid var(--ws-line);border-radius:0;overflow:hidden;min-height:600px;flex:1 1 auto;height:auto;box-shadow:var(--ws-shadow-1);direction:rtl}
+.ws-ide{display:grid;grid-template-columns:var(--ws-activity-w) minmax(0,var(--ws-side-w)) 5px minmax(var(--ws-editor-min),1fr);grid-template-rows:minmax(0,1fr) 5px minmax(0,var(--ws-dock-h));gap:0;background:var(--ws-surface);border:1px solid var(--ws-line);border-radius:0;overflow:hidden;min-height:640px;flex:1 1 auto;height:auto;box-shadow:var(--ws-shadow-1);direction:rtl}
 /* The workbench lays its columns in reading order — rail, sidebar, editor — so
    in this right-to-left page the activity bar is the rightmost surface. Every
    panel inside returns to the page's own direction; only the axis of the grid
@@ -405,9 +405,11 @@ body.is-panel .panel-body:has(> .ws-shell)>.ws-shell{flex:1 1 auto}
 .ws-bottom__tabs [role=tab][aria-selected=true]{color:var(--ws-primary-strong);border-bottom-color:var(--ws-primary);font-weight:700}
 .ws-badge{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 .3rem;border-radius:9px;background:var(--ws-secondary-line);color:var(--ws-text-2);font:600 0.875rem ui-monospace,monospace}
 .ws-badge[data-state=error]{background:var(--ws-danger-soft);color:var(--ws-danger)}
-.ws-bottom__size,.ws-bottom__close{margin-inline-start:0;border:0;background:transparent;color:var(--ws-muted);cursor:pointer;padding:.3rem .5rem;border-radius:5px;font-size:0.875rem;line-height:1}
+.ws-bottom__size,.ws-bottom__close,.ws-bottom__icon{margin-inline-start:0;border:0;background:transparent;color:var(--ws-muted);cursor:pointer;padding:.3rem .5rem;border-radius:5px;font-size:0.875rem;line-height:1}
+.ws-bottom__icon{display:inline-grid;place-items:center;margin-inline-start:auto}
+.ws-bottom__icon+.ws-bottom__size{margin-inline-start:0}
 .ws-bottom__size{margin-inline-start:auto}
-.ws-bottom__size:hover,.ws-bottom__close:hover{background:var(--ws-secondary-soft);color:var(--ws-text)}
+.ws-bottom__size:hover,.ws-bottom__close:hover,.ws-bottom__icon:hover{background:var(--ws-secondary-soft);color:var(--ws-text)}
 .ws-bottom__body{flex:1 1 auto;min-height:0;position:relative;display:flex}
 .ws-pane{flex:1 1 auto;min-width:0;min-height:0;display:flex;flex-direction:column;gap:.4rem;padding:.5rem .65rem;overflow:auto}
 .ws-pane__lead{margin:0;font-size:0.875rem;color:var(--ws-muted)}
@@ -642,19 +644,31 @@ button.ws-problem:hover,button.ws-problem:focus-visible{background:var(--ws-seco
 .ws-compare__field{display:flex;flex-direction:column;gap:.35rem;font-size:.875rem;font-weight:600;color:var(--ws-text-2);min-width:0;flex:1 1 13rem}
 /* Without the panel's select enhancer this is the control the reader sees, so
    it carries the same border, radius and focus treatment as the trigger. */
-.ws-compare__field select{min-height:44px;padding:.35rem 2.4rem .35rem .7rem;border:1px solid var(--ws-line-strong);border-radius:10px;background:var(--ws-surface);color:var(--ws-text);font:inherit;font-size:1rem;min-width:0;max-width:100%;appearance:none;-webkit-appearance:none;background-image:url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23708090' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9.5l6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right .75rem center;background-size:18px 18px;cursor:pointer}
+.ws-compare__field select{min-height:44px;padding:.35rem 2.4rem .35rem .7rem;border:1px solid var(--ws-line-strong);border-radius:var(--ws-radius-sm);background:var(--ws-surface);color:var(--ws-text);font:inherit;font-size:1rem;min-width:0;max-width:100%;appearance:none;-webkit-appearance:none;background-image:url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23708090' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9.5l6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right .75rem center;background-size:18px 18px;cursor:pointer}
 .ws-compare__field select:hover:not(:disabled){border-color:var(--ws-secondary)}
 .ws-compare__field select:disabled{opacity:.6;cursor:not-allowed}
-/* The panel's shared dropdown is 54px/21px by default; in the dock it takes the
-   dock's density while keeping the same trigger, menu and keyboard behaviour. */
-.ws-pane--versions .nv-select{display:block;min-width:0}
-.ws-pane--versions .nv-select__trigger{min-height:44px;padding:.35rem .7rem;border-radius:10px;font-size:1rem}
-/* The panel's shared dropdown is built for full-width forms — 21px option text
-   in 50px rows. Inside the workbench it follows the studio's own density, so
-   an open version picker no longer towers over the controls beside it. */
-body.nv-js.is-panel .ws-shell .nv-select__menu{padding:4px;gap:1px;border-radius:10px;max-height:min(18rem,55vh)}
-body.nv-js.is-panel .ws-shell .nv-select__option{min-height:36px;padding:0 .6rem;font-size:1rem;line-height:1.5}
-.ws-compare__swap{min-width:44px;min-height:44px;padding:.2rem;font-size:1.05rem;border-radius:10px}
+/* The panel turns every <select> into one form dropdown: a 54px trigger with
+   21px text, a 50px option row and a menu that never opens narrower than a
+   form column. That shape is right on a settings page and wrong on a 34px
+   toolbar, so the workbench re-cuts the same component to its own scale. It is
+   the same trigger, the same menu and the same keyboard behaviour — only the
+   metrics change, so no second dropdown appears beside the real one. */
+body.nv-js.is-panel .ws-shell .nv-select{display:inline-flex;min-width:0;max-width:100%}
+body.nv-js.is-panel .ws-shell .nv-select__trigger{min-height:44px;gap:.35rem;padding:.3rem .6rem;border:1px solid var(--ws-line-strong);border-radius:var(--ws-radius-sm);background:var(--ws-surface);color:var(--ws-text);font-size:1rem;line-height:1.5}
+body.nv-js.is-panel .ws-shell .nv-select__trigger:hover{border-color:var(--ws-secondary);background:var(--ws-surface)}
+body.nv-js.is-panel .ws-shell .nv-select__trigger[aria-expanded=true]{border-color:var(--ws-primary);box-shadow:0 0 0 2px var(--ws-primary-soft)}
+/* The two pickers that live on the toolbar itself — type size and theme — are
+   read at a glance and must never push the tools beside them, so they are the
+   one place that takes the toolbar's density. Everything that is a labelled
+   field keeps a 44px touch target and 16px text. */
+body.nv-js.is-panel .ws-toolbar .nv-select__trigger{min-height:30px;gap:.25rem;padding:.1rem .4rem;color:var(--ws-text-2);font-size:0.875rem}
+body.nv-js.is-panel .ws-toolbar .nv-select__caret svg{width:14px;height:14px}
+/* The popup is drawn on the panel's shared layer, outside .ws-shell, so it is
+   named by the enhancer instead of being found by an ancestor selector. */
+.ws-nv-menu{padding:4px;gap:1px;border-radius:var(--ws-radius-sm);box-shadow:var(--ws-shadow-2);max-height:min(18rem,55vh)}
+.ws-nv-menu .nv-select__option{min-height:36px;padding:0 .6rem;border-radius:4px;font-size:1rem;line-height:1.5}
+.ws-nv-menu .nv-select__option[aria-selected=true]::after{width:6px;height:6px}
+.ws-compare__swap{min-width:44px;min-height:44px;padding:.2rem;font-size:1.05rem;border-radius:var(--ws-radius-sm)}
 .ws-compare__swap:disabled{opacity:.45;cursor:not-allowed}
 .ws-compare__go{min-height:44px;padding:.4rem 1.35rem;font-size:1rem;font-weight:600}
 .ws-compare__result{display:flex;flex-direction:column;gap:.7rem;min-width:0}
@@ -935,7 +949,7 @@ body.nv-js.is-panel .ws-shell .nv-select__option{min-height:36px;padding:0 .6rem
   .ws-sidebar{position:fixed;inset:0;z-index:40;width:100%;max-width:none;border:0}
   .ws-sidebar__head{padding-top:calc(var(--ws-space-3) + env(safe-area-inset-top))}
   .ws-ide[data-sidebar=open]::after{display:none}
-  .ws-bottom{position:absolute;inset-inline:0;bottom:0;z-index:25;height:min(72vh,620px);border-top:1px solid var(--ws-line);box-shadow:0 -24px 50px -34px #28123E;display:none}
+  .ws-bottom{position:absolute;inset-inline:0;bottom:0;z-index:25;height:min(84vh,760px);border-top:1px solid var(--ws-line);box-shadow:0 -24px 50px -34px #28123E;display:none}
   .ws-shell[data-mobile=bottom] .ws-bottom{display:flex}
   .ws-mobilebar{display:flex}
   .ws-shell[data-mobile=explorer] .ws-main{display:none}
@@ -962,6 +976,8 @@ body.nv-js.is-panel .ws-shell .nv-select__option{min-height:36px;padding:0 .6rem
   .ws-toolbar__group--opts{order:1;margin-inline-start:auto;padding-inline-start:0;border-inline-start:0}
   .ws-toolbar__more{min-width:0;width:min(16rem,calc(100vw - 1.5rem))}
   .ws-toolbar .ws-tool--icon{width:44px;height:44px;min-height:44px}
+  /* A phone is a touch screen: the toolbar pickers grow back to a real target. */
+  body.nv-js.is-panel .ws-toolbar .nv-select__trigger{min-height:44px;padding:.3rem .6rem;font-size:1rem}
   .ws-tool{min-height:40px}
   .ws-run-target__file{max-width:18ch}
   .ws-versions__body{grid-template-columns:minmax(0,1fr)}

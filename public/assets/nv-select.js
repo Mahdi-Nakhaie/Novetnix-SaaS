@@ -40,7 +40,11 @@
     const vh = window.innerHeight || 640;
     const edge = 8;
     const own = node.offsetWidth || 0;
-    const width = Math.min(Math.max(own || rect.width || 200, 200), vw - edge * 2);
+    // A form column wants a 200px floor so a long label never wraps. A workbench
+    // dropdown hangs off a 30px toolbar control and is cut to that control's own
+    // width instead, so a two-item menu does not open as wide as a form field.
+    const floor = node.classList.contains('ws-nv-menu') ? Math.min(rect.width || 0, 240) : 200;
+    const width = Math.min(Math.max(own || rect.width || floor, floor), vw - edge * 2);
     node.style.setProperty('min-width', `${Math.round(Math.min(width, vw - edge * 2))}px`);
     node.style.setProperty('max-width', `${Math.round(vw - edge * 2)}px`);
     const height = Math.min(node.scrollHeight || 280, vh - edge * 2);
@@ -207,7 +211,10 @@
     function open() {
       if (select.disabled) return;
       menu = document.createElement('div');
-      menu.className = 'nv-select__menu';
+      // The popup is drawn on the shared layer, outside the page it belongs to,
+      // so a toolbar picker has to be named on the menu itself for the compact
+      // scale to reach it.
+      menu.className = 'nv-select__menu' + (select.closest && select.closest('.ws-toolbar') ? ' ws-nv-menu' : '');
       menu.setAttribute('role', 'listbox');
       if (name) menu.setAttribute('aria-label', name);
       const currentIndex = options().findIndex(option => optionValue(option) === select.value);
