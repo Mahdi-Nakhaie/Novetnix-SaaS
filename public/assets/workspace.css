@@ -22,11 +22,11 @@
   --ws-ease:cubic-bezier(.2,.7,.3,1);--ws-fast:120ms;--ws-slow:220ms;
   --ws-font-ui:inherit;--ws-font-code:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
   --ws-dock-h:330px;--ws-side-w:312px;--ws-activity-w:56px;
-  /* The workbench is a card on the panel surface, not the surface itself. The
-     gutter is declared here so the card and the editor height below it always
-     agree on how much room the page edges take. */
+  /* The workbench fills the content column it is given. The page's own sidebar
+     is outside this element, so 100% here means "the whole content area", never
+     a wider-than-screen shell; only the vertical gutter is kept. */
   --ws-gutter:clamp(0.75rem,1.4vw,1.25rem);
-  display:grid;grid-template-rows:auto auto minmax(0,1fr);gap:var(--ws-space-3);width:100%;max-width:1840px;margin-inline:auto;min-width:0;padding:var(--ws-gutter);
+  display:grid;grid-template-rows:auto auto minmax(0,1fr);gap:var(--ws-space-3);width:100%;max-width:none;margin-inline:0;min-width:0;padding-block:var(--ws-gutter);padding-inline:0;
   color:var(--ws-text);font-size:1.0625rem;line-height:1.75;
 }
 .ws-shell[hidden]{display:none}
@@ -87,7 +87,7 @@
 /* One grid for the whole IDE: activity rail, sidebar, its handle, the editor,
    and the dock spanning the bottom. Negative space is a 5px handle, so nothing
    in the editor ever sits against an edge. */
-.ws-ide{display:grid;grid-template-columns:var(--ws-activity-w) minmax(0,var(--ws-side-w)) 5px minmax(0,1fr);grid-template-rows:minmax(0,1fr) 5px minmax(0,var(--ws-dock-h));gap:0;background:var(--ws-surface);border:1px solid var(--ws-line);border-radius:var(--ws-radius-lg);overflow:hidden;min-height:600px;height:calc(100vh - 204px - (var(--ws-gutter) * 2));height:calc(100dvh - 204px - (var(--ws-gutter) * 2));box-shadow:var(--ws-shadow-1);direction:rtl}
+.ws-ide{display:grid;grid-template-columns:var(--ws-activity-w) minmax(0,var(--ws-side-w)) 5px minmax(0,1fr);grid-template-rows:minmax(0,1fr) 5px minmax(0,var(--ws-dock-h));gap:0;background:var(--ws-surface);border:1px solid var(--ws-line);border-radius:0;overflow:hidden;min-height:600px;height:calc(100vh - 204px - (var(--ws-gutter) * 2));height:calc(100dvh - 204px - (var(--ws-gutter) * 2));box-shadow:var(--ws-shadow-1);direction:rtl}
 /* The workbench lays its columns in reading order — rail, sidebar, editor — so
    in this right-to-left page the activity bar is the rightmost surface. Every
    panel inside returns to the page's own direction; only the axis of the grid
@@ -238,7 +238,10 @@
 .ws-toolbar .ws-action-label{position:absolute;width:1px;height:1px;margin:-1px;padding:0;border:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .ws-font{display:inline-flex;align-items:center;gap:.35rem;font-size:0.875rem;color:var(--ws-muted);white-space:nowrap}
 .ws-font select{padding:.2rem .35rem;border:1px solid var(--ws-line-strong);border-radius:6px;background:var(--ws-surface);color:var(--ws-text-2);font:inherit;font-size:0.875rem}
-.ws-editor-host{position:relative;display:flex;flex-direction:column;flex:1 1 auto;min-height:0}
+/* The host clips its own children: the editor, the status line and the runbar
+   share one column, and a code surface that grows past its row must never paint
+   over the controls below it. */
+.ws-editor-host{position:relative;display:flex;flex-direction:column;flex:1 1 auto;min-height:0;overflow:hidden}
 .ws-findbar{display:flex;align-items:center;gap:.45rem;flex-wrap:wrap;padding:.4rem .6rem;border-bottom:1px solid var(--ws-line);background:var(--ws-primary-soft)}
 .ws-findbar label{display:inline-flex;align-items:center;gap:.35rem;font-size:0.875rem;color:var(--ws-text-2)}
 .ws-findbar input{width:16ch;padding:.25rem .45rem;border:1px solid var(--ws-primary-line);border-radius:6px;background:var(--ws-surface);color:var(--ws-text);font:0.875rem ui-monospace,monospace}
@@ -246,7 +249,10 @@
 .ws-findbar__actions{display:flex;gap:.3rem}
 .ws-findbar__actions .ws-tool{min-height:28px;font-size:0.875rem}
 .ws-findbar__count{font-size:0.875rem;color:var(--ws-muted);min-width:6ch}
-.ws-editor-scroll{position:relative;display:flex;flex:1 1 auto;min-height:180px;overflow:auto;background:var(--ws-code-bg);color:var(--ws-code-text);--ws-code-size:15px;--ws-line-height:1.75}
+/* The scroller takes whatever height the host has left after the toolbar and
+   the runbar. A fixed floor here used to make the code surface taller than its
+   own row on short viewports, so it grew over the controls below it. */
+.ws-editor-scroll{position:relative;display:flex;flex:1 1 auto;min-height:0;overflow:auto;background:var(--ws-code-bg);color:var(--ws-code-text);--ws-code-size:15px;--ws-line-height:1.75}
 .ws-editor-scroll[data-theme=dark]{--ws-code-bg:#1A1620;--ws-code-text:#E9E4EF;--ws-code-muted:#8C8199;--ws-code-line:#2A2433}
 .ws-gutter{position:sticky;inset-inline-start:0;z-index:2;flex:0 0 auto;background:var(--ws-code-bg);border-inline-end:1px solid var(--ws-code-line);user-select:none}
 .ws-gutter pre{margin:0;padding:12px 8px 12px 10px;color:var(--ws-code-muted);font:var(--ws-code-size)/var(--ws-line-height) ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;text-align:end;white-space:pre;min-width:3.2rem}
@@ -257,7 +263,13 @@
    height of its own would clip its text and answer clicks for offsets that
    are no longer on screen, which is how a caret lands on the wrong character. */
 .ws-code-area{position:relative;flex:0 0 auto;width:max-content;min-width:100%;min-height:100%;display:block}
-.ws-highlight,.ws-code-area textarea{margin:0;padding:12px 16px;border:0;font:var(--ws-code-size)/var(--ws-line-height) ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;tab-size:var(--ws-tab-size,4);letter-spacing:0;word-spacing:0;font-kerning:none;font-variant-ligatures:none;white-space:pre;overflow-wrap:normal}
+.ws-highlight,.ws-code-area textarea{margin:0;padding:12px 16px;border:0;font:var(--ws-code-size)/var(--ws-line-height) ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;tab-size:var(--ws-tab-size,4);letter-spacing:0;word-spacing:0;font-kerning:none;font-variant-ligatures:none;font-synthesis:none;white-space:pre;overflow-wrap:normal}
+/* The token layer is a <code> inside the <pre>. Without this rule the browser's
+   own `code{font-family:monospace}` wins over the inherited stack, so the glyphs
+   are painted in a font the textarea does not use: every advance width differs
+   and the caret — which the browser maps through the textarea — lands on the
+   wrong character. Both layers must resolve to exactly one font. */
+.ws-highlight code{font:inherit;font-synthesis:none;letter-spacing:inherit;word-spacing:inherit;font-kerning:inherit;font-variant-ligatures:inherit;tab-size:inherit;white-space:inherit;overflow-wrap:inherit}
 .ws-highlight{position:relative;display:block;min-width:100%;pointer-events:none;color:var(--ws-code-text);background:transparent}
 .ws-code-area textarea{position:absolute;inset:0;z-index:1;width:100%;height:100%;resize:none;background:transparent;color:transparent;caret-color:var(--ws-primary);overflow:hidden;box-shadow:none;border-radius:0}
 .ws-code-area textarea::selection{background:rgba(106,13,173,.22)}
@@ -282,12 +294,16 @@
 .ws-image-preview{padding:1.2rem;background:var(--ws-sunken);text-align:center}
 .ws-image-preview img{display:block;max-width:100%;max-height:460px;object-fit:contain;margin-inline:auto;border:1px solid var(--ws-line);border-radius:8px;background:#fff}
 .ws-image-preview p{font-size:0.875rem;color:var(--ws-muted);margin:.7rem 0 0}
-.ws-editor-status{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:.5rem;padding:.2rem .6rem;border-top:1px solid var(--ws-line);background:var(--ws-sunken);color:var(--ws-muted);font-size:0.875rem;line-height:1.7}
+.ws-editor-status{display:flex;justify-content:space-between;align-items:center;flex:0 0 auto;flex-wrap:wrap;gap:.5rem;padding:.2rem .6rem;border-top:1px solid var(--ws-line);background:var(--ws-sunken);color:var(--ws-muted);font-size:0.875rem;line-height:1.7}
 .ws-editor-status span:first-child{direction:ltr;overflow-wrap:anywhere}
 .ws-cursor{font-family:ui-monospace,monospace;direction:ltr}
-.ws-runbar{display:flex;align-items:center;gap:.45rem;flex-wrap:wrap;padding:.4rem .6rem;border-top:1px solid var(--ws-line);background:var(--ws-surface)}
-.ws-runbar label{display:inline-flex;align-items:center;gap:.35rem;font-size:0.875rem;color:var(--ws-muted)}
-.ws-runbar input{width:18ch;padding:.22rem .45rem;border:1px solid var(--ws-line-strong);border-radius:6px;background:var(--ws-surface);color:var(--ws-text);font:0.875rem ui-monospace,monospace;direction:ltr}
+/* The runbar is a fixed row under the editor, never a floating layer: it takes
+   its own height out of the column so no control can sit on the code. */
+.ws-runbar{display:flex;align-items:center;gap:.45rem;flex:0 0 auto;flex-wrap:wrap;padding:.4rem .6rem;border-top:1px solid var(--ws-line);background:var(--ws-surface)}
+.ws-run-target{display:inline-flex;align-items:center;gap:.4rem;min-width:0;margin:0;padding:.15rem .5rem;border:1px solid var(--ws-line);border-radius:6px;background:var(--ws-sunken);font-size:0.875rem;line-height:1.7;color:var(--ws-muted)}
+.ws-run-target__label{white-space:nowrap}
+.ws-run-target__file{font:0.875rem ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--ws-text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:26ch}
+.ws-run-target__file[data-state=idle]{color:var(--ws-muted)}
 .ws-entry-note{flex:1 1 16rem;min-width:0;margin:0;font-size:0.875rem;line-height:1.7;color:var(--ws-muted)}
 .ws-entry-note[data-state=ready]{color:var(--ws-ok)}
 .ws-entry-note[data-state=limited]{color:#6B4C00}
@@ -853,7 +869,7 @@ body.nv-js.is-panel .ws-shell .nv-select__option{min-height:36px;padding:0 .6rem
   .ws-topbar__states{order:4;flex-basis:100%}
   .ws-state{font-size:0.875rem;max-width:100%}
   .ws-topbar__actions{margin-inline-start:auto}
-  .ws-ide{border-radius:var(--ws-radius);margin-bottom:62px}
+  .ws-ide{border-radius:0;margin-bottom:62px}
   .ws-toolbar{justify-content:flex-start;flex-wrap:wrap;padding:var(--ws-space-1) var(--ws-space-2)}
   /* Two rows on a phone: the run controls and the editor options stay on the
      first line, the project tools scroll sideways on the second. */
@@ -862,7 +878,7 @@ body.nv-js.is-panel .ws-shell .nv-select__option{min-height:36px;padding:0 .6rem
   .ws-toolbar__group--opts{order:2;margin-inline-start:0;padding-inline-start:0;border-inline-start:0}
   .ws-toolbar .ws-tool--icon{width:44px;height:44px;min-height:44px}
   .ws-tool{min-height:40px}
-  .ws-runbar input{width:14ch}
+  .ws-run-target__file{max-width:18ch}
   .ws-versions__body{grid-template-columns:minmax(0,1fr)}
   .ws-timeline{max-height:220px}
   .ws-commits__body{grid-template-columns:minmax(0,1fr)}
@@ -923,12 +939,16 @@ body.nv-js.is-panel .ws-shell .nv-select__option{min-height:36px;padding:0 .6rem
 .ws-tabbar__tools .ws-tool{min-height:34px;font-size:0.875rem}
 .ws-editor-panes{display:flex;flex:1 1 auto;min-height:0;min-width:0}
 .ws-editor-panes>.ws-editor-scroll{flex:1 1 50%;min-width:0}
-.ws-split{display:none;flex:1 1 50%;min-width:0;flex-direction:column;border-inline-start:1px solid var(--ws-line);background:var(--ws-code-bg)}
+/* Which pane owns the caret decides what Run executes; the accent edge makes
+   that visible without taking a single pixel away from the code. */
+.ws-editor-panes>.ws-editor-scroll.ws-pane--active{box-shadow:inset 0 2px 0 var(--ws-primary-line)}
+.ws-split.ws-pane--active{border-inline-start-color:var(--ws-primary-line)}
+.ws-split{display:none;flex:1 1 50%;min-width:0;min-height:0;flex-direction:column;border-inline-start:1px solid var(--ws-line);background:var(--ws-code-bg)}
 .ws-split:not([hidden]){display:flex}
 .ws-split__head{display:flex;align-items:center;gap:.4rem;padding:.25rem .5rem;border-bottom:1px solid var(--ws-code-line);background:var(--ws-surface);color:var(--ws-text-2);font-size:0.875rem}
 .ws-split__head label{display:inline-flex;align-items:center;gap:.3rem}
 .ws-split__head select{max-width:22ch;padding:.15rem .3rem;border:1px solid var(--ws-line);border-radius:5px;background:var(--ws-surface);color:var(--ws-text);font:inherit}
-.ws-split .ws-editor-scroll{flex:1 1 auto;min-height:120px}
+.ws-split .ws-editor-scroll{flex:1 1 auto;min-height:0}
 .ws-crumbs{display:flex;align-items:center;gap:.15rem;flex-wrap:wrap;padding:.2rem .6rem;border-bottom:1px solid var(--ws-line);background:var(--ws-sunken);color:var(--ws-muted);font:0.875rem/1.9 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;min-height:24px}
 .ws-crumbs[hidden]{display:none}
 .ws-crumbs b{color:var(--ws-text-2);font-weight:600}

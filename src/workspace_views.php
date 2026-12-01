@@ -12,7 +12,7 @@ require_once __DIR__.'/project_productivity_views.php';
 require_once __DIR__.'/icons.php';
 
 function ws_assets(): void {
-    echo '<link rel="stylesheet" href="/assets/workspace.css?v=44"><script src="/assets/workspace.js?v=50" defer></script><script src="/assets/notebook.js?v=3" defer></script>';
+    echo '<link rel="stylesheet" href="/assets/workspace.css?v=45"><script src="/assets/workspace.js?v=51" defer></script><script src="/assets/notebook.js?v=3" defer></script>';
 }
 
 // The notebook is a way of editing a .ipynb file, not a second workspace: it
@@ -632,7 +632,10 @@ function ws_editor(array $u,int $id): void {
     echo '<div class="ws-editor-scroll" data-ws-code-wrap dir="ltr" data-theme="light"><div class="ws-gutter" aria-hidden="true"><pre data-ws-lines aria-hidden="true">1</pre></div><div class="ws-code-area"><pre class="ws-highlight" aria-hidden="true"><code dir="ltr" data-ws-highlight></code></pre><textarea id="ws-code" data-ws-code spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" wrap="off" disabled dir="ltr" aria-label="ویرایشگر کد و متن فایل"></textarea></div><div class="ws-minimap" data-ws-minimap hidden aria-hidden="true"><canvas data-ws-minimap-canvas></canvas></div></div><div class="ws-split" data-ws-split hidden></div><div class="ws-image-preview" data-ws-image-preview hidden><img data-ws-image alt="پیش‌نمایش تصویر انتخاب‌شده از پروژه"><p>تصویر ذخیره‌شدهٔ پروژه؛ برای دریافت نسخهٔ اصلی از لینک دانلود استفاده کن.</p></div></div>';
     ws_notebook_view($id);
     echo '<div class="ws-editor-status"><span data-ws-editor-status>Python · UTF-8</span><span class="ws-cursor" data-ws-cursor>Ln 1, Col 1</span><span class="ws-status-hint">Tab: ۴ · Ctrl/Cmd+S ذخیره</span></div>';
-    echo '<div class="ws-runbar"><label>فایل اجرایی<input data-ws-entry value="main.py" dir="ltr" maxlength="160"></label><p class="ws-entry-note" data-ws-entry-note></p>'.($definition?'<button type="button" class="ws-tool ws-assess-button" data-ws-action="assess" disabled>ارزیابی چالش</button>':'').'<button type="button" class="ws-tool" data-ws-action="reload" disabled>بازخوانی از سرور</button></div>';
+    // The file Run will execute is read, not typed: it is the file in the pane
+    // that owns the caret, so the runbar can never point at a different file
+    // than the one on screen.
+    echo '<div class="ws-runbar"><p class="ws-run-target" data-ws-run-target><span class="ws-run-target__label">فایل اجرا</span><span class="ws-run-target__file" data-ws-run-file dir="ltr" data-state="idle">—</span></p><p class="ws-entry-note" data-ws-entry-note></p>'.($definition?'<button type="button" class="ws-tool ws-assess-button" data-ws-action="assess" disabled>ارزیابی چالش</button>':'').'<button type="button" class="ws-tool" data-ws-action="reload" disabled>بازخوانی از سرور</button></div>';
     // Editor dialogs. They are rendered for every account but only reachable
     // from a control the plan unlocks; each action they trigger is gated again
     // on the server.

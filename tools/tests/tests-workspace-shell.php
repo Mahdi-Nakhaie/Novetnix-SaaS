@@ -233,27 +233,52 @@ foreach ([768, 1024, 1440] as $width) {
 }
 $scroll = effective($rules, '.ws-editor-scroll', 'overflow', 1440) ?? '';
 ok($scroll === 'auto', 'the code surface scrolls on both axes in its own box');
-ok(effective($rules, '.ws-editor-scroll', 'min-height', 1440) !== null, 'the code surface has a floor but no ceiling');
+ok(effective($rules, '.ws-editor-scroll', 'min-height', 1440) === '0',
+    'the code surface takes the height its row leaves, instead of forcing a floor it cannot fit in');
 $height = effective($rules, '.ws-ide', 'height', 1440) ?? '';
 ok(str_contains($height, 'dvh'), 'the workbench fills the viewport height ({$height})');
 $shadow = effective($rules, '.ws-ide', 'box-shadow', 1440) ?? '';
 ok(str_contains($shadow, 'var(--ws-shadow-1)'), 'the container carries the light shadow, not a heavy one');
-// The workbench is a card on the panel surface: it must keep a gutter from the
-// page edges at every width, and the editor height must subtract that gutter so
-// the card still ends inside the viewport instead of hanging off the bottom.
+// R1: the workbench fills the content column it is given. The site's own
+// sidebar is outside this element, so the shell is full width, flush with the
+// column and square; only the vertical gutter stays, and the height subtracts
+// it so the workbench still ends inside the viewport.
 $gutter = '';
 if (preg_match('~--ws-gutter:\s*clamp\(\s*([0-9.]+)(rem|px)~', $css, $g)) $gutter = $g[1].$g[2];
 $gutterPx = px($gutter);
-ok($gutterPx !== null && $gutterPx >= 12.0, 'the page gutter never drops below 12px ('.($gutter ?: 'unset').')');
+ok($gutterPx !== null && $gutterPx >= 12.0, 'the vertical gutter never drops below 12px ('.($gutter ?: 'unset').')');
 foreach ($widths as $width) {
-    $pad = effective($rules, '.ws-shell', 'padding', $width) ?? '';
-    ok(str_contains($pad, 'var(--ws-gutter)'), "{$width}px: the workbench keeps its gutter from the page edges ({$pad})");
+    $inline = effective($rules, '.ws-shell', 'padding-inline', $width) ?? '';
+    ok($inline === '0', "{$width}px: no horizontal gutter is kept beside the content ({$inline})");
+    $maxWidth = effective($rules, '.ws-shell', 'max-width', $width) ?? '';
+    ok($maxWidth === 'none', "{$width}px: nothing caps the workbench below the content width ({$maxWidth})");
+    $margin = effective($rules, '.ws-shell', 'margin-inline', $width) ?? '';
+    ok($margin === '0', "{$width}px: the shell sits flush in its column ({$margin})");
 }
-ok(str_contains($css, 'calc(100dvh - 204px - (var(--ws-gutter) * 2))'), 'the editor height subtracts the gutter, so the card still fits the viewport');
+$block = effective($rules, '.ws-shell', 'padding-block', 1440) ?? '';
+ok(str_contains($block, 'var(--ws-gutter)'), 'the vertical gutter still comes from the shell ({$block})');
+ok(str_contains($css, 'calc(100dvh - 204px - (var(--ws-gutter) * 2))'), 'the editor height subtracts the gutter, so the workbench still fits the viewport');
 $radius = effective($rules, '.ws-ide', 'border-radius', 1440) ?? '';
-if (preg_match('~var\((--[a-z0-9-]+)\)~', $radius, $token)) $radius = effective($rules, '.ws-shell', $token[1], 1440) ?? '';
-$radiusPx = px($radius);
-ok($radiusPx !== null && $radiusPx > 0, 'the container is rounded as one card ('.$radius.')');
+ok($radius === '0', 'the main container is square, with no rounding ('.$radius.')');
+ok(str_contains($css, '.ws-ide{border-radius:0;margin-bottom:62px}'), 'the phone layout keeps the container square as well');
+
+// ── 6b. nothing is painted over the editable code ───────────────────────────
+echo "\nno control is painted over the editable code\n";
+ok(effective($rules, '.ws-editor-host', 'overflow', 1440) === 'hidden',
+    'the editor host clips its own content, so the code can never grow over the controls below it');
+$runFlex = effective($rules, '.ws-runbar', 'flex', 1440) ?? '';
+ok(str_contains($runFlex, '0 0 auto'), 'the runbar keeps a row of its own instead of sharing the code box ({$runFlex})');
+ok(!preg_match('~\.ws-(?:runbar|assess-button|editor-status)[^{]*\{[^}]*position:\s*(?:absolute|fixed)~', $css),
+    'the runbar and the assessment control are in normal flow, not positioned over the editor');
+ok(!preg_match('~\[data-ws-action=["\']?reload[^{]*\{[^}]*position:\s*(?:absolute|fixed)~', $css),
+    'the reload control is not positioned over the editor either');
+ok(str_contains($html, 'data-ws-run-file'), 'the runbar names the file Run will execute');
+ok(!preg_match('~data-ws-entry(?=[\s>])~', $html), 'the entry file is no longer a free-text field beside the code');
+
+// ── 6c. the two text layers resolve to one font ─────────────────────────────
+echo "\nthe glyph layer and the caret layer share one font\n";
+ok(str_contains($css, '.ws-highlight code{font:inherit'), 'the token layer inherits the editor font instead of the browser default');
+ok(str_contains($css, 'font-synthesis:none'), 'no synthetic weight or slant can change the advance widths the caret is mapped through');
 
 // ── 7. the stylesheet stays inside the workspace ────────────────────────────
 echo "\nthe stylesheet cannot leak into the rest of the site\n";

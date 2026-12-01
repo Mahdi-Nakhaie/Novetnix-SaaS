@@ -97,6 +97,133 @@ async function test(name, fn) {
     assert.strictEqual(code.value, "print('helper')\n", 'the second file kept what was typed in it');
   });
 
+  await test('a file created after typing never inherits the text on screen', async () => {
+    const b64 = t => Buffer.from(t).toString('base64');
+    const saved = "print('main')\n";
+    const h = boot({fetch: url => url.includes('/workspace/files') ? {body: {revision: 6, files: {
+      'main.py': {kind: 'file', data: b64(saved)},
+      'second.py': {kind: 'file', data: b64('')},
+    }}} : null});
+    await drain();
+    const code = h.hook('code');
+    const typed = "print('MAIN FILE')\nprint('still unsaved')\n";
+    code.value = typed;
+    code.dispatch('input');
+    // The server copy of main.py is still the old text: only this tab has the
+    // unsaved lines, which is exactly the state the old code wrote into the
+    // new file.
+    h.root.querySelector('[data-ws-action="new-file"]').click();
+    h.hook('create-input').value = 'second.py';
+    h.hook('create').dispatch('submit');
+    await drain();
+    const tab = name => h.root.querySelectorAll('.ws-filetab').find(t => t.textContent.includes(name));
+    assert.ok(tab('second.py'), 'the new file opens in its own tab');
+    assert.strictEqual(code.value, '', 'the new file is empty, not a copy of the old one');
+    tab('main.py').click();
+    assert.strictEqual(code.value, typed, 'the unsaved text of the first file is still there');
+    tab('second.py').click();
+    assert.strictEqual(code.value, '', 'and it did not move into the new file either');
+    code.value = "print('SECOND FILE')\n";
+    code.dispatch('input');
+    h.root.querySelector('[data-ws-action="save"]').click();
+    await drain();
+    const posted = JSON.parse(h.calls.filter(c => c.url.includes('/workspace/save')).pop().body.data.get('files'));
+    const text = path => Buffer.from(posted[path].data, 'base64').toString();
+    assert.strictEqual(text('second.py'), "print('SECOND FILE')\n", 'the second file is saved with its own text');
+    assert.strictEqual(text('main.py'), typed, 'the first file keeps the lines typed before the new file existed');
+  });
+
+  await test('run executes the python file in the pane that owns the caret', async () => {
+    const b64 = t => Buffer.from(t).toString('base64');
+    const files = {
+      'main.py': {kind: 'file', data: b64('print("MAIN FILE")\n')},
+      'second.py': {kind: 'file', data: b64('print("SECOND FILE")\n')},
+      'notes.txt': {kind: 'file', data: b64('plain text\n')},
+    };
+    const h = boot({fetch: url => {
+      if (url.includes('/workspace/data?')) return {body: {files, revision: 5, runner_ready: true, dataset_paths: [],
+        plan: {plan: 'pro'}, capabilities: {terminal: true}, budget: {limit: 50, used: 0, remaining: 50, reset_at: null},
+        versions: {plan: 'pro', enabled: true}, terminal: {plan: 'pro', enabled: true},
+        multi_file: {granted: true, limit: null, files: 2, multi_file: true, blocked: false}, plan_status: {read_only: false}}};
+      if (url.includes('/workspace/run-state')) return {body: {state: 'succeeded', stdout: 'ran\n', stderr: '', exit_code: 0, revision: 5, files: {}, local_id: 1}};
+      if (url.includes('/workspace/run')) return {body: {local_id: 12, request_key: 'k', revision: 5}};
+      return undefined;
+    }});
+    await drain();
+    const chip = () => h.hook('run-file').textContent;
+    // The tree row carries the path in data-name; matching on it by hand keeps
+    // the test independent of the double's selector parser.
+    const row = name => h.root.querySelectorAll('[data-name]').find(n => n.getAttribute('data-name') === name);
+    const runCalls = () => h.calls.filter(c => /\/workspace\/run(\?|$)/.test(c.url));
+    assert.strictEqual(chip(), 'main.py', 'the runbar names the file that would run');
+    row('second.py').click();
+    await drain();
+    assert.strictEqual(chip(), 'second.py', 'choosing another file moves the run target with it');
+    const entryTab = h.root.querySelectorAll('.ws-filetab').find(t => t.querySelector('.ws-filetab__entry'));
+    assert.ok(entryTab.textContent.includes('second.py'), 'the entry mark follows the active file');
+    h.root.querySelector('[data-ws-action="run"]').click();
+    await drain(); await sleep(20); await drain();
+    const sent = runCalls().pop();
+    assert.ok(sent, 'the run request was sent');
+    assert.strictEqual(sent.body.data.get('entrypoint'), 'second.py', 'the payload names the active file, not main.py');
+    row('main.py').click();
+    await drain();
+    h.root.querySelector('[data-ws-action="run"]').click();
+    await drain(); await sleep(20); await drain();
+    assert.strictEqual(runCalls().pop().body.data.get('entrypoint'), 'main.py', 'switching back runs main.py again');
+    // A file that is not Python is refused by name, and nothing is sent.
+    const before = runCalls().length;
+    row('notes.txt').click();
+    await drain();
+    assert.strictEqual(chip(), '—', 'the runbar shows no target for a non-python file');
+    h.root.querySelector('[data-ws-action="run"]').click();
+    await drain();
+    assert.strictEqual(runCalls().length, before, 'no run is sent for a file the runner cannot execute');
+    assert.ok(h.hook('message').textContent.includes('notes.txt') && h.hook('message').textContent.includes('پایتون نیست'), 'the refusal names the file and the reason: ' + h.hook('message').textContent.slice(0, 80));
+  });
+
+  await test('split view keeps a caret and a run target per pane', async () => {
+    const b64 = t => Buffer.from(t).toString('base64');
+    const files = {
+      'main.py': {kind: 'file', data: b64('print("MAIN FILE")\n')},
+      'second.py': {kind: 'file', data: b64('print("SECOND FILE")\n')},
+    };
+    const h = boot({fetch: url => {
+      if (url.includes('/workspace/data?')) return {body: {files, revision: 5, runner_ready: true, dataset_paths: [],
+        plan: {plan: 'pro'}, capabilities: {terminal: true}, budget: {limit: 50, used: 0, remaining: 50, reset_at: null},
+        versions: {plan: 'pro', enabled: true}, terminal: {plan: 'pro', enabled: true},
+        multi_file: {granted: true, limit: null, files: 2, multi_file: true, blocked: false}, plan_status: {read_only: false}}};
+      if (url.includes('/workspace/run-state')) return {body: {state: 'succeeded', stdout: 'ran\n', stderr: '', exit_code: 0, revision: 5, files: {}, local_id: 1}};
+      if (url.includes('/workspace/run')) return {body: {local_id: 12, request_key: 'k', revision: 5}};
+      return undefined;
+    }});
+    await drain();
+    const row = name => h.root.querySelectorAll('[data-name]').find(n => n.getAttribute('data-name') === name);
+    const runCalls = () => h.calls.filter(c => /\/workspace\/run(\?|$)/.test(c.url));
+    row('second.py').click();
+    await drain();
+    row('main.py').click();
+    await drain();
+    h.root.querySelector('[data-ws-action="split"]').click();
+    await drain();
+    const splitCode = h.root.querySelector('[data-ws-split-code]');
+    assert.ok(splitCode && splitCode.disabled === false, 'the second pane opens with its own editor');
+    assert.ok(splitCode.value.includes('SECOND FILE'), 'the opposite pane shows the other open file');
+    splitCode.dispatch('focus');
+    await drain();
+    assert.strictEqual(h.hook('run-file').textContent, 'second.py', 'the run target follows the focused pane');
+    assert.ok(h.root.querySelector('.ws-split').classList.contains('ws-pane--active'), 'the active pane is marked');
+    h.root.querySelector('[data-ws-action="run"]').click();
+    await drain(); await sleep(20); await drain();
+    assert.strictEqual(runCalls().pop().body.data.get('entrypoint'), 'second.py', 'run executes the file of the pane that owns the caret');
+    h.hook('code').dispatch('pointerdown');
+    await drain();
+    assert.strictEqual(h.hook('run-file').textContent, 'main.py', 'clicking back into the first pane moves the target again');
+    h.root.querySelector('[data-ws-action="run"]').click();
+    await drain(); await sleep(20); await drain();
+    assert.strictEqual(runCalls().pop().body.data.get('entrypoint'), 'main.py', 'and run follows it');
+  });
+
   await test('an error in the traceback becomes a Problems entry that jumps to its line', async () => {
     const h = boot({fetch: url => url.includes('/workspace/run') && !url.includes('run-state') ? {body: {local_id: 12, request_key: 'k', revision: 5}} : url.includes('/workspace/run-state') ? {body: {
       state: 'program_error', stdout: '', stderr: 'Traceback (most recent call last):\n  File "main.py", line 2, in <module>\n    boom\nNameError: name \'boom\' is not defined\n',

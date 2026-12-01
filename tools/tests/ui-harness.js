@@ -54,7 +54,16 @@ class Node {
   }
   set textContent(v) { this.children.forEach(c => { c.parentNode = null; }); this.children = []; this._text = String(v); }
   get innerHTML() { return this._html || ''; }
-  set innerHTML(v) { this.children.forEach(c => { c.parentNode = null; }); this.children = []; this._text = ''; this._html = v; }
+  set innerHTML(v) {
+    this.children.forEach(c => { c.parentNode = null; });
+    this.children = []; this._text = ''; this._html = String(v);
+    // A real element parses its markup; the double has to as well, or a view
+    // that builds a pane with innerHTML would look empty to the test.
+    if (this._html.includes('<')) {
+      const parsed = parse(this._html);
+      for (const child of [...parsed.children]) { child.parentNode = this; this.children.push(child); }
+    }
+  }
   append(...nodes) {
     for (const node of nodes) {
       if (!node) continue;
@@ -92,6 +101,8 @@ class Node {
   // Element children only, as the DOM reports it; the view uses it to decide
   // whether a chip row was produced at all.
   get childElementCount() { return this.children.filter(n => n.tagName !== '#TEXT').length; }
+  get firstElementChild() { return this.children.find(n => n.tagName !== '#TEXT') || null; }
+  get lastElementChild() { const list = this.children.filter(n => n.tagName !== '#TEXT'); return list[list.length - 1] || null; }
   remove() { if (this.parentNode) this.parentNode.children = this.parentNode.children.filter(n => n !== this); }
   setAttribute(name, value) {
     if (name.startsWith('data-')) this.dataset[name.slice(5).replace(/-([a-z])/g, (_, c) => c.toUpperCase())] = String(value);

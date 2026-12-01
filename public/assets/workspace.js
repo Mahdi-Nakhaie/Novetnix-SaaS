@@ -322,7 +322,7 @@
   const createInput = root.querySelector('[data-ws-create-input]');
   const createLabel = root.querySelector('[data-ws-create-label]');
   const createHint = root.querySelector('[data-ws-create-hint]');
-  const entry = root.querySelector('[data-ws-entry]');
+  const runFile = root.querySelector('[data-ws-run-file]');
   const runState = root.querySelector('[data-ws-run-state]');
   const output = root.querySelector('[data-ws-output]');
   const download = root.querySelector('[data-ws-download]');
@@ -340,6 +340,15 @@
   // closing one must never drop what was typed in another.
   const buffers = new Map();
   const dirtySet = new Set();
+  // `selected` is what the user asked for; `shown` is the file whose text is
+  // actually in the textarea right now. They differ for the moment between a
+  // structure change and the load that follows it, and that gap is exactly
+  // where one file's text used to be written into another: stashing must
+  // always target the file that is on screen, never the one just chosen.
+  let shown = '';
+  // Which pane owns the caret. The split editor has two independent buffers,
+  // so Run has to know which of them the user is working in.
+  let activePane = 'main';
   let dirty = false;
   let busy = false;
   const collapsed = new Set();
@@ -568,6 +577,37 @@
   // is edited by notebook.js: the cell document, not the JSON it is stored in.
   const notebookFile = name => /\.ipynb$/i.test(name || '');
   const pathValid = path => typeof path === 'string' && path.length <= 160 && /^[A-Za-z0-9_][A-Za-z0-9_. /-]*$/.test(path) && path.split('/').every(p => p && !p.startsWith('.') && p.trim() === p);
+  // Run acts on the file in the pane the reader is working in. The path is the
+  // identity: a name typed into a field, the last tab opened, or a fixed
+  // "main.py" is never a substitute for the file on screen.
+  const panePath = () => (activePane === 'split' && splitPath ? splitPath : selected);
+  function runTarget() {
+    const path = panePath();
+    return path && files[path]?.kind === 'file' && /\.py$/i.test(path) ? path : '';
+  }
+  function renderRunTarget() {
+    if (!runFile) return;
+    const path = runTarget();
+    runFile.textContent = path || '—';
+    runFile.dataset.state = path ? 'ready' : 'idle';
+    const box = runFile.closest('.ws-run-target');
+    if (box) box.title = path ? 'فایل فعالی که با «اجرا» اجرا می‌شود: ' + path : 'برای اجرا، یک فایل پایتون با پسوند .py را در ویرایشگر باز کن.';
+  }
+  // Which pane the reader is working in decides what Run executes and which
+  // tab carries the entry mark, so the pane that owns the caret is also marked
+  // visibly — otherwise both panes would look equally active.
+  function paintPaneFocus() {
+    editorScrollNode?.classList.toggle('ws-pane--active', activePane === 'main');
+    splitNode?.classList.toggle('ws-pane--active', activePane === 'split');
+  }
+  function setActivePane(pane) {
+    const next = pane === 'split' ? 'split' : 'main';
+    if (activePane === next) { paintPaneFocus(); return; }
+    activePane = next;
+    paintPaneFocus();
+    renderTabs();
+    renderRunTarget();
+  }
   const encode = text => { const bytes = new TextEncoder().encode(text); let raw = ''; for (const byte of bytes) raw += String.fromCharCode(byte); return btoa(raw); };
   const decode = data => new TextDecoder('utf-8', {fatal: true}).decode(Uint8Array.from(atob(data), c => c.charCodeAt(0)));
   const active = () => runId !== null;
@@ -584,8 +624,11 @@
     });
     const budgetSpent = runBudget !== null && runBudget.limit > 0 && runBudget.remaining === 0;
     // A notebook runs its cells through its own kernel; the Python runner
-    // executes one entry file and would only be confused by an .ipynb.
+    // executes one entry file and would only be confused by an .ipynb. Any
+    // other file may be opened, so Run stays pressable and the refusal that
+    // names what is wrong comes from startRun, not from a dead button.
     buttons.run.disabled = !ready || locked || !runner || budgetSpent || (notebookActive() && notebookFile(selected));
+    renderRunTarget();
     setActionLabel(buttons.run, active() ? 'بررسی وضعیت اجرا' : requestKey ? 'تلاش مجدد' : budgetSpent ? 'سهمیهٔ اجرا تکمیل شد' : 'اجرا');
     buttons.cancel.disabled = !ready || locked || !active();
     if (termEl('stop')) termEl('stop').disabled = !ready || !active();
@@ -682,11 +725,16 @@
     editorPainted();
   }
   function stashBuffer() {
-    if (selected && notebookFile(selected)) return;
-    if (selected && files[selected]?.kind === 'file' && !code.disabled && !binary(selected)) {
-      buffers.set(selected, code.value);
-      if (datasetPaths.has(selected)) return;
-      files[selected].data = encode(code.value);
+    // The buffer belongs to the file that is in the textarea, not to the one
+    // that has just been selected: fsOp changes `selected` before the new file
+    // is loaded, and stashing the old text under the new name is how a fresh
+    // file used to inherit the previous file's content.
+    if (!shown) return;
+    if (notebookFile(shown)) return;
+    if (files[shown]?.kind === 'file' && !code.disabled && !binary(shown)) {
+      buffers.set(shown, code.value);
+      if (datasetPaths.has(shown)) return;
+      files[shown].data = encode(code.value);
     }
   }
   function commitEditor() { stashBuffer(); stashSplitPane(); }
@@ -705,7 +753,9 @@
       tab.setAttribute('role', 'tab'); tab.setAttribute('aria-selected', String(name === selected));
       const label = document.createElement('span'); label.textContent = name.split('/').pop(); label.title = name;
       tab.append(label);
-      if (name === entry.value.trim()) { const mark = document.createElement('span'); mark.className = 'ws-filetab__entry'; mark.textContent = '▷'; mark.title = 'فایل اجرایی'; tab.append(mark); }
+      // The mark belongs to the file Run would actually execute, which is the
+      // one in the active pane — not a name typed somewhere else.
+      if (name === runTarget()) { const mark = document.createElement('span'); mark.className = 'ws-filetab__entry'; mark.textContent = '▷'; mark.title = 'فایل اجرایی'; tab.append(mark); }
       if (dirtySet.has(name)) { const dot = document.createElement('span'); dot.className = 'ws-filetab__dirty'; dot.title = 'تغییرات ذخیره‌نشده'; dot.setAttribute('aria-label', 'تغییرات ذخیره‌نشده'); tab.append(dot); }
       const close = document.createElement('button');
       close.type = 'button'; close.className = 'ws-filetab__close'; close.textContent = '✕';
@@ -727,6 +777,9 @@
     if (selected === name) {
       const next = openFiles[Math.min(index, openFiles.length - 1)] || '';
       selected = '';
+      // The discarded file must not own the textarea any more, or the switch
+      // below would stash its text back under the name just closed.
+      shown = '';
       if (next) select(next); else loadFile('', true);
     }
     syncDirty(); renderTabs(); refreshButtons();
@@ -806,6 +859,8 @@
      to another tab is not an edit. */
   function loadFile(name, allowDirectory) {
     selected = name || '';
+    // From here until the text is in place, no file owns the textarea.
+    shown = '';
     if (!selected) { code.value = ''; code.disabled = true; updateLines(); renderTabs(); refreshButtons(); return; }
     if (files[selected]?.kind === 'directory' && !allowDirectory) { collapsed.delete(selected); }
     const item = files[selected];
@@ -832,6 +887,8 @@
     // any other file puts the code frame back. The path is the whole contract
     // with notebook.js — it reads the document for that file from the server.
     setNotebookSurface(notebook, selected);
+    // Only a file whose text is actually in the textarea owns the buffer.
+    shown = item?.kind === 'file' && !binary(selected) && !notebook ? selected : '';
     if (item?.kind === 'file' && /\.png$/i.test(selected)) {
       previewUrl = pngUrl(item.data);
       if (previewUrl && preview) { root.querySelector('[data-ws-image]').src = previewUrl; preview.hidden = false; scroller.hidden = true; }
@@ -1053,7 +1110,9 @@
       else if (!termPending) { requestKey = state.pending_run.request_key; pendingEntry = state.pending_run.entrypoint; }
       else if (state.pending_run.remote_id) { runId = Number(state.pending_run.id); termOwned = true; }
     }
-    if (state.entrypoint && !state.pending_run) entry.value = state.entrypoint;
+    // The entry file is no longer a field to seed: Run always uses the file in
+    // the active pane, so a stored entrypoint from an earlier session cannot
+    // point the next run at a different file.
     runBudget = state.budget || null; planInfo = state.plan || null; capabilities = state.capabilities || null; planStatus = state.plan_status || null;
     usageSnapshot = state.usage || null;
     versionPolicy = state.versions || versionPolicy;
@@ -1204,8 +1263,16 @@
   async function startRun(command = '', assess = false) {
     if (runId) { await poll(); return; }
     if (!requestKey) {
-      const target = assess ? 'main.py' : entry.value.trim();
-      if (!command && (!pathValid(target) || !target.endsWith('.py') || files[target]?.kind !== 'file')) throw new Error('فایل اجرایی پایتون موجود و معتبر انتخاب کنید.');
+      const target = assess ? 'main.py' : runTarget();
+      if (!command && !assess && !target) {
+        // The refusal names what is wrong with the file that is open, instead
+        // of a generic "choose a valid Python file" that leaves the reader
+        // guessing which control the editor is looking at.
+        const path = panePath();
+        if (!path) throw new Error('هیچ فایلی باز نیست؛ از فهرست فایل‌های پروژه یک فایل پایتون را باز کن و دوباره «اجرا» را بزن.');
+        if (files[path]?.kind !== 'file') throw new Error('«' + path + '» فایل نیست؛ یک فایل پایتون را باز کن و دوباره «اجرا» را بزن.');
+        throw new Error('فایل فعال «' + path + '» پایتون نیست؛ فایلی با پسوند .py را باز کن؛ نوتبوک‌ها با دکمه‌های اجرای سلول اجرا می‌شوند.');
+      }
       if (!command && multiFileState?.blocked) throw new Error('پروژه چندفایلی از سقف پلن شما بیشتر است؛ اجرا با فایل‌های کمتر یا ارتقای پلن ممکن است.');
       await save(); requestKey = crypto.randomUUID(); pendingEntry = target; pendingCommand = command; pendingAssess = assess; termOwned = Boolean(command);
     }
@@ -1413,7 +1480,9 @@
     try {
       await save();
       const data = await request('/workspace/run', form({
-        request_key: crypto.randomUUID(), entrypoint: entry.value.trim() || 'main.py',
+        // A terminal command is its own entry program on the server; the file
+        // named here is only the project's record of the active source.
+        request_key: crypto.randomUUID(), entrypoint: runTarget() || 'main.py',
         terminal_command: command, terminal_session: termSession.id, assess: '0',
       }));
       runId = data.local_id; result = null;
@@ -1587,7 +1656,34 @@
       if (error.transport) setSync('offline', error.message);
       throw error;
     }
-    files = {...state.files}; revision = state.revision; dirtySet.clear(); syncDirty(); setSync('saved', '');
+    const serverFiles = state.files;
+    // A structure change answers with the server's copy of the project. Text
+    // this tab holds but has not saved lives only in `buffers`, so it is put
+    // back before the tree is replaced: otherwise creating, renaming or
+    // deleting would quietly drop an unsaved edit from the next save, and the
+    // dirty mark would disappear with it.
+    files = {...serverFiles};
+    revision = state.revision;
+    for (const path of [...buffers.keys()]) {
+      const entry = files[path];
+      if (!entry || entry.kind !== 'file' || binary(path) || datasetPaths.has(path)) { buffers.delete(path); continue; }
+      files[path].data = encode(buffers.get(path));
+    }
+    dirtySet.clear();
+    buffers.forEach((text, path) => {
+      const server = serverFiles[path];
+      if (server?.kind !== 'file' || binary(path)) return;
+      let saved = '';
+      try { saved = decode(server.data); } catch (_) { return; }
+      if (text !== saved) dirtySet.add(path);
+    });
+    // A tab whose file no longer exists cannot stay open, and a split pane
+    // showing it is forgotten with it.
+    for (const path of [...openFiles]) {
+      if (files[path]?.kind === 'file') continue;
+      openFiles.splice(openFiles.indexOf(path), 1);
+      splitForget(path);
+    }
     if (operation === 'file' || operation === 'folder') selected = values.parent ? values.parent + '/' + values.path : values.path;
     else if (operation === 'rename' && state.files[values.target]) selected = values.target;
     else if (operation === 'delete') selected = '';
@@ -2894,7 +2990,11 @@
     });
   })();
   actionNodes.forEach(node => node.addEventListener('click', () => act(node.dataset.wsAction)));
-  code.addEventListener('input', () => { markDirty(); updateLines(); refreshButtons(); });
+  code.addEventListener('input', () => { setActivePane('main'); markDirty(); updateLines(); refreshButtons(); });
+  // A click or focus in this textarea means the main pane owns the caret; the
+  // split pane takes it back the same way.
+  code.addEventListener('pointerdown', () => setActivePane('main'));
+  code.addEventListener('focus', () => setActivePane('main'));
   // One scroll box: the frame around the code, not the textarea inside it. The
   // textarea is sized to its text, so it never scrolls and never carries an
   // offset of its own for the rest of the editor to disagree with.
@@ -3053,7 +3153,7 @@
     const lastMessage = lines.length ? lines[lines.length - 1].trim() : '';
     const out = [];
     for (const frame of frames) out.push({severity: 'error', file: frame.file, line: frame.line, text: lastMessage || 'خطا در این خط'});
-    if (!out.length) out.push({severity: 'error', file: userFrame ? userFrame.file : (entry.value.trim() || 'main.py'), line: userFrame ? userFrame.line : 1, text: lastMessage || 'اجرا با خطا پایان یافت.'});
+    if (!out.length) out.push({severity: 'error', file: userFrame ? userFrame.file : (pendingEntry || runTarget() || 'main.py'), line: userFrame ? userFrame.line : 1, text: lastMessage || 'اجرا با خطا پایان یافت.'});
     return out.slice(0, 40);
   }
   function currentProblems() {
@@ -3789,9 +3889,10 @@
     splitHighlight = splitNode.querySelector('[data-ws-split-highlight]');
     splitLines = splitNode.querySelector('[data-ws-split-lines]');
     splitLine = splitNode.querySelector('[data-ws-split-line]');
-    splitNode.querySelector('[data-ws-split-close]')?.addEventListener('click', () => { splitNode.hidden = true; message('ویرایشگر دوقسمتی بسته شد.'); });
+    splitNode.querySelector('[data-ws-split-close]')?.addEventListener('click', () => { splitNode.hidden = true; setActivePane('main'); message('ویرایشگر دوقسمتی بسته شد.'); });
     splitNode.querySelector('[data-ws-split-file]')?.addEventListener('change', event => splitSelect(event.currentTarget.value));
     splitCode.addEventListener('input', () => {
+      setActivePane('split');
       if (!splitPath) return;
       buffers.set(splitPath, splitCode.value);
       if (files[splitPath]) files[splitPath].data = encode(splitCode.value);
@@ -3809,6 +3910,8 @@
     });
     splitWrapNode?.addEventListener('scroll', () => paintSplit());
     ['keyup', 'click', 'select'].forEach(name => splitCode.addEventListener(name, () => { paintSplit(); }));
+    splitCode.addEventListener('pointerdown', () => setActivePane('split'));
+    splitCode.addEventListener('focus', () => setActivePane('split'));
   }
   function refreshSplitOptions() {
     const selectNode = splitNode?.querySelector('[data-ws-split-file]');
@@ -3828,6 +3931,10 @@
     if (!splitCode) return;
     stashSplitPane();
     splitPath = path && files[path]?.kind === 'file' && !binary(path) ? path : '';
+    // Choosing a file in this pane is the reader saying where they are working;
+    // clearing the pane leaves the caret where it already was.
+    if (splitPath) setActivePane('split');
+    renderRunTarget();
     const selectNode = splitNode?.querySelector('[data-ws-split-file]');
     if (selectNode) selectNode.value = splitPath;
     if (!splitPath) {
@@ -3870,17 +3977,19 @@
     if (splitCode) { splitCode.value = ''; splitCode.disabled = true; }
     if (splitHighlight) splitHighlight.innerHTML = '';
     if (splitLine) splitLine.hidden = true;
+    if (activePane === 'split') setActivePane('main');
   }
   function resetSplitPane() {
     splitPath = '';
     if (splitNode) splitNode.hidden = true;
     if (splitCode) { splitCode.value = ''; splitCode.disabled = true; }
     if (splitHighlight) splitHighlight.innerHTML = '';
+    if (activePane === 'split') setActivePane('main');
   }
   function toggleSplit() {
     buildSplit();
     if (!splitNode) return;
-    if (!splitNode.hidden) { splitNode.hidden = true; message('ویرایشگر دوقسمتی بسته شد.'); return; }
+    if (!splitNode.hidden) { splitNode.hidden = true; setActivePane('main'); message('ویرایشگر دوقسمتی بسته شد.'); return; }
     splitNode.hidden = false;
     refreshSplitOptions();
     const other = openFiles.find(name => name !== selected && files[name]?.kind === 'file' && !binary(name));
