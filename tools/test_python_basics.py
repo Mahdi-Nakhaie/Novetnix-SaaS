@@ -23,15 +23,29 @@ class BeginnerContentTests(unittest.TestCase):
         self.assertEqual(len({v[0] for v in guidance.values()}), 48)
         self.assertTrue(all(len(v) == 2 and all(len(t) > 45 for t in v) for v in guidance.values()))
 
-    def test_assessment_labels_explain_output_without_disclosing_test_input(self):
+    def test_assessment_names_the_catalog_criteria_in_order(self):
+        # The report shows the challenge's own criteria, in the order the
+        # catalogue declares them, and never a placeholder such as "معیار ۲".
         def wrong(job, image, cancelled):
             return {'state': 'succeeded', 'stdout': '', 'stderr': '', 'files': {'result.json': grading.pack('{}')}}
         for project in PROJECTS:
             result = grading.grade({'id': project['key'], 'files': {}, 'assessment': {'key': project['key'], 'version': grading.version()}}, wrong, None, lambda: False)
-            for check in result['assessment']['checks']:
-                self.assertIn(project['title'], check['name'])
-                self.assertIn(project['output'], check['name'])
-                self.assertFalse(check['passed'])
+            checks = result['assessment']['checks']
+            self.assertEqual([check['name'] for check in checks], project['criteria'])
+            self.assertEqual([check['id'] for check in checks], ['c%d' % (index + 1) for index in range(len(checks))])
+            self.assertEqual([check['order'] for check in checks], list(range(1, len(checks) + 1)))
+            self.assertFalse(any(check['name'].startswith('معیار ') for check in checks))
+            # The first criterion fails on an empty answer; the rest are not run.
+            self.assertFalse(checks[0]['passed'])
+            self.assertTrue(all(check['passed'] is None for check in checks[1:]))
+
+    def test_a_failed_criterion_stops_the_rest(self):
+        cases = grading.cases('py-hello', 1)
+        broken = [{'name': 'x'}, {'message': 'wrong'}]
+        runs = [(cases[0][0], cases[0][1], {'state': 'succeeded', 'stdout': '', 'stderr': '', 'files': {'result.json': grading.pack('{}')}}, {})]
+        checks = grading.beginner_criteria('py-hello', runs, 3)
+        self.assertFalse(checks[0]['passed'])
+        self.assertEqual([check['passed'] for check in checks[1:]], [None, None])
 
     def test_exact_counts_order_and_prerequisites(self):
         self.assertEqual((len(PROJECTS), len(BEGINNERS)), (48, 36))

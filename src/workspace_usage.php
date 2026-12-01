@@ -130,6 +130,119 @@ function ws_usage_runtime(int $userId,int $monthStart,int $monthEnd): array {
 // The endpoint is read-only: it computes and returns, it never charges. The
 // caps come from the same plan table the enforcement uses, so what is shown can
 // never drift from what is enforced.
+//
+// The cards are built here rather than in the browser: the amount, the ceiling,
+// the caption and the progress percentage are all produced from the same two
+// server numbers, so the bar can never disagree with the figure beside it. A
+// card whose ceiling is missing or zero reports no percentage instead of a
+// made-up one, and a card over its ceiling keeps its real ratio in the caption.
+function ws_usage_bytes(int $bytes): string {
+    $value=max(0,$bytes);
+    if ($value>=1073741824) return fa_usage(round($value/1073741824,2)).' گیگابایت';
+    if ($value>=1048576) return fa_usage(round($value/1048576,1)).' مگابایت';
+    if ($value>=1024) return fa_usage(round($value/1024,1)).' کیلوبایت';
+    return fa_usage($value).' بایت';
+}
+function fa_usage(int|float $value): string {
+    $text=rtrim(rtrim(number_format((float)$value,2,'.',''),'0'),'.');
+    return strtr($text,['0'=>'۰','1'=>'۱','2'=>'۲','3'=>'۳','4'=>'۴','5'=>'۵','6'=>'۶','7'=>'۷','8'=>'۸','9'=>'۹','.'=>'٫']);
+}
+function ws_usage_meter(string $id,string $label,string $value,?string $caption,?int $used,?int $limit,string $note='',bool $ceiling=true): array {
+    $percent=null; $state=$ceiling ? 'ok' : 'none';
+    if ($ceiling && $limit!==null && $limit>0 && $used!==null) {
+        $percent=(int)round(min(1,$used/$limit)*100);
+        $state=$used>=$limit ? 'full' : ($used/$limit>=.85 ? 'warn' : 'ok');
+    } elseif ($ceiling) {
+        $state='none';
+    }
+    return ['id'=>$id,'label'=>$label,'value'=>$value,'caption'=>$caption ?? '','percent'=>$percent,'state'=>$state,'note'=>$note];
+}
+function ws_usage_cards(array $snapshot): array {
+    $storage=$snapshot['storage']; $file=$snapshot['file']; $projects=$snapshot['projects'];
+    $processing=$snapshot['processing']; $concurrency=$snapshot['concurrency']; $budget=$snapshot['run_budget'];
+    $cards=[];
+    $cards[]=ws_usage_meter('storage','فضای ذخیره‌سازی',ws_usage_bytes((int)$storage['used']),
+        ws_usage_bytes((int)$storage['used']).' از '.ws_usage_bytes((int)$storage['limit']),
+        (int)$storage['used'],(int)$storage['limit'],
+        'پروژه‌ها '.ws_usage_bytes((int)$storage['project_bytes']).' · نسخه‌ها '.ws_usage_bytes((int)$storage['version_bytes']).' · تاریخچهٔ اجرا '.ws_usage_bytes((int)$storage['history_bytes']));
+    // The file card counts files and the per-file ceiling; the storage card
+    // measures total space. They are different questions, so neither repeats
+    // the other's number.
+    $cards[]=ws_usage_meter('files','فایل‌ها',fa_usage((int)$file['count']).' فایل',
+        'بزرگ‌ترین فایل '.ws_usage_bytes((int)$file['largest']).' از سقف '.ws_usage_bytes((int)$file['limit']),
+        (int)$file['largest'],(int)$file['limit'],'سقف هر فایل جدا از سقف کل فضاست.');
+    $cards[]=ws_usage_meter('projects','پروژه‌های فعال',fa_usage((int)$projects['active']).' از '.fa_usage((int)$projects['limit']),
+        (int)$projects['archived']>0 ? fa_usage((int)$projects['archived']).' پروژه در سطل بازیافت (بخشی از سهمیه)' : 'سقف پروژهٔ فعال این پلن',
+        (int)$projects['active'],(int)$projects['limit'],'پروژهٔ در سطل بازیافت هم از همین سقف کم می‌کند.');
+    if ($budget && (int)$budget['limit']>0) {
+        $spent=(int)$budget['limit']-(int)$budget['remaining'];
+        $cards[]=ws_usage_meter('runs','سهمیهٔ اجرا (۵ ساعت)',fa_usage((int)$budget['remaining']).' از '.fa_usage((int)$budget['limit']),
+            fa_usage($spent).' اجرا در بازهٔ غلتان ۵ ساعته مصرف شده',(int)$spent,(int)$budget['limit'],
+            $budget['reset_at'] ? 'آزادشدن تدریجی؛ نخستین بازنشانی: '.ws_usage_stamp((string)$budget['reset_at']) : 'سقف اجرای این پلن در بازهٔ غلتان ۵ ساعته');
+    }
+    $cards[]=ws_usage_meter('processing','زمان پردازش این ماه',ws_usage_duration((int)$processing['seconds']),
+        ws_usage_duration((int)$processing['seconds']).' از '.ws_usage_span((int)$processing['duration_seconds']),
+        (int)$processing['seconds'],(int)$processing['duration_seconds'],
+        (int)$processing['failed_runs']>0 ? fa_usage((int)$processing['failed_runs']).' اجرای ناموفق · '.ws_usage_duration((int)$processing['failed_seconds']) : 'مجموع زمان اجراهای موفق و ناموفق');
+    $cards[]=ws_usage_meter('concurrency','اجرای هم‌زمان',fa_usage((int)$concurrency['active']).' از '.fa_usage((int)$concurrency['limit']),
+        '',(int)$concurrency['active'],(int)$concurrency['limit'],'سقف اجرای هم‌زمان این پلن');
+    // Runtime ceilings are per run, so there is no month-long ratio to draw;
+    // the card reports the ceiling and the peak that was actually measured.
+    $runtime=$snapshot['runtime'];
+    $peak=(int)$runtime['peak_memory_bytes'];
+    $cards[]=ws_usage_meter('memory','حافظهٔ هر اجرا',
+        (int)$runtime['memory_mb']>0 ? fa_usage((int)$runtime['memory_mb']).' مگابایت' : '—',
+        $peak>0 ? 'بیشترین حافظهٔ ثبت‌شدهٔ این ماه: '.ws_usage_bytes($peak) : '',
+        null,null,'سقفی که موتور اجرا برای هر اجرا اعمال می‌کند.',false);
+    $cpuMs=(int)$runtime['cpu_millis'];
+    $cards[]=ws_usage_meter('cpu','پردازندهٔ مصرف‌شده',
+        $cpuMs>0 ? ws_usage_duration(intdiv($cpuMs,1000)) : 'بدون داده','',
+        null,null,(int)$runtime['runs']>0 ? 'در '.fa_usage((int)$runtime['runs']).' اجرای ثبت‌شدهٔ این ماه' : 'هنوز اجرایی ثبت نشده است.',false);
+    return $cards;
+}
+function ws_usage_duration(int $seconds): string {
+    $total=max(0,$seconds);
+    $hours=intdiv($total,3600); $minutes=intdiv($total%3600,60); $rest=$total%60;
+    if ($hours>0) return fa_usage($hours).' ساعت و '.fa_usage($minutes).' دقیقه';
+    if ($minutes>0) return fa_usage($minutes).' دقیقه و '.fa_usage($rest).' ثانیه';
+    return fa_usage($rest).' ثانیه';
+}
+// The span a month covers is read in days, not in hundreds of hours.
+function ws_usage_span(int $seconds): string {
+    $days=intdiv(max(0,$seconds),86400);
+    return $days>=1 ? fa_usage($days).' روز' : ws_usage_duration($seconds);
+}
+function ws_usage_stamp(string $value): string {
+    $time=strtotime($value.' UTC');
+    return $time===false ? '—' : fa_usage((int)date('H',$time)).':'.fa_usage((int)date('i',$time)).' UTC';
+}
+function ws_usage_date(string $value): string {
+    $time=strtotime($value.' UTC');
+    if ($time===false) return '—';
+    return function_exists('jdate') ? jdate(gmdate('Y-m-d H:i:s',$time)) : gmdate('Y-m-d',$time);
+}
+// The active plan as its own card. Only a subscription that is running right
+// now is reported as active; an expired one is named with the date it ended and
+// the ceilings that now apply, never shown as a live plan.
+function ws_usage_plan_card(?array $user,int $userId): array {
+    $now=gmdate('Y-m-d H:i:s');
+    $row=q('SELECT plan,status,starts_at,expires_at FROM subscriptions WHERE user_id=? ORDER BY expires_at DESC LIMIT 1',[$userId])->fetch();
+    $effective=entitlement_effective_plan($user);
+    $name=(string)(PLANS[$effective]['name'] ?? ($effective==='pro'?'پرو':'رایگان'));
+    $running=$row && $row['status']==='active' && $row['starts_at']<=$now && $row['expires_at']>$now && isset(PLANS[$row['plan']]);
+    $card=['plan'=>$effective,'name'=>$name,'state'=>$running?'active':($row?'expired':'free'),'starts_at'=>null,'expires_at'=>null,'note'=>''];
+    if ($running) {
+        $card['starts_at']=(string)$row['starts_at'];
+        $card['expires_at']=(string)$row['expires_at'];
+        $card['note']='فعال تا '.ws_usage_date((string)$row['expires_at']).'؛ تمدید از صفحهٔ پلن‌ها انجام می‌شود.';
+    } elseif ($row) {
+        $card['expires_at']=(string)$row['expires_at'];
+        $card['note']='اشتراک '.(string)(PLANS[$row['plan']]['name'] ?? $row['plan']).' در '.ws_usage_date((string)$row['expires_at']).' پایان یافته است؛ پروژه‌ها و فایل‌ها دست‌نخورده‌اند و سقف‌های پلن رایگان اعمال می‌شود.';
+    } else {
+        $card['note']='پلن رایگان، بدون تاریخ پایان.';
+    }
+    return $card;
+}
 function ws_usage_snapshot(?array $user,int $userId): array {
     $plan=entitlement_effective_plan($user);
     $monthStart=strtotime(gmdate('Y-m-01 00:00:00'));
@@ -142,7 +255,7 @@ function ws_usage_snapshot(?array $user,int $userId): array {
     $runtime=ws_usage_runtime($userId,$monthStart,$monthEnd);
     $budget=entitlement_run_budget($user,$userId);
     $status=ws_plan_status($user,$userId);
-    return [
+    $snapshot=[
         'plan'=>$plan,
         'period'=>['start'=>gmdate('Y-m-d H:i:s',$monthStart),'end'=>gmdate('Y-m-d H:i:s',$monthEnd)],
         'storage'=>['used'=>$storage['used'],'limit'=>$limits['storage'],'remaining'=>max(0,$limits['storage']-$storage['used']),'project_bytes'=>$storage['project_bytes'],'version_bytes'=>$storage['version_bytes'],'history_bytes'=>$storage['history_bytes'],'dataset_bytes'=>$storage['dataset_bytes']],
@@ -154,6 +267,11 @@ function ws_usage_snapshot(?array $user,int $userId): array {
         'run_budget'=>$budget,
         'plan_status'=>$status,
     ];
+    // Finished cards, so the panel renders the server's figures instead of
+    // deriving its own from them.
+    $snapshot['cards']=ws_usage_cards($snapshot);
+    $snapshot['plan_card']=ws_usage_plan_card($user,$userId);
+    return $snapshot;
 }
 function ws_usage_endpoint(?array $user): never {
     $userId=(int)$user['id'];

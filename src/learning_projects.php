@@ -27,6 +27,18 @@ function lp_starter(array $definition): array {
 }
 function lp_xp(int $userId): int { return (int)q('SELECT COALESCE(SUM(xp),0) FROM project_completions WHERE user_id=?',[$userId])->fetchColumn(); }
 function lp_completion(int $userId,string $key): array|false { return q('SELECT * FROM project_completions WHERE user_id=? AND learning_key=?',[$userId,$key])->fetch(); }
+// The challenge a workspace belongs to, in the shape the panel needs before a
+// run exists: the catalogue's own criteria in their declared order, the reward
+// the catalogue sets, and whether it was already collected. The page renders
+// these names as they are; it never invents a criterion or a percentage.
+function lp_challenge(?array $definition,int $userId): ?array {
+    if (!$definition) return null;
+    $criteria=[];
+    foreach (array_values($definition['criteria']) as $index=>$title) $criteria[]=['id'=>'c'.($index+1),'order'=>$index+1,'title'=>(string)$title];
+    $completion=lp_completion($userId,(string)$definition['key']);
+    return ['key'=>(string)$definition['key'],'title'=>(string)$definition['title'],'xp'=>(int)$definition['xp'],'criteria'=>$criteria,
+        'completed'=>$completion!==false,'collected_xp'=>$completion!==false?(int)$completion['xp']:0,'total_xp'=>lp_xp($userId)];
+}
 function lp_grant(array $run,array $result,int $userId): bool {
     $definition=lp_definition((int)q('SELECT catalog_index FROM projects WHERE id=? AND user_id=?',[$run['project_id'],$userId])->fetchColumn());
     $assessment=$result['assessment'] ?? null;
@@ -44,4 +56,23 @@ function lp_grant(array $run,array $result,int $userId): bool {
         record_activity_event($userId,'project_completed',['key'=>$definition['key'],'run_id'=>(int)$stored['id'],'xp'=>$definition['xp']]);
         $pdo->commit(); return true;
     } catch (Throwable $e) { if ($pdo->inTransaction()) $pdo->rollBack(); throw $e; }
+}
+// Collecting the reward is its own request, and the only one that writes XP.
+// The run is re-read from the database, so a passed result cannot be supplied
+// by the page; the amount comes from the catalogue, never from the request.
+// lp_grant() runs under the account lock and the (user, learning_key) primary
+// key, so a double click, a replayed request, a reload and two parallel tabs
+// all leave exactly one completion row.
+function lp_claim(int $userId,int $projectId,int $runId): array {
+    $run=ws_run_owned($userId,$runId);
+    if ((int)$run['project_id']!==$projectId) throw new InvalidArgumentException('این اجرا متعلق به این پروژه نیست.');
+    $definition=lp_definition((int)q('SELECT catalog_index FROM projects WHERE id=? AND user_id=?',[$projectId,$userId])->fetchColumn());
+    if (!$definition) throw new InvalidArgumentException('این پروژه چالش آموزشی نیست.');
+    $result=json_decode((string)($run['result_json'] ?? ''),true);
+    if (!is_array($result)) throw new InvalidArgumentException('نتیجهٔ این اجرا ثبت نشده است؛ ارزیابی را دوباره اجرا کنید.');
+    $awarded=lp_grant($run,$result,$userId);
+    $completion=lp_completion($userId,(string)$definition['key']);
+    if ($completion!==false) return ['awarded'=>$awarded,'already'=>!$awarded,'xp'=>(int)$completion['xp'],'total'=>lp_xp($userId),'key'=>$definition['key']];
+    if (!$awarded) throw new InvalidArgumentException('این اجرا شرط دریافت امتیاز را ندارد؛ ارزیابی را روی همین نسخهٔ فایل‌ها دوباره اجرا کنید.');
+    return ['awarded'=>true,'already'=>false,'xp'=>(int)$definition['xp'],'total'=>lp_xp($userId),'key'=>$definition['key']];
 }

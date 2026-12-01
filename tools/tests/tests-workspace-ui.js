@@ -53,7 +53,18 @@ async function test(name, fn) {
     assert.ok(text.includes('مگابایت'), 'storage is shown in the plan units');
     assert.ok(/حافظه/.test(text), 'the memory ceiling is listed');
     assert.ok(!/\bNaN\b/.test(text), 'no arithmetic artifact reaches the user');
-    assert.ok(h.hook('resource-facts').textContent.includes('پرو'), 'the plan is repeated in the facts');
+    // Every bar shows the percentage the server sent, and a card without a
+    // ceiling has no bar at all rather than a made-up one.
+    const bars = Array.from(h.hook('meters').querySelectorAll('[role="progressbar"]'));
+    assert.deepStrictEqual(bars.map(bar => bar.getAttribute('aria-valuenow')), ['0', '0', '10'], 'the bars carry the server percentages');
+    const memory = h.hook('meters').querySelector('[data-meter="memory"]');
+    assert.strictEqual(memory.querySelector('[role="progressbar"]'), null, 'a ceiling with no ratio draws no bar');
+    const plan = h.hook('plan-card').textContent;
+    assert.ok(plan.includes('پرو'), 'the active plan is its own card');
+    assert.ok(plan.includes('فعال'), 'and names its real state');
+    const status = h.root.querySelector('[data-ws-resources-status]');
+    assert.strictEqual(status.hidden, true, 'a successful read leaves no explanatory line');
+    assert.ok(!/از سرور خوانده/.test(status.textContent), 'and never explains where the numbers come from');
   });
 
   await test('find and replace work over the buffer and mark the file dirty', async () => {

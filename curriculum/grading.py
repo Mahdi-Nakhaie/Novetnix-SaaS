@@ -197,53 +197,215 @@ def png_valid(raw):
     return decoder.eof and len(decoded) == height*(width*channels+1) and len(set(decoded))>8
 
 
-def validate(key, payload, actual, expected, files):
-    regression_keys = {'housing','flights','pipeline','calculator','advanced-sales','weather'}
-    classification_keys = {'iris','diabetes','sentiment','grades','sales','cleaning'}
-    if key in regression_keys | classification_keys:
-        if not isinstance(actual, dict) or set(actual) != {'predictions'}: return False
-        predictions = actual['predictions']
-        if not isinstance(predictions,list) or len(predictions)!=len(expected): return False
-        if key in regression_keys:
-            if any(type(v) not in (int,float) or not math.isfinite(v) for v in predictions): return False
-            mae = sum(abs(a-b) for a,b in zip(predictions, expected))/len(expected)
-            if mae > {'housing':8,'flights':15,'pipeline':9,'calculator':8,'advanced-sales':15,'weather':5}[key]: return False
-        else:
-            labels = set(expected)
-            if any(type(v) not in (int,float,str) or v not in labels for v in predictions): return False
-            accuracy = sum(a==b for a,b in zip(predictions,expected))/len(expected)
-            scores=[]
-            for label in labels:
-                tp = sum(a==b==label for a,b in zip(predictions,expected))
-                fp = sum(a==label and b!=label for a,b in zip(predictions,expected))
-                fn = sum(a!=label and b==label for a,b in zip(predictions,expected))
-                scores.append(2*tp/(2*tp+fp+fn) if 2*tp+fp+fn else 0)
-            if min(accuracy,sum(scores)/len(scores)) < {'iris':0.85,'diabetes':0.80,'sentiment':0.72,'grades':0.85,'sales':0.80,'cleaning':0.72}[key]: return False
-        if key=='pipeline':
-            model=json.loads(unpack(files,'model.json'))
-            if set(model)!={'median','mean','scale','coef','intercept'}: return False
-            count=len(payload['features'])
-            for field in ('median','mean','scale','coef'):
-                if not isinstance(model[field],list) or len(model[field])!=count or any(type(v) not in (int,float) or not math.isfinite(v) for v in model[field]): return False
-            if type(model['intercept']) not in (int,float) or not math.isfinite(model['intercept']) or any(v<=0 for v in model['scale']): return False
-            restored=[]
-            for row in payload['test']:
-                values=[model['median'][i] if row[k] is None else row[k] for i,k in enumerate(payload['features'])]
-                restored.append(sum((v-model['mean'][i])/model['scale'][i]*model['coef'][i] for i,v in enumerate(values))+model['intercept'])
-            if not close(predictions,restored): return False
+REGRESSION_KEYS = {'housing', 'flights', 'pipeline', 'calculator', 'advanced-sales', 'weather'}
+CLASSIFICATION_KEYS = {'iris', 'diabetes', 'sentiment', 'grades', 'sales', 'cleaning'}
+MODEL_KEYS = REGRESSION_KEYS | CLASSIFICATION_KEYS
+MAE_LIMITS = {'housing': 8, 'flights': 15, 'pipeline': 9, 'calculator': 8, 'advanced-sales': 15, 'weather': 5}
+SCORE_LIMITS = {'iris': 0.85, 'diabetes': 0.80, 'sentiment': 0.72, 'grades': 0.85, 'sales': 0.80, 'cleaning': 0.72}
+STATE_FA = {'succeeded': 'موفق', 'failed': 'ناموفق', 'program_error': 'خطای برنامه', 'timeout': 'مهلت تمام شد',
+            'memory_limit': 'سقف حافظه', 'cpu_limit': 'سقف پردازنده', 'output_limit': 'سقف خروجی',
+            'artifact_limit': 'سقف فایل خروجی', 'dependency_error': 'خطای وابستگی', 'cancelled': 'متوقف شد',
+            'infrastructure_error': 'خطای زیرساخت'}
+DIGITS = str.maketrans('0123456789', '۰۱۲۳۴۵۶۷۸۹')
+
+
+def fa(value):
+    return str(value).translate(DIGITS)
+
+
+def shape(actual, expected):
+    """The contracted shape: same keys and same value types, whatever the values."""
+    if isinstance(expected, dict):
+        return isinstance(actual, dict) and actual.keys() == expected.keys() and all(shape(actual[k], v) for k, v in expected.items())
+    if isinstance(expected, list):
+        return isinstance(actual, list) and len(actual) == len(expected) and all(shape(a, b) for a, b in zip(actual, expected))
+    if isinstance(expected, bool):
+        return isinstance(actual, bool)
+    if isinstance(expected, (int, float)):
+        return type(actual) in (int, float) and math.isfinite(actual)
+    if expected is None:
+        return actual is None
+    return isinstance(actual, str)
+
+
+def predictions_problem(actual, expected, classification):
+    """Why the answer does not have the contracted prediction shape, or '' when it does."""
+    if not isinstance(actual, dict) or set(actual) != {'predictions'}:
+        return 'نتیجه باید فقط کلید predictions داشته باشد.'
+    predictions = actual['predictions']
+    if not isinstance(predictions, list):
+        return 'predictions باید فهرست باشد.'
+    if len(predictions) != len(expected):
+        return 'تعداد پیش‌بینی‌ها ' + fa(len(predictions)) + ' است و باید ' + fa(len(expected)) + ' باشد.'
+    if classification:
+        labels = set(expected)
+        if any(type(v) not in (int, float, str) or v not in labels for v in predictions):
+            return 'برچسبی در خروجی از کلاس‌های مجاز نیست.'
+    elif any(type(v) not in (int, float) or not math.isfinite(v) for v in predictions):
+        return 'مقداری در خروجی عددی و متناهی نیست.'
+    return ''
+
+
+def metric(key, actual, expected):
+    """The accuracy rule for one split: (passed, why)."""
+    predictions = actual['predictions']
+    if key in REGRESSION_KEYS:
+        mae = sum(abs(a - b) for a, b in zip(predictions, expected)) / len(expected)
+        limit = MAE_LIMITS[key]
+        return mae <= limit, 'MAE این تقسیم ' + fa(round(mae, 2)) + ' شد و حد پذیرش ' + fa(limit) + ' است.'
+    accuracy = sum(a == b for a, b in zip(predictions, expected)) / len(expected)
+    scores = []
+    for label in set(expected):
+        tp = sum(a == b == label for a, b in zip(predictions, expected))
+        fp = sum(a == label and b != label for a, b in zip(predictions, expected))
+        fn = sum(a != label and b == label for a, b in zip(predictions, expected))
+        scores.append(2 * tp / (2 * tp + fp + fn) if 2 * tp + fp + fn else 0)
+    f1 = sum(scores) / len(scores)
+    limit = SCORE_LIMITS[key]
+    return min(accuracy, f1) >= limit, 'accuracy ' + fa(round(accuracy, 2)) + ' و macro-F1 ' + fa(round(f1, 2)) + ' شد و حد پذیرش ' + fa(limit) + ' است.'
+
+
+def model_reconstruction(payload, actual, files):
+    try:
+        model = json.loads(unpack(files, 'model.json'))
+    except (ValueError, KeyError, TypeError, zlib.error):
+        return False, 'فایل model.json خوانده نشد.'
+    if not isinstance(model, dict) or set(model) != {'median', 'mean', 'scale', 'coef', 'intercept'}:
+        return False, 'ساختار model.json با قرارداد برابر نیست.'
+    count = len(payload['features'])
+    for field in ('median', 'mean', 'scale', 'coef'):
+        values = model[field]
+        if not isinstance(values, list) or len(values) != count or any(type(v) not in (int, float) or not math.isfinite(v) for v in values):
+            return False, 'ستون ' + field + ' در model.json با تعداد ویژگی‌ها برابر نیست.'
+    if type(model['intercept']) not in (int, float) or not math.isfinite(model['intercept']) or any(v <= 0 for v in model['scale']):
+        return False, 'intercept یا scale در model.json معتبر نیست.'
+    restored = []
+    for row in payload['test']:
+        values = [model['median'][i] if row[k] is None else row[k] for i, k in enumerate(payload['features'])]
+        restored.append(sum((v - model['mean'][i]) / model['scale'][i] * model['coef'][i] for i, v in enumerate(values)) + model['intercept'])
+    if not isinstance(actual, dict) or not isinstance(actual.get('predictions'), list) or not close(actual['predictions'], restored):
+        return False, 'پیش‌بینی بازسازی‌شده از model.json با result.json برابر نیست.'
+    return True, 'model.json بدون اجرای pickle بازسازی شد و با result.json برابر است.'
+
+
+def boundary(payload, expected):
+    """Whether a case exercises an empty, zero, negative or invalid input."""
+    if isinstance(expected, dict) and 'error' in expected:
         return True
-    if not close(actual, expected): return False
-    if key in ('weather','advanced-sales'):
-        return png_valid(unpack(files,'chart.png'))
-    if key == 'cleaning' and 'error' not in expected:
-        rows = list(csv.DictReader(io.StringIO(unpack(files,'cleaned.csv').decode())))
-        original = list(csv.DictReader(io.StringIO(payload['csv'])))
-        if len(rows)!=len(original): return False
-        for a,b in zip(rows,original):
-            if set(a)!=set(b) or a['name']!=b['name']: return False
-            for column in ('age','score'):
-                if not close(float(a[column]), float(b[column]) if b[column]!='' else expected['means'][column]): return False
-    return True
+    return boundary_value(payload)
+
+
+def boundary_value(value):
+    if isinstance(value, str):
+        return value.strip() == ''
+    if isinstance(value, bool):
+        return False
+    if isinstance(value, (int, float)):
+        return value <= 0
+    if isinstance(value, list):
+        return len(value) == 0 or any(boundary_value(item) for item in value)
+    if isinstance(value, dict):
+        if len(value) == 0:
+            return True
+        # A CSV that carries only its header has no rows to compute over.
+        if isinstance(value.get('csv'), str) and len([line for line in value['csv'].splitlines() if line.strip()]) <= 1:
+            return True
+        return any(boundary_value(item) for item in value.values())
+    return False
+
+
+def _pending(out, total):
+    while len(out) < total:
+        out.append({'passed': None, 'detail': '', 'execution_state': 'pending'})
+    return out[:total]
+
+
+def _failure(runs, index, message):
+    return {'passed': False, 'detail': 'ورودی ' + fa(index + 1) + ': ' + message, 'execution_state': runs[index][2]['state']}
+
+
+def model_criteria(key, runs, total):
+    """The catalogue criteria of a machine-learning challenge, evaluated in order."""
+    classification = key in CLASSIFICATION_KEYS
+    out = []
+    problem = None
+    for index, (payload, expected, run, actual) in enumerate(runs):
+        if run['state'] != 'succeeded':
+            problem = _failure(runs, index, 'اجرای برنامه با وضعیت «' + STATE_FA.get(run['state'], 'ناموفق') + '» پایان یافت.')
+            break
+        if actual is None:
+            problem = _failure(runs, index, 'فایل result.json ساخته نشد یا خوانده نشد.')
+            break
+        issue = predictions_problem(actual, expected, classification)
+        if issue:
+            problem = _failure(runs, index, issue)
+            break
+    if problem:
+        out.append(problem)
+        return _pending(out, total)
+    out.append({'passed': True, 'detail': 'خروجی همهٔ تقسیم‌ها ساختار قرارداد را دارد.', 'execution_state': 'succeeded'})
+    for index in range(2):
+        if index >= len(runs):
+            out.append({'passed': False, 'detail': 'تقسیم آزمون اجرا نشد.', 'execution_state': 'cancelled'})
+            return _pending(out, total)
+        payload, expected, run, actual = runs[index]
+        passed, detail = metric(key, actual, expected)
+        out.append({'passed': passed, 'detail': 'تقسیم ' + fa(index + 1) + ': ' + detail, 'execution_state': run['state']})
+        if not passed:
+            return _pending(out, total)
+    if key == 'pipeline':
+        payload, expected, run, actual = runs[0]
+        passed, detail = model_reconstruction(payload, actual, run['files'])
+        out.append({'passed': passed, 'detail': detail, 'execution_state': run['state']})
+        if not passed:
+            return _pending(out, total)
+    return _pending(out, total)
+
+
+def beginner_criteria(key, runs, total):
+    """The catalogue criteria of a beginner challenge, evaluated in order."""
+    out = []
+    problem = None
+    for index, (payload, expected, run, actual) in enumerate(runs):
+        if run['state'] != 'succeeded':
+            problem = _failure(runs, index, 'اجرای برنامه با وضعیت «' + STATE_FA.get(run['state'], 'ناموفق') + '» پایان یافت.')
+            break
+        if actual is None:
+            problem = _failure(runs, index, 'فایل result.json ساخته نشد یا خوانده نشد.')
+            break
+        if not shape(actual, expected):
+            problem = _failure(runs, index, 'ساختار یا نوع خروجی با قرارداد برابر نیست.')
+            break
+    if problem:
+        out.append(problem)
+        return _pending(out, total)
+    out.append({'passed': True, 'detail': 'خروجی همهٔ ورودی‌ها ساختار قرارداد را دارد.', 'execution_state': 'succeeded'})
+    ordinary = [item for item in enumerate(runs) if not boundary(item[1][0], item[1][1])]
+    edge = [item for item in enumerate(runs) if boundary(item[1][0], item[1][1])]
+    for index, (payload, expected, run, actual) in ordinary:
+        if not close(actual, expected):
+            out.append(_failure(runs, index, 'مقدارهای خروجی با پاسخ درست برابر نیست.'))
+            return _pending(out, total)
+    out.append({'passed': True, 'detail': 'محاسبهٔ همهٔ ورودی‌های عادی درست است.', 'execution_state': 'succeeded'})
+    for index, (payload, expected, run, actual) in edge:
+        if not close(actual, expected):
+            out.append(_failure(runs, index, 'حالت مرزی یا ورودی نامعتبر درست مدیریت نشد.'))
+            return _pending(out, total)
+    out.append({'passed': True, 'detail': 'حالت‌های مرزی و ورودی نامعتبر درست مدیریت شدند.', 'execution_state': 'succeeded'})
+    return _pending(out, total)
+
+
+def validate(key, payload, actual, expected, files):
+    """One case, one boolean: the check a caller made before criteria were named."""
+    if key in MODEL_KEYS:
+        if predictions_problem(actual, expected, key in CLASSIFICATION_KEYS):
+            return False
+        if not metric(key, actual, expected)[0]:
+            return False
+        if key == 'pipeline' and not model_reconstruction(payload, actual, files)[0]:
+            return False
+        return True
+    return close(actual, expected)
 
 
 def grade(job, execute, image, cancelled):
@@ -251,29 +413,40 @@ def grade(job, execute, image, cancelled):
     if spec['version'] != version():
         return {'state': 'infrastructure_error', 'stdout': '', 'stderr': 'Curriculum version mismatch.', 'files': {}}
     definition = next(item for item in definitions() if item['key'] == spec['key'])
-    checks, last = [], None
+    criteria = definition['criteria']
     seed = int(hashlib.sha256(job['id'].encode()).hexdigest()[:16], 16)
     started = time.monotonic()
-    for index, (payload, expected) in enumerate(cases(spec['key'], seed)):
+    runs, last = [], None
+    for payload, expected in cases(spec['key'], seed):
         if cancelled():
             return {'state': 'cancelled', 'stdout': '', 'stderr': '', 'files': {}}
-        if time.monotonic()-started > 120:
-            return {'state':'timeout','stdout':'','stderr':'Assessment time budget exceeded.','files':{}}
-        files = {k: v for k, v in job['files'].items() if k in ('main.py','requirements.txt')}
+        if time.monotonic() - started > 120:
+            return {'state': 'timeout', 'stdout': '', 'stderr': 'Assessment time budget exceeded.', 'files': {}}
+        files = {k: v for k, v in job['files'].items() if k in ('main.py', 'requirements.txt')}
         files['request.json'] = pack(json.dumps(payload, allow_nan=False))
         # Expectations, holdout labels and verdict logic never enter the sandbox.
-        run = execute({**job, 'files': files, 'entrypoint': 'main.py'}, image, lambda: cancelled() or time.monotonic()-started>120)
+        run = execute({**job, 'files': files, 'entrypoint': 'main.py'}, image, lambda: cancelled() or time.monotonic() - started > 120)
         last = run
         if run['state'] in ('infrastructure_error', 'cancelled'):
             return run
-        passed = False
+        actual = None
         if run['state'] == 'succeeded':
             try:
-                actual = json.loads(unpack(run['files'],'result.json'))
-                passed = validate(spec['key'], payload, actual, expected, run['files'])
+                actual = json.loads(unpack(run['files'], 'result.json'))
             except (ValueError, KeyError, TypeError, OverflowError, ZeroDivisionError, zlib.error, UnicodeError):
-                pass
-        checks.append({'name': f"معیار {index+1}: صحت پاسخ پروژهٔ «{definition['title']}»؛ {definition['output']}", 'passed': passed, 'execution_state': run['state']})
+                actual = None
+        runs.append((payload, expected, run, actual))
+        # The first criterion needs a readable answer from every split, so a run
+        # that already failed cannot be rescued by spending the sandbox on the
+        # splits after it.
+        if actual is None:
+            break
+    evaluate = model_criteria if spec['key'] in MODEL_KEYS else beginner_criteria
+    verdicts = evaluate(spec['key'], runs, len(criteria))
+    checks = [{'id': 'c' + str(index + 1), 'order': index + 1, 'name': criteria[index],
+               'passed': verdict['passed'], 'execution_state': verdict['execution_state'], 'detail': verdict['detail']}
+              for index, verdict in enumerate(verdicts)]
     return {'state': 'succeeded', 'stdout': (last or {}).get('stdout', ''), 'stderr': (last or {}).get('stderr', ''),
-            'files': {k:v for k,v in (last or {}).get('files', {}).items() if k in ('result.json','chart.png','cleaned.csv','model.json')},
-            'assessment': {'key': spec['key'], 'version': spec['version'], 'passed': bool(checks) and all(c['passed'] for c in checks), 'checks': checks}}
+            'files': {k: v for k, v in (last or {}).get('files', {}).items() if k in ('result.json', 'chart.png', 'cleaned.csv', 'model.json')},
+            'assessment': {'key': spec['key'], 'version': spec['version'],
+                           'passed': bool(checks) and all(check['passed'] is True for check in checks), 'checks': checks}}

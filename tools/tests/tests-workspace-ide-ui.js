@@ -181,42 +181,6 @@ const sideOpen = h => q(h, '[data-ws-workbench]').dataset.sidebar === 'open';
     assert.strictEqual(q(h, '.ws-term-id__eyebrow'), null, 'no English product line sits above the title');
   });
 
-  await test('a run result opens the evaluation report with the server criteria', async () => {
-    const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
-    const h = boot({fetch: url => {
-      if (/\/workspace\/run-state/.test(url)) return {body: {
-        state: 'succeeded', stdout: 'ok\n', stderr: '', exit_code: 0, xp_awarded: 60, xp: 60,
-        files: {'chart.png': {kind: 'file', data: png}},
-        assessment: {passed: false, version: 'v', key: 'k', checks: [
-          {name: 'معیار ۱: صحت پاسخ', passed: true, execution_state: 'succeeded'},
-          {name: 'معیار ۲: دقت مدل', passed: false, execution_state: 'succeeded'},
-        ]},
-      }};
-      if (/\/workspace\/run(\?|$)/.test(url)) return {body: {local_id: 9}};
-      return null;
-    }});
-    await drain();
-    q(h, '[data-ws-action="run"]').click();
-    await drain(); await sleep(20); await drain(); await sleep(20); await drain();
-    const section = q(h, '[data-ws-assessment]');
-    assert.strictEqual(section.hidden, false, 'the run reports its assessment');
-    q(h, '[data-ws-assessment-open]').click();
-    const dialog = q(h, '[data-ws-eval-dialog]');
-    assert.strictEqual(dialog.open, true, 'the report dialog opens');
-    const criteria = dialog.querySelectorAll('.ws-eval-criterion');
-    assert.strictEqual(criteria.length, 2, 'one row per server criterion');
-    assert.ok(criteria[0].textContent.includes('معیار ۱'), 'the first criterion keeps its name');
-    assert.strictEqual(criteria[0].dataset.passed, 'true', 'and its own verdict');
-    assert.strictEqual(criteria[1].dataset.passed, 'false', 'the failed one is not shown as passed');
-    const summary = dialog.querySelector('[data-ws-eval-summary]').textContent;
-    assert.ok(summary.includes('۵۰٪'), 'the success percentage is the real ratio: ' + summary);
-    const toggle = criteria[1].querySelectorAll('.ws-eval-criterion__toggle')[0];
-    const body = criteria[1].querySelectorAll('.ws-eval-criterion__body')[0];
-    assert.strictEqual(body.hidden, true, 'details start folded');
-    toggle.click();
-    assert.strictEqual(body.hidden, false, 'and open on demand');
-  });
-
   await test('an output plot opens the preview dialog, not a raw link', async () => {
     const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
     const h = boot({fetch: url => {

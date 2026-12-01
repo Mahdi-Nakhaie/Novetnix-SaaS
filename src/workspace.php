@@ -477,8 +477,17 @@ function ws_run_sync(array $run,int $userId): array {
         // assuming zero would silently make unpaid runs.
         ws_usage_settle($userId,'run',(string)$run['request_key'],$state,$elapsed>0?$elapsed:$reserve,$reserve);
     }
-    $awarded=!empty($run['assessment_key']) && lp_grant($run,$result,$userId);
-    return array_replace($result,['local_id'=>(int)$run['id'],'revision'=>(int)$run['revision'],'xp_awarded'=>$awarded]);
+    // Evaluation only reports. The reward is collected by an explicit request
+    // of its own, so the panel can show the criteria verdict before anything is
+    // written and the same run can never be paid twice.
+    if (isset($result['assessment']) && is_array($result['assessment']) && $run['assessment_key']!==null) {
+        $definition=lp_definition((int)q('SELECT catalog_index FROM projects WHERE id=?',[$run['project_id']])->fetchColumn());
+        $completion=$definition ? lp_completion($userId,(string)$definition['key']) : false;
+        $result['assessment']['xp']=$definition ? (int)$definition['xp'] : 0;
+        $result['assessment']['claimed']=$completion!==false;
+        $result['assessment']['claimable']=($result['assessment']['passed'] ?? false) && $completion===false;
+    }
+    return array_replace($result,['local_id'=>(int)$run['id'],'revision'=>(int)$run['revision'],'xp_awarded'=>isset($result['assessment']['claimed']) && $result['assessment']['claimed']]);
 }
 function ws_get(string $path): never {
     foreach ($_GET as $value) if (!is_string($value)) ws_fail('پارامتر درخواست معتبر نیست.');
@@ -592,7 +601,7 @@ function ws_get(string $path): never {
         // would refuse or hide what it would allow.
         $liveProjects=(int)q('SELECT COUNT(*) FROM project_workspaces w JOIN projects p ON p.id=w.project_id WHERE p.user_id=? AND w.deleted_at IS NULL',[$userId])->fetchColumn();
         $usage=ws_usage_snapshot($u,$userId);
-        ws_reply(200,['id'=>(int)$row['project_id'],'pending_run'=>$pending?:null,'revision'=>(int)$row['revision'],'title'=>$row['title'],'files'=>(object)$material,'dataset_paths'=>array_keys(hf_refs((int)$row['project_id'])),'entrypoint'=>$row['entrypoint'] ?? 'main.py','multi_file'=>entitlement_multi_file_detail($u,$sources),'runner_ready'=>ws_runner_ready(),'plan'=>entitlement_current($u),'capabilities'=>entitlement_workspace_capabilities($u),'editor'=>editor_bundle($u)+['formatter_ready'=>editor_formatter_ready()],'budget'=>entitlement_run_budget($u,$userId),'plan_status'=>ws_plan_status($u,$userId),'versions'=>entitlement_versions_detail($u),'terminal'=>entitlement_terminal_detail($u),'usage'=>$usage,'projects'=>['open'=>$liveProjects,'limit'=>ws_limits($u)['projects']]]);
+        ws_reply(200,['id'=>(int)$row['project_id'],'pending_run'=>$pending?:null,'revision'=>(int)$row['revision'],'title'=>$row['title'],'files'=>(object)$material,'dataset_paths'=>array_keys(hf_refs((int)$row['project_id'])),'entrypoint'=>$row['entrypoint'] ?? 'main.py','challenge'=>lp_challenge(lp_definition((int)$row['catalog_index']),$userId),'multi_file'=>entitlement_multi_file_detail($u,$sources),'runner_ready'=>ws_runner_ready(),'plan'=>entitlement_current($u),'capabilities'=>entitlement_workspace_capabilities($u),'editor'=>editor_bundle($u)+['formatter_ready'=>editor_formatter_ready()],'budget'=>entitlement_run_budget($u,$userId),'plan_status'=>ws_plan_status($u,$userId),'versions'=>entitlement_versions_detail($u),'terminal'=>entitlement_terminal_detail($u),'usage'=>$usage,'projects'=>['open'=>$liveProjects,'limit'=>ws_limits($u)['projects']]]);
     } catch (WsRestoreRefused $e) { ws_reply($e->status,['error'=>$e->getMessage(),'code'=>$e->reason]); }
     catch (EditorCapabilityRefused $e) { ws_reply(403,['error'=>$e->getMessage(),'code'=>'editor_capability']); }
     catch (WsHistoryRefused $e) { ws_fail($e->getMessage(),$e->status); }
@@ -819,6 +828,15 @@ function ws_post(string $path): never {
         if ($path==='workspace/delete') ws_reply(200,ws_archive($userId,(int)($_POST['id'] ?? 0),(int)($_POST['revision'] ?? 0)));
         if ($path==='workspace/restore') ws_reply(200,ws_restore($userId,(int)($_POST['id'] ?? 0),(int)($_POST['revision'] ?? 0)));
         $id=(int)($_POST['id'] ?? 0); $row=ws_owned($userId,$id); $revision=(int)($_POST['revision'] ?? 0);
+        // Collecting a challenge reward. The client sends only the run it wants
+        // paid; the amount, the ownership and the verdict are all re-read on the
+        // server, so a forged amount or a replayed request changes nothing.
+        if ($path==='workspace/claim-xp') {
+            if (array_diff(array_keys($_POST),['csrf','id','revision','run_id'])) throw new InvalidArgumentException('فیلد ناشناخته در درخواست وجود دارد.');
+            $runId=filter_var($_POST['run_id'] ?? '',FILTER_VALIDATE_INT);
+            if ($runId===false || $runId<1) throw new InvalidArgumentException('شناسهٔ اجرا معتبر نیست.');
+            ws_reply(200,lp_claim($userId,$id,(int)$runId));
+        }
         if ($path==='workspace/version-restore') {
             if (array_diff(array_keys($_POST),['csrf','id','revision','version'])) throw new InvalidArgumentException('فیلد ناشناخته در درخواست وجود دارد.');
             ws_reply(200,ws_version_restore($userId,$id,$revision,(int)($_POST['version'] ?? 0)));

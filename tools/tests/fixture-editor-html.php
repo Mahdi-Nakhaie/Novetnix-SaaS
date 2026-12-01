@@ -18,8 +18,19 @@ if (!$user) {
     $user = q('SELECT * FROM users WHERE id=?',[$uid])->fetch();
 }
 $uid = (int)$user['id'];
-$pid = (int)q('SELECT w.project_id FROM project_workspaces w JOIN projects p ON p.id=w.project_id WHERE p.user_id=? AND w.deleted_at IS NULL LIMIT 1',[$uid])->fetchColumn();
-if (!$pid) $pid = ws_create($uid,0,'fixture project');
+// A challenge project renders the evaluation surface (the criteria, the runbar
+// assessment button); a plain project renders the same page without it. The
+// evaluation suite asks for the challenge shape explicitly rather than making
+// every other suite carry it.
+$challenge = getenv('FIXTURE_CHALLENGE') === '1';
+$pid = 0;
+if ($challenge) {
+    $pid = (int)q('SELECT w.project_id FROM project_workspaces w JOIN projects p ON p.id=w.project_id WHERE p.user_id=? AND p.catalog_index>=100 AND w.deleted_at IS NULL LIMIT 1',[$uid])->fetchColumn();
+    if (!$pid) $pid = ws_create($uid,0,PROJECTS[0]['title'],100,lp_starter(PROJECTS[0]));
+} else {
+    $pid = (int)q('SELECT w.project_id FROM project_workspaces w JOIN projects p ON p.id=w.project_id WHERE p.user_id=? AND p.catalog_index<100 AND w.deleted_at IS NULL LIMIT 1',[$uid])->fetchColumn();
+    if (!$pid) $pid = ws_create($uid,0,'fixture project');
+}
 
 ob_start();
 ws_editor($user,$pid);

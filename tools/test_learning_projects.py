@@ -12,6 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'curriculum'))
 import grading
 PHP = os.environ.get('PHP_BIN') or shutil.which('php')
+CATALOG = json.loads((ROOT / 'curriculum/catalog.json').read_text(encoding='utf-8'))
 
 
 def reference_executor(job, image, cancelled):
@@ -74,14 +75,14 @@ class CompletionTests(unittest.TestCase):
     def run_case(self, modification=''):
         with tempfile.TemporaryDirectory(dir=ROOT / 'storage/tooling/tmp') as directory:
             script = r'''
-require '/project/src/app.php';
+require __APP__;
 q("INSERT INTO users(phone,name,phone_verified_at) VALUES ('09990000111','Student',1),('09990000112','Other',1)");
 $d=PROJECTS[0]; $id=ws_create(1,0,$d['title'],100,lp_starter($d));
 $w=ws_owned(1,$id);
 $result=['state'=>'succeeded','assessment'=>['key'=>$d['key'],'version'=>lp_version(),'passed'=>true,'checks'=>[['name'=>'case','passed'=>true,'execution_state'=>'succeeded']]]];
 q("INSERT INTO workspace_runs(project_id,request_key,revision,entrypoint,snapshot_json,remote_id,state,result_json,assessment_key,assessment_version) VALUES (?, 'fixture', 1, 'main.py', ?, 'trusted-fixture', 'succeeded', ?, ?, ?)",[$id,$w['files_json'],json_encode($result,JSON_THROW_ON_ERROR),$d['key'],lp_version()]);
 $run=ws_run_owned(1,1);
-'''
+'''.replace('__APP__', json.dumps(str(ROOT / 'src/app.php')))
             action = "echo json_encode([lp_grant($run,$result,1),lp_grant($run,$result,1),lp_xp(1),lp_xp(2),(int)q('SELECT COUNT(*) FROM activities')->fetchColumn()]);"
             proc = subprocess.run([PHP, '-r', script+modification+action], env=dict(os.environ, DB_DSN='sqlite:'+str(Path(directory)/'test.sqlite')), capture_output=True, text=True, timeout=20)
             self.assertEqual(proc.returncode, 0, proc.stderr)
@@ -101,6 +102,63 @@ $run=ws_run_owned(1,1);
 
     def test_wrong_project_result_fails(self):
         self.assertEqual(self.run_case("$result['assessment']['key']='other';"), [False, False, 0, 0, 0])
+
+
+@unittest.skipUnless(PHP, 'PHP unavailable')
+class ClaimTests(unittest.TestCase):
+    """Collecting the reward is its own request, and the only writer of XP."""
+
+    def claim_case(self, modification=''):
+        with tempfile.TemporaryDirectory(dir=ROOT / 'storage/tooling/tmp') as directory:
+            script = r'''
+require __APP__;
+q("INSERT INTO users(phone,name,phone_verified_at) VALUES ('09990000221','Student',1)");
+$d=PROJECTS[0]; $id=ws_create(1,0,$d['title'],100,lp_starter($d));
+$w=ws_owned(1,$id);
+$checks=[]; foreach ($d['criteria'] as $i=>$name) $checks[]=['id'=>'c'.($i+1),'order'=>$i+1,'name'=>$name,'passed'=>true,'execution_state'=>'succeeded','detail'=>''];
+$result=['state'=>'succeeded','assessment'=>['key'=>$d['key'],'version'=>lp_version(),'passed'=>true,'xp'=>999999,'checks'=>$checks]];
+q("INSERT INTO workspace_runs(project_id,request_key,revision,entrypoint,snapshot_json,remote_id,state,result_json,assessment_key,assessment_version) VALUES (?, 'fixture', 1, 'main.py', ?, 'trusted-fixture', 'succeeded', ?, ?, ?)",[$id,$w['files_json'],json_encode($result,JSON_THROW_ON_ERROR),$d['key'],lp_version()]);
+$other=ws_create(1,0,'second project');
+'''.replace('__APP__', json.dumps(str(ROOT / 'src/app.php')))
+            # A refusal is the product's answer, not a crash: each claim is
+            # caught so the test can assert what the server decided.
+            action = ("$out=[]; "
+                      "try { $out[]=lp_claim(1,$id,1); } catch (InvalidArgumentException $e) { $out[]=['refused'=>$e->getMessage()]; } "
+                      "try { $out[]=lp_claim(1,$id,1); } catch (InvalidArgumentException $e) { $out[]=['refused'=>$e->getMessage()]; } "
+                      "$out[]=lp_xp(1); $out[]=(int)q('SELECT COUNT(*) FROM project_completions')->fetchColumn(); "
+                      "try { lp_claim(1,$other,1); $out[]='accepted'; } catch (InvalidArgumentException $e) { $out[]='refused'; } "
+                      "echo json_encode($out);")
+            proc = subprocess.run([PHP, '-r', script + modification + action], env=dict(os.environ, DB_DSN='sqlite:' + str(Path(directory) / 'test.sqlite')), capture_output=True, text=True, timeout=20)
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            return json.loads(proc.stdout)
+
+    def test_claim_awards_the_catalogue_amount_once(self):
+        first, second, total, rows, foreign = self.claim_case()
+        self.assertTrue(first['awarded'])
+        self.assertFalse(first['already'])
+        # The amount is the catalogue's, not the one stored in the run result.
+        self.assertEqual(first['xp'], CATALOG[0]['xp'])
+        self.assertEqual(total, CATALOG[0]['xp'])
+        self.assertEqual(rows, 1)
+        self.assertFalse(second['awarded'])
+        self.assertTrue(second['already'])
+        self.assertEqual(second['total'], CATALOG[0]['xp'])
+        self.assertEqual(foreign, 'refused')
+
+    def test_a_run_that_did_not_pass_earns_nothing(self):
+        first, second, total, rows, foreign = self.claim_case("$result['assessment']['passed']=false; q('UPDATE workspace_runs SET result_json=?',[json_encode($result,JSON_THROW_ON_ERROR)]);")
+        self.assertIn('refused', first)
+        self.assertEqual((rows, total), (0, 0))
+
+    def test_a_stale_assessment_version_earns_nothing(self):
+        first, second, total, rows, foreign = self.claim_case("$result['assessment']['version']=str_repeat('0',64); q('UPDATE workspace_runs SET result_json=?',[json_encode($result,JSON_THROW_ON_ERROR)]);")
+        self.assertIn('refused', first)
+        self.assertEqual((rows, total), (0, 0))
+
+    def test_a_single_failed_criterion_earns_nothing(self):
+        first, second, total, rows, foreign = self.claim_case("$result['assessment']['checks'][1]['passed']=false; q('UPDATE workspace_runs SET result_json=?',[json_encode($result,JSON_THROW_ON_ERROR)]);")
+        self.assertIn('refused', first)
+        self.assertEqual((rows, total), (0, 0))
 
 
 if __name__ == '__main__':

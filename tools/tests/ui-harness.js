@@ -290,6 +290,13 @@ function boot(opts = {}) {
       runtime: {runs: 0, peak_memory_bytes: 0, cpu_millis: 0, memory_mb: 512},
       concurrency: {active: 0, limit: 3}, projects: {active: 1, archived: 0, total: 1, limit: 10},
       run_budget: {limit: 50, used: 2, remaining: 48, reset_at: null}, plan_status: {read_only: false},
+      cards: [
+        {id: 'storage', label: 'فضای ذخیره‌سازی', value: '۲ کیلوبایت', caption: '۲ کیلوبایت از ۱۰ مگابایت', percent: 0, state: 'ok', note: 'پروژه‌ها ۱ کیلوبایت'},
+        {id: 'files', label: 'فایل‌ها', value: '۳ فایل', caption: 'بزرگ‌ترین فایل ۱ کیلوبایت از سقف ۱ مگابایت', percent: 0, state: 'ok', note: ''},
+        {id: 'projects', label: 'پروژه‌های فعال', value: '۱ از ۱۰', caption: 'سقف پروژهٔ فعال این پلن', percent: 10, state: 'ok', note: ''},
+        {id: 'memory', label: 'حافظهٔ هر اجرا', value: '۵۱۲ مگابایت', caption: '', percent: null, state: 'none', note: ''},
+      ],
+      plan_card: {plan: 'pro', name: 'پرو', state: 'active', starts_at: '2026-11-01 00:00:00', expires_at: '2026-12-01 00:00:00', note: 'فعال تا ۱۴۰۵/۰۹/۱۰'},
     } :
     /workspace\/terminal-(open|state)/.test(url) ? {id: 's1', state: 'open', remaining: 10, policy: {enabled: true, plan: 'pro', seconds: 60}} :
     /\/workspace\/commit-detail\?/.test(url) ? {
@@ -356,7 +363,12 @@ function boot(opts = {}) {
      usage: {plan: 'pro', storage: {used: 2048, limit: 10485760, project_bytes: 1024, version_bytes: 512, history_bytes: 512}, file: {count: 1, largest: 30, limit: 1048576},
        processing: {seconds: 30, duration_seconds: 2592000, failed_runs: 0, failed_seconds: 0}, runtime: {runs: 1, peak_memory_bytes: 1024, cpu_millis: 0, memory_mb: 512},
        concurrency: {active: 0, limit: 3}, projects: {active: 1, archived: 0, total: 1, limit: 10}, run_budget: {limit: 50, used: 1, remaining: 49, reset_at: null}, plan_status: {read_only: false}},
-     projects: {open: 1, limit: 10}, multi_file: {granted: true, limit: null, files: 1, multi_file: false, blocked: false}, plan_status: {read_only: false}};
+     projects: {open: 1, limit: 10}, multi_file: {granted: true, limit: null, files: 1, multi_file: false, blocked: false}, plan_status: {read_only: false},
+     challenge: {key: 'py-hello', title: 'چالش نمونه', xp: 25, completed: false, collected_xp: 0, total_xp: 0, criteria: [
+       {id: 'c1', order: 1, title: 'ساختار و نوع خروجی با قرارداد چالش برابر است.'},
+       {id: 'c2', order: 2, title: 'محاسبه برای همهٔ ورودی‌های عادی درست است.'},
+       {id: 'c3', order: 3, title: 'حالت‌های مرزی و ورودی نامعتبر درست مدیریت می‌شوند.'},
+     ]}};
   async function fetch(url, init) {
     calls.push({url, body: init && init.body});
     // The token covers the whole answer, including a test that makes it slow:

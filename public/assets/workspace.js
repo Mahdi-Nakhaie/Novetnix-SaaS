@@ -540,6 +540,7 @@
   let openCommitDialog = null;
   let multiFileState = null, runBudget = null, planInfo = null, capabilities = null, planStatus = null;
   let usageSnapshot = null, usageAt = 0, versionPolicy = null, terminalPolicy = null, projectCounts = null;
+  let challengeInfo = null;
   // The server decides multi-file access; the editor only reports it, so a
   // plan change is never something the browser can talk its way around.
   function renderMultiFile(info) {
@@ -1153,6 +1154,7 @@
     // point the next run at a different file.
     runBudget = state.budget || null; planInfo = state.plan || null; capabilities = state.capabilities || null; planStatus = state.plan_status || null;
     usageSnapshot = state.usage || null;
+    challengeInfo = state.challenge || null;
     versionPolicy = state.versions || versionPolicy;
     terminalPolicy = state.terminal || terminalPolicy;
     projectCounts = state.projects || null;
@@ -1274,12 +1276,15 @@
         assessment.hidden = !state.assessment;
         const checks = root.querySelector('[data-ws-checks]'); checks.replaceChildren();
         if (state.assessment) {
-          root.querySelector('[data-ws-assessment-title]').textContent = state.assessment.passed ? (state.xp_awarded ? 'ارزیابی موفق؛ امتیاز ثبت شد.' : 'ارزیابی موفق؛ امتیاز قبلاً ثبت شده یا نسخه تغییر کرده است.') : 'ارزیابی ناموفق؛ معیارها را بررسی و دوباره تلاش کن.';
+          const passed = state.assessment.passed === true;
+          root.querySelector('[data-ws-assessment-title]').textContent = passed ? 'ارزیابی موفق؛ همهٔ معیارها برقرار شدند.' : 'ارزیابی ناموفق؛ معیارها را بررسی و دوباره تلاش کن.';
           for (const check of state.assessment.checks || []) {
             const item = document.createElement('li');
-            item.textContent = (check.passed ? 'موفق' : 'ناموفق') + ' · ' + check.name + ' · ' + (labels[check.execution_state] || check.execution_state);
+            const verdict = check.passed === true ? 'موفق' : check.passed === false ? 'ناموفق' : 'اجرا نشد';
+            item.textContent = verdict + ' · ' + check.name;
             checks.append(item);
           }
+          presentAssessment(state.assessment);
         }
         const plots = renderPlots(state.files);
         if (plots) showPane('plots');
@@ -1891,7 +1896,9 @@
         message('خروجی پنل پاک شد؛ نتیجهٔ اجرا روی سرور تغییری نکرد.', 'info');
       }
       if (action === 'run') await startRun();
-      if (action === 'assess') await startRun('', true);
+      // Evaluation opens its report first: the challenge's criteria are shown
+      // before the run, so the learner sees what is about to be checked.
+      if (action === 'assess') { openEvaluation(true); return; }
       if (action === 'cancel' && runId) { await request('/workspace/cancel', form({run_id: runId})); await poll(); }
       if (action === 'apply' && result) {
         if (dirty) throw new Error('ابتدا تغییرات را ذخیره کنید؛ خروجی روی نسخه جدید بازنویسی نمی‌شود.');
@@ -3389,68 +3396,81 @@
     const h = Math.floor(total / 3600), m = Math.floor((total % 3600) / 60), s = total % 60;
     return h ? fa(h) + ' ساعت و ' + fa(m) + ' دقیقه' : m ? fa(m) + ' دقیقه و ' + fa(s) + ' ثانیه' : fa(s) + ' ثانیه';
   };
-  function meter(label, valueText, ratio, note, state) {
-    const card = document.createElement('div'); card.className = 'ws-meter';
-    if (state) card.dataset.state = state;
-    const head = document.createElement('div'); head.className = 'ws-meter__head';
-    const name = document.createElement('span'); name.className = 'ws-meter__label'; name.textContent = label;
-    const value = document.createElement('span'); value.className = 'ws-meter__value'; value.textContent = valueText;
-    head.append(name, value);
+  // One card, already finished by the server: the figure, the ceiling it is
+  // measured against, and the percentage its bar shows. The page never derives
+  // a percentage of its own, so the bar and the number beside it cannot drift.
+  function meter(card) {
+    const box = document.createElement('article'); box.className = 'ws-meter';
+    if (card.id) box.setAttribute('data-meter', card.id);
+    if (card.state) box.dataset.state = card.state;
+    const label = document.createElement('h3'); label.className = 'ws-meter__label'; label.textContent = card.label || '';
+    const value = document.createElement('p'); value.className = 'ws-meter__value'; value.textContent = card.value || '—';
+    box.append(label, value);
+    if (card.caption) { const caption = document.createElement('p'); caption.className = 'ws-meter__cap'; caption.textContent = card.caption; box.append(caption); }
     const bar = document.createElement('div'); bar.className = 'ws-meter__bar';
     const fill = document.createElement('span'); fill.className = 'ws-meter__fill';
-    if (typeof ratio === 'number') fill.style.width = Math.max(0, Math.min(100, Math.round(ratio * 100))) + '%';
-    bar.append(fill);
-    card.append(head, bar);
-    if (note) { const line = document.createElement('p'); line.className = 'ws-meter__note'; line.textContent = note; card.append(line); }
-    return card;
+    if (typeof card.percent === 'number') {
+      const percent = Math.max(0, Math.min(100, card.percent));
+      fill.style.width = percent + '%';
+      bar.setAttribute('role', 'progressbar');
+      bar.setAttribute('aria-valuenow', String(percent));
+      bar.setAttribute('aria-valuemin', '0');
+      bar.setAttribute('aria-valuemax', '100');
+      bar.setAttribute('aria-label', (card.label || '') + '، ' + percent + '٪');
+    }
+    bar.append(fill); box.append(bar);
+    if (card.note) { const note = document.createElement('p'); note.className = 'ws-meter__note'; note.textContent = card.note; box.append(note); }
+    return box;
+  }
+  // The plan is its own card: a running subscription is named with the dates it
+  // actually holds, and one that has ended is never dressed as active.
+  function planCard(card) {
+    const box = document.createElement('section'); box.className = 'ws-plan-card'; box.dataset.state = card.state || 'free';
+    const eyebrow = document.createElement('span'); eyebrow.className = 'ws-micro-label'; eyebrow.textContent = 'PLAN';
+    const head = document.createElement('div'); head.className = 'ws-plan-card__head';
+    const name = document.createElement('h3'); name.className = 'ws-plan-card__name'; name.textContent = card.name || '—';
+    const state = document.createElement('span'); state.className = 'ws-plan-card__state';
+    state.textContent = card.state === 'active' ? 'فعال' : card.state === 'expired' ? 'پایان‌یافته' : 'بدون اشتراک';
+    head.append(name, state);
+    box.append(eyebrow, head);
+    if (card.starts_at || card.expires_at) {
+      const facts = document.createElement('dl'); facts.className = 'ws-plan-card__facts';
+      const row = (label, value) => { const box = document.createElement('div'); const dt = document.createElement('dt'); dt.textContent = label; const dd = document.createElement('dd'); dd.textContent = value; box.append(dt, dd); return box; };
+      if (card.starts_at) facts.append(row('شروع', stampFa(card.starts_at)));
+      if (card.expires_at) facts.append(row('پایان', stampFa(card.expires_at)));
+      box.append(facts);
+    }
+    if (card.note) { const note = document.createElement('p'); note.className = 'ws-plan-card__note'; note.textContent = card.note; box.append(note); }
+    return box;
   }
   function renderUsage() {
     const grid = root.querySelector('[data-ws-meters]');
     const facts = root.querySelector('[data-ws-resource-facts]');
+    const planBox = root.querySelector('[data-ws-plan-card]');
     if (!grid || !facts) return;
     grid.replaceChildren(); facts.replaceChildren();
     const snapshot = usageSnapshot;
     if (!snapshot) return;
-    const storage = snapshot.storage || {};
-    const processing = snapshot.processing || {};
     const runtime = snapshot.runtime || {};
-    const projects = snapshot.projects || {};
-    const concurrency = snapshot.concurrency || {};
-    const budget = snapshot.run_budget || runBudget;
-    const add = (label, valueText, ratio, note, state) => grid.append(meter(label, valueText, ratio, note, state));
-    add('فضای ذخیره‌سازی', bytesLabelFa(storage.used) + ' از ' + bytesLabelFa(storage.limit), storage.limit ? storage.used / storage.limit : 0,
-      'پروژه‌ها ' + bytesLabelFa(storage.project_bytes) + ' · نسخه‌ها ' + bytesLabelFa(storage.version_bytes) + ' · تاریخچهٔ اجرا ' + bytesLabelFa(storage.history_bytes),
-      storage.limit && storage.used / storage.limit >= 1 ? 'full' : storage.limit && storage.used / storage.limit >= .85 ? 'warn' : '');
-    const spent = budget && budget.limit > 0 ? budget.limit - budget.remaining : 0;
-    add('سهمیهٔ اجرا (۵ ساعت)', budget ? fa(budget.remaining) + ' از ' + fa(budget.limit) : '—', budget && budget.limit ? spent / budget.limit : 0,
-      budget && budget.reset_at ? 'بازنشانی: ' + stampFa(budget.reset_at) : 'سقف اجرای این پلن در بازهٔ غلتان ۵ ساعته',
-      budget && budget.remaining === 0 ? 'full' : '');
-    add('زمان پردازش این ماه', durationFa(processing.seconds), processing.duration_seconds ? processing.seconds / processing.duration_seconds : 0,
-      processing.failed_runs ? fa(processing.failed_runs) + ' اجرای ناموفق · ' + durationFa(processing.failed_seconds) : 'تمام اجراهای موفق و ناموفق', '');
-    const peak = Number(runtime.peak_memory_bytes || 0);
-    add('حافظهٔ سقف Runtime', runtime.memory_mb ? fa(runtime.memory_mb) + ' مگابایت برای هر اجرا' : '—', 0,
-      peak ? 'بیشترین حافظهٔ ثبت‌شدهٔ ماه: ' + bytesLabelFa(peak) : 'سرور برای این حساب حافظهٔ اجرایی گزارش نکرده است.', runtime.memory_mb ? '' : 'locked');
-    const cpuMs = Number(runtime.cpu_millis || 0);
-    add('پردازندهٔ مصرف‌شده', cpuMs ? durationFa(cpuMs / 1000) : 'بدون داده', 0,
-      runtime.runs ? 'در ' + fa(runtime.runs) + ' اجرای ثبت‌شدهٔ این ماه' : 'هنوز اجرایی ثبت نشده است.', cpuMs ? '' : 'locked');
-    add('اجرای هم‌زمان', fa(concurrency.active) + ' از ' + fa(concurrency.limit), concurrency.limit ? concurrency.active / concurrency.limit : 0,
-      'سقف هم‌زمانی این پلن', concurrency.limit && concurrency.active >= concurrency.limit ? 'full' : '');
-    const active = projects.active !== undefined ? projects.active : (projectCounts ? projectCounts.open : null);
-    const projectLimit = projects.limit !== undefined ? projects.limit : (projectCounts ? projectCounts.limit : null);
-    add('پروژه‌های فعال', active === null ? '—' : fa(active) + (projectLimit ? ' از ' + fa(projectLimit) : ''), projectLimit ? active / projectLimit : 0,
-      projects.archived ? fa(projects.archived) + ' پروژه در سطل بازیافت (بخشی از سهمیه)' : 'سقف پروژهٔ فعال این پلن', projectLimit && active >= projectLimit ? 'warn' : '');
-    const live = document.createElement('div'); live.className = 'ws-meter';
-    const liveHead = document.createElement('div'); liveHead.className = 'ws-meter__head';
-    const liveLabel = document.createElement('span'); liveLabel.className = 'ws-meter__label'; liveLabel.textContent = 'زمان اجرای جاری';
-    const liveValue = document.createElement('span'); liveValue.className = 'ws-meter__value'; liveValue.dataset.wsRuntimeClock = ''; liveValue.textContent = runStartedAt ? ((performance.now() - runStartedAt) / 1000).toFixed(1) + 's' : '—';
-    liveHead.append(liveLabel, liveValue);
+    const cards = Array.isArray(snapshot.cards) ? snapshot.cards : [];
+    for (const card of cards) grid.append(meter(card));
+    if (planBox) {
+      planBox.replaceChildren();
+      if (snapshot.plan_card) { planBox.append(planCard(snapshot.plan_card)); planBox.hidden = false; } else planBox.hidden = true;
+    }
+    const live = document.createElement('article'); live.className = 'ws-meter'; live.dataset.meter = 'live'; live.dataset.state = 'live';
+    const liveLabel = document.createElement('h3'); liveLabel.className = 'ws-meter__label'; liveLabel.textContent = 'زمان اجرای جاری';
+    const liveValue = document.createElement('p'); liveValue.className = 'ws-meter__value'; liveValue.dataset.wsRuntimeClock = ''; liveValue.textContent = runStartedAt ? ((performance.now() - runStartedAt) / 1000).toFixed(1) + 's' : '—';
     const liveNote = document.createElement('p'); liveNote.className = 'ws-meter__note';
     liveNote.textContent = runStartedAt ? 'اجرای در جریان؛ از لحظهٔ ارسال درخواست' : (result && result.usage && result.usage.elapsed_seconds !== undefined ? 'آخرین اجرا: ' + durationFa(result.usage.elapsed_seconds) : 'اجرایی در جریان نیست.');
-    live.append(liveHead, liveNote);
+    live.append(liveLabel, liveValue, liveNote);
     grid.append(live);
+    const peak = Number(runtime.peak_memory_bytes || 0);
+    const cpuMs = Number(runtime.cpu_millis || 0);
     const factRows = [
-      ['پلن فعال', planLabel((planInfo && planInfo.plan) || snapshot.plan)],
-      ['فایل‌ها', snapshot.file && snapshot.file.limit ? fa(snapshot.file.count) + ' فایل · بزرگ‌ترین ' + bytesLabelFa(snapshot.file.largest) + ' از ' + bytesLabelFa(snapshot.file.limit) : '—'],
+      ['حافظهٔ هر اجرا', runtime.memory_mb ? fa(runtime.memory_mb) + ' مگابایت' : '—'],
+      ['بیشترین حافظهٔ این ماه', peak ? bytesLabelFa(peak) : '—'],
+      ['پردازندهٔ مصرف‌شده', cpuMs ? durationFa(cpuMs / 1000) : '—'],
       ['نسخه‌ها', versionPolicy ? (versionPolicy.enabled ? (versionPolicy.limit ? 'تا ' + fa(versionPolicy.limit) + ' نسخه' : 'نامحدود') : 'در این پلن فعال نیست') : '—'],
       ['ترمینال', terminalPolicy ? (terminalPolicy.enabled ? (terminalPolicy.full ? 'کامل' : 'محدود') : 'در این پلن فعال نیست') : '—'],
       ['اجرای چندفایلی', multiFileState ? (multiFileState.granted ? (multiFileState.limit === null ? 'کامل' : 'تا ' + fa(multiFileState.limit) + ' فایل') : 'فقط فایل ورودی') : '—'],
@@ -3463,10 +3483,13 @@
       if (value === '—' || value === 'در این پلن فعال نیست') dd.dataset.state = 'locked';
       box.append(dt, dd); facts.append(box);
     }
+    // The status line belongs to loading and failure only; a successful read
+    // has nothing to say, so it takes no room.
     const status = root.querySelector('[data-ws-resources-status]');
     if (status) {
       status.dataset.state = '';
-      status.textContent = snapshot.notice || 'این اعداد از سرور خوانده می‌شوند؛ سقف هر مورد را همان پلنی تعیین می‌کند که در Backend اعمال می‌شود.';
+      status.textContent = snapshot.notice || '';
+      status.hidden = !snapshot.notice;
     }
   }
   const PLAN_NAMES = {free: 'رایگان', pro: 'پرو'};
@@ -3479,7 +3502,7 @@
   async function loadResources(force) {
     const status = root.querySelector('[data-ws-resources-status]');
     if (!force && usageSnapshot && Date.now() - usageAt < 15000) { renderUsage(); return; }
-    if (status) { status.textContent = 'در حال خواندن مصرف منابع…'; status.dataset.state = 'loading'; }
+    if (status) { status.textContent = 'در حال خواندن مصرف منابع…'; status.dataset.state = 'loading'; status.hidden = false; }
     try {
       usageSnapshot = await request('/workspace/usage');
       usageAt = Date.now();
@@ -4875,68 +4898,141 @@
     if (sideSearchStatus) sideSearchStatus.textContent = 'جست‌وجوی سراسری در پروژه ویژهٔ پلن پرو است.';
   }
 
-  /* ---- Evaluation report --------------------------------------------- */
+  /* ---- Challenge evaluation ------------------------------------------- */
+  // The dialog is a stepper over the challenge's own criteria. They are shown
+  // before anything runs, in the catalogue's order, and each one takes the
+  // verdict the server returned for it — never a guess made here. A failed
+  // criterion stops the walk, and the criteria after it stay untouched.
   const evalDialog = root.querySelector('[data-ws-eval-dialog]');
+  const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+  const EVAL_LABELS = {succeeded: 'اجرا موفق', failed: 'اجرا ناموفق', timeout: 'مهلت تمام شد', memory_limit: 'سقف حافظه', cpu_limit: 'سقف پردازنده', output_limit: 'سقف خروجی', artifact_limit: 'سقف فایل خروجی', dependency_error: 'خطای وابستگی', cancelled: 'متوقف شد', program_error: 'خطای برنامه', infrastructure_error: 'خطای زیرساخت'};
   function recordAssessment(assessment, state) {
     lastAssessment = assessment || null;
     lastRunPayload = state || null;
   }
-  const EVAL_LABELS = {succeeded: 'اجرا موفق', failed: 'اجرا ناموفق', timeout: 'مهلت تمام شد', memory_limit: 'سقف حافظه', cancelled: 'متوقف شد', program_error: 'خطای برنامه'};
-  function openEvaluation() {
-    if (!evalDialog || !lastAssessment) { message('نتیجهٔ ارزیابی در دسترس نیست؛ یک بار دیگر ارزیابی را اجرا کن.', 'warning'); return; }
-    const checks = Array.isArray(lastAssessment.checks) ? lastAssessment.checks : [];
-    const passed = checks.filter(check => check.passed).length;
-    const failed = checks.length - passed;
-    const percent = checks.length ? Math.round((passed / checks.length) * 100) : 0;
-    const summary = evalDialog.querySelector('[data-ws-eval-summary]');
-    summary.replaceChildren();
-    const stat = (label, value, state) => {
-      const box = document.createElement('dl'); box.className = 'ws-eval-stat'; if (state) box.dataset.state = state;
-      const dt = document.createElement('dt'); dt.textContent = label;
-      const dd = document.createElement('dd'); dd.textContent = value;
-      box.append(dt, dd); return box;
-    };
-    summary.append(
-      stat('نتیجه', lastAssessment.passed ? 'قبول' : 'رد', lastAssessment.passed ? 'ok' : 'bad'),
-      stat('درصد موفقیت', fa(percent) + '٪'),
-      stat('معیار موفق', fa(passed)),
-      stat('معیار ناموفق', fa(failed)),
-      stat('امتیاز تجربه', lastRunPayload?.xp_awarded ? 'ثبت شد' : 'ثبت نشد', lastRunPayload?.xp_awarded ? 'ok' : '')
-    );
-    const bar = evalDialog.querySelector('[data-ws-eval-progress] span');
-    if (bar) bar.style.width = percent + '%';
+  function evalSteps() {
+    const list = evalDialog?.querySelector('[data-ws-eval-criteria]');
+    return list ? Array.from(list.children) : [];
+  }
+  function buildStepper(criteria) {
     const list = evalDialog.querySelector('[data-ws-eval-criteria]');
     list.replaceChildren();
-    if (!checks.length) {
-      const empty = document.createElement('li'); empty.className = 'ws-eval-criterion__name'; empty.textContent = 'این اجرا معیار ارزیابی برنگرداند.'; list.append(empty);
-    }
-    checks.forEach((check, index) => {
-      const item = document.createElement('li');
-      item.className = 'ws-eval-criterion'; item.dataset.passed = String(!!check.passed);
-      const head = document.createElement('div'); head.className = 'ws-eval-criterion__head';
-      const mark = document.createElement('span'); mark.className = 'ws-eval-criterion__state'; mark.textContent = check.passed ? '✓' : '!'; mark.setAttribute('aria-hidden', 'true');
-      const name = document.createElement('h3'); name.className = 'ws-eval-criterion__name'; name.textContent = check.name || ('معیار ' + fa(index + 1));
-      const toggle = document.createElement('button'); toggle.type = 'button'; toggle.className = 'ws-eval-criterion__toggle';
-      toggle.setAttribute('aria-expanded', 'false'); toggle.setAttribute('aria-label', 'جزئیات این معیار'); toggle.textContent = '▾';
-      head.append(mark, name, toggle);
-      const body = document.createElement('div'); body.className = 'ws-eval-criterion__body'; body.hidden = true;
-      const verdict = document.createElement('p'); verdict.textContent = 'وضعیت: ' + (check.passed ? 'موفق' : 'ناموفق') + ' · اجرا: ' + (EVAL_LABELS[check.execution_state] || check.execution_state || 'نامشخص');
-      body.append(verdict);
-      if (check.execution_state && check.execution_state !== 'succeeded') {
-        const reason = document.createElement('p'); reason.textContent = 'این معیار به دلیل وضعیت اجرا (' + (EVAL_LABELS[check.execution_state] || check.execution_state) + ') ارزیابی نشد یا شکست خورد.';
-        body.append(reason);
-      }
-      if (!check.passed && lastRunPayload?.stderr) {
-        const code = document.createElement('code'); code.textContent = String(lastRunPayload.stderr).split('\n').slice(-12).join('\n');
-        const label = document.createElement('p'); label.textContent = 'بخشی از خطای اجرا:';
-        body.append(label, code);
-      }
-      toggle.addEventListener('click', () => { body.hidden = !body.hidden; toggle.setAttribute('aria-expanded', String(!body.hidden)); toggle.textContent = body.hidden ? '▾' : '▴'; });
-      item.append(head, body); list.append(item);
+    (criteria || []).forEach((criterion, index) => {
+      const item = document.createElement('li'); item.className = 'ws-step'; item.dataset.state = 'pending';
+      item.setAttribute('data-criterion', criterion.id || ('c' + (index + 1)));
+      const marker = document.createElement('span'); marker.className = 'ws-step__marker';
+      const number = document.createElement('span'); number.className = 'ws-step__number'; number.textContent = fa(index + 1);
+      const icon = document.createElement('span'); icon.className = 'ws-step__icon'; icon.setAttribute('aria-hidden', 'true');
+      marker.append(number, icon);
+      const body = document.createElement('div'); body.className = 'ws-step__body';
+      const name = document.createElement('h3'); name.className = 'ws-step__name'; name.textContent = criterion.title || '';
+      const detail = document.createElement('p'); detail.className = 'ws-step__detail';
+      body.append(name, detail);
+      item.append(marker, body);
+      list.append(item);
     });
-    showDialogNode(evalDialog);
   }
-  root.querySelector('[data-ws-assessment-open]')?.addEventListener('click', openEvaluation);
+  function stepState(step, state, detail) {
+    step.dataset.state = state;
+    const icon = step.querySelector('.ws-step__icon');
+    icon.textContent = state === 'passed' ? '✓' : state === 'failed' ? '✕' : '';
+    const line = step.querySelector('.ws-step__detail');
+    line.textContent = detail || '';
+  }
+  function evalButtons() {
+    return {
+      claim: evalDialog?.querySelector('[data-ws-eval-claim]'),
+      back: evalDialog?.querySelector('[data-ws-eval-back]'),
+      result: evalDialog?.querySelector('[data-ws-eval-result]'),
+      verdict: evalDialog?.querySelector('[data-ws-eval-verdict]'),
+      xp: evalDialog?.querySelector('[data-ws-eval-xp]'),
+      lead: evalDialog?.querySelector('[data-ws-eval-lead]'),
+    };
+  }
+  function clearResult() {
+    const ui = evalButtons();
+    if (!ui.result) return;
+    ui.result.hidden = true; ui.result.dataset.state = '';
+    ui.verdict.textContent = ''; ui.xp.textContent = '';
+    if (ui.claim) { ui.claim.hidden = true; ui.claim.disabled = false; }
+    if (ui.back) ui.back.hidden = true;
+  }
+  // Revealing the checks one step at a time. The server answers in one batch,
+  // so the order and the stopping point are the server's; only the pacing is
+  // the panel's.
+  async function revealChecks(assessment) {
+    const steps = evalSteps();
+    const checks = Array.isArray(assessment.checks) ? assessment.checks : [];
+    if (!steps.length) return;
+    for (let index = 0; index < steps.length; index++) {
+      const check = checks[index];
+      if (!check) { stepState(steps[index], 'pending', 'این معیار اجرا نشد.'); continue; }
+      stepState(steps[index], 'running', 'در حال اجرا…');
+      await wait(160);
+      if (check.passed === true) stepState(steps[index], 'passed', check.detail || 'معیار برقرار است.');
+      else if (check.passed === false) { stepState(steps[index], 'failed', check.detail || 'این معیار برقرار نشد.'); return; }
+      else { stepState(steps[index], 'pending', check.detail || 'این معیار اجرا نشد.'); return; }
+    }
+  }
+  async function presentAssessment(assessment) {
+    if (!evalDialog || !evalDialog.open || !assessment) return;
+    const ui = evalButtons();
+    if (ui.lead) ui.lead.textContent = 'نتیجهٔ هر معیار از سرور خوانده شد.';
+    await revealChecks(assessment);
+    const passed = assessment.passed === true;
+    const xp = Number(assessment.xp || 0);
+    ui.result.hidden = false;
+    ui.result.dataset.state = passed ? 'passed' : 'failed';
+    ui.verdict.textContent = passed ? 'همهٔ معیارهای این چالش برقرار شدند.' : 'ارزیابی در معیار ناموفق متوقف شد؛ بقیهٔ معیارها اجرا نشدند.';
+    if (passed) {
+      ui.xp.textContent = assessment.claimed ? 'امتیاز این چالش قبلاً ثبت شده است و دوباره تخصیص نمی‌یابد.' : 'جایزهٔ این چالش ' + fa(xp) + ' XP است.';
+    } else {
+      ui.xp.textContent = 'تا وقتی همهٔ معیارها برقرار نشوند، XP تخصیص پیدا نمی‌کند.';
+    }
+    ui.claim.hidden = !(passed && assessment.claimable === true);
+    ui.claim.disabled = false;
+    ui.claim.textContent = 'دریافت ' + fa(xp) + ' XP';
+    ui.back.hidden = false;
+  }
+  function openEvaluation(start = false) {
+    if (!evalDialog) return;
+    const criteria = challengeInfo && Array.isArray(challengeInfo.criteria) && challengeInfo.criteria.length
+      ? challengeInfo.criteria
+      : (lastAssessment && Array.isArray(lastAssessment.checks) ? lastAssessment.checks.map(check => ({id: check.id, title: check.name})) : []);
+    buildStepper(criteria);
+    clearResult();
+    const ui = evalButtons();
+    if (ui.lead) ui.lead.textContent = 'معیارهای این چالش یکی‌یکی اجرا می‌شوند و نتیجهٔ هرکدام از سرور خوانده می‌شود.';
+    showDialogNode(evalDialog);
+    if (lastAssessment) presentAssessment(lastAssessment);
+    else if (start) startRun('', true).catch(() => {});
+  }
+  async function claimReward() {
+    const ui = evalButtons();
+    const runId = lastRunPayload && (lastRunPayload.local_id || lastRunPayload.id);
+    // A second click on a spent button is not a second request: the button is
+    // disabled for the whole exchange and hidden once the reward is recorded.
+    if (!ui.claim || ui.claim.disabled || ui.claim.hidden || !runId) return;
+    ui.claim.disabled = true;
+    const label = ui.claim.textContent;
+    ui.claim.textContent = 'در حال ثبت…';
+    try {
+      const answer = await request('/workspace/claim-xp', form({run_id: runId}));
+      if (lastAssessment) { lastAssessment.claimed = true; lastAssessment.claimable = false; }
+      if (challengeInfo) { challengeInfo.completed = true; challengeInfo.collected_xp = Number(answer.xp || 0); challengeInfo.total_xp = Number(answer.total || 0); }
+      ui.claim.hidden = true;
+      ui.xp.textContent = (answer.already ? 'امتیاز این چالش قبلاً ثبت شده بود.' : 'امتیاز ثبت شد.') + ' مجموع XP چالش‌های شما: ' + fa(Number(answer.total || 0)) + '.';
+      message('XP چالش ثبت شد.', 'success');
+      if (typeof renderBudget === 'function') renderBudget();
+    } catch (error) {
+      ui.claim.disabled = false;
+      ui.claim.textContent = label;
+      message(error.message || 'ثبت امتیاز ممکن نشد.', 'warning');
+    }
+  }
+  root.querySelector('[data-ws-assessment-open]')?.addEventListener('click', () => openEvaluation(false));
+  evalDialog?.querySelector('[data-ws-eval-claim]')?.addEventListener('click', claimReward);
+  evalDialog?.querySelector('[data-ws-eval-back]')?.addEventListener('click', () => { hideDialogNode(evalDialog); root.querySelector('[data-ws-action="save"]')?.focus(); });
   evalDialog?.querySelectorAll('[data-ws-eval-close]').forEach(button => button.addEventListener('click', () => hideDialogNode(evalDialog)));
   evalDialog?.addEventListener('click', event => { if (event.target === evalDialog) hideDialogNode(evalDialog); });
 
