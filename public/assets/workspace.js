@@ -1098,6 +1098,11 @@
     // A load that raced another tab's save must not replace the editor with a
     // newer state than the revision this tab will send next.
     selected = ''; files = {...state.files}; datasetPaths = new Set(state.dataset_paths || []); revision = state.revision; runner = state.runner_ready; ready = true; notificationsArmed = true;
+    // A forced reload discards this tab's unsaved text on purpose. The textarea
+    // still holds it until a file is loaded, so no file owns the buffer for
+    // that moment; otherwise select() below would stash the discarded text back
+    // over the server copy it was told to replace.
+    shown = '';
     buffers.clear(); dirtySet.clear(); dirty = false;
     openFiles.length = 0;
     resetSplitPane();
@@ -2990,6 +2995,32 @@
     });
   })();
   actionNodes.forEach(node => node.addEventListener('click', () => act(node.dataset.wsAction)));
+  /* The toolbar's overflow panel. The six actions a learner uses most stay on
+     the bar; the rest open here, and the panel closes as soon as one is chosen,
+     on Escape, or on a click anywhere else. */
+  const toolbarMore = root.querySelector('[data-ws-toolbar-more]');
+  const toolbarPanel = root.querySelector('[data-ws-toolbar-more-panel]');
+  function closeToolbarMore() {
+    if (!toolbarPanel || toolbarPanel.hidden) return;
+    toolbarPanel.hidden = true;
+    toolbarMore?.setAttribute('aria-expanded', 'false');
+  }
+  toolbarMore?.addEventListener('click', event => {
+    event.stopPropagation();
+    const opening = toolbarPanel.hidden;
+    toolbarPanel.hidden = !opening;
+    toolbarMore.setAttribute('aria-expanded', String(opening));
+    if (opening) toolbarPanel.querySelector('.ws-menu-item:not(:disabled)')?.focus();
+  });
+  toolbarPanel?.addEventListener('click', event => {
+    if (event.target.closest('[data-ws-action]')) closeToolbarMore();
+  });
+  document.addEventListener('click', event => {
+    if (!toolbarPanel || toolbarPanel.hidden) return;
+    if (toolbarPanel.contains(event.target) || toolbarMore?.contains(event.target)) return;
+    closeToolbarMore();
+  });
+  document.addEventListener('keydown', event => { if (event.key === 'Escape') closeToolbarMore(); });
   code.addEventListener('input', () => { setActivePane('main'); markDirty(); updateLines(); refreshButtons(); });
   // A click or focus in this textarea means the main pane owns the caret; the
   // split pane takes it back the same way.
@@ -3103,10 +3134,29 @@
       refreshFind(false);
     } else { code.focus(); }
   }
+  // F3 and Shift+F3 reach the same match list the buttons move through; when
+  // the popup is closed they open it first, so the shortcut never silently
+  // does nothing.
+  function findStep(direction) {
+    if (!findBar) return;
+    if (findBar.hidden) { toggleFind(); return; }
+    if (!findInput.value) { findInput.focus(); return; }
+    selectMatch(matchIndex + direction);
+  }
+  function cycleTab(direction) {
+    if (openFiles.length < 2 || !selected) return;
+    const at = openFiles.indexOf(selected);
+    if (at < 0) return;
+    const next = openFiles[(at + direction + openFiles.length) % openFiles.length];
+    if (next) select(next);
+  }
   if (findBar) {
     findInput.addEventListener('input', () => refreshFind(false));
     findInput.addEventListener('keydown', event => {
       if (event.key === 'Enter') { event.preventDefault(); selectMatch(matchIndex + (event.shiftKey ? -1 : 1)); }
+      if (event.key === 'Escape') { event.preventDefault(); toggleFind(); }
+    });
+    replaceInput?.addEventListener('keydown', event => {
       if (event.key === 'Escape') { event.preventDefault(); toggleFind(); }
     });
     root.querySelector('[data-ws-find-next]').addEventListener('click', () => selectMatch(matchIndex + 1));
@@ -4882,11 +4932,37 @@
 
   /* ---- Keyboard map --------------------------------------------------- */
   document.addEventListener('keydown', event => {
-    const typing = event.target.closest('input,textarea,select,[contenteditable="true"]') && !event.target.dataset.wsCode;
-    if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
-    if (event.key.toLowerCase() === 'b' && !typing) { event.preventDefault(); act('sidebar'); }
+    const target = event.target || {};
+    // A form field owns the keyboard while it has focus; the code textarea is
+    // the exception, because its shortcuts are the editor's own.
+    const typing = Boolean(target.closest?.('input,textarea,select,[contenteditable="true"]')) && !target.dataset.wsCode;
+    const modalOpen = Array.from(document.querySelectorAll('dialog')).some(d => d.open || d.hasAttribute('open'));
+    const mod = event.ctrlKey || event.metaKey;
+    // F3 / Shift+F3 move through the same match list as the popup's buttons.
+    if (event.key === 'F3' && !typing && !modalOpen) { event.preventDefault(); findStep(event.shiftKey ? -1 : 1); return; }
+    // Escape closes the find popup from anywhere outside its own fields; the
+    // fields handle their own Escape so a half-typed query is not lost twice.
+    if (event.key === 'Escape' && !typing && !modalOpen && findBar && !findBar.hidden) { event.preventDefault(); toggleFind(); return; }
+    // Alt is the second modifier because Ctrl+W, Ctrl+Tab and Ctrl+PageUp are
+    // the browser's own tab shortcuts and cannot be taken from it.
+    if (event.altKey && !mod && !typing && !modalOpen) {
+      if (event.key.toLowerCase() === 'w') { event.preventDefault(); if (selected) closeFile(selected); return; }
+      if (event.key === 'PageDown') { event.preventDefault(); cycleTab(1); return; }
+      if (event.key === 'PageUp') { event.preventDefault(); cycleTab(-1); return; }
+      return;
+    }
+    if (!mod) return;
+    if (event.altKey) {
+      if (event.key.toLowerCase() === 'f' && !typing && !modalOpen) { event.preventDefault(); if (findBar?.hidden) toggleFind(); replaceInput?.focus(); }
+      return;
+    }
+    if (modalOpen && !typing) return;
+    const key = event.key.toLowerCase();
+    if (key === 'b' && !typing) { event.preventDefault(); act('sidebar'); }
     if (event.key === '`') { event.preventDefault(); act('bottom'); commandInput?.focus(); }
-    if (event.key.toLowerCase() === 'p' && !event.shiftKey && (event.ctrlKey)) { event.preventDefault(); showPane('terminal'); commandInput?.focus(); }
+    if (key === 'p' && !event.shiftKey && event.ctrlKey) { event.preventDefault(); showPane('terminal'); commandInput?.focus(); }
+    if (event.key === 'Enter' && !typing && buttons.run && !buttons.run.disabled) { event.preventDefault(); act('run'); return; }
+    if (event.key === '\\' && !typing && buttons.split && !buttons.split.disabled) { event.preventDefault(); act('split'); return; }
   });
 
 })();

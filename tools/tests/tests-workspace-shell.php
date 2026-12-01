@@ -148,15 +148,25 @@ foreach ($widths as $width) {
     ok(($height ?? 0) >= 44.0, "{$width}px: a rail entry is a real touch target (".round((float)$height).'px)');
 }
 
-// ── 4. the toolbar is two icon groups ───────────────────────────────────────
-echo "\nthe editor toolbar is two icon groups\n";
-$toolbar = '';
-if (preg_match('~<div class="ws-toolbar"[^>]*>(.*?)</div></div>~s', $html, $m)) $toolbar = $m[1];
+// ── 4. the toolbar is one calm bar with an overflow menu ────────────────────
+// A balanced extractor: the tools group now contains the overflow panel, so a
+// non-greedy regex would stop at the panel's own closing tag.
+function div_with(string $html, string $class): string {
+    $needle = '<div class="'.$class.'"';
+    $at = strpos($html, $needle);
+    if ($at === false) return '';
+    $depth = 0; $len = strlen($html);
+    for ($i = $at; $i < $len; $i++) {
+        if (substr($html, $i, 4) === '<div') $depth++;
+        elseif (substr($html, $i, 6) === '</div>') { $depth--; if ($depth === 0) return substr($html, $at, $i + 6 - $at); }
+    }
+    return '';
+}
+echo "\nthe editor toolbar is one calm bar with an overflow menu\n";
+$toolbar = div_with($html, 'ws-toolbar');
 ok($toolbar !== '', 'the toolbar is rendered');
-$primary = '';
-if (preg_match('~<div class="ws-toolbar__group ws-toolbar__group--primary">(.*?)</div>~s', $html, $m)) $primary = $m[1];
-$tools = '';
-if (preg_match('~<div class="ws-toolbar__group ws-toolbar__group--tools">(.*?)</div>~s', $html, $m)) $tools = $m[1];
+$primary = div_with($html, 'ws-toolbar__group ws-toolbar__group--primary');
+$tools = div_with($html, 'ws-toolbar__group ws-toolbar__group--tools');
 ok($primary !== '', 'the run controls have their own group');
 ok($tools !== '', 'the project tools have their own group');
 foreach (['save' => 'ذخیره', 'run' => 'اجرای فایل', 'cancel' => 'توقف اجرا'] as $action => $label) {
@@ -164,21 +174,57 @@ foreach (['save' => 'ذخیره', 'run' => 'اجرای فایل', 'cancel' => '�
     ok($found, "{$action} sits in the run group");
     ok($found && str_contains($btn[0], 'aria-label="'.$label.'"'), "{$action} is named for a screen reader");
 }
-// Nothing but the icon and the visually hidden label may sit inside the three
-// buttons: a visible word beside the glyph is what the brief forbids.
 $visibleText = trim((string)preg_replace('~<span class="ws-icon"[^>]*>.*?</span>|<span class="ws-action-label">.*?</span>~s', '', $primary));
 ok(strip_tags($visibleText) === '', 'Save, Run and Stop draw no text beside their icon');
 ok(str_contains($css, '.ws-toolbar .ws-action-label{position:absolute;width:1px;height:1px'), 'the label stays in the document for assistive technology only');
-foreach (['commit' => 'ثبت کامیت', 'versions' => 'تاریخچهٔ نسخه‌ها', 'find' => 'جستجو در فایل', 'search-files' => 'جست‌وجو در پروژه', 'snippets' => 'قطعه‌کد', 'settings' => 'تنظیمات ویرایشگر'] as $action => $label) {
-    ok(str_contains($tools, 'data-ws-action="'.$action.'"'), "{$action} sits in the tool group");
+// The six tools the brief keeps on the bar are all here, each with a tooltip.
+foreach (['commit' => 'ثبت کامیت', 'split' => 'ویرایشگر دوقسمتی', 'diff' => 'مقایسهٔ نسخه‌ها', 'minimap' => 'نقشهٔ کد'] as $action => $label) {
+    ok(str_contains($tools, 'data-ws-action="'.$action.'"'), "{$action} stays directly on the bar");
     ok((bool)preg_match('~data-ws-action="'.$action.'"[^>]*aria-label="'.preg_quote($label, '~').'"~u', $tools), "{$action} has the Persian tooltip «{$label}»");
+}
+$panel = div_with($tools, 'ws-toolbar__more');
+ok($panel !== '', 'the low-use tools live in one overflow panel');
+ok((bool)preg_match('~data-ws-toolbar-more-panel[^>]*hidden~', $tools), 'the panel is closed until it is asked for');
+ok(str_contains($tools, 'data-ws-toolbar-more'), 'one button opens the panel');
+foreach (['versions' => 'تاریخچهٔ نسخه‌ها', 'find' => 'جستجو در فایل', 'search-files' => 'جست‌وجو در پروژه', 'snippets' => 'قطعه‌کد', 'settings' => 'تنظیمات ویرایشگر', 'format' => 'قالب‌بندی', 'select-occurrences' => 'همهٔ تکرارها'] as $action => $label) {
+    ok(str_contains($panel, 'data-ws-action="'.$action.'"'), "{$action} is in the overflow panel");
+    ok((bool)preg_match('~data-ws-action="'.$action.'"[^>]*aria-label="'.preg_quote($label, '~').'"~u', $panel), "{$action} is named in the panel");
 }
 ok(substr_count($html, 'class="ws-toolbar__group') === 3, 'the toolbar has three groups, not a wall of buttons');
 ok(effective($rules, '.ws-toolbar__group', 'flex-wrap', 1440) === 'nowrap', 'a group never wraps inside itself');
+// The bar reads: tools at the start, options next, the run controls at the end.
+ok((int)effective($rules, '.ws-toolbar__group--tools', 'order', 1440) < (int)effective($rules, '.ws-toolbar__group--primary', 'order', 1440),
+    'the editor tools sit before the run controls in the bar');
+ok(effective($rules, '.ws-toolbar__group--primary', 'margin-inline-start', 1440) === 'auto',
+    'the run controls hold the far end of the bar');
+ok(effective($rules, '.ws-toolbar__more', 'position', 1440) === 'absolute',
+    'the overflow panel is a popup, not a row that pushes the code down');
 foreach (['save' => 20, 'run' => 20, 'cancel' => 20] as $action => $size) {
     ok((bool)preg_match('~data-ws-action="'.$action.'"[^>]*>\s*<span class="ws-icon"[^>]*><svg[^>]*width="'.$size.'"~', $html), "{$action}'s icon is {$size}px");
 }
 ok(preg_match('~<span class="ws-activity__icon"[^>]*><svg[^>]*width="22"~', $html) === 1, 'a rail icon is 22px, inside the 20-24px range');
+
+// ── 4b. find and replace is a popup with two clear fields ───────────────────
+echo "\nfind and replace opens as a compact popup\n";
+$find = div_with($html, 'ws-findbar');
+ok($find !== '', 'the find popup is rendered');
+ok((bool)preg_match('~data-ws-findbar[^>]*hidden~', $html), 'it stays hidden until asked for');
+ok(effective($rules, '.ws-findbar', 'position', 1440) === 'absolute',
+    'it floats above the code instead of taking a row from it');
+ok(str_contains($css, '.ws-findbar[hidden]{display:none}'), 'closing it removes it completely');
+$closeAt = strpos($find, 'data-ws-find-close');
+$findAt = strpos($find, 'data-ws-find-input');
+$replaceAt = strpos($find, 'data-ws-replace-input');
+ok($closeAt !== false && $findAt !== false && $closeAt < $findAt, 'the close button comes first, at the top corner');
+ok($replaceAt !== false && $findAt < $replaceAt, 'the search field comes before the replace field');
+ok((bool)preg_match('~data-ws-find-input[^>]*placeholder="[^"]+"~u', $find), 'the search field has a placeholder');
+ok((bool)preg_match('~data-ws-replace-input[^>]*placeholder="[^"]+"~u', $find), 'the replace field has a placeholder');
+ok(!preg_match('~<label[^>]*>\s*جستجو\s*<input~u', $find), 'the word «جستجو» is not printed beside the field');
+ok(str_contains($find, 'data-ws-find-prev') && str_contains($find, 'data-ws-find-next'), 'previous and next sit together');
+ok(str_contains($find, 'data-ws-replace-one') && str_contains($find, 'data-ws-replace-all'), 'replace and replace-all are present');
+ok(str_contains($find, 'data-ws-find-count'), 'the popup carries the match count');
+ok(str_contains($find, 'data-ws-find-case') && str_contains($find, 'data-ws-find-word') && str_contains($find, 'data-ws-find-regex'), 'case, whole-word and regex options are present');
+ok(str_contains($css, '@keyframes ws-find-in'), 'the popup has a soft entry animation');
 
 // ── 5. typography and spacing are values, not tokens alone ──────────────────
 echo "\nthe type scale and the spacing ramp are applied in the rules\n";

@@ -155,19 +155,30 @@ h_has($landing,'name="q"','search field');
 if (substr_count($landing,'type="search"')!==1) h_bad('the landing page must carry exactly one search input');
 h_ok('landing renders title, one search form and the help root');
 
-foreach (['ترمینال پایتون','مدیریت پروژه','کتابخانهٔ پروژه','تاریخچهٔ نسخه‌ها','کامیت و مقایسه','حساب و تنظیمات میزکار'] as $category) {
-    h_has($landing,$category,"category $category");
-}
-h_ok('all six categories are present');
+// The declared categories are read from the source, so adding a category is a
+// one-place change and the test still checks the page against the real list.
+$helpSrc=(string)file_get_contents(ROOT.'/src/help.php');
+preg_match('/const HELP_CATEGORIES = \[(.*?)\n\];/s',$helpSrc,$declaredBlock);
+preg_match_all("/'([a-z-]+)' => \['title' => '([^']+)'/u",$declaredBlock[1] ?? '',$cats,PREG_SET_ORDER);
+if ($cats===[]) h_bad('no help categories are declared');
+foreach ($cats as $cat) h_has($landing,$cat[2],"category {$cat[2]}");
+h_ok(count($cats).' declared categories are present');
 
 // Every category without published content says so, and none of them is shown
-// as if it had guides. The terminal category is the only one with content.
+// as if it had guides.
 $publishedByCategory=[];
 foreach ($guides as $guide) $publishedByCategory[$guide['category']]=($publishedByCategory[$guide['category']] ?? 0)+1;
 $soon=substr_count($landing,'class="hlp-soon"');
-$expectedSoon=6-count($publishedByCategory);
+$expectedSoon=count($cats)-count($publishedByCategory);
 if ($soon!==$expectedSoon) h_bad("coming-soon blocks: expected $expectedSoon, found $soon");
 h_ok("$expectedSoon categories without content show the coming-soon state");
+
+// The workspace itself is documented end to end: every category that the
+// workspace's own brief names must have at least one published guide.
+foreach (['workspace','editor','python','notebook','shortcuts','troubleshooting'] as $required) {
+    if (($publishedByCategory[$required] ?? 0) < 1) h_bad("the $required category has no guide");
+}
+h_ok('the workspace categories each have at least one guide');
 
 if (substr_count($landing,'hlp-card__link')!==count($guides)) h_bad('one card per published guide, no more');
 h_has($landing,'href="/dashboard/help/workspace-terminal"','link to the terminal guide');

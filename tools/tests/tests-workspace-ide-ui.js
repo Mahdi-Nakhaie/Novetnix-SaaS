@@ -88,9 +88,10 @@ const sideOpen = h => q(h, '[data-ws-workbench]').dataset.sidebar === 'open';
     for (const wanted of ['باز کردن', 'تغییر نام', 'حذف', 'کپی مسیر', 'دانلود فایل']) {
       assert.ok(labels.some(label => label.includes(wanted)), 'the menu offers ' + wanted + ': ' + labels.join(' | '));
     }
-    const escape = (h.documentListeners.keydown || [])[0];
-    assert.ok(escape, 'the document listens for Escape');
-    escape({key: 'Escape', preventDefault() {}});
+    const handlers = h.documentListeners.keydown || [];
+    assert.ok(handlers.length, 'the document listens for Escape');
+    // Every document-level handler sees the key, as a real bubbling event does.
+    handlers.forEach(handler => handler({key: 'Escape', ctrlKey: false, metaKey: false, altKey: false, shiftKey: false, target: {closest: () => null}, preventDefault() {}}));
     assert.strictEqual(menu.hidden, true, 'Escape closes it');
   });
 

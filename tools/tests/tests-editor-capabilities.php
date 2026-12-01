@@ -333,7 +333,12 @@ $knownSettings = ['csrf', 'font_size', 'tab_size', 'minimap', 'word_wrap', 'line
 $unknownSent = array_values(array_diff($sentFields[1], $knownSettings, ['key']));
 same($unknownSent, [], 'every field the settings form sends is one the endpoint accepts');
 ok(str_contains($tools, "'csrf','font_size','tab_size'"), 'the endpoint states the same field list');
-ok(substr_count($views, '$proControl(') >= 9, 'the Pro controls in the toolbar are rendered through the lock helper');
+// The bar keeps its six most-used controls as icons and moves the rest into
+// an overflow panel; both are built by the same lock helper pattern, so the
+// check counts both and refuses a control written by hand.
+$lockCalls = substr_count($views, '$proControl(') + substr_count($views, '$menuControl(');
+ok($lockCalls >= 9, 'the Pro controls in the toolbar are rendered through the lock helpers');
+ok(!preg_match('~data-ws-editor-feature="editor\\.~', $views), 'no Pro control is hand-written outside the lock helpers');
 
 echo "\nthe page each plan is actually served matches its entitlements\n";
 $freePage = request(['method' => 'RENDER', 'uid' => $free, 'id' => $freeProject])['raw'];

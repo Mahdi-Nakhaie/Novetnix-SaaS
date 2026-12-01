@@ -12,11 +12,18 @@ declare(strict_types=1);
 // HTML into the page.
 
 const HELP_CATEGORIES = [
+    'workspace' => ['title' => 'میزکار و فایل‌ها', 'icon' => 'grid', 'description' => 'بخش‌های میزکار، ساخت و مدیریت فایل‌ها و جابه‌جایی بین آن‌ها.'],
+    'editor' => ['title' => 'ویرایشگر کد', 'icon' => 'note', 'description' => 'نوشتن کد، تب‌ها، نوار ابزار، ویرایشگر دوقسمتی و جستجو و جایگزینی.'],
+    'python' => ['title' => 'اجرای پایتون و هسته', 'icon' => 'play', 'description' => 'اجرای فایل، خروجی و خطا، هستهٔ پایدار و حفظ متغیرها.'],
+    'notebook' => ['title' => 'نوتبوک Jupyter', 'icon' => 'notebook', 'description' => 'بازکردن فایل ipynb، مدیریت سلول‌ها، اجرای سلول و ذخیرهٔ سند.'],
     'terminal' => ['title' => 'ترمینال پایتون', 'icon' => 'terminal', 'description' => 'اجرای کد داخل پروژه، فرمان‌های کمکی، پوشهٔ کاری و خواندن خروجی و خطا.'],
+    'shortcuts' => ['title' => 'میان‌برهای صفحه‌کلید', 'icon' => 'snippets', 'description' => 'فهرست کامل میان‌برهای واقعی میزکار و شرط اجرای هر کدام.'],
+    'troubleshooting' => ['title' => 'رفع خطاهای رایج', 'icon' => 'lifebuoy', 'description' => 'معنی پیام‌های رایج و کاری که در هر حالت باید کرد.'],
     'project-management' => ['title' => 'مدیریت پروژه', 'icon' => 'folder', 'description' => 'ساخت، نام‌گذاری، سازمان‌دهی و حذف پروژه‌های میزکار.'],
     'project-library' => ['title' => 'کتابخانهٔ پروژه', 'icon' => 'grid', 'description' => 'پروژه‌های آماده، دیتاست‌ها و شروع از یک نقطهٔ مشخص.'],
     'version-history' => ['title' => 'تاریخچهٔ نسخه‌ها', 'icon' => 'version', 'description' => 'نسخه‌های ذخیره‌شده، مقایسه با وضعیت فعلی و بازگردانی.'],
     'commits' => ['title' => 'کامیت و مقایسه', 'icon' => 'chain', 'description' => 'ثبت کامیت، جزئیات هر تغییر و مقایسهٔ دو نسخه.'],
+    'datasets' => ['title' => 'کتابخانهٔ دیتاست', 'icon' => 'database', 'description' => 'جست‌وجوی دیتاست عمومی، محدودیت دریافت و استفاده در کد.'],
     'account' => ['title' => 'حساب و تنظیمات میزکار', 'icon' => 'gear', 'description' => 'پلن، سهمیهٔ اجرا و تنظیمات مربوط به حساب.'],
 ];
 

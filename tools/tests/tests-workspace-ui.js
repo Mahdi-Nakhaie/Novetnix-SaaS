@@ -342,6 +342,93 @@ async function test(name, fn) {
     assert.strictEqual(detail.hidden, false, 'the details of that dataset open below the list');
   });
 
+  // ---- R1: overflow menu, keyboard map and the find popup -----------------
+  const pressKey = (h, key, mods = {}) => {
+    const event = {key, ctrlKey: false, metaKey: false, altKey: false, shiftKey: false, target: {closest: () => null}, preventDefault() {}, ...mods};
+    (h.documentListeners.keydown || []).forEach(fn => fn(event));
+    return event;
+  };
+
+  await test('the toolbar keeps its low-use tools behind one menu', async () => {
+    const h = boot();
+    await drain();
+    const more = h.root.querySelector('[data-ws-toolbar-more]');
+    const panel = h.root.querySelector('[data-ws-toolbar-more-panel]');
+    assert.ok(more && panel, 'the overflow button and its panel are in the rendered toolbar');
+    assert.strictEqual(panel.hidden, true, 'the panel starts closed');
+    more.click();
+    assert.strictEqual(panel.hidden, false, 'one click opens it');
+    assert.strictEqual(more.getAttribute('aria-expanded'), 'true', 'the button reports that it is open');
+    pressKey(h, 'Escape');
+    assert.strictEqual(panel.hidden, true, 'Escape closes it');
+    assert.strictEqual(more.getAttribute('aria-expanded'), 'false', 'and the button state follows');
+  });
+
+  await test('Ctrl+Enter runs the file that is open, through the same path as the button', async () => {
+    const h = boot();
+    await drain();
+    pressKey(h, 'Enter', {ctrlKey: true});
+    await drain(); await sleep(20); await drain();
+    const urls = h.calls.map(c => c.url);
+    const saveAt = urls.findLastIndex(u => u.includes('/workspace/save'));
+    const runAt = urls.findLastIndex(u => /\/workspace\/run(\?|$)/.test(u));
+    assert.ok(runAt >= 0, 'the shortcut asked the runner to execute');
+    assert.ok(saveAt >= 0 && runAt > saveAt, 'and it saved the buffer first');
+  });
+
+  await test('Ctrl+\\ splits, Alt+PageDown cycles tabs and Alt+W closes one', async () => {
+    const h = boot({fetch: url => /\/workspace\/data\?/.test(url) ? {body: {
+      files: {
+        'main.py': {kind: 'file', data: Buffer.from("print('main')\n").toString('base64')},
+        'second.py': {kind: 'file', data: Buffer.from("print('second')\n").toString('base64')},
+      },
+      revision: 5, runner_ready: true, dataset_paths: [],
+      plan: {plan: 'pro'}, capabilities: {terminal: true, concurrency: 3, run_per_5h: 50},
+      budget: {limit: 50, used: 1, remaining: 49}, versions: {plan: 'pro', enabled: true},
+      terminal: {plan: 'pro', enabled: true}, plan_status: {read_only: false},
+    }} : null});
+    await drain();
+    pressKey(h, '\\', {ctrlKey: true});
+    await drain();
+    const split = h.root.querySelector('[data-ws-split]');
+    assert.ok(split && !split.hidden, 'Ctrl+\\ opens the second pane');
+    const row = h.root.querySelectorAll('[data-name]').find(node => node.dataset.name === 'second.py');
+    assert.ok(row, 'the second file is listed');
+    row.click();
+    await drain();
+    assert.strictEqual(h.hook('code').value, "print('second')\n", 'the second file is in the editor');
+    pressKey(h, 'PageDown', {altKey: true});
+    await drain();
+    assert.strictEqual(h.hook('code').value, "print('main')\n", 'Alt+PageDown moves to the next open tab');
+    const before = h.root.querySelectorAll('.ws-filetab').length;
+    pressKey(h, 'w', {altKey: true});
+    await drain();
+    assert.strictEqual(h.root.querySelectorAll('.ws-filetab').length, before - 1, 'Alt+W closes the active tab');
+    assert.strictEqual(h.hook('code').value, "print('second')\n", 'the remaining tab keeps its own text');
+  });
+
+  await test('F3 and Shift+F3 walk the match list and Escape closes the popup untouched', async () => {
+    const h = boot();
+    await drain();
+    const code = h.hook('code');
+    const original = code.value;
+    h.root.querySelector('[data-ws-action="find"]').click();
+    const bar = h.hook('findbar');
+    assert.strictEqual(bar.hidden, false, 'the find popup opens from the toolbar');
+    // A needle with two matches, so next and previous are distinguishable.
+    h.hook('find-input').value = 'in';
+    h.hook('find-input').dispatch('input');
+    pressKey(h, 'F3');
+    assert.ok(code.selectionStart > 0 || code.selectionEnd > 0, 'F3 selects the next match');
+    const first = code.selectionStart;
+    pressKey(h, 'F3', {shiftKey: true});
+    assert.notStrictEqual(code.selectionStart, first, 'Shift+F3 moves the selection back');
+    pressKey(h, 'Escape');
+    assert.strictEqual(bar.hidden, true, 'Escape closes the popup');
+    assert.strictEqual(code.value, original, 'closing the popup never edits the buffer');
+    assert.strictEqual(h.hook('sync').dataset.state, 'saved', 'and it never marks the file dirty');
+  });
+
   const failed = results.filter(([ok]) => !ok);
   console.log(failed.length ? '\n' + failed.length + ' FAILED' : '\nALL WORKSPACE UI CASES PASSED');
   process.exit(failed.length ? 1 : 0);

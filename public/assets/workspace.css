@@ -230,9 +230,23 @@
 .ws-filetab__close{display:grid;place-items:center;width:20px;height:20px;border:0;border-radius:4px;background:transparent;color:inherit;cursor:pointer;font-size:0.875rem;line-height:1}
 .ws-filetab__close:hover{background:var(--ws-secondary-line);color:var(--ws-text)}
 .ws-toolbar{display:flex;align-items:center;justify-content:space-between;gap:var(--ws-space-2);flex-wrap:wrap;padding:var(--ws-space-2) var(--ws-space-3);border-bottom:1px solid var(--ws-line);background:var(--ws-surface)}
-.ws-toolbar__group{display:flex;align-items:center;gap:var(--ws-space-1);flex-wrap:nowrap;min-width:0}
-.ws-toolbar__group--primary{gap:var(--ws-space-2)}
-.ws-toolbar__group--opts{margin-inline-start:auto;padding-inline-start:var(--ws-space-2);border-inline-start:1px solid var(--ws-line)}
+.ws-toolbar__group{display:flex;align-items:center;gap:var(--ws-space-1);flex-wrap:nowrap;min-width:0;position:relative}
+/* The tools sit at the reading start of the bar and the run controls at its end,
+   so the destructive Stop is never next to a file action. The order is set here
+   rather than in the markup so the tab order still follows the page. */
+.ws-toolbar__group--tools{order:1}
+.ws-toolbar__group--opts{order:2;margin-inline-start:0;padding-inline-start:var(--ws-space-2);border-inline-start:1px solid var(--ws-line)}
+.ws-toolbar__group--primary{order:3;gap:var(--ws-space-2);margin-inline-start:auto}
+/* Low-use editor tools live behind one button instead of a wall of icons. The
+   panel is a popup: it takes no room in the bar and is gone as soon as an entry
+   is chosen. */
+.ws-toolbar__more{position:absolute;inset-block-start:calc(100% + .45rem);inset-inline-end:0;z-index:14;display:flex;flex-direction:column;gap:2px;min-width:15rem;padding:.35rem;border:1px solid var(--ws-line);border-radius:10px;background:var(--ws-surface);box-shadow:0 18px 40px -22px rgb(15 23 42 / .45)}
+.ws-toolbar__more[hidden]{display:none}
+.ws-menu-item{display:flex;align-items:center;gap:.55rem;width:100%;min-height:34px;padding:.3rem .5rem;border:0;border-radius:7px;background:transparent;color:var(--ws-text-2);font:inherit;font-size:0.9375rem;text-align:start;cursor:pointer}
+.ws-menu-item:hover:not(:disabled){background:var(--ws-primary-soft);color:var(--ws-text)}
+.ws-menu-item:disabled{color:var(--ws-muted);cursor:not-allowed}
+.ws-menu-item:focus-visible{outline:2px solid var(--ws-primary-line);outline-offset:-1px}
+.ws-menu-item .ws-icon,.ws-menu-item svg{flex:none}
 /* Save, Run and Stop are icon buttons: the label stays in the document for the
    screen reader and the tooltip, but is never drawn beside the icon. */
 .ws-toolbar .ws-action-label{position:absolute;width:1px;height:1px;margin:-1px;padding:0;border:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
@@ -242,13 +256,31 @@
    share one column, and a code surface that grows past its row must never paint
    over the controls below it. */
 .ws-editor-host{position:relative;display:flex;flex-direction:column;flex:1 1 auto;min-height:0;overflow:hidden}
-.ws-findbar{display:flex;align-items:center;gap:.45rem;flex-wrap:wrap;padding:.4rem .6rem;border-bottom:1px solid var(--ws-line);background:var(--ws-primary-soft)}
-.ws-findbar label{display:inline-flex;align-items:center;gap:.35rem;font-size:0.875rem;color:var(--ws-text-2)}
-.ws-findbar input{width:16ch;padding:.25rem .45rem;border:1px solid var(--ws-primary-line);border-radius:6px;background:var(--ws-surface);color:var(--ws-text);font:0.875rem ui-monospace,monospace}
-.ws-findbar__replace input{width:14ch}
-.ws-findbar__actions{display:flex;gap:.3rem}
-.ws-findbar__actions .ws-tool{min-height:28px;font-size:0.875rem}
-.ws-findbar__count{font-size:0.875rem;color:var(--ws-muted);min-width:6ch}
+/* Find and replace is a small card that floats above the code only while it is
+   open. It is taken out of the column flow on purpose: opening it must not
+   resize the editor or move the caret, and closing it must leave the buffer
+   exactly as it was. */
+.ws-findbar{position:absolute;inset-block-start:.5rem;inset-inline-end:.6rem;z-index:12;display:flex;flex-direction:column;gap:.5rem;width:min(420px,calc(100% - 1.2rem));padding:.6rem;border:1px solid var(--ws-line);border-radius:10px;background:var(--ws-surface);box-shadow:0 18px 40px -22px rgb(15 23 42 / .45);animation:ws-find-in .14s ease-out}
+.ws-findbar[hidden]{display:none}
+.ws-findbar__head{display:flex;align-items:center;justify-content:space-between;gap:.5rem}
+.ws-findbar__close{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border:1px solid transparent;border-radius:8px;background:transparent;color:var(--ws-text-2);font-size:1rem;line-height:1;cursor:pointer}
+.ws-findbar__close:hover{background:var(--ws-primary-soft);color:var(--ws-primary-strong)}
+.ws-findbar__close:focus-visible{outline:2px solid var(--ws-primary-line);outline-offset:1px}
+.ws-findbar__count{font-size:0.875rem;color:var(--ws-muted);min-width:0;text-align:end;font-variant-numeric:tabular-nums}
+.ws-findbar__count[data-state=error]{color:var(--ws-danger)}
+.ws-findbar__fields{display:flex;flex-direction:column;gap:.4rem}
+.ws-findbar__field{display:flex;align-items:center;gap:.4rem;padding-inline:.5rem;border:1px solid var(--ws-line);border-radius:8px;background:var(--ws-code-bg)}
+.ws-findbar__field:focus-within{border-color:var(--ws-primary-line);box-shadow:0 0 0 2px var(--ws-primary-soft)}
+.ws-findbar__glyph{display:inline-flex;flex:none;color:var(--ws-muted)}
+.ws-findbar__field input{flex:1 1 auto;width:auto;min-width:0;padding:.4rem 0;border:0;background:transparent;color:var(--ws-text);font:0.95rem ui-monospace,monospace;outline:none}
+.ws-findbar__field input::placeholder{color:var(--ws-muted);opacity:1}
+.ws-findbar__foot{display:flex;align-items:center;justify-content:space-between;gap:.5rem;flex-wrap:wrap}
+.ws-findbar__modes{display:flex;gap:.45rem;align-items:center;flex-wrap:wrap}
+.ws-findbar__actions{display:flex;gap:.3rem;margin-inline-start:auto}
+.ws-findbar__actions .ws-tool{min-height:30px;font-size:0.875rem}
+.ws-findbar__replace{border-color:var(--ws-primary-line);color:var(--ws-primary-strong);font-weight:600}
+@keyframes ws-find-in{from{opacity:0;translate:0 -.4rem}to{opacity:1;translate:0 0}}
+@media (prefers-reduced-motion:reduce){.ws-findbar{animation:none}}
 /* The scroller takes whatever height the host has left after the toolbar and
    the runbar. A fixed floor here used to make the code surface taller than its
    own row on short viewports, so it grew over the controls below it. */
@@ -871,11 +903,13 @@ body.nv-js.is-panel .ws-shell .nv-select__option{min-height:36px;padding:0 .6rem
   .ws-topbar__actions{margin-inline-start:auto}
   .ws-ide{border-radius:0;margin-bottom:62px}
   .ws-toolbar{justify-content:flex-start;flex-wrap:wrap;padding:var(--ws-space-1) var(--ws-space-2)}
-  /* Two rows on a phone: the run controls and the editor options stay on the
-     first line, the project tools scroll sideways on the second. */
+  /* Two rows on a phone: the editor options and the run controls stay on the
+     first line, the project tools wrap to the second. */
   .ws-toolbar__group{flex:0 0 auto;flex-wrap:nowrap}
-  .ws-toolbar__group--tools{order:3;flex:1 1 100%;flex-wrap:wrap;padding-inline-start:0;border-inline-start:0}
-  .ws-toolbar__group--opts{order:2;margin-inline-start:0;padding-inline-start:0;border-inline-start:0}
+  .ws-toolbar__group--tools{order:2;flex:1 1 100%;flex-wrap:wrap;padding-inline-start:0;border-inline-start:0}
+  .ws-toolbar__group--opts{order:1;margin-inline-start:0;padding-inline-start:0;border-inline-start:0}
+  .ws-toolbar__group--primary{order:1;margin-inline-start:auto}
+  .ws-toolbar__more{min-width:0;width:min(16rem,calc(100vw - 1.5rem))}
   .ws-toolbar .ws-tool--icon{width:44px;height:44px;min-height:44px}
   .ws-tool{min-height:40px}
   .ws-run-target__file{max-width:18ch}
@@ -899,7 +933,6 @@ body.nv-js.is-panel .ws-shell .nv-select__option{min-height:36px;padding:0 .6rem
   .ws-commit-facts dd{margin-bottom:.45rem}
   .ws-versions-lock{grid-template-columns:minmax(0,1fr);padding:.9rem}
   .ws-versions-lock__cta{justify-self:stretch;text-align:center}
-  .ws-findbar input{width:12ch}
   .ws-dataset-search{flex-direction:column;align-items:stretch}
   .ws-restore-actions{flex-direction:column-reverse}
   .ws-restore-actions>*{width:100%}
@@ -976,9 +1009,8 @@ body.nv-js.is-panel .ws-shell .nv-select__option{min-height:36px;padding:0 .6rem
 .ws-editor-scroll[data-theme=dark] .ws-highlight .tok-br-3{color:#F0A86B}
 .ws-editor-scroll[data-theme=dark] .ws-highlight .tok-br-4{color:#9EC5F0}
 .ws-highlight .tok-space{opacity:.45}
-.ws-findbar__modes{display:flex;gap:.4rem;align-items:center}
 .ws-findbar__modes[hidden]{display:none}
-.ws-findbar__modes .ws-check{font-size:0.875rem}
+.ws-findbar__modes .ws-check{font-size:0.875rem;white-space:nowrap}
 .ws-check{display:inline-flex;align-items:center;gap:.25rem;font-size:0.875rem;color:var(--ws-text-2)}
 .ws-check input{width:auto;min-height:0}
 .ws-editor-dialog{max-width:min(560px,calc(100vw - 2rem));border:1px solid var(--ws-line);border-radius:12px;padding:0;background:var(--ws-surface);color:var(--ws-text);box-shadow:0 24px 60px -30px rgba(40,18,62,.45)}

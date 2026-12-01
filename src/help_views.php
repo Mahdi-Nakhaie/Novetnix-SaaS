@@ -61,7 +61,7 @@ function help_page(int $userId, string $query = '', ?int $projectId = null): voi
 
     if ($project !== null) {
         echo '<aside class="hlp-context" aria-label="زمینهٔ فعلی">';
-        echo '<span class="hlp-context__text">از ترمینال پروژهٔ فعال آمده‌ای؛ راهنمای ترمینال را بخوان یا به همان پروژه برگرد.</span>';
+        echo '<span class="hlp-context__text">از پروژهٔ فعال آمده‌ای؛ راهنمای همان بخش را بخوان یا به همان پروژه برگرد.</span>';
         echo '<a class="hlp-context__link" href="/dashboard/workspace/' . $project . '">بازگشت به پروژه ' . panel_icon('chevron', 16) . '</a>';
         echo '</aside>';
     }
