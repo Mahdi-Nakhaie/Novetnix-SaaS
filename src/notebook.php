@@ -189,7 +189,11 @@ function nb_row(int $userId,int $projectId,string $path='',bool $create=true): a
         $row=q('SELECT * FROM workspace_notebooks WHERE project_id=? AND user_id=? AND path=?',[$projectId,$userId,$path])->fetch();
         if (!$row) {
             $cells=nb_seed_cells($userId,$projectId,$path);
-            q('INSERT INTO workspace_notebooks(project_id,user_id,path,kernel_id,cells_json,outputs_json,revision) VALUES (?,?,?,?,?,?,1)',[$projectId,$userId,$path,nb_uuid(),json_encode($cells,JSON_THROW_ON_ERROR),'{}']);
+            // The kernel identity is the workspace's, so every notebook row of
+            // a project names the same interpreter. The lock is already held
+            // here, which is what keeps two tabs from creating two of them.
+            $kernel=nb_kernel_row($userId,$projectId,true,true);
+            q('INSERT INTO workspace_notebooks(project_id,user_id,path,kernel_id,cells_json,outputs_json,revision) VALUES (?,?,?,?,?,?,1)',[$projectId,$userId,$path,(string)$kernel['kernel_id'],json_encode($cells,JSON_THROW_ON_ERROR),'{}']);
             $row=q('SELECT * FROM workspace_notebooks WHERE project_id=? AND user_id=? AND path=?',[$projectId,$userId,$path])->fetch();
         }
         if ($owner) $pdo->commit();
@@ -213,14 +217,20 @@ function nb_doc(int $userId,int $projectId,string $path=''): array {
     $row=nb_row($userId,$projectId,$path);
     $cells=nb_decode((string)$row['cells_json']);
     $outputs=nb_outputs($row);
+    $kernel=nb_kernel_row($userId,$projectId);
+    // The kernel is shared, so its pending cell may belong to a different
+    // notebook of the same workspace. This document only reports a cell it
+    // owns; the kernel's own state still says "busy" for the other one.
+    $pending=nb_pending($kernel);
+    if ($pending!==null && ($pending['path'] ?? '')!==(string)$row['path']) $pending=null;
     return [
         'project'=>$projectId,
         'path'=>(string)$row['path'],
         'revision'=>(int)$row['revision'],
-        'kernel'=>nb_kernel_info($userId,$row,false),
+        'kernel'=>nb_kernel_info($userId,$kernel),
         'cells'=>$cells,
         'outputs'=>(object)$outputs,
-        'pending'=>nb_pending($row),
+        'pending'=>$pending,
         'outputs_limited'=>NB_OUTPUT_CELLS,
         'max_cell_bytes'=>NB_MAX_CELL_BYTES,
         'updated_at'=>$row['updated_at'],
@@ -279,8 +289,9 @@ function nb_import(int $userId,int $projectId,string $path=''): array {
         if (!$cells) throw new InvalidArgumentException('این فایل هیچ سلول کد یا متنی ندارد.');
         $cells=nb_cells($cells);
         $row=nb_row($userId,$projectId,$path);
-        if (nb_pending($row)!==null) throw new InvalidArgumentException('نوتبوک در حال اجراست؛ پیش از بارگذاری فایل، اجرا را متوقف یا تمام کن.');
-        q('UPDATE workspace_notebooks SET cells_json=?,outputs_json=?,pending_json=NULL,revision=revision+1,execution_count=0,updated_at=CURRENT_TIMESTAMP WHERE project_id=? AND user_id=? AND path=?',
+        $running=nb_pending(nb_kernel_row($userId,$projectId,true,true));
+        if ($running!==null && ($running['path'] ?? '')===$path) throw new InvalidArgumentException('نوتبوک در حال اجراست؛ پیش از بارگذاری فایل، اجرا را متوقف یا تمام کن.');
+        q('UPDATE workspace_notebooks SET cells_json=?,outputs_json=?,revision=revision+1,execution_count=0,updated_at=CURRENT_TIMESTAMP WHERE project_id=? AND user_id=? AND path=?',
             [json_encode($cells,JSON_THROW_ON_ERROR),'{}',$projectId,$userId,$path]);
         $pdo->commit();
     } catch (Throwable $e) { if ($pdo->inTransaction()) $pdo->rollBack(); throw $e; }
@@ -308,9 +319,18 @@ function nb_clear(int $userId,int $projectId,string $path=''): array {
 
 // --- Kernel ---------------------------------------------------------------
 //
-// A kernel is requested from the runner only when a cell is about to run. Until
-// then the notebook is just a document, so opening a notebook never costs a
-// sandbox, and one that is closed has nothing to clean up.
+// One interpreter per workspace. Every notebook in a project runs on the same
+// kernel, so a name bound in one cell is still there when the next notebook
+// asks for it — which is what a notebook workspace means, and what stops the
+// second file from starting a second sandbox against a host cap of two.
+//
+// The identity lives in workspace_kernels, keyed by (project, user). The row is
+// created under the account lock, so two tabs, two notebooks and a reload all
+// converge on one identity instead of racing to create their own.
+//
+// A kernel is requested from the runner only when something needs it. Opening
+// a notebook costs no sandbox; the workspace asks for one on entry, and a cell
+// pressed before it is up waits on the same kernel rather than adding another.
 
 function nb_seconds(array $u): int {
     return max(1,min(WS_EXEC_MAX_SECONDS,(int)entitlement_quota(entitlement_effective_plan($u),'exec_seconds')));
@@ -324,13 +344,53 @@ function nb_project_files(int $userId,int $projectId): array {
     return ws_manifest(hf_materialize($projectId,$files),$limits['file'],$limits['project'])['files'];
 }
 
+// The workspace's kernel row, created once. $locked says the caller already
+// holds ws_lock_user, which is the normal path from nb_row and nb_execute;
+// without it the read-create is wrapped in the same lock so a concurrent
+// request cannot insert a second identity.
+function nb_kernel_row(int $userId,int $projectId,bool $create=true,bool $locked=false): array {
+    $read=static fn()=>q('SELECT * FROM workspace_kernels WHERE project_id=? AND user_id=?',[$projectId,$userId])->fetch();
+    $row=$read();
+    if ($row || !$create) {
+        if ($row) return $row;
+        // A caller that needs the row but has none yet still has to name the
+        // kernel it would use, so the read-only path answers with the identity
+        // the next write will create rather than an empty string.
+        return ['project_id'=>$projectId,'user_id'=>$userId,'kernel_id'=>'','state'=>'stopped','pending_json'=>null,'execution_count'=>0];
+    }
+    $pdo=db(); $owner=!$pdo->inTransaction() && !$locked;
+    if ($owner) $pdo->beginTransaction();
+    try {
+        if (!$locked) ws_lock_user($userId);
+        $row=$read();
+        if (!$row) {
+            q('INSERT INTO workspace_kernels(project_id,user_id,kernel_id,state) VALUES (?,?,?,?)',[$projectId,$userId,nb_uuid(),'stopped']);
+            // Every notebook of this workspace names the same interpreter. The
+            // column is a mirror for readers that still look at the notebook.
+            $row=$read();
+            q('UPDATE workspace_notebooks SET kernel_id=? WHERE project_id=? AND user_id=?',[(string)$row['kernel_id'],$projectId,$userId]);
+        }
+        if ($owner) $pdo->commit();
+    } catch (Throwable $e) { if ($owner && $pdo->inTransaction()) $pdo->rollBack(); throw $e; }
+    if (!$row) throw new RuntimeException('Kernel row unavailable.');
+    return $row;
+}
+
+function nb_kernel_store(int $userId,int $projectId,array $fields): void {
+    if (!$fields) return;
+    $sets=[]; $args=[];
+    foreach ($fields as $column=>$value) { $sets[]=$column.'=?'; $args[]=$value; }
+    $args[]=$projectId; $args[]=$userId;
+    q('UPDATE workspace_kernels SET '.implode(',',$sets).',updated_at=CURRENT_TIMESTAMP WHERE project_id=? AND user_id=?',$args);
+}
+
 // Reading the kernel is a best-effort truth: the runner is the only place that
 // knows whether an interpreter is alive, and an unreachable runner must not
 // turn a saved notebook into a failed request.
-function nb_kernel_info(int $userId,array $row,bool $refresh=true): array {
-    $identifier=(string)$row['kernel_id'];
-    $info=['id'=>$identifier,'state'=>(string)$row['kernel_state'],'execution_count'=>(int)$row['execution_count'],'error'=>''];
-    if (!$refresh || !ws_runner_ready()) return $info;
+function nb_kernel_info(int $userId,array $kernel,bool $refresh=true): array {
+    $identifier=(string)($kernel['kernel_id'] ?? '');
+    $info=['id'=>$identifier,'state'=>(string)($kernel['state'] ?? 'stopped'),'execution_count'=>(int)($kernel['execution_count'] ?? 0),'error'=>''];
+    if ($identifier==='' || !$refresh || !ws_runner_ready()) return $info;
     try {
         $live=ws_runner('GET','/kernels/'.$identifier.'?owner='.$userId,null,8,'kernel');
         $info['state']=(string)($live['state'] ?? 'stopped');
@@ -341,22 +401,25 @@ function nb_kernel_info(int $userId,array $row,bool $refresh=true): array {
     } catch (WsRunnerRejected $e) {
         $info['state']='unavailable'; $info['error']=$e->getMessage();
     }
-    if ($info['state']!==(string)$row['kernel_state']) {
-        q('UPDATE workspace_notebooks SET kernel_state=?,updated_at=CURRENT_TIMESTAMP WHERE project_id=? AND user_id=? AND path=?',[$info['state'],(int)$row['project_id'],$userId,(string)$row['path']]);
+    if ($info['state']!==(string)($kernel['state'] ?? 'stopped')) {
+        nb_kernel_store($userId,(int)$kernel['project_id'],['state'=>$info['state']]);
     }
     return $info;
 }
 
-function nb_kernel_ensure(int $userId,array $u,array $row): array {
+function nb_kernel_ensure(int $userId,array $u,int $projectId): array {
     if (!ws_runner_ready()) throw new WsRunnerRejected('سرویس اجرای ایزوله راه‌اندازی نشده؛ تا آماده‌شدن آن فقط ویرایش نوتبوک در دسترس است.',503,'runner_unavailable');
-    $identifier=(string)$row['kernel_id'];
-    $info=nb_kernel_info($userId,$row);
+    $kernel=nb_kernel_row($userId,$projectId);
+    $identifier=(string)$kernel['kernel_id'];
+    $info=nb_kernel_info($userId,$kernel);
     if (in_array($info['state'],['idle','busy','interrupted','starting'],true)) return $info;
     // A kernel that is gone or broken is replaced with a fresh one under the
-    // same identity, which is what "start the notebook" means after a restart.
+    // same identity, which is what "start the workspace kernel" means after a
+    // restart. The runner returns the kernel it already holds for this id, so
+    // this call is idempotent even when two notebooks ask at the same moment.
     $seconds=nb_seconds($u);
-    $info=ws_runner('POST','/kernels',['owner'=>$userId,'kernel'=>$identifier,'files'=>nb_project_files($userId,(int)$row['project_id']),'seconds'=>$seconds],KERNEL_START_TIMEOUT,'kernel');
-    q('UPDATE workspace_notebooks SET kernel_state=?,updated_at=CURRENT_TIMESTAMP WHERE project_id=? AND user_id=? AND path=?',[(string)($info['state'] ?? 'starting'),(int)$row['project_id'],$userId,(string)$row['path']]);
+    $info=ws_runner('POST','/kernels',['owner'=>$userId,'kernel'=>$identifier,'files'=>nb_project_files($userId,$projectId),'seconds'=>$seconds],KERNEL_START_TIMEOUT,'kernel');
+    nb_kernel_store($userId,$projectId,['state'=>(string)($info['state'] ?? 'starting')]);
     return ['id'=>$identifier,'state'=>(string)($info['state'] ?? 'starting'),'execution_count'=>(int)($info['execution_count'] ?? 0),'error'=>''];
 }
 
@@ -368,20 +431,21 @@ function nb_kernel_ensure(int $userId,array $u,array $row): array {
 // without execution, an unreachable runner or a full host comes back as a
 // state the panel renders, each with its own message.
 function nb_warm(int $userId,array $u,int $projectId,string $path=''): array {
-    $row=nb_row($userId,$projectId,$path);
+    nb_row($userId,$projectId,$path);
+    $kernel=nb_kernel_row($userId,$projectId);
     if (!entitlement_has($u,'execution')) {
-        return ['kernel'=>['id'=>(string)$row['kernel_id'],'state'=>'disabled','execution_count'=>(int)$row['execution_count'],'error'=>''],'can_run'=>false,'runner_ready'=>ws_runner_ready()];
+        return ['kernel'=>['id'=>(string)$kernel['kernel_id'],'state'=>'disabled','execution_count'=>(int)$kernel['execution_count'],'error'=>''],'can_run'=>false,'runner_ready'=>ws_runner_ready()];
     }
     if (!ws_runner_ready()) {
-        return ['kernel'=>['id'=>(string)$row['kernel_id'],'state'=>'unavailable','execution_count'=>(int)$row['execution_count'],'error'=>'سرویس اجرای ایزوله راه‌اندازی نشده است.'],'can_run'=>true,'runner_ready'=>false];
+        return ['kernel'=>['id'=>(string)$kernel['kernel_id'],'state'=>'unavailable','execution_count'=>(int)$kernel['execution_count'],'error'=>'سرویس اجرای ایزوله راه‌اندازی نشده است.'],'can_run'=>true,'runner_ready'=>false];
     }
     try {
-        return ['kernel'=>nb_kernel_ensure($userId,$u,$row),'can_run'=>true,'runner_ready'=>true];
+        return ['kernel'=>nb_kernel_ensure($userId,$u,$projectId),'can_run'=>true,'runner_ready'=>true];
     } catch (Throwable $error) {
         // Warming is a convenience; the Run button still reports the same
         // failure when it is pressed, so this path only fills the indicator.
         $state=$error instanceof WsRunnerRejected && in_array($error->reason,['capacity','kernel_busy'],true) ? 'queued' : 'error';
-        return ['kernel'=>['id'=>(string)$row['kernel_id'],'state'=>$state,'execution_count'=>(int)$row['execution_count'],'error'=>$error->getMessage()],'can_run'=>true,'runner_ready'=>true];
+        return ['kernel'=>['id'=>(string)$kernel['kernel_id'],'state'=>$state,'execution_count'=>(int)$kernel['execution_count'],'error'=>$error->getMessage()],'can_run'=>true,'runner_ready'=>true];
     }
 }
 
@@ -393,28 +457,38 @@ function nb_execute(int $userId,array $u,int $projectId,string $path=''): array 
     if (trim($code)==='') throw new InvalidArgumentException('سلول خالی است؛ ابتدا کد را وارد کنید.');
     if (strlen($code)>NB_MAX_CELL_BYTES) throw new InvalidArgumentException('متن سلول بیش از حد مجاز است.');
     $row=nb_row($userId,$projectId,$path);
-    // A cell that is still running owns the kernel. Starting a second one
+    // The interpreter is shared by the workspace, so a cell that is still
+    // running owns it for every notebook in the project. Starting a second one
     // would interleave two programs in one namespace, so it is refused with a
     // code the panel can act on rather than a generic error.
-    $pending=nb_pending($row);
+    $pending=nb_pending(nb_kernel_row($userId,$projectId));
     if ($pending!==null) {
-        $state=nb_cell_state($userId,$row,$pending);
-        if (($state['state'] ?? '')==='running') ws_fail('یک سلول در این نوتبوک هنوز در حال اجراست؛ تا پایان یا توقف آن صبر کنید.',429,'cell_running');
+        $state=nb_cell_state($userId,nb_kernel_row($userId,$projectId),$pending,(string)$pending['path']);
+        if (($state['state'] ?? '')==='running') {
+            $busyPath=(string)($pending['path'] ?? '');
+            ws_fail($busyPath!=='' && $busyPath!==$path
+                ? 'هستهٔ این میزکار مشترک است و هم‌اکنون سلولی از نوتبوک «'.$busyPath.'» در حال اجراست؛ تا پایان یا توقف آن صبر کنید.'
+                : 'یک سلول در این نوتبوک هنوز در حال اجراست؛ تا پایان یا توقف آن صبر کنید.',429,'cell_running');
+        }
         $row=nb_row($userId,$projectId,$path);
     }
     $budget=entitlement_run_budget($u,$userId);
     if ($budget['limit']>0 && $budget['used']>=$budget['limit']) throw new InvalidArgumentException('سهمیهٔ اجرای کد پلن شما (' .$budget['limit'].' اجرا) در پنج ساعت اخیر تکمیل شده است؛ پس از پایان این بازه دوباره می‌توانید اجرا کنید.');
-    $kernel=nb_kernel_ensure($userId,$u,$row);
+    $kernel=nb_kernel_ensure($userId,$u,$projectId);
     $token=nb_uuid(); $seconds=nb_seconds($u);
     $pdo=db(); $pdo->beginTransaction();
     try {
         ws_lock_user($userId);
         $row=nb_row($userId,$projectId,$path);
+        // Checked again under the lock: two cells pressed at the same instant
+        // both reach here, and only the first may claim the interpreter.
+        $claimed=nb_pending(nb_kernel_row($userId,$projectId));
+        if ($claimed!==null) { $pdo->rollBack(); ws_fail('هستهٔ این میزکار هم‌اکنون مشغول اجرای یک سلول دیگر است؛ تا پایان آن صبر کنید.',429,'cell_running'); }
         // The ledger row is written in the same transaction as the pending
         // cell, so a refused submission never charges a cell and a retried one
         // finds the row it already made.
         ws_usage_operation($userId,'notebook',$token,$seconds,nb_memory_mb($u));
-        q('UPDATE workspace_notebooks SET pending_json=?,kernel_state=?,updated_at=CURRENT_TIMESTAMP WHERE project_id=? AND user_id=? AND path=?',[json_encode(['cell'=>$cell,'token'=>$token,'at'=>gmdate('Y-m-d H:i:s'),'seconds'=>$seconds],JSON_THROW_ON_ERROR),'busy',$projectId,$userId,$path]);
+        nb_kernel_store($userId,$projectId,['pending_json'=>json_encode(['cell'=>$cell,'token'=>$token,'path'=>$path,'at'=>gmdate('Y-m-d H:i:s'),'seconds'=>$seconds],JSON_THROW_ON_ERROR),'state'=>'busy']);
         $pdo->commit();
     } catch (Throwable $e) { if ($pdo->inTransaction()) $pdo->rollBack(); throw $e; }
     try {
@@ -422,7 +496,7 @@ function nb_execute(int $userId,array $u,int $projectId,string $path=''): array 
     } catch (Throwable $e) {
         // The cell never reached the sandbox: the pending marker and its
         // reservation are released so the notebook is immediately usable.
-        q('UPDATE workspace_notebooks SET pending_json=NULL,kernel_state=? WHERE project_id=? AND user_id=? AND path=?',[nb_state_after_failure($e),$projectId,$userId,$path]);
+        nb_kernel_store($userId,$projectId,['pending_json'=>null,'state'=>nb_state_after_failure($e)]);
         ws_usage_settle($userId,'notebook',$token,USAGE_STATE_FAILED,0,$seconds);
         throw $e;
     }
@@ -441,24 +515,28 @@ function nb_state_after_failure(Throwable $error): string {
 // One poll. The runner answers with either "still running" or the cell's own
 // result; the result is stored here, once, so a second tab reading the notebook
 // afterwards sees the same answer without asking the runner for it again.
-function nb_cell_state(int $userId,array $row,array $pending): array {
+function nb_cell_state(int $userId,array $kernel,array $pending,string $path): array {
+    $projectId=(int)$kernel['project_id'];
     try {
-        $answer=ws_runner('GET','/kernels/'.(string)$row['kernel_id'].'/cell?owner='.$userId.'&token='.$pending['token'],null,KERNEL_CALL_TIMEOUT,'kernel');
+        $answer=ws_runner('GET','/kernels/'.(string)$kernel['kernel_id'].'/cell?owner='.$userId.'&token='.$pending['token'],null,KERNEL_CALL_TIMEOUT,'kernel');
     } catch (WsRunnerMissing|WsRunnerRejected $e) {
         // The kernel is gone (idle reaped, crashed, runner restarted). The cell
         // can never answer now, so the marker is cleared and reported as an
         // error the learner can resolve by running the cell again.
-        q('UPDATE workspace_notebooks SET pending_json=NULL,kernel_state=? WHERE project_id=? AND user_id=? AND path=?',[$e instanceof WsRunnerMissing?'stopped':'error',(int)$row['project_id'],$userId,(string)$row['path']]);
+        nb_kernel_store($userId,$projectId,['pending_json'=>null,'state'=>$e instanceof WsRunnerMissing?'stopped':'error']);
         ws_usage_settle($userId,'notebook',$pending['token'],USAGE_STATE_FAILED,0,(int)($pending['seconds'] ?? 0));
         return ['state'=>'done','cell'=>$pending['cell'],'output'=>[
             'status'=>'error','stdout'=>'','stderr'=>'','result'=>null,'images'=>[],'truncated'=>false,
-            'error'=>'هستهٔ اجرای این نوتبوک از دسترس خارج شد؛ سلول را دوباره اجرا کنید تا هسته تازه ساخته شود.',
-        ],'execution_count'=>(int)$row['execution_count']];
+            'error'=>'هستهٔ اجرای این میزکار از دسترس خارج شد؛ سلول را دوباره اجرا کنید تا هسته تازه ساخته شود.',
+        ],'execution_count'=>(int)$kernel['execution_count']];
     }
     if (($answer['state'] ?? '')!=='done') return ['state'=>'running','cell'=>$pending['cell']];
     $result=is_array($answer['result'] ?? null) ? $answer['result'] : [];
     $output=nb_output($result);
     $count=(int)($result['execution_count'] ?? 0);
+    // The answer belongs to the notebook that asked for it, which the pending
+    // record named when it was written — not to whichever file is open now.
+    $row=nb_row($userId,$projectId,$path);
     nb_store_output($userId,$row,$pending['token'],$pending['cell'],$output,$count);
     $started=strtotime((string)($pending['at'] ?? 'now')) ?: time();
     ws_usage_settle($userId,'notebook',$pending['token'],in_array($output['status'],['ok','error'],true)?USAGE_STATE_RECORDED:USAGE_STATE_FAILED,max(0,time()-$started),(int)($pending['seconds'] ?? 0));
@@ -508,36 +586,48 @@ function nb_store_output(int $userId,array $row,string $token,string $cell,array
         }
         // The pending marker is cleared only when it names the cell that just
         // answered: a poll for an older token must not release a newer cell.
-        $pending=nb_pending($fresh);
+        $kernel=nb_kernel_row($userId,(int)$row['project_id'],true,true);
+        $pending=nb_pending($kernel);
         $release=$pending!==null && $pending['token']===$token;
-        q('UPDATE workspace_notebooks SET outputs_json=?,execution_count=?,kernel_state=?,pending_json=?,updated_at=CURRENT_TIMESTAMP WHERE project_id=? AND user_id=? AND path=?',[$json,max((int)$fresh['execution_count'],$count),'idle',$release?null:(string)$fresh['pending_json'],(int)$row['project_id'],$userId,(string)$row['path']]);
+        q('UPDATE workspace_notebooks SET outputs_json=?,execution_count=?,updated_at=CURRENT_TIMESTAMP WHERE project_id=? AND user_id=? AND path=?',[$json,max((int)$fresh['execution_count'],$count),(int)$row['project_id'],$userId,(string)$row['path']]);
+        nb_kernel_store($userId,(int)$row['project_id'],$release?['pending_json'=>null,'state'=>'idle']:['state'=>'idle']);
         $pdo->commit();
     } catch (Throwable $e) { if ($pdo->inTransaction()) $pdo->rollBack(); throw $e; }
 }
 
-function nb_interrupt(int $userId,array $row): array {
-    $info=ws_runner('POST','/kernels/'.(string)$row['kernel_id'].'/interrupt',['owner'=>$userId],KERNEL_CALL_TIMEOUT,'kernel');
-    q('UPDATE workspace_notebooks SET kernel_state=?,updated_at=CURRENT_TIMESTAMP WHERE project_id=? AND user_id=? AND path=?',[(string)($info['state'] ?? 'interrupted'),(int)$row['project_id'],$userId,(string)$row['path']]);
+function nb_interrupt(int $userId,int $projectId): array {
+    $kernel=nb_kernel_row($userId,$projectId);
+    $info=ws_runner('POST','/kernels/'.(string)$kernel['kernel_id'].'/interrupt',['owner'=>$userId],KERNEL_CALL_TIMEOUT,'kernel');
+    nb_kernel_store($userId,$projectId,['state'=>(string)($info['state'] ?? 'interrupted')]);
     return $info;
 }
 
-function nb_restart(int $userId,array $u,array $row): array {
+function nb_restart(int $userId,array $u,int $projectId): array {
     // Restart throws the namespace away: the runner starts a new interpreter
-    // with the project files as they are saved now, and the notebook's saved
-    // outputs stay, because they describe cells the learner already ran.
-    $info=ws_runner('POST','/kernels/'.(string)$row['kernel_id'].'/restart',['owner'=>$userId,'files'=>nb_project_files($userId,(int)$row['project_id'])],KERNEL_START_TIMEOUT,'kernel');
-    q('UPDATE workspace_notebooks SET kernel_state=?,pending_json=NULL,execution_count=0,updated_at=CURRENT_TIMESTAMP WHERE project_id=? AND user_id=? AND path=?',[(string)($info['state'] ?? 'starting'),(int)$row['project_id'],$userId,(string)$row['path']]);
+    // with the project files as they are saved now, and every notebook's saved
+    // outputs stay, because they describe cells the learner already ran. The
+    // count belongs to the interpreter that was thrown away, so it starts over.
+    $kernel=nb_kernel_row($userId,$projectId);
+    $info=ws_runner('POST','/kernels/'.(string)$kernel['kernel_id'].'/restart',['owner'=>$userId,'files'=>nb_project_files($userId,$projectId)],KERNEL_START_TIMEOUT,'kernel');
+    nb_kernel_store($userId,$projectId,['state'=>(string)($info['state'] ?? 'starting'),'pending_json'=>null,'execution_count'=>0]);
+    // The counter belongs to the interpreter, so every notebook of the
+    // workspace starts counting from one again — not just the one that asked.
+    q('UPDATE workspace_notebooks SET execution_count=0,updated_at=CURRENT_TIMESTAMP WHERE project_id=? AND user_id=?',[$projectId,$userId]);
     return $info;
 }
 
-function nb_shutdown(int $userId,array $row): array {
+function nb_shutdown(int $userId,int $projectId): array {
+    $kernel=nb_kernel_row($userId,$projectId);
     try {
-        ws_runner('DELETE','/kernels/'.(string)$row['kernel_id'].'?owner='.$userId,null,KERNEL_CALL_TIMEOUT,'kernel');
+        ws_runner('DELETE','/kernels/'.(string)$kernel['kernel_id'].'?owner='.$userId,null,KERNEL_CALL_TIMEOUT,'kernel');
     } catch (WsRunnerMissing $e) {
         // Already gone on the runner's side; the row below says the same.
     }
-    q('UPDATE workspace_notebooks SET kernel_state=?,pending_json=NULL,updated_at=CURRENT_TIMESTAMP WHERE project_id=? AND user_id=? AND path=?',['stopped',(int)$row['project_id'],$userId,(string)$row['path']]);
-    return ['id'=>(string)$row['kernel_id'],'state'=>'stopped'];
+    nb_kernel_store($userId,$projectId,['state'=>'stopped','pending_json'=>null,'execution_count'=>0]);
+    // Nothing is running, so the next interpreter is a new one and its count
+    // starts at one; the saved outputs keep the numbers they were produced at.
+    q('UPDATE workspace_notebooks SET execution_count=0,updated_at=CURRENT_TIMESTAMP WHERE project_id=? AND user_id=?',[$projectId,$userId]);
+    return ['id'=>(string)$kernel['kernel_id'],'state'=>'stopped'];
 }
 
 // Cleanup on project deletion, split in two because the two halves belong to
@@ -546,13 +636,15 @@ function nb_shutdown(int $userId,array $row): array {
 // never hold up deleting a project, and the kernel it may still hold is reaped
 // by its own idle policy.
 function nb_purge_row(int $userId,int $projectId): array {
-    $identifiers=q('SELECT kernel_id FROM workspace_notebooks WHERE project_id=? AND user_id=?',[$projectId,$userId])->fetchAll(PDO::FETCH_COLUMN);
+    $identifiers=q('SELECT kernel_id FROM workspace_kernels WHERE project_id=? AND user_id=?',[$projectId,$userId])->fetchAll(PDO::FETCH_COLUMN);
+    q('DELETE FROM workspace_kernels WHERE project_id=? AND user_id=?',[$projectId,$userId]);
     q('DELETE FROM workspace_notebooks WHERE project_id=? AND user_id=?',[$projectId,$userId]);
     return is_array($identifiers) ? array_values(array_filter(array_map('strval',$identifiers))) : [];
 }
 function nb_kernel_stop(int $userId,?string $identifier): void {
     if ($identifier===null) return;
     try { ws_runner('DELETE','/kernels/'.$identifier.'?owner='.$userId,null,KERNEL_CALL_TIMEOUT,'kernel'); }
+    catch (WsRunnerMissing $e) { /* already gone: the state the caller wanted */ }
     catch (Throwable $e) { error_log('notebook kernel stop failed: '.$e->getMessage()); }
 }
 function nb_kernels_stop(int $userId,array $identifiers): void {
@@ -563,12 +655,12 @@ function nb_kernels_stop(int $userId,array $identifiers): void {
 // is not being edited, and a sandbox held for it would be a resource a later
 // action has to remember to free.
 function nb_archive_stop(int $userId,int $projectId): void {
-    $rows=q('SELECT kernel_id,kernel_state,path FROM workspace_notebooks WHERE project_id=? AND user_id=?',[$projectId,$userId])->fetchAll();
+    $rows=q('SELECT kernel_id,state FROM workspace_kernels WHERE project_id=? AND user_id=?',[$projectId,$userId])->fetchAll();
     foreach ($rows as $row) {
-        if ($row['kernel_state']==='stopped') continue;
+        if ($row['state']==='stopped') continue;
         try { ws_runner('DELETE','/kernels/'.$row['kernel_id'].'?owner='.$userId,null,KERNEL_CALL_TIMEOUT,'kernel'); }
         catch (Throwable $e) { error_log('notebook kernel stop failed: '.$e->getMessage()); }
-        q("UPDATE workspace_notebooks SET kernel_state='stopped',pending_json=NULL,updated_at=CURRENT_TIMESTAMP WHERE project_id=? AND user_id=? AND path=?",[$projectId,$userId,(string)$row['path']]);
+        q("UPDATE workspace_kernels SET state='stopped',pending_json=NULL,updated_at=CURRENT_TIMESTAMP WHERE project_id=? AND user_id=?",[$projectId,$userId]);
     }
 }
 
@@ -579,8 +671,9 @@ function nb_get(int $userId,array $u,int $projectId,string $path=''): array {
     // was closed is stored on the next open instead of waiting for a click.
     // It runs before the document is built, so the answer is in it.
     $row=nb_row($userId,$projectId,$path);
-    $pending=nb_pending($row);
-    if ($pending!==null && ws_runner_ready()) nb_cell_state($userId,$row,$pending);
+    $kernel=nb_kernel_row($userId,$projectId);
+    $pending=nb_pending($kernel);
+    if ($pending!==null && ws_runner_ready()) nb_cell_state($userId,$kernel,$pending,(string)($pending['path'] ?? ''));
     $doc=nb_doc($userId,$projectId,$path);
     $doc['runner_ready']=ws_runner_ready();
     $doc['can_run']=entitlement_has($u,'execution');
@@ -594,13 +687,14 @@ function nb_get(int $userId,array $u,int $projectId,string $path=''): array {
 // result, so a stale tab cannot read another cell's answer.
 function nb_cell_poll(int $userId,int $projectId,string $token,string $path=''): array {
     $row=nb_row($userId,$projectId,$path);
-    $pending=nb_pending($row);
+    $kernel=nb_kernel_row($userId,$projectId);
+    $pending=nb_pending($kernel);
     if ($pending===null || $pending['token']!==$token) {
         return ['state'=>'done','cell'=>$pending['cell'] ?? null,'output'=>null,'execution_count'=>(int)$row['execution_count'],'stale'=>true];
     }
-    $answer=nb_cell_state($userId,$row,$pending);
+    $answer=nb_cell_state($userId,$kernel,$pending,(string)($pending['path'] ?? ''));
     if (($answer['state'] ?? '')==='done') {
-        $fresh=nb_row($userId,$projectId,$path);
+        $fresh=nb_row($userId,$projectId,(string)($pending['path'] ?? $path));
         $answer['execution_count']=(int)$fresh['execution_count'];
     }
     return $answer;
@@ -619,8 +713,8 @@ function nb_post(string $path,int $userId,array $u): never {
     if ($path==='workspace/notebook-clear') { ws_reply(200,nb_clear($userId,$projectId,$document)); }
     if ($path==='workspace/notebook-warm') { ws_reply(200,nb_warm($userId,$u,$projectId,$document)); }
     if ($path==='workspace/notebook-execute') { ws_reply(202,nb_execute($userId,$u,$projectId,$document)); }
-    if ($path==='workspace/notebook-interrupt') { ws_reply(200,['kernel'=>nb_interrupt($userId,$row)]); }
-    if ($path==='workspace/notebook-restart') { ws_reply(200,['kernel'=>nb_restart($userId,$u,$row),'execution_count'=>0]); }
-    if ($path==='workspace/notebook-shutdown') { ws_reply(200,['kernel'=>nb_shutdown($userId,$row)]); }
+    if ($path==='workspace/notebook-interrupt') { ws_reply(200,['kernel'=>nb_interrupt($userId,$projectId)]); }
+    if ($path==='workspace/notebook-restart') { ws_reply(200,['kernel'=>nb_restart($userId,$u,$projectId),'execution_count'=>0]); }
+    if ($path==='workspace/notebook-shutdown') { ws_reply(200,['kernel'=>nb_shutdown($userId,$projectId)]); }
     ws_fail('درخواست نوتبوک ناشناخته است.',404);
 }

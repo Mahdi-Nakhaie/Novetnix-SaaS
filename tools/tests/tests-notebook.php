@@ -85,8 +85,10 @@ function post(int $uid, string $path, array $body): array {
 function get(int $uid, string $path, array $query): array {
     return request(['uid' => $uid, 'method' => 'GET', 'path' => $path, 'get' => $query]);
 }
-function notebook(int $uid, int $pid): array {
-    $answer = get($uid, 'workspace/notebook', ['id' => $pid]);
+function notebook(int $uid, int $pid, string $path = ''): array {
+    $query = ['id' => $pid];
+    if ($path !== '') $query['document'] = $path;
+    $answer = get($uid, 'workspace/notebook', $query);
     return is_array($answer['json']) ? $answer['json'] : [];
 }
 function code_cell(array $doc): ?string {
@@ -96,8 +98,10 @@ function code_cell(array $doc): ?string {
 // Runs one cell and waits for the answer the backend stored for it. A start
 // the server refused is reported here: without it, the only symptom downstream
 // is a missing output and the reason the cell never ran is lost.
-function run_cell(int $uid, int $pid, string $cell, string $code, int $wait = 45): array {
-    $start = post($uid, 'workspace/notebook-execute', ['id' => $pid, 'cell' => $cell, 'code' => $code]);
+function run_cell(int $uid, int $pid, string $cell, string $code, int $wait = 45, string $path = ''): array {
+    $body = ['id' => $pid, 'cell' => $cell, 'code' => $code];
+    if ($path !== '') $body['document'] = $path;
+    $start = post($uid, 'workspace/notebook-execute', $body);
     if ($start['status'] !== 202 || (string)($start['json']['token'] ?? '') === '') {
         echo '  the cell was not accepted: '.$start['status'].' '.json_encode($start['json'], JSON_UNESCAPED_UNICODE)."\n";
         return ['transport' => $start];
@@ -105,7 +109,9 @@ function run_cell(int $uid, int $pid, string $cell, string $code, int $wait = 45
     $token = (string)$start['json']['token'];
     $deadline = microtime(true) + $wait;
     while (microtime(true) < $deadline) {
-        $poll = get($uid, 'workspace/notebook-cell', ['id' => $pid, 'token' => $token]);
+        $query = ['id' => $pid, 'token' => $token];
+        if ($path !== '') $query['document'] = $path;
+        $poll = get($uid, 'workspace/notebook-cell', $query);
         if (($poll['json']['state'] ?? '') === 'done') return $poll['json'];
         usleep(400000);
     }
@@ -342,7 +348,7 @@ if (!runner_configured()) {
     ok(str_contains((string)($leak['output']['error'] ?? ''), 'NameError'), 'the failure is a NameError, not a stale value');
     $kernelOne = (string)q('SELECT kernel_id FROM workspace_notebooks WHERE project_id=?', [$pid])->fetchColumn();
     $kernelTwo = (string)q('SELECT kernel_id FROM workspace_notebooks WHERE project_id=?', [$second])->fetchColumn();
-    ok($kernelOne !== '' && $kernelTwo !== '' && $kernelOne !== $kernelTwo, 'each notebook has its own kernel identity');
+    ok($kernelOne !== '' && $kernelTwo !== '' && $kernelOne !== $kernelTwo, 'each workspace has its own kernel identity, never a shared one');
     same(run_cell($alice, $pid, $doc['cells'][0]['id'], 'name')['output']['result'] ?? null, "'Noventix'",
          'the first notebook still has its own namespace');
 
@@ -421,6 +427,120 @@ if (!runner_configured()) {
     // A failure here has to name the reply, or "null" is all the log can say.
     if (($revived['output']['result'] ?? null) !== '7') echo '  revived reply: '.json_encode($revived, JSON_UNESCAPED_UNICODE)."\n";
     same($revived['output']['result'] ?? null, '7', 'the next cell starts a fresh kernel on demand');
+
+    echo "\n-- one workspace, three notebooks\n";
+    // The kernel belongs to the workspace, so a second and third .ipynb share
+    // the interpreter the first one started. These cases are the product's own
+    // acceptance list: a value set in the first notebook is readable in the
+    // second, opening a third starts nothing, a reload finds the same
+    // namespace, and a restart clears it for all of them at once.
+    $multi = account('09120000103');
+    // The runner fits two kernels at once and the cases above still hold
+    // theirs, so the slots are released before this block asks for one. That
+    // the whole three-notebook workspace needs only one is the point of it.
+    post($alice, 'workspace/notebook-shutdown', ['id' => $pid]);
+    post($bob, 'workspace/notebook-shutdown', ['id' => $second]);
+    $ipynb = static function (string $source): string {
+        return json_encode([
+            'cells' => [['cell_type' => 'code', 'id' => 'dddddddd-5555-4555-8555-555555555555',
+                'metadata' => [], 'execution_count' => null, 'outputs' => [], 'source' => [$source]]],
+            'metadata' => ['kernelspec' => ['name' => 'python3', 'display_name' => 'Python 3', 'language' => 'python']],
+            'nbformat' => 4, 'nbformat_minor' => 5,
+        ], JSON_UNESCAPED_UNICODE);
+    };
+    $three = project($multi, [
+        'a.ipynb' => $ipynb('print("a")'),
+        'b.ipynb' => $ipynb('print("b")'),
+        'c.ipynb' => $ipynb('print("c")'),
+    ]);
+    $docA = notebook($multi, $three, 'a.ipynb');
+    $cellA = code_cell($docA);
+    $docB = notebook($multi, $three, 'b.ipynb');
+    $cellB = code_cell($docB);
+    $docC = notebook($multi, $three, 'c.ipynb');
+    $cellC = code_cell($docC);
+    ok($cellA !== null && $cellB !== null && $cellC !== null, 'three notebooks open in one workspace');
+
+    // A — the first notebook
+    $a = run_cell($multi, $three, (string)$cellA, "first_notebook_value = 100\nprint(first_notebook_value)", 45, 'a.ipynb');
+    same(trim((string)($a['output']['stdout'] ?? '')), '100', 'A: the first notebook runs and prints 100');
+
+    // B — a second notebook, without restarting anything
+    $b = run_cell($multi, $three, (string)$cellB, 'print("SECOND_NOTEBOOK_WORKS")', 45, 'b.ipynb');
+    same(trim((string)($b['output']['stdout'] ?? '')), 'SECOND_NOTEBOOK_WORKS', 'B: the second notebook runs without touching the first');
+
+    // C — the namespace is shared, because the kernel is the workspace's
+    $c = run_cell($multi, $three, (string)$cellB, 'print(first_notebook_value)', 45, 'b.ipynb');
+    same(trim((string)($c['output']['stdout'] ?? '')), '100', 'C: the second notebook sees the first notebook\'s variable');
+
+    // D — back to the first notebook, still the same interpreter
+    $d = run_cell($multi, $three, (string)$cellA, 'print(first_notebook_value * 2)', 45, 'a.ipynb');
+    same(trim((string)($d['output']['stdout'] ?? '')), '200', 'D: the first notebook still runs after the second used the kernel');
+
+    // E — a third notebook adds no session
+    $e = run_cell($multi, $three, (string)$cellC, 'print("THIRD_NOTEBOOK_WORKS")', 45, 'c.ipynb');
+    same(trim((string)($e['output']['stdout'] ?? '')), 'THIRD_NOTEBOOK_WORKS', 'E: a third notebook runs on the same kernel');
+    $identities = q('SELECT DISTINCT kernel_id FROM workspace_notebooks WHERE project_id=? AND user_id=?', [$three, $multi])->fetchAll(PDO::FETCH_COLUMN);
+    same(count($identities), 1, 'E: the three notebooks name exactly one kernel identity');
+    same((int)q('SELECT COUNT(*) FROM workspace_kernels WHERE project_id=? AND user_id=?', [$three, $multi])->fetchColumn(), 1,
+         'E: the workspace owns exactly one kernel row');
+    ok((int)(ws_runner('GET', '/health')['kernels'] ?? 0) >= 1, 'E: the runner is holding a kernel for it');
+
+    // F — a reload finds the same namespace, not a new interpreter
+    $reloaded = notebook($multi, $three, 'b.ipynb');
+    same((string)($reloaded['kernel']['id'] ?? ''), (string)($docA['kernel']['id'] ?? ''), 'F: a reload reports the same kernel identity');
+    $f = run_cell($multi, $three, (string)$cellB, 'print(first_notebook_value)', 45, 'b.ipynb');
+    same(trim((string)($f['output']['stdout'] ?? '')), '100', 'F: the namespace survives a reload');
+
+    // G — restart really restarts, for every notebook at once
+    $restarted = post($multi, 'workspace/notebook-restart', ['id' => $three, 'document' => 'a.ipynb']);
+    same($restarted['status'], 200, 'G: restart is accepted');
+    $g = run_cell($multi, $three, (string)$cellA, 'print(first_notebook_value)', 45, 'a.ipynb');
+    same($g['output']['status'] ?? null, 'error', 'G: the old variable is gone after the restart');
+    ok(str_contains((string)($g['output']['error'] ?? ''), 'NameError'), 'G: the failure is a NameError, not a stale value');
+    $gB = run_cell($multi, $three, (string)$cellB, 'print("AFTER_RESTART_B")', 45, 'b.ipynb');
+    same(trim((string)($gB['output']['stdout'] ?? '')), 'AFTER_RESTART_B', 'G: the second notebook still runs after the restart');
+    $gA = run_cell($multi, $three, (string)$cellA, 'print("AFTER_RESTART_A")', 45, 'a.ipynb');
+    same(trim((string)($gA['output']['stdout'] ?? '')), 'AFTER_RESTART_A', 'G: and so does the first');
+
+    // H — sequential cells: the counter advances and each answer lands on its
+    // own cell in its own notebook
+    $h1 = run_cell($multi, $three, (string)$cellA, 'h = 1', 45, 'a.ipynb');
+    $h2 = run_cell($multi, $three, (string)$cellB, 'h = h + 1', 45, 'b.ipynb');
+    $h3 = run_cell($multi, $three, (string)$cellA, 'print(h)', 45, 'a.ipynb');
+    same(trim((string)($h3['output']['stdout'] ?? '')), '2', 'H: three sequential cells across two notebooks keep one namespace');
+    ok((int)($h2['execution_count'] ?? 0) > (int)($h1['execution_count'] ?? 0), 'H: the counter advances between cells');
+    $storedA = notebook($multi, $three, 'a.ipynb');
+    $storedB = notebook($multi, $three, 'b.ipynb');
+    same(trim((string)($storedA['outputs'][$cellA]['stdout'] ?? '')), '2', 'H: the answer is stored on the cell that asked, in its own notebook');
+    same(($storedB['outputs'][$cellB]['status'] ?? null), 'ok', 'H: the second notebook keeps its own cell\'s answer, not the first notebook\'s');
+    same(trim((string)($storedB['outputs'][$cellB]['stdout'] ?? '')), '', 'H: and that answer is the one its last run produced');
+    same($storedA['kernel']['state'] ?? null, 'idle', 'H: the shared kernel reports idle once the cells are done');
+
+    // The interpreter is busy for the whole workspace, so a second notebook
+    // cannot interleave a program into it. The refusal names the notebook that
+    // owns it, which is what the panel shows the learner.
+    $busy = post($multi, 'workspace/notebook-execute', ['id' => $three, 'document' => 'a.ipynb',
+        'cell' => $cellA, 'code' => 'import time; time.sleep(3); print("LONG_DONE")']);
+    same($busy['status'], 202, 'a long cell is accepted in the first notebook');
+    $busyToken = (string)($busy['json']['token'] ?? '');
+    $blocked = post($multi, 'workspace/notebook-execute', ['id' => $three, 'document' => 'b.ipynb',
+        'cell' => $cellB, 'code' => 'print("SHOULD_NOT_RUN")']);
+    same($blocked['status'], 429, 'a cell pressed in another notebook while the kernel is busy is refused');
+    same($blocked['json']['code'] ?? null, 'cell_running', 'and the refusal carries the code the panel acts on');
+    ok(str_contains((string)($blocked['json']['error'] ?? ''), 'a.ipynb'), 'and names the notebook that holds the interpreter');
+    $deadline = microtime(true) + 45;
+    while ($busyToken !== '' && microtime(true) < $deadline) {
+        $poll = get($multi, 'workspace/notebook-cell', ['id' => $three, 'token' => $busyToken, 'document' => 'a.ipynb']);
+        if (($poll['json']['state'] ?? '') === 'done') break;
+        usleep(400000);
+    }
+    same(trim((string)($poll['json']['output']['stdout'] ?? '')), 'LONG_DONE', 'the long cell still finishes with its own answer');
+    $afterBusy = notebook($multi, $three, 'b.ipynb');
+    ok(!isset($afterBusy['outputs'][$cellB]['stdout']) || trim((string)$afterBusy['outputs'][$cellB]['stdout']) !== 'SHOULD_NOT_RUN',
+       'the refused cell left no output behind in the other notebook');
+
+    post($multi, 'workspace/notebook-shutdown', ['id' => $three]);
 
     echo "\n-- tearing a project down releases its kernel\n";
     $kernelLive = (string)q('SELECT kernel_id FROM workspace_notebooks WHERE project_id=?', [$pid])->fetchColumn();

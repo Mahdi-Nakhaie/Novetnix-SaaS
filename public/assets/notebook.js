@@ -795,8 +795,10 @@
     root.dataset.wsNbPath = path;
     if (nameNode) { nameNode.textContent = path; nameNode.title = path; }
     await load();
-    // Opening a notebook is the moment its own kernel should be ready, so the
-    // first cell does not wait for a boot that could have happened already.
+    // Opening a notebook is the moment the workspace kernel should be ready,
+    // so the first cell does not wait for a boot that could have happened
+    // already. The call is idempotent: a second notebook finds the same
+    // interpreter instead of starting one of its own.
     if (state.canRun) warmKernel().catch(() => {});
   }
   function close() {
@@ -853,8 +855,9 @@
   // is never requested a second time.
   let warmTries = 0, warmTimer = 0;
   // A document is warmed once per page load. The set is keyed by the document
-  // path, so opening a second notebook starts its own kernel and coming back
-  // to the first one does not ask again.
+  // path, so switching to a notebook that was never opened still asks the
+  // server — which answers with the workspace's existing kernel — and coming
+  // back to one already warmed does not ask again.
   const warmedPaths = new Set();
   function announce(detail) {
     root.dispatchEvent(new CustomEvent('ws:kernel-warm', {detail}));

@@ -311,6 +311,23 @@ function db(): PDO {
         if (!$notebookPathsReady) {
             try { $db->exec(file_get_contents(dirname(__DIR__).$notebookPathMigration)); } catch (Throwable $e) { }
         }
+        // One kernel per workspace, not one per .ipynb. Like the path migration
+        // above this has to be asked first rather than run on every connect:
+        // its backfill resets the kernel state of every notebook, which would
+        // throw away a live kernel's busy marker on each page load. The table
+        // existing is the mark that it already ran.
+        $workspaceKernelsMigration=$driver==='mysql' ? '/database/migrations/022_workspace_kernels.mysql.sql' : '/database/migrations/022_workspace_kernels.sqlite.sql';
+        $workspaceKernelsReady=false;
+        try {
+            if ($driver==='sqlite') {
+                $workspaceKernelsReady=(bool)$db->query("SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='workspace_kernels'")->fetchColumn();
+            } else {
+                $workspaceKernelsReady=(bool)$db->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='workspace_kernels'")->fetchColumn();
+            }
+        } catch (Throwable $e) { }
+        if (!$workspaceKernelsReady) {
+            try { $db->exec(file_get_contents(dirname(__DIR__).$workspaceKernelsMigration)); } catch (Throwable $e) { }
+        }
         db_widen_version_sources($db,$driver);
         glossary_backfill_legacy($db);
         glossary_seed_initial_drafts($db);
