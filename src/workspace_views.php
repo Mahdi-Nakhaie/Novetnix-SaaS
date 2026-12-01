@@ -12,7 +12,7 @@ require_once __DIR__.'/project_productivity_views.php';
 require_once __DIR__.'/icons.php';
 
 function ws_assets(): void {
-    echo '<link rel="stylesheet" href="/assets/workspace.css?v=54"><script src="/assets/workspace.js?v=58" defer></script><script src="/assets/notebook.js?v=5" defer></script>';
+    echo '<link rel="stylesheet" href="/assets/workspace.css?v=55"><script src="/assets/workspace.js?v=59" defer></script><script src="/assets/notebook.js?v=5" defer></script>';
 }
 
 // The notebook is a way of editing a .ipynb file, not a second workspace: it
@@ -696,9 +696,9 @@ function ws_editor(array $u,int $id): void {
     // Help Center can offer a way back to this exact workspace.
     $termGuide='/dashboard/help/workspace-terminal?project='.$id;
     echo '<div class="ws-pane ws-pane--term" id="ws-pane-terminal" role="tabpanel" aria-labelledby="ws-tab-terminal" data-ws-pane="terminal" data-ws-term>';
-    echo '<header class="ws-termbar"><div class="ws-term-id"><span class="ws-term-id__icon" aria-hidden="true">'.panel_icon('terminal',18).'</span><span class="ws-term-id__text"><strong class="ws-term-id__title">ترمینال پروژه</strong><span class="ws-term-id__project" title="'.h($name).'">'.h($name).'</span></span></div>';
+    echo '<header class="ws-termbar"><div class="ws-term-id"><span class="ws-term-id__icon" aria-hidden="true">'.panel_icon('terminal',18).'</span><span class="ws-term-id__text"><strong class="ws-term-id__title">ترمینال پروژه</strong></span></div>';
     echo '<span class="ws-term-badge" data-ws-term-session role="status" aria-live="polite" data-state="closed">نشست: ایجاد نشده</span>';
-    echo '<span class="ws-term-meta-line"><span class="ws-term-fact">وضعیت <b data-ws-term-process data-state="idle">آماده</b></span><span class="ws-term-fact">سهمیه <b data-ws-term-quota>—</b></span><span class="ws-term-fact">زمان <b data-ws-term-clock dir="ltr">0.0s</b></span></span>';
+    echo '<span class="ws-term-meta-line"><span class="ws-term-fact">وضعیت <b data-ws-term-process data-state="idle">آماده</b></span></span>';
     echo '<div class="ws-term-actions"><button type="button" class="ws-tool" data-ws-term-connect>اتصال</button><button type="button" class="ws-tool" data-ws-term-disconnect disabled>قطع</button><button type="button" class="ws-tool" data-ws-term-copy>کپی خروجی</button><button type="button" class="ws-tool" data-ws-term-clear>پاک‌کردن</button><button type="button" class="ws-tool ws-tool--danger" data-ws-term-stop disabled><span aria-hidden="true">■</span> توقف</button><a class="ws-term-guide" href="'.h($termGuide).'">'.panel_icon('note',16).'<span>راهنمای ترمینال</span></a></div></header>';
     echo '<div class="ws-term-locked" data-ws-term-locked hidden><h3>ترمینال در پلن فعلی شما فعال نیست</h3><p data-ws-term-lockedText>ترمینال اختصاصی Python در پلن پرو فعال است.</p><a href="/courses#plans">مشاهدهٔ پلن‌ها و ارتقا</a></div>';
     echo '<p class="ws-term-status" data-ws-term-status role="status" aria-live="polite" hidden></p>';

@@ -475,6 +475,8 @@ ok(str_contains($css, 'cursor:ns-resize') && str_contains($html, 'data-ws-resize
     'the dock has a drag handle above it');
 ok(str_contains($html, 'aria-label="تغییر ارتفاع پنل پایین"'),
     'the handle is a named separator, so a keyboard can size the panel too');
+ok(!str_contains($html, 'ws-term-id__project') && !str_contains($html, 'data-ws-term-quota') && !str_contains($html, 'data-ws-term-clock'),
+    'the terminal bar states the process, not the project name, the quota and a ticking clock');
 
 // ── 7e. the workbench dropdowns keep their own scale ───────────────────────
 echo "\nthe dropdowns inside the workbench are cut to the workbench, not to a form\n";
@@ -558,6 +560,10 @@ ok(str_contains($html, 'ws-dataset-guide') && str_contains($html, 'help/workspac
 ok(str_contains($html, 'ws-dataset-hints'), 'the source and format badges sit with the library title');
 ok((px(effective($rules, '.ws-dataset-search input', 'min-height', 1440)) ?? 0) >= 44.0,
     'the search field is a comfortable target, not a cramped one');
+ok((px(effective($rules, '.ws-dataset-guide', 'font-size', 1440)) ?? 0) >= 16.0,
+    'the terms-and-quota button is set at a readable size, not a caption');
+ok(effective($rules, '.ws-side-search label.ws-check', 'display', 1440) === 'inline-flex',
+    'the case-sensitive square sits beside its text instead of above it');
 
 // ── 7j. version history has both of its routes ────────────────────────────
 echo "\nversion history opens from the dock and from the rail, onto one pane\n";

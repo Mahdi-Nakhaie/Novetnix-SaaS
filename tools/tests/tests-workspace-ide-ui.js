@@ -177,7 +177,7 @@ const sideOpen = h => q(h, '[data-ws-workbench]').dataset.sidebar === 'open';
     const log = q(h, '[data-ws-term-log]');
     assert.ok(log, 'the one terminal log is present');
     assert.strictEqual(q(h, '.ws-term-id__title').textContent, 'ترمینال پروژه', 'the panel names itself');
-    assert.strictEqual(q(h, '.ws-term-id__project').textContent, 'fixture project', 'the project name sits under the title');
+    assert.strictEqual(q(h, '.ws-term-id__project'), null, 'the terminal bar does not repeat the project name');
     assert.strictEqual(q(h, '.ws-term-id__eyebrow'), null, 'no English product line sits above the title');
   });
 

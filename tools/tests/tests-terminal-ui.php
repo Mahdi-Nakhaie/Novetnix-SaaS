@@ -41,8 +41,6 @@ function ui_assert_markup(string $html,string $label): void {
         'data-ws-bottom-size' => 'panel size control',
         'data-ws-term-stop' => 'stop button',
         'data-ws-term-process' => 'process status',
-        'data-ws-term-quota' => 'quota',
-        'data-ws-term-clock' => 'elapsed clock',
         'data-ws-term-log' => 'output log',
         'data-ws-term-jump' => 'scroll-to-end control',
         'data-ws-term-form' => 'command form',

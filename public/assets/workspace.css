@@ -183,6 +183,7 @@ body.is-panel .panel-body:has(> .ws-shell)>.ws-shell{flex:1 1 auto}
 .ws-side-view .ws-micro-label{text-align:center}
 .ws-side-search{display:grid;gap:var(--ws-space-2);padding:var(--ws-space-3);border:1px solid var(--ws-line);border-radius:var(--ws-radius);background:var(--ws-surface)}
 .ws-side-search label{display:grid;gap:var(--ws-space-1);font-size:0.875rem;color:var(--ws-muted)}
+.ws-side-search label.ws-check{display:inline-flex;align-items:center;justify-self:start;gap:.45rem;color:var(--ws-text-2)}
 .ws-side-search input[type=text],.ws-side-search input:not([type]){min-height:36px;padding:.35rem .55rem;border:1px solid var(--ws-line-strong);border-radius:var(--ws-radius-sm);background:var(--ws-surface);color:var(--ws-text);font:0.875rem var(--ws-font-code)}
 .ws-side-search__status{margin:0;font-size:0.875rem;line-height:1.8;color:var(--ws-muted);min-height:1.4em}
 .ws-side-search__status[data-state=error]{color:var(--ws-danger)}
@@ -450,7 +451,6 @@ body.is-panel .panel-body:has(> .ws-shell)>.ws-shell{flex:1 1 auto}
 .ws-term-id__icon{display:inline-grid;place-items:center;width:30px;height:30px;flex:none;border-radius:8px;background:rgba(201,166,245,.12);color:var(--t-purple)}
 .ws-term-id__text{display:flex;flex-direction:column;min-width:0;line-height:1.35}
 .ws-term-id__title{font-size:1rem;font-weight:700;color:var(--t-text)}
-.ws-term-id__project{max-width:16rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:0.875rem;color:var(--t-muted)}
 .ws-term-badge{display:inline-flex;align-items:center;gap:.35rem;font-size:0.875rem;color:var(--t-text-2);white-space:nowrap}
 .ws-term-badge::before{content:'';width:6px;height:6px;border-radius:50%;background:#7C7189;flex:none}
 .ws-term-badge[data-state=open]{color:var(--t-green)}
@@ -462,7 +462,6 @@ body.is-panel .panel-body:has(> .ws-shell)>.ws-shell{flex:1 1 auto}
 .ws-term-meta-line b{color:var(--t-text);font-weight:600}
 .ws-term-meta-line [data-ws-term-process][data-state=running]{color:var(--t-purple)}
 .ws-term-meta-line [data-ws-term-process][data-state=error]{color:var(--t-red)}
-.ws-term-meta-line [data-ws-term-clock]{font-variant-numeric:tabular-nums}
 .ws-term-actions{margin-inline-start:auto;display:flex;align-items:center;gap:.3rem;flex-wrap:wrap}
 .ws-pane--term .ws-tool{min-height:30px;padding:.25rem .7rem;border:1px solid var(--t-line);border-radius:7px;background:var(--t-raised);color:var(--t-text-2);font-size:0.875rem}
 .ws-pane--term .ws-tool:hover:not(:disabled){border-color:#6A4EA0;background:#3A3147;color:#fff}
@@ -912,7 +911,7 @@ body.nv-js.is-panel .ws-toolbar .nv-select__caret svg{width:14px;height:14px}
 /* The quota and terms are a guide, not a paragraph to read in place: the
    button sits beside the search card and opens the Help Center page that
    carries the limits, the licence note and how to use the files. */
-.ws-dataset-guide{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;padding:.7rem 1.1rem;border:1px solid var(--ws-line-strong);border-radius:10px;background:var(--ws-surface);color:var(--ws-primary);font-size:0.9375rem;font-weight:600;text-decoration:none;white-space:nowrap}
+.ws-dataset-guide{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;padding:.7rem 1.1rem;border:1px solid var(--ws-line-strong);border-radius:10px;background:var(--ws-surface);color:var(--ws-primary);font-size:1rem;font-weight:600;text-decoration:none;white-space:nowrap}
 .ws-dataset-guide:hover{background:var(--ws-primary-soft);border-color:var(--ws-primary)}
 /* Clearing sits beside the field it clears, at the same height, and only while
    there is something to clear. */

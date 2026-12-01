@@ -1353,7 +1353,7 @@
   const termTabsHost = root.querySelector('[data-ws-term-tabs]');
   const termNewButton = root.querySelector('[data-ws-term-new]');
   let termSession = null, termPolicy = null, termState = 'idle', termPolling = false;
-  let termTimer = null, termStarted = 0, termChunks = [];
+  let termChunks = [];
   let termTabs = [], activeTerminal = null, termTabSeq = 0;
   let lastAssessment = null, lastRunPayload = null;
   const termNum = value => Number(value).toLocaleString('fa-IR');
@@ -1391,13 +1391,6 @@
   const termPathLabel = () => {
     const node = termEl('path');
     if (node) node.textContent = termPath();
-  };
-  const termQuota = () => {
-    const node = termEl('quota');
-    if (!node) return;
-    if (!termPolicy) { node.textContent = '—'; return; }
-    const left = termSession && termSession.remaining !== null ? termNum(termSession.remaining) : null;
-    node.textContent = (left === null ? 'نامحدود' : left + ' فرمان') + (termPolicy.seconds > 0 ? ' · ' + termNum(termPolicy.seconds) + ' ثانیه' : '');
   };
   const termRender = () => {
     if (activeTerminal) activeTerminal.chunks = termChunks;
@@ -1453,13 +1446,6 @@
     if (pinned) log.scrollTop = log.scrollHeight;
     termEl('jump').hidden = log.scrollHeight - log.scrollTop - log.clientHeight < 40;
   };
-  const termClock = () => {
-    const node = termEl('clock');
-    if (!node) return;
-    if (!termStarted || termState !== 'running') return;
-    node.textContent = ((performance.now() - termStarted) / 1000).toFixed(1) + 's';
-    termTimer = setTimeout(termClock, 100);
-  };
   function termApply(policy) {
     termPolicy = {...(termPolicy || {}), ...(policy || {})};
     const blocked = termEl('locked');
@@ -1467,11 +1453,10 @@
     if (!termPolicy.enabled) {
       if (termEl('lockedText')) termEl('lockedText').textContent = 'ترمینال اختصاصی Python در پلن پرو فعال است. با ارتقا به پلن پرو، ترمینال در همین صفحه باز می‌شود.';
     }
-    termQuota();
   }
   function termRefresh() {
     if (activeTerminal) activeTerminal.session = termSession;
-    termSessionLabel(); termQuota(); termPathLabel();
+    termSessionLabel(); termPathLabel();
     renderTermTabs();
     const connected = !!termSession && termSession.state === 'open';
     // A session that is closed or expired is exactly when a new one is needed,
@@ -1540,7 +1525,6 @@
     termStatus('');
     termPush(termPath() + ' $ ' + command, 'input');
     termState = 'queued'; termSetProcess('running', 'در صف اجرا…');
-    termStarted = performance.now(); clearTimeout(termTimer); termTimer = termClock();
     termRefresh();
     try {
       await save();
@@ -1560,7 +1544,7 @@
       termRefresh();
       await poll();
     } catch (error) {
-      termState = 'idle'; clearTimeout(termTimer);
+      termState = 'idle';
       termPush(error.message, 'error');
       termStatus(error.message);
       termSetProcess('error', 'اجرا ناموفق');
@@ -1587,8 +1571,7 @@
     if (typeof termEnsureVisible === 'function') termEnsureVisible();
   }
   function termReset() {
-    termState = 'idle'; termStarted = 0; clearTimeout(termTimer);
-    if (termEl('clock')) termEl('clock').textContent = '0.0s';
+    termState = 'idle';
     termSetProcess('idle', 'آماده');
     termRefresh();
   }
@@ -1603,9 +1586,6 @@
   }
   // Calls made by poll() when a terminal run settles.
   function termSettle(state) {
-    clearTimeout(termTimer);
-    const elapsed = ((performance.now() - termStarted) / 1000).toFixed(1) + 's';
-    if (termEl('clock')) termEl('clock').textContent = elapsed;
     if (state.stdout) termStream(state.stdout, 'out');
     if (state.stderr) termStream(state.stderr, 'error');
     // Every command starts a fresh interpreter, so a name defined by an earlier
@@ -5108,8 +5088,7 @@
     termSession = tab.session || null;
     termChunks = Array.isArray(tab.chunks) ? tab.chunks : [];
     if (!termChunks.length) { termRestore(); tab.chunks = termChunks; }
-    termState = 'idle'; termStarted = 0; clearTimeout(termTimer);
-    if (termEl('clock')) termEl('clock').textContent = '0.0s';
+    termState = 'idle';
     termStatus('');
     termSetProcess('idle', 'آماده');
     termRender(); termRefresh(); renderTermTabs();
