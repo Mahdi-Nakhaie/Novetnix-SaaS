@@ -3576,7 +3576,7 @@
       const keys = horizontal ? ['ArrowLeft', 'ArrowRight'] : ['ArrowUp', 'ArrowDown'];
       if (!keys.includes(event.key) && event.key !== 'Home') return;
       event.preventDefault();
-      if (event.key === 'Home') apply(horizontal ? 292 : 270);
+      if (event.key === 'Home') apply(horizontal ? 292 : 420);
       else {
         const step = event.key === 'ArrowRight' || event.key === 'ArrowDown' ? 24 : -24;
         apply(current() + (horizontal ? step : -step));

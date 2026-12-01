@@ -115,7 +115,7 @@ body.is-panel .panel-body:has(> .ws-shell)>.ws-shell{flex:1 1 auto}
 /* One grid for the whole IDE: activity rail, sidebar, its handle, the editor,
    and the dock spanning the bottom. Negative space is a 5px handle, so nothing
    in the editor ever sits against an edge. */
-.ws-ide{display:grid;grid-template-columns:var(--ws-activity-w) minmax(0,var(--ws-side-w)) 5px minmax(var(--ws-editor-min),1fr);grid-template-rows:minmax(0,1fr) 5px minmax(0,var(--ws-dock-h));gap:0;background:var(--ws-surface);border:1px solid var(--ws-line);border-radius:0;overflow:hidden;min-height:640px;flex:1 1 auto;height:auto;box-shadow:var(--ws-shadow-1);direction:rtl}
+.ws-ide{display:grid;grid-template-columns:var(--ws-activity-w) minmax(0,var(--ws-side-w)) 5px minmax(var(--ws-editor-min),1fr);grid-template-rows:minmax(0,1fr) 5px minmax(0,min(var(--ws-dock-h),70vh));gap:0;background:var(--ws-surface);border:1px solid var(--ws-line);border-radius:0;overflow:hidden;min-height:640px;flex:1 1 auto;height:auto;box-shadow:var(--ws-shadow-1);direction:rtl}
 /* The workbench lays its columns in reading order — rail, sidebar, editor — so
    in this right-to-left page the activity bar is the rightmost surface. Every
    panel inside returns to the page's own direction; only the axis of the grid
@@ -125,7 +125,7 @@ body.is-panel .panel-body:has(> .ws-shell)>.ws-shell{flex:1 1 auto}
 .ws-resizer::after{content:'';position:absolute;inset:0;margin:auto;width:2px;height:22px;background:var(--ws-line-strong);border-radius:2px;transition:background var(--ws-fast) var(--ws-ease)}
 .ws-resizer:hover,.ws-resizer:focus-visible,.ws-resizer[data-active=true]{background:var(--ws-primary-soft);outline:none}
 .ws-resizer:hover::after,.ws-resizer:focus-visible::after,.ws-resizer[data-active=true]::after{background:var(--ws-primary)}
-.ws-resizer[data-ws-resize=bottom]{grid-column:1/-1;grid-row:2/3;cursor:ns-resize;border:0;border-block:1px solid var(--ws-line)}
+.ws-resizer[data-ws-resize=bottom]{grid-column:2/-1;grid-row:2/3;cursor:ns-resize;border:0;border-block:1px solid var(--ws-line)}
 .ws-resizer[data-ws-resize=bottom]::after{width:22px;height:2px}
 .ws-ide[data-sidebar=closed]{grid-template-columns:var(--ws-activity-w) 0 0 minmax(0,1fr)}
 .ws-ide[data-sidebar=closed]>.ws-sidebar,.ws-ide[data-sidebar=closed]>.ws-resizer[data-ws-resize=sidebar]{display:none}
@@ -398,7 +398,13 @@ body.is-panel .panel-body:has(> .ws-shell)>.ws-shell{flex:1 1 auto}
 .ws-assess-button{border-color:var(--ws-accent-line);background:var(--ws-accent-soft);color:#5A3F00}
 
 /* E. Bottom panel ------------------------------------------------------- */
-.ws-bottom{grid-row:3/4;grid-column:1/-1;display:flex;flex-direction:column;min-height:0;background:var(--ws-surface);border:0;border-top:0;min-width:0}
+/* The dock starts after the activity rail, not under it. The rail spans every
+   row of column 1, so a panel that also claimed column 1 would share that grid
+   cell with it and paint over the icons. Column 2 to the end puts the panel
+   under the sidebar and the editor, which is where the work it reports on is,
+   and leaves the rail whole. On a phone the panel is an absolute sheet, so the
+   column has no effect there. */
+.ws-bottom{grid-row:3/4;grid-column:2/-1;display:flex;flex-direction:column;min-height:0;background:var(--ws-surface);border:0;border-top:0;min-width:0}
 .ws-bottom__tabs{display:flex;align-items:center;gap:.15rem;overflow-x:auto;border-bottom:1px solid var(--ws-line);background:var(--ws-sunken);min-height:42px;padding-inline:.4rem;scrollbar-width:thin}
 .ws-bottom__tabs [role=tab]{display:inline-flex;align-items:center;gap:.35rem;padding:.4rem .8rem;border:0;border-bottom:2px solid transparent;background:transparent;color:var(--ws-muted);font:inherit;font-size:1rem;cursor:pointer;white-space:nowrap;min-height:42px}
 .ws-bottom__tabs [role=tab]:hover{color:var(--ws-text)}

@@ -454,6 +454,27 @@ if (preg_match('~<div class="ws-topbar__actions".*?</div>~s', $html, $m)) $topAc
 ok(!str_contains($topActions, 'data-ws-action="project-settings"'),
     'the same button is no longer repeated in the top bar');
 
+// The activity rail claims every row of column 1. A dock that also started at
+// column 1 would share that grid cell with the rail and paint over its icons,
+// which is the overlap the brief reports.
+$dockColumn = (string)effective($rules, '.ws-bottom', 'grid-column', 1440);
+ok(str_starts_with($dockColumn, '2/'), "the dock starts after the activity rail, not under it ({$dockColumn})");
+$railColumn = (string)effective($rules, '.ws-activity', 'grid-column', 1440);
+ok(str_contains($railColumn, '1/'), "the rail still owns its own column ({$railColumn})");
+$dockRows = (string)effective($rules, '.ws-ide', 'grid-template-rows', 1440);
+ok(str_contains($dockRows, '70vh'),
+    'the open dock is capped at 70% of the viewport, so a short screen keeps its editor');
+$dockBg = (string)effective($rules, '.ws-bottom', 'background', 1440);
+ok($dockBg !== '' && !str_contains($dockBg, 'rgba'), "the dock is opaque, so nothing shows through it ({$dockBg})");
+ok(effective($rules, '.ws-pane--term', 'overflow', 1440) === 'hidden',
+    'the terminal pane does not scroll as a whole');
+ok(effective($rules, '.ws-term-log', 'overflow', 1440) === 'auto',
+    'the log scrolls on its own, so the header and the command field stay put');
+ok(str_contains($css, 'cursor:ns-resize') && str_contains($html, 'data-ws-resize="bottom"'),
+    'the dock has a drag handle above it');
+ok(str_contains($html, 'aria-label="تغییر ارتفاع پنل پایین"'),
+    'the handle is a named separator, so a keyboard can size the panel too');
+
 // ── 7e. the workbench dropdowns keep their own scale ───────────────────────
 echo "\nthe dropdowns inside the workbench are cut to the workbench, not to a form\n";
 $trigger = effective($rules, 'body.nv-js.is-panel .ws-toolbar .nv-select__trigger', 'min-height', 1440) ?? '';
