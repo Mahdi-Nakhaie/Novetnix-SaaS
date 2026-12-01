@@ -74,7 +74,15 @@ function nb_cells(mixed $raw): array {
 }
 
 function nb_default_cells(): array {
-    return [['id'=>nb_uuid(),'type'=>'code','source'=>"x = 100\nname = \"Noventix\"\n"]];
+    // A new notebook opens with the starter cell and one empty cell below it.
+    // The second cell is a real code cell, saved with the document and
+    // deletable like any other: it gives the surface something to scroll and
+    // somewhere to type without making the reader add a cell first. It is
+    // created only here, so opening an existing notebook never grows one.
+    return [
+        ['id'=>nb_uuid(),'type'=>'code','source'=>"x = 100\nname = \"Noventix\"\n"],
+        ['id'=>nb_uuid(),'type'=>'code','source'=>''],
+    ];
 }
 
 // A real .ipynb is the document's storage form. Reading it here, rather than in
@@ -174,7 +182,10 @@ function nb_seed_cells(int $userId,int $projectId,string $path): array {
     $raw=base64_decode((string)($item['data'] ?? ''),true);
     if ($raw===false || strlen($raw)>NB_MAX_SOURCE_BYTES*2) throw new InvalidArgumentException('محتوای فایل نوتبوک قابل خواندن نیست.');
     $cells=nb_ipynb_cells(nb_ipynb_parse($raw));
-    if (!$cells) return [['id'=>nb_uuid(),'type'=>'code','source'=>'']];
+    // An .ipynb that holds no cells is a new notebook: it opens with one empty
+    // cell to type in and one below it, the same shape the default document
+    // has. A file that already has cells is never added to.
+    if (!$cells) return [['id'=>nb_uuid(),'type'=>'code','source'=>''],['id'=>nb_uuid(),'type'=>'code','source'=>'']];
     return nb_cells($cells);
 }
 

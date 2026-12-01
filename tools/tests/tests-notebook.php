@@ -128,7 +128,8 @@ $pid = project($alice);
 
 $doc = notebook($alice, $pid);
 same($doc['revision'] ?? null, 1, 'a notebook is created on first open at revision 1');
-same(count($doc['cells'] ?? []), 1, 'a new notebook starts with one cell');
+same(count($doc['cells'] ?? []), 2, 'a new notebook starts with a starter cell and one empty cell below it');
+same($doc['cells'][1]['source'] ?? null, '', 'the second cell is empty and ready to type in');
 same($doc['cells'][0]['type'] ?? null, 'code', 'the first cell is a code cell');
 same($doc['kernel']['state'] ?? null, 'stopped', 'a new notebook has no kernel running');
 same($doc['can_run'] ?? null, true, 'the free plan may run cells');
