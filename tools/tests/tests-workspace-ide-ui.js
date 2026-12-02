@@ -365,6 +365,64 @@ const sideOpen = h => q(h, '[data-ws-workbench]').dataset.sidebar === 'open';
     assert.strictEqual(more.hidden, true, 'the control goes when the Hub has no more');
   });
 
+  await test('a fresh workspace starts with the dock closed and the editor in place', async () => {
+    const h = boot();
+    await drain();
+    assert.strictEqual(q(h, '[data-ws-workbench]').dataset.bottom, 'closed', 'the bottom panel is closed on entry');
+    assert.strictEqual(q(h, '[data-ws-action="bottom"]').getAttribute('aria-expanded'), 'false', 'the top-bar control reports it closed');
+    assert.strictEqual(q(h, '.ws-main').hidden, false, 'the editor is on screen, not behind a panel');
+    assert.strictEqual(q(h, '[data-ws-bottom]').hidden, false, 'the dock is mounted, so opening it keeps its state');
+  });
+
+  await test('each dock tab opens the panel and closing it gives the editor its height back', async () => {
+    const h = boot();
+    await drain();
+    const workbench = q(h, '[data-ws-workbench]');
+    const close = q(h, '[data-ws-bottom-close]');
+    for (const [tab, pane] of [['terminal', 'terminal'], ['datasets', 'datasets'], ['versions', 'versions']]) {
+      q(h, '[data-ws-bt="' + tab + '"]').click();
+      assert.strictEqual(workbench.dataset.bottom, 'open', tab + ' opens the dock');
+      assert.strictEqual(q(h, '[data-ws-pane="' + pane + '"]').hidden, false, tab + ' shows its pane');
+      close.click();
+      assert.strictEqual(workbench.dataset.bottom, 'closed', tab + ' closes again');
+    }
+    assert.strictEqual(q(h, '[data-ws-action="bottom"]').getAttribute('aria-expanded'), 'false', 'the control follows the state');
+  });
+
+  await test('the remembered tab survives without reopening the dock', async () => {
+    const h = boot({storage: {wsBottomTab: 'output'}});
+    await drain();
+    assert.strictEqual(q(h, '[data-ws-workbench]').dataset.bottom, 'closed', 'a saved tab alone does not open the dock');
+    assert.strictEqual(q(h, '[data-ws-bt="output"]').getAttribute('aria-selected'), 'true', 'but it is the tab that opens next');
+    const opened = boot({storage: {wsBottomTab: 'output', wsBottomOpen: '1'}});
+    await drain();
+    assert.strictEqual(q(opened, '[data-ws-workbench]').dataset.bottom, 'open', 'an explicit open is restored');
+    assert.strictEqual(q(opened, '[data-ws-pane="output"]').hidden, false, 'with the remembered pane on screen');
+  });
+
+  await test('the navigation control opens the sidebar and never empties it', async () => {
+    const h = boot();
+    await drain();
+    const workbench = q(h, '[data-ws-workbench]');
+    const toggle = q(h, '[data-ws-action="sidebar"]');
+    const explorer = q(h, '[data-ws-side="explorer"]');
+    const code = q(h, '[data-ws-code]');
+    code.value = 'print("kept")';
+    toggle.click();
+    assert.strictEqual(workbench.dataset.sidebar, 'closed', 'the first click closes the open panel');
+    toggle.click();
+    assert.strictEqual(workbench.dataset.sidebar, 'open', 'the second click opens it again');
+    assert.strictEqual(explorer.hidden, false, 'and the explorer content is visible');
+    q(h, '[data-ws-view="resources"]').click();
+    const resources = q(h, '[data-ws-pane="resources"]');
+    assert.strictEqual(resources.hidden, false, 'resource usage is shown');
+    q(h, '[data-ws-bt="terminal"]').click();
+    assert.strictEqual(resources.hidden, false, 'choosing a dock pane does not hide the sidebar pane');
+    toggle.click(); toggle.click();
+    assert.strictEqual(resources.hidden, false, 'and reopening the sidebar still shows it');
+    assert.strictEqual(code.value, 'print("kept")', 'the editor buffer is untouched by all of it');
+  });
+
   const failed = results.filter(r => !r[0]).length;
   console.log('\nworkspace-ide-ui: ' + results.length + ' cases, ' + failed + ' failed');
   process.exit(failed ? 1 : 0);

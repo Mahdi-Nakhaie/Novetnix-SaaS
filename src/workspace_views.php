@@ -12,7 +12,7 @@ require_once __DIR__.'/project_productivity_views.php';
 require_once __DIR__.'/icons.php';
 
 function ws_assets(): void {
-    echo '<link rel="stylesheet" href="/assets/workspace.css?v=56"><script src="/assets/workspace.js?v=60" defer></script><script src="/assets/notebook.js?v=5" defer></script>';
+    echo '<link rel="stylesheet" href="/assets/workspace.css?v=57"><script src="/assets/workspace.js?v=61" defer></script><script src="/assets/notebook.js?v=5" defer></script>';
 }
 
 // The notebook is a way of editing a .ipynb file, not a second workspace: it
@@ -585,12 +585,15 @@ function ws_editor(array $u,int $id): void {
     // list and the plan allowance live where they are actionable — Output and
     // the resources view — instead of repeating as permanent boxes here.
     echo '<div class="ws-topbar__states"><span class="ws-state" data-ws-sync role="status" aria-live="polite" data-state="loading">در حال بارگذاری وضعیت ذخیره…</span><span class="ws-state" data-ws-kernel data-state="checking" title="هستهٔ پایتون این پروژه">هسته: در حال بررسی</span></div>';
-    echo '<div class="ws-topbar__actions"><button type="button" class="ws-icon-btn" data-ws-action="sidebar" aria-expanded="true" aria-controls="ws-sidebar" title="نمایش یا بستن نوار کناری (Ctrl+B)" aria-label="نمایش یا بستن نوار کناری"><span class="ws-icon" aria-hidden="true">'.panel_icon('sidebar',17).'</span><span class="ws-icon-btn__text">نوار کناری</span></button><button type="button" class="ws-icon-btn" data-ws-action="bottom" aria-expanded="true" aria-controls="ws-bottom" title="نمایش یا بستن پنل پایین (Ctrl+`)" aria-label="نمایش یا بستن پنل پایین"><span class="ws-icon" aria-hidden="true">'.panel_icon('panel',17).'</span><span class="ws-icon-btn__text">پنل پایین</span></button><a class="ws-icon-btn" href="/dashboard/help/workspace-overview?project='.$id.'" title="راهنمای میزکار" aria-label="راهنمای میزکار"><span class="ws-icon" aria-hidden="true">'.panel_icon('lifebuoy',17).'</span><span class="ws-icon-btn__text">راهنما</span></a><a class="ws-icon-btn" href="/dashboard/workspace" title="فهرست پروژه‌ها" aria-label="فهرست پروژه‌ها"><span class="ws-icon" aria-hidden="true">‹</span><span class="ws-icon-btn__text">پروژه‌ها</span></a></div></header>';
+    echo '<div class="ws-topbar__actions"><button type="button" class="ws-icon-btn" data-ws-action="sidebar" aria-expanded="true" aria-controls="ws-sidebar" title="نمایش یا بستن نوار کناری (Ctrl+B)" aria-label="نمایش یا بستن نوار کناری"><span class="ws-icon" aria-hidden="true">'.panel_icon('sidebar',17).'</span><span class="ws-icon-btn__text">نوار کناری</span></button><button type="button" class="ws-icon-btn" data-ws-action="bottom" aria-expanded="false" aria-controls="ws-bottom" title="نمایش یا بستن پنل پایین (Ctrl+`)" aria-label="نمایش یا بستن پنل پایین"><span class="ws-icon" aria-hidden="true">'.panel_icon('panel',17).'</span><span class="ws-icon-btn__text">پنل پایین</span></button><a class="ws-icon-btn" href="/dashboard/help/workspace-overview?project='.$id.'" title="راهنمای میزکار" aria-label="راهنمای میزکار"><span class="ws-icon" aria-hidden="true">'.panel_icon('lifebuoy',17).'</span><span class="ws-icon-btn__text">راهنما</span></a><a class="ws-icon-btn" href="/dashboard/workspace" title="فهرست پروژه‌ها" aria-label="فهرست پروژه‌ها"><span class="ws-icon" aria-hidden="true">‹</span><span class="ws-icon-btn__text">پروژه‌ها</span></a></div></header>';
 
     // The IDE. Reading right-to-left, the activity bar sits on the far edge,
     // then the sidebar, then the editor, with the dock across the bottom — the
-    // arrangement a code editor uses, mirrored for this page's direction.
-    echo '<div class="ws-ide" data-ws-workbench>';
+    // arrangement a code editor uses, mirrored for this page's direction. The
+    // dock starts closed so the first paint is the editor at full height; the
+    // script opens it when the reader asks for a pane or when this browser
+    // remembered an explicit open.
+    echo '<div class="ws-ide" data-ws-workbench data-bottom="closed">';
 
     echo '<nav class="ws-activity" aria-label="ابزارهای محیط توسعه">';
     $activity=[

@@ -404,6 +404,9 @@
   function setSidebar(open, persist = true) {
     workbench.dataset.sidebar = open ? 'open' : 'closed';
     root.querySelectorAll('[data-ws-action="sidebar"]').forEach(button => button.setAttribute('aria-expanded', String(open)));
+    // Opening always paints the selected view, so a panel opened from the top
+    // bar can never come back empty because another surface last hid its pane.
+    if (open) syncActivity(currentView);
     if (persist) store('wsSidebarOpen', open ? '1' : '0');
     refreshActivity();
   }
@@ -433,13 +436,21 @@
     dockView.append(label, close);
   }
   /* Bottom panel. `plots` is not a panel of its own: it is the second tab of
-     Output, so it both selects Output and that subtab. */
-  function showPane(name) {
+     Output, so it both selects Output and that subtab. Selecting a pane and
+     opening the dock are two different intentions — a reader may want the
+     terminal back on the next visit without the dock covering the editor on
+     entry — so the selection is its own function and showPane is the explicit
+     request that also opens the panel. */
+  function selectPane(name) {
     const wanted = name === 'plots' ? 'output' : name;
-    if (sidePanes.has(wanted)) { showSide(wanted); return; }
+    if (sidePanes.has(wanted)) { showSide(wanted); return ''; }
     const previous = (tabs.find(tab => tab.getAttribute('aria-selected') === 'true') || {}).dataset?.wsBt;
     tabs.forEach(tab => { const on = tab.dataset.wsBt === wanted; tab.setAttribute('aria-selected', String(on)); tab.tabIndex = on ? 0 : -1; });
-    root.querySelectorAll('[data-ws-pane]').forEach(pane => { pane.hidden = pane.dataset.wsPane !== wanted; });
+    // Only the dock's own panes belong to this choice: the sidebar holds a pane
+    // of its own (resource usage), and hiding it here would leave the sidebar
+    // blank the next time it is opened.
+    const dock = root.querySelector('[data-ws-bottom]');
+    (dock || root).querySelectorAll('[data-ws-pane]').forEach(pane => { pane.hidden = pane.dataset.wsPane !== wanted; });
     refreshActivity();
     if (name === 'plots') showSubPane('plots');
     if (name === 'plots' || name === 'output') showSubPane(name === 'plots' ? 'plots' : 'result');
@@ -454,10 +465,14 @@
     // returns the dock to its normal share, so the editor stays visible above
     // the pane the reader just asked for.
     if (workbench.dataset.dockSize === 'maximized' && previous !== wanted) setDockSize('normal');
+    try { localStorage.setItem('wsBottomTab', wanted); } catch (_) {}
+    return wanted;
+  }
+  function showPane(name) {
+    if (!selectPane(name)) return;
     openBottom();
     refreshActivity();
     if (window.innerWidth <= 900) setMobileView('bottom');
-    try { localStorage.setItem('wsBottomTab', wanted); } catch (_) {}
   }
   function showSubPane(name) {
     subTabs.forEach(tab => { const on = tab.dataset.wsSub === name; tab.setAttribute('aria-selected', String(on)); tab.tabIndex = on ? 0 : -1; });
@@ -491,20 +506,25 @@
       showSide(item.dataset.wsView);
     });
   });
-  function openBottom() {
+  /* The dock's open state is the reader's, not the page's: the editor is what
+     the workspace is for, so a first visit starts with the dock closed and only
+     an explicit choice — a tab, a rail entry, the keyboard map, or a remembered
+     open — puts it on screen. `persist` is false during the initial restore, so
+     an untouched default is never written back as if the reader had chosen it. */
+  function openBottom(persist = true) {
     workbench.dataset.bottom = 'open';
     // A minimized dock that was closed reopens at its normal height; the strip
     // alone would read as a panel that failed to open.
     if (workbench.dataset.dockSize === 'minimized') setDockSize('normal');
     refreshActivity();
     root.querySelector('[data-ws-action="bottom"]')?.setAttribute('aria-expanded', 'true');
-    try { sessionStorage.setItem('wsBottomOpen', '1'); } catch (_) {}
+    if (persist) store('wsBottomOpen', '1');
   }
-  function closeBottom() {
+  function closeBottom(persist = true) {
     workbench.dataset.bottom = 'closed';
     refreshActivity();
     root.querySelector('[data-ws-action="bottom"]')?.setAttribute('aria-expanded', 'false');
-    try { sessionStorage.setItem('wsBottomOpen', '0'); } catch (_) {}
+    if (persist) store('wsBottomOpen', '0');
   }
   function pngUrl(data) {
     try {
@@ -3624,12 +3644,16 @@
     if (scroller && size >= 12 && size <= 20 && can('editor.advanced_settings')) scroller.style.setProperty('--ws-code-size', size + 'px');
     const fontSelect = root.querySelector('[data-ws-font]');
     if (fontSelect && size >= 12 && size <= 20) fontSelect.value = String(size);
-    if (stored('wsBottomOpen') === '0') closeBottom();
+    // The dock starts closed: the editor is what the reader came for, and an
+    // empty reserved strip under it is height the code never gets back. The
+    // last tab is still remembered, so a reader who opens the dock gets the
+    // pane they left, but only an explicit saved open is restored on entry.
     const lastTab = stored('wsBottomTab');
     const dockable = lastTab && !sidePanes.has(lastTab);
-    if (dockable) showPane(lastTab);
-    else if (!capabilities || capabilities.terminal !== false) showPane('terminal');
-    else showPane('output');
+    if (dockable) selectPane(lastTab);
+    else if (!capabilities || capabilities.terminal !== false) selectPane('terminal');
+    else selectPane('output');
+    if (stored('wsBottomOpen') === '1') openBottom(false); else closeBottom(false);
     // The sidebar keeps one view at a time and remembers which one. A narrow
     // screen starts with it closed so the editor is the first thing on screen.
     const view = stored('wsSideView');
@@ -3723,8 +3747,18 @@
   root.querySelectorAll('[data-ws-mobile-view]').forEach(button => button.addEventListener('click', () => setMobileView(button.dataset.wsMobileView)));
   root.querySelector('[data-ws-bottom-close]')?.addEventListener('click', () => {
     // On a phone the bottom panel is a full view; closing it returns to the
-    // editor instead of leaving an empty screen behind.
-    if (window.innerWidth <= 1100) setMobileView('editor'); else closeBottom();
+    // editor instead of leaving an empty screen behind. Above that width the
+    // dock is a real panel and closing it is what restores the editor's height.
+    if (window.innerWidth <= 900) setMobileView('editor'); else closeBottom();
+  });
+  /* Between 901px and 1024px the sidebar is a drawer over the editor with a dim
+     layer (`.ws-ide[data-sidebar=open]::after`). A pseudo-element has no target
+     of its own, so a click on that layer arrives with the workbench as its
+     target; closing on it is the outside-click a drawer is expected to have. */
+  workbench.addEventListener('click', event => {
+    if (window.innerWidth <= 900 || window.innerWidth > 1024) return;
+    if (event.target !== workbench) return;
+    if (workbench.dataset.sidebar === 'open') setSidebar(false);
   });
   /* The dock's size button walks three states instead of flipping between two
      heights: normal, maximized (the workbench's whole height, the editor

@@ -275,7 +275,7 @@ const fa = n => Number(n).toLocaleString('fa-IR');
 function boot(opts = {}) {
   const dom = parse(html);
   const calls = [];
-  const storage = new Map();
+  const storage = new Map(Object.entries(opts.storage || {}));
   const session = new Map();
   const windowListeners = {};
   // A case may replace or extend the browser globals it needs (a clipboard,

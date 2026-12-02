@@ -308,19 +308,16 @@ ok($scroll === 'auto', 'the code surface scrolls on both axes in its own box');
 ok(effective($rules, '.ws-editor-scroll', 'min-height', 1440) === '0',
     'the code surface takes the height its row leaves, instead of forcing a floor it cannot fit in');
 $height = effective($rules, '.ws-shell', 'min-height', 1440) ?? '';
-ok(str_contains($height, 'dvh'), 'the shell measures itself against the viewport ({$height})');
+ok($height === '0', 'the shell takes the height its parent gives instead of measuring the viewport ({$height})');
 $fill = effective($rules, '.ws-ide', 'flex', 1440) ?? '';
 ok(str_starts_with(trim($fill), '1 1 auto'), 'the workbench takes the height the bar leaves instead of a fixed sum ({$fill})');
 $shadow = effective($rules, '.ws-ide', 'box-shadow', 1440) ?? '';
 ok(str_contains($shadow, 'var(--ws-shadow-1)'), 'the container carries the light shadow, not a heavy one');
 // R1: the workbench fills the content column it is given. The site's own
 // sidebar is outside this element, so the shell is full width, flush with the
-// column and square; only the vertical gutter stays, and the height subtracts
-// it so the workbench still ends inside the viewport.
-$gutter = '';
-if (preg_match('~--ws-gutter:\s*clamp\(\s*([0-9.]+)(rem|px)~', $css, $g)) $gutter = $g[1].$g[2];
-$gutterPx = px($gutter);
-ok($gutterPx !== null && $gutterPx >= 12.0, 'the vertical gutter never drops below 12px ('.($gutter ?: 'unset').')');
+// column and square. The application header above it is the top edge of the
+// same screen, so the shell keeps no gutter of its own — a gap there would read
+// as a detached card rather than one connected workspace.
 foreach ($widths as $width) {
     $inline = effective($rules, '.ws-shell', 'padding-inline', $width) ?? '';
     ok($inline === '0', "{$width}px: no horizontal gutter is kept beside the content ({$inline})");
@@ -328,12 +325,18 @@ foreach ($widths as $width) {
     ok($maxWidth === 'none', "{$width}px: nothing caps the workbench below the content width ({$maxWidth})");
     $margin = effective($rules, '.ws-shell', 'margin-inline', $width) ?? '';
     ok($margin === '0', "{$width}px: the shell sits flush in its column ({$margin})");
+    $block = effective($rules, '.ws-shell', 'padding-block', $width) ?? '';
+    ok($block === '0', "{$width}px: the header and the workbench touch with no vertical gap ({$block})");
+    $shellMin = effective($rules, '.ws-shell', 'min-height', $width) ?? '';
+    ok($shellMin === '0', "{$width}px: the shell does not claim a viewport floor of its own ({$shellMin})");
 }
-$block = effective($rules, '.ws-shell', 'padding-block', 1440) ?? '';
-ok(str_contains($block, 'var(--ws-gutter)'), 'the vertical gutter still comes from the shell ({$block})');
-// The shell no longer subtracts a guessed 204px for the page above it: the
-// offset is the one bar plus the shell's own gutter, in the page's own units.
-ok(str_contains($css, 'min-height:calc(100dvh - 5.5rem - var(--ws-gutter))'), 'the shell subtracts the one bar above it and the gutter it keeps, so the workbench still fits the viewport');
+// The height is the parent's to give: the panel body is pinned to one screen and
+// the shell takes what the header leaves, so the workbench ends on the bottom
+// edge instead of under a guessed offset or a band of empty page.
+ok(str_contains($css, 'body.is-panel .panel-body:has(> .ws-shell){height:100dvh;min-height:0;overflow:hidden}'),
+    'the workspace page body is exactly one screen tall');
+ok(!str_contains($css, '100dvh - 5.5rem - var(--ws-gutter))'), 'the shell no longer guesses the height above it');
+ok(!str_contains($css, '--ws-gutter:'), 'the old shell gutter variable is gone, so no rule can reintroduce it');
 ok(!str_contains($css, '100dvh - 204px'), 'the old hard-coded 204px offset is gone, so a taller header cannot push the dock off screen');
 $radius = effective($rules, '.ws-ide', 'border-radius', 1440) ?? '';
 ok($radius === '0', 'the main container is square, with no rounding ('.$radius.')');

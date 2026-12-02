@@ -29,24 +29,23 @@
      without a seam: the top bar and the workbench touch, and the workbench
      takes whatever height is left, so the page never ends in a band of white.
      The page's own sidebar is outside this element, so 100% here means "the
-     whole content area", never a wider-than-screen shell; only the top gutter
-     is kept, because the sticky page bar above it needs its breathing room. */
-  --ws-gutter:clamp(0.875rem,1.4vw,1.25rem);
-  display:flex;flex-direction:column;gap:0;width:100%;max-width:none;margin-inline:0;min-width:0;padding-block:var(--ws-gutter) 0;padding-inline:0;
-  /* The shell takes the height the page leaves. The panel body already
-     stretches it (see the :has rule below); this floor is only a fallback for
-     a browser that cannot stretch it, and it is derived from the one bar above
-     the shell plus its gutter instead of a guessed pixel offset. */
-  min-height:calc(100dvh - 5.5rem - var(--ws-gutter));
+     whole content area", never a wider-than-screen shell. It has no gutter of
+     its own: the application header above it already ends on a border, and a
+     gap there would read as a detached card instead of one connected screen. */
+  display:flex;flex-direction:column;gap:0;width:100%;max-width:none;margin-inline:0;min-width:0;padding-block:0;padding-inline:0;
+  /* The height is the parent's to give, not the viewport's to guess: the panel
+     body is exactly one screen tall (see the :has rule below) and the shell
+     takes what the header leaves. */
+  min-height:0;height:auto;
   color:var(--ws-text);font-size:1.0625rem;line-height:1.75;
 }
 .ws-shell[hidden]{display:none}
-/* The workspace is the one page whose content is an app frame. The page body
-   hands it exactly the height the sticky page bar leaves, so the editor ends on
-   the bottom edge instead of above a band of empty page — and the shell keeps
-   its own viewport floor for a browser that cannot stretch it. */
-body.is-panel .panel-body:has(> .ws-shell){min-height:100dvh}
-body.is-panel .panel-body:has(> .ws-shell)>.ws-shell{flex:1 1 auto}
+/* The workspace is the one page whose content is an app frame. The panel body
+   is pinned to one screen so the shell — not a guessed viewport offset — decides
+   where the editor ends: the header keeps its own height and the workbench takes
+   everything under it, down to the bottom edge. */
+body.is-panel .panel-body:has(> .ws-shell){height:100dvh;min-height:0;overflow:hidden}
+body.is-panel .panel-body:has(> .ws-shell)>.ws-shell{flex:1 1 auto;min-height:0}
 .ws-shell :is(button,input,select,textarea,a,summary):focus-visible{outline:2px solid var(--ws-primary);outline-offset:2px;border-radius:6px}
 .ws-shell [hidden]{display:none!important}
 .ws-shell :is(h2,h3){color:var(--ws-text);margin:0;line-height:1.5}
@@ -77,7 +76,7 @@ body.is-panel .panel-body:has(> .ws-shell)>.ws-shell{flex:1 1 auto}
    is square, full width, and shares one border line with the grid below, so
    the two surfaces read as one frame while the bar keeps its own surface and
    its own controls. */
-.ws-topbar{display:flex;align-items:center;gap:var(--ws-space-3);flex-wrap:wrap;padding:var(--ws-space-2) var(--ws-space-3);background:var(--ws-surface);border:1px solid var(--ws-line);border-bottom:0;border-radius:0;min-height:64px}
+.ws-topbar{display:flex;align-items:center;gap:var(--ws-space-3);flex-wrap:wrap;padding:var(--ws-space-2) var(--ws-space-3);background:var(--ws-surface);border:1px solid var(--ws-line);border-top:0;border-bottom:0;border-radius:0;min-height:64px}
 .ws-brand{display:inline-flex;flex-direction:column;text-decoration:none;line-height:1.2;padding-inline-end:.9rem;border-inline-end:1px solid var(--ws-line)}
 .ws-brand__word{font:800 1rem/1.2 ui-monospace,SFMono-Regular,Consolas,monospace;letter-spacing:.08em;color:var(--ws-primary)}
 .ws-brand__sub{font-size:0.9375rem;color:var(--ws-muted);letter-spacing:.02em}
@@ -1025,6 +1024,10 @@ body.nv-js.is-panel .ws-toolbar .nv-select__caret svg{width:14px;height:14px}
 @media(max-width:1180px){.ws-ide{--ws-side-w:252px;--ws-editor-min:340px}.ws-toolbar .ws-tool--icon{width:34px;height:34px;min-height:34px}}
 @media(max-width:1024px){
   .ws-ide{grid-template-columns:var(--ws-activity-w) minmax(0,1fr);position:relative;--ws-side-w:280px;--ws-activity-w:48px}
+  /* Closing the drawer must not fall back to the desktop four-track grid: at
+     this width the editor is the second track, and the desktop closed state
+     would leave it zero pixels wide. */
+  .ws-ide[data-sidebar=closed]{grid-template-columns:var(--ws-activity-w) minmax(0,1fr)}
   .ws-activity{grid-column:1/2;padding-inline:4px}
   .ws-activity__item{min-height:46px}
   .ws-main{grid-column:2/3}
@@ -1039,7 +1042,7 @@ body.nv-js.is-panel .ws-toolbar .nv-select__caret svg{width:14px;height:14px}
   .ws-icon-btn__text{display:inline}
 }
 @media(max-width:900px){
-  .ws-shell{position:relative;gap:0;font-size:1.0625rem;min-height:calc(100dvh - 5.5rem - var(--ws-gutter))}
+  .ws-shell{position:relative;gap:0;font-size:1.0625rem;min-height:0}
   .ws-ide{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);flex:1 1 auto;height:auto;min-height:0;margin-bottom:calc(58px + env(safe-area-inset-bottom));--ws-dock-h:0px}
   .ws-activity{grid-column:1/-1;grid-row:1/2;flex-direction:row;align-items:stretch;gap:2px;padding:var(--ws-space-1);border-inline-end:0;border-bottom:1px solid var(--ws-line);overflow-x:auto}
   .ws-activity__item{flex:0 0 auto;min-width:56px;min-height:46px}
