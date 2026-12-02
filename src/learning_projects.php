@@ -80,7 +80,38 @@ function lp_entry(array $definition,array $files): string {
     if (isset($files[$preferred])) return $preferred;
     return isset($files['main.py']) ? 'main.py' : '';
 }
-function lp_xp(int $userId): int { return (int)q('SELECT COALESCE(SUM(xp),0) FROM project_completions WHERE user_id=?',[$userId])->fetchColumn(); }
+function lp_xp(int $userId): int { return (int)q('SELECT COALESCE(SUM(xp),0) FROM project_completions WHERE user_id=?',[$userId])->fetchColumn(); }// A project made before its subject moved to a notebook is brought up to the
+// current shape the first time it is opened: the notebook file appears, becomes
+// the entry and the graded file, and the code the learner already wrote in
+// main.py moves into a cell of that notebook instead of disappearing behind it.
+// main.py itself stays in the project, so nothing the learner wrote is lost.
+function lp_upgrade_workspace(int $userId,array $row): array {
+    $index=(int)($row['catalog_index'] ?? 0);
+    $definition=$index>=100 ? lp_definition($index) : null;
+    $path=$definition ? lp_notebook_path($definition) : '';
+    if ($path==='') return $row;
+    $files=json_decode((string)($row['files_json'] ?? ''),true,512);
+    if (!is_array($files) || isset($files[$path])) return $row;
+    $notebook=$definition['starter_notebook'] ?? null;
+    $raw=is_array($notebook) && is_string($notebook['file'] ?? null) ? @file_get_contents(dirname(__DIR__).'/curriculum/'.$notebook['file']) : false;
+    if (!is_string($raw) || $raw==='') return $row;
+    $code=(string)base64_decode((string)($files['main.py']['data'] ?? ''),true);
+    if (trim($code)!=='') {
+        $document=json_decode($raw,true,512,JSON_THROW_ON_ERROR);
+        $document['cells'][]=['cell_type'=>'code','execution_count'=>null,'metadata'=>[],'outputs'=>[],
+            'source'=>array_map(static fn(string $line):string=>$line."\n",explode("\n",rtrim(str_replace("\r\n","\n",$code),"\n")))];
+        $raw=json_encode($document,JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR)."\n";
+    }
+    $files[$path]=['kind'=>'file','data'=>base64_encode($raw)];
+    try { ws_save($userId,(int)$row['project_id'],(int)$row['revision'],['files'=>$files]); }
+    catch (Throwable $e) {
+        // A concurrent save is not a reason to refuse opening the project; the
+        // next open brings it to the current shape.
+        return $row;
+    }
+    q('UPDATE project_workspaces SET entrypoint=? WHERE project_id=?',[$path,(int)$row['project_id']]);
+    return ws_owned($userId,(int)$row['project_id']);
+}
 function lp_completion(int $userId,string $key): array|false { return q('SELECT * FROM project_completions WHERE user_id=? AND learning_key=?',[$userId,$key])->fetch(); }
 // The challenge a workspace belongs to, in the shape the panel needs before a
 // run exists: the catalogue's own criteria in their declared order, the reward

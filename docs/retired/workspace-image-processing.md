@@ -1,7 +1,7 @@
 ---
 id: workspace-image-processing
 title: پردازش تصویر با Pillow
-category: image
+category: retired
 order: 10
 description: باز کردن، تغییر اندازه، برش، خاکستری‌کردن و فیلتر تصویر با Pillow داخل میزکار.
 audience: همهٔ کاربران

@@ -61,15 +61,20 @@ class ReferenceTests(unittest.TestCase):
         self.assertIn('h($image[1])', source)
         self.assertIn('type="image/webp"', source)
 
-    def test_catalog_is_one_hundred_and_six_real_projects(self):
+    def test_catalog_is_one_hundred_real_projects(self):
         catalog = json.loads((ROOT / 'curriculum/catalog.json').read_text(encoding='utf-8'))
-        self.assertEqual(len(catalog), 106)
-        self.assertEqual(len({item['key'] for item in catalog}), 106)
+        self.assertEqual(len(catalog), 100)
+        self.assertEqual(len({item['key'] for item in catalog}), 100)
         self.assertEqual(Counter(item['topic'] for item in catalog),
-                         {'Python': 48, 'Machine Learning': 32, 'Data Analysis': 20, 'Image Processing': 6})
-        # The six image projects are the last block, so every earlier index keeps
-        # the personal project and the completion row it already had.
-        self.assertTrue(all(item['topic'] == 'Image Processing' for item in catalog[100:]))
+                         {'Python': 48, 'Machine Learning': 32, 'Data Analysis': 20})
+        # The image-processing block was retired from the library; its solutions,
+        # starters and sample pictures stay in the repository for a later
+        # decision, but no index points at them and none is offered to a learner.
+        # The retired files themselves are deliberately not deployed, so this
+        # checks the catalogue the app serves, not a folder on the server.
+        self.assertFalse([item for item in catalog if item['topic'] == 'Image Processing'])
+        self.assertFalse([item['key'] for item in catalog if item['key'].startswith('img-')])
+        self.assertFalse([item['key'] for item in grading.definitions() if item['key'].startswith('img-')])
         # The original twelve ML projects keep their place and their datasets.
         self.assertTrue(all(item['topic'] == 'Machine Learning' and item['datasets'] for item in catalog[:12]))
         # The from-zero Python block keeps its prerequisite articles.
@@ -90,7 +95,7 @@ class ReferenceTests(unittest.TestCase):
         self.assertEqual(len(paths), len(set(paths)), 'two projects share the same steps')
 
     def test_every_data_project_ships_a_work_notebook(self):
-        expected = {'Machine Learning': 'main.ipynb', 'Data Analysis': 'analysis.ipynb', 'Image Processing': 'image_processing.ipynb'}
+        expected = {'Machine Learning': 'main.ipynb', 'Data Analysis': 'analysis.ipynb'}
         for definition in grading.definitions():
             key = definition['key']
             notebook = definition.get('starter_notebook')
@@ -105,11 +110,11 @@ class ReferenceTests(unittest.TestCase):
             self.assertTrue(path.is_file(), key)
             document = json.loads(path.read_text(encoding='utf-8'))
             cells = document['cells']
-            code = '\n'.join(''.join(cell['source']) for cell in cells if cell['cell_type'] == 'code')
-            self.assertIn('def solve(data)', code, key)
-            self.assertIn("raise NotImplementedError", code, key)
-            marked = [cell for cell in cells if ''.join(cell['source']).lstrip().startswith('# noventix:runner')]
-            self.assertEqual(len(marked), 1, key)
+            # The notebook is handed over empty: the task is described on the
+            # project's own page, and the learner writes the code here. A guide,
+            # a step-by-step or a skeleton would be a second copy of that page.
+            self.assertEqual([cell['cell_type'] for cell in cells], ['code'], key)
+            self.assertEqual(''.join(cells[0]['source']).strip(), '', key)
             # The notebook is the only solution file: a main.py in the starter
             # would be graded while the learner edits the notebook.
             self.assertNotIn('main.py', definition.get('starter_files') or {}, key)
@@ -180,14 +185,21 @@ class ReferenceTests(unittest.TestCase):
                 result = grading.grade({'id': definition['key'], 'files': files, 'assessment': {'key': definition['key'], 'version': grading.version()}}, reference_executor, None, lambda: False)
                 self.assertTrue(result.get('assessment', {}).get('passed'), result)
 
-    def test_a_skeleton_notebook_does_not_pass(self):
+    def test_an_empty_notebook_does_not_pass(self):
         definition = next(item for item in grading.definitions() if item.get('starter_notebook'))
         document = (ROOT / 'curriculum' / definition['starter_notebook']['file']).read_bytes()
         result = grading.grade({'id': definition['key'], 'files': {definition['starter_notebook']['path']: grading.pack(document)},
                                 'assessment': {'key': definition['key'], 'version': grading.version()}}, reference_executor, None, lambda: False)
-        self.assertFalse(result['assessment']['passed'])
-        # The learner's own NotImplementedError, not an infrastructure failure.
+        # Handing the empty notebook back unchanged is the learner's code
+        # failing to answer, not a pass and not an infrastructure error: no
+        # result.json is written, so the first criterion reports its own reason
+        # and the later ones are never marked done.
+        self.assertFalse(result.get('assessment', {}).get('passed'))
         self.assertEqual(result['state'], 'succeeded')
+        checks = result['assessment']['checks']
+        self.assertFalse(checks[0]['passed'])
+        self.assertTrue(checks[0]['detail'], 'a failed criterion says why')
+        self.assertTrue(all(check['passed'] is None for check in checks[1:]))
 
     def test_wrong_output_fails(self):
         def wrong(job, image, cancelled):

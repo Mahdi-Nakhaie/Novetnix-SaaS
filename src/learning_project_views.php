@@ -41,7 +41,10 @@ function lp_page(int $index): void {
     echo '<section class="lp-block"><h2>مسیر انجام پروژه</h2><ol class="lp-steps">';
     foreach ($p['steps'] as $stepIndex=>$step) echo '<li><span class="lp-step-num">'.fa($stepIndex+1).'</span><p>'.h($step).'</p></li>';
     echo '</ol></section>';
-    echo '<section class="lp-block"><h2>ورودی و خروجی</h2><div class="lp-io"><article class="lp-io-card"><span class="lp-block-label">ورودی</span><p>'.h($p['input']).'</p></article><article class="lp-io-card"><span class="lp-block-label">خروجی</span><p>'.h($p['output']).'</p></article></div><p class="lp-note">'.h($p['notes']).'</p><details class="lp-example"><summary>نمونهٔ ورودی و خروجی</summary><pre dir="ltr">'.h(json_encode($p['example'],JSON_PRETTY_PRINT|JSON_UNESCAPED_UNICODE)).'</pre></details></section>';
+    $notebookPath=lp_notebook_path($p);
+    echo '<section class="lp-block"><h2>ورودی و خروجی</h2><div class="lp-io"><article class="lp-io-card"><span class="lp-block-label">ورودی</span><p>'.h($p['input']).'</p></article><article class="lp-io-card"><span class="lp-block-label">خروجی</span><p>'.h($p['output']).'</p></article></div><p class="lp-note">'.h($p['notes']).'</p>'
+        .($notebookPath!=='' ? '<p class="lp-note lp-note--work"><strong>محل نوشتن کد:</strong> نوتبوک <code dir="ltr">'.h($notebookPath).'</code> همین پروژه. با برداشتن «شروع پروژه» و اضافه‌شدن پروژه به میزکارت، همین نوتبوک باز می‌شود و خالی است؛ کد چالش را در سلول‌های آن بنویس و تابع <code dir="ltr">solve(data)</code> را تعریف کن. دکمهٔ «ارزیابی چالش» همان نوتبوک را می‌خواند.</p>' : '<p class="lp-note lp-note--work"><strong>محل نوشتن کد:</strong> فایل <code dir="ltr">main.py</code> همین پروژه؛ کد چالش را آنجا بنویس و تابع <code dir="ltr">solve(data)</code> را تعریف کن.</p>')
+        .'<details class="lp-example"><summary>نمونهٔ ورودی و خروجی</summary><pre dir="ltr">'.h(json_encode($p['example'],JSON_PRETTY_PRINT|JSON_UNESCAPED_UNICODE)).'</pre></details></section>';
     echo '<section class="lp-block"><h2>معیارهای موفقیت</h2><ul class="lp-criteria">';
     foreach ($p['criteria'] as $criterion) echo '<li>'.h($criterion).'</li>';
     echo '</ul><p class="lp-footnote">ارزیابی خودکار با ورودی‌های تازه انجام می‌شود؛ اجرای عادی فقط خروجی برنامه را نشان می‌دهد.</p></section>';

@@ -65,7 +65,17 @@ function t_seed(): void {
     // A catalogue notebook challenge, seeded the way the library saves one, for
     // the end-to-end assessment case: the learner's code lives in the notebook
     // document, and the run has to grade that document and pay its XP.
-    file_put_contents(TEST_T_ROOT.'/u-pro-challenge',ws_create($pro,0,PROJECTS[100]['title'],200,lp_starter(PROJECTS[100])));
+    file_put_contents(TEST_T_ROOT.'/u-pro-challenge',ws_create($pro,0,PROJECTS[0]['title'],100,lp_starter(PROJECTS[0])));
+    // A project made the way the library made data projects before they moved to
+    // a notebook: the learner's code in main.py, the practice request beside it
+    // and no notebook at all. Opening it has to hand it a notebook and move the
+    // code there, and the assessment has to grade that notebook.
+    $legacySolution=(string)preg_split('/\nif __name__ == .__main__.:/',(string)file_get_contents(ROOT.'/curriculum/solutions/'.PROJECTS[1]['key'].'.py'))[0];
+    $legacyRequest='{"students":[]}';
+    file_put_contents(TEST_T_ROOT.'/u-pro-legacy',ws_create($pro,0,PROJECTS[1]['title'],101,[
+        'main.py'=>['kind'=>'file','data'=>base64_encode($legacySolution)],
+        'request.json'=>['kind'=>'file','data'=>base64_encode($legacyRequest)],
+    ]));
     chmod(TEST_T_DB,0666);
     chmod(TEST_T_ROOT,0755);
     foreach (glob(TEST_T_ROOT.'/u-*') as $file) chmod($file,0644);
@@ -431,8 +441,8 @@ function t_cases(): void {
     // The cases phase speaks HTTP only; the catalogue is read from its file
     // rather than from the app's constants, which this process never loads.
     $catalog=json_decode((string)file_get_contents(ROOT.'/curriculum/catalog.json'),true,512,JSON_THROW_ON_ERROR);
-    $definition=$catalog[100];
-    [$status,$document,$raw]=t_get('pro','workspace/notebook',['id'=>$challenge,'document'=>'image_processing.ipynb']);
+    $definition=$catalog[0];
+    [$status,$document,$raw]=t_get('pro','workspace/notebook',['id'=>$challenge,'document'=>'main.ipynb']);
     if ($status!==200 || !isset($document['revision'])) t_fail("open challenge notebook: $status $raw");
     // The reference solution minus its script entry block: the notebook is the
     // file the learner works in, and the grader adds its own call.
@@ -442,17 +452,17 @@ function t_cases(): void {
         ['id'=>t_uuid(),'type'=>'code','source'=>$solution],
         ['id'=>t_uuid(),'type'=>'code','source'=>"# noventix:runner\nif __name__ == '__main__':\n    result = solve(json.loads(Path('request.json').read_text()))\n    Path('result.json').write_text(json.dumps(result, allow_nan=False))\n"],
     ],JSON_THROW_ON_ERROR);
-    [$status,$saved,$raw]=t_post('pro','workspace/notebook-save',['id'=>$challenge,'document'=>'image_processing.ipynb','revision'=>(int)$document['revision'],'cells'=>$cells]);
+    [$status,$saved,$raw]=t_post('pro','workspace/notebook-save',['id'=>$challenge,'document'=>'main.ipynb','revision'=>(int)$document['revision'],'cells'=>$cells]);
     if ($status!==200 || ($saved['saved'] ?? false)!==true) t_fail("save challenge notebook: $status $raw");
     t_ok('the notebook document holds the learner cells');
     // The browser writes the .ipynb before an assessment, so the graded
     // snapshot is exactly the project file; this mirrors that save.
-    [$status,$savedFile,$raw]=t_post('pro','workspace/notebook-file-save',['id'=>$challenge,'document'=>'image_processing.ipynb']);
+    [$status,$savedFile,$raw]=t_post('pro','workspace/notebook-file-save',['id'=>$challenge,'document'=>'main.ipynb']);
     if ($status!==200 || ($savedFile['saved'] ?? false)!==true) t_fail("save challenge notebook file: $status $raw");
     t_ok('the notebook file is written into the project');
 
     $key=t_uuid();
-    [$status,$submitted,$raw]=t_post('pro','workspace/run',['id'=>$challenge,'revision'=>t_revision($challenge),'request_key'=>$key,'entrypoint'=>'image_processing.ipynb','terminal_command'=>'','assess'=>'1']);
+    [$status,$submitted,$raw]=t_post('pro','workspace/run',['id'=>$challenge,'revision'=>t_revision($challenge),'request_key'=>$key,'entrypoint'=>'main.ipynb','terminal_command'=>'','assess'=>'1']);
     if (!in_array($status,[200,202],true) || empty($submitted['local_id'])) t_fail("submit notebook assessment: $status $raw");
     $local=(int)$submitted['local_id'];
     $state=null;
@@ -475,11 +485,44 @@ function t_cases(): void {
     if ($status!==200 || ($again['already'] ?? false)!==true) t_fail("second claim was not recognised: $status $raw");
     t_ok('a second claim is answered as already collected');
 
+    echo "\nlegacy project — opening it hands it a notebook and the assessment grades it\n";
+    $legacy=(int)file_get_contents(TEST_T_ROOT.'/u-pro-legacy');
+    $before=t_revision($legacy);
+    // This is the request the editor makes when the project is opened.
+    [$status,$opened,$raw]=t_get('pro','workspace/data',['id'=>$legacy]);
+    if ($status!==200) t_fail("open the legacy project: $status $raw");
+    if (($opened['entrypoint'] ?? '')!=='main.ipynb') t_fail('the upgraded project does not open on its notebook: '.json_encode($opened['entrypoint'] ?? null));
+    if (($opened['files']['main.ipynb']['kind'] ?? '')!=='file') t_fail('the notebook was not written into the project');
+    if (($opened['files']['main.py']['kind'] ?? '')!=='file') t_fail('the learner script was removed instead of kept');
+    if ((int)$opened['revision']<=$before) t_fail('the upgrade was not saved as a revision');
+    t_ok('opening the old project adds its notebook, keeps main.py and opens on the notebook');
+    $migrated=json_decode((string)base64_decode((string)$opened['files']['main.ipynb']['data'],true),true,512,JSON_THROW_ON_ERROR);
+    $migratedCode=implode('',array_map(static fn(array $cell):string => implode('',(array)($cell['source'] ?? [])),$migrated['cells'] ?? []));
+    if (!str_contains($migratedCode,'def solve(data)')) t_fail('the code that was in main.py did not move into the notebook');
+    t_ok('the learner code that was in main.py is in the notebook now');
+    // The same HTTP path the panel uses: no notebook save is needed, the file
+    // the project opened on is the one the assessment reads.
+    $key=t_uuid();
+    [$status,$submitted,$raw]=t_post('pro','workspace/run',['id'=>$legacy,'revision'=>t_revision($legacy),'request_key'=>$key,'entrypoint'=>'main.ipynb','terminal_command'=>'','assess'=>'1']);
+    if (!in_array($status,[200,202],true) || empty($submitted['local_id'])) t_fail("submit the legacy assessment: $status $raw");
+    $local=(int)$submitted['local_id'];
+    $state=null;
+    for ($i=0;$i<120;$i++) {
+        [$status,$state]=t_get('pro','workspace/run-state',['id'=>$local]);
+        if ($status===200 && in_array($state['state'] ?? '',$terminal,true)) break;
+        usleep(500000);
+    }
+    if (!is_array($state) || ($state['state'] ?? '')!=='succeeded' || ($state['assessment']['passed'] ?? false)!==true) t_fail('legacy notebook assessment: '.json_encode($state));
+    t_ok('the assessment grades the notebook the old project was upgraded to');
+    [$status,$claim,$raw]=t_post('pro','workspace/claim-xp',['id'=>$legacy,'revision'=>t_revision($legacy),'run_id'=>$local]);
+    if ($status!==200 || ($claim['awarded'] ?? false)!==true || (int)($claim['xp'] ?? 0)!==(int)$catalog[1]['xp']) t_fail("claim legacy XP: $status $raw");
+    t_ok('the upgraded project pays its catalogue XP: '.$claim['xp']);
+
     echo "\nvalidation\n";
     // The catalogue decides the graded file: a notebook may not be handed to
     // the runner as a plain run, and a project that does not declare that
     // notebook may not be assessed through it.
-    [$status,$json,$raw]=t_post('pro','workspace/run',['id'=>$challenge,'revision'=>t_revision($challenge),'request_key'=>t_uuid(),'entrypoint'=>'image_processing.ipynb','terminal_command'=>'','assess'=>'0']);
+    [$status,$json,$raw]=t_post('pro','workspace/run',['id'=>$challenge,'revision'=>t_revision($challenge),'request_key'=>t_uuid(),'entrypoint'=>'main.ipynb','terminal_command'=>'','assess'=>'0']);
     t_expect_error([$status,$json,$raw],'ارزیابی چالش','a notebook is not a plain run');
     [$status,$json,$raw]=t_post('pro','workspace/run',['id'=>$project,'revision'=>t_revision($project),'request_key'=>t_uuid(),'entrypoint'=>'main.ipynb','terminal_command'=>'','assess'=>'1']);
     t_expect_error([$status,$json,$raw],'معتبر نیست','an undeclared notebook entry is refused');

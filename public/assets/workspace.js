@@ -843,9 +843,9 @@
     return path && files[path]?.kind === 'file' && /\.py$/i.test(path) ? path : '';
   }
   // The assessment's file is the project's declared entry — main.py for a
-  // Python project, the notebook for a machine-learning, data-analysis or
-  // image-processing one. The server refuses any other name, so a challenge is
-  // never graded against a file the learner did not work in.
+  // Python project, the work notebook for a machine-learning or data-analysis
+  // one. The server refuses any other name, so a challenge is never graded
+  // against a file the learner did not work in.
   function assessTarget() {
     return projectEntry && files[projectEntry]?.kind === 'file' ? projectEntry : 'main.py';
   }
@@ -1388,9 +1388,9 @@
     renderUsage();
     renderProblemCount();
     // The project's declared entry file opens first — main.py for a Python
-    // project, the guided notebook for a machine-learning, data-analysis or
-    // image-processing one. A project without that file falls back to a text
-    // file, so a chart or a notebook is never opened by accident.
+    // project, the empty work notebook for a machine-learning or data-analysis
+    // one. A project without that file falls back to a text file, so a chart or
+    // a notebook is never opened by accident.
     const entry = typeof state.entrypoint === 'string' && files[state.entrypoint]?.kind === 'file' ? state.entrypoint : '';
     projectEntry = entry;
     select(entry || (editableFile('main.py') ? 'main.py' : firstEditableFile() || Object.keys(files)[0] || ''));

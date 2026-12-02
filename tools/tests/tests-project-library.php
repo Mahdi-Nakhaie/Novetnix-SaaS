@@ -63,41 +63,11 @@ ok($failures===[],'all '.count(PROJECTS).' catalogue projects create a workspace
 $total=0; foreach (PROJECTS as $index=>$definition) $total+=copies($launcher,100+(int)$index);
 ok($total===count(PROJECTS),'one personal project exists per catalogue index');
 
-// The image-processing projects are the first ones whose subject decides the
-// file the workspace opens on: the work notebook, not main.py. Their starter
-// also carries the sample pictures the notebook reads.
-$images=array_values(array_filter(PROJECTS,static fn(array $p): bool => ($p['topic'] ?? '')==='Image Processing'));
-ok(count($images)===6,'the catalogue carries exactly six image-processing projects');
-ok(count(PROJECTS)===106,'the catalogue holds 106 projects');
-$imageFailures=[];
-foreach ($images as $index=>$definition) {
-    $realIndex=(int)array_search($definition,PROJECTS,true);
-    try {
-        $id=ws_create($launcher,0,$definition['title'],100+$realIndex,lp_starter($definition));
-        $row=ws_owned($launcher,$id);
-        $files=json_decode((string)$row['files_json'],true,512,JSON_THROW_ON_ERROR);
-        if (($row['entrypoint'] ?? '')!=='image_processing.ipynb') $imageFailures[]=$definition['key'].': entrypoint is '.($row['entrypoint'] ?? 'none');
-        if (!isset($files['image_processing.ipynb'])) $imageFailures[]=$definition['key'].': notebook missing';
-        if (!isset($files['inputs/images/'.basename($definition['starter_assets'][0]['file'])])) $imageFailures[]=$definition['key'].': sample picture missing';
-        $document=json_decode((string)base64_decode($files['image_processing.ipynb']['data'],true),true,512,JSON_THROW_ON_ERROR);
-        $code=''; $marked=0;
-        foreach ($document['cells'] as $cell) {
-            if (($cell['cell_type'] ?? '')!=='code') continue;
-            $source=implode('',(array)($cell['source'] ?? []));
-            $code.=$source;
-            // The marker is a comment in the cell text, because the notebook
-            // document stores the text and not the cell metadata.
-            if (str_starts_with(ltrim($source),'# noventix:runner')) $marked++;
-        }
-        // The notebook is the file the learner writes: it has to carry the
-        // solve() contract the grader calls and the runner cell the grader skips.
-        if (!str_contains($code,'def solve(data)')) $imageFailures[]=$definition['key'].': no solve() cell';
-        if (!str_contains($code,'from PIL import Image')) $imageFailures[]=$definition['key'].': no Pillow loader';
-        if ($marked!==1) $imageFailures[]=$definition['key'].': runner cell is not marked';
-        archive($launcher,$id);
-    } catch (Throwable $e) { $imageFailures[]=$definition['key'].': '.$e->getMessage(); }
-}
-ok($imageFailures===[],'every image project opens on its work notebook with the sample pictures'.($imageFailures?': '.implode(' | ',array_slice($imageFailures,0,3)):''));
+// The image-processing block was retired from the catalogue: its projects are
+// kept in the repository, but a library project is something the app offers and
+// none of these six is offered any more. The data subjects below are what the
+// workspace opens a notebook for now.
+ok(count(PROJECTS)===100,'the catalogue holds 100 projects');
 // The two data subjects follow the same routing: the notebook is the entry and
 // main.py is not shipped beside it.
 $dataFailures=[];
@@ -119,6 +89,9 @@ ok($dataFailures===[],'every machine-learning and data-analysis project opens on
 // the runner marker must survive that parse: it is a comment in the cell text
 // because the saved document keeps the text and not the cell metadata.
 $notebookCount=0; $notebookFailures=[];
+// The notebook is handed over empty on purpose: the task is described on the
+// project's own page, and the notebook is where the learner writes, not a
+// second copy of the description.
 foreach (PROJECTS as $definition) {
     $path=lp_notebook_path($definition);
     if ($path==='') continue;
@@ -126,25 +99,56 @@ foreach (PROJECTS as $definition) {
     try {
         $raw=(string)@file_get_contents(ROOT.'/curriculum/'.$definition['starter_notebook']['file']);
         $cells=nb_ipynb_cells(nb_ipynb_parse($raw));
-        $code=''; $marked=0;
+        if (count($cells)!==1) $notebookFailures[]=$definition['key'].': '.count($cells).' cells';
         foreach ($cells as $cell) {
-            if ($cell['type']!=='code') continue;
-            $code.=$cell['source'];
-            if (str_starts_with(ltrim($cell['source']),'# noventix:runner')) $marked++;
+            if ($cell['type']!=='code') { $notebookFailures[]=$definition['key'].': a guide cell was shipped'; continue; }
+            if (trim($cell['source'])!=='') $notebookFailures[]=$definition['key'].': the cell is not empty';
         }
-        if (count($cells)<3) $notebookFailures[]=$definition['key'].': '.count($cells).' cells';
-        if (!str_contains($code,'def solve(data)')) $notebookFailures[]=$definition['key'].': no solve cell';
-        if ($marked!==1) $notebookFailures[]=$definition['key'].': runner marker lost';
     } catch (Throwable $e) { $notebookFailures[]=$definition['key'].': '.$e->getMessage(); }
 }
-ok($notebookCount===58,'58 catalogue projects ship a work notebook');
-ok($notebookFailures===[],'every starter notebook opens with its solve cell and a marked runner cell'.($notebookFailures?': '.implode(' | ',array_slice($notebookFailures,0,3)):''));
+ok($notebookCount===52,'52 catalogue projects ship a work notebook');
+ok($notebookFailures===[],'every starter notebook is one empty code cell — no guide, no step-by-step, no skeleton'.($notebookFailures?': '.implode(' | ',array_slice($notebookFailures,0,3)):''));
 // A Python project keeps main.py as its entry, so the routing did not change
 // the projects that already existed.
 $pythonIndex=(int)array_search('Python',array_column(PROJECTS,'topic'),true);
 $python=ws_create($launcher,0,PROJECTS[$pythonIndex]['title'],100+$pythonIndex,lp_starter(PROJECTS[$pythonIndex]));
 ok((ws_owned($launcher,$python)['entrypoint'] ?? '')==='main.py','a Python project still opens on main.py');
 archive($launcher,$python);
+
+echo "upgrade — a project made before the notebook is handed one when it is opened\n";
+$veteran=account('09993000010');
+// The shape every data project had before this change: the script and the
+// practice request, no notebook. It is created through the normal path, which
+// accepts these files exactly as the old library saved them.
+$legacyIndex=0;
+$legacyCode="def solve(data):\n    return {'total': 1}\n";
+$legacy=ws_create($veteran,0,PROJECTS[$legacyIndex]['title'],100+$legacyIndex,[
+    'main.py'=>['kind'=>'file','data'=>base64_encode($legacyCode)],
+    'request.json'=>['kind'=>'file','data'=>base64_encode('{}')],
+]);
+$row=ws_owned($veteran,$legacy);
+$files=json_decode((string)$row['files_json'],true,512,JSON_THROW_ON_ERROR);
+ok(!isset($files['main.ipynb']) && ($row['entrypoint'] ?? '')==='main.py','until it is opened the old project keeps its old shape');
+$before=(int)$row['revision'];
+$row=lp_upgrade_workspace($veteran,$row);
+$files=json_decode((string)$row['files_json'],true,512,JSON_THROW_ON_ERROR);
+ok(isset($files['main.ipynb']),'opening the project writes its notebook into it');
+ok(($row['entrypoint'] ?? '')==='main.ipynb','the notebook is what the project opens on from then on');
+ok($row['revision']>$before && isset($files['main.py']),'the migration is a saved revision and the old script is not deleted');
+$document=json_decode((string)base64_decode($files['main.ipynb']['data'],true),true,512,JSON_THROW_ON_ERROR);
+$cells=$document['cells'] ?? [];
+$migrated=implode('',array_map(static fn(array $cell):string => implode('',(array)($cell['source'] ?? [])),$cells));
+ok(count($cells)===2 && trim((string)implode('',(array)($cells[0]['source'] ?? [])))==='','the notebook opens empty and then carries what the learner had written in main.py');
+ok(str_contains($migrated,'def solve(data)') && str_contains($migrated,"return {'total': 1}"),'the learner code moves into the notebook instead of being hidden');
+$row=lp_upgrade_workspace($veteran,$row);
+$files=json_decode((string)$row['files_json'],true,512,JSON_THROW_ON_ERROR);
+$document=json_decode((string)base64_decode($files['main.ipynb']['data'],true),true,512,JSON_THROW_ON_ERROR);
+ok(count($document['cells'])===2,'opening it a second time does not migrate twice');
+// A Python project is never handed a notebook: its subject is not a notebook.
+$pythonRow=ws_owned($launcher,ws_create($launcher,0,PROJECTS[$pythonIndex]['title'],100+$pythonIndex,lp_starter(PROJECTS[$pythonIndex])));
+$pythonRow=lp_upgrade_workspace($launcher,$pythonRow);
+ok(!isset(json_decode((string)$pythonRow['files_json'],true,512,JSON_THROW_ON_ERROR)['main.ipynb']),'a Python project is left on main.py');
+archive($veteran,$legacy);
 
 echo "saving — a library project is saved once and never duplicated\n";
 $saver=account('09993000002');

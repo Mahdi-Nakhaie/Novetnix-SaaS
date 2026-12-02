@@ -12,7 +12,7 @@ require_once __DIR__.'/project_productivity_views.php';
 require_once __DIR__.'/icons.php';
 
 function ws_assets(): void {
-    echo '<link rel="stylesheet" href="/assets/workspace.css?v=59"><script src="/assets/workspace.js?v=65" defer></script><script src="/assets/notebook.js?v=5" defer></script>';
+    echo '<link rel="stylesheet" href="/assets/workspace.css?v=59"><script src="/assets/workspace.js?v=66" defer></script><script src="/assets/notebook.js?v=5" defer></script>';
 }
 
 // The notebook is a way of editing a .ipynb file, not a second workspace: it
@@ -65,7 +65,6 @@ function ws_topic_label(string $topic): string {
     return match($topic) {
         'Machine Learning' => 'ML',
         'Data Analysis' => 'تحلیل داده',
-        'Image Processing' => 'پردازش تصویر',
         default => $topic,
     };
 }
@@ -733,7 +732,7 @@ function ws_editor(array $u,int $id): void {
     // the explorer shows, and every action (preview, download, delete) goes to
     // the server through the paths the workspace already uses.
     echo '<div class="ws-pane ws-pane--gallery" id="ws-pane-charts" role="tabpanel" aria-labelledby="ws-tab-charts" data-ws-pane="charts" hidden><div class="ws-gallery" data-ws-gallery="charts"><header class="ws-gallery__head"><div class="ws-gallery__title"><span class="ws-micro-label">CHARTS</span><h2>نمودارهای پروژه</h2><p>هر فایلی که در <code dir="ltr">outputs/charts/</code> ذخیره شود اینجا فهرست می‌شود. نمودار بازمانده از هر اجرا خودکار در همین پوشه ذخیره می‌شود.</p></div><div class="ws-gallery__tools"><p class="ws-gallery__status" role="status" aria-live="polite" data-ws-gallery-status="charts"></p><button type="button" class="ws-tool" data-ws-gallery-refresh="charts">به‌روزرسانی</button></div></header><div class="ws-gallery__grid" data-ws-gallery-grid="charts"></div><div class="ws-gallery__empty" data-ws-gallery-empty="charts" hidden><span class="ws-gallery__empty-icon" aria-hidden="true">'.panel_icon('chart',26).'</span><h3>هنوز نموداری ذخیره نشده است</h3><p>با <code dir="ltr">plt.savefig("outputs/charts/chart.png")</code> نمودار را ذخیره کن، یا یک نمودار باز را در اجرا نگه دار تا خودکار همان‌جا ذخیره شود.</p></div></div></div>';
-    echo '<div class="ws-pane ws-pane--gallery" id="ws-pane-images" role="tabpanel" aria-labelledby="ws-tab-images" data-ws-pane="images" hidden><div class="ws-gallery" data-ws-gallery="images"><header class="ws-gallery__head"><div class="ws-gallery__title"><span class="ws-micro-label">IMAGES</span><h2>تصاویر پروژه</h2><p>تصویرهای ورودی در <code dir="ltr">inputs/images/</code> و خروجی‌های ویرایش‌شده در <code dir="ltr">outputs/images/</code> نگه داشته می‌شوند؛ تصویر اصلی هنگام پردازش بازنویسی نمی‌شود.</p></div><div class="ws-gallery__tools"><p class="ws-gallery__status" role="status" aria-live="polite" data-ws-gallery-status="images"></p><button type="button" class="ws-tool" data-ws-gallery-refresh="images">به‌روزرسانی</button></div></header><div class="ws-gallery__grid" data-ws-gallery-grid="images"></div><div class="ws-gallery__empty" data-ws-gallery-empty="images" hidden><span class="ws-gallery__empty-icon" aria-hidden="true">'.panel_icon('image',26).'</span><h3>هنوز تصویری در پروژه نیست</h3><p>تصویر را در <code dir="ltr">inputs/images/</code> بگذار یا با Pillow خروجی را در <code dir="ltr">outputs/images/</code> ذخیره کن.</p></div></div></div>';
+    echo '<div class="ws-pane ws-pane--gallery" id="ws-pane-images" role="tabpanel" aria-labelledby="ws-tab-images" data-ws-pane="images" hidden><div class="ws-gallery" data-ws-gallery="images"><header class="ws-gallery__head"><div class="ws-gallery__title"><span class="ws-micro-label">IMAGES</span><h2>تصاویر پروژه</h2><p>تصویرهای ورودی در <code dir="ltr">inputs/images/</code> و خروجی‌های ویرایش‌شده در <code dir="ltr">outputs/images/</code> نگه داشته می‌شوند؛ تصویر اصلی هنگام پردازش بازنویسی نمی‌شود.</p></div><div class="ws-gallery__tools"><p class="ws-gallery__status" role="status" aria-live="polite" data-ws-gallery-status="images"></p><button type="button" class="ws-tool" data-ws-gallery-refresh="images">به‌روزرسانی</button></div></header><div class="ws-gallery__grid" data-ws-gallery-grid="images"></div><div class="ws-gallery__empty" data-ws-gallery-empty="images" hidden><span class="ws-gallery__empty-icon" aria-hidden="true">'.panel_icon('image',26).'</span><h3>هنوز تصویری در پروژه نیست</h3><p>تصویر را در <code dir="ltr">inputs/images/</code> بگذار یا خروجی را در <code dir="ltr">outputs/images/</code> ذخیره کن.</p></div></div></div>';
     echo '</div></section>';
 
     // Project settings. The destructive action keeps its own section and a real

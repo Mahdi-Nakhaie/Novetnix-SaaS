@@ -596,6 +596,11 @@ function ws_get(string $path): never {
             header('Content-Type: application/octet-stream'); header('Content-Disposition: attachment; filename="'.basename($name).'"'); header('Cache-Control: no-store'); header('X-Content-Type-Options: nosniff');
             echo base64_decode($files[$name]['data'],true); exit;
         }
+        // Opening a project is the moment a project made before its subject
+        // moved to a notebook is repaired, before the file list is built from
+        // the row. The response then carries the notebook as the entry, exactly
+        // like a project created today.
+        $row=lp_upgrade_workspace($userId,$row);
         $pending=q("SELECT id,request_key,entrypoint,remote_id FROM workspace_runs WHERE project_id=? AND state IN ('submitting','queued','running','cancelling') ORDER BY id DESC LIMIT 1",[$row['project_id']])->fetch();
         $material=hf_materialize((int)$row['project_id'],json_decode($row['files_json'],true,512,JSON_THROW_ON_ERROR)+hf_refs((int)$row['project_id']));
         $sources=0; foreach ($material as $name=>$file) if ($file['kind']==='file' && str_ends_with($name,'.py')) $sources++;

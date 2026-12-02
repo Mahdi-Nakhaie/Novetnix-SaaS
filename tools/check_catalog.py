@@ -93,12 +93,12 @@ for slug, c in catalog.COURSES.items():
 # --- projects
 curriculum_path = pathlib.Path(__file__).resolve().parent.parent / 'curriculum' / 'catalog.json'
 project_catalog = json.loads(curriculum_path.read_text(encoding='utf-8'))
-# The catalogue is the product's own size: 100 original projects plus the six
-# image-processing ones. Topics are the four subjects the library filters by,
-# and every key must be unique, because a key is what a completion is stored
-# against.
-EXPECTED_PROJECTS = 106
-TOPICS = {'Python', 'Machine Learning', 'Data Analysis', 'Image Processing'}
+# The catalogue is the product's own size: 100 projects over three subjects.
+# The image-processing block was retired from the library and its files stay in
+# the repository, so it is not counted here. Every key must be unique, because a
+# key is what a completion is stored against.
+EXPECTED_PROJECTS = 100
+TOPICS = {'Python', 'Machine Learning', 'Data Analysis'}
 if len(project_catalog) != EXPECTED_PROJECTS:
     failures.append(f"curriculum project count is {len(project_catalog)}, expected {EXPECTED_PROJECTS}")
 keys = set()
@@ -116,8 +116,8 @@ for project in project_catalog:
         target = curriculum_path.parent / notebook.get('file', '')
         if not notebook.get('path') or not target.is_file(): failures.append(f"project {project.get('key')} starter notebook missing: {notebook}")
     # The subject decides the solution file the assessment grades: a Python
-    # project ships main.py, the three data subjects ship their notebook only.
-    expected_notebook = {'Machine Learning': 'main.ipynb', 'Data Analysis': 'analysis.ipynb', 'Image Processing': 'image_processing.ipynb'}
+    # project ships main.py, the two data subjects ship their notebook only.
+    expected_notebook = {'Machine Learning': 'main.ipynb', 'Data Analysis': 'analysis.ipynb'}
     if project.get('topic') == 'Python':
         if notebook is not None: failures.append(f"project {project.get('key')} is Python but declares a notebook")
     elif project.get('topic') in expected_notebook:
