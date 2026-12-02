@@ -134,6 +134,13 @@ if wanted workspace-shell; then
     run_suite workspace-shell "$TESTS/tests-workspace-shell.php" ""
 fi
 
+# The workspace's own responsive contract: the same cascade reader, applied to
+# workspace.css at the nine widths the redesign brief names, plus the markup
+# hooks the dock, the library and the problems panel are driven through.
+if wanted workspace-responsive; then
+    run_suite workspace-responsive "$TESTS/tests-workspace-responsive.php" ""
+fi
+
 # The exclusive-FAQ behaviour is a plain unit test of the shipped script, run
 # where a JavaScript engine exists. It never opens a browser.
 if wanted courses-faq; then

@@ -33,7 +33,11 @@
      is kept, because the sticky page bar above it needs its breathing room. */
   --ws-gutter:clamp(0.875rem,1.4vw,1.25rem);
   display:flex;flex-direction:column;gap:0;width:100%;max-width:none;margin-inline:0;min-width:0;padding-block:var(--ws-gutter) 0;padding-inline:0;
-  min-height:calc(100dvh - 204px - var(--ws-gutter));
+  /* The shell takes the height the page leaves. The panel body already
+     stretches it (see the :has rule below); this floor is only a fallback for
+     a browser that cannot stretch it, and it is derived from the one bar above
+     the shell plus its gutter instead of a guessed pixel offset. */
+  min-height:calc(100dvh - 5.5rem - var(--ws-gutter));
   color:var(--ws-text);font-size:1.0625rem;line-height:1.75;
 }
 .ws-shell[hidden]{display:none}
@@ -114,8 +118,10 @@ body.is-panel .panel-body:has(> .ws-shell)>.ws-shell{flex:1 1 auto}
 /* Workbench layout ------------------------------------------------------ */
 /* One grid for the whole IDE: activity rail, sidebar, its handle, the editor,
    and the dock spanning the bottom. Negative space is a 5px handle, so nothing
-   in the editor ever sits against an edge. */
-.ws-ide{display:grid;grid-template-columns:var(--ws-activity-w) minmax(0,var(--ws-side-w)) 5px minmax(var(--ws-editor-min),1fr);grid-template-rows:minmax(0,1fr) 5px minmax(0,min(var(--ws-dock-h),70vh));gap:0;background:var(--ws-surface);border:1px solid var(--ws-line);border-radius:0;overflow:hidden;min-height:640px;flex:1 1 auto;height:auto;box-shadow:var(--ws-shadow-1);direction:rtl}
+   in the editor ever sits against an edge. The workbench has no fixed floor:
+   its height is whatever the shell leaves after the top bar, and the editor row
+   keeps the rest of that height once the dock has taken its share. */
+.ws-ide{display:grid;grid-template-columns:var(--ws-activity-w) minmax(0,var(--ws-side-w)) 5px minmax(var(--ws-editor-min),1fr);grid-template-rows:minmax(0,1fr) 5px minmax(0,max(180px,min(var(--ws-dock-h),58%)));gap:0;background:var(--ws-surface);border:1px solid var(--ws-line);border-radius:0;overflow:hidden;min-height:0;flex:1 1 auto;height:auto;box-shadow:var(--ws-shadow-1);direction:rtl}
 /* The workbench lays its columns in reading order — rail, sidebar, editor — so
    in this right-to-left page the activity bar is the rightmost surface. Every
    panel inside returns to the page's own direction; only the axis of the grid
@@ -125,12 +131,28 @@ body.is-panel .panel-body:has(> .ws-shell)>.ws-shell{flex:1 1 auto}
 .ws-resizer::after{content:'';position:absolute;inset:0;margin:auto;width:2px;height:22px;background:var(--ws-line-strong);border-radius:2px;transition:background var(--ws-fast) var(--ws-ease)}
 .ws-resizer:hover,.ws-resizer:focus-visible,.ws-resizer[data-active=true]{background:var(--ws-primary-soft);outline:none}
 .ws-resizer:hover::after,.ws-resizer:focus-visible::after,.ws-resizer[data-active=true]::after{background:var(--ws-primary)}
-.ws-resizer[data-ws-resize=bottom]{grid-column:2/-1;grid-row:2/3;cursor:ns-resize;border:0;border-block:1px solid var(--ws-line)}
+.ws-resizer[data-ws-resize=bottom]{grid-column:4/5;grid-row:2/3;cursor:ns-resize;border:0;border-block:1px solid var(--ws-line)}
 .ws-resizer[data-ws-resize=bottom]::after{width:22px;height:2px}
+.ws-resizer[data-ws-resize=sidebar]{grid-column:3/4;grid-row:1/4}
 .ws-ide[data-sidebar=closed]{grid-template-columns:var(--ws-activity-w) 0 0 minmax(0,1fr)}
 .ws-ide[data-sidebar=closed]>.ws-sidebar,.ws-ide[data-sidebar=closed]>.ws-resizer[data-ws-resize=sidebar]{display:none}
 .ws-ide[data-bottom=closed]{grid-template-rows:minmax(0,1fr) 0 0}
 .ws-ide[data-bottom=closed]>.ws-bottom,.ws-ide[data-bottom=closed]>.ws-resizer[data-ws-resize=bottom]{display:none}
+/* The dock has three sizes, and each is a row contract rather than a pixel
+   height: normal (its own share of the workbench), minimized (the tab strip
+   only, so the editor keeps the height), and maximized (the whole workbench,
+   with the editor collapsed to its row but not unmounted, so the file, the
+   caret and the scroll position survive the round trip). */
+/* The three sizes are a desktop contract. On a phone the dock is already a
+   full-height sheet, so the attribute is ignored there instead of collapsing
+   the editor behind a panel that covers the screen anyway. */
+@media (min-width:901px){
+  .ws-ide[data-dock-size=minimized]{grid-template-rows:minmax(0,1fr) 5px 42px}
+  .ws-ide[data-dock-size=minimized] .ws-bottom__body{display:none}
+  .ws-ide[data-dock-size=maximized]{grid-template-rows:0 0 minmax(0,1fr)}
+  .ws-ide[data-dock-size=maximized]>.ws-resizer[data-ws-resize=bottom]{display:none}
+  .ws-ide[data-dock-size=maximized]>.ws-main{overflow:hidden}
+}
 .ws-shell[data-dragging=true] iframe,.ws-shell[data-dragging=true] textarea{pointer-events:none}
 
 /* Activity bar ---------------------------------------------------------- */
@@ -168,7 +190,7 @@ body.is-panel .panel-body:has(> .ws-shell)>.ws-shell{flex:1 1 auto}
 }
 
 /* Sidebar --------------------------------------------------------------- */
-.ws-sidebar{grid-column:2/3;grid-row:1/2;display:flex;flex-direction:column;min-width:0;min-height:0;background:var(--ws-sunken);overflow:hidden}
+.ws-sidebar{grid-column:2/3;grid-row:1/4;display:flex;flex-direction:column;min-width:0;min-height:0;background:var(--ws-sunken);overflow:hidden}
 .ws-sidebar__head{display:flex;align-items:center;gap:var(--ws-space-2);padding:var(--ws-space-3) var(--ws-space-3) var(--ws-space-2);border-bottom:1px solid var(--ws-line)}
 .ws-sidebar__title{flex:1;min-width:0;font-size:1.0625rem;font-weight:700;letter-spacing:.02em;color:var(--ws-text);margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}
 .ws-sidebar__collapse{display:grid;place-items:center;width:26px;height:26px;padding:0;border:0;background:transparent;color:var(--ws-muted);border-radius:var(--ws-radius-sm);cursor:pointer}
@@ -294,7 +316,7 @@ body.is-panel .panel-body:has(> .ws-shell)>.ws-shell{flex:1 1 auto}
 .ws-filetab__dirty{width:7px;height:7px;border-radius:50%;background:var(--ws-primary)}
 .ws-filetab__close{display:grid;place-items:center;width:20px;height:20px;border:0;border-radius:4px;background:transparent;color:inherit;cursor:pointer;font-size:0.875rem;line-height:1}
 .ws-filetab__close:hover{background:var(--ws-secondary-line);color:var(--ws-text)}
-.ws-toolbar{display:flex;align-items:center;justify-content:space-between;gap:var(--ws-space-2);flex-wrap:wrap;padding:var(--ws-space-2) var(--ws-space-3);border-bottom:1px solid var(--ws-line);background:var(--ws-surface)}
+.ws-toolbar{display:flex;align-items:center;justify-content:space-between;gap:var(--ws-space-2);flex-wrap:nowrap;padding:var(--ws-space-2) var(--ws-space-3);border-bottom:1px solid var(--ws-line);background:var(--ws-surface)}
 .ws-toolbar__group{display:flex;align-items:center;gap:var(--ws-space-1);flex-wrap:nowrap;min-width:0;position:relative}
 /* Every icon of the editor — Save, Run, Stop and the editing tools — reads as one
    rail at the start of the bar, so the run controls sit next to Split and the
@@ -421,7 +443,7 @@ body.is-panel .panel-body:has(> .ws-shell)>.ws-shell{flex:1 1 auto}
    under the sidebar and the editor, which is where the work it reports on is,
    and leaves the rail whole. On a phone the panel is an absolute sheet, so the
    column has no effect there. */
-.ws-bottom{grid-row:3/4;grid-column:2/-1;display:flex;flex-direction:column;min-height:0;background:var(--ws-surface);border:0;border-top:0;min-width:0}
+.ws-bottom{grid-row:3/4;grid-column:4/5;display:flex;flex-direction:column;min-height:0;background:var(--ws-surface);border:0;border-top:0;min-width:0}
 .ws-bottom__tabs{display:flex;align-items:center;gap:.15rem;overflow-x:auto;border-bottom:1px solid var(--ws-line);background:var(--ws-sunken);min-height:42px;padding-inline:.4rem;scrollbar-width:thin}
 .ws-bottom__tabs [role=tab]{display:inline-flex;align-items:center;gap:.35rem;padding:.4rem .8rem;border:0;border-bottom:2px solid transparent;background:transparent;color:var(--ws-muted);font:inherit;font-size:1rem;cursor:pointer;white-space:nowrap;min-height:42px}
 .ws-bottom__tabs [role=tab]:hover{color:var(--ws-text)}
@@ -431,7 +453,10 @@ body.is-panel .panel-body:has(> .ws-shell)>.ws-shell{flex:1 1 auto}
 .ws-bottom__size,.ws-bottom__close,.ws-bottom__icon{margin-inline-start:0;border:0;background:transparent;color:var(--ws-muted);cursor:pointer;padding:.3rem .5rem;border-radius:5px;font-size:0.875rem;line-height:1}
 .ws-bottom__icon{display:inline-grid;place-items:center;margin-inline-start:auto}
 .ws-bottom__icon+.ws-bottom__size{margin-inline-start:0}
-.ws-bottom__size{margin-inline-start:auto}
+.ws-bottom__size{margin-inline-start:auto;transition:transform var(--ws-fast) var(--ws-ease)}
+/* The size button points at where the panel is going: down when it can grow,
+   up when it is minimized to its strip. */
+.ws-bottom__size[data-size=minimized]{transform:rotate(180deg)}
 .ws-bottom__size:hover,.ws-bottom__close:hover,.ws-bottom__icon:hover{background:var(--ws-secondary-soft);color:var(--ws-text)}
 .ws-bottom__body{flex:1 1 auto;min-height:0;position:relative;display:flex}
 .ws-pane{flex:1 1 auto;min-width:0;min-height:0;display:flex;flex-direction:column;gap:.4rem;padding:.5rem .65rem;overflow:auto}
@@ -550,14 +575,30 @@ body.is-panel .panel-body:has(> .ws-shell)>.ws-shell{flex:1 1 auto}
 .ws-assessment ul{margin:.3rem 0 0;padding-inline-start:1.1rem}
 .ws-assessment li{margin-block:.15rem;overflow-wrap:anywhere}
 .ws-plots-empty{margin:0;padding:1.4rem;border:1px dashed var(--ws-line-strong);border-radius:8px;color:var(--ws-muted);font-size:0.875rem;text-align:center;grid-column:1/-1}
-.ws-plot-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:.6rem;overflow:auto}
+.ws-plot-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:.6rem;overflow:auto;min-height:0}
 .ws-plot-grid figure{margin:0;border:1px solid var(--ws-line);border-radius:8px;overflow:hidden;background:var(--ws-surface)}
-.ws-plot-grid img{display:block;width:100%;height:auto;max-height:300px;object-fit:contain;background:#fff}
+.ws-plot-grid img{display:block;width:100%;height:auto;max-height:none;object-fit:contain;background:#fff}
 .ws-plot-grid figcaption{display:flex;justify-content:space-between;gap:.5rem;flex-wrap:wrap;padding:.35rem .55rem;background:var(--ws-sunken);font-size:0.875rem;overflow-wrap:anywhere}
 .ws-plot-grid figcaption span{font-family:ui-monospace,monospace;min-width:0}
 .ws-plot-grid figcaption a{color:var(--ws-primary)}
 
 /* Problems --------------------------------------------------------------- */
+/* The head is a summary first: one count per severity and a total, so a run
+   that leaves thirty frames is readable before any list is expanded. The list
+   itself can collapse to its first rows and open on request. */
+.ws-problems__head{display:flex;align-items:center;justify-content:space-between;gap:var(--ws-space-2);flex-wrap:wrap;padding:var(--ws-space-2) var(--ws-space-3);border:1px solid var(--ws-line);border-radius:8px;background:var(--ws-sunken)}
+.ws-problems__counts{list-style:none;margin:0;padding:0;display:flex;align-items:center;flex-wrap:wrap;gap:.4rem}
+.ws-problem-count{display:inline-flex;align-items:center;gap:.35rem;padding:.15rem .6rem;border:1px solid var(--ws-line);border-radius:999px;background:var(--ws-surface);color:var(--ws-text-2);font-size:0.875rem;line-height:1.7}
+.ws-problem-count[data-severity=error]{color:var(--ws-danger);border-color:var(--ws-danger-line);background:var(--ws-danger-soft)}
+.ws-problem-count[data-severity=warning]{color:#6B4C00;border-color:var(--ws-accent-line);background:var(--ws-accent-soft)}
+.ws-problem-count[data-severity=info]{color:var(--ws-text-2);border-color:var(--ws-secondary-line);background:var(--ws-secondary-soft)}
+.ws-problem-count b{font-weight:700}
+.ws-problem-count[data-severity=total]{color:var(--ws-text);border-color:var(--ws-line-strong);background:var(--ws-surface);font-weight:600}
+.ws-problems__toggle{flex:0 0 auto}
+/* Collapsed shows the first six rows; the toggle opens the rest. The number is
+   the same one the script uses for PROBLEM_PREVIEW, so the button and the list
+   cannot disagree about what "all" means. */
+.ws-problems[data-collapsed=true] li:nth-child(n+7){display:none}
 .ws-problems{list-style:none;margin:0;padding:0;display:grid;gap:.15rem;overflow:auto}
 .ws-problem{display:flex;align-items:flex-start;gap:.55rem;width:100%;padding:.35rem .5rem;border:1px solid transparent;border-radius:6px;background:transparent;color:var(--ws-text-2);font:inherit;font-size:0.875rem;text-align:start;cursor:default}
 button.ws-problem{cursor:pointer}
@@ -645,7 +686,7 @@ button.ws-problem:hover,button.ws-problem:focus-visible{background:var(--ws-seco
 .ws-commit-snapshot[data-state=loading]{color:var(--ws-muted)}
 .ws-commit-snapshot[data-state=loading]::before{content:'';width:.65em;height:.65em;margin-top:.4em;background:transparent;border:2px solid var(--ws-line-strong);border-top-color:var(--ws-primary);animation:ws-spin .8s linear infinite}
 .ws-commit-entries__title{margin:.15rem 0 0;font-size:1rem;font-weight:600;color:var(--ws-text-2)}
-.ws-commit-entries{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;max-height:15rem;overflow:auto;border:1px solid var(--ws-line);border-radius:10px;scrollbar-width:thin}
+.ws-commit-entries{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;max-height:none;overflow:auto;border:1px solid var(--ws-line);border-radius:10px;scrollbar-width:thin}
 .ws-commit-entry{display:flex;align-items:center;justify-content:space-between;gap:.75rem;padding:.4rem .65rem;background:var(--ws-surface);border-bottom:1px solid var(--ws-line);font:400 .875rem/1.7 'JetBrains Mono',ui-monospace,SFMono-Regular,Consolas,monospace;color:var(--ws-text-2)}
 .ws-commit-entry:last-child{border-bottom:0}
 .ws-commit-entry span{min-width:0;overflow-wrap:anywhere}
@@ -711,7 +752,7 @@ body.nv-js.is-panel .ws-toolbar .nv-select__caret svg{width:14px;height:14px}
 .ws-compare__filter:focus-visible{outline:2px solid var(--ws-primary);outline-offset:1px}
 .ws-compare__layout{display:grid;grid-template-columns:minmax(15rem,22rem) minmax(0,1fr);gap:.85rem;min-width:0;align-items:start}
 .ws-compare__files{display:flex;flex-direction:column;gap:.4rem;min-width:0}
-.ws-change-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px;overflow:auto;max-height:24rem;border:1px solid var(--ws-line);border-radius:10px;background:var(--ws-sunken);scrollbar-width:thin}
+.ws-change-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px;overflow:auto;max-height:none;border:1px solid var(--ws-line);border-radius:10px;background:var(--ws-sunken);scrollbar-width:thin}
 .ws-change-item{margin:0}
 .ws-change-button{display:grid;gap:.25rem;width:100%;text-align:start;padding:.5rem .65rem;border:0;background:var(--ws-surface);color:var(--ws-text-2);font:inherit;cursor:pointer;min-height:48px;transition:background-color .14s ease}
 .ws-change-button:hover{background:var(--ws-secondary-soft)}
@@ -734,7 +775,7 @@ body.nv-js.is-panel .ws-toolbar .nv-select__caret svg{width:14px;height:14px}
 .ws-compare__diff-head{display:flex;align-items:center;justify-content:space-between;gap:.4rem;flex-wrap:wrap;min-height:1.9rem}
 .ws-compare__diff-head h4{margin:0;font:600 .875rem/1.7 'JetBrains Mono',ui-monospace,SFMono-Regular,Consolas,monospace;overflow-wrap:anywhere}
 .ws-compare__diff-status{margin:0;font-size:.875rem;line-height:1.8;color:var(--ws-muted);min-height:1.3em}
-.ws-diff-view{overflow:auto;max-height:28rem;border:1px solid var(--ws-line);border-radius:10px;background:var(--ws-surface);direction:ltr;scrollbar-width:thin}
+.ws-diff-view{overflow:auto;max-height:none;border:1px solid var(--ws-line);border-radius:10px;background:var(--ws-surface);direction:ltr;scrollbar-width:thin}
 .ws-diff-view::-webkit-scrollbar{width:10px;height:10px}
 .ws-diff-view::-webkit-scrollbar-thumb{background:var(--ws-line-strong);border-radius:6px;border:2px solid var(--ws-surface)}
 .ws-diff-view::-webkit-scrollbar-thumb:hover{background:var(--ws-secondary)}
@@ -776,9 +817,9 @@ body.nv-js.is-panel .ws-toolbar .nv-select__caret svg{width:14px;height:14px}
 .ws-version-files button:hover{border-color:var(--ws-primary-line)}
 .ws-version-files button[aria-pressed=true]{border-color:var(--ws-primary-line);background:var(--ws-primary-soft);color:var(--ws-primary-strong)}
 .ws-version-files small{font-size:.875rem;color:var(--ws-muted)}
-.ws-version-preview{margin:0;min-height:80px;max-height:15rem;overflow:auto;padding:.6rem .75rem;border:1px solid var(--ws-line);border-radius:8px;background:var(--ws-sunken);color:var(--ws-text);font:400 .875rem/1.7 ui-monospace,SFMono-Regular,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere;text-align:left;direction:ltr;scrollbar-width:thin}
+.ws-version-preview{margin:0;min-height:80px;max-height:none;overflow:auto;padding:.6rem .75rem;border:1px solid var(--ws-line);border-radius:8px;background:var(--ws-sunken);color:var(--ws-text);font:400 .875rem/1.7 ui-monospace,SFMono-Regular,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere;text-align:left;direction:ltr;scrollbar-width:thin}
 .ws-version-compare .ws-tool{min-height:36px;font-size:.9375rem}
-.ws-version-diff{max-height:14rem;overflow:auto;border:1px solid var(--ws-line);border-radius:8px;padding:.5rem;background:var(--ws-sunken);font:400 .875rem/1.7 ui-monospace,SFMono-Regular,Consolas,monospace;direction:ltr;scrollbar-width:thin}
+.ws-version-diff{max-height:none;overflow:auto;border:1px solid var(--ws-line);border-radius:8px;padding:.5rem;background:var(--ws-sunken);font:400 .875rem/1.7 ui-monospace,SFMono-Regular,Consolas,monospace;direction:ltr;scrollbar-width:thin}
 .ws-diff-file{margin:.35rem 0 .15rem;color:var(--ws-text-2);font-weight:600;font-family:inherit}
 .ws-diff-pairs{display:flex;flex-direction:column;gap:1px}
 .ws-diff-row{display:grid;grid-template-columns:1fr 1fr;gap:1px}
@@ -862,11 +903,11 @@ body.nv-js.is-panel .ws-toolbar .nv-select__caret svg{width:14px;height:14px}
 .ws-resources__status[data-state=error]{color:var(--ws-danger)}
 .ws-resources__status[data-state=loading]::before{content:'';display:inline-block;width:.6em;height:.6em;margin-inline-end:.45em;border-radius:50%;border:2px solid var(--ws-line-strong);border-top-color:var(--ws-primary);animation:ws-spin .8s linear infinite;vertical-align:-1px}
 .ws-meter-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:.6rem}
-.ws-meter{display:flex;flex-direction:column;gap:.25rem;padding:.85rem .9rem;border:1px solid var(--ws-line);border-radius:10px;background:var(--ws-surface);min-width:0}
-.ws-meter__label{margin:0;font-size:0.875rem;font-weight:500;color:var(--ws-muted)}
+.ws-meter{display:flex;flex-direction:column;align-items:center;gap:.25rem;padding:.85rem .9rem;border:1px solid var(--ws-line);border-radius:10px;background:var(--ws-surface);min-width:0;text-align:center}
+.ws-meter__label{margin:0;font-size:0.875rem;font-weight:500;color:var(--ws-muted);text-align:center}
 .ws-meter__value{margin:0;font:700 1.375rem/1.35 var(--ws-font-code);color:var(--ws-text);overflow-wrap:anywhere}
 .ws-meter__cap{margin:0;font-size:0.875rem;line-height:1.7;color:var(--ws-muted)}
-.ws-meter__bar{height:6px;margin-top:.15rem;border-radius:999px;background:var(--ws-secondary-soft);overflow:hidden}
+.ws-meter__bar{width:100%;height:6px;margin-top:.15rem;border-radius:999px;background:var(--ws-secondary-soft);overflow:hidden}
 .ws-meter__fill{display:block;height:100%;width:0;background:var(--ws-primary);border-radius:inherit;transition:width .4s var(--ws-ease)}
 .ws-meter[data-state=warn] .ws-meter__fill{background:var(--ws-accent)}
 .ws-meter[data-state=full] .ws-meter__fill{background:var(--ws-danger)}
@@ -893,20 +934,22 @@ body.nv-js.is-panel .ws-toolbar .nv-select__caret svg{width:14px;height:14px}
 .ws-resource-facts dd[data-state=locked]{color:var(--ws-muted);font-weight:400}
 .ws-resources__foot{display:flex;align-items:center;justify-content:space-between;gap:.5rem;margin-top:auto}
 
-/* Dataset library: a light disclosure below the workbench, matching the site. */
-.ws-datasets{border:1px solid var(--ws-line);border-radius:12px;background:var(--ws-surface)}
-.ws-shell .ws-datasets>summary{display:flex;align-items:center;justify-content:space-between;gap:1rem;list-style:none;padding:.9rem 1.1rem;cursor:pointer;flex-wrap:wrap}
-.ws-datasets>summary::-webkit-details-marker{display:none}
-.ws-datasets>summary::after{content:'+';font:18px/1 ui-monospace,monospace;color:var(--ws-primary);padding:0 .2rem}
-.ws-datasets[open]>summary::after{content:'−'}
-.ws-dataset-heading{display:grid;gap:.15rem;font-weight:700}
-.ws-dataset-heading__title{font-size:1.1875rem;line-height:1.5;color:var(--ws-text)}
-.ws-dataset-heading small{font-weight:400;font-size:0.9375rem;color:var(--ws-muted)}
-.ws-dataset-body{padding:.4rem 1.1rem 1.1rem}
-.ws-dataset-searchrow{display:flex;align-items:stretch;gap:var(--ws-space-2);margin-block:.5rem .8rem;min-width:0}
-.ws-dataset-search{flex:1 1 auto;display:flex;align-items:end;gap:.6rem;padding:.8rem;background:var(--ws-sunken);border:1px solid var(--ws-line);border-radius:10px;min-width:0}
+/* Dataset library: the dock's own pane. One centred header, one sticky search
+   row, and a single scroll container for the cards — no fold that hides its own
+   contents, and no second viewport inside the panel. */
+.ws-pane--library{padding:0;gap:0;overflow:auto;scrollbar-width:thin}
+.ws-library-head{display:grid;justify-items:center;gap:var(--ws-space-2);padding:var(--ws-space-4) var(--ws-space-4) var(--ws-space-3);border-bottom:1px solid var(--ws-line);background:var(--ws-surface);text-align:center}
+.ws-library-title{margin:0;font-size:1.25rem;line-height:1.5;color:var(--ws-text);text-align:center}
+.ws-library-lead{margin:0;max-width:52ch;font-size:0.9375rem;line-height:1.7;color:var(--ws-muted);text-align:center}
+.ws-library-body{padding:var(--ws-space-3) var(--ws-space-4) var(--ws-space-4)}
+.ws-dataset-searchrow{position:sticky;top:0;z-index:3;display:flex;align-items:stretch;gap:var(--ws-space-2);margin:0;padding:var(--ws-space-2) var(--ws-space-4);background:var(--ws-surface);border-bottom:1px solid var(--ws-line);min-width:0}
+.ws-dataset-search{flex:1 1 auto;display:flex;align-items:end;gap:.6rem;padding:.7rem;background:var(--ws-sunken);border:1px solid var(--ws-line);border-radius:10px;min-width:0}
 .ws-dataset-search label{flex:1;display:grid;gap:.4rem;font-size:0.9375rem;font-weight:600;color:var(--ws-text-2);min-width:0}
 .ws-dataset-search input{width:100%;padding:.75rem .9rem;border:1px solid var(--ws-line-strong);border-radius:8px;background:#fff;color:var(--ws-text);font:inherit;font-size:1rem;min-height:48px}
+.ws-dataset-search input[type=search]::-webkit-search-cancel-button{display:none}
+.ws-dataset-search input[type=search]{-webkit-appearance:none;appearance:none}
+.ws-dataset-more{display:flex;justify-content:center;margin-block:.6rem}
+.ws-dataset-more:has(> [hidden]){display:none}
 .ws-dataset-search__submit{min-height:48px;padding-inline:1.25rem;font-size:0.9375rem;white-space:nowrap}
 /* The quota and terms are a guide, not a paragraph to read in place: the
    button sits beside the search card and opens the Help Center page that
@@ -919,8 +962,17 @@ body.nv-js.is-panel .ws-toolbar .nv-select__caret svg{width:14px;height:14px}
 .ws-dataset-clear[hidden]{display:none}
 .ws-dataset-clear:hover{background:var(--ws-danger-soft);border-color:var(--ws-danger-line);color:var(--ws-danger)}
 .ws-dataset-hints,.ws-dataset-tags{display:flex;flex-wrap:wrap;gap:.45rem}
-.ws-dataset-hints span,.ws-dataset-tags span{font-size:0.9375rem;line-height:1.7;color:var(--ws-text-2);background:var(--ws-secondary-soft);border:1px solid var(--ws-line);padding:.2rem .6rem;border-radius:6px;overflow-wrap:anywhere}
-.ws-datasets [data-hf-message]{min-height:2.6rem;padding:.6rem .8rem;border-inline-start:3px solid var(--ws-secondary);background:var(--ws-sunken);border-radius:8px;color:var(--ws-text-2);font-size:0.9375rem;line-height:1.9;white-space:pre-wrap}
+.ws-dataset-hints{justify-content:center}
+/* One chip shape for the library's source, format, size, licence and access
+   labels. The colour is carried by the tone, not by a raw default-looking span.
+   It is deliberately not .ws-badge: that one is the dock's small counter, and
+   sharing the name left the pills at the counter's 18px height. */
+.ws-chip,.ws-dataset-hints span,.ws-dataset-tags span{display:inline-flex;align-items:center;gap:.3rem;font-size:0.875rem;line-height:1.6;color:var(--ws-text-2);background:var(--ws-secondary-soft);border:1px solid var(--ws-line);padding:.15rem .6rem;border-radius:999px;overflow-wrap:anywhere;white-space:normal;max-width:100%}
+.ws-chip--ok{color:var(--ws-ok);border-color:var(--ws-ok-line);background:var(--ws-ok-soft)}
+.ws-chip--warn{color:#6B4C00;border-color:var(--ws-accent-line);background:var(--ws-accent-soft)}
+.ws-chip--info{color:var(--ws-primary-strong);border-color:var(--ws-primary-line);background:var(--ws-primary-soft)}
+.ws-chip--muted{color:var(--ws-muted)}
+.ws-pane--library [data-hf-message]{min-height:2.6rem;padding:.6rem .8rem;border-inline-start:3px solid var(--ws-secondary);background:var(--ws-sunken);border-radius:8px;color:var(--ws-text-2);font-size:0.9375rem;line-height:1.9;white-space:pre-wrap}
 /* The library lives in the dock, which is the element that scrolls. Capping
    the result grid as well gave the pane a second, smaller viewport, so the
    reader could not reach the end of a list without scrolling inside a box
@@ -976,6 +1028,10 @@ body.nv-js.is-panel .ws-toolbar .nv-select__caret svg{width:14px;height:14px}
   .ws-activity{grid-column:1/2;padding-inline:4px}
   .ws-activity__item{min-height:46px}
   .ws-main{grid-column:2/3}
+  /* The two-column workbench at this width has no separate editor column, so
+     the dock and its handle follow the editor into column 2. */
+  .ws-bottom{grid-column:2/3}
+  .ws-resizer[data-ws-resize=bottom]{grid-column:2/3}
   .ws-resizer[data-ws-resize=sidebar]{display:none}
   .ws-sidebar{position:absolute;inset-block:0;inset-inline-start:var(--ws-activity-w);z-index:16;width:min(340px,calc(100vw - 64px));border-inline:1px solid var(--ws-line);box-shadow:var(--ws-shadow-2)}
   .ws-ide[data-sidebar=open]::after{content:'';position:absolute;inset:0;background:rgba(26,12,38,.24);z-index:12}
@@ -983,8 +1039,8 @@ body.nv-js.is-panel .ws-toolbar .nv-select__caret svg{width:14px;height:14px}
   .ws-icon-btn__text{display:inline}
 }
 @media(max-width:900px){
-  .ws-shell{position:relative;gap:0;font-size:1.0625rem;min-height:calc(100dvh - 240px - var(--ws-gutter))}
-  .ws-ide{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);flex:1 1 auto;height:auto;min-height:420px;--ws-dock-h:0px}
+  .ws-shell{position:relative;gap:0;font-size:1.0625rem;min-height:calc(100dvh - 5.5rem - var(--ws-gutter))}
+  .ws-ide{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);flex:1 1 auto;height:auto;min-height:0;margin-bottom:calc(58px + env(safe-area-inset-bottom));--ws-dock-h:0px}
   .ws-activity{grid-column:1/-1;grid-row:1/2;flex-direction:row;align-items:stretch;gap:2px;padding:var(--ws-space-1);border-inline-end:0;border-bottom:1px solid var(--ws-line);overflow-x:auto}
   .ws-activity__item{flex:0 0 auto;min-width:56px;min-height:46px}
   .ws-activity__item[aria-pressed=true]::before{inset-block:auto;inset-inline:10px;bottom:-4px;width:auto;height:3px;border-radius:3px 3px 0 0}
@@ -995,7 +1051,11 @@ body.nv-js.is-panel .ws-toolbar .nv-select__caret svg{width:14px;height:14px}
   .ws-sidebar{position:fixed;inset:0;z-index:40;width:100%;max-width:none;border:0}
   .ws-sidebar__head{padding-top:calc(var(--ws-space-3) + env(safe-area-inset-top))}
   .ws-ide[data-sidebar=open]::after{display:none}
-  .ws-bottom{position:absolute;inset-inline:0;bottom:0;z-index:25;height:min(84vh,760px);border-top:1px solid var(--ws-line);box-shadow:0 -24px 50px -34px #28123E;display:none}
+  /* On a phone the dock is a full view, not a strip pinned to the bottom of a
+     panel that may itself be off-screen. It covers the workbench, keeps the
+     tab strip at the top, and leaves the mobile bar reachable at the bottom. */
+  .ws-bottom{position:fixed;inset:0;z-index:44;grid-column:auto;height:100%;max-height:none;border:0;display:none;padding-bottom:calc(58px + env(safe-area-inset-bottom))}
+  .ws-bottom__tabs{position:sticky;top:0;z-index:1;padding-top:env(safe-area-inset-top)}
   .ws-shell[data-mobile=bottom] .ws-bottom{display:flex}
   .ws-mobilebar{display:flex}
   .ws-shell[data-mobile=explorer] .ws-main{display:none}
@@ -1014,31 +1074,29 @@ body.nv-js.is-panel .ws-toolbar .nv-select__caret svg{width:14px;height:14px}
   .ws-state{font-size:0.875rem;max-width:100%}
   .ws-topbar__actions{margin-inline-start:auto}
   .ws-ide{border-radius:0;margin-bottom:62px}
-  .ws-toolbar{justify-content:flex-start;flex-wrap:wrap;padding:var(--ws-space-1) var(--ws-space-2)}
-  /* Two rows on a phone: the icon rail wraps to a full second line, and the
-     pickers with the overflow menu keep the first line at its end. */
+  /* One row on a phone. The icon rail is a horizontal strip that scrolls, so
+     every action stays reachable at a 44px target instead of wrapping into a
+     second ragged line; the pickers and the ⋯ menu hold the far end. */
+  .ws-toolbar{justify-content:space-between;flex-wrap:nowrap;gap:var(--ws-space-1);padding:var(--ws-space-1) var(--ws-space-2)}
   .ws-toolbar__group{flex:0 0 auto;flex-wrap:nowrap}
-  .ws-toolbar__group--tools{order:2;flex:1 1 100%;flex-wrap:wrap;padding-inline-start:0;border-inline-start:0}
-  .ws-toolbar__group--opts{order:1;margin-inline-start:auto;padding-inline-start:0;border-inline-start:0}
+  .ws-toolbar__group--tools{order:1;flex:1 1 auto;min-width:0;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;padding-inline-start:0;border-inline-start:0}
+  .ws-toolbar__group--tools::-webkit-scrollbar{display:none}
+  .ws-toolbar__group--opts{order:2;margin-inline-start:0;padding-inline-start:0;border-inline-start:0}
   .ws-toolbar__more{min-width:0;width:min(16rem,calc(100vw - 1.5rem))}
-  .ws-toolbar .ws-tool--icon{width:44px;height:44px;min-height:44px}
+  .ws-toolbar .ws-tool--icon{width:44px;height:44px;min-height:44px;flex:0 0 auto}
   /* A phone is a touch screen: the toolbar pickers grow back to a real target. */
   body.nv-js.is-panel .ws-toolbar .nv-select__trigger{min-height:44px;padding:.3rem .6rem;font-size:1rem}
   .ws-tool{min-height:40px}
   .ws-run-target__file{max-width:18ch}
   .ws-versions__body{grid-template-columns:minmax(0,1fr)}
-  .ws-timeline{max-height:220px}
   .ws-commits__body{grid-template-columns:minmax(0,1fr)}
-  .ws-commit-list{max-height:260px}
   .ws-diff-row{grid-template-columns:1fr}
   .ws-compare{padding:.75rem .8rem}
   .ws-compare__layout{grid-template-columns:minmax(0,1fr)}
-  .ws-change-list{max-height:240px}
   .ws-compare__field{flex:1 1 100%;order:1}
   .ws-compare__swap{align-self:stretch;flex:0 0 44px;width:44px;order:2}
   .ws-compare__go{flex:1 1 auto;width:auto;order:2}
   .ws-diff-line{grid-template-columns:2.4rem 2.4rem 1rem minmax(0,1fr)}
-  .ws-diff-view{max-height:22rem}
   /* Stacked, the two versions read as one sentence instead of a wrapped row. */
   .ws-compare__versus{align-items:flex-start;flex-direction:column;gap:.3rem}
   .ws-compare__versus-word{padding-inline-start:.2rem}
@@ -1422,14 +1480,9 @@ body.nv-js.is-panel .ws-toolbar .nv-select__caret svg{width:14px;height:14px}
 .ws-ipynb-bar__text{flex:1 1 20rem;min-width:0;overflow-wrap:anywhere}
 .ws-ipynb-bar__actions{display:flex;gap:var(--ws-space-2);flex-wrap:wrap}
 .ws-ipynb-bar .ws-tool{min-height:32px}
-/* Dataset library as a dock view: the same card markup, laid out for the
-   full-width panel instead of a disclosure under the workbench. */
-.ws-pane--library{padding:0;overflow:auto}
-.ws-pane--library .ws-datasets{border:0;border-radius:0;height:auto;display:block;min-height:0}
-.ws-pane--library .ws-datasets>summary{padding:var(--ws-space-2) var(--ws-space-4);border-bottom:1px solid var(--ws-line)}
-.ws-pane--library .ws-datasets>summary::after{content:none}
-.ws-pane--library .ws-dataset-body{flex:none;min-height:0;overflow:visible;padding:var(--ws-space-3) var(--ws-space-4) var(--ws-space-4)}
-.ws-pane--library .ws-dataset-searchrow{position:sticky;top:0;z-index:1;background:var(--ws-surface);padding-block:var(--ws-space-2);margin-block:0 var(--ws-space-3)}
+/* The dataset library's dock rules live with the library itself, above: this
+   block used to re-state them for a disclosure wrapper that no longer exists,
+   and the second copy drifted from the first. */
 .ws-term-tab__rename{width:9ch;padding:0 .25rem;border:1px solid var(--t-line);border-radius:4px;background:var(--t-raised);color:var(--t-text);font:0.875rem var(--ws-font-code)}
 /* The file search is one field with the glyph and the clear control inside
    it, so neither can push the text: the input carries room for both on its

@@ -1,0 +1,306 @@
+<?php
+declare(strict_types=1);
+
+/* Responsive contract for the Workspace IDE shell.
+ *
+ * The brief asks for the workspace to be usable at 1920/1440/1366/1024/900/768/
+ * 430/390/360, and for the layout to change shape rather than merely shrink.
+ * A browser is not available here, so this suite resolves the shipped
+ * stylesheet's cascade at each of those widths (media queries included) and
+ * asserts the layout contract that decides whether the editor keeps its space,
+ * whether the dock stays inside the editor column, and whether each panel keeps
+ * its own scroller. It also checks that the markup the script drives is present
+ * in the page the server renders.
+ *
+ *   APP_ROOT=/var/www/noventix php tools/tests/tests-workspace-responsive.php
+ */
+
+define('ROOT', getenv('APP_ROOT') ?: '/var/www/noventix');
+
+$pass = 0; $fail = 0;
+function ok(bool $condition, string $label): void {
+    global $pass, $fail;
+    if ($condition) { $pass++; echo "  ok  $label\n"; }
+    else { $fail++; echo "  FAIL $label\n"; }
+}
+
+// The stylesheets only use @media and @keyframes, so a two-level scanner is
+// enough: rules keep the media conditions around them and are resolved in source
+// order, which is exactly how the browser decides between two matching rules of
+// equal specificity.
+// Split a selector list on the commas that separate selectors — not on the
+// ones inside :is(...), :not(...) or an attribute value.
+function css_split_selectors(string $prelude): array {
+    $parts = [];
+    $depth = 0;
+    $current = '';
+    $len = strlen($prelude);
+    for ($i = 0; $i < $len; $i++) {
+        $char = $prelude[$i];
+        if ($char === '(' || $char === '[') $depth++;
+        elseif ($char === ')' || $char === ']') $depth = max(0, $depth - 1);
+        if ($char === ',' && $depth === 0) { $parts[] = $current; $current = ''; continue; }
+        $current .= $char;
+    }
+    $parts[] = $current;
+    return $parts;
+}
+
+function css_scan(string $css, array $at = []): array {
+    $css = (string)preg_replace('~/\*.*?\*/~s', '', $css);
+    $rules = [];
+    $i = 0;
+    $len = strlen($css);
+    while ($i < $len) {
+        $open = strpos($css, '{', $i);
+        $semi = strpos($css, ';', $i);
+        if ($open === false) break;
+        if ($semi !== false && $semi < $open) { $i = $semi + 1; continue; }
+        $prelude = trim(substr($css, $i, $open - $i));
+        // Find this block's closing brace, counting nesting.
+        $depth = 0;
+        $bodyStart = $open + 1;
+        $j = $open;
+        for (; $j < $len; $j++) {
+            if ($css[$j] === '{') $depth++;
+            elseif ($css[$j] === '}') {
+                $depth--;
+                if ($depth === 0) break;
+            }
+        }
+        $body = substr($css, $bodyStart, $j - $bodyStart);
+        if (str_starts_with($prelude, '@media')) {
+            $rules = array_merge($rules, css_scan($body, array_merge($at, [trim(substr($prelude, 6))])));
+        } elseif ($prelude !== '' && $prelude[0] !== '@') {
+            $selectors = [];
+            foreach (css_split_selectors($prelude) as $selector) {
+                $selectors[] = (string)preg_replace('~\s+~', ' ', trim($selector));
+            }
+            $decls = [];
+            foreach (explode(';', $body) as $pair) {
+                if (!str_contains($pair, ':')) continue;
+                [$prop, $value] = explode(':', $pair, 2);
+                $decls[strtolower(trim($prop))] = (string)preg_replace('~\s+~', ' ', trim($value));
+            }
+            $rules[] = ['selectors' => $selectors, 'decls' => $decls, 'at' => $at];
+        }
+        $i = $j + 1;
+    }
+    return $rules;
+}
+
+// Only width decides the layout rules this suite reads. Hover, print and motion
+// blocks are excluded on purpose: they must never be the only source of a value.
+function media_matches(array $at, int $width): bool {
+    foreach ($at as $condition) {
+        if (!preg_match_all('~\(([a-z-]+)\s*:\s*([^)]+)\)~', $condition, $m, PREG_SET_ORDER)) continue;
+        foreach ($m as $pair) {
+            $feature = $pair[1];
+            $value = trim($pair[2]);
+            if ($feature === 'max-width' && $width > (int)$value) return false;
+            if ($feature === 'min-width' && $width < (int)$value) return false;
+            if ($feature === 'hover' || str_starts_with($feature, 'prefers-')) return false;
+        }
+    }
+    return true;
+}
+
+function effective(array $rules, string $selector, string $prop, int $width): ?string {
+    $value = null;
+    foreach ($rules as $rule) {
+        if (!in_array($selector, $rule['selectors'], true)) continue;
+        if (!media_matches($rule['at'], $width)) continue;
+        if (array_key_exists($prop, $rule['decls'])) $value = $rule['decls'][$prop];
+    }
+    return $value;
+}
+
+// The base sheet targets the same element with a shorter selector, so a value
+// may legitimately live there; the later stylesheet still wins.
+function effective_any(array $rules, array $selectors, string $prop, int $width): ?string {
+    $value = null;
+    foreach ($rules as $rule) {
+        $hit = false;
+        foreach ($selectors as $selector) if (in_array($selector, $rule['selectors'], true)) $hit = true;
+        if (!$hit || !media_matches($rule['at'], $width)) continue;
+        if (array_key_exists($prop, $rule['decls'])) $value = $rule['decls'][$prop];
+    }
+    return $value;
+}
+
+// A declaration may name one of the panel's own scale tokens; the value that
+// matters is the one the token resolves to on the same page, at the same width.
+function resolve(array $rules, ?string $value, int $width): ?string {
+    if ($value === null) return null;
+    if (preg_match('~^var\((--[a-z0-9-]+)\)$~', trim($value), $m)) {
+        return effective_any($rules, ['body.is-panel:not(.is-admin)'], $m[1], $width);
+    }
+    return $value;
+}
+
+// A size may be written as a fluid clamp; the value that matters is the one the
+// browser computes at this width, so the preferred middle term is evaluated too.
+function fluid(string $value, int $width): ?float {
+    $value = trim($value);
+    if (preg_match('~^(-?[0-9.]+)vw$~', $value, $m)) return (float)$m[1] * $width / 100.0;
+    return px($value);
+}
+
+function size_of(array $rules, string $selector, int $width): float {
+    $raw = (string)resolve($rules, effective($rules, $selector, 'font-size', $width), $width);
+    if (preg_match('~^clamp\(([^,]+),\s*([^,]+),\s*([^)]+)\)$~', trim($raw), $m)) {
+        $lo = fluid($m[1], $width);
+        $pref = fluid($m[2], $width);
+        $hi = fluid($m[3], $width);
+        if ($lo !== null && $pref !== null && $hi !== null) {
+            return max($lo, min($pref, $hi));
+        }
+        return $lo ?? 0.0;
+    }
+    return px($raw) ?? 0.0;
+}
+
+function px(string $value): ?float {
+    if (preg_match('~^(-?[0-9.]+)px$~', trim($value), $m)) return (float)$m[1];
+    if (preg_match('~^(-?[0-9.]+)rem$~', trim($value), $m)) return (float)$m[1] * 16;
+    return null;
+}
+
+$css = (string)file_get_contents(ROOT.'/public/assets/workspace.css');
+$rules = css_scan($css);
+$html = (string)@file_get_contents(ROOT.'/tools/tests/editor-fixture.html');
+
+$widths = [1920, 1440, 1366, 1024, 900, 768, 430, 390, 360];
+$px = static function (?string $value): ?float {
+    if ($value === null) return null;
+    if (preg_match('~^(-?[0-9.]+)px$~', trim($value), $m)) return (float)$m[1];
+    if (preg_match('~^(-?[0-9.]+)rem$~', trim($value), $m)) return (float)$m[1] * 16;
+    return null;
+};
+$font = static function (array $rules, string $selector, int $width): float {
+    $raw = (string)effective($rules, $selector, 'font-size', $width);
+    if (preg_match('~^(-?[0-9.]+)rem$~', $raw, $m)) return (float)$m[1] * 16;
+    return $px($raw) ?? 0.0;
+};
+
+// ── 1. The contract every width shares ──────────────────────────────────────
+echo "\nthe workbench is sized by its parent at every width\n";
+foreach ($widths as $w) {
+    $min = effective($rules, '.ws-ide', 'min-height', $w);
+    ok($min === '0', "{$w}px: the workbench has no pixel floor that could push the dock off screen ({$min})");
+    $flex = (string)effective($rules, '.ws-ide', 'flex', $w);
+    ok(str_contains($flex, '1 1 auto'), "{$w}px: it fills the height the shell leaves ({$flex})");
+    $shellMax = effective($rules, '.ws-shell', 'max-width', $w);
+    ok($shellMax === 'none', "{$w}px: nothing caps the workbench below the content width ({$shellMax})");
+    $pad = effective($rules, '.ws-shell', 'padding-inline', $w);
+    ok($pad === '0', "{$w}px: no side gutter is kept beside the content ({$pad})");
+}
+
+echo "\nevery panel keeps its own scroller\n";
+foreach ($widths as $w) {
+    $host = effective($rules, '.ws-editor-host', 'overflow', $w);
+    ok($host === 'hidden', "{$w}px: the editor host clips its own content ({$host})");
+    $scroll = effective($rules, '.ws-editor-scroll', 'overflow', $w);
+    ok($scroll === 'auto', "{$w}px: the code scrolls in its own box, both axes ({$scroll})");
+    $lib = effective($rules, '.ws-pane--library', 'overflow', $w);
+    ok($lib === 'auto', "{$w}px: the dataset library scrolls inside the dock ({$lib})");
+    $diff = effective($rules, '.ws-diff-view', 'max-height', $w);
+    ok($diff === 'none', "{$w}px: a long diff is not cut to a fixed height ({$diff})");
+}
+
+echo "\nthe toolbar never wraps into a second ragged row\n";
+foreach ($widths as $w) {
+    $wrap = effective($rules, '.ws-toolbar__group', 'flex-wrap', $w);
+    ok($wrap === 'nowrap', "{$w}px: the toolbar groups stay on one row ({$wrap})");
+}
+
+echo "\ncontrols stay at a readable size and a touchable target\n";
+foreach ($widths as $w) {
+    $item = $px(effective($rules, '.ws-activity__item', 'min-height', $w)) ?? 0.0;
+    ok($item >= 44, "{$w}px: a rail control is at least a 44px touch target ({$item}px)");
+    $input = $px(effective($rules, '.ws-dataset-search input', 'min-height', $w)) ?? 0.0;
+    ok($input >= 44, "{$w}px: the dataset search field is a touch target ({$input}px)");
+    $problem = $font($rules, '.ws-problem__text', $w);
+    ok($problem >= 14, "{$w}px: a problem line is at least 14px ({$problem}px)");
+    $description = $font($rules, '.ws-dataset-description', $w);
+    ok($description >= 14, "{$w}px: a dataset description is at least 14px ({$description}px)");
+}
+
+// ── 2. The layout changes shape at the documented widths ────────────────────
+echo "\nthe desktop keeps four columns and the dock inside the editor column\n";
+foreach ([1920, 1440, 1366] as $w) {
+    $cols = (string)effective($rules, '.ws-ide', 'grid-template-columns', $w);
+    ok(str_contains($cols, 'var(--ws-activity-w)'), "{$w}px: the rail has its own column ({$cols})");
+    ok(str_contains($cols, 'minmax(var(--ws-editor-min),1fr)'), "{$w}px: the editor takes the rest of the width ({$cols})");
+    $dock = (string)effective($rules, '.ws-bottom', 'grid-column', $w);
+    ok($dock === '4/5', "{$w}px: the dock sits in the editor column, not under the rail or sidebar ({$dock})");
+    $pos = effective($rules, '.ws-bottom', 'position', $w);
+    ok($pos === null || $pos === 'static', "{$w}px: the dock is in the grid, not floating over the editor ({$pos})");
+    $rows = (string)effective($rules, '.ws-ide', 'grid-template-rows', $w);
+    ok(str_contains($rows, 'minmax(0,1fr) 5px minmax(0,max(180px,min(var(--ws-dock-h),58%)))'),
+        "{$w}px: the editor row takes the height the dock leaves, and the dock is capped as a share ({$rows})");
+    $side = effective($rules, '.ws-sidebar', 'position', $w);
+    ok($side === null || $side === 'static', "{$w}px: the sidebar is a column, not a drawer ({$side})");
+}
+
+echo "\nthe laptop keeps two columns, and the sidebar becomes a drawer\n";
+foreach ([1024] as $w) {
+    $cols = (string)effective($rules, '.ws-ide', 'grid-template-columns', $w);
+    ok($cols === 'var(--ws-activity-w) minmax(0,1fr)', "{$w}px: the workbench is rail + editor ({$cols})");
+    $side = effective($rules, '.ws-sidebar', 'position', $w);
+    ok($side === 'absolute', "{$w}px: the sidebar overlays the editor instead of shrinking it ({$side})");
+    $dock = (string)effective($rules, '.ws-bottom', 'grid-column', $w);
+    ok($dock === '2/3', "{$w}px: the dock follows the editor into column 2 ({$dock})");
+    $rows = (string)effective($rules, '.ws-ide', 'grid-template-rows', $w);
+    ok(str_contains($rows, '58%'), "{$w}px: the dock is still capped as a share of the workbench ({$rows})");
+}
+
+echo "\nthe phone turns the dock and the sidebar into full views\n";
+foreach ([900, 768, 430, 390, 360] as $w) {
+    $cols = (string)effective($rules, '.ws-ide', 'grid-template-columns', $w);
+    ok($cols === 'minmax(0,1fr)', "{$w}px: the editor is the only column ({$cols})");
+    $side = effective($rules, '.ws-sidebar', 'position', $w);
+    ok($side === 'fixed', "{$w}px: the sidebar is a full-screen view, not a squeezed column ({$side})");
+    $pos = effective($rules, '.ws-bottom', 'position', $w);
+    ok($pos === 'fixed', "{$w}px: the dock is a full view, not a strip inside a panel ({$pos})");
+    $inset = effective($rules, '.ws-bottom', 'inset', $w);
+    ok($inset === '0', "{$w}px: the dock covers the workbench ({$inset})");
+    $height = effective($rules, '.ws-bottom', 'height', $w);
+    ok($height === '100%', "{$w}px: and uses the full height ({$height})");
+    $dockVar = effective($rules, '.ws-ide', '--ws-dock-h', $w);
+    ok($dockVar === '0px', "{$w}px: the sheet does not also claim a grid row ({$dockVar})");
+}
+
+// ── 3. The markup the script drives is on the page ──────────────────────────
+echo "\nthe panels the redesign adds are rendered by the server\n";
+ok($html !== '', 'the editor fixture was rendered');
+foreach ([
+    'data-ws-problem-counts' => 'the problems summary counts',
+    'data-ws-problems-toggle' => 'the show-all control',
+    'data-ws-problems' => 'the problem list',
+    'data-ws-action="copy-output"' => 'the copy-output control',
+    'data-ws-action="clear-output"' => 'the clear-output control',
+    'data-hf-more' => 'the more-results control',
+    'data-hf-clear' => 'the search clear control',
+    'data-ws-bottom-size' => 'the dock size control',
+    'data-ws-workbench' => 'the workbench hook',
+    'ws-library-title' => 'the dataset library title',
+] as $hook => $label) {
+    ok(str_contains($html, $hook), "the page carries {$label} ({$hook})");
+}
+ok(!preg_match('~<details[^>]*class="[^"]*ws-dataset~', $html), 'the dataset library is not folded behind a <details> summary');
+// The rail's tooltip may name the library; what must not repeat is a second
+// visible heading above the section, which is what the brief reports.
+ok(substr_count($html, 'ws-library-title') === 1, 'the library title is printed once, not twice');
+ok(substr_count($html, '>کتابخانهٔ دیتاست<') === 1, 'and only one visible heading carries it');
+$titleRule = (string)effective($rules, '.ws-library-title', 'text-align', 1440);
+ok($titleRule === 'center', "the library title is centred ({$titleRule})");
+
+// The dock's three sizes are row contracts, and they are desktop-only: on a
+// phone the sheet is already the full screen.
+ok(str_contains($css, '@media (min-width:901px){') && str_contains($css, '[data-dock-size=maximized]'), 'the dock size states are a desktop contract');
+ok(!str_contains($css, 'height:min(84vh'), 'the old fixed-height phone sheet is gone');
+
+echo "\n----------------------------------------\n";
+echo ($pass + $fail) . " checks, {$pass} passed, {$fail} failed\n";
+exit($fail === 0 ? 0 : 1);

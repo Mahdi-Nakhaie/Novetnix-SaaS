@@ -278,7 +278,9 @@ function boot(opts = {}) {
   const storage = new Map();
   const session = new Map();
   const windowListeners = {};
-  const navigator = {onLine: true};
+  // A case may replace or extend the browser globals it needs (a clipboard,
+  // for instance); the defaults stay for every other suite.
+  const navigator = {onLine: true, ...(opts.navigator || {})};
   const healthy = url =>
     /\/workspace\/runtime/.test(url) ? {python: '3.12.0', packages: {numpy: '2.0.0'}} :
     /\/workspace\/save/.test(url) ? {revision: 6} :

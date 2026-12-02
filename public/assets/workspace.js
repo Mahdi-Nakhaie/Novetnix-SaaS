@@ -437,6 +437,7 @@
   function showPane(name) {
     const wanted = name === 'plots' ? 'output' : name;
     if (sidePanes.has(wanted)) { showSide(wanted); return; }
+    const previous = (tabs.find(tab => tab.getAttribute('aria-selected') === 'true') || {}).dataset?.wsBt;
     tabs.forEach(tab => { const on = tab.dataset.wsBt === wanted; tab.setAttribute('aria-selected', String(on)); tab.tabIndex = on ? 0 : -1; });
     root.querySelectorAll('[data-ws-pane]').forEach(pane => { pane.hidden = pane.dataset.wsPane !== wanted; });
     refreshActivity();
@@ -449,6 +450,10 @@
     }
     if (wanted === 'problems') renderProblems();
     updateDockView(wanted);
+    // Maximized is a deliberate, temporary state: choosing a different view
+    // returns the dock to its normal share, so the editor stays visible above
+    // the pane the reader just asked for.
+    if (workbench.dataset.dockSize === 'maximized' && previous !== wanted) setDockSize('normal');
     openBottom();
     refreshActivity();
     if (window.innerWidth <= 900) setMobileView('bottom');
@@ -488,6 +493,9 @@
   });
   function openBottom() {
     workbench.dataset.bottom = 'open';
+    // A minimized dock that was closed reopens at its normal height; the strip
+    // alone would read as a panel that failed to open.
+    if (workbench.dataset.dockSize === 'minimized') setDockSize('normal');
     refreshActivity();
     root.querySelector('[data-ws-action="bottom"]')?.setAttribute('aria-expanded', 'true');
     try { sessionStorage.setItem('wsBottomOpen', '1'); } catch (_) {}
@@ -663,7 +671,7 @@
       if (button.dataset.locked) { button.disabled = true; return; }
       // The panel toggles and the file creators are always available: refusing
       // them until the project loads would make the page feel broken.
-      if (!['explorer', 'sidebar', 'bottom', 'find', 'versions', 'project-settings', 'collapse-tree', 'clear-output'].includes(button.dataset.wsAction)) button.disabled = !ready || locked;
+      if (!['explorer', 'sidebar', 'bottom', 'find', 'versions', 'project-settings', 'collapse-tree', 'clear-output', 'copy-output'].includes(button.dataset.wsAction)) button.disabled = !ready || locked;
     });
     const budgetSpent = runBudget !== null && runBudget.limit > 0 && runBudget.remaining === 0;
     // A notebook runs its cells through its own kernel; the Python runner
@@ -1865,6 +1873,16 @@
         if (zipInput) zipInput.value = '';
         refreshUploads();
       }
+      if (action === 'copy-output') {
+        // What is copied is exactly what the pane shows: the run's standard
+        // output and its diagnostics, in that order.
+        const parts = [output.textContent, root.querySelector('[data-ws-errors]').textContent].filter(text => text && text.trim());
+        if (!parts.length) { message('خروجی‌ای برای کپی وجود ندارد.', 'warning'); return; }
+        const done = () => message('خروجی پنل کپی شد.', 'success');
+        const failed = () => message('کپی در این مرورگر ممکن نشد؛ متن را دستی انتخاب کن.', 'warning');
+        if (navigator.clipboard?.writeText) navigator.clipboard.writeText(parts.join('\n')).then(done, failed); else failed();
+        return;
+      }
       if (action === 'clear-output') {
         if (runId) { message('یک اجرا در جریان است؛ پس از پایان آن خروجی را پاک کن.', 'warning'); return; }
         output.textContent = '';
@@ -1914,7 +1932,16 @@
     description.dir = described && !/[؀-ۿݐ-ݿ]/.test(dataset.description) ? 'ltr' : 'rtl';
     container.append(description);
     const metadata = hfNode('div', ''); metadata.className = 'ws-dataset-tags';
-    for (const text of [dataset.formats.join(' · ') || 'قالب نامشخص', bytesLabel(dataset.approximate_bytes), 'مجوز: ' + (Array.isArray(dataset.license) ? dataset.license.join('، ') : dataset.license || 'نامشخص')]) metadata.append(hfNode('span', text));
+    const chip = (text, tone) => { const node = hfNode('span', text); node.className = 'ws-chip' + (tone ? ' ws-chip--' + tone : ''); return node; };
+    // Each fact is its own chip, and a fact the record does not carry is left
+    // out instead of printed as "unknown".
+    const formats = Array.isArray(dataset.formats) ? dataset.formats : [];
+    if (formats.length) formats.forEach(format => metadata.append(chip(format)));
+    else metadata.append(chip('قالب نامشخص', 'muted'));
+    if (dataset.approximate_bytes !== null && dataset.approximate_bytes !== undefined) metadata.append(chip('حجم ' + bytesLabel(dataset.approximate_bytes)));
+    const license = Array.isArray(dataset.license) ? dataset.license.join('، ') : dataset.license;
+    metadata.append(chip('مجوز: ' + (license || 'نامشخص'), license ? '' : 'muted'));
+    metadata.append(dataset.access === 'public' ? chip('دسترسی آزاد', 'ok') : chip('دسترسی محدود', 'warn'));
     container.append(metadata);
   }
   async function hfShow(id) {
@@ -1997,35 +2024,57 @@
   // One search routine serves both the button and typing. A sequence number
   // stops a slow answer from replacing the results of a newer query, because
   // live search can have two requests in flight at once.
-  let searchSeq = 0, searchTimer = 0;
-  async function hfSearch(query) {
-    const seq = ++searchSeq;
-    hfResults.setAttribute('aria-busy', 'true'); hfText('در حال جست‌وجوی منابع عمومی…');
-    try {
-      const data = await request('/workspace/datasets-search?id=' + project + '&q=' + encodeURIComponent(query));
-      if (seq !== searchSeq) return;
-      hfResults.replaceChildren(); hfDetail.hidden = true;
-      data.datasets.forEach(dataset => {
-        const card = hfNode('article', ''); hfMetadata(dataset, card);
-        const inspect = hfNode('button', 'بررسی فایل‌ها'); inspect.className = 'btn btn-outline'; inspect.type = 'button';
-        inspect.addEventListener('click', async () => {
-          hfResults.querySelectorAll('article[aria-current]').forEach(other => other.removeAttribute('aria-current'));
-          card.setAttribute('aria-current', 'true');
-          inspect.disabled = true; try { await hfShow(dataset.id); } catch (error) { hfText(error.message); } finally { inspect.disabled = false; }
-        });
-        // The whole card is the target, so choosing a dataset never depends on
-        // hitting a small button; links inside it keep their own behaviour.
-        card.addEventListener('click', event => {
-          if (event.target.closest('a, button, input, label')) return;
-          inspect.click();
-        });
-        card.append(inspect); hfResults.append(card);
-      });
-      if (!data.datasets.length) { const empty = hfNode('p', 'نتیجه‌ای پیدا نشد؛ یک نام کوتاه‌تر یا موضوع دیگری را امتحان کن.'); empty.className = 'ws-dataset-empty'; hfResults.append(empty); }
-      hfText(data.datasets.length ? data.datasets.length.toLocaleString('fa-IR') + ' دیتاست پیدا شد؛ برای انتخاب فایل‌ها، جزئیات را بررسی کن.' : 'دیتاست عمومی سازگار با جست‌وجو پیدا نشد.');
-    } catch (error) { if (seq === searchSeq) hfText(error.message); }
-    finally { if (seq === searchSeq) hfResults.setAttribute('aria-busy', 'false'); }
+  let searchSeq = 0, searchTimer = 0, hfNext = null, hfSeen = new Set();
+  const hfMore = root.querySelector('[data-hf-more]');
+  function hfCard(dataset) {
+    const card = hfNode('article', ''); hfMetadata(dataset, card);
+    const inspect = hfNode('button', 'بررسی فایل‌ها'); inspect.className = 'btn btn-outline'; inspect.type = 'button';
+    inspect.addEventListener('click', async () => {
+      hfResults.querySelectorAll('article[aria-current]').forEach(other => other.removeAttribute('aria-current'));
+      card.setAttribute('aria-current', 'true');
+      inspect.disabled = true; try { await hfShow(dataset.id); } catch (error) { hfText(error.message); } finally { inspect.disabled = false; }
+    });
+    // The whole card is the target, so choosing a dataset never depends on
+    // hitting a small button; links inside it keep their own behaviour.
+    card.addEventListener('click', event => {
+      if (event.target.closest('a, button, input, label')) return;
+      inspect.click();
+    });
+    card.append(inspect);
+    return card;
   }
+  async function hfSearch(query, options = {}) {
+    // "More results" asks for the next page of the same query and appends it;
+    // anything else starts a new query from the top.
+    const append = Boolean(options.append);
+    const offset = append ? hfNext : 0;
+    if (append && (offset === null || offset === undefined)) return;
+    const seq = ++searchSeq;
+    if (!append) { hfSeen = new Set(); hfNext = null; if (hfMore) hfMore.hidden = true; }
+    else if (hfMore) hfMore.disabled = true;
+    hfResults.setAttribute('aria-busy', 'true'); hfText(append ? 'در حال خواندن نتایج بیشتر…' : 'در حال جست‌وجوی منابع عمومی…');
+    try {
+      const data = await request('/workspace/datasets-search?id=' + project + '&q=' + encodeURIComponent(query) + '&offset=' + (offset || 0));
+      if (seq !== searchSeq) return;
+      if (!append) { hfResults.replaceChildren(); hfDetail.hidden = true; }
+      // A page is appended by id, so a record the Hub returns twice across two
+      // pages is shown once.
+      const fresh = (data.datasets || []).filter(dataset => dataset && dataset.id && !hfSeen.has(dataset.id));
+      fresh.forEach(dataset => { hfSeen.add(dataset.id); hfResults.append(hfCard(dataset)); });
+      hfNext = data.next === null || data.next === undefined ? null : Number(data.next);
+      if (hfMore) { hfMore.hidden = hfNext === null; hfMore.disabled = false; }
+      if (!append && !fresh.length) { const empty = hfNode('p', 'نتیجه‌ای پیدا نشد؛ یک نام کوتاه‌تر یا موضوع دیگری را امتحان کن.'); empty.className = 'ws-dataset-empty'; hfResults.append(empty); }
+      hfText(hfSeen.size
+        ? fa(hfSeen.size) + ' دیتاست پیدا شد' + (hfNext === null ? '' : '؛ نتایج بیشتری هم هست') + '. برای انتخاب فایل‌ها، جزئیات را بررسی کن.'
+        : 'دیتاست عمومی سازگار با جست‌وجو پیدا نشد.');
+    } catch (error) { if (seq === searchSeq) hfText(error.message); }
+    finally { if (seq === searchSeq) { hfResults.setAttribute('aria-busy', 'false'); if (hfMore && !hfMore.hidden) hfMore.disabled = false; } }
+  }
+  if (hfMore) hfMore.addEventListener('click', () => {
+    const input = root.querySelector('[data-hf-query]');
+    const query = input ? input.value.trim() : '';
+    if (query.length >= 2) hfSearch(query, {append: true});
+  });
   const hfClear = root.querySelector('[data-hf-clear]');
   const HF_HINT = 'نام یا موضوع دیتاست را جست‌وجو کن؛ قبل از دریافت می‌توانی فایل‌ها و مجوز را بررسی کنی.';
   // Clearing is its own action, not an empty keystroke: the query, the results
@@ -2034,6 +2083,8 @@
   function hfReset() {
     clearTimeout(searchTimer);
     searchSeq += 1;
+    hfNext = null; hfSeen = new Set();
+    if (hfMore) { hfMore.hidden = true; hfMore.disabled = false; }
     const input = root.querySelector('[data-hf-query]');
     if (input) input.value = '';
     if (hfResults) { hfResults.replaceChildren(); hfResults.setAttribute('aria-busy', 'false'); }
@@ -3301,12 +3352,21 @@
     const frames = runProblems.map(problem => ({...problem}));
     return [...frames, ...editorWarnings()];
   }
-  function renderProblemCount() {
-    const problems = currentProblems();
+  // Six rows are enough to see what a run left behind; past that the summary is
+  // the answer and the list opens on request. The CSS hides from the seventh
+  // row under the same number.
+  const PROBLEM_PREVIEW = 6;
+  const problemTally = problems => problems.reduce((tally, problem) => {
+    const key = problem.severity === 'warning' ? 'warning' : problem.severity === 'info' ? 'info' : 'error';
+    tally[key] += 1;
+    return tally;
+  }, {error: 0, warning: 0, info: 0});
+  function renderProblemCount(problems) {
+    problems = problems || currentProblems();
     const badge = root.querySelector('[data-ws-problem-count]');
     const rail = root.querySelector('[data-ws-activity-problems]');
-    const errors = problems.filter(problem => (problem.severity || 'error') === 'error').length;
-    const warnings = problems.length - errors;
+    const tally = problemTally(problems);
+    const errors = tally.error, warnings = tally.warning;
     if (badge) { badge.textContent = fa(problems.length); badge.dataset.state = problems.length ? 'error' : ''; }
     // The activity rail carries the same number as the dock tab, so a closed
     // panel still reports that the last run left something to read.
@@ -3315,17 +3375,45 @@
       rail.textContent = fa(problems.length);
       rail.title = fa(errors) + ' خطا · ' + fa(warnings) + ' هشدار';
     }
+    // The head counts each severity once, and a severity with nothing in it is
+    // not printed as a zero.
+    const counts = root.querySelector('[data-ws-problem-counts]');
+    if (counts) {
+      counts.hidden = problems.length === 0;
+      counts.querySelectorAll('[data-severity]').forEach(item => {
+        const key = item.dataset.severity;
+        const number = item.querySelector('b');
+        if (!number) return;
+        if (key === 'total') { number.textContent = fa(problems.length); return; }
+        number.textContent = fa(tally[key]);
+        item.hidden = tally[key] === 0;
+      });
+    }
     const summary = root.querySelector('[data-ws-problems-summary]');
     if (summary) summary.textContent = problems.length
       ? fa(errors) + ' خطا و ' + fa(warnings) + ' هشدار از اجرای آخر و ویرایشگر'
       : 'شمارش خطاها و هشدارها';
+    // The toggle exists only when there is something left to open, and its
+    // label says how many rows that is.
+    const toggle = root.querySelector('[data-ws-problems-toggle]');
+    const list = root.querySelector('[data-ws-problems]');
+    if (toggle) {
+      const collapsible = problems.length > PROBLEM_PREVIEW;
+      toggle.hidden = !collapsible;
+      const expanded = list ? list.dataset.collapsed === 'false' : false;
+      toggle.textContent = expanded ? 'نمایش کمتر' : 'نمایش همهٔ ' + fa(problems.length) + ' مورد';
+      toggle.setAttribute('aria-expanded', String(collapsible && expanded));
+    }
   }
   function renderProblems() {
     const list = root.querySelector('[data-ws-problems]');
     if (!list) return;
     const problems = currentProblems();
     list.replaceChildren();
-    renderProblemCount();
+    // A fresh list starts folded when it is long; the reader's open choice is
+    // kept for as long as the same list is on screen.
+    list.dataset.collapsed = problems.length > PROBLEM_PREVIEW ? 'true' : 'false';
+    renderProblemCount(problems);
     if (!problems.length) {
       const empty = document.createElement('li'); empty.className = 'ws-problems-empty';
       empty.textContent = 'خطا یا هشداری نیست. خطاهای اجرای بعدی همراه با شمارهٔ خط همین‌جا فهرست می‌شوند.';
@@ -3337,7 +3425,7 @@
       row.type = 'button'; row.className = 'ws-problem';
       row.dataset.severity = problem.severity || 'error';
       const icon = document.createElement('span'); icon.className = 'ws-problem__icon'; icon.setAttribute('aria-hidden', 'true');
-      icon.textContent = problem.severity === 'warning' ? '!' : '×';
+      icon.textContent = problem.severity === 'warning' ? '!' : problem.severity === 'info' ? 'i' : '×';
       const text = document.createElement('span'); text.className = 'ws-problem__text'; text.textContent = problem.text;
       const where = document.createElement('span'); where.className = 'ws-problem__where';
       where.textContent = problem.file + ':' + problem.line;
@@ -3350,6 +3438,13 @@
       item.append(row); list.append(item);
     }
   }
+  root.querySelector('[data-ws-problems-toggle]')?.addEventListener('click', event => {
+    const list = root.querySelector('[data-ws-problems]');
+    if (!list) return;
+    list.dataset.collapsed = list.dataset.collapsed === 'false' ? 'true' : 'false';
+    renderProblemCount();
+    if (list.dataset.collapsed === 'false') event.currentTarget.focus();
+  });
   function jumpTo(name, line) {
     if (selected !== name) select(name);
     const upto = code.value.split('\n').slice(0, Math.max(0, line - 1)).join('\n');
@@ -3502,6 +3597,14 @@
      --------------------------------------------------------------------- */
   const stored = key => { try { return localStorage.getItem(key); } catch (_) { return null; } };
   const store = (key, value) => { try { localStorage.setItem(key, String(value)); } catch (_) {} };
+  // The dock's real ceiling is the CSS row contract — `max(180px, min(var(
+  // --ws-dock-h), 58%))` of the workbench — so the script only keeps an
+  // absolute bound on what a stored or dragged height may be. Measuring the
+  // workbench here would tie the stored value to when the gesture happened
+  // (before or after layout settled) and could shrink a preference for good.
+  function dockCeiling() {
+    return Math.max(180, Math.round(window.innerHeight * 0.72));
+  }
   function applyStoredLayout() {
     const width = Number(stored('wsSidebarWidth') || stored('wsExplorerWidth'));
     // A saved width is clamped to the same range the drag uses, so a value
@@ -3509,7 +3612,7 @@
     // editor floor allows.
     if (width > 0) root.style.setProperty('--ws-side-w', Math.max(240, Math.min(460, Math.round(width))) + 'px');
     const height = Number(stored('wsBottomHeight'));
-    if (height >= 140) root.style.setProperty('--ws-dock-h', Math.min(height, Math.round(window.innerHeight * 0.7)) + 'px');
+    if (height >= 140) root.style.setProperty('--ws-dock-h', Math.min(height, dockCeiling()) + 'px');
     const theme = stored('wsCodeTheme');
     const scroller = root.querySelector('[data-ws-code-wrap]');
     if (scroller && (theme === 'dark' || theme === 'light')) scroller.dataset.theme = theme;
@@ -3560,7 +3663,7 @@
       // editor column would drop under its own floor.
       if (horizontal) root.style.setProperty('--ws-side-w', Math.max(240, Math.min(460, Math.round(value))) + 'px');
       else {
-        const max = Math.round(window.innerHeight * 0.7);
+        const max = dockCeiling();
         root.style.setProperty('--ws-dock-h', Math.max(180, Math.min(max, Math.round(value))) + 'px');
       }
     };
@@ -3623,11 +3726,33 @@
     // editor instead of leaving an empty screen behind.
     if (window.innerWidth <= 1100) setMobileView('editor'); else closeBottom();
   });
+  /* The dock's size button walks three states instead of flipping between two
+     heights: normal, maximized (the workbench's whole height, the editor
+     collapsed but still mounted) and minimized (the tab strip only). The state
+     is a row contract in CSS, so it cannot leave the editor with a negative
+     height on a short screen the way a pixel toggle could. */
+  const DOCK_SIZES = ['normal', 'maximized', 'minimized'];
+  const DOCK_SIZE_LABELS = {
+    normal: 'بزرگ‌کردن پنل پایین',
+    maximized: 'بازگرداندن پنل پایین به اندازهٔ عادی',
+    minimized: 'بازگرداندن پنل پایین',
+  };
+  function setDockSize(size) {
+    if (!workbench) return;
+    const next = DOCK_SIZES.includes(size) ? size : 'normal';
+    if (next === 'normal') delete workbench.dataset.dockSize; else workbench.dataset.dockSize = next;
+    const button = root.querySelector('[data-ws-bottom-size]');
+    if (button) {
+      button.dataset.size = next;
+      button.setAttribute('aria-label', DOCK_SIZE_LABELS[next]);
+      button.title = DOCK_SIZE_LABELS[next];
+    }
+  }
   root.querySelector('[data-ws-bottom-size]')?.addEventListener('click', () => {
-    const currentHeight = parseFloat(getComputedStyle(root).getPropertyValue('--ws-dock-h')) || 420;
-    const next = currentHeight < 420 ? Math.round(window.innerHeight * 0.62) : 420;
-    root.style.setProperty('--ws-dock-h', Math.min(next, Math.round(window.innerHeight * 0.7)) + 'px');
-    store('wsBottomHeight', Math.min(next, Math.round(window.innerHeight * 0.7)));
+    const current = workbench?.dataset.dockSize || 'normal';
+    const next = current === 'normal' ? 'maximized' : current === 'maximized' ? 'minimized' : 'normal';
+    setDockSize(next);
+    if (next === 'normal') store('wsBottomHeight', Math.round(parseFloat(getComputedStyle(root).getPropertyValue('--ws-dock-h')) || 420));
   });
   window.addEventListener('resize', syncMobile, {passive: true});
   /* ---------------------------------------------------------------------

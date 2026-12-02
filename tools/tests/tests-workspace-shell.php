@@ -331,7 +331,10 @@ foreach ($widths as $width) {
 }
 $block = effective($rules, '.ws-shell', 'padding-block', 1440) ?? '';
 ok(str_contains($block, 'var(--ws-gutter)'), 'the vertical gutter still comes from the shell ({$block})');
-ok(str_contains($css, 'min-height:calc(100dvh - 204px - var(--ws-gutter))'), 'the shell subtracts the one gutter it keeps, so the workbench still fits the viewport');
+// The shell no longer subtracts a guessed 204px for the page above it: the
+// offset is the one bar plus the shell's own gutter, in the page's own units.
+ok(str_contains($css, 'min-height:calc(100dvh - 5.5rem - var(--ws-gutter))'), 'the shell subtracts the one bar above it and the gutter it keeps, so the workbench still fits the viewport');
+ok(!str_contains($css, '100dvh - 204px'), 'the old hard-coded 204px offset is gone, so a taller header cannot push the dock off screen');
 $radius = effective($rules, '.ws-ide', 'border-radius', 1440) ?? '';
 ok($radius === '0', 'the main container is square, with no rounding ('.$radius.')');
 ok(str_contains($css, '.ws-ide{border-radius:0;margin-bottom:62px}'), 'the phone layout keeps the container square as well');
@@ -442,9 +445,13 @@ ok(str_contains($html, 'data-ws-resources'), 'the plan and its allowances are st
 echo "\nthe bottom panel is given room, and its own controls sit in its header\n";
 $dockH = px(effective($rules, '.ws-shell', '--ws-dock-h', 1440) ?? '') ?? 0.0;
 ok($dockH >= 400, "the terminal, output and problems panes open at a usable height ({$dockH}px)");
+// The workbench carries no pixel floor of its own any more. Its height is the
+// space the shell leaves, and the editor row takes whatever the dock does not;
+// a fixed floor was what pushed the dock below the fold on a short screen.
 $ideMin = px(effective($rules, '.ws-ide', 'min-height', 1440) ?? '') ?? 0.0;
-ok($ideMin >= $dockH + 200,
-    "the editor keeps its own floor above the taller dock ({$ideMin}px for a {$dockH}px panel)");
+ok($ideMin === 0.0, "the workbench has no fixed floor of its own ({$ideMin}px)");
+$ideFlex = (string)effective($rules, '.ws-ide', 'flex', 1440);
+ok(str_contains($ideFlex, '1 1 auto'), "the workbench fills the height the shell leaves ({$ideFlex})");
 $dockTabs = '';
 if (preg_match('~<div class="ws-bottom__tabs".*?</div>~s', $html, $m)) $dockTabs = $m[0];
 ok($dockTabs !== '', 'the dock header is rendered');
@@ -459,12 +466,16 @@ ok(!str_contains($topActions, 'data-ws-action="project-settings"'),
 // column 1 would share that grid cell with the rail and paint over its icons,
 // which is the overlap the brief reports.
 $dockColumn = (string)effective($rules, '.ws-bottom', 'grid-column', 1440);
-ok(str_starts_with($dockColumn, '2/'), "the dock starts after the activity rail, not under it ({$dockColumn})");
+ok($dockColumn === '4/5', "the dock sits in the editor column, clear of the rail and the sidebar ({$dockColumn})");
 $railColumn = (string)effective($rules, '.ws-activity', 'grid-column', 1440);
 ok(str_contains($railColumn, '1/'), "the rail still owns its own column ({$railColumn})");
 $dockRows = (string)effective($rules, '.ws-ide', 'grid-template-rows', 1440);
-ok(str_contains($dockRows, '70vh'),
-    'the open dock is capped at 70% of the viewport, so a short screen keeps its editor');
+ok(str_contains($dockRows, 'minmax(0,1fr)'),
+    'the editor row takes the height the dock leaves, with no floor that could push the dock off screen');
+ok(str_contains($dockRows, 'max(180px,min(var(--ws-dock-h),58%))'),
+    'the dock row is capped as a share of the workbench, not by a fixed pixel height or a viewport guess');
+ok(str_contains($css, '.ws-ide[data-dock-size=minimized]') && str_contains($css, '.ws-ide[data-dock-size=maximized]'),
+    'the dock can be minimized to its tab strip and maximized over the workbench');
 $dockBg = (string)effective($rules, '.ws-bottom', 'background', 1440);
 ok($dockBg !== '' && !str_contains($dockBg, 'rgba'), "the dock is opaque, so nothing shows through it ({$dockBg})");
 ok(effective($rules, '.ws-pane--term', 'overflow', 1440) === 'hidden',
@@ -551,8 +562,13 @@ ok(str_contains($html, 'data-hf-results'), 'results are rendered into their own 
 ok(str_contains($html, 'data-hf-refresh'), 'the project\'s imported datasets can be re-read');
 ok(effective($rules, '.ws-pane--library', 'overflow', 1440) === 'auto',
     'the list scrolls inside the dock, so the last dataset is always reachable');
-ok(effective($rules, '.ws-pane--library .ws-dataset-searchrow', 'position', 1440) === 'sticky',
+// One rule now owns the search row (the older compound copy was removed when
+// the disclosure wrapper went), so the assertion reads the rule that ships.
+ok(effective($rules, '.ws-dataset-searchrow', 'position', 1440) === 'sticky',
     'the search stays in view while the list scrolls under it');
+$libraryPane = '';
+if (preg_match('~<div[^>]*data-ws-pane="datasets"[^>]*>.*?data-hf-search~s', $html, $m)) $libraryPane = $m[0];
+ok($libraryPane !== '', 'and that row is the one inside the library pane, not a stray rule');
 ok(effective($rules, '.ws-dataset-results', 'grid-template-columns', 1440) !== '',
     'the cards lay themselves out in a grid, not a row that can overflow');
 ok(str_contains($html, 'ws-dataset-guide') && str_contains($html, 'help/workspace-datasets'),

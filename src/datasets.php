@@ -66,14 +66,20 @@ function hf_summary(array $info): array {
     if (!$license) $license=null;
     return ['id'=>$id,'description'=>mb_substr((string)($info['description'] ?? ''),0,2000),'source'=>'https://huggingface.co/datasets/'.$id,'formats'=>$formats,'license'=>$license,'access'=>hf_public($info)?'public':'unavailable','approximate_bytes'=>null];
 }
-function hf_search(string $query): array {
+function hf_search(string $query,int $offset=0): array {
     $query=trim($query);
     if (mb_strlen($query)<2 || mb_strlen($query)>80 || preg_match('/[\x00-\x1f]/',$query)) throw new InvalidArgumentException('جست‌وجو باید ۲ تا ۸۰ نویسه باشد.');
-    $rows=hf_api('?'.http_build_query(['search'=>$query,'limit'=>15,'full'=>'true'])); $result=[];
-    foreach ($rows as $row) if (is_array($row) && hf_public($row)) {
+    // The Hub's search endpoint ignores `offset` but honours `limit`, so a page
+    // is the tail of a longer list rather than a window into it. The offset is
+    // bounded so the response stays well inside the fetch limit, and `next` is
+    // only offered when the Hub returned a full page.
+    $offset=max(0,min(80,$offset));
+    $want=$offset+16;
+    $rows=hf_api('?'.http_build_query(['search'=>$query,'limit'=>$want,'full'=>'true'])); $result=[];
+    foreach (array_slice($rows,$offset,16) as $row) if (is_array($row) && hf_public($row)) {
         try { $result[]=hf_summary($row); } catch (InvalidArgumentException $e) { continue; }
     }
-    return $result;
+    return ['datasets'=>$result,'next'=>count($rows)>=$want?$offset+16:null];
 }
 function hf_detail(string $id,?string $revision=null): array {
     hf_id($id);
@@ -293,7 +299,7 @@ function hf_get(string $path,int $owner): never {
         ws_reply(200,['imports'=>array_map('hf_status',$rows)]);
     }
     hf_rate($owner);
-    if ($path==='workspace/datasets-search') ws_reply(200,['datasets'=>hf_search((string)($_GET['q'] ?? ''))]);
+    if ($path==='workspace/datasets-search') ws_reply(200,hf_search((string)($_GET['q'] ?? ''),(int)($_GET['offset'] ?? 0)));
     if ($path==='workspace/datasets-detail') ws_reply(200,hf_detail((string)($_GET['dataset'] ?? '')));
     ws_fail('مسیر دیتاست پیدا نشد.',404);
 }

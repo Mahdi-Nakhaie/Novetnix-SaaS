@@ -270,6 +270,101 @@ const sideOpen = h => q(h, '[data-ws-workbench]').dataset.sidebar === 'open';
     assert.strictEqual(q(h, '[data-ws-problem-count]').textContent, '۰', 'problems are cleared with it');
   });
 
+  await test('the dock size control walks normal, maximized and minimized', async () => {
+    const h = boot();
+    await drain();
+    const workbench = q(h, '[data-ws-workbench]');
+    const button = q(h, '[data-ws-bottom-size]');
+    assert.strictEqual(workbench.dataset.dockSize, undefined, 'it starts at its normal share');
+    button.click();
+    assert.strictEqual(workbench.dataset.dockSize, 'maximized', 'the first press gives it the workbench');
+    assert.ok(button.getAttribute('aria-label').includes('عادی'), 'and the label offers the way back: ' + button.getAttribute('aria-label'));
+    button.click();
+    assert.strictEqual(workbench.dataset.dockSize, 'minimized', 'the second press folds it to its strip');
+    assert.ok(button.getAttribute('aria-label').includes('بازگرداندن'), 'the label still offers a way back');
+    button.click();
+    assert.strictEqual(workbench.dataset.dockSize, undefined, 'the third press restores the normal share');
+  });
+
+  await test('choosing another view from the rail brings a maximized dock back', async () => {
+    const h = boot();
+    await drain();
+    const workbench = q(h, '[data-ws-workbench]');
+    q(h, '[data-ws-bottom-size]').click();
+    assert.strictEqual(workbench.dataset.dockSize, 'maximized', 'the dock is maximized');
+    q(h, '[data-ws-view="datasets"]').click();
+    assert.strictEqual(workbench.dataset.dockSize, undefined, 'the editor comes back above the library');
+    assert.strictEqual(q(h, '[data-ws-pane="datasets"]').hidden, false, 'and the library is the visible pane');
+  });
+
+  await test('a long problem list is summarised, folded, and opens on request', async () => {
+    const h = boot();
+    await drain();
+    const code = q(h, '[data-ws-code]');
+    // Nine lines that each open a block and never close it: nine real warnings
+    // from the editor's own check, not invented rows.
+    code.value = Array.from({length: 9}, (_, i) => 'if x' + i).join('\n');
+    code.dispatch('input');
+    q(h, '[data-ws-view="problems"]').click();
+    await drain();
+    const list = q(h, '[data-ws-problems]');
+    assert.strictEqual(q(h, '[data-ws-problem-counts]').hidden, false, 'the head counts are shown');
+    assert.ok(q(h, '[data-ws-problem-counts]').textContent.includes('۹'), 'the total is the real count');
+    const toggle = q(h, '[data-ws-problems-toggle]');
+    assert.strictEqual(toggle.hidden, false, 'a long list offers the show-all control');
+    assert.ok(toggle.textContent.includes('نمایش همهٔ'), 'the control says what it will show: ' + toggle.textContent);
+    assert.strictEqual(list.dataset.collapsed, 'true', 'and the list starts folded');
+    assert.strictEqual(list.querySelectorAll('li').length, 9, 'every problem is in the list, not just the visible ones');
+    toggle.click();
+    assert.strictEqual(list.dataset.collapsed, 'false', 'pressing it opens the list');
+    assert.strictEqual(toggle.getAttribute('aria-expanded'), 'true', 'and says so to assistive tech');
+    assert.ok(toggle.textContent.includes('کمتر'), 'the control now offers to fold it again');
+  });
+
+  await test('copying the output writes exactly what the pane shows', async () => {
+    let copied = null;
+    const h = boot({
+      navigator: {clipboard: {writeText: text => { copied = text; return Promise.resolve(); }}},
+      fetch: url => {
+        if (/\/workspace\/run-state/.test(url)) return {body: {state: 'succeeded', stdout: 'hello\n', stderr: 'boom', exit_code: 0, files: {}}};
+        if (/\/workspace\/run(\?|$)/.test(url)) return {body: {local_id: 9}};
+        return null;
+      },
+    });
+    await drain();
+    q(h, '[data-ws-action="run"]').click();
+    await drain(); await sleep(20); await drain(); await sleep(20); await drain();
+    q(h, '[data-ws-action="copy-output"]').click();
+    await drain(); await sleep(5); await drain();
+    assert.strictEqual(copied, 'hello\n\nboom', 'the copied text is the output followed by the diagnostics');
+    assert.ok(q(h, '[data-ws-message]').textContent.includes('کپی'), 'and the page reports it');
+  });
+
+  await test('more results appends the next page without repeating a dataset', async () => {
+    const page = (ids, next) => ({body: {datasets: ids.map(id => ({
+      id, description: '', formats: ['csv'], license: 'mit', access: 'public',
+      approximate_bytes: null, source: 'https://huggingface.co/datasets/' + id,
+    })), next}});
+    const h = boot({fetch: url => {
+      if (!/\/workspace\/datasets-search/.test(url)) return null;
+      return /offset=16/.test(url) ? page(['b/c', 'd/e'], null) : page(['a/b', 'b/c'], 16);
+    }});
+    await drain();
+    const field = q(h, '[data-hf-query]');
+    field.value = 'iris';
+    field.dispatch('input');
+    await sleep(450);
+    await drain();
+    const titles = () => Array.from(q(h, '[data-hf-results]').querySelectorAll('.ws-dataset-title')).map(node => node.textContent);
+    assert.deepStrictEqual(titles(), ['a/b', 'b/c'], 'the first page is shown');
+    const more = q(h, '[data-hf-more]');
+    assert.strictEqual(more.hidden, false, 'the next page is offered');
+    more.click();
+    await drain();
+    assert.deepStrictEqual(titles(), ['a/b', 'b/c', 'd/e'], 'the second page is appended, and the repeated id is shown once');
+    assert.strictEqual(more.hidden, true, 'the control goes when the Hub has no more');
+  });
+
   const failed = results.filter(r => !r[0]).length;
   console.log('\nworkspace-ide-ui: ' + results.length + ' cases, ' + failed + ' failed');
   process.exit(failed ? 1 : 0);
