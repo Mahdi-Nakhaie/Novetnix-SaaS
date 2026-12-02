@@ -1,11 +1,11 @@
 # ممیزی پروژه‌های NOVENTIX — ۱۰۰ پروژه
 
-وضعیت هر پروژه بر پایهٔ شواهد اجرایی همین ممیزی ثبت شده است. `Execution` یعنی راه‌حل مرجع همان پروژه با گریدر واقعی و داخل تصویر `noventix/python-runner:t4` در همهٔ معیارها قبول شده است؛ `Evaluation` یعنی معیارهای کاتالوگ همان معیارهایی‌اند که گریدر اجرا می‌کند؛ `XP` مبلغ اعلام‌شده در کاتالوگ است و فقط پس از تکمیل معتبر پرداخت می‌شود؛ `Entitlement` نتیجهٔ تابع سرور است.
+وضعیت هر پروژه بر پایهٔ شواهد اجرایی همین ممیزی ثبت شده است. `Execution` یعنی راه‌حل مرجع همان پروژه با گریدر واقعی و داخل تصویر `noventix/python-runner:t4` در همهٔ معیارها قبول شده است؛ `Evaluation` یعنی معیارهای کاتالوگ همان معیارهایی‌اند که گریدر اجرا می‌کند؛ `XP` مبلغ اعلام‌شده در کاتالوگ است و فقط پس از تکمیل معتبر پرداخت می‌شود؛ `Entitlement` خروجی مستقیم `entitlement_project_tier()` روی سرور است.
 
 | ID | عنوان | دسته | سطح | مراحل | فایل‌ها | Dataset | Execution | Evaluation | XP | Entitlement | Status |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| 0 | پیش‌بینی قیمت خانه با رگرسیون | Machine Learning | مقدماتی | 6 | main.py، request.json، housing.csv | housing.csv | PASS | PASS | 60 | Free | READY |
-| 1 | دسته‌بندی چندکلاسهٔ گل‌ها | Machine Learning | مقدماتی | 6 | main.py، request.json، iris.csv | iris.csv | PASS | PASS | 80 | Free | READY |
+| 0 | پیش‌بینی قیمت خانه با رگرسیون | Machine Learning | مقدماتی | 6 | main.py، request.json، housing.csv | housing.csv | PASS | PASS | 60 | Pro | READY |
+| 1 | دسته‌بندی چندکلاسهٔ گل‌ها | Machine Learning | مقدماتی | 6 | main.py، request.json، iris.csv | iris.csv | PASS | PASS | 80 | Pro | READY |
 | 2 | تشخیص ریسک دیابت | Machine Learning | متوسط | 6 | main.py، request.json، diabetes.csv | diabetes.csv | PASS | PASS | 100 | Pro | READY |
 | 3 | تحلیل احساسات با متن | Machine Learning | متوسط | 6 | main.py، request.json، sentiment.csv | sentiment.csv | PASS | PASS | 130 | Pro | READY |
 | 4 | پیش‌بینی تأخیر پرواز | Machine Learning | متوسط | 6 | main.py، request.json، flights.csv | flights.csv | PASS | PASS | 160 | Pro | READY |
@@ -30,28 +30,28 @@
 | 23 | فهرست یکتای شرکت‌کنندگان | Python | از صفر | 5 | main.py، request.json | — | PASS | PASS | 80 | Free | READY |
 | 24 | کارنامهٔ خلاصهٔ کلاس | Python | از صفر | 5 | main.py، request.json | — | PASS | PASS | 85 | Free | READY |
 | 25 | پاک‌ساز شناسهٔ عددی ساختگی | Python | از صفر | 5 | main.py، request.json | — | PASS | PASS | 90 | Free | READY |
-| 26 | گزارش فروش از متن CSV | Python | از صفر | 5 | main.py، request.json | — | PASS | PASS | 95 | Free | READY |
-| 27 | بارگذاری تنظیمات برنامه | Python | از صفر | 5 | main.py، request.json | — | PASS | PASS | 100 | Free | READY |
-| 28 | فهرست‌ساز پسوند فایل‌ها | Python | از صفر | 5 | main.py، request.json | — | PASS | PASS | 105 | Free | READY |
-| 29 | مبدل امن متن به عدد صحیح | Python | از صفر | 5 | main.py، request.json | — | PASS | PASS | 110 | Free | READY |
-| 30 | شمارندهٔ روز تا موعد | Python | از صفر | 5 | main.py، request.json | — | PASS | PASS | 115 | Free | READY |
-| 31 | گزارش مقاوم زمان مطالعه | Python | از صفر | 5 | main.py، request.json | — | PASS | PASS | 120 | Free | READY |
-| 32 | فاکتور دقیق با اعشار ده‌دهی | Python | از صفر | 5 | main.py، request.json | — | PASS | PASS | 125 | Free | READY |
-| 33 | تشخیص عدد اول با آزمون مرزی | Python | از صفر | 5 | main.py، request.json | — | PASS | PASS | 130 | Free | READY |
-| 34 | گزارش عددی با آرایهٔ NumPy | Python | از صفر | 5 | main.py، request.json | — | PASS | PASS | 135 | Free | READY |
-| 35 | گزارش دسته‌های هزینه با Pandas | Python | از صفر | 5 | main.py، request.json | — | PASS | PASS | 140 | Free | READY |
-| 36 | خلاصه‌ساز هزینه‌های ماهانه | Python | از صفر | 6 | main.py، request.json | — | PASS | PASS | 45 | Free | READY |
-| 37 | ارزیابی سادهٔ گذرواژه | Python | از صفر | 6 | main.py، request.json | — | PASS | PASS | 40 | Free | READY |
-| 38 | شمارش سطح‌های گزارش | Python | مقدماتی | 6 | main.py، request.json | — | PASS | PASS | 50 | Free | READY |
-| 39 | محاسبهٔ سبد خرید با مالیات | Python | مقدماتی | 6 | main.py، request.json | — | PASS | PASS | 55 | Free | READY |
-| 40 | پاک‌سازی فهرست نام‌ها | Python | مقدماتی | 6 | main.py، request.json | — | PASS | PASS | 45 | Free | READY |
-| 41 | شمارش روزهای یک بازه | Python | مقدماتی | 6 | main.py، request.json | — | PASS | PASS | 55 | Free | READY |
-| 42 | رتبه‌بندی امتیازها | Python | مقدماتی | 6 | main.py، request.json | — | PASS | PASS | 50 | Free | READY |
-| 43 | کنترل بودجهٔ ماهانه | Python | مقدماتی | 6 | main.py، request.json | — | PASS | PASS | 40 | Free | READY |
-| 44 | جدول فراوانی برچسب‌ها | Python | مقدماتی | 6 | main.py، request.json | — | PASS | PASS | 55 | Free | READY |
-| 45 | خلاصهٔ ماتریس عددی | Python | مقدماتی | 6 | main.py، request.json | — | PASS | PASS | 60 | Free | READY |
-| 46 | اعتبارسنجی payload ثبت‌نام | Python | مقدماتی | 6 | main.py، request.json | — | PASS | PASS | 55 | Free | READY |
-| 47 | ساخت گزارش عملکرد | Python | مقدماتی | 6 | main.py، request.json | — | PASS | PASS | 60 | Free | READY |
+| 26 | گزارش فروش از متن CSV | Python | از صفر | 5 | main.py، request.json | — | PASS | PASS | 95 | Pro | READY |
+| 27 | بارگذاری تنظیمات برنامه | Python | از صفر | 5 | main.py، request.json | — | PASS | PASS | 100 | Pro | READY |
+| 28 | فهرست‌ساز پسوند فایل‌ها | Python | از صفر | 5 | main.py، request.json | — | PASS | PASS | 105 | Pro | READY |
+| 29 | مبدل امن متن به عدد صحیح | Python | از صفر | 5 | main.py، request.json | — | PASS | PASS | 110 | Pro | READY |
+| 30 | شمارندهٔ روز تا موعد | Python | از صفر | 5 | main.py، request.json | — | PASS | PASS | 115 | Pro | READY |
+| 31 | گزارش مقاوم زمان مطالعه | Python | از صفر | 5 | main.py، request.json | — | PASS | PASS | 120 | Pro | READY |
+| 32 | فاکتور دقیق با اعشار ده‌دهی | Python | از صفر | 5 | main.py، request.json | — | PASS | PASS | 125 | Pro | READY |
+| 33 | تشخیص عدد اول با آزمون مرزی | Python | از صفر | 5 | main.py، request.json | — | PASS | PASS | 130 | Pro | READY |
+| 34 | گزارش عددی با آرایهٔ NumPy | Python | از صفر | 5 | main.py، request.json | — | PASS | PASS | 135 | Pro | READY |
+| 35 | گزارش دسته‌های هزینه با Pandas | Python | از صفر | 5 | main.py، request.json | — | PASS | PASS | 140 | Pro | READY |
+| 36 | خلاصه‌ساز هزینه‌های ماهانه | Python | از صفر | 6 | main.py، request.json | — | PASS | PASS | 45 | Pro | READY |
+| 37 | ارزیابی سادهٔ گذرواژه | Python | از صفر | 6 | main.py، request.json | — | PASS | PASS | 40 | Pro | READY |
+| 38 | شمارش سطح‌های گزارش | Python | مقدماتی | 6 | main.py، request.json | — | PASS | PASS | 50 | Pro | READY |
+| 39 | محاسبهٔ سبد خرید با مالیات | Python | مقدماتی | 6 | main.py، request.json | — | PASS | PASS | 55 | Pro | READY |
+| 40 | پاک‌سازی فهرست نام‌ها | Python | مقدماتی | 6 | main.py، request.json | — | PASS | PASS | 45 | Pro | READY |
+| 41 | شمارش روزهای یک بازه | Python | مقدماتی | 6 | main.py، request.json | — | PASS | PASS | 55 | Pro | READY |
+| 42 | رتبه‌بندی امتیازها | Python | مقدماتی | 6 | main.py، request.json | — | PASS | PASS | 50 | Pro | READY |
+| 43 | کنترل بودجهٔ ماهانه | Python | مقدماتی | 6 | main.py، request.json | — | PASS | PASS | 40 | Pro | READY |
+| 44 | جدول فراوانی برچسب‌ها | Python | مقدماتی | 6 | main.py، request.json | — | PASS | PASS | 55 | Pro | READY |
+| 45 | خلاصهٔ ماتریس عددی | Python | مقدماتی | 6 | main.py، request.json | — | PASS | PASS | 60 | Pro | READY |
+| 46 | اعتبارسنجی payload ثبت‌نام | Python | مقدماتی | 6 | main.py، request.json | — | PASS | PASS | 55 | Pro | READY |
+| 47 | ساخت گزارش عملکرد | Python | مقدماتی | 6 | main.py، request.json | — | PASS | PASS | 60 | Pro | READY |
 | 48 | گزارش وضعیت وظایف | Python | مقدماتی | 6 | main.py، request.json | — | PASS | PASS | 50 | Free | READY |
 | 49 | آمار یک متن | Python | مقدماتی | 6 | main.py، request.json | — | PASS | PASS | 50 | Free | READY |
 | 50 | پاک‌سازی دفترچهٔ مخاطبان | Python | مقدماتی | 6 | main.py، request.json | — | PASS | PASS | 50 | Free | READY |
