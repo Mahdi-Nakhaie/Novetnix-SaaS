@@ -85,31 +85,76 @@ function lp_xp(int $userId): int { return (int)q('SELECT COALESCE(SUM(xp),0) FRO
 // the entry and the graded file, and the code the learner already wrote in
 // main.py moves into a cell of that notebook instead of disappearing behind it.
 // main.py itself stays in the project, so nothing the learner wrote is lost.
+// The notebook shipped before this change carried the task text, a demo cell and
+// a solve() skeleton. A work notebook is the learner's own surface, so these
+// cells are recognised by what they say and removed, while every cell the
+// learner wrote or changed is kept.
+function lp_notebook_guide_cell(array $cell): bool {
+    $source=is_array($cell['source'] ?? null) ? implode('',$cell['source']) : (string)($cell['source'] ?? '');
+    $text=trim($source);
+    if ($text==='') return false;
+    if (($cell['cell_type'] ?? '')==='markdown') {
+        foreach (['## دادهٔ تمرینی','## تابع حل','## اجرا و بررسی','## تصویر ورودی','## بررسی نهایی','## مراحل','## ۱.','## ۲.','## ۳.'] as $heading) if (str_contains($text,$heading)) return true;
+        if (str_contains($text,'**دادهٔ ورودی:**') && str_contains($text,'**خروجی:**')) return true;
+        return str_contains($text,'**هدف:**') && str_contains($text,'این نوتبوک');
+    }
+    if (($cell['cell_type'] ?? '')!=='code') return true;
+    foreach (["# noventix:runner","print('کلیدهای ورودی:'","print('Pillow آماده است')","raise NotImplementedError('این تابع را طبق مراحل کامل کن')","raise NotImplementedError('Implement solve using the project guide')","Image.open('inputs/images/",'Image.open(io.BytesIO',"Path('inputs/images').glob","out_dir = Path('outputs/images')","Image.open(saved[0])"] as $needle) if (str_contains($text,$needle)) return true;
+    return false;
+}
+function lp_notebook_prune(string $raw,string $empty): string {
+    $document=json_decode($raw,true,512);
+    if (!is_array($document) || !is_array($document['cells'] ?? null)) return $raw;
+    $kept=[];
+    foreach ($document['cells'] as $cell) if (is_array($cell) && !lp_notebook_guide_cell($cell)) $kept[]=$cell;
+    // A learner who has not written yet keeps one empty cell to type in; a
+    // learner who has written keeps exactly the cells they wrote.
+    if (!$kept) {
+        $starter=json_decode($empty,true,512);
+        $kept=is_array($starter) && is_array($starter['cells'] ?? null) ? $starter['cells'] : [['cell_type'=>'code','execution_count'=>null,'metadata'=>[],'outputs'=>[],'source'=>[]]];
+    }
+    if ($kept===$document['cells']) return $raw;
+    $document['cells']=$kept;
+    return json_encode($document,JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR)."\n";
+}
 function lp_upgrade_workspace(int $userId,array $row): array {
     $index=(int)($row['catalog_index'] ?? 0);
     $definition=$index>=100 ? lp_definition($index) : null;
     $path=$definition ? lp_notebook_path($definition) : '';
-    if ($path==='') return $row;
     $files=json_decode((string)($row['files_json'] ?? ''),true,512);
-    if (!is_array($files) || isset($files[$path])) return $row;
+    if (!is_array($files)) return $row;
+    $empty='';
     $notebook=$definition['starter_notebook'] ?? null;
-    $raw=is_array($notebook) && is_string($notebook['file'] ?? null) ? @file_get_contents(dirname(__DIR__).'/curriculum/'.$notebook['file']) : false;
-    if (!is_string($raw) || $raw==='') return $row;
-    $code=(string)base64_decode((string)($files['main.py']['data'] ?? ''),true);
-    if (trim($code)!=='') {
-        $document=json_decode($raw,true,512,JSON_THROW_ON_ERROR);
-        $document['cells'][]=['cell_type'=>'code','execution_count'=>null,'metadata'=>[],'outputs'=>[],
-            'source'=>array_map(static fn(string $line):string=>$line."\n",explode("\n",rtrim(str_replace("\r\n","\n",$code),"\n")))];
-        $raw=json_encode($document,JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR)."\n";
+    if ($path!=='' && is_array($notebook) && is_string($notebook['file'] ?? null)) $empty=(string)@file_get_contents(dirname(__DIR__).'/curriculum/'.$notebook['file']);
+    if ($path!=='' && !isset($files[$path])) {
+        if ($empty==='') return $row;
+        $starter=$empty;
+        $code=(string)base64_decode((string)($files['main.py']['data'] ?? ''),true);
+        if (trim($code)!=='') {
+            $document=json_decode($starter,true,512,JSON_THROW_ON_ERROR);
+            $document['cells'][]=['cell_type'=>'code','execution_count'=>null,'metadata'=>[],'outputs'=>[],
+                'source'=>array_map(static fn(string $line):string=>$line."\n",explode("\n",rtrim(str_replace("\r\n","\n",$code),"\n")))];
+            $starter=json_encode($document,JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR)."\n";
+        }
+        $files[$path]=['kind'=>'file','data'=>base64_encode($starter)];
     }
-    $files[$path]=['kind'=>'file','data'=>base64_encode($raw)];
+    // A project whose subject was retired from the library keeps the notebook
+    // it already has, and that notebook is pruned the same way: the learner's
+    // code is what stays.
+    $entry=(string)($row['entrypoint'] ?? '');
+    $target=$path!=='' ? $path : (str_ends_with($entry,'.ipynb') ? $entry : '');
+    if ($target==='' || !isset($files[$target])) return $row;
+    $raw=(string)base64_decode((string)($files[$target]['data'] ?? ''),true);
+    $pruned=lp_notebook_prune($raw,$empty);
+    if ($pruned===$raw && $entry===$target) return $row;
+    if ($pruned!==$raw) $files[$target]=['kind'=>'file','data'=>base64_encode($pruned)];
     try { ws_save($userId,(int)$row['project_id'],(int)$row['revision'],['files'=>$files]); }
     catch (Throwable $e) {
         // A concurrent save is not a reason to refuse opening the project; the
         // next open brings it to the current shape.
         return $row;
     }
-    q('UPDATE project_workspaces SET entrypoint=? WHERE project_id=?',[$path,(int)$row['project_id']]);
+    q('UPDATE project_workspaces SET entrypoint=? WHERE project_id=?',[$target,(int)$row['project_id']]);
     return ws_owned($userId,(int)$row['project_id']);
 }
 function lp_completion(int $userId,string $key): array|false { return q('SELECT * FROM project_completions WHERE user_id=? AND learning_key=?',[$userId,$key])->fetch(); }

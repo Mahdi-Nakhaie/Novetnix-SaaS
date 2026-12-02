@@ -12,7 +12,7 @@ require_once __DIR__.'/project_productivity_views.php';
 require_once __DIR__.'/icons.php';
 
 function ws_assets(): void {
-    echo '<link rel="stylesheet" href="/assets/workspace.css?v=59"><script src="/assets/workspace.js?v=66" defer></script><script src="/assets/notebook.js?v=5" defer></script>';
+    echo '<link rel="stylesheet" href="/assets/workspace.css?v=60"><script src="/assets/workspace.js?v=67" defer></script><script src="/assets/notebook.js?v=5" defer></script>';
 }
 
 // The notebook is a way of editing a .ipynb file, not a second workspace: it
@@ -24,7 +24,7 @@ function ws_assets(): void {
 // The layout follows the task's brief: the run controls sit on the right as
 // icons with Persian tooltips, the document controls on the left as buttons a
 // reader can name without hovering.
-function ws_notebook_view(int $id): void {
+function ws_notebook_view(int $id,?array $definition=null): void {
     $action=static fn(string $name,string $label,string $title,string $extra=''): string =>
         '<button type="button" class="ws-tool'.$extra.'" data-ws-nb="'.$name.'" data-ws-nb-needs="cell" title="'.h($title).'">'.$label.'</button>';
     $icon=static fn(string $name,string $title,string $iconName,string $extra=''): string =>
@@ -52,7 +52,13 @@ function ws_notebook_view(int $id): void {
         .$action('type','تبدیل نوع','تغییر سلول انتخاب‌شده بین کد و متن')
         .$action('remove','حذف سلول','حذف سلول انتخاب‌شده',' ws-tool--danger')
         .$action('clear','پاک‌کردن خروجی','پاک‌کردن خروجی سلول انتخاب‌شده')
-        .'</div></div>';
+        .'</div>'
+        // The notebook fills the pane, so the editor's runbar and its assessment
+        // button are not on screen at all. A challenge whose graded file is this
+        // notebook carries its own assessment control here, wired to the same
+        // action: the button sits beside the file it grades.
+        .($definition && lp_notebook_path($definition)!=='' ? '<div class="ws-nb-toolbar__group ws-nb-toolbar__group--assess"><button type="button" class="ws-tool ws-assess-button" data-ws-action="assess" disabled>ارزیابی چالش · '.fa((int)$definition['xp']).' XP</button></div>' : '')
+        .'</div>';
     echo '<p class="ws-nb-empty" data-ws-nb-empty hidden>این نوتبوک هنوز سلولی ندارد؛ با «+ سلول کد» شروع کنید.</p>';
     echo '<div class="ws-nb-cells" data-ws-nb-cells></div>';
     echo '<p class="ws-nb-hint">Ctrl/Cmd+Enter اجرای سلول، Shift+Enter اجرا و رفتن به سلول بعد. ترتیب و متن سلول‌ها خودکار ذخیره می‌شود و فایل با ذخیره یا Ctrl/Cmd+S نوشته می‌شود.</p>';
@@ -670,7 +676,7 @@ function ws_editor(array $u,int $id): void {
     echo '<nav class="ws-crumbs" data-ws-breadcrumbs dir="ltr" aria-label="مسیر فایل و ساختار کد" hidden></nav>';
     echo '<div class="ws-sticky" data-ws-sticky dir="ltr" aria-hidden="true" hidden></div>';
     echo '<div class="ws-editor-scroll" data-ws-code-wrap dir="ltr" data-theme="light"><div class="ws-gutter" aria-hidden="true"><pre data-ws-lines aria-hidden="true">1</pre></div><div class="ws-code-area"><pre class="ws-highlight" aria-hidden="true"><code dir="ltr" data-ws-highlight></code></pre><textarea id="ws-code" data-ws-code spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" wrap="off" disabled dir="ltr" aria-label="ویرایشگر کد و متن فایل"></textarea></div><div class="ws-minimap" data-ws-minimap hidden aria-hidden="true"><canvas data-ws-minimap-canvas></canvas></div></div><div class="ws-split" data-ws-split hidden></div><div class="ws-image-preview" data-ws-image-preview hidden><img data-ws-image alt="پیش‌نمایش تصویر انتخاب‌شده از پروژه"><p>تصویر ذخیره‌شدهٔ پروژه؛ برای دریافت نسخهٔ اصلی از لینک دانلود استفاده کن.</p><button type="button" class="ws-image-preview__back" data-ws-image-back>بازگشت به ویرایشگر</button></div></div>';
-    ws_notebook_view($id);
+    ws_notebook_view($id,$definition);
     echo '<div class="ws-editor-status"><span data-ws-editor-status>Python · UTF-8</span><span class="ws-cursor" data-ws-cursor>Ln 1, Col 1</span><span class="ws-status-hint">Tab: ۴ · Ctrl/Cmd+S ذخیره</span></div>';
     // The file Run will execute is read, not typed: it is the file in the pane
     // that owns the caret, so the runbar can never point at a different file

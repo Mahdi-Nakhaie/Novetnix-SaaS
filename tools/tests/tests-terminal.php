@@ -518,6 +518,19 @@ function t_cases(): void {
     if ($status!==200 || ($claim['awarded'] ?? false)!==true || (int)($claim['xp'] ?? 0)!==(int)$catalog[1]['xp']) t_fail("claim legacy XP: $status $raw");
     t_ok('the upgraded project pays its catalogue XP: '.$claim['xp']);
 
+    echo "\nnotebook surface — the challenge's assessment button is beside the notebook\n";
+    // The notebook fills the pane, so the editor's runbar is not on screen: the
+    // page itself has to carry the assessment control inside the notebook.
+    $page=t_curl('pro','GET','dashboard/workspace/'.$challenge);
+    if (!preg_match('/<section class="ws-notebook".*?<\/section>/s',$page,$notebookSection)) t_fail('the notebook surface was not rendered on the project page');
+    if (!str_contains($notebookSection[0],'data-ws-action="assess"')) t_fail('the notebook toolbar carries no assessment button');
+    if (!str_contains($notebookSection[0],'ارزیابی چالش')) t_fail('the notebook assessment button has no label');
+    t_ok('the notebook pane carries its own «ارزیابی چالش» button');
+    $page=t_curl('pro','GET','dashboard/workspace/'.$project);
+    if (!preg_match('/<section class="ws-notebook".*?<\/section>/s',$page,$notebookSection)) t_fail('the notebook surface was not rendered on the Python project page');
+    if (str_contains($notebookSection[0],'data-ws-action="assess"')) t_fail('a Python project offers a notebook assessment button');
+    t_ok('a Python project, graded on main.py, offers no notebook assessment button');
+
     echo "\nvalidation\n";
     // The catalogue decides the graded file: a notebook may not be handed to
     // the runner as a plain run, and a project that does not declare that

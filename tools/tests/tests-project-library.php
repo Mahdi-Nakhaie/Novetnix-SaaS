@@ -150,6 +150,45 @@ $pythonRow=lp_upgrade_workspace($launcher,$pythonRow);
 ok(!isset(json_decode((string)$pythonRow['files_json'],true,512,JSON_THROW_ON_ERROR)['main.ipynb']),'a Python project is left on main.py');
 archive($veteran,$legacy);
 
+echo "guide notebook — the tutorial ships with the notebook is removed when the project is opened\n";
+// The notebook every data project used to carry: the task text, a demo cell, a
+// solve() skeleton and a runner cell, plus one cell the learner wrote.
+$guideCells=[
+    ['cell_type'=>'markdown','metadata'=>[],'source'=>["# Title\n","\n","**دادهٔ ورودی:** x\n","\n","**خروجی:** y\n"]],
+    ['cell_type'=>'markdown','metadata'=>[],'source'=>["## دادهٔ تمرینی\n","\n","`request.json` را ببین.\n"]],
+    ['cell_type'=>'code','execution_count'=>null,'metadata'=>[],'outputs'=>[],'source'=>["import json\n","from pathlib import Path\n","\n","data = json.loads(Path('request.json').read_text())\n","print('کلیدهای ورودی:', list(data))\n"]],
+    ['cell_type'=>'markdown','metadata'=>[],'source'=>["## تابع حل\n"]],
+    ['cell_type'=>'code','execution_count'=>null,'metadata'=>[],'outputs'=>[],'source'=>["def solve(data):\n","    \"\"\"x\"\"\"\n","    raise NotImplementedError('این تابع را طبق مراحل کامل کن')\n"]],
+    ['cell_type'=>'markdown','metadata'=>[],'source'=>["## اجرا و بررسی\n"]],
+    ['cell_type'=>'code','execution_count'=>null,'metadata'=>[],'outputs'=>[],'source'=>["# noventix:runner — این سلول را نگه دار؛ ارزیاب آن را از کد جدا می‌کند.\n","print(1)\n"]],
+    ['cell_type'=>'code','execution_count'=>null,'metadata'=>[],'outputs'=>[],'source'=>["answer = 42\n"]],
+];
+$guideDoc=json_encode(['cells'=>$guideCells,'metadata'=>[],'nbformat'=>4,'nbformat_minor'=>5],JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR)."\n";
+// One copy per account and catalogue entry, so this reader starts from nothing.
+$guideUser=account('09993000011');
+$guideId=ws_create($guideUser,0,PROJECTS[1]['title'],101,[
+    'main.ipynb'=>['kind'=>'file','data'=>base64_encode($guideDoc)],
+    'request.json'=>['kind'=>'file','data'=>base64_encode('{}')],
+]);
+$opened=lp_upgrade_workspace($guideUser,ws_owned($guideUser,$guideId));
+$files=json_decode((string)$opened['files_json'],true,512,JSON_THROW_ON_ERROR);
+$document=json_decode((string)base64_decode($files['main.ipynb']['data'],true),true,512,JSON_THROW_ON_ERROR);
+$texts=array_map(static fn(array $cell):string => trim(implode('',(array)($cell['source'] ?? []))),$document['cells']);
+ok($texts===['answer = 42'],'the guide cells go and the code the learner wrote stays — kept: '.json_encode($texts,JSON_UNESCAPED_UNICODE));
+ok(($opened['entrypoint'] ?? '')==='main.ipynb','the project still opens on its notebook');
+$again=lp_upgrade_workspace($guideUser,$opened);
+ok((int)$again['revision']===(int)$opened['revision'],'opening it again writes nothing new');
+archive($guideUser,$guideId);
+// A project created today ships an empty notebook and has nothing to remove.
+$freshUser=account('09993000012');
+$freshId=ws_create($freshUser,0,PROJECTS[2]['title'],102,lp_starter(PROJECTS[2]));
+$fresh=ws_owned($freshUser,$freshId);
+$freshBefore=(int)$fresh['revision'];
+$fresh=lp_upgrade_workspace($freshUser,$fresh);
+$freshDoc=json_decode((string)base64_decode(json_decode((string)$fresh['files_json'],true,512,JSON_THROW_ON_ERROR)['main.ipynb']['data'],true),true,512,JSON_THROW_ON_ERROR);
+ok((int)$fresh['revision']===$freshBefore && count($freshDoc['cells'])===1 && trim((string)implode('',(array)($freshDoc['cells'][0]['source'] ?? [])))==='','a project created today keeps its one empty cell untouched');
+archive($freshUser,$freshId);
+
 echo "saving — a library project is saved once and never duplicated\n";
 $saver=account('09993000002');
 $first=ws_create($saver,0,PROJECTS[3]['title'],103,lp_starter(PROJECTS[3]));

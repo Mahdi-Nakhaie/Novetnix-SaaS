@@ -346,6 +346,7 @@
   // create a file), so they are all wired rather than only the last one found.
   const actionNodes = Array.from(root.querySelectorAll('[data-ws-action]'));
   const buttons = Object.fromEntries(actionNodes.map(node => [node.dataset.wsAction, node]));
+  const assessNodes = actionNodes.filter(node => node.dataset.wsAction === 'assess');
   let files = {}, selected = '', revision = 0, ready = false, runner = false;
   // Unsaved text is held per file, not per editor widget: switching tabs or
   // closing one must never drop what was typed in another.
@@ -896,7 +897,9 @@
     setActionLabel(buttons.run, active() ? 'بررسی وضعیت اجرا' : requestKey ? 'تلاش مجدد' : budgetSpent ? 'سهمیهٔ اجرا تکمیل شد' : 'اجرا');
     buttons.cancel.disabled = !ready || locked || !active();
     if (termEl('stop')) termEl('stop').disabled = !ready || !active();
-    if (buttons.assess) buttons.assess.disabled = !ready || locked || !runner || active() || requestKey !== null;
+    // The toolbar and the notebook each carry an assessment control; both have
+    // to follow the same readiness, not just the last one found.
+    assessNodes.forEach(button => { button.disabled = !ready || locked || !runner || active() || requestKey !== null; });
     buttons.apply.disabled = !ready || locked || active() || dirty || !result || !['succeeded', 'program_error'].includes(result.state) || result.revision !== revision;
     // Rename and delete live in the explorer's context menu now; the toolbar
     // keeps them for the tree's own keyboard users only when they exist.
