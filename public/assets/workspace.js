@@ -481,6 +481,9 @@
   }
   function showPane(name) {
     if (!selectPane(name)) return;
+    // A gallery is built when its tab is opened, not for every file change: the
+    // badges already say how many files there are without decoding a picture.
+    if (name === 'charts' || name === 'images') renderGallery(name);
     openBottom();
     refreshActivity();
     if (window.innerWidth <= 900) setMobileView('bottom');
@@ -548,7 +551,11 @@
     artifactUrls.forEach(url => URL.revokeObjectURL(url)); artifactUrls = [];
     const gallery = root.querySelector('[data-ws-plots]'); gallery.replaceChildren();
     for (const [name, file] of Object.entries(items || {})) {
-      if (file.kind !== 'file' || !/\.png$/i.test(name)) continue;
+      // A picture the project already held is not a chart the run produced:
+      // only the root (where older projects save chart.png) and the chart
+      // folder are shown here. Input and output pictures live in their own
+      // gallery instead.
+      if (file.kind !== 'file' || !/\.png$/i.test(name) || name.startsWith('inputs/') || name.startsWith('outputs/images/')) continue;
       const url = pngUrl(file.data); if (!url) continue;
       artifactUrls.push(url);
       const card = document.createElement('figure');
@@ -570,6 +577,162 @@
     if (!artifactUrls.length) { const empty = document.createElement('p'); empty.className = 'ws-plots-empty'; empty.textContent = 'نموداری در خروجی این اجرا وجود ندارد. نمودار را باز نگه دار یا با plt.savefig("chart.png") ذخیره کن.'; gallery.append(empty); }
     return artifactUrls.length;
   }
+
+  /* ---- Charts and Images galleries ---------------------------------------
+     The project's own files are the catalogue. A chart is a file under
+     outputs/charts/; a picture is a file under inputs/images/ or
+     outputs/images/. The folder is the contract, not the extension, so a
+     screenshot dropped into a data folder is not presented as a chart. Every
+     action is real: preview and download read the project file, delete is the
+     same server operation the explorer uses, and refresh asks the server. */
+  const GALLERIES = {
+    charts: {dirs: ['outputs/charts/'], formats: ['png', 'svg', 'pdf']},
+    images: {dirs: ['inputs/images/', 'outputs/images/'], formats: ['png', 'jpg', 'jpeg', 'webp', 'bmp']},
+  };
+  const galleryUrls = {charts: [], images: []};
+  function galleryFormat(name) {
+    const ext = String(name).split('.').pop().toLowerCase();
+    return ext === 'jpeg' ? 'jpg' : ext;
+  }
+  function galleryEntries(kind) {
+    const spec = GALLERIES[kind];
+    return Object.entries(files)
+      .filter(([path, item]) => item.kind === 'file' && spec.dirs.some(dir => path.startsWith(dir)) && spec.formats.includes(galleryFormat(path)))
+      .map(([path, item]) => ({path, item, format: galleryFormat(path)}))
+      .sort((a, b) => a.path.localeCompare(b.path));
+  }
+  function galleryBytes(data) {
+    try { return Uint8Array.from(atob(data), c => c.charCodeAt(0)); } catch (_) { return null; }
+  }
+  // Dimensions come from the file's own header, so the gallery reports what the
+  // picture really is instead of guessing from its name.
+  function gallerySize(bytes, format) {
+    if (!bytes) return null;
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    if (format === 'png' && bytes.length >= 24 && bytes[0] === 137 && bytes[1] === 80)
+      return {width: view.getUint32(16), height: view.getUint32(20)};
+    if (format === 'bmp' && bytes.length >= 26 && bytes[0] === 66 && bytes[1] === 77)
+      return {width: Math.abs(view.getInt32(18, true)), height: Math.abs(view.getInt32(22, true))};
+    if (format === 'jpg' && bytes.length > 4 && bytes[0] === 0xff && bytes[1] === 0xd8) {
+      let at = 2;
+      while (at + 9 < bytes.length) {
+        if (bytes[at] !== 0xff) { at += 1; continue; }
+        const marker = bytes[at + 1];
+        const length = view.getUint16(at + 2);
+        if (marker >= 0xc0 && marker <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(marker))
+          return {width: view.getUint16(at + 7), height: view.getUint16(at + 5)};
+        at += 2 + length;
+      }
+    }
+    if (format === 'webp' && bytes.length >= 30 && String.fromCharCode(...bytes.slice(12, 16)) === 'VP8X')
+      return {width: 1 + (bytes[24] | bytes[25] << 8 | bytes[26] << 16), height: 1 + (bytes[27] | bytes[28] << 8 | bytes[29] << 16)};
+    return null;
+  }
+  function galleryMime(format) {
+    return {png: 'image/png', jpg: 'image/jpeg', webp: 'image/webp', bmp: 'image/bmp', svg: 'image/svg+xml', pdf: 'application/pdf'}[format] || '';
+  }
+  function galleryCount(kind) {
+    return galleryEntries(kind).length;
+  }
+  function galleryBadges() {
+    const charts = root.querySelector('[data-ws-chart-count]'), images = root.querySelector('[data-ws-image-count]');
+    if (charts) charts.textContent = galleryCount('charts').toLocaleString('fa-IR');
+    if (images) images.textContent = galleryCount('images').toLocaleString('fa-IR');
+  }
+  function renderGallery(kind) {
+    const grid = root.querySelector('[data-ws-gallery-grid="' + kind + '"]');
+    if (!grid) return 0;
+    galleryUrls[kind].forEach(url => URL.revokeObjectURL(url));
+    galleryUrls[kind] = [];
+    grid.replaceChildren();
+    const entries = galleryEntries(kind);
+    const empty = root.querySelector('[data-ws-gallery-empty="' + kind + '"]');
+    if (empty) empty.hidden = entries.length > 0;
+    for (const entry of entries) {
+      const bytes = galleryBytes(entry.item.data);
+      const mime = galleryMime(entry.format);
+      const url = bytes && mime ? URL.createObjectURL(new Blob([bytes], {type: mime})) : null;
+      if (url) galleryUrls[kind].push(url);
+      const card = document.createElement('figure');
+      card.className = 'ws-gallery-card';
+      card.dataset.path = entry.path;
+      if (url && entry.format !== 'pdf') {
+        // The picture itself opens the full-size preview; SVG is shown through
+        // an <img>, which never runs a script inside the file.
+        const image = document.createElement('img');
+        image.src = url; image.alt = entry.path; image.loading = 'lazy';
+        const open = document.createElement('button');
+        open.type = 'button'; open.className = 'ws-plot-card-button';
+        open.setAttribute('aria-label', 'بزرگ‌نمایی ' + entry.path);
+        open.append(image);
+        open.addEventListener('click', () => openPlot(url, entry.path));
+        card.append(open);
+      } else {
+        const file = document.createElement('div');
+        file.className = 'ws-gallery-card__file';
+        file.textContent = entry.format.toUpperCase();
+        card.append(file);
+      }
+      const caption = document.createElement('figcaption');
+      const name = document.createElement('span');
+      name.className = 'ws-gallery-card__name';
+      name.textContent = entry.path.split('/').pop(); name.title = entry.path; name.dir = 'ltr';
+      const facts = document.createElement('span');
+      facts.className = 'ws-gallery-card__facts';
+      const size = gallerySize(bytes, entry.format);
+      const kilobytes = Math.max(1, Math.round((entry.item.data.length * 3) / 4 / 1024));
+      facts.textContent = [entry.format.toUpperCase(), size ? size.width + '×' + size.height : '', kilobytes.toLocaleString('fa-IR') + ' KB'].filter(Boolean).join(' · ');
+      const actions = document.createElement('span');
+      actions.className = 'ws-gallery-card__actions';
+      const download = document.createElement('a');
+      download.href = '/workspace/download?id=' + project + '&file=' + encodeURIComponent(entry.path);
+      download.download = entry.path.split('/').pop(); download.textContent = 'دانلود';
+      actions.append(download);
+      // An input picture is the learner's source and is never deleted from
+      // here; only what the project produced can be removed.
+      if (entry.path.startsWith('outputs/')) {
+        const remove = document.createElement('button');
+        remove.type = 'button'; remove.className = 'ws-text-link ws-gallery-card__remove'; remove.textContent = 'حذف';
+        remove.dataset.wsGalleryRemove = '';
+        remove.setAttribute('aria-label', 'حذف ' + entry.path);
+        remove.addEventListener('click', () => removeGalleryFile(kind, entry.path));
+        actions.append(remove);
+      }
+      caption.append(name, facts, actions);
+      card.append(caption);
+      grid.append(card);
+    }
+    galleryBadges();
+    return entries.length;
+  }
+  async function removeGalleryFile(kind, path) {
+    const accepted = await askConfirm({title: 'حذف خروجی', body: 'فایل «' + path + '» از پروژه حذف می‌شود. نسخهٔ قبلی در تاریخچه باقی می‌ماند.', confirm: 'حذف'});
+    if (!accepted) return;
+    try { await fsOp('delete', {path, recursive: '0'}); }
+    catch (error) { message('حذف انجام نشد: ' + error.message, 'error'); return; }
+    renderGallery(kind);
+  }
+  async function refreshGallery(kind) {
+    const status = root.querySelector('[data-ws-gallery-status="' + kind + '"]');
+    if (status) status.textContent = 'در حال خواندن پروژه از سرور…';
+    try {
+      const state = await request('/workspace/data?id=' + project);
+      // An unsaved edit belongs to this tab; it is not overwritten just to
+      // refresh a list. The gallery still re-reads what this tab holds.
+      if (!dirty) {
+        files = {...state.files};
+        revision = state.revision;
+        datasetPaths = new Set(state.dataset_paths || []);
+      }
+      const count = renderGallery(kind);
+      if (status) status.textContent = dirty
+        ? 'تغییرات ذخیره‌نشده در این فهرست دیده نمی‌شود؛ ابتدا ذخیره کن.'
+        : count.toLocaleString('fa-IR') + ' فایل از سرور خوانده شد.';
+    } catch (error) {
+      if (status) status.textContent = error.message;
+    }
+  }
+  root.querySelectorAll('[data-ws-gallery-refresh]').forEach(button => button.addEventListener('click', () => refreshGallery(button.dataset.wsGalleryRefresh)));
   let versionsRefresh = null;
   // Set by the version panel: a commit invalidates the list it already loaded.
   let versionsInvalidate = null;
@@ -580,6 +743,10 @@
   let multiFileState = null, runBudget = null, planInfo = null, capabilities = null, planStatus = null;
   let usageSnapshot = null, usageAt = 0, versionPolicy = null, terminalPolicy = null, projectCounts = null;
   let challengeInfo = null;
+  // The file the server says this project is graded on. The assessment button
+  // always uses it, never the file open in the pane: a notebook challenge is
+  // graded on the notebook even while another tab is in front.
+  let projectEntry = '';
   // The server decides multi-file access; the editor only reports it, so a
   // plan change is never something the browser can talk its way around.
   function renderMultiFile(info) {
@@ -662,6 +829,10 @@
   // surface, so neither may be picked as "the file to open" by default.
   const editableFile = name => Boolean(name && files[name]?.kind === 'file' && !binary(name) && !notebookFile(name));
   const firstEditableFile = () => openFiles.find(editableFile) || Object.keys(files).find(editableFile) || '';
+  // A notebook project opens on its notebook, so the fallbacks that used to
+  // insist on a text file accept one too — a picture still never does.
+  const openableFile = name => Boolean(name && files[name]?.kind === 'file' && !binary(name));
+  const firstOpenableFile = () => openFiles.find(openableFile) || Object.keys(files).find(openableFile) || '';
   const pathValid = path => typeof path === 'string' && path.length <= 160 && /^[A-Za-z0-9_][A-Za-z0-9_. /-]*$/.test(path) && path.split('/').every(p => p && !p.startsWith('.') && p.trim() === p);
   // Run acts on the file in the pane the reader is working in. The path is the
   // identity: a name typed into a field, the last tab opened, or a fixed
@@ -670,6 +841,13 @@
   function runTarget() {
     const path = panePath();
     return path && files[path]?.kind === 'file' && /\.py$/i.test(path) ? path : '';
+  }
+  // The assessment's file is the project's declared entry — main.py for a
+  // Python project, the notebook for a machine-learning, data-analysis or
+  // image-processing one. The server refuses any other name, so a challenge is
+  // never graded against a file the learner did not work in.
+  function assessTarget() {
+    return projectEntry && files[projectEntry]?.kind === 'file' ? projectEntry : 'main.py';
   }
   function renderRunTarget() {
     if (!runFile) return;
@@ -1017,6 +1195,9 @@
   }
   function renderTree() {
     tree.replaceChildren();
+    // The dock's two gallery badges count the same manifest the tree shows, so
+    // they move with every create, rename, delete and save.
+    galleryBadges();
     renameField = null;
     const sortMode = treeSortMode();
     const allNames = Object.keys(files).sort(treeCompare(sortMode));
@@ -1206,10 +1387,13 @@
     renderPlanStatus();
     renderUsage();
     renderProblemCount();
-    // The first thing on screen is a file the editor can edit. A project whose
-    // first entry is a chart or a notebook used to open straight into that
-    // surface, which on a phone looks like the code editor turned into a picture.
-    select(editableFile('main.py') ? 'main.py' : firstEditableFile() || Object.keys(files)[0] || '');
+    // The project's declared entry file opens first — main.py for a Python
+    // project, the guided notebook for a machine-learning, data-analysis or
+    // image-processing one. A project without that file falls back to a text
+    // file, so a chart or a notebook is never opened by accident.
+    const entry = typeof state.entrypoint === 'string' && files[state.entrypoint]?.kind === 'file' ? state.entrypoint : '';
+    projectEntry = entry;
+    select(entry || (editableFile('main.py') ? 'main.py' : firstEditableFile() || Object.keys(files)[0] || ''));
     message('نسخه ' + revision.toLocaleString('fa-IR') + ' از سرور باز شد.' + (runner ? '' : ' موتور اجرا راه‌اندازی نشده است؛ ذخیره فایل‌ها فعال است.'));
     refreshButtons();
     probeRuntime();
@@ -1368,7 +1552,7 @@
   async function startRun(command = '', assess = false) {
     if (runId) { await poll(); return; }
     if (!requestKey) {
-      const target = assess ? 'main.py' : runTarget();
+      const target = assess ? assessTarget() : runTarget();
       if (!command && !assess && !target) {
         // The refusal names what is wrong with the file that is open, instead
         // of a generic "choose a valid Python file" that leaves the reader
@@ -1379,6 +1563,11 @@
         throw new Error('فایل فعال «' + path + '» پایتون نیست؛ فایلی با پسوند .py را باز کن؛ نوتبوک‌ها با دکمه‌های اجرای سلول اجرا می‌شوند.');
       }
       if (!command && multiFileState?.blocked) throw new Error('پروژه چندفایلی از سقف پلن شما بیشتر است؛ اجرا با فایل‌های کمتر یا ارتقای پلن ممکن است.');
+      // An assessment grades the project's own file, so a notebook project is
+      // opened and its file written before the run: the graded snapshot is then
+      // exactly the file the reader sees, and the reward can be claimed against
+      // it even when the reader pressed the button from another tab.
+      if (assess && notebookFile(target) && target !== selected) select(target);
       await save(); requestKey = crypto.randomUUID(); pendingEntry = target; pendingCommand = command; pendingAssess = assess; termOwned = Boolean(command);
     }
     const state = await request('/workspace/run', form({request_key: requestKey, entrypoint: pendingEntry, terminal_command: pendingCommand, assess: pendingAssess ? '1' : '0'}));
@@ -1641,6 +1830,18 @@
       termPush('هر فرمان در مفسر تازه اجرا می‌شود؛ متغیرهای فرمان قبلی بین فرمان‌ها باقی نمی‌مانند.', 'note');
     termPush('[' + (labels[state.state] || state.state) + ' · exit ' + (state.exit_code ?? '—') + ' · ' + elapsed + ']', 'note');
     termTimeoutNote(state.state);
+    // A command that changed the project's files says so. The change is real in
+    // the sandbox but is committed by the same explicit apply every run uses,
+    // so the reader is told where that control is instead of hunting for a file
+    // that the explorer does not show yet.
+    const returned = state.files || {};
+    const changed = Object.keys(returned).some(path => {
+      const before = files[path];
+      if (!before) return true;
+      if (before.kind !== returned[path].kind) return true;
+      return before.kind === 'file' && before.data !== returned[path].data;
+    });
+    if (changed) termPush('فایل‌های پروژه با این فرمان تغییر کردند؛ برای دیدن آن‌ها در Explorer دکمهٔ «ذخیرهٔ خروجی‌ها» را در تب Output بزن.', 'note');
     termReset();
     termRefreshQuota();
   }
@@ -3770,9 +3971,9 @@
     const view = button.dataset.wsMobileView;
     // The editor button asks for the code surface. A picture left open from the
     // explorer is not code, so the view falls back to the last file the editor
-    // can edit instead of showing the same image again.
-    if (view === 'editor' && selected && !editableFile(selected)) {
-      const fallback = firstEditableFile();
+    // can show — a notebook included — instead of showing the same image again.
+    if (view === 'editor' && selected && !openableFile(selected)) {
+      const fallback = firstOpenableFile();
       if (fallback) select(fallback);
     }
     setMobileView(view);
@@ -3780,7 +3981,7 @@
   // The preview covers the code frame, so it carries its own way back: without
   // one, a phone reader who opened a chart has no control that returns to code.
   root.querySelector('[data-ws-image-back]')?.addEventListener('click', () => {
-    const fallback = firstEditableFile();
+    const fallback = firstOpenableFile();
     if (fallback) select(fallback);
     else message('در این پروژه فایل متنی برای ویرایش نیست.', 'warning');
   });
@@ -4009,6 +4210,17 @@
     if (end < 0) end = text.length;
     const line = text.slice(start, end);
     code.setRangeText('\n' + line, end, end, 'end');
+    markDirty(); updateLines(); cursorLabel();
+  }
+  // Ctrl+Shift+K removes the line the caret is on, or every line the selection
+  // touches, and leaves the caret where the first removed line began.
+  function deleteLine() {
+    const text = code.value;
+    const start = text.lastIndexOf('\n', Math.max(0, code.selectionStart - 1)) + 1;
+    let end = text.indexOf('\n', code.selectionEnd);
+    end = end < 0 ? text.length : end + 1;
+    code.setRangeText('', start, end, 'end');
+    code.setSelectionRange(start, Math.min(start, code.value.length));
     markDirty(); updateLines(); cursorLabel();
   }
   function moveLine(direction) {
@@ -4727,6 +4939,9 @@
     const key = event.key.toLowerCase();
     if (mod && !event.shiftKey && key === 'g') { event.preventDefault(); openGoto(); return; }
     if (mod && event.shiftKey && key === 'd') { event.preventDefault(); duplicateLine(); return; }
+    if (mod && event.shiftKey && key === 'k') { event.preventDefault(); deleteLine(); return; }
+    if (mod && !event.shiftKey && key === 'd') { event.preventDefault(); selectOccurrences(); return; }
+    if (mod && !event.shiftKey && key === 'h') { event.preventDefault(); act('find'); replaceInput?.focus(); return; }
     if (mod && !event.shiftKey && event.key === '/') { event.preventDefault(); toggleComment(); return; }
     if (mod && event.shiftKey && key === 'l') { event.preventDefault(); selectOccurrences(); return; }
     if (event.altKey && !mod && event.key === 'ArrowUp') { event.preventDefault(); moveLine(-1); return; }

@@ -9,11 +9,15 @@ FILE_COUNT = 100
 # It was missing here while the workspace already allowed it, so one .ipynb in a
 # project made every run and every kernel start fail as an invalid request —
 # the payload, not the code, was being refused.
-EXTENSIONS = {'py', 'ipynb', 'txt', 'csv', 'json', 'md', 'png', 'joblib', 'pkl', 'npy', 'npz'}
+# Image formats the workspace itself opens in its picture preview. They are
+# accepted as project files so an image-processing project can carry its own
+# inputs and write its outputs back into the same project.
+EXTENSIONS = {'py', 'ipynb', 'txt', 'csv', 'json', 'md', 'png', 'jpg', 'jpeg',
+              'webp', 'bmp', 'joblib', 'pkl', 'npy', 'npz'}
 PACKAGES = {'numpy': '2.2.3', 'pandas': '2.2.3', 'scipy': '1.15.2',
             'scikit-learn': '1.6.1', 'matplotlib': '3.10.1', 'joblib': '1.4.2',
             'seaborn': '0.13.2', 'sympy': '1.13.3', 'networkx': '3.4.2',
-            'openpyxl': '3.1.5', 'requests': '2.32.3'}
+            'openpyxl': '3.1.5', 'requests': '2.32.3', 'pillow': '13.0.0'}
 
 
 def valid_path(path):

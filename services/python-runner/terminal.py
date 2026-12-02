@@ -1,34 +1,48 @@
 import ast
+import fnmatch
 import importlib.metadata
 import os
 import pathlib
 import runpy
 import shlex
+import shutil
 import subprocess
 import sys
+
+# The terminal program is injected into the project as noventix_terminal.py and
+# runs from there, where policy.py does not exist; inside the image it does. The
+# fallback mirrors policy.EXTENSIONS so `touch` refuses a file the workspace
+# could not save back either way.
+try:
+    from policy import EXTENSIONS
+except ImportError:  # injected into a project, not imported from the image
+    EXTENSIONS = {'py', 'ipynb', 'txt', 'csv', 'json', 'md', 'png', 'jpg', 'jpeg',
+                  'webp', 'bmp', 'joblib', 'pkl', 'npy', 'npz'}
 
 # The terminal is a Python prompt inside the sandbox, not a Linux shell. A line
 # is first matched against the small set of helper commands below; anything else
 # is handed to a fresh Python interpreter. Nothing here reaches a host shell:
 # helpers are implemented in this file, and Python runs as a child process with
 # `-I -B`, inside the container the runner already isolated.
-HELPERS = {'python', 'python3', 'pip', 'ls', 'dir', 'cat', 'type', 'pwd', 'cd', 'help'}
+HELPERS = {'python', 'python3', 'pip', 'ls', 'dir', 'cat', 'type', 'pwd', 'cd', 'help',
+           'mkdir', 'touch', 'cp', 'mv', 'head', 'tail', 'tree', 'find', 'grep', 'wc'}
 
 # Verbs a shell would have and this terminal deliberately does not. Naming them
-# turns "NameError: name 'mkdir' is not defined" into a sentence that says what
-# to use instead.
+# turns "NameError: name 'rm' is not defined" into a sentence that says what to
+# use instead. The file commands that *are* supported are in HELPERS above.
 SHELL_ONLY = {
-    'mkdir', 'rmdir', 'rm', 'mv', 'cp', 'touch', 'ln', 'chmod', 'chown', 'find',
-    'grep', 'sed', 'awk', 'head', 'tail', 'wc', 'sort', 'uniq', 'echo', 'export',
-    'unset', 'source', 'env', 'which', 'whereis', 'ps', 'kill', 'pkill', 'df',
-    'du', 'free', 'top', 'curl', 'wget', 'git', 'sudo', 'su', 'apt', 'apt-get',
+    'rmdir', 'rm', 'ln', 'chmod', 'chown', 'sed', 'awk', 'sort', 'uniq', 'echo',
+    'export', 'unset', 'source', 'env', 'which', 'whereis', 'ps', 'kill', 'pkill',
+    'df', 'du', 'free', 'top', 'curl', 'wget', 'git', 'sudo', 'su', 'apt', 'apt-get',
     'docker', 'bash', 'sh', 'zsh', 'node', 'npm', 'yarn', 'conda', 'tar', 'zip',
     'unzip', 'ssh', 'scp', 'nano', 'vim', 'vi', 'make', 'gcc', 'history', 'exit',
 }
 
 # Shell operators are rejected only for helper commands, where they would mean
-# "chain another command". Python code is free to contain any character.
-OPERATORS = {c for c in ';&|<>`$(){}[]*?!~\\\n'}
+# "chain another command". Python code is free to contain any character. `*` and
+# `?` are not in this set: with no shell in front of the command they are only a
+# name pattern for `find -name`, never a second command.
+OPERATORS = {c for c in ';&|<>`$(){}[]!~\\\n'}
 
 # The sandbox mounts the project at /workspace and every command runs inside it.
 # A command may move within that tree, never outside it: every path is resolved
@@ -51,19 +65,30 @@ Python
   interpreter, so `x = 10` followed by `print(x)` raises NameError.
 
 Files (inside the project only)
-  ls [path]                 list a project folder
-  cat <file>                print a project file (1 MB limit)
-  cd <dir>                  change this session's directory
   pwd                       print the absolute working directory
+  ls [-a] [-l] [path]       list a project folder
+  tree [path]               the project tree, folders first
+  cd <dir>                  change this session's directory
+  mkdir [-p] <dir>          create a folder (with -p, its parents too)
+  touch <file>              create an empty file, or update its timestamp
+  cat <file>                print a project file (1 MB limit)
+  head [-n N] <file>        the first N lines (10 by default)
+  tail [-n N] <file>        the last N lines
+  cp <source> <target>      copy a file or a folder
+  mv <source> <target>      move or rename a file or a folder
+  wc <file>                 lines, words and bytes
+  find [path] [-name PAT]   list project files, optionally by name pattern
+  grep [-n] <text> <path>   find a line of text in files (folders included)
 
 Runtime
   pip list                  installed packages
   pip install <package>     refused: the sandbox has no network
   help                      this text
 
-Not available: mkdir, rm, mv, cp, echo, grep, pipes (|), redirection (>), &.
-Use Python instead — os.makedirs, shutil, pathlib. Each command runs in the
-isolated runtime under your plan's time and memory ceiling.'''
+Not available: rm, echo, pipes (|), redirection (>), &, and running other
+shells. Use Python instead — os.remove, pathlib, shutil. Every command runs in
+the isolated runtime under your plan's time and memory ceiling, and changes to
+project files are saved back to your workspace when the command ends.'''
 
 
 # A refused or failed command is reported the way a shell reports it: one line
@@ -181,6 +206,35 @@ def dispatch(command):
     run_python(command)
 
 
+# A listing, a search or a tree is a summary, not a dump: past this many lines
+# the command says so and stops, so one recursive grep cannot flood the panel.
+MAX_LINES = 500
+
+
+def _walk(base):
+    """Every file and folder under `base`, folders before files, bounded by the
+    caller. Symlinks are skipped so a loop cannot run forever, and the terminal's
+    own entrypoint is never listed."""
+    for item in sorted(base.iterdir(), key=lambda p: (not p.is_dir(), p.name.lower())):
+        if item.is_symlink():
+            continue
+        if item.name == INTERNAL and item.parent == ROOT:
+            continue
+        yield item
+        if item.is_dir():
+            yield from _walk(item)
+
+
+def _flags(args):
+    """Split leading short options from the operands: ({'a','l'}, rest)."""
+    letters, rest = set(), list(args)
+    while rest and rest[0].startswith('-') and rest[0] != '-':
+        option = rest.pop(0)
+        for letter in option[1:]:
+            letters.add(letter)
+    return letters, rest
+
+
 def helper(args):
     verb, *args = args
     if verb not in HELPERS:
@@ -191,6 +245,41 @@ def helper(args):
         if not candidate.is_relative_to(ROOT):
             raise ValueError('Only project-relative paths are allowed.')
         return candidate
+
+    def internal(target):
+        return target.name == INTERNAL and target.parent == ROOT
+
+    def existing(value):
+        target = path(value)
+        if not target.exists():
+            raise ValueError('No such file or folder: ' + value)
+        if internal(target):
+            raise ValueError('This file is internal to the terminal.')
+        return target
+
+    def readable(value):
+        target = existing(value)
+        if target.is_file() and target.stat().st_size > 1048576:
+            raise ValueError('File is too large.')
+        return target
+
+    def creatable(value, folder=False):
+        target = path(value)
+        if internal(target):
+            raise ValueError('This file is internal to the terminal.')
+        if not target.parent.is_dir():
+            raise ValueError('The folder above ' + value + ' does not exist; create it first.')
+        if not folder and not target.is_dir() and target.suffix.lower().lstrip('.') not in EXTENSIONS:
+            raise ValueError('Unsupported file type: ' + value + '. Use one of: '
+                             + ', '.join(sorted(EXTENSIONS)) + '.')
+        return target
+
+    def lines_of(value):
+        target = readable(value)
+        if target.is_dir():
+            raise ValueError('This command reads a file, not a folder: ' + value)
+        text = target.read_bytes().decode('utf-8', 'replace')
+        return text.splitlines()
 
     # The project's own entrypoints are run the way `python path/script.py` runs
     # them in a shell, so sibling imports and `open('data.csv')` work.
@@ -210,28 +299,52 @@ def helper(args):
             print(sys.version.split()[0])
         elif args == ['-m', 'pip', 'list']:
             return helper(['pip', 'list'])
+        elif args == ['-m', 'pytest']:
+            raise ValueError('pytest is not installed. Write asserts in a script and run it with python.')
         else:
             raise ValueError('Use python main.py, python --version or python -c "code".')
-    elif verb in ('ls', 'dir') and len(args) <= 1:
-        if args and args[0].startswith('-'):
-            raise ValueError('ls shows names only and takes no options; give it an optional folder.')
-        for item in sorted(path(args[0] if args else '.').iterdir()):
-            if item.name == INTERNAL:
-                continue
-            print(item.name + ('/' if item.is_dir() else ''))
-    elif verb in ('cat', 'type') and len(args) == 1:
-        if args[0].startswith('-'):
-            raise ValueError('cat prints a whole file and takes no options.')
-        target = path(args[0])
-        if target.name == INTERNAL and target.parent == ROOT:
-            raise ValueError('This file is internal to the terminal.')
-        if target.stat().st_size > 1048576:
-            raise ValueError('File is too large.')
-        # Datasets have no encoding guarantee, so decode defensively instead of
-        # failing a legitimate CSV read on one undecodable byte.
-        print(target.read_bytes().decode('utf-8', 'replace'), end='')
-    elif verb == 'pwd' and not args:
-        print(display(relative(pathlib.Path.cwd())))
+    elif verb in ('ls', 'dir'):
+        flags, operands = _flags(args)
+        if flags - {'a', 'l'}:
+            raise ValueError('ls takes -a (all) and -l (long) only.')
+        if len(operands) > 1:
+            raise ValueError('ls takes one folder.')
+        folder = path(operands[0] if operands else '.')
+        if not folder.is_dir():
+            raise ValueError('Not a folder: ' + operands[0])
+        entries = sorted(folder.iterdir(), key=lambda p: (not p.is_dir(), p.name.lower()))
+        entries = [item for item in entries if not (item.name == INTERNAL and item.parent == ROOT)]
+        if not flags & {'a'}:
+            entries = [item for item in entries if not item.name.startswith('.')]
+        for item in entries[:MAX_LINES]:
+            suffix = '/' if item.is_dir() else ''
+            if 'l' in flags:
+                size = '-' if item.is_dir() else str(item.stat().st_size)
+                print(size.rjust(9) + '  ' + item.name + suffix)
+            else:
+                print(item.name + suffix)
+        if len(entries) > MAX_LINES:
+            print('… ' + str(len(entries) - MAX_LINES) + ' more; list a folder to narrow it.')
+    elif verb == 'tree' and len(args) <= 1:
+        folder = path(args[0] if args else '.')
+        if not folder.is_dir():
+            raise ValueError('Not a folder: ' + (args[0] if args else '.'))
+        print(display(relative(folder)) + '/')
+        shown = 0
+
+        def branch(current, prefix):
+            nonlocal shown
+            items = list(_walk(current))
+            for index, item in enumerate(items):
+                if shown >= MAX_LINES:
+                    return
+                last = index == len(items) - 1
+                print(prefix + ('└── ' if last else '├── ') + item.name + ('/' if item.is_dir() else ''))
+                shown += 1
+                if item.is_dir():
+                    branch(item, prefix + ('    ' if last else '│   '))
+
+        branch(folder, '')
     elif verb == 'cd' and len(args) == 1:
         target = path(args[0])
         if not target.is_dir():
@@ -240,6 +353,135 @@ def helper(args):
         return relative(target)
     elif verb == 'cd':
         raise ValueError('cd takes exactly one folder, for example: cd datasets')
+    elif verb == 'pwd' and not args:
+        print(display(relative(pathlib.Path.cwd())))
+    elif verb == 'mkdir':
+        flags, operands = _flags(args)
+        if flags - {'p'}:
+            raise ValueError('mkdir takes -p (create parents) only.')
+        if not operands:
+            raise ValueError('mkdir needs a folder name.')
+        for name in operands:
+            target = path(name)
+            if internal(target):
+                raise ValueError('This file is internal to the terminal.')
+            if 'p' in flags:
+                target.mkdir(parents=True, exist_ok=True)
+            else:
+                if target.exists():
+                    raise ValueError('Already exists: ' + name)
+                if not target.parent.is_dir():
+                    raise ValueError('The folder above ' + name + ' does not exist; use mkdir -p.')
+                target.mkdir()
+    elif verb == 'touch':
+        if not args:
+            raise ValueError('touch needs a file name.')
+        for name in args:
+            target = creatable(name)
+            if target.is_dir():
+                raise ValueError('This is a folder: ' + name)
+            target.touch()
+    elif verb in ('cat', 'type') and len(args) == 1:
+        if args[0].startswith('-'):
+            raise ValueError('cat prints a whole file and takes no options.')
+        # Datasets have no encoding guarantee, so decode defensively instead of
+        # failing a legitimate CSV read on one undecodable byte.
+        print(readable(args[0]).read_bytes().decode('utf-8', 'replace'), end='')
+    elif verb in ('head', 'tail'):
+        operands, count = list(args), 10
+        if operands[:1] == ['-n']:
+            if len(operands) < 3 or not operands[1].isdigit():
+                raise ValueError(verb + ' -n needs a number and a file.')
+            count, operands = int(operands[1]), operands[2:]
+        elif operands and operands[0].startswith('-'):
+            raise ValueError(verb + ' takes -n N only.')
+        if len(operands) != 1:
+            raise ValueError(verb + ' needs one file.')
+        body = lines_of(operands[0])
+        for line in body[:count] if verb == 'head' else body[-count:] if count else []:
+            print(line)
+    elif verb == 'wc' and len(args) == 1:
+        target = readable(args[0])
+        if target.is_dir():
+            raise ValueError('wc reads a file, not a folder.')
+        data = target.read_bytes()
+        text = data.decode('utf-8', 'replace')
+        print(str(len(text.splitlines())) + ' ' + str(len(text.split())) + ' ' + str(len(data)) + ' ' + args[0])
+    elif verb in ('cp', 'mv') and len(args) == 2:
+        source = existing(args[0])
+        target = path(args[1])
+        if internal(target):
+            raise ValueError('This file is internal to the terminal.')
+        if target.is_dir():
+            target = target / source.name
+        if not target.parent.is_dir():
+            raise ValueError('The folder above ' + args[1] + ' does not exist.')
+        if source.is_dir():
+            if target.exists():
+                raise ValueError('Already exists: ' + args[1])
+            if verb == 'cp':
+                shutil.copytree(source, target)
+            else:
+                shutil.move(str(source), str(target))
+        elif target.exists() and verb == 'cp':
+            raise ValueError('Already exists: ' + args[1] + '. Move it first or choose another name.')
+        elif target.is_dir():
+            raise ValueError('Cannot replace a folder with a file: ' + args[1])
+        elif verb == 'cp':
+            shutil.copy2(source, target)
+        else:
+            shutil.move(str(source), str(target))
+    elif verb in ('cp', 'mv'):
+        raise ValueError(verb + ' needs a source and a target.')
+    elif verb == 'find':
+        operands, pattern = list(args), None
+        if operands and operands[0] != '-name':
+            operands.pop(0)
+        if operands[:1] == ['-name']:
+            if len(operands) != 2:
+                raise ValueError('find -name needs a pattern.')
+            pattern, operands = operands[1], operands[2:]
+        if operands:
+            raise ValueError('find takes a folder and -name PATTERN.')
+        base = path(args[0]) if args and args[0] != '-name' else path('.')
+        if not base.exists():
+            raise ValueError('No such folder.')
+        shown = 0
+        for item in ([base] if base.is_file() else _walk(base)):
+            if pattern and not fnmatch.fnmatch(item.name, pattern):
+                continue
+            if shown >= MAX_LINES:
+                print('… more results; narrow the pattern.')
+                break
+            print(relative(item) or '.')
+            shown += 1
+    elif verb == 'grep':
+        operands, numbered = list(args), False
+        if operands[:1] == ['-n']:
+            numbered, operands = True, operands[1:]
+        if operands and operands[0].startswith('-'):
+            raise ValueError('grep takes -n (line numbers) only.')
+        if len(operands) < 2:
+            raise ValueError('grep needs a text and a file or folder.')
+        needle, shown = operands[0], 0
+        for name in operands[1:]:
+            base = existing(name)
+            for file in ([base] if base.is_file() else _walk(base)):
+                if file.is_dir() or file.is_symlink() or file.stat().st_size > 1048576:
+                    continue
+                try:
+                    text = file.read_bytes().decode('utf-8')
+                except UnicodeDecodeError:
+                    continue
+                where = relative(file)
+                for number, line in enumerate(text.splitlines(), 1):
+                    if needle not in line:
+                        continue
+                    if shown >= MAX_LINES:
+                        print('… more matches; narrow the search.')
+                        return None
+                    print((where + ':' + str(number) + ':' if numbered else where + ':') + line)
+                    shown += 1
     elif verb == 'pip' and args == ['list']:
         for package in sorted(importlib.metadata.distributions(), key=lambda p: p.metadata['Name'].lower()):
             print(package.metadata['Name'] + '==' + package.version)

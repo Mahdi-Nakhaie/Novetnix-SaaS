@@ -649,5 +649,24 @@ foreach ($widths as $width) {
         "{$width}px: an icon control keeps its square box");
 }
 
+echo "\ngalleries — charts and images are real dock views\n";
+foreach (['charts', 'images'] as $gallery) {
+    ok(str_contains($views, 'data-ws-bt="'.$gallery.'"'), $gallery.': the dock has its own tab');
+    ok(str_contains($views, 'data-ws-pane="'.$gallery.'"'), $gallery.': the tab owns a pane');
+    ok(str_contains($views, 'data-ws-gallery-grid="'.$gallery.'"'), $gallery.': the pane has a grid to fill');
+    ok(str_contains($views, 'data-ws-gallery-empty="'.$gallery.'"'), $gallery.': the pane has an empty state');
+    ok(str_contains($views, 'data-ws-gallery-refresh="'.$gallery.'"'), $gallery.': the pane can refresh from the server');
+}
+foreach ($widths as $width) {
+    ok(effective($rules, '.ws-gallery-card img', 'object-fit', $width) === 'contain',
+        "{$width}px: a gallery thumbnail keeps the picture's shape");
+    ok((px(effective($rules, '.ws-gallery-card img', 'height', $width)) ?? 0) >= 100.0,
+        "{$width}px: a gallery card has a readable preview");
+    ok(effective($rules, '.ws-gallery__grid', 'grid-template-columns', $width) !== null,
+        "{$width}px: gallery cards flow in a grid instead of one long row");
+    ok(effective($rules, '.ws-gallery', 'overflow', $width) === 'auto',
+        "{$width}px: many files scroll inside the pane");
+}
+
 echo "\n----------------------------------------\n{$pass} passed, {$fail} failed\n";
 exit($fail === 0 ? 0 : 1);

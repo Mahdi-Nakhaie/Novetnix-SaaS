@@ -92,7 +92,26 @@ STATE = {
     'busy': False,
     'interrupted': False,
     'execution_count': 0,
+    # Pictures a cell asked for with display(), in the order it asked. A figure
+    # left open by matplotlib joins the same list when the cell ends, so the
+    # notebook shows the pictures in the order the cell produced them.
+    'displays': [],
 }
+
+def _store_display(data):
+    """Add one picture to this cell's output, up to the cell's image budget."""
+    if len(STATE['displays']) >= MAX_IMAGES:
+        return
+    STATE['displays'].append({'name': 'display-' + str(len(STATE['displays']) + 1) + '.png',
+                              'data': base64.b64encode(data).decode('ascii')})
+
+
+try:  # the image ships this compatibility module beside the kernel
+    from IPython import display as _ipython_display
+    _ipython_display._set_before(lambda: _flush_figures(STATE['displays']))
+    _ipython_display._set_sink(_store_display)
+except ImportError:  # pragma: no cover - a checkout without the module
+    _ipython_display = None
 
 
 def _on_sigint(signum, frame):
@@ -121,25 +140,25 @@ def user_traceback(error):
     return ''.join(traceback.format_exception(type(error), error, frame if frame is not None else error.__traceback__))
 
 
-def collect_images():
-    """Figures a cell left open, as base64 PNGs.
+def _flush_figures(images):
+    """Append the figures a cell left open to `images`, as base64 PNGs.
 
     matplotlib is only inspected when the cell already imported it, so this
     never adds an import the runtime did not ask for. Every figure is closed
     afterwards, so the next cell does not inherit a picture its author has
-    already seen.
+    already seen. A figure that no longer fits the cell's image budget is left
+    closed rather than reported as a missing one.
     """
     pyplot = sys.modules.get('matplotlib.pyplot')
     if pyplot is None:
-        return []
-    images = []
+        return
     try:
         for number in pyplot.get_fignums():
+            if len(images) >= MAX_IMAGES:
+                break
             figure = pyplot.figure(number)
             if not figure.axes:
                 continue
-            if len(images) >= MAX_IMAGES:
-                break
             buffer = io.BytesIO()
             figure.savefig(buffer, format='png', dpi=100)
             data = buffer.getvalue()
@@ -150,8 +169,32 @@ def collect_images():
     except Exception:
         # A broken backend is the cell's problem, not the kernel's: the text
         # output and the traceback still reach the learner.
-        return images
-    return images
+        return
+
+
+def collect_images():
+    """Every picture the cell produced, in the order it produced them."""
+    images = list(STATE['displays'])
+    _flush_figures(images)
+    return images[:MAX_IMAGES]
+
+
+def _repr_png(value):
+    """The PNG an object knows how to show itself as, or None.
+
+    This is the protocol a notebook already uses for rich values: a Pillow
+    image carries `_repr_png_`, so `img` as the last expression of a cell
+    shows the picture instead of its `<PIL.Image.Image ...>` repr. The call is
+    guarded because the object is the learner's own code.
+    """
+    method = getattr(value, '_repr_png_', None)
+    if not callable(method):
+        return None
+    try:
+        data = method()
+    except Exception:
+        return None
+    return data if isinstance(data, (bytes, bytearray)) and 0 < len(data) <= MAX_IMAGE_BYTES else None
 
 
 def execute(source, seconds):
@@ -159,6 +202,7 @@ def execute(source, seconds):
     out, err = Capture(MAX_OUTPUT), Capture(MAX_OUTPUT)
     saved = sys.stdout, sys.stderr
     status, value, error_text = 'ok', None, ''
+    STATE['displays'] = []
     sys.stdout, sys.stderr = out, err
     STATE['busy'], STATE['interrupted'] = True, False
     signal.setitimer(signal.ITIMER_REAL, max(0.5, float(seconds)))
@@ -175,7 +219,14 @@ def execute(source, seconds):
             exec(compile(ast.Module(body=body, type_ignores=tree.type_ignores), CELL_FILE, 'exec'), scope)
         if tail is not None:
             result = eval(compile(ast.Expression(tail.value), CELL_FILE, 'eval'), scope)
-            value = None if result is None else repr(result)
+            # A value that knows how to show itself as a picture is shown as
+            # that picture, the way a notebook shows it, instead of printing
+            # its repr underneath the image.
+            picture = _repr_png(result)
+            if picture is not None:
+                _store_display(picture)
+            else:
+                value = None if result is None else repr(result)
     except CellTimeout:
         status = 'timeout'
         error_text = 'اجرای این سلول از سقف زمان مجاز گذشت و متوقف شد.'

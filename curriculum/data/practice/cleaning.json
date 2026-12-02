@@ -1,0 +1,430 @@
+{
+ "train": [
+  {
+   "text": "I love this phone , It is very handy and has a lot of features .",
+   "label": 1.0
+  },
+  {
+   "text": "It shouldn't take 30 min for pancakes and eggs.",
+   "label": 0.0
+  },
+  {
+   "text": "The vegetables are so fresh and the sauce feels like authentic Thai.",
+   "label": 1.0
+  },
+  {
+   "text": "Over rated.",
+   "label": 0.0
+  },
+  {
+   "text": "Horrible phone.",
+   "label": 0.0
+  },
+  {
+   "text": "An hour and a half I wish I could bring back.  ",
+   "label": 0.0
+  },
+  {
+   "text": "There are many continuity errors: one other user commented on different cars in the garage, Joe's glasses...the one that got to me the most was the fact Joe's facial hair configuration seemed to change from scene to scene.  ",
+   "label": 0.0
+  },
+  {
+   "text": "nice leather.",
+   "label": 1.0
+  },
+  {
+   "text": "I Was Hoping for More.",
+   "label": 0.0
+  },
+  {
+   "text": "It is a joy to use.",
+   "label": 1.0
+  },
+  {
+   "text": "I believe every one should see this movie as I think few people outside of South Africa understand its past and what is being attempted in the Truth and Reconciliation process.  ",
+   "label": 1.0
+  },
+  {
+   "text": "The reception is excellent!",
+   "label": 1.0
+  },
+  {
+   "text": "Linda Cardellini is the only thing good in this film.  ",
+   "label": 1.0
+  },
+  {
+   "text": "Any grandmother can make a roasted chicken better than this one.",
+   "label": 0.0
+  },
+  {
+   "text": "The acting sucks, the music sucks, the script sucks, the pacing sucks, the special FX suck, the directing sucks... basically, this movie sucks.  ",
+   "label": 0.0
+  },
+  {
+   "text": "This place has a lot of promise but fails to deliver.",
+   "label": 0.0
+  },
+  {
+   "text": "Very convenient, since we were staying at the MGM!",
+   "label": 1.0
+  },
+  {
+   "text": "The service was outshining & I definitely recommend the Halibut.",
+   "label": 1.0
+  },
+  {
+   "text": "Prices are very reasonable, flavors are spot on, the sauce is home made, and the slaw is not drenched in mayo.",
+   "label": 1.0
+  },
+  {
+   "text": "The deal included 5 tastings and 2 drinks, and Jeff went above and beyond what we expected.",
+   "label": 1.0
+  },
+  {
+   "text": "This movie is excellent!Angel is beautiful and Scamp is adorable!His little yelps when hes scared,and the funniest parts are when:Scamp is caught under the curtain and when Angel and Scamp are singing 'Ive Never Had This Feeling Before'.I totally recommend this movie,its coming out on special edition on June 20.The cover has scamp on a garbage can and Angel underneath the lid.  ",
+   "label": 1.0
+  },
+  {
+   "text": "The script is bad, very bad  it contains both cheesiness and unethical joke that you normally see in rated R or NC-17 movie.  ",
+   "label": 0.0
+  },
+  {
+   "text": "It was packed!!",
+   "label": 0.0
+  },
+  {
+   "text": "So don't go there if you are looking for good food...",
+   "label": 0.0
+  },
+  {
+   "text": "I ordered this for sony Ericsson W810i but I think it only worked once (thats when I first used it).",
+   "label": 0.0
+  },
+  {
+   "text": "It's like a bad two hour TV movie.  ",
+   "label": 0.0
+  },
+  {
+   "text": "This movie is great--especially if you enjoy visual arts.  ",
+   "label": 1.0
+  },
+  {
+   "text": "This is definitely one of the better documentaries I have seen looking at family relationships and marriage.  ",
+   "label": 1.0
+  },
+  {
+   "text": "The characters were all funny and had the peculiarity of not having a true lead character.  ",
+   "label": 1.0
+  },
+  {
+   "text": "its extremely slow and takes forever to do anything with it.",
+   "label": 0.0
+  },
+  {
+   "text": "Now this dish was quite flavourful.",
+   "label": 1.0
+  },
+  {
+   "text": "The performances are not improved by improvisation, because the actors now have twice as much to worry about: not only whether they're delivering the line well, but whether the line itself is any good.  ",
+   "label": 0.0
+  },
+  {
+   "text": "The camera really likes her in this movie.  ",
+   "label": 1.0
+  },
+  {
+   "text": "Wow, what a bad film.  ",
+   "label": 0.0
+  },
+  {
+   "text": "That was funny.  ",
+   "label": 1.0
+  },
+  {
+   "text": "I can't see how this movie can be an inspiration to anyone to come out or overcome fear and rejection.  ",
+   "label": 0.0
+  },
+  {
+   "text": "Does not charge the Cingular (ATT) 8525 phone.",
+   "label": 0.0
+  },
+  {
+   "text": "Never got it!!!!!",
+   "label": 0.0
+  },
+  {
+   "text": "Still, it was the SETS that got a big \"10\" on my \"oy-vey\" scale.  ",
+   "label": 1.0
+  },
+  {
+   "text": "This place deserves no stars.",
+   "label": 0.0
+  },
+  {
+   "text": "Items stated as included from the description ARE NOT INCLUDED.",
+   "label": 0.0
+  },
+  {
+   "text": "The sound is clear and the people I talk to on it are amazed at the quality too.",
+   "label": 1.0
+  },
+  {
+   "text": "it did not work in my cell phone plug i am very up set with the charger!.",
+   "label": 0.0
+  },
+  {
+   "text": "It is very comfortable to wear as well, which is probably the most important aspect about using a case.",
+   "label": 1.0
+  },
+  {
+   "text": "It defeats the purpose of a bluetooth headset.",
+   "label": 0.0
+  },
+  {
+   "text": "Conclusion - I loved it.  ",
+   "label": 1.0
+  },
+  {
+   "text": "You can't beat the price on these.",
+   "label": 1.0
+  },
+  {
+   "text": "Be sure to order dessert, even if you need to pack it to-go - the tiramisu and cannoli are both to die for.",
+   "label": 1.0
+  },
+  {
+   "text": "The camera on the phone may be used as a dustpan when indoors... I'd rather be using a disposable then this.",
+   "label": 0.0
+  },
+  {
+   "text": "It works great with a car charger, especially if you cannot plug in two adapters at the same time.",
+   "label": 1.0
+  },
+  {
+   "text": "The delivery was on time.",
+   "label": 1.0
+  },
+  {
+   "text": "This greedy corporation will NEVER see another dime from me!",
+   "label": 0.0
+  },
+  {
+   "text": "You can't even tell if they have any talent because they not only have pathetic lines to speak but the director gave them no action.  ",
+   "label": 0.0
+  },
+  {
+   "text": "Finally, after three or four times the spring of the latch broke and I could not use it any longer on the visor.",
+   "label": 0.0
+  },
+  {
+   "text": "I took back my money and got outta there.",
+   "label": 0.0
+  },
+  {
+   "text": "I exchanged the sony ericson z500a for this and I'm pretty happy with that decision.",
+   "label": 1.0
+  },
+  {
+   "text": "The characters are interesting and you want to find out more about them the longer the movie goes on, and I think people will be surprised by who does and doesn't make it.  ",
+   "label": 1.0
+  },
+  {
+   "text": "However, BT headsets are currently not good for real time games like first-person shooters since the audio delay messes me up.",
+   "label": 0.0
+  },
+  {
+   "text": "This is a great restaurant at the Mandalay Bay.",
+   "label": 1.0
+  },
+  {
+   "text": "Lobster Bisque, Bussell Sprouts, Risotto, Filet ALL needed salt and pepper..and of course there is none at the tables.",
+   "label": 0.0
+  }
+ ],
+ "test": [
+  {
+   "text": "I just cant explain this movie more than romantic,charming,hilarious,and adorable.The junkyard scenes are funny,all the junkyard dogs have something special.Too funny i laughed,kids will LOVE it.Buy it when it comes out,it has new features!  "
+  },
+  {
+   "text": "One character is totally annoying with a voice that gives me the feeling of fingernails on a chalkboard.  "
+  },
+  {
+   "text": "I'd love to go back."
+  },
+  {
+   "text": "A greasy, unhealthy meal."
+  },
+  {
+   "text": "When I placed my treo into the case, not only was it NOT snug, but there was A LOT of extra room on the sides."
+  },
+  {
+   "text": "I was so insulted."
+  },
+  {
+   "text": "!I definitly recommend!!"
+  },
+  {
+   "text": "The reception has been generally good."
+  },
+  {
+   "text": "It's a mediocre, miserable, hollow, laughable and predictable piece of garbage.  "
+  },
+  {
+   "text": "The place was fairly clean but the food simply wasn't worth it."
+  },
+  {
+   "text": "I promise they won't disappoint."
+  },
+  {
+   "text": "So I basically threw my money out the window for nothing."
+  },
+  {
+   "text": "Your servers suck, wait, correction, our server Heimer sucked."
+  },
+  {
+   "text": "But the acting--even that of such professionals as Drago and Debbie Rochon--was terrible, the directing worse (perhaps contributory to the former), the dialog chimp-like, and the camera work, barely tolerable.  "
+  },
+  {
+   "text": "I'm probably one of the few people to ever go to Ians and not like it."
+  },
+  {
+   "text": "All of the tapas dishes were delicious!"
+  },
+  {
+   "text": "In summary, this was a largely disappointing dining experience."
+  },
+  {
+   "text": "If you have several dozen or several hundred contacts, then imagine the fun of sending each of them one by one."
+  },
+  {
+   "text": "But it wasn't anything at all just one big yawn...  "
+  },
+  {
+   "text": "Love it.. Great armband."
+  },
+  {
+   "text": "It lasts less than 3o minutes, if I actually try to use the phone.My wife has the same phone with the same problem."
+  },
+  {
+   "text": "The acting from all involved and that includes those like Shatner and Nimoy is bad and washed out and making them seem as old as they look in real life, the special effects are tacky like when Spock has to rescue Kirk on a jet pack when he falls down from a mountain.  "
+  },
+  {
+   "text": "We would recommend these to others."
+  },
+  {
+   "text": "I had about two bites and refused to eat anymore."
+  },
+  {
+   "text": "I came back today since they relocated and still not impressed."
+  },
+  {
+   "text": "If you plan to use this in a car forget about it."
+  },
+  {
+   "text": "But it does get better reception and clarity than any phone I've had before."
+  },
+  {
+   "text": "They have a really nice atmosphere."
+  },
+  {
+   "text": "They also now serve Indian naan bread with hummus and some spicy pine nut sauce that was out of this world."
+  },
+  {
+   "text": "I did not bother contacting the company for few dollar product but I learned the lesson that I should not have bought this form online anyway."
+  },
+  {
+   "text": "The Greek dressing was very creamy and flavorful."
+  },
+  {
+   "text": "Saggy, floppy piece of junk."
+  },
+  {
+   "text": "The puppets look really cheesy , not in a good way like in the Puppet Master 80's flicks.  "
+  },
+  {
+   "text": "The jerky camera movements were also annoying.  "
+  },
+  {
+   "text": "Would not reccommend."
+  },
+  {
+   "text": "Nice ambiance."
+  },
+  {
+   "text": "The descriptions said \"yum yum sauce\" and another said \"eel sauce\", yet another said \"spicy mayo\"...well NONE of the rolls had sauces on them."
+  },
+  {
+   "text": "Wonderful lil tapas and the ambience made me feel all warm and fuzzy inside."
+  },
+  {
+   "text": "This is hands down the best phone I've ever had."
+  },
+  {
+   "text": "It plays louder than any other speaker of this size; the price is so low that most would think the quality is lacking, however, it's not."
+  },
+  {
+   "text": "This is a great little item."
+  },
+  {
+   "text": "Looks good in the picture, but this case was a huge disappointment!!"
+  },
+  {
+   "text": "The first time I ever came here I had an amazing experience, I still tell people how awesome the duck was."
+  },
+  {
+   "text": "The screen size is big, key pad lit well enough, and the camera quality is excellent for a camera phone."
+  },
+  {
+   "text": "Great it was new packaged nice works good, no problems and it came in less time then I expected!!!!"
+  },
+  {
+   "text": "Plus, it's only 8 bucks."
+  },
+  {
+   "text": "Defective crap."
+  },
+  {
+   "text": "Her role was played well.  "
+  },
+  {
+   "text": "The speaker is of low quality so as making the ring tones sound very cheap."
+  },
+  {
+   "text": "No allergy warnings on the menu, and the waitress had absolutely no clue as to which meals did or did not contain peanuts."
+  },
+  {
+   "text": "For those that haven't seen it, don't waste your time!  "
+  },
+  {
+   "text": "The ear buds only play music in one ear."
+  },
+  {
+   "text": "Just don't know why they were so slow."
+  },
+  {
+   "text": "The flat reenactments don't hold your attention because they are emotionally adrift and stagy.  "
+  },
+  {
+   "text": "It does everything the description said it would."
+  },
+  {
+   "text": "This is the phone to get for 2005.... I just bought my S710a and all I can say is WOW!"
+  },
+  {
+   "text": "Disappointing accessory from a good manufacturer."
+  },
+  {
+   "text": "I struggle to find anything bad to say about it.  "
+  },
+  {
+   "text": "The movie was very interesting from beginning to the end.  "
+  },
+  {
+   "text": "I found the product to be easy to set up and use."
+  }
+ ],
+ "features": [
+  "text"
+ ],
+ "target": "label"
+}

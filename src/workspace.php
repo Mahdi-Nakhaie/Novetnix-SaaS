@@ -175,7 +175,10 @@ function ws_create(int $userId,int $templateId,string $title,?int $catalogIndex=
         $existing=q('SELECT id FROM projects WHERE user_id=? AND catalog_index=?',[$userId,$catalogIndex])->fetchColumn();
         if ($existing) $projectId=(int)$existing;
         else { q('INSERT INTO projects(user_id,catalog_index) VALUES (?,?)',[$userId,$catalogIndex]); $projectId=(int)$pdo->lastInsertId(); }
-        q('INSERT INTO project_workspaces(project_id,template_id,title,files_json,bytes) VALUES (?,?,?,?,?)',[$projectId,$templateId?:null,$title,$manifest['json'],$manifest['bytes']]);
+        // The entry file follows the project's own subject, so a notebook
+        // project opens on its notebook the first time it is opened.
+        $entrypoint=$catalogIndex!==null && isset(PROJECTS[$catalogIndex-100]) ? lp_entry(PROJECTS[$catalogIndex-100],$manifest['files']) : '';
+        q('INSERT INTO project_workspaces(project_id,template_id,title,files_json,bytes,entrypoint) VALUES (?,?,?,?,?,?)',[$projectId,$templateId?:null,$title,$manifest['json'],$manifest['bytes'],$entrypoint!=='' ? $entrypoint : 'main.py']);
         if ($ownsTransaction) $pdo->commit();
         return $projectId;
     } catch (Throwable $e) { if ($ownsTransaction && $pdo->inTransaction()) $pdo->rollBack(); throw $e; }
@@ -879,10 +882,21 @@ function ws_post(string $path): never {
             if ($sessionId!=='' && !preg_match('/^[a-f0-9-]{36}$/D',$sessionId)) throw new InvalidArgumentException('شناسه نشست ترمینال معتبر نیست.');
             if ($sessionId!=='' && $terminal==='') throw new InvalidArgumentException('فرمان ترمینال خالی است.');
             if ($terminal!=='') $entry='noventix_terminal.py';
-            if (!preg_match('/^[a-f0-9-]{36}$/D',$key) || !ws_path($entry) || !str_ends_with($entry,'.py')) throw new InvalidArgumentException('شناسه اجرا یا فایل ورودی معتبر نیست.');
             $definition=lp_definition((int)$row['catalog_index']);
             $assessment=($_POST['assess'] ?? '')==='1';
-            if ($assessment && (!$definition || $entry!=='main.py' || hf_refs($id))) throw new InvalidArgumentException('ارزیابی فقط برای پروژه آموزشی با main.py و داده‌های تعریف‌شده فعال است.');
+            // The catalogue decides which file a project is graded on: a Python
+            // project on main.py, the three data subjects on their notebook. A
+            // request may only name that file, never choose another one. The
+            // workspace's own files decide the fallback, so a project created
+            // before its subject moved to a notebook still grades its main.py.
+            $workspaceFiles=json_decode((string)($row['files_json'] ?? ''),true);
+            $gradedEntry=$definition!==null && is_array($workspaceFiles) ? lp_entry($definition,$workspaceFiles) : '';
+            $notebookRun=str_ends_with($entry,'.ipynb');
+            if (!preg_match('/^[a-f0-9-]{36}$/D',$key) || !ws_path($entry) || ($notebookRun ? $entry!==$gradedEntry : !str_ends_with($entry,'.py'))) throw new InvalidArgumentException('شناسه اجرا یا فایل ورودی معتبر نیست.');
+            // A notebook is executed cell by cell in its kernel; the runner
+            // starts one script, so only the assessment may hand it a notebook.
+            if ($notebookRun && !$assessment) throw new InvalidArgumentException('نوتبوک با دکمهٔ اجرای سلول اجرا می‌شود؛ برای نتیجهٔ نهایی از «ارزیابی چالش» استفاده کن.');
+            if ($assessment && (!$definition || $entry!==$gradedEntry || hf_refs($id))) throw new InvalidArgumentException('ارزیابی فقط برای پروژهٔ آموزشی و روی فایل اصلی همان پروژه فعال است.');
             // Execution is a plan capability: Bronze and above run code, Free
             // only edits files. Checked before any run row is written.
             if ($terminal==='' && !entitlement_has($u,'execution')) ws_fail('اجرای کد پایتون در پلن شما فعال نیست؛ با ارتقای پلن فعال می‌شود.',403);

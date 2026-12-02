@@ -12,7 +12,7 @@ require_once __DIR__.'/project_productivity_views.php';
 require_once __DIR__.'/icons.php';
 
 function ws_assets(): void {
-    echo '<link rel="stylesheet" href="/assets/workspace.css?v=58"><script src="/assets/workspace.js?v=62" defer></script><script src="/assets/notebook.js?v=5" defer></script>';
+    echo '<link rel="stylesheet" href="/assets/workspace.css?v=59"><script src="/assets/workspace.js?v=65" defer></script><script src="/assets/notebook.js?v=5" defer></script>';
 }
 
 // The notebook is a way of editing a .ipynb file, not a second workspace: it
@@ -65,6 +65,7 @@ function ws_topic_label(string $topic): string {
     return match($topic) {
         'Machine Learning' => 'ML',
         'Data Analysis' => 'تحلیل داده',
+        'Image Processing' => 'پردازش تصویر',
         default => $topic,
     };
 }
@@ -127,7 +128,7 @@ function ws_filter_sheet(string $id,string $title,string $hint,array $groups): v
         foreach ($options as $value => $text) {
             echo '<button type="button" class="pn-sheet__chip" data-value="'.h((string)$value).'" aria-pressed="'.($value===''?'true':'false').'">'.h($text).'</button>';
         }
-        echo '</div></section>';
+    echo '</div></section>';
     }
     echo '</div><footer class="pn-sheet__foot"><button type="button" class="pn-btn pn-btn--primary" data-sheet-apply>اعمال فیلترها</button><button type="button" class="pn-btn pn-btn--ghost" data-sheet-reset>پاک‌کردن فیلترها</button></footer></div></dialog>';
 }
@@ -686,7 +687,7 @@ function ws_editor(array $u,int $id): void {
     if ($definition) {
         echo '<details class="ws-guide" data-ws-guide><summary>راهنمای چالش · '.h($definition['title']).'</summary><p>'.h($definition['goal']).'</p><ul>';
         foreach ($definition['criteria'] as $criterion) echo '<li>'.h($criterion).'</li>';
-        echo '</ul><p>پس از پیاده‌سازی در main.py، «ارزیابی چالش» را بزنید. '.fa($definition['xp']).' XP فقط برای اولین ارزیابی موفق ثبت می‌شود.</p><a class="ws-text-link" href="/project/'.((int)$row['catalog_index']-100).'">راهنمای کامل و مثال ورودی و خروجی</a></details>';
+        echo '</ul><p>پس از پیاده‌سازی در فایل اصلی پروژه (نوتبوک یا main.py)، «ارزیابی چالش» را بزنید. '.fa($definition['xp']).' XP فقط برای اولین ارزیابی موفق ثبت می‌شود.</p><a class="ws-text-link" href="/project/'.((int)$row['catalog_index']-100).'">راهنمای کامل و مثال ورودی و خروجی</a></details>';
     }
     if ($row['template_id']) {
         $instructions=q('SELECT instructions FROM workspace_templates WHERE id=?',[$row['template_id']])->fetchColumn();
@@ -695,7 +696,7 @@ function ws_editor(array $u,int $id): void {
     echo '</section>';
 
     echo '<div class="ws-resizer" data-ws-resize="bottom" role="separator" aria-orientation="horizontal" aria-label="تغییر ارتفاع پنل پایین" tabindex="0"></div>';
-    echo '<section class="ws-bottom" id="ws-bottom" data-ws-bottom aria-label="پنل پایین"><div class="ws-bottom__tabs" role="tablist" aria-label="پنل‌های Workspace"><button type="button" role="tab" id="ws-tab-terminal" aria-selected="true" aria-controls="ws-pane-terminal" data-ws-bt="terminal">Terminal</button><button type="button" role="tab" id="ws-tab-output" aria-selected="false" aria-controls="ws-pane-output" tabindex="-1" data-ws-bt="output">Output</button><button type="button" role="tab" id="ws-tab-problems" aria-selected="false" aria-controls="ws-pane-problems" tabindex="-1" data-ws-bt="problems">Problems <span class="ws-badge" data-ws-problem-count>۰</span></button><button type="button" role="tab" id="ws-tab-versions" aria-selected="false" aria-controls="ws-pane-versions" tabindex="-1" data-ws-bt="versions">تاریخچه</button><button type="button" role="tab" id="ws-tab-datasets" aria-selected="false" aria-controls="ws-pane-datasets" tabindex="-1" data-ws-bt="datasets">دیتاست</button><span class="ws-dock__view" data-ws-dock-view hidden></span><button type="button" class="ws-bottom__icon" data-ws-action="project-settings" title="تنظیمات و مدیریت پروژه" aria-label="تنظیمات و مدیریت پروژه">'.panel_icon('settings',15).'</button><button type="button" class="ws-bottom__size" data-ws-bottom-size title="تغییر اندازهٔ پنل" aria-label="تغییر اندازهٔ پنل پایین">'.panel_icon('chevron-down',15).'</button><button type="button" class="ws-bottom__close" data-ws-bottom-close aria-label="بستن پنل پایین">'.panel_icon('close',15).'</button></div><div class="ws-bottom__body">';
+    echo '<section class="ws-bottom" id="ws-bottom" data-ws-bottom aria-label="پنل پایین"><div class="ws-bottom__tabs" role="tablist" aria-label="پنل‌های Workspace"><button type="button" role="tab" id="ws-tab-terminal" aria-selected="true" aria-controls="ws-pane-terminal" data-ws-bt="terminal">Terminal</button><button type="button" role="tab" id="ws-tab-output" aria-selected="false" aria-controls="ws-pane-output" tabindex="-1" data-ws-bt="output">Output</button><button type="button" role="tab" id="ws-tab-problems" aria-selected="false" aria-controls="ws-pane-problems" tabindex="-1" data-ws-bt="problems">Problems <span class="ws-badge" data-ws-problem-count>۰</span></button><button type="button" role="tab" id="ws-tab-versions" aria-selected="false" aria-controls="ws-pane-versions" tabindex="-1" data-ws-bt="versions">تاریخچه</button><button type="button" role="tab" id="ws-tab-datasets" aria-selected="false" aria-controls="ws-pane-datasets" tabindex="-1" data-ws-bt="datasets">دیتاست</button><button type="button" role="tab" id="ws-tab-charts" aria-selected="false" aria-controls="ws-pane-charts" tabindex="-1" data-ws-bt="charts">نمودارها <span class="ws-badge" data-ws-chart-count>۰</span></button><button type="button" role="tab" id="ws-tab-images" aria-selected="false" aria-controls="ws-pane-images" tabindex="-1" data-ws-bt="images">تصاویر <span class="ws-badge" data-ws-image-count>۰</span></button><span class="ws-dock__view" data-ws-dock-view hidden></span><button type="button" class="ws-bottom__icon" data-ws-action="project-settings" title="تنظیمات و مدیریت پروژه" aria-label="تنظیمات و مدیریت پروژه">'.panel_icon('settings',15).'</button><button type="button" class="ws-bottom__size" data-ws-bottom-size title="تغییر اندازهٔ پنل" aria-label="تغییر اندازهٔ پنل پایین">'.panel_icon('chevron-down',15).'</button><button type="button" class="ws-bottom__close" data-ws-bottom-close aria-label="بستن پنل پایین">'.panel_icon('close',15).'</button></div><div class="ws-bottom__body">';
 
     // The terminal pane. Every data-ws-term-* hook is part of the panel's
     // contract with workspace.js and its UI test; the redesign only adds
@@ -725,6 +726,14 @@ function ws_editor(array $u,int $id): void {
         .'<header class="ws-library-head"><h2 class="ws-library-title" id="ws-datasets-title">کتابخانهٔ دیتاست</h2><p class="ws-library-lead">جست‌وجو، بررسی و افزودن داده به پروژه</p><div class="ws-dataset-hints" aria-label="منبع و قالب‌های پشتیبانی‌شده"><span class="ws-chip ws-chip--info">منابع عمومی Hugging Face</span><span class="ws-chip">CSV · JSON · TXT</span><span class="ws-chip ws-chip--ok">بدون نیاز به توکن</span></div></header>'
         .'<div class="ws-dataset-searchrow"><form data-hf-search class="ws-dataset-search" role="search"><label for="ws-dataset-query">چه داده‌ای نیاز داری؟<input id="ws-dataset-query" data-hf-query type="search" minlength="2" maxlength="80" required placeholder="مثلاً iris یا sales" dir="auto" autocomplete="off"></label><button type="button" class="ws-tool ws-dataset-clear" data-hf-clear hidden aria-label="پاک‌کردن جست‌وجو" title="پاک‌کردن جست‌وجو">'.panel_icon('close',14).'</button><button class="btn btn-primary ws-dataset-search__submit" type="submit">جست‌وجوی دیتاست</button></form><a class="ws-dataset-guide" href="'.h('/dashboard/help/workspace-datasets?project='.(int)$id).'">شرایط و سهمیهٔ استفاده</a></div>'
         .'<div class="ws-library-body"><p role="status" aria-live="polite" data-hf-message>نام یا موضوع دیتاست را جست‌وجو کن؛ قبل از دریافت می‌توانی فایل‌ها و مجوز را بررسی کنی.</p><div data-hf-results class="ws-dataset-results"></div><div class="ws-dataset-more"><button type="button" class="ws-tool" data-hf-more hidden>نتایج بیشتر</button></div><section data-hf-detail hidden aria-label="جزئیات دیتاست"></section><div class="ws-section-heading"><h3>داده‌های این پروژه</h3><button class="btn btn-outline" type="button" data-hf-refresh>به‌روزرسانی وضعیت</button></div><div data-hf-imports></div></div></div>';
+    // Charts and Images are galleries over the project's own files, not a
+    // second store: outputs/charts/ holds saved charts and inputs/images/ or
+    // outputs/images/ hold pictures. The folder is the contract, so a PNG in a
+    // data folder is never presented as a chart. Both read the same manifest
+    // the explorer shows, and every action (preview, download, delete) goes to
+    // the server through the paths the workspace already uses.
+    echo '<div class="ws-pane ws-pane--gallery" id="ws-pane-charts" role="tabpanel" aria-labelledby="ws-tab-charts" data-ws-pane="charts" hidden><div class="ws-gallery" data-ws-gallery="charts"><header class="ws-gallery__head"><div class="ws-gallery__title"><span class="ws-micro-label">CHARTS</span><h2>نمودارهای پروژه</h2><p>هر فایلی که در <code dir="ltr">outputs/charts/</code> ذخیره شود اینجا فهرست می‌شود. نمودار بازمانده از هر اجرا خودکار در همین پوشه ذخیره می‌شود.</p></div><div class="ws-gallery__tools"><p class="ws-gallery__status" role="status" aria-live="polite" data-ws-gallery-status="charts"></p><button type="button" class="ws-tool" data-ws-gallery-refresh="charts">به‌روزرسانی</button></div></header><div class="ws-gallery__grid" data-ws-gallery-grid="charts"></div><div class="ws-gallery__empty" data-ws-gallery-empty="charts" hidden><span class="ws-gallery__empty-icon" aria-hidden="true">'.panel_icon('chart',26).'</span><h3>هنوز نموداری ذخیره نشده است</h3><p>با <code dir="ltr">plt.savefig("outputs/charts/chart.png")</code> نمودار را ذخیره کن، یا یک نمودار باز را در اجرا نگه دار تا خودکار همان‌جا ذخیره شود.</p></div></div></div>';
+    echo '<div class="ws-pane ws-pane--gallery" id="ws-pane-images" role="tabpanel" aria-labelledby="ws-tab-images" data-ws-pane="images" hidden><div class="ws-gallery" data-ws-gallery="images"><header class="ws-gallery__head"><div class="ws-gallery__title"><span class="ws-micro-label">IMAGES</span><h2>تصاویر پروژه</h2><p>تصویرهای ورودی در <code dir="ltr">inputs/images/</code> و خروجی‌های ویرایش‌شده در <code dir="ltr">outputs/images/</code> نگه داشته می‌شوند؛ تصویر اصلی هنگام پردازش بازنویسی نمی‌شود.</p></div><div class="ws-gallery__tools"><p class="ws-gallery__status" role="status" aria-live="polite" data-ws-gallery-status="images"></p><button type="button" class="ws-tool" data-ws-gallery-refresh="images">به‌روزرسانی</button></div></header><div class="ws-gallery__grid" data-ws-gallery-grid="images"></div><div class="ws-gallery__empty" data-ws-gallery-empty="images" hidden><span class="ws-gallery__empty-icon" aria-hidden="true">'.panel_icon('image',26).'</span><h3>هنوز تصویری در پروژه نیست</h3><p>تصویر را در <code dir="ltr">inputs/images/</code> بگذار یا با Pillow خروجی را در <code dir="ltr">outputs/images/</code> ذخیره کن.</p></div></div></div>';
     echo '</div></section>';
 
     // Project settings. The destructive action keeps its own section and a real

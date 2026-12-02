@@ -188,29 +188,104 @@ def cases(key, seed):
     return result
 
 
-def png_valid(raw):
+# The program a notebook is graded as. Its cells are joined in order, the
+# notebook's own runner cell is skipped (it would run the solution twice), and
+# this tail calls `solve` exactly the way the catalogue's contract says.
+NOTEBOOK_RUNNER_TAG = 'noventix-runner'
+# The notebook document stores a cell's text, not its metadata, so the marker
+# also lives in the cell itself: the runner cell must survive a save and still
+# be skipped, or the solution would run twice for every case.
+NOTEBOOK_RUNNER_MARK = '# noventix:runner'
+NOTEBOOK_HARNESS = """
+
+# --- noventix assessment ---
+import json as _noventix_json
+from pathlib import Path as _noventix_path
+
+_noventix_result = solve(_noventix_json.loads(_noventix_path('request.json').read_text()))
+_noventix_path('result.json').write_text(_noventix_json.dumps(_noventix_result, allow_nan=False))
+"""
+
+
+def notebook_source(files, path):
+    """The Python program a saved notebook stands for, or None if unreadable.
+
+    A notebook is the project's solution file for the three data subjects, so
+    the assessment reads the same cells the learner ran. Cells are joined in
+    document order; the runner cell is skipped by its in-cell marker (and by
+    its tag on a notebook that still carries one), and IPython magics
+    (`%matplotlib inline`) and shell escapes (`!pip ...`) are dropped because a
+    plain script has no interpreter for them.
+    """
+    try:
+        document = json.loads(unpack(files, path).decode('utf-8'))
+    except (ValueError, KeyError, TypeError, UnicodeError):
+        return None
+    cells = document.get('cells') if isinstance(document, dict) else None
+    if not isinstance(cells, list):
+        return None
+    parts = []
+    for cell in cells:
+        if not isinstance(cell, dict) or cell.get('cell_type') != 'code':
+            continue
+        metadata = cell.get('metadata')
+        tags = metadata.get('tags') if isinstance(metadata, dict) else None
+        if isinstance(tags, list) and NOTEBOOK_RUNNER_TAG in tags:
+            continue
+        source = cell.get('source')
+        text = ''.join(source) if isinstance(source, list) else source if isinstance(source, str) else ''
+        head = next((line.strip() for line in text.splitlines() if line.strip()), '')
+        if head.startswith(NOTEBOOK_RUNNER_MARK):
+            continue
+        kept = [line for line in text.splitlines() if not line.lstrip().startswith(('%', '!'))]
+        parts.append('\n'.join(kept))
+    return '\n\n'.join(parts) + NOTEBOOK_HARNESS
+
+
+def png_pixels(raw):
+    """The header and the decoded pixels of a PNG, or None when it is broken."""
     if not raw.startswith(b'\x89PNG\r\n\x1a\n') or len(raw)>1_048_576:
-        return False
+        return None
     offset, compressed, dimensions, ended = 8, bytearray(), None, False
     while offset+12 <= len(raw):
         size = int.from_bytes(raw[offset:offset+4], 'big')
         kind = raw[offset+4:offset+8]
         content = raw[offset+8:offset+8+size]
         if offset+12+size > len(raw) or zlib.crc32(kind+content) & 0xffffffff != int.from_bytes(raw[offset+8+size:offset+12+size], 'big'):
-            return False
+            return None
         if kind == b'IHDR':
-            if size != 13: return False
+            if size != 13: return None
             width, height, depth, color, compression, filtering, interlace = struct.unpack('>IIBBBBB', content)
-            if not (320 <= width <= 1600 and 200 <= height <= 1200 and depth == 8 and color in (2,6) and compression == filtering == interlace == 0): return False
-            dimensions = width, height, 3 if color == 2 else 4
+            if not (1 <= width <= 4096 and 1 <= height <= 4096 and depth == 8 and color in (0,2,4,6) and compression == filtering == interlace == 0):
+                return None
+            channels = {0: 1, 2: 3, 4: 2, 6: 4}[color]
+            dimensions = width, height, channels
         elif kind == b'IDAT': compressed.extend(content)
         elif kind == b'IEND': ended = True; break
         offset += size+12
-    if not ended or not dimensions: return False
+    if not ended or not dimensions: return None
     decoder = zlib.decompressobj()
-    decoded = decoder.decompress(bytes(compressed), 8_000_001)
+    try:
+        decoded = decoder.decompress(bytes(compressed), 8_000_001)
+    except zlib.error:
+        return None
     width, height, channels = dimensions
-    return decoder.eof and len(decoded) == height*(width*channels+1) and len(set(decoded))>8
+    if not decoder.eof or len(decoded) != height*(width*channels+1):
+        return None
+    return dimensions, decoded
+
+
+def png_valid(raw):
+    """A chart: a picture with real detail, in the size a rendered chart has."""
+    parsed = png_pixels(raw)
+    if parsed is None: return False
+    (width, height, _), decoded = parsed
+    return 320 <= width <= 1600 and 200 <= height <= 1200 and len(set(decoded)) > 8
+
+
+def png_image_valid(raw):
+    """A picture a project produced: any size and any content the reader chose."""
+    return png_pixels(raw) is not None
 
 
 REGRESSION_KEYS = {'housing', 'flights', 'pipeline', 'calculator', 'advanced-sales', 'weather'}
@@ -395,7 +470,7 @@ def model_artifact_criteria(key, runs, total):
         required = assessment.ARTIFACTS.get(key, [])
         issue = ''
         for name, kind in required:
-            issue = artifact_problem(kind, runs[0][2].get('files', {}), runs[0][1])
+            issue = artifact_problem(kind, runs[0][2].get('files', {}), runs[0][1], name)
             if issue:
                 break
         out.append({'passed': not issue,
@@ -462,13 +537,14 @@ def cleaned_csv_problem(raw, expected):
     return ''
 
 
-def artifact_problem(kind, files, expected):
-    if kind == 'png':
-        raw = files.get('chart.png', {}).get('data')
+def artifact_problem(kind, files, expected, name='chart.png'):
+    if kind in ('png', 'image'):
+        raw = files.get(name, {}).get('data')
         if raw is None:
-            return 'فایل chart.png ساخته نشد.'
-        if not png_valid(base64.b64decode(raw, validate=True)):
-            return 'chart.png تصویر PNG معتبر با ابعاد مجاز نیست.'
+            return 'فایل ' + name + ' ساخته نشد.'
+        valid = png_image_valid if kind == 'image' else png_valid
+        if not valid(base64.b64decode(raw, validate=True)):
+            return name + (' تصویر PNG معتبر نیست.' if kind == 'image' else ' تصویر PNG معتبر با ابعاد مجاز نیست.')
         return ''
     if kind == 'markdown':
         raw = files.get('report.md', {}).get('data')
@@ -516,7 +592,7 @@ def exact_criteria(key, runs, total):
     if 'artifact' in plan:
         required = assessment.ARTIFACTS.get(key, [])
         for name, kind in required:
-            issue = artifact_problem(kind, runs[0][2].get('files', {}), runs[0][1])
+            issue = artifact_problem(kind, runs[0][2].get('files', {}), runs[0][1], name)
             if issue:
                 return stop({'passed': False, 'detail': issue, 'execution_state': runs[0][2]['state']})
         out.append({'passed': True,
@@ -778,6 +854,18 @@ def grade(job, execute, image, cancelled):
         return {'state': 'infrastructure_error', 'stdout': '', 'stderr': 'Curriculum version mismatch.', 'files': {}}
     definition = next(item for item in definitions() if item['key'] == spec['key'])
     criteria = definition['criteria']
+    # A project whose catalogue entry declares a notebook is graded on that
+    # notebook, never on a main.py that may not even exist. An unreadable
+    # notebook is a real error the learner can fix, not an infrastructure one.
+    notebook = definition.get('starter_notebook') or {}
+    notebook_path = notebook.get('path') if isinstance(notebook, dict) else None
+    program = None
+    if isinstance(notebook_path, str) and notebook_path:
+        if notebook_path not in job['files']:
+            return {'state': 'program_error', 'stdout': '', 'stderr': 'فایل نوتبوک پروژه پیدا نشد؛ آن را ذخیره کن و دوباره ارزیابی کن.', 'files': {}}
+        program = notebook_source(job['files'], notebook_path)
+        if program is None:
+            return {'state': 'program_error', 'stdout': '', 'stderr': 'فایل نوتبوک قابل خواندن نیست؛ آن را ذخیره کن و دوباره ارزیابی کن.', 'files': {}}
     seed = int(hashlib.sha256(job['id'].encode()).hexdigest()[:16], 16)
     started = time.monotonic()
     runs, last = [], None
@@ -791,6 +879,10 @@ def grade(job, execute, image, cancelled):
         # the sandbox and the held-out answer never leaves the grader.
         files = {k: v for k, v in job['files'].items()
                  if k == 'requirements.txt' or (k.endswith('.py') and v.get('kind') == 'file')}
+        if program is not None:
+            # The notebook's program takes the main.py slot; a helper module the
+            # learner added next to it still travels into the sandbox.
+            files['main.py'] = pack(program)
         files['request.json'] = pack(json.dumps(payload, allow_nan=False))
         # Expectations, holdout labels and verdict logic never enter the sandbox.
         run = execute({**job, 'files': files, 'entrypoint': 'main.py'}, image, lambda: cancelled() or time.monotonic() - started > 120)
@@ -816,6 +908,9 @@ def grade(job, execute, image, cancelled):
               for index, verdict in enumerate(verdicts)]
     return {'state': 'succeeded', 'stdout': (last or {}).get('stdout', ''), 'stderr': (last or {}).get('stderr', ''),
             'files': {k: v for k, v in (last or {}).get('files', {}).items()
-                      if k in ('result.json', 'chart.png', 'cleaned.csv', 'model.json', 'report.md')},
+                      # The image projects write into the workspace's own image
+                      # folder; those files are the proof the criteria check.
+                      if k in ('result.json', 'chart.png', 'cleaned.csv', 'model.json', 'report.md')
+                      or k.startswith('outputs/images/')},
             'assessment': {'key': spec['key'], 'version': spec['version'],
                            'passed': bool(checks) and all(check['passed'] is True for check in checks), 'checks': checks}}

@@ -29,9 +29,27 @@ def reference_executor(job, image, cancelled):
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_bytes(base64.b64decode(item['data']))
         result = subprocess.run([sys.executable, 'main.py'], cwd=folder, capture_output=True, text=True, timeout=60)
+        # Outputs are returned the way the sandbox returns them: every artifact
+        # under the project, so a picture a project saves into outputs/images/
+        # is visible to the criteria that check it.
+        files = {}
+        for path in folder.rglob('*'):
+            if path.is_file() and path.suffix in ('.json', '.csv', '.png', '.md'):
+                files[path.relative_to(folder).as_posix()] = grading.pack(path.read_bytes())
         return {'state': 'succeeded' if result.returncode == 0 else 'program_error', 'stdout': result.stdout, 'stderr': result.stderr,
-                'files': {p.name: grading.pack(p.read_bytes()) for p in folder.iterdir()
-                          if p.is_file() and p.suffix in ('.json', '.csv', '.png', '.md')}}
+                'files': files}
+
+
+def notebook_document(source):
+    """The saved .ipynb a learner's solution would be, in the shape the
+    workspace writes: code cells in order, the runner cell marked so the grader
+    skips it instead of running solve() twice. The marker is a comment in the
+    cell text because the workspace's document stores text, not metadata."""
+    runner = "# noventix:runner — keep this cell; the grader separates it from the code.\nif __name__ == '__main__':\n    result = solve(json.loads(Path('request.json').read_text()))\n    Path('result.json').write_text(json.dumps(result, allow_nan=False))\n"
+    return json.dumps({'cells': [
+        {'cell_type': 'code', 'execution_count': None, 'metadata': {}, 'outputs': [], 'source': source},
+        {'cell_type': 'code', 'execution_count': None, 'metadata': {}, 'outputs': [], 'source': runner},
+    ], 'metadata': {}, 'nbformat': 4, 'nbformat_minor': 5})
 
 
 class ReferenceTests(unittest.TestCase):
@@ -43,12 +61,15 @@ class ReferenceTests(unittest.TestCase):
         self.assertIn('h($image[1])', source)
         self.assertIn('type="image/webp"', source)
 
-    def test_catalog_is_one_hundred_real_projects(self):
+    def test_catalog_is_one_hundred_and_six_real_projects(self):
         catalog = json.loads((ROOT / 'curriculum/catalog.json').read_text(encoding='utf-8'))
-        self.assertEqual(len(catalog), 100)
-        self.assertEqual(len({item['key'] for item in catalog}), 100)
+        self.assertEqual(len(catalog), 106)
+        self.assertEqual(len({item['key'] for item in catalog}), 106)
         self.assertEqual(Counter(item['topic'] for item in catalog),
-                         {'Python': 48, 'Machine Learning': 32, 'Data Analysis': 20})
+                         {'Python': 48, 'Machine Learning': 32, 'Data Analysis': 20, 'Image Processing': 6})
+        # The six image projects are the last block, so every earlier index keeps
+        # the personal project and the completion row it already had.
+        self.assertTrue(all(item['topic'] == 'Image Processing' for item in catalog[100:]))
         # The original twelve ML projects keep their place and their datasets.
         self.assertTrue(all(item['topic'] == 'Machine Learning' and item['datasets'] for item in catalog[:12]))
         # The from-zero Python block keeps its prerequisite articles.
@@ -67,6 +88,31 @@ class ReferenceTests(unittest.TestCase):
         # catalogue filler even when the titles differ.
         paths = [tuple(item['steps']) for item in catalog]
         self.assertEqual(len(paths), len(set(paths)), 'two projects share the same steps')
+
+    def test_every_data_project_ships_a_work_notebook(self):
+        expected = {'Machine Learning': 'main.ipynb', 'Data Analysis': 'analysis.ipynb', 'Image Processing': 'image_processing.ipynb'}
+        for definition in grading.definitions():
+            key = definition['key']
+            notebook = definition.get('starter_notebook')
+            if definition['topic'] == 'Python':
+                # A Python project stays a single script; a notebook beside it
+                # would be a second solution file the assessment never reads.
+                self.assertIsNone(notebook, key)
+                continue
+            self.assertIsInstance(notebook, dict, key)
+            self.assertEqual(notebook['path'], expected[definition['topic']], key)
+            path = ROOT / 'curriculum' / notebook['file']
+            self.assertTrue(path.is_file(), key)
+            document = json.loads(path.read_text(encoding='utf-8'))
+            cells = document['cells']
+            code = '\n'.join(''.join(cell['source']) for cell in cells if cell['cell_type'] == 'code')
+            self.assertIn('def solve(data)', code, key)
+            self.assertIn("raise NotImplementedError", code, key)
+            marked = [cell for cell in cells if ''.join(cell['source']).lstrip().startswith('# noventix:runner')]
+            self.assertEqual(len(marked), 1, key)
+            # The notebook is the only solution file: a main.py in the starter
+            # would be graded while the learner edits the notebook.
+            self.assertNotIn('main.py', definition.get('starter_files') or {}, key)
 
     def test_every_dataset_is_documented_and_intact(self):
         import csv
@@ -122,16 +168,35 @@ class ReferenceTests(unittest.TestCase):
     def test_all_references(self):
         for definition in grading.definitions():
             with self.subTest(project=definition['key']):
-                source = (ROOT / 'curriculum/solutions' / (definition['key']+'.py')).read_bytes()
-                result = grading.grade({'id': definition['key'], 'files': {'main.py': grading.pack(source)}, 'assessment': {'key': definition['key'], 'version': grading.version()}}, reference_executor, None, lambda: False)
+                source = (ROOT / 'curriculum/solutions' / (definition['key']+'.py')).read_text(encoding='utf-8')
+                notebook = definition.get('starter_notebook') or {}
+                # The reference solution travels the same way a learner's work
+                # does: a Python project as main.py, the three data subjects as
+                # the cells of their notebook.
+                if isinstance(notebook, dict) and notebook.get('path'):
+                    files = {notebook['path']: grading.pack(notebook_document(source))}
+                else:
+                    files = {'main.py': grading.pack(source)}
+                result = grading.grade({'id': definition['key'], 'files': files, 'assessment': {'key': definition['key'], 'version': grading.version()}}, reference_executor, None, lambda: False)
                 self.assertTrue(result.get('assessment', {}).get('passed'), result)
+
+    def test_a_skeleton_notebook_does_not_pass(self):
+        definition = next(item for item in grading.definitions() if item.get('starter_notebook'))
+        document = (ROOT / 'curriculum' / definition['starter_notebook']['file']).read_bytes()
+        result = grading.grade({'id': definition['key'], 'files': {definition['starter_notebook']['path']: grading.pack(document)},
+                                'assessment': {'key': definition['key'], 'version': grading.version()}}, reference_executor, None, lambda: False)
+        self.assertFalse(result['assessment']['passed'])
+        # The learner's own NotImplementedError, not an infrastructure failure.
+        self.assertEqual(result['state'], 'succeeded')
 
     def test_wrong_output_fails(self):
         def wrong(job, image, cancelled):
             return {'state': 'succeeded', 'stdout': 'PASS', 'stderr': '', 'files': {'result.json': grading.pack('{}')}, 'assessment': {'passed': True}}
         for definition in grading.definitions():
             result = grading.grade({'id': definition['key'], 'files': {}, 'assessment': {'key': definition['key'], 'version': grading.version()}}, wrong, None, lambda: False)
-            self.assertFalse(result['assessment']['passed'])
+            # A notebook project with no notebook file never reaches a verdict,
+            # which is still a refusal, not a pass.
+            self.assertFalse(result.get('assessment', {}).get('passed'))
 
 
 @unittest.skipUnless(PHP, 'PHP unavailable')

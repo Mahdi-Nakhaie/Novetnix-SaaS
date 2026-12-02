@@ -1,0 +1,914 @@
+{
+ "train": [
+  {
+   "age": 17.2,
+   "distance": 390.5684,
+   "stores": 5.0,
+   "latitude": 24.97937,
+   "longitude": 121.54245,
+   "price": 40.1
+  },
+  {
+   "age": 25.3,
+   "distance": 2707.392,
+   "stores": 3.0,
+   "latitude": 24.96056,
+   "longitude": 121.50831,
+   "price": 17.7
+  },
+  {
+   "age": 7.1,
+   "distance": 379.5575,
+   "stores": 10.0,
+   "latitude": 24.98343,
+   "longitude": 121.53762,
+   "price": 49.8
+  },
+  {
+   "age": 0.0,
+   "distance": 185.4296,
+   "stores": 0.0,
+   "latitude": 24.9711,
+   "longitude": 121.5317,
+   "price": 55.2
+  },
+  {
+   "age": 13.0,
+   "distance": 492.2313,
+   "stores": 5.0,
+   "latitude": 24.96515,
+   "longitude": 121.53737,
+   "price": 39.3
+  },
+  {
+   "age": 17.9,
+   "distance": 1783.18,
+   "stores": 3.0,
+   "latitude": 24.96731,
+   "longitude": 121.51486,
+   "price": 22.1
+  },
+  {
+   "age": 29.1,
+   "distance": 506.1144,
+   "stores": 4.0,
+   "latitude": 24.97845,
+   "longitude": 121.53889,
+   "price": 40.3
+  },
+  {
+   "age": 30.4,
+   "distance": 1735.595,
+   "stores": 2.0,
+   "latitude": 24.96464,
+   "longitude": 121.51623,
+   "price": 25.9
+  },
+  {
+   "age": 3.5,
+   "distance": 56.47425,
+   "stores": 7.0,
+   "latitude": 24.95744,
+   "longitude": 121.53711,
+   "price": 53.5
+  },
+  {
+   "age": 16.6,
+   "distance": 323.6912,
+   "stores": 6.0,
+   "latitude": 24.97841,
+   "longitude": 121.5428,
+   "price": 51.0
+  },
+  {
+   "age": 38.0,
+   "distance": 461.7848,
+   "stores": 0.0,
+   "latitude": 24.97229,
+   "longitude": 121.53445,
+   "price": 35.7
+  },
+  {
+   "age": 1.1,
+   "distance": 193.5845,
+   "stores": 6.0,
+   "latitude": 24.96571,
+   "longitude": 121.54089,
+   "price": 49.0
+  },
+  {
+   "age": 19.8,
+   "distance": 640.6071,
+   "stores": 5.0,
+   "latitude": 24.97017,
+   "longitude": 121.54647,
+   "price": 37.5
+  },
+  {
+   "age": 39.6,
+   "distance": 480.6977,
+   "stores": 4.0,
+   "latitude": 24.97353,
+   "longitude": 121.53885,
+   "price": 38.8
+  },
+  {
+   "age": 18.1,
+   "distance": 837.7233,
+   "stores": 0.0,
+   "latitude": 24.96334,
+   "longitude": 121.54767,
+   "price": 29.7
+  },
+  {
+   "age": 15.2,
+   "distance": 3771.895,
+   "stores": 0.0,
+   "latitude": 24.93363,
+   "longitude": 121.51158,
+   "price": 29.3
+  },
+  {
+   "age": 5.0,
+   "distance": 390.5684,
+   "stores": 5.0,
+   "latitude": 24.97937,
+   "longitude": 121.54245,
+   "price": 43.1
+  },
+  {
+   "age": 28.2,
+   "distance": 330.0854,
+   "stores": 8.0,
+   "latitude": 24.97408,
+   "longitude": 121.54011,
+   "price": 43.4
+  },
+  {
+   "age": 23.0,
+   "distance": 3947.945,
+   "stores": 0.0,
+   "latitude": 24.94783,
+   "longitude": 121.50243,
+   "price": 25.3
+  },
+  {
+   "age": 30.0,
+   "distance": 1013.341,
+   "stores": 5.0,
+   "latitude": 24.99006,
+   "longitude": 121.5346,
+   "price": 22.8
+  },
+  {
+   "age": 8.1,
+   "distance": 104.8101,
+   "stores": 5.0,
+   "latitude": 24.96674,
+   "longitude": 121.54067,
+   "price": 52.5
+  },
+  {
+   "age": 13.1,
+   "distance": 1144.436,
+   "stores": 4.0,
+   "latitude": 24.99176,
+   "longitude": 121.53456,
+   "price": 36.7
+  },
+  {
+   "age": 31.7,
+   "distance": 5512.038,
+   "stores": 1.0,
+   "latitude": 24.95095,
+   "longitude": 121.48458,
+   "price": 18.8
+  },
+  {
+   "age": 38.3,
+   "distance": 642.6985,
+   "stores": 3.0,
+   "latitude": 24.97559,
+   "longitude": 121.53713,
+   "price": 31.5
+  },
+  {
+   "age": 15.6,
+   "distance": 289.3248,
+   "stores": 5.0,
+   "latitude": 24.98203,
+   "longitude": 121.54348,
+   "price": 46.1
+  },
+  {
+   "age": 13.6,
+   "distance": 319.0708,
+   "stores": 6.0,
+   "latitude": 24.96495,
+   "longitude": 121.54277,
+   "price": 47.4
+  },
+  {
+   "age": 20.9,
+   "distance": 2185.128,
+   "stores": 3.0,
+   "latitude": 24.96322,
+   "longitude": 121.51237,
+   "price": 25.7
+  },
+  {
+   "age": 20.6,
+   "distance": 737.9161,
+   "stores": 2.0,
+   "latitude": 24.98092,
+   "longitude": 121.54739,
+   "price": 46.4
+  },
+  {
+   "age": 27.5,
+   "distance": 394.0173,
+   "stores": 7.0,
+   "latitude": 24.97305,
+   "longitude": 121.53994,
+   "price": 41.0
+  },
+  {
+   "age": 14.7,
+   "distance": 1360.139,
+   "stores": 1.0,
+   "latitude": 24.95204,
+   "longitude": 121.54842,
+   "price": 24.6
+  },
+  {
+   "age": 13.2,
+   "distance": 150.9347,
+   "stores": 7.0,
+   "latitude": 24.96725,
+   "longitude": 121.54252,
+   "price": 48.1
+  },
+  {
+   "age": 5.6,
+   "distance": 90.45606,
+   "stores": 9.0,
+   "latitude": 24.97433,
+   "longitude": 121.5431,
+   "price": 50.0
+  },
+  {
+   "age": 5.1,
+   "distance": 1559.827,
+   "stores": 3.0,
+   "latitude": 24.97213,
+   "longitude": 121.51627,
+   "price": 28.9
+  },
+  {
+   "age": 13.7,
+   "distance": 4082.015,
+   "stores": 0.0,
+   "latitude": 24.94155,
+   "longitude": 121.50381,
+   "price": 15.4
+  },
+  {
+   "age": 13.8,
+   "distance": 4082.015,
+   "stores": 0.0,
+   "latitude": 24.94155,
+   "longitude": 121.50381,
+   "price": 20.0
+  },
+  {
+   "age": 27.6,
+   "distance": 515.1122,
+   "stores": 5.0,
+   "latitude": 24.96299,
+   "longitude": 121.5432,
+   "price": 37.4
+  },
+  {
+   "age": 6.2,
+   "distance": 1939.749,
+   "stores": 1.0,
+   "latitude": 24.95155,
+   "longitude": 121.55387,
+   "price": 31.3
+  },
+  {
+   "age": 5.2,
+   "distance": 2408.993,
+   "stores": 0.0,
+   "latitude": 24.95505,
+   "longitude": 121.55964,
+   "price": 22.3
+  },
+  {
+   "age": 0.0,
+   "distance": 292.9978,
+   "stores": 6.0,
+   "latitude": 24.97744,
+   "longitude": 121.54458,
+   "price": 71.0
+  },
+  {
+   "age": 38.3,
+   "distance": 439.7105,
+   "stores": 0.0,
+   "latitude": 24.97161,
+   "longitude": 121.53423,
+   "price": 38.4
+  },
+  {
+   "age": 4.9,
+   "distance": 387.7721,
+   "stores": 9.0,
+   "latitude": 24.98118,
+   "longitude": 121.53788,
+   "price": 44.7
+  },
+  {
+   "age": 17.4,
+   "distance": 995.7554,
+   "stores": 0.0,
+   "latitude": 24.96305,
+   "longitude": 121.54915,
+   "price": 25.5
+  },
+  {
+   "age": 35.3,
+   "distance": 616.5735,
+   "stores": 8.0,
+   "latitude": 24.97945,
+   "longitude": 121.53642,
+   "price": 42.3
+  },
+  {
+   "age": 36.6,
+   "distance": 488.8193,
+   "stores": 8.0,
+   "latitude": 24.97015,
+   "longitude": 121.54494,
+   "price": 38.1
+  },
+  {
+   "age": 2.0,
+   "distance": 2077.39,
+   "stores": 3.0,
+   "latitude": 24.96357,
+   "longitude": 121.51329,
+   "price": 33.4
+  },
+  {
+   "age": 19.2,
+   "distance": 461.1016,
+   "stores": 5.0,
+   "latitude": 24.95425,
+   "longitude": 121.5399,
+   "price": 32.9
+  },
+  {
+   "age": 14.6,
+   "distance": 339.2289,
+   "stores": 1.0,
+   "latitude": 24.97519,
+   "longitude": 121.53151,
+   "price": 26.5
+  },
+  {
+   "age": 38.2,
+   "distance": 552.4371,
+   "stores": 2.0,
+   "latitude": 24.97598,
+   "longitude": 121.53381,
+   "price": 29.8
+  },
+  {
+   "age": 23.0,
+   "distance": 130.9945,
+   "stores": 6.0,
+   "latitude": 24.95663,
+   "longitude": 121.53765,
+   "price": 37.2
+  },
+  {
+   "age": 20.4,
+   "distance": 2469.645,
+   "stores": 4.0,
+   "latitude": 24.96108,
+   "longitude": 121.51046,
+   "price": 23.8
+  },
+  {
+   "age": 12.5,
+   "distance": 561.9845,
+   "stores": 5.0,
+   "latitude": 24.98746,
+   "longitude": 121.54391,
+   "price": 42.0
+  },
+  {
+   "age": 16.2,
+   "distance": 289.3248,
+   "stores": 5.0,
+   "latitude": 24.98203,
+   "longitude": 121.54348,
+   "price": 51.4
+  },
+  {
+   "age": 12.7,
+   "distance": 170.1289,
+   "stores": 1.0,
+   "latitude": 24.97371,
+   "longitude": 121.52984,
+   "price": 32.9
+  },
+  {
+   "age": 8.9,
+   "distance": 1406.43,
+   "stores": 0.0,
+   "latitude": 24.98573,
+   "longitude": 121.52758,
+   "price": 48.0
+  },
+  {
+   "age": 12.4,
+   "distance": 1712.632,
+   "stores": 2.0,
+   "latitude": 24.96412,
+   "longitude": 121.5167,
+   "price": 31.3
+  },
+  {
+   "age": 33.4,
+   "distance": 186.9686,
+   "stores": 6.0,
+   "latitude": 24.96604,
+   "longitude": 121.54211,
+   "price": 42.2
+  },
+  {
+   "age": 34.6,
+   "distance": 3085.17,
+   "stores": 0.0,
+   "latitude": 24.998,
+   "longitude": 121.5155,
+   "price": 41.2
+  },
+  {
+   "age": 3.8,
+   "distance": 383.8624,
+   "stores": 5.0,
+   "latitude": 24.98085,
+   "longitude": 121.54391,
+   "price": 55.0
+  },
+  {
+   "age": 4.7,
+   "distance": 387.7721,
+   "stores": 9.0,
+   "latitude": 24.98118,
+   "longitude": 121.53788,
+   "price": 44.8
+  },
+  {
+   "age": 15.9,
+   "distance": 289.3248,
+   "stores": 5.0,
+   "latitude": 24.98203,
+   "longitude": 121.54348,
+   "price": 53.0
+  }
+ ],
+ "test": [
+  {
+   "age": 33.3,
+   "distance": 196.6172,
+   "stores": 7.0,
+   "latitude": 24.97701,
+   "longitude": 121.54224
+  },
+  {
+   "age": 28.4,
+   "distance": 617.4424,
+   "stores": 3.0,
+   "latitude": 24.97746,
+   "longitude": 121.53299
+  },
+  {
+   "age": 30.9,
+   "distance": 161.942,
+   "stores": 9.0,
+   "latitude": 24.98353,
+   "longitude": 121.53966
+  },
+  {
+   "age": 35.5,
+   "distance": 640.7391,
+   "stores": 3.0,
+   "latitude": 24.97563,
+   "longitude": 121.53715
+  },
+  {
+   "age": 18.0,
+   "distance": 373.3937,
+   "stores": 8.0,
+   "latitude": 24.9866,
+   "longitude": 121.54082
+  },
+  {
+   "age": 0.0,
+   "distance": 185.4296,
+   "stores": 0.0,
+   "latitude": 24.9711,
+   "longitude": 121.5317
+  },
+  {
+   "age": 20.3,
+   "distance": 287.6025,
+   "stores": 6.0,
+   "latitude": 24.98042,
+   "longitude": 121.54228
+  },
+  {
+   "age": 3.5,
+   "distance": 757.3377,
+   "stores": 3.0,
+   "latitude": 24.97538,
+   "longitude": 121.54971
+  },
+  {
+   "age": 38.5,
+   "distance": 665.0636,
+   "stores": 3.0,
+   "latitude": 24.97503,
+   "longitude": 121.53692
+  },
+  {
+   "age": 41.3,
+   "distance": 124.9912,
+   "stores": 6.0,
+   "latitude": 24.96674,
+   "longitude": 121.54039
+  },
+  {
+   "age": 37.7,
+   "distance": 490.3446,
+   "stores": 0.0,
+   "latitude": 24.97217,
+   "longitude": 121.53471
+  },
+  {
+   "age": 24.2,
+   "distance": 4605.749,
+   "stores": 0.0,
+   "latitude": 24.94684,
+   "longitude": 121.49578
+  },
+  {
+   "age": 4.8,
+   "distance": 1559.827,
+   "stores": 3.0,
+   "latitude": 24.97213,
+   "longitude": 121.51627
+  },
+  {
+   "age": 5.6,
+   "distance": 2408.993,
+   "stores": 0.0,
+   "latitude": 24.95505,
+   "longitude": 121.55964
+  },
+  {
+   "age": 32.8,
+   "distance": 204.1705,
+   "stores": 8.0,
+   "latitude": 24.98236,
+   "longitude": 121.53923
+  },
+  {
+   "age": 39.2,
+   "distance": 424.7132,
+   "stores": 7.0,
+   "latitude": 24.97429,
+   "longitude": 121.53917
+  },
+  {
+   "age": 10.4,
+   "distance": 2251.938,
+   "stores": 4.0,
+   "latitude": 24.95957,
+   "longitude": 121.51353
+  },
+  {
+   "age": 2.5,
+   "distance": 156.2442,
+   "stores": 4.0,
+   "latitude": 24.96696,
+   "longitude": 121.53992
+  },
+  {
+   "age": 13.9,
+   "distance": 4079.418,
+   "stores": 0.0,
+   "latitude": 25.01459,
+   "longitude": 121.51816
+  },
+  {
+   "age": 21.7,
+   "distance": 463.9623,
+   "stores": 9.0,
+   "latitude": 24.9703,
+   "longitude": 121.54458
+  },
+  {
+   "age": 8.0,
+   "distance": 104.8101,
+   "stores": 5.0,
+   "latitude": 24.96674,
+   "longitude": 121.54067
+  },
+  {
+   "age": 0.0,
+   "distance": 185.4296,
+   "stores": 0.0,
+   "latitude": 24.9711,
+   "longitude": 121.5317
+  },
+  {
+   "age": 13.2,
+   "distance": 1712.632,
+   "stores": 2.0,
+   "latitude": 24.96412,
+   "longitude": 121.5167
+  },
+  {
+   "age": 13.2,
+   "distance": 492.2313,
+   "stores": 5.0,
+   "latitude": 24.96515,
+   "longitude": 121.53737
+  },
+  {
+   "age": 16.2,
+   "distance": 2288.011,
+   "stores": 3.0,
+   "latitude": 24.95885,
+   "longitude": 121.51359
+  },
+  {
+   "age": 2.0,
+   "distance": 1455.798,
+   "stores": 1.0,
+   "latitude": 24.9512,
+   "longitude": 121.549
+  },
+  {
+   "age": 19.2,
+   "distance": 383.7129,
+   "stores": 8.0,
+   "latitude": 24.972,
+   "longitude": 121.54477
+  },
+  {
+   "age": 11.6,
+   "distance": 390.5684,
+   "stores": 5.0,
+   "latitude": 24.97937,
+   "longitude": 121.54245
+  },
+  {
+   "age": 19.1,
+   "distance": 461.1016,
+   "stores": 5.0,
+   "latitude": 24.95425,
+   "longitude": 121.5399
+  },
+  {
+   "age": 13.7,
+   "distance": 250.631,
+   "stores": 7.0,
+   "latitude": 24.96606,
+   "longitude": 121.54297
+  },
+  {
+   "age": 35.4,
+   "distance": 318.5292,
+   "stores": 9.0,
+   "latitude": 24.97071,
+   "longitude": 121.54069
+  },
+  {
+   "age": 12.3,
+   "distance": 1360.139,
+   "stores": 1.0,
+   "latitude": 24.95204,
+   "longitude": 121.54842
+  },
+  {
+   "age": 8.5,
+   "distance": 104.8101,
+   "stores": 5.0,
+   "latitude": 24.96674,
+   "longitude": 121.54067
+  },
+  {
+   "age": 16.4,
+   "distance": 289.3248,
+   "stores": 5.0,
+   "latitude": 24.98203,
+   "longitude": 121.54348
+  },
+  {
+   "age": 32.7,
+   "distance": 392.4459,
+   "stores": 6.0,
+   "latitude": 24.96398,
+   "longitude": 121.5425
+  },
+  {
+   "age": 12.0,
+   "distance": 1360.139,
+   "stores": 1.0,
+   "latitude": 24.95204,
+   "longitude": 121.54842
+  },
+  {
+   "age": 32.5,
+   "distance": 424.5442,
+   "stores": 8.0,
+   "latitude": 24.97587,
+   "longitude": 121.53913
+  },
+  {
+   "age": 9.9,
+   "distance": 279.1726,
+   "stores": 7.0,
+   "latitude": 24.97528,
+   "longitude": 121.54541
+  },
+  {
+   "age": 31.3,
+   "distance": 1758.406,
+   "stores": 1.0,
+   "latitude": 24.95402,
+   "longitude": 121.55282
+  },
+  {
+   "age": 35.9,
+   "distance": 616.4004,
+   "stores": 3.0,
+   "latitude": 24.97723,
+   "longitude": 121.53767
+  },
+  {
+   "age": 16.7,
+   "distance": 4082.015,
+   "stores": 0.0,
+   "latitude": 24.94155,
+   "longitude": 121.50381
+  },
+  {
+   "age": 19.2,
+   "distance": 616.4004,
+   "stores": 3.0,
+   "latitude": 24.97723,
+   "longitude": 121.53767
+  },
+  {
+   "age": 16.9,
+   "distance": 4066.587,
+   "stores": 0.0,
+   "latitude": 24.94297,
+   "longitude": 121.50342
+  },
+  {
+   "age": 18.2,
+   "distance": 350.8515,
+   "stores": 1.0,
+   "latitude": 24.97544,
+   "longitude": 121.53119
+  },
+  {
+   "age": 14.7,
+   "distance": 1717.193,
+   "stores": 2.0,
+   "latitude": 24.96447,
+   "longitude": 121.51649
+  },
+  {
+   "age": 31.5,
+   "distance": 414.9476,
+   "stores": 4.0,
+   "latitude": 24.98199,
+   "longitude": 121.54464
+  },
+  {
+   "age": 13.5,
+   "distance": 4197.349,
+   "stores": 0.0,
+   "latitude": 24.93885,
+   "longitude": 121.50383
+  },
+  {
+   "age": 40.9,
+   "distance": 122.3619,
+   "stores": 8.0,
+   "latitude": 24.96756,
+   "longitude": 121.5423
+  },
+  {
+   "age": 19.0,
+   "distance": 1009.235,
+   "stores": 0.0,
+   "latitude": 24.96357,
+   "longitude": 121.54951
+  },
+  {
+   "age": 17.0,
+   "distance": 1485.097,
+   "stores": 4.0,
+   "latitude": 24.97073,
+   "longitude": 121.517
+  },
+  {
+   "age": 5.1,
+   "distance": 1867.233,
+   "stores": 2.0,
+   "latitude": 24.98407,
+   "longitude": 121.51748
+  },
+  {
+   "age": 33.9,
+   "distance": 157.6052,
+   "stores": 7.0,
+   "latitude": 24.96628,
+   "longitude": 121.54196
+  },
+  {
+   "age": 6.5,
+   "distance": 90.45606,
+   "stores": 9.0,
+   "latitude": 24.97433,
+   "longitude": 121.5431
+  },
+  {
+   "age": 29.6,
+   "distance": 769.4034,
+   "stores": 7.0,
+   "latitude": 24.98281,
+   "longitude": 121.53408
+  },
+  {
+   "age": 2.6,
+   "distance": 533.4762,
+   "stores": 4.0,
+   "latitude": 24.97445,
+   "longitude": 121.54765
+  },
+  {
+   "age": 8.4,
+   "distance": 1962.628,
+   "stores": 1.0,
+   "latitude": 24.95468,
+   "longitude": 121.55481
+  },
+  {
+   "age": 8.3,
+   "distance": 104.8101,
+   "stores": 5.0,
+   "latitude": 24.96674,
+   "longitude": 121.54067
+  },
+  {
+   "age": 11.6,
+   "distance": 201.8939,
+   "stores": 8.0,
+   "latitude": 24.98489,
+   "longitude": 121.54121
+  },
+  {
+   "age": 0.0,
+   "distance": 338.9679,
+   "stores": 9.0,
+   "latitude": 24.96853,
+   "longitude": 121.54413
+  },
+  {
+   "age": 17.8,
+   "distance": 1783.18,
+   "stores": 3.0,
+   "latitude": 24.96731,
+   "longitude": 121.51486
+  }
+ ],
+ "features": [
+  "age",
+  "distance",
+  "stores",
+  "latitude",
+  "longitude"
+ ],
+ "target": "price"
+}

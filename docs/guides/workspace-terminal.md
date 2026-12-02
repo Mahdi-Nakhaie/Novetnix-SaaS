@@ -6,7 +6,7 @@ order: 10
 description: اجرای کد پایتون داخل پروژه، فرمان‌های کمکی، پوشهٔ کاری و خواندن خروجی و خطا.
 audience: کاربر پرو
 updated: 2026-11-27
-verified_against: T08.2 (runtime probe + tests-terminal.php)
+verified_against: T09 (runtime probe + services/python-runner/tests/test_terminal.py)
 ---
 
 # ترمینال پایتون میزکار
@@ -89,13 +89,45 @@ NameError: name 'x' is not defined
 |---|---|---|---|
 | `pwd` | مسیر مطلق پوشهٔ جاری | `pwd` | `/workspace/datasets` |
 | `cd <dir>` | تغییر پوشهٔ همین نشست | `cd datasets` | `/workspace/datasets` |
-| `ls [path]` | فهرست یک پوشه | `ls` | نام فایل‌ها و پوشه‌ها |
+| `ls [-a] [-l] [path]` | فهرست یک پوشه | `ls -l` | نام، حجم و نوع هر مورد |
+| `tree [path]` | درخت پروژه | `tree` | ساختار پوشه‌ها و فایل‌ها |
+| `mkdir [-p] <dir>` | ساخت پوشه | `mkdir -p reports/daily` | پوشه ساخته می‌شود |
+| `touch <file>` | ساخت فایل خالی | `touch notes.txt` | فایل ساخته می‌شود |
 | `cat <file>` | چاپ یک فایل پروژه | `cat data.txt` | محتوای فایل |
+| `head [-n N] <file>` | N خط اول | `head -n 5 main.py` | چند خط اول |
+| `tail [-n N] <file>` | N خط آخر | `tail -n 5 main.py` | چند خط آخر |
+| `cp <src> <dst>` | کپی فایل یا پوشه | `cp main.py backup.py` | نسخهٔ دوم ساخته می‌شود |
+| `mv <src> <dst>` | انتقال یا تغییر نام | `mv old.py new.py` | نام عوض می‌شود |
+| `wc <file>` | تعداد خط، کلمه و بایت | `wc data.csv` | `۱۲ ۴۰ ۵۱۲ data.csv` |
+| `find [path] [-name PAT]` | فهرست فایل‌ها | `find . -name *.csv` | مسیر فایل‌های یافته‌شده |
+| `grep [-n] <text> <path>` | جست‌وجوی متن | `grep -n price main.py` | خط‌های دارای متن |
 | `python <file>` | اجرای فایل پروژه | `python main.py` | خروجی برنامه |
 | `python -c "code"` | اجرای کد یک‌خطی | `python -c "print(6*7)"` | `42` |
 | `pip list` | بسته‌های نصب‌شده | `pip list` | `numpy==…` |
 | `help` | راهنمای همین فرمان‌ها | `help` | متن راهنما |
 | `clear` | پاک‌کردن صفحهٔ ترمینال | `clear` | صفحه خالی می‌شود |
+
+همهٔ این فرمان‌ها فایل‌سیستم واقعی همان پروژه را می‌بینند: متنی که در ویرایشگر
+ذخیره می‌کنی با `cat` خوانده می‌شود و فایلی که با `touch` می‌سازی در خروجی همان
+فرمان برمی‌گردد.
+
+تغییر فایل‌ها با هر فرمان، مثل هر اجرای دیگری، با دکمهٔ **«ذخیرهٔ خروجی‌ها»** در تب
+Output به پروژه اعمال می‌شود. تا وقتی این دکمه را نزنی، فایل ساخته‌شده در
+sandbox است و Explorer آن را نشان نمی‌دهد؛ ترمینال خودش همین را در لاگ یادآوری
+می‌کند. پس ترتیب کار درست این است:
+
+```text
+mkdir -p demo
+touch demo/notes.txt
+```
+
+بعد از هر فرمان (یا بعد از هر دو)، «ذخیرهٔ خروجی‌ها» را بزن؛ سپس `demo/` و
+`notes.txt` در Explorer دیده می‌شوند و فرمان بعدی `cat demo/notes.txt` محتوای
+ذخیره‌شده را می‌خواند.
+
+`find` و `grep` خروجی را محدود نگه می‌دارند؛ نتیجهٔ بیشتر از ۵۰۰ خط با پیام
+«… more results» کوتاه می‌شود تا یک جست‌وجوی باز، پنل را پر نکند. الگوی `*` و `?`
+برای `find -name` مستقیم قابل نوشتن است، چون هیچ شلی این الگو را باز نمی‌کند.
 
 `clear` یک کار پنل است: تاریخچهٔ نمایش در مرورگر خودت پاک می‌شود و هیچ فرمانی
 به سرور نمی‌رود. دکمهٔ «پاک‌کردن» هم همین کار را می‌کند.
@@ -158,21 +190,27 @@ ZeroDivisionError: division by zero
 
 ## ۱۰. فرمان‌های پشتیبانی‌نشده و خطاهای رایج
 
-این ترمینال شل نیست. این‌ها عمداً در دسترس نیستند و پیام روشن می‌دهند:
+این ترمینال شل نیست: فرمان‌ها در خود محیط ایزوله اجرا می‌شوند، نه روی سرور.
+`rm`، `echo`، `sed`، `curl`، `git`، `bash` و `pip install` عمداً در دسترس نیستند
+و پیام روشن می‌دهند:
 
 ```text
-mkdir demo
-'mkdir' is not available: this is a Python terminal, not a shell. Type help, or use Python such as os.makedirs() and shutil.
+rm -rf /
+'rm' is not available: this is a Python terminal, not a shell. Type help, or use Python such as os.makedirs() and shutil.
 ```
 
-همین‌طور `rm`، `mv`، `cp`، `echo`، `grep`، `curl`، `git` و `pip install`.
-جایگزین‌ها:
+برای حذف از پایتون استفاده کن:
 
 ```python
 import os, shutil, pathlib
 os.makedirs('demo', exist_ok=True)
 shutil.copy('data.txt', 'backup.txt')
+os.remove('backup.txt')
 ```
+
+پوشه‌ای که در ترمینال می‌سازی همان پوشهٔ پروژه است و در Explorer دیده می‌شود؛
+فرمان‌ها مسیر بیرون از پروژه را با «Only project-relative paths are allowed.»
+رد می‌کنند و به فایل داخلی ترمینال (`noventix_terminal.py`) دسترسی ندارند.
 
 | خطا | معنا | کار |
 |---|---|---|

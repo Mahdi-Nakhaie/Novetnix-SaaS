@@ -426,6 +426,8 @@ const sideOpen = h => q(h, '[data-ws-workbench]').dataset.sidebar === 'open';
   // A picture has its own surface inside the editor area. These cases pin the
   // three ways the code frame used to be handed one instead of a text file.
   const pngData = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 0]).toString('base64');
+// A real 4x3 PNG, so the gallery can read the dimensions from its own header.
+const realPng = 'iVBORw0KGgoAAAANSUhEUgAAAAQAAAADCAIAAAA7ljmRAAAAFElEQVR4nGM8ISfHAANMDEgAhQMAJtoBCkAAOw8AAAAASUVORK5CYII=';
   const pictureState = files => ({
     files, revision: 5, runner_ready: true, dataset_paths: [], plan: {plan: 'pro'},
     capabilities: {terminal: true, concurrency: 3, run_per_5h: 50}, budget: {limit: 50, used: 0, remaining: 50, reset_at: null},
@@ -476,6 +478,89 @@ const sideOpen = h => q(h, '[data-ws-workbench]').dataset.sidebar === 'open';
     back.click();
     assert.strictEqual(q(h, '[data-ws-image-preview]').hidden, true, 'the preview closes');
     assert.strictEqual(q(h, '[data-ws-code]').value, "print('main')\n", 'and the editor is shown again');
+  });
+
+  await test('a notebook project opens on its notebook, not on main.py', async () => {
+    const state = pictureState({
+      'main.py': {kind: 'file', data: textData("print('main')\n")},
+      'image_processing.ipynb': {kind: 'file', data: textData('{"cells":[],"nbformat":4,"nbformat_minor":5}')},
+      'inputs/images/sample.png': {kind: 'file', data: pngData},
+    });
+    state.entrypoint = 'image_processing.ipynb';
+    const h = boot({fetch: url => /\/workspace\/data/.test(url) ? {body: state} : undefined});
+    await drain();
+    assert.strictEqual(q(h, '[data-ws-notebook]').hidden, false, 'the notebook surface is shown');
+    assert.strictEqual(q(h, '.ws-main').dataset.wsMode, 'notebook', 'the main frame is in notebook mode, which hides the code surface');
+  });
+
+  await test('a Python project still opens on main.py', async () => {
+    const state = pictureState({
+      'main.py': {kind: 'file', data: textData("print('main')\n")},
+      'chart.png': {kind: 'file', data: pngData},
+    });
+    state.entrypoint = 'main.py';
+    const h = boot({fetch: url => /\/workspace\/data/.test(url) ? {body: state} : undefined});
+    await drain();
+    assert.strictEqual(q(h, '[data-ws-notebook]').hidden, true, 'no notebook is opened');
+    assert.strictEqual(q(h, '[data-ws-code]').value, "print('main')\n", 'main.py is in the editor');
+  });
+
+  await test('the charts gallery lists the chart folder only', async () => {
+    const state = pictureState({
+      'main.py': {kind: 'file', data: textData("print('main')\n")},
+      'outputs/charts/chart.png': {kind: 'file', data: realPng},
+      'outputs/images/photo.png': {kind: 'file', data: realPng},
+      'data/not-a-chart.png': {kind: 'file', data: realPng},
+    });
+    const h = boot({fetch: url => /\/workspace\/data/.test(url) ? {body: state} : undefined});
+    await drain();
+    q(h, '[data-ws-bt="charts"]').click();
+    assert.strictEqual(q(h, '[data-ws-pane="charts"]').hidden, false, 'the charts pane opens');
+    const cards = q(h, '[data-ws-gallery-grid="charts"]').children;
+    assert.strictEqual(cards.length, 1, 'one chart is listed, got ' + cards.length);
+    assert.strictEqual(cards[0].dataset.path, 'outputs/charts/chart.png', 'the chart folder is the contract');
+    assert.strictEqual(q(h, '[data-ws-gallery-empty="charts"]').hidden, true, 'the empty state is gone');
+    assert.ok(q(h, '[data-ws-gallery-grid="charts"]').textContent.includes('4×3'), 'the card reports the real dimensions');
+  });
+
+  await test('the images gallery lists inputs and outputs and only outputs can be removed', async () => {
+    const state = pictureState({
+      'main.py': {kind: 'file', data: textData("print('main')\n")},
+      'inputs/images/sample.png': {kind: 'file', data: realPng},
+      'outputs/images/result.png': {kind: 'file', data: realPng},
+    });
+    const h = boot({fetch: url => /\/workspace\/data/.test(url) ? {body: state} : undefined});
+    await drain();
+    q(h, '[data-ws-bt="images"]').click();
+    const cards = q(h, '[data-ws-gallery-grid="images"]').children;
+    assert.strictEqual(cards.length, 2, 'both folders are listed, got ' + cards.length);
+    const input = cards.find(card => card.dataset.path === 'inputs/images/sample.png');
+    const output = cards.find(card => card.dataset.path === 'outputs/images/result.png');
+    assert.ok(input && output, 'the input and the output are both there');
+    // The DOM double's element-level querySelectorAll does not search
+    // descendants, so the card is walked by hand.
+    const findIn = (card, match) => {
+      let found = null;
+      const walk = node => (node.children || []).forEach(child => {
+        if (!found && match(child)) found = child;
+        walk(child);
+      });
+      walk(card);
+      return found;
+    };
+    const hasRemove = card => Boolean(findIn(card, child => child.dataset && child.dataset.wsGalleryRemove !== undefined));
+    assert.strictEqual(hasRemove(input), false, 'an input picture has no delete');
+    assert.strictEqual(hasRemove(output), true, 'an output can be removed from the gallery');
+    assert.ok(findIn(output, child => child.tagName === 'A' && child.download), 'and every card downloads the real file');
+  });
+
+  await test('a gallery with no file explains the contract instead of showing an empty list', async () => {
+    const state = pictureState({'main.py': {kind: 'file', data: textData("print('main')\n")}});
+    const h = boot({fetch: url => /\/workspace\/data/.test(url) ? {body: state} : undefined});
+    await drain();
+    q(h, '[data-ws-bt="charts"]').click();
+    assert.strictEqual(q(h, '[data-ws-gallery-empty="charts"]').hidden, false, 'the empty state is shown');
+    assert.ok(q(h, '[data-ws-gallery-empty="charts"]').textContent.includes('outputs/charts/'), 'it names the folder to save into');
   });
 
   const failed = results.filter(r => !r[0]).length;

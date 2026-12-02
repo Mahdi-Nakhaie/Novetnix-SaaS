@@ -75,6 +75,10 @@ function panel_icon(string $name,int $size=20): string {
         // everything. The bar after each triangle is what tells them apart.
         'play-next'=>'<path d="M6 5.4v13.2L14.6 12z"/><path d="M18 5.4v13.2"/>',
         'play-all'=>'<path d="M4.6 5.6v12.8L11.4 12z"/><path d="M11.8 5.6v12.8L18.6 12z"/><path d="M21 5.6v12.8"/>',
+        // Image processing and its two galleries: a picture frame, and a chart
+        // with axes. Both stand alone in a tab or an empty state.
+        'image'=>'<rect x="3.4" y="4.4" width="17.2" height="15.2" rx="2.6"/><circle cx="8.6" cy="9.4" r="1.6"/><path d="M4.4 17.2l4.6-4.4 3.2 3 2.6-2.4 4.8 4.2"/>',
+        'chart'=>'<path d="M4 4v16h16"/><path d="M7.4 15.4l3.4-4.2 3 2.4 3.8-5.2"/>',
     ];
     $body=$paths[$name] ?? $paths['grid'];
     return '<svg viewBox="0 0 24 24" width="'.$size.'" height="'.$size.'" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'.$body.'</svg>';

@@ -1,0 +1,551 @@
+{
+ "train": [
+  {
+   "day_index": 0.0,
+   "condition": 0.0,
+   "temperature": 8.1758
+  },
+  {
+   "day_index": 1.0,
+   "condition": 0.0,
+   "temperature": 9.0835
+  },
+  {
+   "day_index": 2.0,
+   "condition": 0.0,
+   "temperature": 1.2291
+  },
+  {
+   "day_index": 3.0,
+   "condition": 0.0,
+   "temperature": 1.4
+  },
+  {
+   "day_index": 4.0,
+   "condition": 0.0,
+   "temperature": 2.667
+  },
+  {
+   "day_index": 5.0,
+   "condition": 0.0,
+   "temperature": 1.6044
+  },
+  {
+   "day_index": 6.0,
+   "condition": 0.0,
+   "temperature": 1.2365
+  },
+  {
+   "day_index": 7.0,
+   "condition": 0.0,
+   "temperature": -0.245
+  },
+  {
+   "day_index": 8.0,
+   "condition": 0.0,
+   "temperature": -1.4983
+  },
+  {
+   "day_index": 9.0,
+   "condition": 0.0,
+   "temperature": -0.9108
+  },
+  {
+   "day_index": 10.0,
+   "condition": 0.0,
+   "temperature": -0.0527
+  },
+  {
+   "day_index": 11.0,
+   "condition": 0.0,
+   "temperature": 0.1182
+  },
+  {
+   "day_index": 12.0,
+   "condition": 0.0,
+   "temperature": -0.245
+  },
+  {
+   "day_index": 13.0,
+   "condition": 0.0,
+   "temperature": -0.4391
+  },
+  {
+   "day_index": 14.0,
+   "condition": 0.0,
+   "temperature": 2.9667
+  },
+  {
+   "day_index": 15.0,
+   "condition": 0.0,
+   "temperature": 2.8883
+  },
+  {
+   "day_index": 16.0,
+   "condition": 0.0,
+   "temperature": 0.2642
+  },
+  {
+   "day_index": 17.0,
+   "condition": 0.0,
+   "temperature": 2.1833
+  },
+  {
+   "day_index": 18.0,
+   "condition": 0.0,
+   "temperature": 5.7322
+  },
+  {
+   "day_index": 19.0,
+   "condition": 0.0,
+   "temperature": 4.2983
+  },
+  {
+   "day_index": 20.0,
+   "condition": 0.0,
+   "temperature": 0.3425
+  },
+  {
+   "day_index": 21.0,
+   "condition": 0.0,
+   "temperature": -5.2209
+  },
+  {
+   "day_index": 22.0,
+   "condition": 0.0,
+   "temperature": -3.4635
+  },
+  {
+   "day_index": 23.0,
+   "condition": 0.0,
+   "temperature": -3.4226
+  },
+  {
+   "day_index": 24.0,
+   "condition": 0.0,
+   "temperature": 2.5035
+  },
+  {
+   "day_index": 25.0,
+   "condition": 0.0,
+   "temperature": 2.2225
+  },
+  {
+   "day_index": 26.0,
+   "condition": 0.0,
+   "temperature": 1.165
+  },
+  {
+   "day_index": 27.0,
+   "condition": 0.0,
+   "temperature": 1.5635
+  },
+  {
+   "day_index": 28.0,
+   "condition": 0.0,
+   "temperature": 1.2365
+  },
+  {
+   "day_index": 29.0,
+   "condition": 0.0,
+   "temperature": 2.1765
+  },
+  {
+   "day_index": 30.0,
+   "condition": 0.0,
+   "temperature": 0.4992
+  },
+  {
+   "day_index": 31.0,
+   "condition": 0.0,
+   "temperature": 1.0322
+  },
+  {
+   "day_index": 32.0,
+   "condition": 0.0,
+   "temperature": 4.22
+  },
+  {
+   "day_index": 33.0,
+   "condition": 0.0,
+   "temperature": 0.787
+  },
+  {
+   "day_index": 34.0,
+   "condition": 0.0,
+   "temperature": 1.9313
+  },
+  {
+   "day_index": 35.0,
+   "condition": 0.0,
+   "temperature": 2.9667
+  },
+  {
+   "day_index": 36.0,
+   "condition": 0.0,
+   "temperature": 5.4342
+  },
+  {
+   "day_index": 37.0,
+   "condition": 0.0,
+   "temperature": 4.7683
+  },
+  {
+   "day_index": 38.0,
+   "condition": 0.0,
+   "temperature": 2.3792
+  },
+  {
+   "day_index": 39.0,
+   "condition": 0.0,
+   "temperature": -1.6652
+  },
+  {
+   "day_index": 40.0,
+   "condition": 0.0,
+   "temperature": -1.2156
+  },
+  {
+   "day_index": 41.0,
+   "condition": 0.0,
+   "temperature": 0.8873
+  },
+  {
+   "day_index": 42.0,
+   "condition": 0.0,
+   "temperature": 2.4575
+  },
+  {
+   "day_index": 43.0,
+   "condition": 0.0,
+   "temperature": 6.8765
+  },
+  {
+   "day_index": 44.0,
+   "condition": 0.0,
+   "temperature": 11.505
+  },
+  {
+   "day_index": 45.0,
+   "condition": 0.0,
+   "temperature": 4.5061
+  },
+  {
+   "day_index": 46.0,
+   "condition": 0.0,
+   "temperature": 6.9583
+  },
+  {
+   "day_index": 47.0,
+   "condition": 0.0,
+   "temperature": 12.4842
+  },
+  {
+   "day_index": 48.0,
+   "condition": 0.0,
+   "temperature": 16.5183
+  },
+  {
+   "day_index": 49.0,
+   "condition": 0.0,
+   "temperature": 10.7608
+  },
+  {
+   "day_index": 50.0,
+   "condition": 0.0,
+   "temperature": 5.4052
+  },
+  {
+   "day_index": 51.0,
+   "condition": 0.0,
+   "temperature": 6.2567
+  },
+  {
+   "day_index": 52.0,
+   "condition": 0.0,
+   "temperature": 0.5644
+  },
+  {
+   "day_index": 53.0,
+   "condition": 0.0,
+   "temperature": 2.4217
+  },
+  {
+   "day_index": 54.0,
+   "condition": 0.0,
+   "temperature": 5.8956
+  },
+  {
+   "day_index": 55.0,
+   "condition": 0.0,
+   "temperature": 9.1244
+  },
+  {
+   "day_index": 56.0,
+   "condition": 0.0,
+   "temperature": 5.2775
+  },
+  {
+   "day_index": 57.0,
+   "condition": 0.0,
+   "temperature": 8.1435
+  },
+  {
+   "day_index": 58.0,
+   "condition": 0.0,
+   "temperature": 11.1418
+  },
+  {
+   "day_index": 59.0,
+   "condition": 0.0,
+   "temperature": 4.5333
+  }
+ ],
+ "test": [
+  {
+   "day_index": 500.0,
+   "condition": 0.0
+  },
+  {
+   "day_index": 501.0,
+   "condition": 0.0
+  },
+  {
+   "day_index": 502.0,
+   "condition": 0.0
+  },
+  {
+   "day_index": 503.0,
+   "condition": 0.0
+  },
+  {
+   "day_index": 504.0,
+   "condition": 0.0
+  },
+  {
+   "day_index": 505.0,
+   "condition": 0.0
+  },
+  {
+   "day_index": 506.0,
+   "condition": 0.0
+  },
+  {
+   "day_index": 507.0,
+   "condition": 0.0
+  },
+  {
+   "day_index": 508.0,
+   "condition": 0.0
+  },
+  {
+   "day_index": 509.0,
+   "condition": 0.0
+  },
+  {
+   "day_index": 510.0,
+   "condition": 0.0
+  },
+  {
+   "day_index": 511.0,
+   "condition": 0.0
+  },
+  {
+   "day_index": 512.0,
+   "condition": 0.0
+  },
+  {
+   "day_index": 513.0,
+   "condition": 0.0
+  },
+  {
+   "day_index": 514.0,
+   "condition": 0.0
+  },
+  {
+   "day_index": 515.0,
+   "condition": 0.0
+  },
+  {
+   "day_index": 516.0,
+   "condition": 0.0
+  },
+  {
+   "day_index": 517.0,
+   "condition": 0.0
+  },
+  {
+   "day_index": 518.0,
+   "condition": 0.0
+  },
+  {
+   "day_index": 519.0,
+   "condition": 0.0
+  },
+  {
+   "day_index": 520.0,
+   "condition": 0.0
+  },
+  {
+   "day_index": 521.0,
+   "condition": 0.0
+  },
+  {
+   "day_index": 522.0,
+   "condition": 0.0
+  },
+  {
+   "day_index": 523.0,
+   "condition": 0.0
+  },
+  {
+   "day_index": 524.0,
+   "condition": 0.0
+  },
+  {
+   "day_index": 525.0,
+   "condition": 0.0
+  },
+  {
+   "day_index": 526.0,
+   "condition": 0.0
+  },
+  {
+   "day_index": 527.0,
+   "condition": 0.0
+  },
+  {
+   "day_index": 528.0,
+   "condition": 0.0
+  },
+  {
+   "day_index": 529.0,
+   "condition": 0.0
+  },
+  {
+   "day_index": 530.0,
+   "condition": 0.0
+  },
+  {
+   "day_index": 531.0,
+   "condition": 0.0
+  },
+  {
+   "day_index": 532.0,
+   "condition": 0.0
+  },
+  {
+   "day_index": 533.0,
+   "condition": 0.0
+  },
+  {
+   "day_index": 534.0,
+   "condition": 0.0
+  },
+  {
+   "day_index": 535.0,
+   "condition": 0.0
+  },
+  {
+   "day_index": 536.0,
+   "condition": 0.0
+  },
+  {
+   "day_index": 537.0,
+   "condition": 0.0
+  },
+  {
+   "day_index": 538.0,
+   "condition": 0.0
+  },
+  {
+   "day_index": 539.0,
+   "condition": 0.0
+  },
+  {
+   "day_index": 540.0,
+   "condition": 0.0
+  },
+  {
+   "day_index": 541.0,
+   "condition": 0.0
+  },
+  {
+   "day_index": 542.0,
+   "condition": 0.0
+  },
+  {
+   "day_index": 543.0,
+   "condition": 0.0
+  },
+  {
+   "day_index": 544.0,
+   "condition": 0.0
+  },
+  {
+   "day_index": 545.0,
+   "condition": 0.0
+  },
+  {
+   "day_index": 546.0,
+   "condition": 0.0
+  },
+  {
+   "day_index": 547.0,
+   "condition": 0.0
+  },
+  {
+   "day_index": 548.0,
+   "condition": 0.0
+  },
+  {
+   "day_index": 549.0,
+   "condition": 0.0
+  },
+  {
+   "day_index": 550.0,
+   "condition": 0.0
+  },
+  {
+   "day_index": 551.0,
+   "condition": 0.0
+  },
+  {
+   "day_index": 552.0,
+   "condition": 0.0
+  },
+  {
+   "day_index": 553.0,
+   "condition": 0.0
+  },
+  {
+   "day_index": 554.0,
+   "condition": 0.0
+  },
+  {
+   "day_index": 555.0,
+   "condition": 0.0
+  },
+  {
+   "day_index": 556.0,
+   "condition": 0.0
+  },
+  {
+   "day_index": 557.0,
+   "condition": 0.0
+  },
+  {
+   "day_index": 558.0,
+   "condition": 0.0
+  },
+  {
+   "day_index": 559.0,
+   "condition": 0.0
+  }
+ ],
+ "features": [
+  "day_index",
+  "condition"
+ ],
+ "target": "temperature"
+}

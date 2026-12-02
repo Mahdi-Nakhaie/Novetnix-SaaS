@@ -18,17 +18,67 @@ function lp_version(): string {
 }
 function lp_definition(int $catalogIndex): ?array { return lp_catalog()[$catalogIndex-100] ?? null; }
 function lp_starter(array $definition): array {
-    $example=json_encode($definition['example']['input'],JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE|JSON_PRETTY_PRINT);
-    $code="import json\nfrom pathlib import Path\n\ndef solve(data):\n    raise NotImplementedError('Implement solve using the project guide')\n\nif __name__ == '__main__':\n    data = json.loads(Path('request.json').read_text())\n    result = solve(data)\n    Path('result.json').write_text(json.dumps(result, allow_nan=False))\n    print(result)\n";
-    $files=['main.py'=>['kind'=>'file','data'=>base64_encode($code)],'request.json'=>['kind'=>'file','data'=>base64_encode($example)]];
+    // A notebook project's solution file is the notebook itself; a Python
+    // project keeps its script. Shipping both would let the assessment grade a
+    // file the learner never opened, which is exactly the confusion this split
+    // removes.
+    $notebookPath=lp_notebook_path($definition);
+    $files=[];
+    if ($notebookPath==='') {
+        $code="import json\nfrom pathlib import Path\n\ndef solve(data):\n    raise NotImplementedError('Implement solve using the project guide')\n\nif __name__ == '__main__':\n    data = json.loads(Path('request.json').read_text())\n    result = solve(data)\n    Path('result.json').write_text(json.dumps(result, allow_nan=False))\n    print(result)\n";
+        $files['main.py']=['kind'=>'file','data'=>base64_encode($code)];
+    }
+    // A notebook runs its cells before the challenge is assessed, so its
+    // request.json has to be a real payload. The practice file is built from
+    // the grader's own case shape with a fixed seed and carries no answer; a
+    // project without one ships its catalogue example.
+    $practice=dirname(__DIR__).'/curriculum/data/practice/'.$definition['key'].'.json';
+    $example=is_file($practice) ? (string)@file_get_contents($practice) : '';
+    if ($example==='') $example=json_encode($definition['example']['input'],JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE|JSON_PRETTY_PRINT);
+    $files['request.json']=['kind'=>'file','data'=>base64_encode($example)];
     // A project that teaches modular design ships its module skeleton, so the
     // learner starts from a structure instead of an empty folder.
     foreach ($definition['starter_files'] ?? [] as $name=>$body) $files[(string)$name]=['kind'=>'file','data'=>base64_encode((string)$body)];
     foreach ($definition['datasets'] as $name) $files[$name]=['kind'=>'file','data'=>base64_encode(file_get_contents(dirname(__DIR__).'/curriculum/data/'.$name))];
+    // The project's own notebook is a text file like any other starter, so it
+    // is read from the repository and written into the project at the path the
+    // entry routing expects. Sample pictures travel the same way; both are read
+    // here rather than inlined in the catalogue, so the content stays editable.
+    $notebook=$definition['starter_notebook'] ?? null;
+    if (is_array($notebook) && is_string($notebook['path'] ?? null) && is_string($notebook['file'] ?? null)) {
+        $body=@file_get_contents(dirname(__DIR__).'/curriculum/'.$notebook['file']);
+        if (is_string($body)) $files[(string)$notebook['path']]=['kind'=>'file','data'=>base64_encode($body)];
+    }
+    foreach (is_array($definition['starter_assets'] ?? null) ? $definition['starter_assets'] : [] as $asset) {
+        if (!is_array($asset) || !is_string($asset['path'] ?? null) || !is_string($asset['file'] ?? null)) continue;
+        $body=@file_get_contents(dirname(__DIR__).'/curriculum/'.$asset['file']);
+        if (is_string($body)) $files[(string)$asset['path']]=['kind'=>'file','data'=>base64_encode($body)];
+    }
     // Raw starter files, not a built manifest: ws_create validates them against
     // the account's own limits, and a pre-built manifest would be read back as
     // file names ("files", "json", "bytes") and refused as unsupported types.
     return $files;
+}
+// The notebook a project opens on, or an empty string for a Python project.
+// Declared in the catalogue, so the server, the starter and the assessment all
+// agree on one path instead of each guessing from the topic.
+function lp_notebook_path(array $definition): string {
+    $notebook=$definition['starter_notebook'] ?? null;
+    return is_array($notebook) && is_string($notebook['path'] ?? null) && $notebook['path']!=='' ? (string)$notebook['path'] : '';
+}
+// The file a project's assessment runs, decided by the catalogue rather than
+// by the request: a notebook project is graded on its notebook, everything
+// else on main.py.
+function lp_entry_path(array $definition): string {
+    return lp_notebook_path($definition) ?: 'main.py';
+}
+// The file the workspace opens on. Only a file the starter actually ships can
+// be the entry, so a project without its notebook still opens on main.py
+// instead of a name that does not exist.
+function lp_entry(array $definition,array $files): string {
+    $preferred=lp_entry_path($definition);
+    if (isset($files[$preferred])) return $preferred;
+    return isset($files['main.py']) ? 'main.py' : '';
 }
 function lp_xp(int $userId): int { return (int)q('SELECT COALESCE(SUM(xp),0) FROM project_completions WHERE user_id=?',[$userId])->fetchColumn(); }
 function lp_completion(int $userId,string $key): array|false { return q('SELECT * FROM project_completions WHERE user_id=? AND learning_key=?',[$userId,$key])->fetch(); }

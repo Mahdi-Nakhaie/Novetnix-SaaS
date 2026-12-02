@@ -25,8 +25,11 @@ $uid = (int)$user['id'];
 $challenge = getenv('FIXTURE_CHALLENGE') === '1';
 $pid = 0;
 if ($challenge) {
-    $pid = (int)q('SELECT w.project_id FROM project_workspaces w JOIN projects p ON p.id=w.project_id WHERE p.user_id=? AND p.catalog_index>=100 AND w.deleted_at IS NULL LIMIT 1',[$uid])->fetchColumn();
-    if (!$pid) $pid = ws_create($uid,0,PROJECTS[0]['title'],100,lp_starter(PROJECTS[0]));
+    // A Python challenge project, not a notebook one: this page is the code
+    // editor's evaluation surface, and py-hello is the project whose criteria
+    // the evaluation suite reads.
+    $pid = (int)q('SELECT w.project_id FROM project_workspaces w JOIN projects p ON p.id=w.project_id WHERE p.user_id=? AND p.catalog_index>=112 AND w.deleted_at IS NULL LIMIT 1',[$uid])->fetchColumn();
+    if (!$pid) $pid = ws_create($uid,0,PROJECTS[12]['title'],112,lp_starter(PROJECTS[12]));
 } else {
     $pid = (int)q('SELECT w.project_id FROM project_workspaces w JOIN projects p ON p.id=w.project_id WHERE p.user_id=? AND p.catalog_index<100 AND w.deleted_at IS NULL LIMIT 1',[$uid])->fetchColumn();
     if (!$pid) $pid = ws_create($uid,0,'fixture project');

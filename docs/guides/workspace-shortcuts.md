@@ -5,8 +5,8 @@ category: shortcuts
 order: 10
 description: فهرست کامل میان‌برهای میزکار و شرط اجرای آن‌ها.
 audience: کاربر پرو
-updated: 2026-12-01
-verified_against: R1 (keyboard map + UI suites)
+updated: 2026-12-02
+verified_against: T09 (keyboard map + tests-workspace-ide-ui.js)
 related: workspace-editor, workspace-find-replace, workspace-notebook
 ---
 
@@ -28,7 +28,7 @@ related: workspace-editor, workspace-find-replace, workspace-notebook
 | کار | کلید |
 | --- | --- |
 | باز کردن جستجو | `Ctrl/Cmd+F` |
-| رفتن به کادر جایگزینی | `Ctrl/Cmd+Alt+F` |
+| رفتن به کادر جایگزینی | `Ctrl/Cmd+H` و `Ctrl/Cmd+Alt+F` |
 | نتیجهٔ بعد | `F3` |
 | نتیجهٔ قبل | `Shift+F3` |
 
@@ -56,11 +56,12 @@ related: workspace-editor, workspace-find-replace, workspace-notebook
 | --- | --- |
 | رفتن به خط | `Ctrl/Cmd+G` |
 | تکرار خط | `Ctrl/Cmd+Shift+D` |
+| حذف خط (یا خطوط انتخاب‌شده) | `Ctrl/Cmd+Shift+K` |
 | توضیح یا خارج‌کردن از توضیح | `Ctrl/Cmd+/` |
 | جابه‌جایی خط | `Alt+↑` و `Alt+↓` |
 | شکستن خطوط بلند | `Alt+Z` |
 | ویرایشگر دوقسمتی (پرو) | `Ctrl/Cmd+\` |
-| انتخاب همهٔ تکرارها (پرو) | `Ctrl/Cmd+Shift+L` |
+| انتخاب تکرار بعدی (پرو) | `Ctrl/Cmd+D` و `Ctrl/Cmd+Shift+L` |
 | تورفتگی | `Tab` و `Shift+Tab` |
 
 ## ۷. نوتبوک
@@ -70,6 +71,15 @@ related: workspace-editor, workspace-find-replace, workspace-notebook
 | اجرای سلول | `Ctrl/Cmd+Enter` |
 | اجرای سلول و رفتن به بعدی | `Shift+Enter` |
 
-## ۸. پنجره‌ها
+## ۸. میان‌برهایی که عمداً فرق دارند
+
+| میان‌بر رایج | در میزکار | دلیل |
+| --- | --- | --- |
+| `Ctrl+P` (باز کردن سریع فایل) | `Ctrl+P` ترمینال را باز می‌کند | ترمینال میان‌بر قدیمی و مستند خود را دارد؛ برای یافتن فایل از `Ctrl+F` در Explorer یا فیلتر درخت استفاده کن |
+| `Ctrl+Space` (تکمیل خودکار) | ندارد | ویرایشگر موتور تکمیل خودکار ندارد؛ نام‌ها را کامل تایپ کن |
+| `Ctrl+Shift+P` (پالت فرمان) | ندارد | همهٔ کارها دکمه یا میان‌بر مستقیم دارند |
+| `Ctrl+Z` / `Ctrl+Shift+Z` | رفتار خود مرورگر | ویرایشگر روی یک textarea سوار است؛ واگرد و ازنو همان‌طور که در هر کادر متنی کار می‌کند انجام می‌شود |
+
+## ۹. پنجره‌ها
 
 `Esc` پنجرهٔ جستجو و منوی ابزارهای بیشتر را می‌بندد و پنجره‌های بازپذیری مثل «بازیابی نسخه» را لغو می‌کند.

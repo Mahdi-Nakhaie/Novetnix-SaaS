@@ -14,12 +14,15 @@ Two rules shape this module:
   exists it is carried in `expected` for an independent score only, which is
   why `docs.csv` keeps its `topic` column out of the payload.
 """
+import base64
 import csv
 import copy
 import io
 import json
 import math
 import re
+import struct
+import zlib
 from collections import Counter, defaultdict
 from pathlib import Path
 
@@ -1090,3 +1093,98 @@ def rules_cases(key, rng):
                        {'top': {'antecedent': antecedent, 'consequent': consequent,
                                 'support': r3(support), 'confidence': r3(count / antecedent_count)}}))
     return result
+
+
+# ── image processing ───────────────────────────────────────────────────────
+# Every image case ships a solid-colour PNG built here with zlib, so the grader
+# never needs Pillow and the expected answer is arithmetic the standard library
+# can state exactly: Pillow's resize and crop keep the size it was given, its
+# RGB→L conversion is the rounded ITU-R 601-2 luma, and brightness multiplies
+# each channel and truncates.
+def _png_bytes(width, height, colour):
+    rows = b''.join(b'\x00' + bytes(colour) * width for _ in range(height))
+
+    def chunk(kind, body):
+        return (struct.pack('>I', len(body)) + kind + body
+                + struct.pack('>I', zlib.crc32(kind + body) & 0xffffffff))
+
+    return (b'\x89PNG\r\n\x1a\n'
+            + chunk(b'IHDR', struct.pack('>IIBBBBB', width, height, 8, 2, 0, 0, 0))
+            + chunk(b'IDAT', zlib.compress(rows, 9))
+            + chunk(b'IEND', b''))
+
+
+def _encoded(width, height, colour):
+    return base64.b64encode(_png_bytes(width, height, colour)).decode('ascii')
+
+
+def _luma(colour):
+    return round(0.299 * colour[0] + 0.587 * colour[1] + 0.114 * colour[2])
+
+
+def _bright(colour, factor):
+    return [min(255, int(channel * factor)) for channel in colour]
+
+
+@exact('img-resize', artifacts=[('outputs/images/resized.png', 'image')])
+def image_resize(rng):
+    image = _encoded(120, 90, (40, 120, 200))
+    return [
+        ({'image': image, 'width': 60, 'height': 45}, {'width': 60, 'height': 45, 'mode': 'RGB'}),
+        ({'image': image, 'width': 30, 'height': 30}, {'width': 30, 'height': 30, 'mode': 'RGB'}),
+        ({'image': image, 'width': 0, 'height': 20}, {'error': 'invalid_size'}),
+    ]
+
+
+@exact('img-crop-rotate', artifacts=[('outputs/images/cropped.png', 'image')])
+def image_crop_rotate(rng):
+    image = _encoded(100, 80, (30, 90, 160))
+    return [
+        ({'image': image, 'box': [10, 10, 60, 50], 'angle': 90}, {'width': 40, 'height': 50, 'mode': 'RGB'}),
+        ({'image': image, 'box': [0, 0, 100, 80], 'angle': 0}, {'width': 100, 'height': 80, 'mode': 'RGB'}),
+        ({'image': image, 'box': [10, 10, 200, 200], 'angle': 0}, {'error': 'invalid_box'}),
+    ]
+
+
+@exact('img-grayscale', artifacts=[('outputs/images/grayscale.png', 'image')])
+def image_grayscale(rng):
+    return [
+        ({'image': _encoded(64, 48, (60, 90, 120))}, {'width': 64, 'height': 48, 'mode': 'L', 'mean': _luma((60, 90, 120))}),
+        ({'image': _encoded(20, 20, (200, 40, 80))}, {'width': 20, 'height': 20, 'mode': 'L', 'mean': _luma((200, 40, 80))}),
+        ({'image': ''}, {'error': 'invalid_image'}),
+    ]
+
+
+@exact('img-enhance', artifacts=[('outputs/images/enhanced.png', 'image')])
+def image_enhance(rng):
+    colour = (120, 80, 40)
+    return [
+        ({'image': _encoded(80, 60, colour), 'brightness': 0.5},
+         {'width': 80, 'height': 60, 'mode': 'RGB', 'pixel': _bright(colour, 0.5)}),
+        ({'image': _encoded(40, 40, colour), 'brightness': 1.5},
+         {'width': 40, 'height': 40, 'mode': 'RGB', 'pixel': _bright(colour, 1.5)}),
+        ({'image': _encoded(20, 20, colour), 'brightness': 0}, {'error': 'invalid_factor'}),
+    ]
+
+
+@exact('img-filters', artifacts=[('outputs/images/filtered.png', 'image')])
+def image_filters(rng):
+    return [
+        ({'image': _encoded(90, 70, (70, 110, 150)), 'blur': True, 'sharpen': True},
+         {'width': 90, 'height': 70, 'mode': 'RGB', 'applied': ['blur', 'sharpen']}),
+        ({'image': _encoded(50, 50, (70, 110, 150)), 'blur': True, 'sharpen': False},
+         {'width': 50, 'height': 50, 'mode': 'RGB', 'applied': ['blur']}),
+        ({'image': _encoded(50, 50, (70, 110, 150)), 'blur': False, 'sharpen': False}, {'error': 'no_filter'}),
+    ]
+
+
+@exact('img-batch', artifacts=[('outputs/images/batch-1.png', 'image')])
+def image_batch(rng):
+    first, second = _encoded(40, 30, (10, 60, 110)), _encoded(60, 20, (110, 60, 10))
+    return [
+        ({'images': [first, second], 'size': [20, 20], 'format': 'JPEG'},
+         {'count': 2, 'width': 20, 'height': 20, 'format': 'JPEG'}),
+        ({'images': [first], 'size': [40, 40], 'format': 'PNG'},
+         {'count': 1, 'width': 40, 'height': 40, 'format': 'PNG'}),
+        ({'images': [], 'size': [10, 10], 'format': 'PNG'}, {'error': 'empty_batch'}),
+    ]

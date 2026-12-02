@@ -62,6 +62,10 @@ function t_seed(): void {
     }
     $pro=$users['pro'];
     file_put_contents(TEST_T_ROOT.'/u-pro-extra',ws_create($pro,0,'p-pro-extra',null,['main.py'=>['kind'=>'file','data'=>base64_encode("print('2')\n")]]));
+    // A catalogue notebook challenge, seeded the way the library saves one, for
+    // the end-to-end assessment case: the learner's code lives in the notebook
+    // document, and the run has to grade that document and pay its XP.
+    file_put_contents(TEST_T_ROOT.'/u-pro-challenge',ws_create($pro,0,PROJECTS[100]['title'],200,lp_starter(PROJECTS[100])));
     chmod(TEST_T_DB,0666);
     chmod(TEST_T_ROOT,0755);
     foreach (glob(TEST_T_ROOT.'/u-*') as $file) chmod($file,0644);
@@ -276,9 +280,25 @@ function t_cases(): void {
     $help=t_terminal('pro',$project,$session,'help');
     if ($help['state']!=='succeeded' || !str_contains($help['stdout'],'print("Hello NOVENTIX")') || !str_contains($help['stdout'],'python main.py')) t_fail('help: '.json_encode($help));
     t_ok('help lists the commands that actually exist');
-    $shell=t_terminal('pro',$project,$session,'mkdir demo');
+    $shell=t_terminal('pro',$project,$session,'echo hello');
     if ($shell['state']!=='program_error' || $shell['exit_code']!==2 || !str_contains($shell['stderr'],'not a shell')) t_fail('shell verb: '.json_encode($shell));
     t_ok('a shell verb says it is not a shell instead of raising a NameError');
+    // The file commands the terminal supports now run for real. A command's
+    // files are committed to the project by the same explicit apply the output
+    // pane uses, which is what makes the next command see them.
+    $made=t_terminal('pro',$project,$session,'mkdir -p demo/inner');
+    if ($made['state']!=='succeeded' || !isset($made['files']['demo/inner'])) t_fail('mkdir: '.json_encode($made));
+    t_ok('mkdir -p creates the folder inside the project');
+    [$status,$applied]=t_post('pro','workspace/apply-output',['id'=>$project,'revision'=>t_revision($project),'run_id'=>$made['local_id']]);
+    if ($status!==200 || (int)($applied['revision'] ?? 0)!==t_revision($project)) t_fail("apply mkdir: $status ".json_encode($applied));
+    t_ok('applying the command saves the folder into the project');
+    $touched=t_terminal('pro',$project,$session,'touch demo/notes.txt');
+    if ($touched['state']!=='succeeded' || !isset($touched['files']['demo/notes.txt'])) t_fail('touch: '.json_encode($touched));
+    t_ok('touch creates a real project file in the folder the previous command made');
+    t_post('pro','workspace/apply-output',['id'=>$project,'revision'=>t_revision($project),'run_id'=>$touched['local_id']]);
+    $read=t_terminal('pro',$project,$session,'cat demo/notes.txt');
+    if ($read['state']!=='succeeded' || trim($read['stdout'])!=='') t_fail('cat: '.json_encode($read));
+    t_ok('the file the terminal created is readable from the same project');
     $listing=t_terminal('pro',$project,$session,'ls');
     if ($listing['state']!=='succeeded' || str_contains($listing['stdout'],'noventix_terminal.py')) t_fail('internal entrypoint leaked into ls: '.json_encode($listing));
     t_ok('ls never shows the entrypoint PHP injects');
@@ -406,7 +426,63 @@ function t_cases(): void {
     [$status,$json,$raw]=t_get('pro2','workspace/run-state',['id'=>$local]);
     t_expect_error([$status,$json,$raw],'پیدا نشد','another user cannot read the run result');
 
+    echo "\nnotebook challenge — the assessment grades the notebook and pays XP\n";
+    $challenge=(int)file_get_contents(TEST_T_ROOT.'/u-pro-challenge');
+    // The cases phase speaks HTTP only; the catalogue is read from its file
+    // rather than from the app's constants, which this process never loads.
+    $catalog=json_decode((string)file_get_contents(ROOT.'/curriculum/catalog.json'),true,512,JSON_THROW_ON_ERROR);
+    $definition=$catalog[100];
+    [$status,$document,$raw]=t_get('pro','workspace/notebook',['id'=>$challenge,'document'=>'image_processing.ipynb']);
+    if ($status!==200 || !isset($document['revision'])) t_fail("open challenge notebook: $status $raw");
+    // The reference solution minus its script entry block: the notebook is the
+    // file the learner works in, and the grader adds its own call.
+    $solution=(string)file_get_contents(ROOT.'/curriculum/solutions/'.$definition['key'].'.py');
+    $solution=(string)preg_split('/\nif __name__ == .__main__.:/',$solution)[0];
+    $cells=json_encode([
+        ['id'=>t_uuid(),'type'=>'code','source'=>$solution],
+        ['id'=>t_uuid(),'type'=>'code','source'=>"# noventix:runner\nif __name__ == '__main__':\n    result = solve(json.loads(Path('request.json').read_text()))\n    Path('result.json').write_text(json.dumps(result, allow_nan=False))\n"],
+    ],JSON_THROW_ON_ERROR);
+    [$status,$saved,$raw]=t_post('pro','workspace/notebook-save',['id'=>$challenge,'document'=>'image_processing.ipynb','revision'=>(int)$document['revision'],'cells'=>$cells]);
+    if ($status!==200 || ($saved['saved'] ?? false)!==true) t_fail("save challenge notebook: $status $raw");
+    t_ok('the notebook document holds the learner cells');
+    // The browser writes the .ipynb before an assessment, so the graded
+    // snapshot is exactly the project file; this mirrors that save.
+    [$status,$savedFile,$raw]=t_post('pro','workspace/notebook-file-save',['id'=>$challenge,'document'=>'image_processing.ipynb']);
+    if ($status!==200 || ($savedFile['saved'] ?? false)!==true) t_fail("save challenge notebook file: $status $raw");
+    t_ok('the notebook file is written into the project');
+
+    $key=t_uuid();
+    [$status,$submitted,$raw]=t_post('pro','workspace/run',['id'=>$challenge,'revision'=>t_revision($challenge),'request_key'=>$key,'entrypoint'=>'image_processing.ipynb','terminal_command'=>'','assess'=>'1']);
+    if (!in_array($status,[200,202],true) || empty($submitted['local_id'])) t_fail("submit notebook assessment: $status $raw");
+    $local=(int)$submitted['local_id'];
+    $state=null;
+    $terminal=['succeeded','program_error','timeout','dependency_error','memory_limit','cpu_limit','artifact_limit','output_limit','infrastructure_error','cancelled'];
+    for ($i=0;$i<120;$i++) {
+        [$status,$state]=t_get('pro','workspace/run-state',['id'=>$local]);
+        if ($status===200 && in_array($state['state'] ?? '',$terminal,true)) break;
+        usleep(500000);
+    }
+    if (!is_array($state) || ($state['state'] ?? '')!=='succeeded') t_fail('notebook assessment run: '.json_encode($state));
+    if (($state['assessment']['passed'] ?? false)!==true) t_fail('notebook assessment did not pass: '.json_encode($state['assessment'] ?? null));
+    $checks=$state['assessment']['checks'] ?? [];
+    if (!$checks || count(array_filter($checks,static fn($c)=>($c['passed'] ?? null)===true))!==count($checks)) t_fail('a notebook criterion did not pass: '.json_encode($checks));
+    t_ok('the notebook assessment ran all '.count($checks).' criteria and passed');
+
+    [$status,$claim,$raw]=t_post('pro','workspace/claim-xp',['id'=>$challenge,'revision'=>t_revision($challenge),'run_id'=>$local]);
+    if ($status!==200 || ($claim['awarded'] ?? false)!==true || (int)($claim['xp'] ?? 0)!==(int)$definition['xp']) t_fail("claim notebook XP: $status $raw");
+    t_ok('the challenge paid its catalogue XP once: '.$claim['xp']);
+    [$status,$again,$raw]=t_post('pro','workspace/claim-xp',['id'=>$challenge,'revision'=>t_revision($challenge),'run_id'=>$local]);
+    if ($status!==200 || ($again['already'] ?? false)!==true) t_fail("second claim was not recognised: $status $raw");
+    t_ok('a second claim is answered as already collected');
+
     echo "\nvalidation\n";
+    // The catalogue decides the graded file: a notebook may not be handed to
+    // the runner as a plain run, and a project that does not declare that
+    // notebook may not be assessed through it.
+    [$status,$json,$raw]=t_post('pro','workspace/run',['id'=>$challenge,'revision'=>t_revision($challenge),'request_key'=>t_uuid(),'entrypoint'=>'image_processing.ipynb','terminal_command'=>'','assess'=>'0']);
+    t_expect_error([$status,$json,$raw],'ارزیابی چالش','a notebook is not a plain run');
+    [$status,$json,$raw]=t_post('pro','workspace/run',['id'=>$project,'revision'=>t_revision($project),'request_key'=>t_uuid(),'entrypoint'=>'main.ipynb','terminal_command'=>'','assess'=>'1']);
+    t_expect_error([$status,$json,$raw],'معتبر نیست','an undeclared notebook entry is refused');
     [$status,$json,$raw]=t_post('pro','workspace/run',['id'=>$pro,'revision'=>t_revision($pro),'request_key'=>t_uuid(),'entrypoint'=>'main.py','terminal_command'=>'pwd','terminal_session'=>'not-a-uuid']);
     t_expect_error([$status,$json,$raw],'معتبر نیست','malformed session id');
     [$status,$json,$raw]=t_post('pro','workspace/run',['id'=>$pro,'revision'=>t_revision($pro),'request_key'=>t_uuid(),'entrypoint'=>'main.py','terminal_command'=>'pwd']);

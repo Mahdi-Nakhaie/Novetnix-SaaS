@@ -681,16 +681,32 @@ class Queue:
             raise ValueError('Invalid owner/request ID.')
         files = manifest(payload.get('files'))
         entry = payload.get('entrypoint')
-        if not valid_path(entry) or not entry.endswith('.py') or files.get(entry, {}).get('kind') != 'file':
+        if not valid_path(entry) or files.get(entry, {}).get('kind') != 'file':
             raise ValueError('Invalid entrypoint.')
         dataset_paths = payload.get('dataset_paths', [])
         if not isinstance(dataset_paths, list) or len(dataset_paths) > 100 or any(not isinstance(p, str) or not re.fullmatch(r'datasets/[a-f0-9]{32}/.+', p) or p not in files for p in dataset_paths):
             raise ValueError('Invalid dataset references.')
         limits = job_limits(payload)
+        spec = payload.get('assessment')
+        definition = None
+        if isinstance(spec, dict):
+            definition = next((item for item in grading.definitions() if item['key'] == spec.get('key')), None)
+        notebook = (definition.get('starter_notebook') or {}).get('path') if definition else None
+        # A notebook is executed by the grader, which reads its cells, so it is
+        # a valid entry only for the assessment of the project that declares it;
+        # a plain run still needs a script the sandbox can start. A project
+        # created before its subject moved to a notebook has no notebook file
+        # and is graded on main.py, exactly as it was.
+        has_notebook = isinstance(notebook, str) and bool(notebook) and files.get(notebook, {}).get('kind') == 'file'
+        graded = notebook if has_notebook else 'main.py'
+        allowed = {'main.py'}
+        if has_notebook:
+            allowed.add(notebook)
+        if not entry.endswith('.py') and entry not in allowed:
+            raise ValueError('Invalid entrypoint.')
         normalized = {'owner': owner, 'request_id': key, 'files': files, 'entrypoint': entry, 'dataset_paths': dataset_paths, 'limits': limits}
         if 'assessment' in payload:
-            spec = payload['assessment']
-            if not isinstance(spec, dict) or spec.get('key') not in {p['key'] for p in grading.definitions()} or spec.get('version') != grading.version() or entry != 'main.py' or dataset_paths:
+            if definition is None or spec.get('version') != grading.version() or entry != graded or dataset_paths:
                 raise ValueError('Invalid assessment definition/version.')
             normalized['assessment'] = {'key': spec['key'], 'version': spec['version']}
         encoded = json.dumps(normalized, sort_keys=True)

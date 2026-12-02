@@ -583,6 +583,31 @@ body.is-panel .panel-body:has(> .ws-shell)>.ws-shell{flex:1 1 auto;min-height:0}
 .ws-plot-grid figcaption{display:flex;justify-content:space-between;gap:.5rem;flex-wrap:wrap;padding:.35rem .55rem;background:var(--ws-sunken);font-size:0.875rem;overflow-wrap:anywhere}
 .ws-plot-grid figcaption span{font-family:ui-monospace,monospace;min-width:0}
 .ws-plot-grid figcaption a{color:var(--ws-primary)}
+/* Charts and Images galleries: the same card language as the run's plot grid,
+   with the file facts the gallery promises (format, dimensions, size). */
+.ws-pane--gallery{display:flex;flex-direction:column;min-height:0;overflow:hidden}
+.ws-gallery{display:flex;flex-direction:column;gap:.75rem;min-height:0;padding:.9rem 1rem;overflow:auto}
+.ws-gallery__head{display:flex;align-items:flex-start;justify-content:space-between;gap:1rem;flex-wrap:wrap}
+.ws-gallery__title h2{margin:.15rem 0 .3rem;font-size:1.0625rem}
+.ws-gallery__title p{margin:0;max-width:62ch;color:var(--ws-muted);font-size:0.875rem;line-height:1.75}
+.ws-gallery__title code{font-size:0.875rem}
+.ws-gallery__tools{display:flex;align-items:center;gap:.6rem;flex-wrap:wrap}
+.ws-gallery__status{margin:0;min-height:1em;color:var(--ws-muted);font-size:0.875rem}
+.ws-gallery__grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,220px),1fr));gap:.75rem}
+.ws-gallery-card{display:flex;flex-direction:column;margin:0;overflow:hidden;border:1px solid var(--ws-line);border-radius:var(--ws-radius-sm);background:var(--ws-surface)}
+.ws-gallery-card img{display:block;width:100%;height:150px;object-fit:contain;background:var(--ws-sunken)}
+.ws-gallery-card__file{display:grid;place-items:center;height:150px;background:var(--ws-sunken);color:var(--ws-muted);font-weight:700;letter-spacing:.08em}
+.ws-gallery-card figcaption{display:flex;flex-direction:column;gap:.25rem;min-width:0;padding:.5rem .6rem;font-size:0.875rem}
+.ws-gallery-card__name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:ui-monospace,monospace}
+.ws-gallery-card__facts{color:var(--ws-muted);font-size:0.875rem}
+.ws-gallery-card__actions{display:flex;align-items:center;gap:.75rem;flex-wrap:wrap}
+.ws-gallery-card__actions a{color:var(--ws-primary);font-weight:600}
+.ws-gallery-card__remove{padding:0;border:0;background:transparent;color:var(--ws-danger);font:inherit;font-weight:600;cursor:pointer}
+.ws-gallery__empty{display:grid;place-items:center;gap:.45rem;padding:2rem 1rem;border:1px dashed var(--ws-line-strong);border-radius:var(--ws-radius);color:var(--ws-muted);text-align:center}
+.ws-gallery__empty h3{margin:0;color:var(--ws-text);font-size:1rem}
+.ws-gallery__empty p{margin:0;max-width:52ch;font-size:0.875rem;line-height:1.75}
+@media(max-width:600px){.ws-gallery{padding:.7rem}.ws-gallery-card img,.ws-gallery-card__file{height:120px}}
+
 
 /* Problems --------------------------------------------------------------- */
 /* The head is a summary first: one count per severity and a total, so a run

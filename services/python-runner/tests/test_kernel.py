@@ -15,6 +15,7 @@ Run with:
     python3 -I -m unittest discover -s services/python-runner/tests
 """
 
+import base64
 import json
 import os
 import stat
@@ -167,6 +168,29 @@ class KernelTransportTest(unittest.TestCase):
         # The project lands in the sandbox's own folder, the way a normal run
         # gets it; the notebook imports it rather than finding it predefined.
         self.assertEqual(self.run_cell(kernel, 'import main\nmain.x')['result'], '500')
+
+    def test_a_pillow_image_is_shown_as_a_picture(self):
+        kernel = self.kernel()
+        result = self.run_cell(kernel, 'from PIL import Image\nImage.new("RGB", (12, 8), "red")')
+        self.assertEqual(result['status'], 'ok')
+        self.assertIsNone(result['result'])
+        self.assertEqual(len(result['images']), 1)
+        self.assertEqual(base64.b64decode(result['images'][0]['data'])[:8], b'\x89PNG\r\n\x1a\n')
+
+    def test_display_puts_each_picture_in_the_cell_output(self):
+        kernel = self.kernel()
+        result = self.run_cell(kernel, 'from PIL import Image\n'
+                                       'from IPython.display import display\n'
+                                       'display(Image.new("RGB", (4, 4), "blue"))\n'
+                                       'display(Image.new("RGB", (4, 4), "green"))')
+        self.assertEqual(result['status'], 'ok')
+        self.assertEqual([image['name'] for image in result['images']], ['display-1.png', 'display-2.png'])
+
+    def test_display_refuses_what_the_panel_cannot_show(self):
+        kernel = self.kernel()
+        result = self.run_cell(kernel, 'from IPython.display import display\ndisplay("text")')
+        self.assertEqual(result['status'], 'error')
+        self.assertIn('shows images only', result['error'])
 
     def test_a_python_error_is_reported_with_its_traceback(self):
         kernel = self.kernel()

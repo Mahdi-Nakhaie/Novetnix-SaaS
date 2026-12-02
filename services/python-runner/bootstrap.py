@@ -10,7 +10,7 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, '/opt/runner')
-from policy import FILE_BYTES, FILE_COUNT, PROJECT_BYTES, manifest, valid_path
+from policy import EXTENSIONS, FILE_BYTES, FILE_COUNT, PROJECT_BYTES, manifest, valid_path
 
 
 def child_limits():
@@ -111,12 +111,22 @@ def main():
     total = 0
     for directory, dirs, names in os.walk(root, followlinks=False):
         dirs[:] = [d for d in dirs if not Path(directory, d).is_symlink() and not d.startswith('.') and d != '__pycache__']
+        # A folder created by a command is part of the project too, so the
+        # explorer shows it as soon as the command returns instead of only
+        # after a file is written inside it.
+        for name in dirs:
+            relative = Path(directory, name).relative_to(root).as_posix()
+            if valid_path(relative) and len(result['files']) < FILE_COUNT:
+                result['files'][relative] = {'kind': 'directory'}
         for name in names:
             path = Path(directory, name)
             relative = path.relative_to(root).as_posix()
             if not valid_path(relative) or not stat.S_ISREG(path.lstat().st_mode):
                 continue
-            if path.suffix.lower().lstrip('.') not in {'py', 'txt', 'csv', 'json', 'md', 'png', 'joblib', 'pkl', 'npy', 'npz'}:
+            # The same list the request is validated against: an output in a
+            # format the workspace can open is returned, anything else stays in
+            # the sandbox instead of failing the whole run.
+            if path.suffix.lower().lstrip('.') not in EXTENSIONS:
                 continue
             fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
             with os.fdopen(fd, 'rb') as handle:

@@ -38,7 +38,11 @@
    "MAE تقسیم آزمون اول در محدودهٔ پذیرش است.",
    "MAE تقسیم آزمون دوم و مستقل هم در محدودهٔ پذیرش است."
   ],
-  "notes": "قیمت هدف را از ویژگی‌های test استخراج نکن؛ test شبیه دادهٔ واقعی آینده است."
+  "notes": "قیمت هدف را از ویژگی‌های test استخراج نکن؛ test شبیه دادهٔ واقعی آینده است.",
+  "starter_notebook": {
+   "path": "main.ipynb",
+   "file": "starters/calculator.ipynb"
+  }
  },
  {
   "key": "grades",
@@ -79,7 +83,11 @@
   ],
   "notes": "برای مقایسهٔ منصفانه، معیار هر کلاس را جداگانه بررسی کن.",
   "topic": "Machine Learning",
-  "level": "مقدماتی"
+  "level": "مقدماتی",
+  "starter_notebook": {
+   "path": "main.ipynb",
+   "file": "starters/grades.ipynb"
+  }
  },
  {
   "key": "sales",
@@ -120,7 +128,11 @@
   ],
   "notes": "این خروجی آموزشی است و تشخیص پزشکی محسوب نمی‌شود.",
   "topic": "Machine Learning",
-  "level": "متوسط"
+  "level": "متوسط",
+  "starter_notebook": {
+   "path": "main.ipynb",
+   "file": "starters/sales.ipynb"
+  }
  },
  {
   "key": "cleaning",
@@ -161,7 +173,11 @@
   ],
   "notes": "قبل از ارزیابی، داده را با اطلاعات آینده نرمال نکن.",
   "topic": "Machine Learning",
-  "level": "متوسط"
+  "level": "متوسط",
+  "starter_notebook": {
+   "path": "main.ipynb",
+   "file": "starters/cleaning.ipynb"
+  }
  },
  {
   "key": "advanced-sales",
@@ -203,7 +219,11 @@
   ],
   "notes": "در دادهٔ عملیاتی، خطاهای بزرگ را جداگانه تحلیل کن.",
   "topic": "Machine Learning",
-  "level": "متوسط"
+  "level": "متوسط",
+  "starter_notebook": {
+   "path": "main.ipynb",
+   "file": "starters/advanced-sales.ipynb"
+  }
  },
  {
   "key": "weather",
@@ -245,7 +265,11 @@
   ],
   "notes": "برای سری زمانی، shuffle کردن کل تاریخچه باعث نشت اطلاعات می‌شود.",
   "topic": "Machine Learning",
-  "level": "متوسط"
+  "level": "متوسط",
+  "starter_notebook": {
+   "path": "main.ipynb",
+   "file": "starters/weather.ipynb"
+  }
  },
  {
   "key": "housing",
@@ -642,7 +666,11 @@
   ],
   "notes": "تقسیم داده را داور هم مستقل انجام می‌دهد؛ موفقیت صرف اجرای برنامه یا metric چاپ‌شده کافی نیست. random_state=42 را برای بازتولیدپذیری تنظیم کن.",
   "topic": "Machine Learning",
-  "level": "متوسط"
+  "level": "متوسط",
+  "starter_notebook": {
+   "path": "main.ipynb",
+   "file": "starters/housing.ipynb"
+  }
  },
  {
   "key": "iris",
@@ -995,7 +1023,11 @@
   ],
   "notes": "تقسیم داده را داور هم مستقل انجام می‌دهد؛ موفقیت صرف اجرای برنامه یا metric چاپ‌شده کافی نیست. random_state=42 را برای بازتولیدپذیری تنظیم کن.",
   "topic": "Machine Learning",
-  "level": "متوسط"
+  "level": "متوسط",
+  "starter_notebook": {
+   "path": "main.ipynb",
+   "file": "starters/iris.ipynb"
+  }
  },
  {
   "key": "diabetes",
@@ -1876,7 +1908,11 @@
   ],
   "notes": "تقسیم داده را داور هم مستقل انجام می‌دهد؛ موفقیت صرف اجرای برنامه یا metric چاپ‌شده کافی نیست. random_state=42 را برای بازتولیدپذیری تنظیم کن.",
   "topic": "Machine Learning",
-  "level": "متوسط"
+  "level": "متوسط",
+  "starter_notebook": {
+   "path": "main.ipynb",
+   "file": "starters/diabetes.ipynb"
+  }
  },
  {
   "key": "flights",
@@ -2317,7 +2353,11 @@
   ],
   "notes": "تقسیم داده را داور هم مستقل انجام می‌دهد؛ موفقیت صرف اجرای برنامه یا metric چاپ‌شده کافی نیست. random_state=42 را برای بازتولیدپذیری تنظیم کن.",
   "topic": "Machine Learning",
-  "level": "کاربردی"
+  "level": "کاربردی",
+  "starter_notebook": {
+   "path": "main.ipynb",
+   "file": "starters/flights.ipynb"
+  }
  },
  {
   "key": "sentiment",
@@ -2618,7 +2658,11 @@
   ],
   "notes": "تقسیم داده را داور هم مستقل انجام می‌دهد؛ موفقیت صرف اجرای برنامه یا metric چاپ‌شده کافی نیست. random_state=42 را برای بازتولیدپذیری تنظیم کن.",
   "topic": "Machine Learning",
-  "level": "کاربردی"
+  "level": "کاربردی",
+  "starter_notebook": {
+   "path": "main.ipynb",
+   "file": "starters/sentiment.ipynb"
+  }
  },
  {
   "key": "pipeline",
@@ -3017,7 +3061,11 @@
   ],
   "notes": "تقسیم داده را داور هم مستقل انجام می‌دهد؛ موفقیت صرف اجرای برنامه یا metric چاپ‌شده کافی نیست. random_state=42 را برای بازتولیدپذیری تنظیم کن.",
   "topic": "Machine Learning",
-  "level": "کاربردی"
+  "level": "کاربردی",
+  "starter_notebook": {
+   "path": "main.ipynb",
+   "file": "starters/pipeline.ipynb"
+  }
  },
  {
   "key": "py-hello",
@@ -5744,7 +5792,11 @@
    "MAE تقسیم آزمون دوم و مستقل هم در محدودهٔ پذیرش است."
   ],
   "notes": "ستون student_id عمداً ویژگی نیست؛ اگر آن را وارد کنی، مدل به‌جای الگو، سطر را حفظ می‌کند.",
-  "access_plan": "free"
+  "access_plan": "free",
+  "starter_notebook": {
+   "path": "main.ipynb",
+   "file": "starters/ml-score-regression.ipynb"
+  }
  },
  {
   "key": "ml-churn-classification",
@@ -5850,7 +5902,11 @@
    "accuracy و macro-F1 تقسیم آزمون دوم و مستقل هم در محدودهٔ پذیرش است."
   ],
   "notes": "دادهٔ ریزش نامتوازن نیست، اما accuracy تنها کافی نیست؛ معیار این پروژه کمینهٔ accuracy و macro-F1 است.",
-  "access_plan": "free"
+  "access_plan": "free",
+  "starter_notebook": {
+   "path": "main.ipynb",
+   "file": "starters/ml-churn-classification.ipynb"
+  }
  },
  {
   "key": "ml-spam-detection",
@@ -5931,7 +5987,11 @@
    "accuracy و macro-F1 تقسیم آزمون دوم و مستقل هم در محدودهٔ پذیرش است."
   ],
   "notes": "واژه‌های نادر یا تکرارشده نباید باعث تقسیم بر صفر شوند؛ هموارسازی بخشی از راه‌حل است.",
-  "access_plan": "pro"
+  "access_plan": "pro",
+  "starter_notebook": {
+   "path": "main.ipynb",
+   "file": "starters/ml-spam-detection.ipynb"
+  }
  },
  {
   "key": "ml-loan-default",
@@ -6039,7 +6099,11 @@
    "accuracy و macro-F1 تقسیم آزمون دوم و مستقل هم در محدودهٔ پذیرش است."
   ],
   "notes": "نسبت مبلغ وام به درآمد ویژگی کلیدی است؛ اگر فقط نرخ بهره را ببینی، خطا بالا می‌ماند.",
-  "access_plan": "pro"
+  "access_plan": "pro",
+  "starter_notebook": {
+   "path": "main.ipynb",
+   "file": "starters/ml-loan-default.ipynb"
+  }
  },
  {
   "key": "ml-product-quality",
@@ -6146,7 +6210,11 @@
    "accuracy و macro-F1 تقسیم آزمون دوم و مستقل هم در محدودهٔ پذیرش است."
   ],
   "notes": "مقیاس ویژگی‌ها بسیار متفاوت است؛ بدون مقیاس‌بندی، فاصله تحت تأثیر ستون با دامنهٔ بزرگ قرار می‌گیرد.",
-  "access_plan": "pro"
+  "access_plan": "pro",
+  "starter_notebook": {
+   "path": "main.ipynb",
+   "file": "starters/ml-product-quality.ipynb"
+  }
  },
  {
   "key": "ml-demand-forecast",
@@ -6238,7 +6306,11 @@
    "MAE تقسیم آزمون دوم و مستقل هم در محدودهٔ پذیرش است."
   ],
   "notes": "دما و تعطیلی، دو ویژگی اصلی‌اند؛ افزودن ستون تاریخ به‌صورت متن مدل را خراب می‌کند.",
-  "access_plan": "pro"
+  "access_plan": "pro",
+  "starter_notebook": {
+   "path": "main.ipynb",
+   "file": "starters/ml-demand-forecast.ipynb"
+  }
  },
  {
   "key": "ml-health-classification",
@@ -6346,7 +6418,11 @@
    "accuracy و macro-F1 تقسیم آزمون دوم و مستقل هم در محدودهٔ پذیرش است."
   ],
   "notes": "داده ساختگی است و برای آموزش روش کار است، نه تصمیم پزشکی. در گزارش هم همین را بنویس.",
-  "access_plan": "pro"
+  "access_plan": "pro",
+  "starter_notebook": {
+   "path": "main.ipynb",
+   "file": "starters/ml-health-classification.ipynb"
+  }
  },
  {
   "key": "ml-salary-regression",
@@ -6438,7 +6514,11 @@
    "MAE تقسیم آزمون دوم و مستقل هم در محدودهٔ پذیرش است."
   ],
   "notes": "ستون دپارتمان متنی است و در ویژگی‌ها نمی‌آید؛ اگر آن را عددی فرض کنی، خطای تبدیل می‌گیری.",
-  "access_plan": "pro"
+  "access_plan": "pro",
+  "starter_notebook": {
+   "path": "main.ipynb",
+   "file": "starters/ml-salary-regression.ipynb"
+  }
  },
  {
   "key": "ml-customer-segments",
@@ -6531,7 +6611,11 @@
    "هیچ خوشه‌ای خالی یا ناچیز نیست."
   ],
   "notes": "خروجی برچسب خوشه است و معنای آن را خودت باید از میانگین ویژگی‌های هر خوشه تفسیر کنی.",
-  "access_plan": "pro"
+  "access_plan": "pro",
+  "starter_notebook": {
+   "path": "main.ipynb",
+   "file": "starters/ml-customer-segments.ipynb"
+  }
  },
  {
   "key": "ml-product-clusters",
@@ -6623,7 +6707,11 @@
    "هیچ خوشه‌ای خالی یا ناچیز نیست."
   ],
   "notes": "ستون defect برچسب است و در ورودی نمی‌آید؛ استفاده از آن تقلب در ارزیابی است.",
-  "access_plan": "pro"
+  "access_plan": "pro",
+  "starter_notebook": {
+   "path": "main.ipynb",
+   "file": "starters/ml-product-clusters.ipynb"
+  }
  },
  {
   "key": "ml-doc-clusters",
@@ -6698,7 +6786,11 @@
    "هیچ خوشه‌ای خالی یا ناچیز نیست."
   ],
   "notes": "ستون topic در ورودی نیست و فقط برای سنجش مستقل بیرون از سندباکس نگه داشته می‌شود.",
-  "access_plan": "pro"
+  "access_plan": "pro",
+  "starter_notebook": {
+   "path": "main.ipynb",
+   "file": "starters/ml-doc-clusters.ipynb"
+  }
  },
  {
   "key": "ml-pca-housing",
@@ -6807,7 +6899,11 @@
    "مؤلفه‌ها یکه و متعامدند."
   ],
   "notes": "مؤلفه‌ها باید یکه و متعامد باشند؛ اگر مقیاس نکرده باشی، مؤلفهٔ اول فقط بزرگ‌ترین دامنه را می‌گیرد.",
-  "access_plan": "pro"
+  "access_plan": "pro",
+  "starter_notebook": {
+   "path": "main.ipynb",
+   "file": "starters/ml-pca-housing.ipynb"
+  }
  },
  {
   "key": "ml-anomaly-machines",
@@ -6889,7 +6985,11 @@
    "نرخ هشدار از سقف تعیین‌شده بیشتر نیست."
   ],
   "notes": "برچسب واقعی ناهنجاری در ورودی نیست؛ ارزیابی مستقل انجام می‌شود و نرخ هشدار هم سنجیده می‌شود.",
-  "access_plan": "pro"
+  "access_plan": "pro",
+  "starter_notebook": {
+   "path": "main.ipynb",
+   "file": "starters/ml-anomaly-machines.ipynb"
+  }
  },
  {
   "key": "ml-basket-rules",
@@ -7234,7 +7334,11 @@
    "همهٔ قواعد در بازهٔ معتبر و بالای آستانهٔ پشتیبانی‌اند."
   ],
   "notes": "پشتیبانی نسبت به تعداد سبدهاست، نه تعداد اقلام؛ این دو را با هم اشتباه نگیر.",
-  "access_plan": "pro"
+  "access_plan": "pro",
+  "starter_notebook": {
+   "path": "main.ipynb",
+   "file": "starters/ml-basket-rules.ipynb"
+  }
  },
  {
   "key": "ml-cluster-compare",
@@ -7322,7 +7426,11 @@
    "هیچ خوشه‌ای خالی یا ناچیز نیست."
   ],
   "notes": "معیار مقایسه باید برای هر دو روش یکسان باشد؛ در غیر این صورت مقایسه بی‌معنی است.",
-  "access_plan": "pro"
+  "access_plan": "pro",
+  "starter_notebook": {
+   "path": "main.ipynb",
+   "file": "starters/ml-cluster-compare.ipynb"
+  }
  },
  {
   "key": "ml-unlabeled-structure",
@@ -7410,7 +7518,11 @@
    "هیچ خوشه‌ای خالی یا ناچیز نیست."
   ],
   "notes": "انتخاب k باید با معیار انجام شود و در خروجی هم فقط برچسب نهایی می‌آید؛ توضیح انتخاب را در گزارش پروژه بنویس.",
-  "access_plan": "pro"
+  "access_plan": "pro",
+  "starter_notebook": {
+   "path": "main.ipynb",
+   "file": "starters/ml-unlabeled-structure.ipynb"
+  }
  },
  {
   "key": "ml-semi-supervised",
@@ -7519,7 +7631,11 @@
    "accuracy و macro-F1 تقسیم آزمون دوم و مستقل هم در محدودهٔ پذیرش است."
   ],
   "notes": "سطر بدون برچسب، برچسب صفر نیست؛ اگر null را عدد فرض کنی، مدل یک کلاس جعلی یاد می‌گیرد.",
-  "access_plan": "pro"
+  "access_plan": "pro",
+  "starter_notebook": {
+   "path": "main.ipynb",
+   "file": "starters/ml-semi-supervised.ipynb"
+  }
  },
  {
   "key": "ml-ensemble",
@@ -7628,7 +7744,11 @@
    "accuracy و macro-F1 تقسیم آزمون دوم و مستقل هم در محدودهٔ پذیرش است."
   ],
   "notes": "ترکیب باید بهتر یا حداقل برابر بهترین مدل تنها باشد؛ اگر نبود، قاعدهٔ ترکیب را بازبینی کن.",
-  "access_plan": "pro"
+  "access_plan": "pro",
+  "starter_notebook": {
+   "path": "main.ipynb",
+   "file": "starters/ml-ensemble.ipynb"
+  }
  },
  {
   "key": "ml-feature-selection",
@@ -7729,7 +7849,11 @@
    "MAE تقسیم آزمون دوم و مستقل هم در محدودهٔ پذیرش است."
   ],
   "notes": "انتخاب ویژگی باید فقط روی دادهٔ آموزش انجام شود؛ استفاده از test، نشت داده است.",
-  "access_plan": "pro"
+  "access_plan": "pro",
+  "starter_notebook": {
+   "path": "main.ipynb",
+   "file": "starters/ml-feature-selection.ipynb"
+  }
  },
  {
   "key": "ml-full-pipeline",
@@ -7847,7 +7971,11 @@
    "model.json بدون اجرای pickle بازسازی می‌شود و پیش‌بینی بازساخته با result.json برابر است."
   ],
   "notes": "model.json باید بدون اجرای کد قابل خواندن باشد؛ ذخیرهٔ شیء پایتون پذیرفته نیست.",
-  "access_plan": "pro"
+  "access_plan": "pro",
+  "starter_notebook": {
+   "path": "main.ipynb",
+   "file": "starters/ml-full-pipeline.ipynb"
+  }
  },
  {
   "key": "da-sales-report",
@@ -7904,7 +8032,11 @@
    "خروجی‌های وعده‌داده‌شده («chart.png») واقعاً ساخته و معتبرند."
   ],
   "notes": "جدول با فقط سطر عنوان داده ندارد و باید empty_data بدهد، نه تقسیم بر صفر.",
-  "access_plan": "free"
+  "access_plan": "free",
+  "starter_notebook": {
+   "path": "analysis.ipynb",
+   "file": "starters/da-sales-report.ipynb"
+  }
  },
  {
   "key": "da-budget-review",
@@ -7954,7 +8086,11 @@
    "خروجی‌های وعده‌داده‌شده («chart.png») واقعاً ساخته و معتبرند."
   ],
   "notes": "اگر درآمد صفر باشد، نرخ پس‌انداز صفر است؛ تقسیم بر صفر مجاز نیست.",
-  "access_plan": "free"
+  "access_plan": "free",
+  "starter_notebook": {
+   "path": "analysis.ipynb",
+   "file": "starters/da-budget-review.ipynb"
+  }
  },
  {
   "key": "da-customer-behavior",
@@ -8006,7 +8142,11 @@
    "خروجی‌های وعده‌داده‌شده («chart.png») واقعاً ساخته و معتبرند."
   ],
   "notes": "در تساوی درآمد، مشتری با شناسهٔ کوچک‌تر برنده است؛ بدون این قاعده خروجی ناپایدار می‌شود.",
-  "access_plan": "free"
+  "access_plan": "free",
+  "starter_notebook": {
+   "path": "analysis.ipynb",
+   "file": "starters/da-customer-behavior.ipynb"
+  }
  },
  {
   "key": "da-study-outcomes",
@@ -8057,7 +8197,11 @@
    "خروجی‌های وعده‌داده‌شده («chart.png») واقعاً ساخته و معتبرند."
   ],
   "notes": "همبستگی نشانهٔ علیت نیست؛ در گزارش پروژه هم همین را رعایت کن.",
-  "access_plan": "pro"
+  "access_plan": "pro",
+  "starter_notebook": {
+   "path": "analysis.ipynb",
+   "file": "starters/da-study-outcomes.ipynb"
+  }
  },
  {
   "key": "da-product-performance",
@@ -8112,7 +8256,11 @@
    "خروجی‌های وعده‌داده‌شده («chart.png») واقعاً ساخته و معتبرند."
   ],
   "notes": "مرز بازه‌ها بخشی از قرارداد است؛ جابه‌جایی مرز، نتیجه را عوض می‌کند.",
-  "access_plan": "pro"
+  "access_plan": "pro",
+  "starter_notebook": {
+   "path": "analysis.ipynb",
+   "file": "starters/da-product-performance.ipynb"
+  }
  },
  {
   "key": "da-time-trends",
@@ -8169,7 +8317,11 @@
    "خروجی‌های وعده‌داده‌شده («chart.png») واقعاً ساخته و معتبرند."
   ],
   "notes": "برای محاسبهٔ میانگین متحرک هفت‌روزه حداقل هشت روز لازم است؛ دادهٔ کمتر insufficient_data است.",
-  "access_plan": "pro"
+  "access_plan": "pro",
+  "starter_notebook": {
+   "path": "analysis.ipynb",
+   "file": "starters/da-time-trends.ipynb"
+  }
  },
  {
   "key": "da-missing-data",
@@ -8224,7 +8376,11 @@
    "خروجی‌های وعده‌داده‌شده («cleaned.csv») واقعاً ساخته و معتبرند."
   ],
   "notes": "ستونی که هیچ عددی ندارد را نمی‌شود با میانگین پر کرد؛ all_missing برگردان.",
-  "access_plan": "pro"
+  "access_plan": "pro",
+  "starter_notebook": {
+   "path": "analysis.ipynb",
+   "file": "starters/da-missing-data.ipynb"
+  }
  },
  {
   "key": "da-duplicate-rows",
@@ -8274,7 +8430,11 @@
    "خروجی‌های وعده‌داده‌شده («cleaned.csv») واقعاً ساخته و معتبرند."
   ],
   "notes": "ترتیب سطرها باید حفظ شود؛ مرتب‌سازی دوباره، معنای «اولین مشاهده» را از بین می‌برد.",
-  "access_plan": "pro"
+  "access_plan": "pro",
+  "starter_notebook": {
+   "path": "analysis.ipynb",
+   "file": "starters/da-duplicate-rows.ipynb"
+  }
  },
  {
   "key": "da-outlier-audit",
@@ -8327,7 +8487,11 @@
    "خروجی‌های وعده‌داده‌شده («chart.png») واقعاً ساخته و معتبرند."
   ],
   "notes": "روش درون‌یابی چارک باید ثابت باشد؛ روش‌های مختلف مرز متفاوت می‌دهند.",
-  "access_plan": "pro"
+  "access_plan": "pro",
+  "starter_notebook": {
+   "path": "analysis.ipynb",
+   "file": "starters/da-outlier-audit.ipynb"
+  }
  },
  {
   "key": "da-descriptive-stats",
@@ -8393,7 +8557,11 @@
    "خروجی‌های وعده‌داده‌شده («chart.png») واقعاً ساخته و معتبرند."
   ],
   "notes": "انحراف معیار نمونه‌ای با جامعه‌ای فرق دارد؛ قرارداد این پروژه نمونه‌ای است.",
-  "access_plan": "pro"
+  "access_plan": "pro",
+  "starter_notebook": {
+   "path": "analysis.ipynb",
+   "file": "starters/da-descriptive-stats.ipynb"
+  }
  },
  {
   "key": "da-distribution-shape",
@@ -8451,7 +8619,11 @@
    "خروجی‌های وعده‌داده‌شده («chart.png») واقعاً ساخته و معتبرند."
   ],
   "notes": "اگر دامنهٔ داده صفر باشد، تقسیم بر صفر رخ می‌دهد؛ دامنه را یک بگیر.",
-  "access_plan": "pro"
+  "access_plan": "pro",
+  "starter_notebook": {
+   "path": "analysis.ipynb",
+   "file": "starters/da-distribution-shape.ipynb"
+  }
  },
  {
   "key": "da-correlation-map",
@@ -8531,7 +8703,11 @@
    "خروجی‌های وعده‌داده‌شده («chart.png») واقعاً ساخته و معتبرند."
   ],
   "notes": "قطر ماتریس همیشه یک است؛ اگر نبود، محاسبه اشتباه است.",
-  "access_plan": "pro"
+  "access_plan": "pro",
+  "starter_notebook": {
+   "path": "analysis.ipynb",
+   "file": "starters/da-correlation-map.ipynb"
+  }
  },
  {
   "key": "da-joined-revenue",
@@ -8589,7 +8765,11 @@
    "خروجی‌های وعده‌داده‌شده («chart.png») واقعاً ساخته و معتبرند."
   ],
   "notes": "سفارش بدون مشتری را حذف نکن؛ باید شمرده و گزارش شود.",
-  "access_plan": "pro"
+  "access_plan": "pro",
+  "starter_notebook": {
+   "path": "analysis.ipynb",
+   "file": "starters/da-joined-revenue.ipynb"
+  }
  },
  {
   "key": "da-business-kpis",
@@ -8647,7 +8827,11 @@
    "خروجی‌های وعده‌داده‌شده («chart.png») واقعاً ساخته و معتبرند."
   ],
   "notes": "کانالی با تبدیل صفر، هزینه به ازای تبدیل ندارد؛ مقدار صفر بگذار، نه تقسیم بر صفر.",
-  "access_plan": "pro"
+  "access_plan": "pro",
+  "starter_notebook": {
+   "path": "analysis.ipynb",
+   "file": "starters/da-business-kpis.ipynb"
+  }
  },
  {
   "key": "da-transport-ops",
@@ -8704,7 +8888,11 @@
    "خروجی‌های وعده‌داده‌شده («chart.png») واقعاً ساخته و معتبرند."
   ],
   "notes": "اگر دادهٔ خشک یا بارانی وجود نداشت، اثر باران صفر گزارش می‌شود.",
-  "access_plan": "pro"
+  "access_plan": "pro",
+  "starter_notebook": {
+   "path": "analysis.ipynb",
+   "file": "starters/da-transport-ops.ipynb"
+  }
  },
  {
   "key": "da-public-health",
@@ -8761,7 +8949,11 @@
    "خروجی‌های وعده‌داده‌شده («chart.png») واقعاً ساخته و معتبرند."
   ],
   "notes": "این داده ساختگی است و هیچ تصمیم درمانی از آن گرفته نمی‌شود.",
-  "access_plan": "pro"
+  "access_plan": "pro",
+  "starter_notebook": {
+   "path": "analysis.ipynb",
+   "file": "starters/da-public-health.ipynb"
+  }
  },
  {
   "key": "da-demographics",
@@ -8815,7 +9007,11 @@
    "خروجی‌های وعده‌داده‌شده («chart.png») واقعاً ساخته و معتبرند."
   ],
   "notes": "میانگین ساده با میانگین وزن‌دار یکی نیست؛ این پروژه وزن‌دار می‌خواهد.",
-  "access_plan": "pro"
+  "access_plan": "pro",
+  "starter_notebook": {
+   "path": "analysis.ipynb",
+   "file": "starters/da-demographics.ipynb"
+  }
  },
  {
   "key": "da-finance-risk",
@@ -8872,7 +9068,11 @@
    "خروجی‌های وعده‌داده‌شده («chart.png») واقعاً ساخته و معتبرند."
   ],
   "notes": "بازه‌ها بخشی از قراردادند؛ مرزهای دیگر نتیجهٔ دیگری می‌دهند.",
-  "access_plan": "pro"
+  "access_plan": "pro",
+  "starter_notebook": {
+   "path": "analysis.ipynb",
+   "file": "starters/da-finance-risk.ipynb"
+  }
  },
  {
   "key": "da-analysis-report",
@@ -8926,7 +9126,11 @@
    "خروجی‌های وعده‌داده‌شده («chart.png»، «report.md») واقعاً ساخته و معتبرند."
   ],
   "notes": "گزارش باید خلاصه، یافته و پیشنهاد داشته باشد؛ فایل خالی یا یک خطی پذیرفته نیست.",
-  "access_plan": "pro"
+  "access_plan": "pro",
+  "starter_notebook": {
+   "path": "analysis.ipynb",
+   "file": "starters/da-analysis-report.ipynb"
+  }
  },
  {
   "key": "da-end-to-end",
@@ -8980,6 +9184,355 @@
    "خروجی‌های وعده‌داده‌شده («chart.png»، «cleaned.csv»، «report.md») واقعاً ساخته و معتبرند."
   ],
   "notes": "اگر پس از پاک‌سازی سطری نماند، empty_after_clean برگردان؛ تحلیل روی دادهٔ خالی معنا ندارد.",
-  "access_plan": "pro"
+  "access_plan": "pro",
+  "starter_notebook": {
+   "path": "analysis.ipynb",
+   "file": "starters/da-end-to-end.ipynb"
+  }
+ },
+ {
+  "key": "img-resize",
+  "title": "تغییر اندازهٔ تصاویر",
+  "topic": "Image Processing",
+  "level": "مقدماتی",
+  "description": "عرض و ارتفاع یک تصویر را دقیقاً تنظیم کن و نسخه‌ای با نسبت ابعاد حفظ‌شده بساز.",
+  "goal": "شناخت اندازه، فیلتر تغییر اندازه و تفاوت resize دقیق با حفظ نسبت ابعاد",
+  "skills": "Python · Pillow · Resize · Aspect Ratio",
+  "minutes": 45,
+  "xp": 45,
+  "datasets": [],
+  "dependencies": [
+   "pillow"
+  ],
+  "input": "request.json شامل image (تصویر base64) یا image_path، و width و height است.",
+  "output": "result.json با width، height و mode تصویر خروجی؛ تصویر در outputs/images/resized.png ذخیره می‌شود.",
+  "steps": [
+   "تصویر را با Pillow باز کن و اندازهٔ فعلی‌اش را بخوان.",
+   "عرض و ارتفاع باید عدد صحیح مثبت باشند؛ در غیر این صورت خطای invalid_size برگردان.",
+   "تصویر را به عرض و ارتفاع خواسته‌شده تغییر اندازه بده.",
+   "خروجی را در outputs/images/resized.png ذخیره کن.",
+   "width، height و mode خروجی را در result.json بنویس."
+  ],
+  "example": {
+   "input": {
+    "image_path": "inputs/images/resize-sample.png",
+    "width": 120,
+    "height": 90
+   },
+   "output": {
+    "width": 120,
+    "height": 90,
+    "mode": "RGB"
+   }
+  },
+  "criteria": [
+   "result.json برای همهٔ ورودی‌ها ساخته می‌شود و ساختار و نوع مقدارها با قرارداد برابر است.",
+   "ابعاد و حالت تصویر خروجی برای ورودی‌های عادی دقیقاً درست است.",
+   "عرض یا ارتفاع صفر یا منفی با خطای invalid_size رد می‌شود.",
+   "تصویر خروجی واقعاً در outputs/images/resized.png ذخیره شده و PNG معتبر است."
+  ],
+  "notes": "تصویر اصلی را بازنویسی نکن؛ خروجی مسیر جداگانه دارد.",
+  "starter_notebook": {
+   "path": "image_processing.ipynb",
+   "file": "starters/img-resize.ipynb"
+  },
+  "starter_assets": [
+   {
+    "path": "inputs/images/resize-sample.png",
+    "file": "data/images/resize-sample.png"
+   }
+  ]
+ },
+ {
+  "key": "img-crop-rotate",
+  "title": "برش و چرخش تصاویر",
+  "topic": "Image Processing",
+  "level": "مقدماتی",
+  "description": "قسمتی از تصویر را با کادر برش جدا کن، آن را بچرخان و نتیجه را ذخیره کن.",
+  "goal": "شناخت مختصات کادر برش، چرخش با expand و اعتبارسنجی کادر",
+  "skills": "Python · Pillow · Crop · Rotate",
+  "minutes": 50,
+  "xp": 50,
+  "datasets": [],
+  "dependencies": [
+   "pillow"
+  ],
+  "input": "request.json شامل image یا image_path، box به شکل [left, top, right, bottom] و angle است.",
+  "output": "result.json با width، height و mode تصویر خروجی؛ خروجی در outputs/images/cropped.png ذخیره می‌شود.",
+  "steps": [
+   "تصویر را باز کن و اندازه‌اش را بخوان.",
+   "کادر برش باید داخل تصویر باشد و left < right و top < bottom باشد؛ در غیر این صورت invalid_box برگردان.",
+   "تصویر را با کادر ببر.",
+   "با expand=True بچرخان تا گوشه‌ها بریده نشوند.",
+   "خروجی را در outputs/images/cropped.png ذخیره کن و ابعاد نهایی را در result.json بنویس."
+  ],
+  "example": {
+   "input": {
+    "image_path": "inputs/images/crop-sample.png",
+    "box": [
+     30,
+     25,
+     210,
+     155
+    ],
+    "angle": 90
+   },
+   "output": {
+    "width": 130,
+    "height": 180,
+    "mode": "RGB"
+   }
+  },
+  "criteria": [
+   "result.json برای همهٔ ورودی‌ها ساخته می‌شود و ساختار و نوع مقدارها با قرارداد برابر است.",
+   "ابعاد تصویر بریده و چرخیده برای ورودی‌های عادی دقیقاً درست است.",
+   "کادر خارج از تصویر یا وارونه با خطای invalid_box رد می‌شود.",
+   "تصویر خروجی واقعاً در outputs/images/cropped.png ذخیره شده و PNG معتبر است."
+  ],
+  "notes": "چرخش بدون expand اندازهٔ تصویر را عوض نمی‌کند و گوشه‌ها را می‌برد.",
+  "starter_notebook": {
+   "path": "image_processing.ipynb",
+   "file": "starters/img-crop-rotate.ipynb"
+  },
+  "starter_assets": [
+   {
+    "path": "inputs/images/crop-sample.png",
+    "file": "data/images/crop-sample.png"
+   }
+  ]
+ },
+ {
+  "key": "img-grayscale",
+  "title": "تبدیل تصویر رنگی به خاکستری",
+  "topic": "Image Processing",
+  "level": "مقدماتی",
+  "description": "حالت رنگی تصویر را بشناس، آن را به خاکستری تبدیل کن و میانگین روشنایی را گزارش بده.",
+  "goal": "شناخت mode تصویر، تبدیل RGB به L و فرمول روشنایی",
+  "skills": "Python · Pillow · Grayscale · Image Mode",
+  "minutes": 40,
+  "xp": 40,
+  "datasets": [],
+  "dependencies": [
+   "pillow"
+  ],
+  "input": "request.json شامل image یا image_path است.",
+  "output": "result.json با width، height، mode برابر L و mean روشنایی؛ خروجی در outputs/images/grayscale.png ذخیره می‌شود.",
+  "steps": [
+   "تصویر را باز کن و mode و size آن را بخوان.",
+   "اگر تصویر در دسترس نباشد خطای invalid_image برگردان.",
+   "تصویر را به حالت L تبدیل کن.",
+   "میانگین مقادیر پیکسل‌ها را حساب کن و گرد کن.",
+   "خروجی را در outputs/images/grayscale.png ذخیره کن و result.json را بنویس."
+  ],
+  "example": {
+   "input": {
+    "image_path": "inputs/images/grayscale-sample.png"
+   },
+   "output": {
+    "width": 240,
+    "height": 180,
+    "mode": "L",
+    "mean": 122
+   }
+  },
+  "criteria": [
+   "result.json برای همهٔ ورودی‌ها ساخته می‌شود و ساختار و نوع مقدارها با قرارداد برابر است.",
+   "ابعاد، حالت L و میانگین روشنایی برای ورودی‌های عادی دقیقاً درست است.",
+   "تصویر خالی یا نامعتبر با خطای invalid_image رد می‌شود.",
+   "تصویر خروجی واقعاً در outputs/images/grayscale.png ذخیره شده و PNG معتبر است."
+  ],
+  "notes": "تبدیل به خاکستری میانگین سادهٔ سه کانال نیست؛ فرمول روشنایی است.",
+  "starter_notebook": {
+   "path": "image_processing.ipynb",
+   "file": "starters/img-grayscale.ipynb"
+  },
+  "starter_assets": [
+   {
+    "path": "inputs/images/grayscale-sample.png",
+    "file": "data/images/grayscale-sample.png"
+   }
+  ]
+ },
+ {
+  "key": "img-enhance",
+  "title": "تنظیم روشنایی و کیفیت تصویر",
+  "topic": "Image Processing",
+  "level": "متوسط",
+  "description": "یک تصویر تاریک را با روشنایی و کنتراست قابل خواندن کن و کیفیتش را بسنج.",
+  "goal": "شناخت ImageEnhance، ضریب روشنایی و محدودهٔ مجاز مقدارها",
+  "skills": "Python · Pillow · Brightness · Contrast",
+  "minutes": 60,
+  "xp": 60,
+  "datasets": [],
+  "dependencies": [
+   "pillow"
+  ],
+  "input": "request.json شامل image یا image_path و brightness است.",
+  "output": "result.json با width، height، mode و pixel مرکز تصویر پس از روشنایی؛ خروجی در outputs/images/enhanced.png ذخیره می‌شود.",
+  "steps": [
+   "تصویر را باز کن.",
+   "ضریب روشنایی باید عددی مثبت باشد؛ صفر یا منفی خطای invalid_factor می‌دهد.",
+   "با ImageEnhance.Brightness روشنایی را اعمال کن.",
+   "کنتراست و شارپنس را در نوتبوک روی نمونه تنظیم کن؛ main.py روشنایی را اعمال می‌کند و اگر contrast یا sharpness در request باشد همان را هم اعمال می‌کند.",
+   "خروجی را در outputs/images/enhanced.png ذخیره کن و رنگ پیکسل مرکز را در result.json بنویس."
+  ],
+  "example": {
+   "input": {
+    "image_path": "inputs/images/enhance-sample.png",
+    "brightness": 1.6
+   },
+   "output": {
+    "width": 240,
+    "height": 180,
+    "mode": "RGB",
+    "pixel": [
+     112,
+     99,
+     80
+    ]
+   }
+  },
+  "criteria": [
+   "result.json برای همهٔ ورودی‌ها ساخته می‌شود و ساختار و نوع مقدارها با قرارداد برابر است.",
+   "ابعاد و رنگ پیکسل خروجی برای ضریب‌های روشنایی عادی دقیقاً درست است.",
+   "ضریب روشنایی صفر یا منفی با خطای invalid_factor رد می‌شود.",
+   "تصویر خروجی واقعاً در outputs/images/enhanced.png ذخیره شده و PNG معتبر است."
+  ],
+  "notes": "ضریب ۱ یعنی بدون تغییر؛ مقادیر بزرگ‌تر از ۱ روشن‌تر می‌کنند.",
+  "starter_notebook": {
+   "path": "image_processing.ipynb",
+   "file": "starters/img-enhance.ipynb"
+  },
+  "starter_assets": [
+   {
+    "path": "inputs/images/enhance-sample.png",
+    "file": "data/images/enhance-sample.png"
+   }
+  ]
+ },
+ {
+  "key": "img-filters",
+  "title": "اعمال فیلترهای تصویری",
+  "topic": "Image Processing",
+  "level": "متوسط",
+  "description": "فیلترهای تار، شارپ و لبه‌یابی را روی تصویر اجرا کن و نتیجه را مقایسه کن.",
+  "goal": "شناخت ImageFilter، ترتیب اعمال فیلترها و تفاوت تار و شارپ",
+  "skills": "Python · Pillow · ImageFilter · Blur · Edge Enhancement",
+  "minutes": 55,
+  "xp": 60,
+  "datasets": [],
+  "dependencies": [
+   "pillow"
+  ],
+  "input": "request.json شامل image یا image_path و دو پرچم blur و sharpen است.",
+  "output": "result.json با width، height، mode و فهرست applied؛ خروجی در outputs/images/filtered.png ذخیره می‌شود.",
+  "steps": [
+   "تصویر را باز کن.",
+   "اگر هیچ فیلتری انتخاب نشده باشد خطای no_filter برگردان.",
+   "اگر blur روشن است فیلتر BLUR را اعمال کن.",
+   "اگر sharpen روشن است فیلتر SHARPEN و بعد EDGE_ENHANCE را اعمال کن.",
+   "خروجی را در outputs/images/filtered.png ذخیره کن و فیلترهای اعمال‌شده را در result.json بنویس."
+  ],
+  "example": {
+   "input": {
+    "image_path": "inputs/images/filters-sample.png",
+    "blur": true,
+    "sharpen": true
+   },
+   "output": {
+    "width": 240,
+    "height": 180,
+    "mode": "RGB",
+    "applied": [
+     "blur",
+     "sharpen"
+    ]
+   }
+  },
+  "criteria": [
+   "result.json برای همهٔ ورودی‌ها ساخته می‌شود و ساختار و نوع مقدارها با قرارداد برابر است.",
+   "ابعاد خروجی و فهرست فیلترهای اعمال‌شده برای ورودی‌های عادی دقیقاً درست است.",
+   "درخواست بدون هیچ فیلتری با خطای no_filter رد می‌شود.",
+   "تصویر خروجی واقعاً در outputs/images/filtered.png ذخیره شده و PNG معتبر است."
+  ],
+  "notes": "ترتیب فیلترها روی نتیجه اثر دارد؛ تار قبل از شارپ اعمال می‌شود.",
+  "starter_notebook": {
+   "path": "image_processing.ipynb",
+   "file": "starters/img-filters.ipynb"
+  },
+  "starter_assets": [
+   {
+    "path": "inputs/images/filters-sample.png",
+    "file": "data/images/filters-sample.png"
+   }
+  ]
+ },
+ {
+  "key": "img-batch",
+  "title": "پردازش دسته‌ای تصاویر",
+  "topic": "Image Processing",
+  "level": "متوسط",
+  "description": "چند تصویر را در یک حلقه تغییر اندازه بده، قالبشان را عوض کن و در پوشهٔ خروجی ذخیره کن.",
+  "goal": "شناخت حلقه روی فایل‌ها، یکسان‌سازی ابعاد و تبدیل قالب",
+  "skills": "Python · Pillow · Batch Processing · Format Conversion",
+  "minutes": 65,
+  "xp": 65,
+  "datasets": [],
+  "dependencies": [
+   "pillow"
+  ],
+  "input": "request.json شامل images (فهرست تصویرهای base64)، size به شکل [width, height] و format است.",
+  "output": "result.json با count، width، height و format؛ خروجی‌ها در outputs/images/batch-N.png ذخیره می‌شوند.",
+  "steps": [
+   "فهرست تصاویر را از request.json بخوان.",
+   "اگر فهرست خالی باشد خطای empty_batch برگردان.",
+   "هر تصویر را به اندازهٔ خواسته‌شده تغییر اندازه بده.",
+   "هر تصویر را به قالب خواسته‌شده تبدیل کن.",
+   "خروجی‌ها را با شماره در outputs/images/ ذخیره کن و تعداد و ابعاد را در result.json بنویس."
+  ],
+  "example": {
+   "input": {
+    "image_paths": [
+     "inputs/images/batch-1.png",
+     "inputs/images/batch-2.png"
+    ],
+    "size": [
+     80,
+     80
+    ],
+    "format": "JPEG"
+   },
+   "output": {
+    "count": 2,
+    "width": 80,
+    "height": 80,
+    "format": "JPEG"
+   }
+  },
+  "criteria": [
+   "result.json برای همهٔ ورودی‌ها ساخته می‌شود و ساختار و نوع مقدارها با قرارداد برابر است.",
+   "تعداد، ابعاد و قالب خروجی برای ورودی‌های عادی دقیقاً درست است.",
+   "فهرست خالی تصاویر با خطای empty_batch رد می‌شود.",
+   "تصویر خروجی اول واقعاً در outputs/images/batch-1.png ذخیره شده و PNG معتبر است."
+  ],
+  "notes": "برای هر تصویر دقیقاً یک خروجی بساز؛ نام خروجی با شماره یکتا می‌شود.",
+  "starter_notebook": {
+   "path": "image_processing.ipynb",
+   "file": "starters/img-batch.ipynb"
+  },
+  "starter_assets": [
+   {
+    "path": "inputs/images/batch-1.png",
+    "file": "data/images/batch-1.png"
+   },
+   {
+    "path": "inputs/images/batch-2.png",
+    "file": "data/images/batch-2.png"
+   },
+   {
+    "path": "inputs/images/batch-3.png",
+    "file": "data/images/batch-3.png"
+   }
+  ]
  }
 ]

@@ -407,6 +407,9 @@ function boot(opts = {}) {
       createDocumentFragment: () => new Node('fragment'),
     },
     Event,
+    // The workspace talks to the notebook surface with CustomEvent; the DOM
+    // double only needs the type and the detail it carries.
+    CustomEvent: class { constructor(type, init = {}) { this.type = type; this.detail = init.detail; } },
     navigator, fetch,
     FormData: class { constructor() { this.data = new Map(); } append(k, v) { this.data.set(k, v); } },
     AbortController: class { constructor() { this.signal = {}; } abort() {} },

@@ -45,7 +45,14 @@ foreach (PROJECTS as $index=>$definition) {
         $id=ws_create($launcher,0,$definition['title'],100+(int)$index,lp_starter($definition));
         $row=ws_owned($launcher,$id);
         $files=json_decode((string)$row['files_json'],true,512,JSON_THROW_ON_ERROR);
-        if (!isset($files['main.py']) || !isset($files['request.json'])) $failures[]=$index.':starter files missing';
+        // The subject decides the solution file: a Python project ships
+        // main.py, the three data subjects ship their work notebook and never a
+        // second script that the assessment would grade instead.
+        $notebook=lp_notebook_path($definition);
+        $solution=$notebook!=='' ? $notebook : 'main.py';
+        if (!isset($files[$solution])) $failures[]=$index.':'.$solution.' missing';
+        if ($notebook!=='' && isset($files['main.py'])) $failures[]=$index.':unexpected main.py';
+        if (!isset($files['request.json'])) $failures[]=$index.':request.json missing';
         // The plan's active-project ceiling is a product rule, not a catalogue
         // rule: archiving each workspace after checking it lets the suite prove
         // every starter is valid without asking one account to hold all of them.
@@ -55,6 +62,89 @@ foreach (PROJECTS as $index=>$definition) {
 ok($failures===[],'all '.count(PROJECTS).' catalogue projects create a workspace with their starter files'.($failures?': '.implode(' | ',array_slice($failures,0,3)):''));
 $total=0; foreach (PROJECTS as $index=>$definition) $total+=copies($launcher,100+(int)$index);
 ok($total===count(PROJECTS),'one personal project exists per catalogue index');
+
+// The image-processing projects are the first ones whose subject decides the
+// file the workspace opens on: the work notebook, not main.py. Their starter
+// also carries the sample pictures the notebook reads.
+$images=array_values(array_filter(PROJECTS,static fn(array $p): bool => ($p['topic'] ?? '')==='Image Processing'));
+ok(count($images)===6,'the catalogue carries exactly six image-processing projects');
+ok(count(PROJECTS)===106,'the catalogue holds 106 projects');
+$imageFailures=[];
+foreach ($images as $index=>$definition) {
+    $realIndex=(int)array_search($definition,PROJECTS,true);
+    try {
+        $id=ws_create($launcher,0,$definition['title'],100+$realIndex,lp_starter($definition));
+        $row=ws_owned($launcher,$id);
+        $files=json_decode((string)$row['files_json'],true,512,JSON_THROW_ON_ERROR);
+        if (($row['entrypoint'] ?? '')!=='image_processing.ipynb') $imageFailures[]=$definition['key'].': entrypoint is '.($row['entrypoint'] ?? 'none');
+        if (!isset($files['image_processing.ipynb'])) $imageFailures[]=$definition['key'].': notebook missing';
+        if (!isset($files['inputs/images/'.basename($definition['starter_assets'][0]['file'])])) $imageFailures[]=$definition['key'].': sample picture missing';
+        $document=json_decode((string)base64_decode($files['image_processing.ipynb']['data'],true),true,512,JSON_THROW_ON_ERROR);
+        $code=''; $marked=0;
+        foreach ($document['cells'] as $cell) {
+            if (($cell['cell_type'] ?? '')!=='code') continue;
+            $source=implode('',(array)($cell['source'] ?? []));
+            $code.=$source;
+            // The marker is a comment in the cell text, because the notebook
+            // document stores the text and not the cell metadata.
+            if (str_starts_with(ltrim($source),'# noventix:runner')) $marked++;
+        }
+        // The notebook is the file the learner writes: it has to carry the
+        // solve() contract the grader calls and the runner cell the grader skips.
+        if (!str_contains($code,'def solve(data)')) $imageFailures[]=$definition['key'].': no solve() cell';
+        if (!str_contains($code,'from PIL import Image')) $imageFailures[]=$definition['key'].': no Pillow loader';
+        if ($marked!==1) $imageFailures[]=$definition['key'].': runner cell is not marked';
+        archive($launcher,$id);
+    } catch (Throwable $e) { $imageFailures[]=$definition['key'].': '.$e->getMessage(); }
+}
+ok($imageFailures===[],'every image project opens on its work notebook with the sample pictures'.($imageFailures?': '.implode(' | ',array_slice($imageFailures,0,3)):''));
+// The two data subjects follow the same routing: the notebook is the entry and
+// main.py is not shipped beside it.
+$dataFailures=[];
+foreach (PROJECTS as $index=>$definition) {
+    $topic=$definition['topic'] ?? '';
+    if (!in_array($topic,['Machine Learning','Data Analysis'],true)) continue;
+    $expected=$topic==='Machine Learning' ? 'main.ipynb' : 'analysis.ipynb';
+    $id=ws_create($launcher,0,$definition['title'],100+(int)$index,lp_starter($definition));
+    $row=ws_owned($launcher,$id);
+    $files=json_decode((string)$row['files_json'],true,512,JSON_THROW_ON_ERROR);
+    if (($row['entrypoint'] ?? '')!==$expected) $dataFailures[]=$definition['key'].': entrypoint is '.($row['entrypoint'] ?? 'none');
+    if (!isset($files[$expected])) $dataFailures[]=$definition['key'].': notebook missing';
+    if (isset($files['main.py'])) $dataFailures[]=$definition['key'].': main.py is still shipped';
+    if (!isset($files['request.json'])) $dataFailures[]=$definition['key'].': practice request missing';
+    archive($launcher,$id);
+}
+ok($dataFailures===[],'every machine-learning and data-analysis project opens on its notebook'.($dataFailures?': '.implode(' | ',array_slice($dataFailures,0,3)):''));
+// Every starter notebook must be a document the notebook surface can open, and
+// the runner marker must survive that parse: it is a comment in the cell text
+// because the saved document keeps the text and not the cell metadata.
+$notebookCount=0; $notebookFailures=[];
+foreach (PROJECTS as $definition) {
+    $path=lp_notebook_path($definition);
+    if ($path==='') continue;
+    $notebookCount++;
+    try {
+        $raw=(string)@file_get_contents(ROOT.'/curriculum/'.$definition['starter_notebook']['file']);
+        $cells=nb_ipynb_cells(nb_ipynb_parse($raw));
+        $code=''; $marked=0;
+        foreach ($cells as $cell) {
+            if ($cell['type']!=='code') continue;
+            $code.=$cell['source'];
+            if (str_starts_with(ltrim($cell['source']),'# noventix:runner')) $marked++;
+        }
+        if (count($cells)<3) $notebookFailures[]=$definition['key'].': '.count($cells).' cells';
+        if (!str_contains($code,'def solve(data)')) $notebookFailures[]=$definition['key'].': no solve cell';
+        if ($marked!==1) $notebookFailures[]=$definition['key'].': runner marker lost';
+    } catch (Throwable $e) { $notebookFailures[]=$definition['key'].': '.$e->getMessage(); }
+}
+ok($notebookCount===58,'58 catalogue projects ship a work notebook');
+ok($notebookFailures===[],'every starter notebook opens with its solve cell and a marked runner cell'.($notebookFailures?': '.implode(' | ',array_slice($notebookFailures,0,3)):''));
+// A Python project keeps main.py as its entry, so the routing did not change
+// the projects that already existed.
+$pythonIndex=(int)array_search('Python',array_column(PROJECTS,'topic'),true);
+$python=ws_create($launcher,0,PROJECTS[$pythonIndex]['title'],100+$pythonIndex,lp_starter(PROJECTS[$pythonIndex]));
+ok((ws_owned($launcher,$python)['entrypoint'] ?? '')==='main.py','a Python project still opens on main.py');
+archive($launcher,$python);
 
 echo "saving — a library project is saved once and never duplicated\n";
 $saver=account('09993000002');
@@ -71,7 +161,7 @@ $restored=ws_create($saver,0,PROJECTS[3]['title'],103,lp_starter(PROJECTS[3]));
 ok($restored===$first && ws_owned($saver,$first)['deleted_at']===null,'saving an archived project restores the same workspace with its files');
 ok(copies($saver,103)===1,'restoring does not create a second copy');
 $files=json_decode((string)ws_owned($saver,$first)['files_json'],true,512,JSON_THROW_ON_ERROR);
-ok(isset($files['main.py']),'the restored project keeps its starter files');
+ok(isset($files['main.ipynb']) && !isset($files['main.py']),'the restored project keeps its starter notebook');
 
 echo "ownership — one account never sees or reaches another's projects\n";
 $other=account('09993000003');

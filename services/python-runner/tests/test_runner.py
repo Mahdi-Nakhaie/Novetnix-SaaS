@@ -130,6 +130,39 @@ class QueueTest(unittest.TestCase):
         again = self.queue.submit(job())
         self.assertEqual(first['id'], again['id'])
 
+    def test_a_notebook_entry_belongs_to_its_own_assessment_only(self):
+        """A notebook is graded by reading its cells, never started as a script.
+
+        The runner accepts it as an entry only when the payload is an
+        assessment of the project that declares that notebook; a plain run, a
+        foreign notebook name and main.py for a notebook project are refused.
+        """
+        notebook = base64.b64encode(json.dumps({'cells': [], 'metadata': {}, 'nbformat': 4, 'nbformat_minor': 5}).encode()).decode()
+        files = {'image_processing.ipynb': {'kind': 'file', 'data': notebook},
+                 'main.py': {'kind': 'file', 'data': base64.b64encode(b'print(1)').decode()}}
+        spec = {'key': 'img-resize', 'version': server.grading.version()}
+
+        def payload(entry, request_id, assessment=None):
+            body = {'owner': 7, 'request_id': request_id, 'entrypoint': entry, 'files': files, 'dataset_paths': []}
+            if assessment is not None:
+                body['assessment'] = assessment
+            return body
+
+        with self.assertRaises(ValueError):
+            self.queue.submit(payload('image_processing.ipynb', 'p7-0b6a0e0e-2222-4222-8222-222222222222'))
+        with self.assertRaises(ValueError):
+            self.queue.submit(payload('analysis.ipynb', 'p7-0b6a0e0e-3333-4333-8333-333333333333', spec))
+        accepted = self.queue.submit(payload('image_processing.ipynb', 'p7-0b6a0e0e-4444-4444-8444-444444444444', spec))
+        self.assertTrue(accepted['id'])
+        with self.assertRaises(ValueError):
+            self.queue.submit(payload('main.py', 'p7-0b6a0e0e-5555-4555-8555-555555555555', spec))
+        # A project created before its subject moved to a notebook has no
+        # notebook file, so its assessment still runs main.py.
+        legacy = payload('main.py', 'p8-0b6a0e0e-6666-4666-8666-666666666666', spec)
+        legacy['owner'] = 8
+        legacy['files'] = {'main.py': files['main.py']}
+        self.assertTrue(self.queue.submit(legacy)['id'])
+
     def test_a_reused_request_id_with_other_files_is_refused(self):
         self.queue.submit(job())
         with self.assertRaises(ValueError):

@@ -96,6 +96,62 @@ const q = (h, selector) => h.root.querySelector(selector);
   });
 
 
+  await test('a notebook challenge is assessed on its notebook, not on the open file', async () => {
+    const notebook = Buffer.from(JSON.stringify({cells: [], metadata: {}, nbformat: 4, nbformat_minor: 5})).toString('base64');
+    const h = boot({fetch: (url, init) => {
+      if (/\/workspace\/data\?/.test(url)) return {body: {
+        files: {
+          'main.ipynb': {kind: 'file', data: notebook},
+          'request.json': {kind: 'file', data: Buffer.from('{}').toString('base64')},
+        },
+        entrypoint: 'main.ipynb', revision: 5, runner_ready: true, dataset_paths: [],
+        plan: {plan: 'pro'}, capabilities: {terminal: true}, budget: {limit: 50, used: 0, remaining: 50, reset_at: null},
+        versions: {plan: 'pro', enabled: true, limit: null}, terminal: {plan: 'pro', enabled: true, full: true},
+        usage: {plan: 'pro', storage: {used: 2048, limit: 10485760, project_bytes: 1024, version_bytes: 512, history_bytes: 512},
+          file: {count: 2, largest: 30, limit: 1048576},
+          processing: {seconds: 30, duration_seconds: 2592000, failed_runs: 0, failed_seconds: 0},
+          runtime: {runs: 1, peak_memory_bytes: 1024, cpu_millis: 0, memory_mb: 512},
+          concurrency: {active: 0, limit: 3}, projects: {active: 1, archived: 0, total: 1, limit: 10},
+          run_budget: {limit: 50, used: 1, remaining: 49, reset_at: null}, plan_status: {read_only: false}},
+        projects: {open: 1, limit: 10},
+        multi_file: {granted: true, limit: null, files: 0, multi_file: false, blocked: false},
+        plan_status: {read_only: false},
+        challenge: {key: 'img-resize', title: 'تغییر اندازهٔ تصاویر', xp: 60, completed: false, collected_xp: 0, total_xp: 0,
+          criteria: [{id: 'c1', order: 1, title: 'ابعاد خروجی درست است.'}]},
+      }};
+      if (/\/workspace\/run-state/.test(url)) return {body: {
+        state: 'succeeded', stdout: '', stderr: '', local_id: 21,
+        assessment: {passed: true, key: 'img-resize', xp: 60, claimable: true, claimed: false,
+          checks: [{id: 'c1', order: 1, name: 'ابعاد خروجی درست است.', passed: true, execution_state: 'succeeded', detail: ''}]},
+      }};
+      if (/\/workspace\/run(\?|$)/.test(url)) return {body: {local_id: 21}};
+      return null;
+    }});
+    await sleep(20); await drain();
+    // notebook.js owns the document; this double answers its save request the
+    // way the real module does, with the file's bytes and the new revision.
+    const surface = h.root.querySelector('[data-ws-notebook]');
+    assert.ok(surface, 'the notebook surface exists in the page');
+    surface.addEventListener('ws:notebook', event => {
+      const detail = event.detail || {};
+      if (detail.type === 'save' && typeof detail.resolve === 'function') {
+        detail.resolve({data: notebook, revision: 6, path: 'main.ipynb'});
+      }
+    });
+    // Open another file first: the assessment must not follow the pane.
+    const other = h.dom.querySelectorAll('[data-name]').find(node => node.getAttribute('data-name') === 'request.json');
+    assert.ok(other, 'the project tree lists the practice request');
+    other.click();
+    await drain();
+    q(h, '[data-ws-action="assess"]').click();
+    await sleep(30); await drain(); await sleep(30); await drain();
+    const run = h.calls.filter(call => /\/workspace\/run(\?|$)/.test(call.url)).pop();
+    assert.ok(run, 'the assessment reached the server');
+    assert.strictEqual(run.body.data.get('entrypoint'), 'main.ipynb', 'the notebook is the graded file');
+    assert.strictEqual(run.body.data.get('assess'), '1', 'the request is an assessment');
+  });
+
+
   const failed = results.filter(([ok]) => !ok);
   console.log('\nworkspace-eval-ui: ' + results.length + ' cases, ' + failed.length + ' failed');
   process.exit(failed.length ? 1 : 0);

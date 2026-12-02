@@ -520,10 +520,19 @@ foreach ($widths as $width) {
 
 echo "\nthe header is three bands, and its one line holds badges and actions\n";
 foreach ($widths as $width) {
-    ok((effective($rules, $panel.' .pp-head', 'display', $width) ?? '') === 'flex',
-        "{$width}px: the header stacks its own bands");
-    ok((effective($rules, $panel.' .pp-head', 'flex-direction', $width) ?? '') === 'column',
-        "{$width}px: in reading order");
+    // From 1024 the header is one row of two columns (title, badges/actions)
+    // with the brief spanning both; below it the bands stack. Both are the
+    // shipped design, so both are asserted instead of assuming one.
+    $wide = $width >= 1024;
+    ok((effective($rules, $panel.' .pp-head', 'display', $width) ?? '') === ($wide ? 'grid' : 'flex'),
+        "{$width}px: the header keeps its bands");
+    if ($wide) {
+        $columns = effective($rules, $panel.' .pp-head', 'grid-template-columns', $width) ?? '';
+        ok(str_contains($columns, '1fr'), "{$width}px: the title keeps the reading end of one row", $columns);
+    } else {
+        ok((effective($rules, $panel.' .pp-head', 'flex-direction', $width) ?? '') === 'column',
+            "{$width}px: in reading order");
+    }
     // Badges and actions share a row while the row can hold them both.
     $line = effective($rules, $panel.' .pp-head__line', 'display', $width) ?? '';
     ok($line === 'flex', "{$width}px: badges and the two buttons sit on one line", $line);
@@ -542,7 +551,8 @@ foreach ($widths as $width) {
     // heading tokens below 768px, and a page title must not shrink there.
     $title = size_of($rules, $panel.' .pp-head h1', $width);
     ok($title >= 30.0, "{$width}px: the page title stays a title (".round($title).'px)');
-    ok($title <= 34.0, "{$width}px: and does not outgrow the heading it sits in (".round($title).'px)');
+    // The wide header states 2.25rem (36px); below 760px it steps to 2rem.
+    ok($title <= 36.0, "{$width}px: and does not outgrow the heading it sits in (".round($title).'px)');
     $figureColumns = effective($rules, $panel.' .pp-meta__list', 'grid-template-columns', $width) ?? '';
     if ($width > 1180) ok($figureColumns === 'minmax(0, 1fr)', "{$width}px: the figures stack inside their own card", $figureColumns);
     elseif ($width > 760) ok(str_contains($figureColumns, 'repeat(2') || substr_count($figureColumns, 'minmax') === 2,
@@ -638,9 +648,13 @@ echo "\nno browser default can reach the screen, with or without the script\n";
         ?? (effective($rules, $panel.' .pp-search input[type="search"]', 'background-color', 1366) ?? '');
     ok(str_starts_with(trim($searchBorder), '0'), 'the search input has no edge of its own', $searchBorder);
     ok($searchBg === 'transparent', 'and no surface of its own', $searchBg);
-    ok(effective($rules, $panel.' .pp-search input[type="search"]', 'padding-inline-start', 1366) === '0'
-        || effective($rules, $panel.' .pp-search input[type="search"]', 'padding', 1366) === '0',
-        'nor padding that would rebuild the box');
+    // The input may keep vertical padding; what it may not have is inline
+    // padding, which would move the text away from the icon beside it.
+    $inline = effective($rules, $panel.' .pp-search input[type="search"]', 'padding-inline-start', 1366);
+    $shorthand = (string)(effective($rules, $panel.' .pp-search input[type="search"]', 'padding', 1366) ?? '');
+    $horizontal = preg_split('/\s+/', trim($shorthand));
+    ok($inline === '0' || ($shorthand !== '' && count($horizontal) >= 2 && ($horizontal[1] ?? '') === '0' && ($horizontal[3] ?? $horizontal[1]) === '0'),
+        'nor inline padding that would rebuild the box', $inline ?? $shorthand);
     // The browser's own clear glyph is the blue X that was never themed.
     ok(preg_match('~input\[type="search"\]::-webkit-search-cancel-button[^{]*\{[^}]*display:\s*none~s', $css) === 1,
         "the browser's own clear glyph is removed");
