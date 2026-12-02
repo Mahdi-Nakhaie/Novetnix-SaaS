@@ -676,6 +676,9 @@ function handle_post(string $path): void {
     if ($path==='projects/start') {
         $index=filter_var($_POST['index'] ?? '',FILTER_VALIDATE_INT);
         if ($index===false || $index<0 || !isset(PROJECTS[$index])) { http_response_code(404); exit; }
+        // The plan is decided here, not by which button the page rendered: a
+        // direct POST to an advanced project is refused the same way.
+        if (!entitlement_can_project($u,(int)$index)) { flash('این پروژه برای حساب رایگان باز نیست؛ با پلن پرو در دسترس است.','error'); redirect('project/'.$index); }
         try { $workspaceId=ws_create((int)$u['id'],0,PROJECTS[$index]['title'],100+$index,lp_starter(PROJECTS[$index])); }
         catch (InvalidArgumentException $e) { flash($e->getMessage(),'error'); redirect('project/'.$index); }
         redirect('dashboard/workspace/'.$workspaceId);

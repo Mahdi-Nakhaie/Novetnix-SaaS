@@ -784,6 +784,7 @@ function ws_post(string $path): never {
             if (isset($_POST['challenge_index'])) {
                 $index=filter_var($_POST['challenge_index'],FILTER_VALIDATE_INT);
                 if ($index===false || $index<0 || !isset(PROJECTS[$index])) throw new InvalidArgumentException('چالش معتبر نیست.');
+                if (!entitlement_can_project($u,(int)$index)) throw new InvalidArgumentException('این پروژه برای حساب رایگان باز نیست؛ با پلن پرو در دسترس است.');
                 ws_reply(201,['id'=>ws_create($userId,0,PROJECTS[$index]['title'],100+$index,lp_starter(PROJECTS[$index]))]);
             }
             ws_reply(201,['id'=>ws_create($userId,(int)($_POST['template_id'] ?? 0),trim((string)($_POST['title'] ?? 'پروژه پایتون')))]);
@@ -799,6 +800,9 @@ function ws_post(string $path): never {
             if (array_diff(array_keys($_POST),['csrf','index'])) throw new InvalidArgumentException('فیلد ناشناخته در درخواست وجود دارد.');
             $index=filter_var($_POST['index'] ?? '',FILTER_VALIDATE_INT);
             if ($index===false || $index<0 || !isset(PROJECTS[$index])) throw new InvalidArgumentException('پروژه پیدا نشد.');
+            // Adding a project to the personal list creates its workspace, so it
+            // is the same gate as starting it from the project page.
+            if (!entitlement_can_project($u,(int)$index)) throw new InvalidArgumentException('این پروژه برای حساب رایگان باز نیست؛ با پلن پرو در دسترس است.');
             $catalog=100+$index;
             if ($path==='workspace/library/save') {
                 $created=ws_create($userId,0,PROJECTS[$index]['title'],$catalog,lp_starter(PROJECTS[$index]));

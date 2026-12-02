@@ -137,15 +137,37 @@ function entitlement_can_course(?array $user, string $slug): bool {
     return entitlement_course_purchased($user,$slug);
 }
 
+// The policy table: the from-zero and beginner levels are open to every
+// account; intermediate, applied, advanced and specialised ones need Pro. This
+// is the same boundary the plan table advertises, so a project is never free on
+// one page and Pro on another.
+function entitlement_tier_for_level(string $level): ?string {
+    return match($level) {
+        'از صفر', 'مقدماتی' => 'free',
+        'متوسط', 'کاربردی', 'پیشرفته', 'تخصصی' => 'pro',
+        default => null,
+    };
+}
 // --- Projects ------------------------------------------------------------
-// The required tier is stored per project by the administrator; the mapping in
-// data.php is only the default used when publishing a project.
+// The required tier is stored per project by the administrator. When no row
+// exists the catalogue decides: the per-index table first, so the projects that
+// already had a policy keep it, then the catalogue's own `access_plan`, then the
+// project's level. A project can never be advertised as free while the server
+// asks for Pro.
 function entitlement_project_tier(int $catalogIndex): ?string {
     static $cache=[];
     if (array_key_exists($catalogIndex,$cache)) return $cache[$catalogIndex];
     $tier=q('SELECT min_plan FROM project_access WHERE catalog_index=?',[$catalogIndex])->fetchColumn();
-    if (!$tier) $tier=PROJECT_TIERS[$catalogIndex] ?? 'pro';
+    if (!$tier) $tier=PROJECT_TIERS[$catalogIndex] ?? null;
+    if (!$tier) $tier=PROJECTS[$catalogIndex]['access_plan'] ?? null;
+    if (!$tier) $tier=entitlement_tier_for_level((string)(PROJECTS[$catalogIndex]['level'] ?? ''));
+    if (!$tier) $tier='pro';
     return $cache[$catalogIndex]=is_string($tier) && isset(PLANS[$tier]) ? $tier : 'pro';
+}
+// A locked project is one the account cannot open yet; the card names the plan
+// it needs instead of hiding the work behind a button that would only fail.
+function entitlement_project_locked(?array $user,int $catalogIndex): bool {
+    return !entitlement_can_project($user,$catalogIndex);
 }
 function entitlement_can_project(?array $user, int $catalogIndex): bool {
     $tier=entitlement_project_tier($catalogIndex);

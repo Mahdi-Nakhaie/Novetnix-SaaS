@@ -891,6 +891,8 @@ body.is-panel:not(.is-admin) .panel-card tbody td {
 .pn-status--run { background: var(--pn-brand-soft); color: var(--pn-brand); }
 .pn-status--done { background: #e9f6ee; color: var(--pn-ok); }
 .pn-status--idle { background: #f1eff6; color: var(--pn-muted); }
+/* A locked project is still readable; only starting it needs another plan. */
+.pn-status--locked { background: #fdf1e6; color: #9a5b18; }
 
 .pn-continue__body {
   display: grid;

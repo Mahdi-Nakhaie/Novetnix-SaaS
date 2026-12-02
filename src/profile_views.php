@@ -30,8 +30,10 @@ function profile_progress_section(array $profile): void {
 function profile_skills_section(array $profile): void {
     echo '<section class="profile-card"><span class="eyebrow">نقشه مهارت</span><h2>توانایی در هر حوزه</h2><p class="muted">درصدها فقط از پروژه‌های تأییدشدهٔ همین حساب محاسبه می‌شوند.</p><ul class="skill-topic-list">';
     foreach ($profile['topics'] as $topic) {
-        echo '<li><div class="skill-topic-head"><strong>'.h($topic['topic']).'</strong><span>'.fa($topic['earned']).' از '.fa($topic['max']).' XP · '.fa($topic['completed']).' پروژه</span></div>';
-        skill_meter($topic['percent'],'مهارت '.$topic['topic']);
+        $level=$topic['level'] ?? skill_level((int)$topic['earned']);
+        $next=$level['next']===null ? 'بالاترین سطح' : fa($level['next']-$level['xp']).' XP تا سطح بعد';
+        echo '<li><div class="skill-topic-head"><strong>'.h(skill_topic_label((string)$topic['topic'])).'</strong><span>'.fa($topic['earned']).' از '.fa($topic['max']).' XP · '.fa($topic['completed']).' پروژه · سطح '.fa($level['level']).' · '.h($next).'</span></div>';
+        skill_meter($topic['percent'],'مهارت '.skill_topic_label((string)$topic['topic']));
         echo '</li>';
     }
     echo '</ul></section>';

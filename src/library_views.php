@@ -46,12 +46,18 @@ function ws_library(array $u): void {
     foreach (PROJECTS as $index=>$p) {
         $index=(int)$index; $held=$state[$index] ?? null; $active=$held!==null && $held['active'];
         $mode=$active ? 'saved' : ($held!==null ? 'archived' : 'new');
-        $badge=$active ? ['pn-status--done','در فهرست من'] : ($held!==null ? ['pn-status--idle','در سطل بازیافت'] : ['pn-status--idle','ذخیره‌نشده']);
+        // A project the account cannot open still appears in the catalogue: the
+        // card names the plan it needs instead of hiding the work behind a
+        // button that would only fail on submit.
+        $locked=!$active && entitlement_project_locked($u,$index);
+        $badge=$active ? ['pn-status--done','در فهرست من'] : ($locked ? ['pn-status--locked','نیازمند پلن پرو'] : ($held!==null ? ['pn-status--idle','در سطل بازیافت'] : ['pn-status--idle','ذخیره‌نشده']));
         $search=mb_strtolower(implode(' ',[$p['title'],$p['description'],$p['goal'],$p['skills'],$p['topic'],$p['level']]),'UTF-8');
         echo '<article class="pn-challenge is-'.$mode.'" id="library-'.$index.'" data-library-card data-category="'.h($p['topic']).'" data-level="'.h($p['level']).'" data-search="'.h($search).'"><div class="pn-challenge__top"><span class="pn-challenge__index" aria-hidden="true">'.fa($index+1).'</span><span class="pn-challenge__topic">'.h(ws_topic_label($p['topic'])).'</span><span class="pn-challenge__level">'.h($p['level']).'</span><span class="pn-status '.$badge[0].'" data-library-badge>'.$badge[1].'</span></div>';
         echo '<h3 class="pn-challenge__title"><a href="/project/'.$index.'">'.h($p['title']).'</a></h3><p class="pn-challenge__desc">'.h($p['description']).'</p><dl class="pn-challenge__meta"><div><dt>زمان</dt><dd>'.fa((int)$p['minutes']).' دقیقه</dd></div><div><dt>جایزه</dt><dd>'.fa((int)$p['xp']).' XP</dd></div></dl><div class="pn-challenge__foot">';
         if ($active) {
             linkto('dashboard/workspace/'.(int)$held['id'],'بازکردن میزکار','pn-btn pn-btn--primary');
+        } elseif ($locked) {
+            linkto('plans','فعال‌سازی پلن پرو','pn-btn pn-btn--ghost');
         } else {
             echo '<form class="stack-form" action="/workspace/library/save" method="post" data-library-action="save"><input type="hidden" name="csrf" value="'.h(csrf()).'"><input type="hidden" name="index" value="'.$index.'"><button class="pn-btn pn-btn--primary">'.($held!==null?'بازگرداندن به فهرست من':'افزودن به پروژه‌های من').'</button></form>';
         }

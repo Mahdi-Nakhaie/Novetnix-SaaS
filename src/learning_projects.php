@@ -12,13 +12,18 @@ function lp_weekly_challenge(?int $now=null): array {
 }
 function lp_version(): string {
     $root=dirname(__DIR__).'/curriculum/';
-    return hash('sha256',file_get_contents($root.'catalog.json').file_get_contents($root.'grading.py').file_get_contents($root.'data/manifest.json').file_get_contents($root.'beginner_cases.json'));
+    // The same four files the Python grader hashes, so a run graded by one
+    // version can never be claimed against another.
+    return hash('sha256',file_get_contents($root.'catalog.json').file_get_contents($root.'grading.py').file_get_contents($root.'assessment.py').file_get_contents($root.'data/manifest.json').file_get_contents($root.'beginner_cases.json'));
 }
 function lp_definition(int $catalogIndex): ?array { return lp_catalog()[$catalogIndex-100] ?? null; }
 function lp_starter(array $definition): array {
     $example=json_encode($definition['example']['input'],JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE|JSON_PRETTY_PRINT);
     $code="import json\nfrom pathlib import Path\n\ndef solve(data):\n    raise NotImplementedError('Implement solve using the project guide')\n\nif __name__ == '__main__':\n    data = json.loads(Path('request.json').read_text())\n    result = solve(data)\n    Path('result.json').write_text(json.dumps(result, allow_nan=False))\n    print(result)\n";
     $files=['main.py'=>['kind'=>'file','data'=>base64_encode($code)],'request.json'=>['kind'=>'file','data'=>base64_encode($example)]];
+    // A project that teaches modular design ships its module skeleton, so the
+    // learner starts from a structure instead of an empty folder.
+    foreach ($definition['starter_files'] ?? [] as $name=>$body) $files[(string)$name]=['kind'=>'file','data'=>base64_encode((string)$body)];
     foreach ($definition['datasets'] as $name) $files[$name]=['kind'=>'file','data'=>base64_encode(file_get_contents(dirname(__DIR__).'/curriculum/data/'.$name))];
     // Raw starter files, not a built manifest: ws_create validates them against
     // the account's own limits, and a pre-built manifest would be read back as

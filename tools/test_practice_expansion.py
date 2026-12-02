@@ -14,15 +14,15 @@ GLOSSARY = json.loads((ROOT / 'curriculum/glossary-practice-expansion.json').rea
 
 class PracticeExpansionTests(unittest.TestCase):
     def test_counts_unique_identifiers_and_cross_links(self):
-        self.assertEqual(len(PROJECTS), 48)
+        self.assertEqual(len(PROJECTS), 100)
         self.assertEqual(RETIRED['count'], 48)
-        self.assertEqual(len({p['key'] for p in PROJECTS}), 48)
+        self.assertEqual(len({p['key'] for p in PROJECTS}), 100)
         self.assertEqual(len(RETIRED_SLUGS), 48)
         cases = json.loads((ROOT / 'curriculum/beginner_cases.json').read_text())
         guidance = json.loads((ROOT / 'curriculum/project-guidance.json').read_text())
         self.assertEqual({p['key'] for p in PROJECTS}, set(guidance))
         self.assertFalse((ROOT / 'content/articles/catalog.json').exists())
-        for index, project in enumerate(PROJECTS[36:], 36):
+        for index, project in enumerate(PROJECTS[36:48], 36):
             with self.subTest(project=project['key']):
                 # The linked article was withdrawn; the project keeps a single
                 # retired reference that must never resolve to a live route.
@@ -33,7 +33,7 @@ class PracticeExpansionTests(unittest.TestCase):
 
     def test_all_new_cases_execute(self):
         cases = json.loads((ROOT / 'curriculum/beginner_cases.json').read_text())
-        for project in PROJECTS[36:]:
+        for project in PROJECTS[36:48]:
             with self.subTest(project=project['key']):
                 namespace = {'__name__': 'reference'}
                 exec(compile((ROOT / 'curriculum/solutions' / (project['key'] + '.py')).read_text(), project['key'], 'exec'), namespace)

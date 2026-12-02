@@ -7,7 +7,16 @@
     "rows": 414,
     "sha256": "24709631c3dbb4c1241a5595e2f41ee876c487e69d35494aefede4ebae38603a",
     "status": "bundled",
-    "retrieved": "2026-10-16"
+    "retrieved": "2026-10-16",
+    "columns": {
+      "date": "تاریخ مشاهده (کسری از سال میلادی)",
+      "age": "سن ساختمان به سال",
+      "distance": "فاصله تا نزدیک‌ترین ایستگاه مترو (متر)",
+      "stores": "تعداد فروشگاه‌های رفاهی نزدیک",
+      "latitude": "عرض جغرافیایی واحد",
+      "longitude": "طول جغرافیایی واحد",
+      "price": "قیمت هر واحد سطح؛ ستون هدف رگرسیون"
+    }
   },
   {
     "file": "diabetes.csv",
@@ -17,7 +26,26 @@
     "rows": 520,
     "sha256": "7b99b42d302406a21c44102c1024aaa3c8d8e8e86c77acd01f363b0d38dc8dd5",
     "status": "bundled",
-    "retrieved": "2026-10-16"
+    "retrieved": "2026-10-16",
+    "columns": {
+      "age": "سن بیمار به سال",
+      "gender": "جنسیت کدشده (۱ مرد، ۰ زن)",
+      "polyuria": "پرادراری (۱ بله، ۰ خیر)",
+      "polydipsia": "پرنوشی",
+      "sudden_weight_loss": "کاهش وزن ناگهانی",
+      "weakness": "ضعف عمومی",
+      "polyphagia": "پرخوری",
+      "genital_thrush": "عفونت قارچی ناحیهٔ تناسلی",
+      "visual_blurring": "تاری دید",
+      "itching": "خارش",
+      "irritability": "تحریک‌پذیری",
+      "delayed_healing": "دیر خوب شدن زخم",
+      "partial_paresis": "ضعف نسبی عضلانی",
+      "muscle_stiffness": "سفتی عضله",
+      "alopecia": "ریزش مو",
+      "obesity": "چاقی",
+      "class": "برچسب ریسک دیابت؛ ستون هدف دسته‌بندی"
+    }
   },
   {
     "file": "weather.csv",
@@ -27,7 +55,12 @@
     "rows": 731,
     "sha256": "aacb0b7cddc859dac36a00b8a38303fa366ae79d302e9fe63cac720861324df1",
     "status": "bundled",
-    "retrieved": "2026-10-16"
+    "retrieved": "2026-10-16",
+    "columns": {
+      "date": "تاریخ روز (YYYY-MM-DD)",
+      "temperature": "دمای ثبت‌شده؛ ستون هدف رگرسیون",
+      "condition": "کد وضعیت هوا (۱ تا ۴)"
+    }
   },
   {
     "file": "sentiment.csv",
@@ -37,7 +70,11 @@
     "rows": 3000,
     "sha256": "131ed6dcfb6457dd8411da4206fadf4a307896a64f83831757c0c1d10d1ea643",
     "status": "bundled",
-    "retrieved": "2026-10-16"
+    "retrieved": "2026-10-16",
+    "columns": {
+      "text": "متن نظر",
+      "label": "۱ مثبت و ۰ منفی؛ ستون هدف"
+    }
   },
   {
     "file": "iris.csv",
@@ -47,7 +84,14 @@
     "rows": 150,
     "sha256": "45022cab5a7807929ae2e85a2d63f35672220f1bdaa0e0640e1cf2140c0ce653",
     "status": "bundled",
-    "retrieved": "2026-10-16"
+    "retrieved": "2026-10-16",
+    "columns": {
+      "sepal_length": "طول کاسبرگ (سانتی‌متر)",
+      "sepal_width": "عرض کاسبرگ (سانتی‌متر)",
+      "petal_length": "طول گلبرگ (سانتی‌متر)",
+      "petal_width": "عرض گلبرگ (سانتی‌متر)",
+      "species": "گونهٔ گل؛ ستون هدف"
+    }
   },
   {
     "file": "flights.csv",
@@ -57,7 +101,16 @@
     "rows": 2000,
     "sha256": "d5d083e71a31fb2101d8c43350cdbcf506bf9c4c68fade6a66fcd2b15aaff042",
     "status": "bundled",
-    "retrieved": "2026-10-16"
+    "retrieved": "2026-10-16",
+    "columns": {
+      "month": "ماه پرواز (۱ تا ۱۲)",
+      "day": "روز ماه",
+      "hour": "ساعت خروج (۰ تا ۲۳)",
+      "distance": "مسافت پرواز (مایل)",
+      "air_time": "زمان هوایی (دقیقه)",
+      "dep_delay": "تأخیر خروج (دقیقه)",
+      "arr_delay": "تأخیر ورود؛ ستون هدف رگرسیون"
+    }
   },
   {
     "file": "sales.csv",
@@ -67,7 +120,13 @@
     "rows": 4,
     "sha256": "f9942c0246953151bf0ffa6fe607c19719e0d58fbb33fc111b9d0cc5432f74da",
     "status": "bundled",
-    "retrieved": "2026-10-16"
+    "retrieved": "2026-10-16",
+    "columns": {
+      "product": "نام محصول",
+      "quantity": "تعداد فروخته‌شده",
+      "price": "قیمت واحد",
+      "month": "ماه فروش (YYYY-MM)"
+    }
   },
   {
     "file": "missing.csv",
@@ -77,6 +136,305 @@
     "rows": 4,
     "sha256": "38b883c65554da308aea880982f4a6d03d0b45ac3e3b2a906c2269f61cad3459",
     "status": "bundled",
-    "retrieved": "2026-10-16"
+    "retrieved": "2026-10-16",
+    "columns": {
+      "name": "نام مشتری",
+      "age": "سن؛ عمداً یک مقدار گمشده دارد",
+      "score": "امتیاز؛ عمداً یک مقدار گمشده دارد"
+    }
+  },
+  {
+    "file": "churn.csv",
+    "source": "Noventix reproducible educational fixture",
+    "license": "CC0 1.0",
+    "attribution": "Synthetic customer-tenure fixture for churn classification.",
+    "rows": 300,
+    "sha256": "f7af6406cd015d0fcf13a740bd966f0de8e182c52418efa310b8e8a70426e1a3",
+    "status": "bundled",
+    "retrieved": "2026-12-01",
+    "columns": {
+      "customer_id": "شناسهٔ مشتری",
+      "tenure": "ماه‌های همکاری",
+      "monthly_charges": "هزینهٔ ماهانه",
+      "support_calls": "تعداد تماس با پشتیبانی",
+      "contract_months": "مدت قرارداد (ماه)",
+      "churned": "۱ اگر مشتری رفته؛ ستون هدف"
+    }
+  },
+  {
+    "file": "products.csv",
+    "source": "Noventix reproducible educational fixture",
+    "license": "CC0 1.0",
+    "attribution": "Synthetic process-measurement fixture for quality classification.",
+    "rows": 240,
+    "sha256": "73df74937c369608319fd59a9d1aab190a17c077981fb89786c6627d5fa4026b",
+    "status": "bundled",
+    "retrieved": "2026-12-01",
+    "columns": {
+      "product_id": "شناسهٔ محصول",
+      "temperature": "دمای خط تولید",
+      "pressure": "فشار",
+      "vibration": "لرزش",
+      "humidity": "رطوبت",
+      "defect": "۱ اگر معیوب؛ ستون هدف"
+    }
+  },
+  {
+    "file": "students.csv",
+    "source": "Noventix reproducible educational fixture",
+    "license": "CC0 1.0",
+    "attribution": "Synthetic study-outcome fixture for score regression.",
+    "rows": 200,
+    "sha256": "6c4d92ae6ad521e9f294f458c0142ec073d84b73e19ffedb242e7a25b31b0162",
+    "status": "bundled",
+    "retrieved": "2026-12-01",
+    "columns": {
+      "student_id": "شناسهٔ دانش‌آموز",
+      "study_hours": "ساعت مطالعهٔ هفتگی",
+      "attendance": "درصد حضور در کلاس",
+      "prior_score": "نمرهٔ پیش از دوره",
+      "final_score": "نمرهٔ پایانی؛ ستون هدف"
+    }
+  },
+  {
+    "file": "transactions.csv",
+    "source": "Noventix reproducible educational fixture",
+    "license": "CC0 1.0",
+    "attribution": "Synthetic order fixture for cleaning, dedupe and customer analysis.",
+    "rows": 400,
+    "sha256": "7118d50dd78855e0048cd4b6141555ed47826ed94f844320535bec70808095b4",
+    "status": "bundled",
+    "retrieved": "2026-12-01",
+    "columns": {
+      "order_id": "شناسهٔ سفارش",
+      "customer_id": "شناسهٔ مشتری",
+      "amount": "مبلغ سفارش",
+      "items": "تعداد اقلام",
+      "weekday": "روز هفته",
+      "month": "ماه (۱ تا ۱۲)"
+    }
+  },
+  {
+    "file": "employees.csv",
+    "source": "Noventix reproducible educational fixture",
+    "license": "CC0 1.0",
+    "attribution": "Synthetic payroll fixture for descriptive statistics.",
+    "rows": 180,
+    "sha256": "0ca92c7331bd7874e96b8612064e44ff9123f820bfd6cfc12a371cd5f80c0042",
+    "status": "bundled",
+    "retrieved": "2026-12-01",
+    "columns": {
+      "employee_id": "شناسهٔ کارمند",
+      "department": "دپارتمان",
+      "level": "سطح شغلی (۱ تا ۵)",
+      "salary": "حقوق (هزار)",
+      "tenure": "سابقه (سال)"
+    }
+  },
+  {
+    "file": "energy.csv",
+    "source": "Noventix reproducible educational fixture",
+    "license": "CC0 1.0",
+    "attribution": "Synthetic daily energy fixture for time-series trends.",
+    "rows": 365,
+    "sha256": "3cfe118e58c3b02f7ad0a0b6747bc60fc8766b2b5c0049bd259088b47d28df97",
+    "status": "bundled",
+    "retrieved": "2026-12-01",
+    "columns": {
+      "date": "تاریخ روز",
+      "consumption": "مصرف انرژی؛ ستون هدف",
+      "temperature": "دمای میانگین روز",
+      "is_weekend": "۱ اگر آخر هفته"
+    }
+  },
+  {
+    "file": "traffic.csv",
+    "source": "Noventix reproducible educational fixture",
+    "license": "CC0 1.0",
+    "attribution": "Synthetic traffic-count fixture for operational profiles.",
+    "rows": 960,
+    "sha256": "13a9888f4cc4137d63cabbaf94d3c1ffbe46c6f17fd98a06661e6504eed2dd00",
+    "status": "bundled",
+    "retrieved": "2026-12-01",
+    "columns": {
+      "date": "تاریخ",
+      "hour": "ساعت (۰ تا ۲۳)",
+      "vehicles": "تعداد خودرو؛ ستون هدف",
+      "rain_mm": "بارش (میلی‌متر)"
+    }
+  },
+  {
+    "file": "retail.csv",
+    "source": "Noventix reproducible educational fixture",
+    "license": "CC0 1.0",
+    "attribution": "Synthetic store fixture for performance analysis.",
+    "rows": 120,
+    "sha256": "76e4e8dc915bf0d2f5a02e73024e668073795dc19274a690d35bed55867387f8",
+    "status": "bundled",
+    "retrieved": "2026-12-01",
+    "columns": {
+      "store_id": "شناسهٔ فروشگاه",
+      "region": "منطقه",
+      "revenue": "درآمد",
+      "orders": "تعداد سفارش",
+      "returns": "تعداد مرجوعی"
+    }
+  },
+  {
+    "file": "health.csv",
+    "source": "Noventix reproducible educational fixture",
+    "license": "CC0 1.0",
+    "attribution": "Synthetic public-health fixture; no real patient records.",
+    "rows": 260,
+    "sha256": "b3fea8b9f115db10ea718c9f454a26b21211734248898bb7018ab3b55cd06edd",
+    "status": "bundled",
+    "retrieved": "2026-12-01",
+    "columns": {
+      "patient_id": "شناسهٔ بیمار (ساختگی)",
+      "age": "سن",
+      "bmi": "شاخص تودهٔ بدنی",
+      "glucose": "قند خون",
+      "smoker": "۱ اگر سیگاری",
+      "risk": "۱ اگر پرخطر؛ ستون هدف"
+    }
+  },
+  {
+    "file": "loans.csv",
+    "source": "Noventix reproducible educational fixture",
+    "license": "CC0 1.0",
+    "attribution": "Synthetic loan fixture for credit-risk analysis.",
+    "rows": 300,
+    "sha256": "283c4ddd8d32f416e23da17cfd67ebcc6bd846dc9d7056f20cc6c78aa1f840e0",
+    "status": "bundled",
+    "retrieved": "2026-12-01",
+    "columns": {
+      "loan_id": "شناسهٔ وام",
+      "amount": "مبلغ وام",
+      "term": "مدت (ماه)",
+      "rate": "نرخ سود",
+      "income": "درآمد ماهانه",
+      "default": "۱ اگر نکول؛ ستون هدف"
+    }
+  },
+  {
+    "file": "docs.csv",
+    "source": "Noventix reproducible educational fixture",
+    "license": "CC0 1.0",
+    "attribution": "Synthetic short documents; the topic column is evaluation-only.",
+    "rows": 60,
+    "sha256": "e7b09e3b9e6be793e26ac856ed0758ff271022c7d980ae983adeef257eb548b7",
+    "status": "bundled",
+    "retrieved": "2026-12-01",
+    "columns": {
+      "doc_id": "شناسهٔ سند",
+      "text": "متن سند با واژه‌های جداشده با فاصله",
+      "topic": "موضوع سند؛ برچسب"
+    }
+  },
+  {
+    "file": "basket.csv",
+    "source": "Noventix reproducible educational fixture",
+    "license": "CC0 1.0",
+    "attribution": "Synthetic market-basket fixture; items are pipe separated.",
+    "rows": 200,
+    "sha256": "c80c0888b25ffe5302a0344c144d46089c4d5bb0ff5b4287bc1c8d458756c40a",
+    "status": "bundled",
+    "retrieved": "2026-12-01",
+    "columns": {
+      "transaction_id": "شناسهٔ سبد خرید",
+      "items": "اقلام سبد، جداشده با |"
+    }
+  },
+  {
+    "file": "sensors.csv",
+    "source": "Noventix reproducible educational fixture",
+    "license": "CC0 1.0",
+    "attribution": "Synthetic sensor series with planted anomalies.",
+    "rows": 300,
+    "sha256": "ee8ee0189c051468ae2cc0ef215a732f7ed591dc6c3d2b85fdf9b14c7fdcb20c",
+    "status": "bundled",
+    "retrieved": "2026-12-01",
+    "columns": {
+      "timestamp": "زمان خوانش (ساعتی)",
+      "value": "مقدار حسگر",
+      "anomaly": "۱ اگر ناهنجار؛ برچسب"
+    }
+  },
+  {
+    "file": "messages.csv",
+    "source": "Noventix reproducible educational fixture",
+    "license": "CC0 1.0",
+    "attribution": "Synthetic short messages; label 1 is spam.",
+    "rows": 320,
+    "sha256": "f0587385d27871fdf93588fd4463ad450b8b1ab111c77e0a00f9b3ad92a15c13",
+    "status": "bundled",
+    "retrieved": "2026-12-01",
+    "columns": {
+      "text": "متن پیام",
+      "label": "۱ اسپم و ۰ عادی؛ ستون هدف"
+    }
+  },
+  {
+    "file": "marketing.csv",
+    "source": "Noventix reproducible educational fixture",
+    "license": "CC0 1.0",
+    "attribution": "Synthetic campaign fixture for funnel KPIs.",
+    "rows": 150,
+    "sha256": "39284e1944d30c882422fe71ebac1303de4a654549ccd0558f7dcf976c149b2b",
+    "status": "bundled",
+    "retrieved": "2026-12-01",
+    "columns": {
+      "campaign_id": "شناسهٔ کمپین",
+      "channel": "کانال تبلیغ",
+      "spend": "هزینهٔ کمپین",
+      "conversions": "تعداد تبدیل"
+    }
+  },
+  {
+    "file": "demographics.csv",
+    "source": "Noventix reproducible educational fixture",
+    "license": "CC0 1.0",
+    "attribution": "Synthetic regional fixture; no real demographic records.",
+    "rows": 100,
+    "sha256": "23b55dd905ee34feddf9b571641748e990921a8aae025523e3348df3062f1855",
+    "status": "bundled",
+    "retrieved": "2026-12-01",
+    "columns": {
+      "region_id": "شناسهٔ منطقه",
+      "region": "نام منطقه",
+      "population": "جمعیت",
+      "literacy_rate": "نرخ باسوادی (درصد)",
+      "income_index": "شاخص درآمد"
+    }
+  },
+  {
+    "file": "budget.csv",
+    "source": "Noventix reproducible educational fixture",
+    "license": "CC0 1.0",
+    "attribution": "Synthetic monthly budget fixture with income and expense lines.",
+    "rows": 36,
+    "sha256": "91a51cc42a33691504badfdd6ee7d44a25e45f39eba6f2e24e9b6d37c46ec92c",
+    "status": "bundled",
+    "retrieved": "2026-12-01",
+    "columns": {
+      "date": "تاریخ تراکنش",
+      "kind": "نوع تراکنش: income یا expense",
+      "category": "دستهٔ تراکنش",
+      "amount": "مبلغ"
+    }
+  },
+  {
+    "file": "customers.csv",
+    "source": "Noventix reproducible educational fixture",
+    "license": "CC0 1.0",
+    "attribution": "Synthetic customer-segment lookup that joins transactions.csv by id.",
+    "rows": 60,
+    "sha256": "13acef3e89c963b2bc424c3e36d0d2bb1419f5d10fe954b4b356fab83f0c9a25",
+    "status": "bundled",
+    "retrieved": "2026-12-01",
+    "columns": {
+      "customer_id": "شناسهٔ مشتری",
+      "segment": "بخش مشتری: new، returning یا vip"
+    }
   }
 ]

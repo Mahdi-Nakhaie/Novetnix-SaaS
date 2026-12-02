@@ -10,11 +10,13 @@ import time
 import zlib
 from pathlib import Path
 
+import assessment
+
 ROOT = Path(__file__).resolve().parent
 
 
 def version():
-    return hashlib.sha256(b''.join((ROOT / name).read_bytes() for name in ('catalog.json', 'grading.py', 'data/manifest.json', 'beginner_cases.json'))).hexdigest()
+    return hashlib.sha256(b''.join((ROOT / name).read_bytes() for name in ('catalog.json', 'grading.py', 'assessment.py', 'data/manifest.json', 'beginner_cases.json'))).hexdigest()
 
 
 def definitions():
@@ -76,6 +78,20 @@ def cases(key, seed):
         examples = beginner[key]
         rng.shuffle(examples)
         return examples
+    # The second wave of projects declares its own inputs; each builder is
+    # seeded, so one project id always meets the same splits.
+    if key in assessment.EXACT:
+        return assessment.EXACT[key](rng)
+    if key in assessment.MODEL:
+        return assessment.model_cases(key, rng)
+    if key in assessment.CLUSTERING:
+        return assessment.clustering_cases(key, rng)
+    if key in assessment.PCA:
+        return assessment.pca_cases(key, rng)
+    if key in assessment.ANOMALY:
+        return assessment.anomaly_cases(key, rng)
+    if key in assessment.RULES:
+        return assessment.rules_cases(key, rng)
     ml_aliases = {
         'calculator': ('housing.csv', 'price', 'regression'),
         'grades': ('iris.csv', 'species', 'classification'),
@@ -202,6 +218,16 @@ CLASSIFICATION_KEYS = {'iris', 'diabetes', 'sentiment', 'grades', 'sales', 'clea
 MODEL_KEYS = REGRESSION_KEYS | CLASSIFICATION_KEYS
 MAE_LIMITS = {'housing': 8, 'flights': 15, 'pipeline': 9, 'calculator': 8, 'advanced-sales': 15, 'weather': 5}
 SCORE_LIMITS = {'iris': 0.85, 'diabetes': 0.80, 'sentiment': 0.72, 'grades': 0.85, 'sales': 0.80, 'cleaning': 0.72}
+# The second-wave model projects carry their own dataset, target and threshold,
+# so the same three criteria apply without a second copy of the rules.
+for _key, _spec in assessment.MODEL.items():
+    if _spec['role'] == 'regression':
+        REGRESSION_KEYS.add(_key)
+        MAE_LIMITS[_key] = _spec['limit']
+    else:
+        CLASSIFICATION_KEYS.add(_key)
+        SCORE_LIMITS[_key] = _spec['limit']
+MODEL_KEYS = REGRESSION_KEYS | CLASSIFICATION_KEYS
 STATE_FA = {'succeeded': 'موفق', 'failed': 'ناموفق', 'program_error': 'خطای برنامه', 'timeout': 'مهلت تمام شد',
             'memory_limit': 'سقف حافظه', 'cpu_limit': 'سقف پردازنده', 'output_limit': 'سقف خروجی',
             'artifact_limit': 'سقف فایل خروجی', 'dependency_error': 'خطای وابستگی', 'cancelled': 'متوقف شد',
@@ -353,12 +379,28 @@ def model_criteria(key, runs, total):
         out.append({'passed': passed, 'detail': 'تقسیم ' + fa(index + 1) + ': ' + detail, 'execution_state': run['state']})
         if not passed:
             return _pending(out, total)
-    if key == 'pipeline':
+    if assessment.FAMILY.get(key) == 'pipeline':
         payload, expected, run, actual = runs[0]
         passed, detail = model_reconstruction(payload, actual, run['files'])
         out.append({'passed': passed, 'detail': detail, 'execution_state': run['state']})
         if not passed:
             return _pending(out, total)
+    return _pending(out, total)
+
+
+def model_artifact_criteria(key, runs, total):
+    """A model project whose criteria also promise a rendered chart."""
+    out = model_criteria(key, runs, 3)
+    if len(out) == 3 and all(verdict['passed'] is True for verdict in out):
+        required = assessment.ARTIFACTS.get(key, [])
+        issue = ''
+        for name, kind in required:
+            issue = artifact_problem(kind, runs[0][2].get('files', {}), runs[0][1])
+            if issue:
+                break
+        out.append({'passed': not issue,
+                    'detail': issue or 'خروجی‌های وعده‌داده‌شده («' + '»، «'.join(n for n, _ in required) + '») معتبرند.',
+                    'execution_state': runs[0][2]['state']})
     return _pending(out, total)
 
 
@@ -395,17 +437,339 @@ def beginner_criteria(key, runs, total):
     return _pending(out, total)
 
 
+# ── artifact checks ────────────────────────────────────────────────────────
+def markdown_valid(raw):
+    """A report has to say something, not just exist."""
+    try:
+        text = raw.decode('utf-8')
+    except UnicodeDecodeError:
+        return False
+    return len(text.strip()) >= 200 and '##' in text and len(text.split()) >= 30
+
+
+def cleaned_csv_problem(raw, expected):
+    """Why cleaned.csv does not match what the project promised, or ''."""
+    try:
+        records = list(csv.DictReader(io.StringIO(raw.decode('utf-8'))))
+    except (UnicodeDecodeError, csv.Error):
+        return 'cleaned.csv خوانده نشد.'
+    if not records:
+        return 'cleaned.csv هیچ سطری ندارد.'
+    if any(cell.strip() == '' for record in records for cell in record.values()):
+        return 'cleaned.csv هنوز خانهٔ خالی دارد.'
+    if 'rows_after' in expected and len(records) != expected['rows_after']:
+        return 'cleaned.csv ' + fa(len(records)) + ' سطر دارد و باید ' + fa(expected['rows_after']) + ' سطر باشد.'
+    return ''
+
+
+def artifact_problem(kind, files, expected):
+    if kind == 'png':
+        raw = files.get('chart.png', {}).get('data')
+        if raw is None:
+            return 'فایل chart.png ساخته نشد.'
+        if not png_valid(base64.b64decode(raw, validate=True)):
+            return 'chart.png تصویر PNG معتبر با ابعاد مجاز نیست.'
+        return ''
+    if kind == 'markdown':
+        raw = files.get('report.md', {}).get('data')
+        if raw is None:
+            return 'فایل report.md ساخته نشد.'
+        return '' if markdown_valid(base64.b64decode(raw, validate=True)) else 'report.md گزارش کوتاه یا ناقص است.'
+    if kind == 'clean':
+        raw = files.get('cleaned.csv', {}).get('data')
+        if raw is None:
+            return 'فایل cleaned.csv ساخته نشد.'
+        return cleaned_csv_problem(base64.b64decode(raw, validate=True), expected)
+    return 'نوع خروجی ناشناخته است.'
+
+
+def exact_criteria(key, runs, total):
+    """The declared checks, in order, stopping at the first one that fails."""
+    plan = assessment.CHECKS.get(key) or ['shape', 'ordinary', 'boundary']
+    out = []
+
+    def stop(verdict):
+        out.append(verdict)
+        return _pending(out, total)
+
+    if 'shape' in plan:
+        for index, (payload, expected, run, actual) in enumerate(runs):
+            if run['state'] != 'succeeded':
+                return stop(_failure(runs, index, 'اجرای برنامه با وضعیت «' + STATE_FA.get(run['state'], 'ناموفق') + '» پایان یافت.'))
+            if actual is None:
+                return stop(_failure(runs, index, 'فایل result.json ساخته نشد یا خوانده نشد.'))
+            if not shape(actual, expected):
+                return stop(_failure(runs, index, 'ساختار یا نوع خروجی با قرارداد برابر نیست.'))
+        out.append({'passed': True, 'detail': 'خروجی همهٔ ورودی‌ها ساختار قرارداد را دارد.', 'execution_state': 'succeeded'})
+    if 'ordinary' in plan:
+        ordinary = [item for item in enumerate(runs) if not boundary(item[1][0], item[1][1])]
+        for index, (payload, expected, run, actual) in ordinary:
+            if not close(actual, expected):
+                return stop(_failure(runs, index, 'مقدارهای خروجی با پاسخ درست برابر نیست.'))
+        out.append({'passed': True, 'detail': 'محاسبهٔ همهٔ ورودی‌های عادی درست است.', 'execution_state': 'succeeded'})
+    if 'boundary' in plan:
+        edge = [item for item in enumerate(runs) if boundary(item[1][0], item[1][1])]
+        for index, (payload, expected, run, actual) in edge:
+            if not close(actual, expected):
+                return stop(_failure(runs, index, 'حالت مرزی یا ورودی نامعتبر درست مدیریت نشد.'))
+        out.append({'passed': True, 'detail': 'حالت‌های مرزی و ورودی نامعتبر درست مدیریت شدند.', 'execution_state': 'succeeded'})
+    if 'artifact' in plan:
+        required = assessment.ARTIFACTS.get(key, [])
+        for name, kind in required:
+            issue = artifact_problem(kind, runs[0][2].get('files', {}), runs[0][1])
+            if issue:
+                return stop({'passed': False, 'detail': issue, 'execution_state': runs[0][2]['state']})
+        out.append({'passed': True,
+                    'detail': 'همهٔ خروجی‌های وعده‌داده‌شده («' + '»، «'.join(n for n, _ in required) + '») معتبرند.',
+                    'execution_state': 'succeeded'})
+    return _pending(out, total)
+
+
+# ── label-free quality measures, standard library only ─────────────────────
+def _distance(left, right):
+    return math.sqrt(sum((a - b) ** 2 for a, b in zip(left, right)))
+
+
+def _normalized(vectors):
+    if not vectors:
+        return []
+    width = len(vectors[0])
+    scales = []
+    for column in range(width):
+        values = [row[column] for row in vectors]
+        centre = sum(values) / len(values)
+        spread = math.sqrt(sum((v - centre) ** 2 for v in values) / max(1, len(values) - 1)) or 1.0
+        scales.append((centre, spread))
+    return [[(row[c] - scales[c][0]) / scales[c][1] for c in range(width)] for row in vectors]
+
+
+def silhouette(vectors, labels):
+    groups = {}
+    for vector, label in zip(vectors, labels):
+        groups.setdefault(label, []).append(vector)
+    if len(groups) < 2:
+        return -1.0
+    scores = []
+    for vector, label in zip(vectors, labels):
+        own = groups[label]
+        if len(own) < 2:
+            scores.append(0.0)
+            continue
+        a = sum(_distance(vector, other) for other in own) / (len(own) - 1)
+        b = min(sum(_distance(vector, other) for other in members) / len(members)
+                for name, members in groups.items() if name != label)
+        scores.append((b - a) / max(a, b) if max(a, b) else 0.0)
+    return sum(scores) / len(scores)
+
+
+def adjusted_rand(truth, predicted):
+    """Rand index corrected for chance, so a lucky split cannot pass."""
+    pairs = {}
+    for left in range(len(truth)):
+        for right in range(left + 1, len(truth)):
+            key = (truth[left] == truth[right], predicted[left] == predicted[right])
+            pairs[key] = pairs.get(key, 0) + 1
+    same_true = sum(1 for i in range(len(truth)) for j in range(i + 1, len(truth)) if truth[i] == truth[j])
+    same_pred = sum(1 for i in range(len(predicted)) for j in range(i + 1, len(predicted)) if predicted[i] == predicted[j])
+    total = len(truth) * (len(truth) - 1) / 2
+    if not total:
+        return 0.0
+    both = pairs.get((True, True), 0)
+    expected = same_true * same_pred / total
+    maximum = (same_true + same_pred) / 2
+    return (both - expected) / (maximum - expected) if maximum != expected else 0.0
+
+
+def _labels_problem(actual, count):
+    if not isinstance(actual, dict) or set(actual) != {'predictions'}:
+        return 'نتیجه باید فقط کلید predictions داشته باشد.'
+    predictions = actual['predictions']
+    if not isinstance(predictions, list) or len(predictions) != count:
+        return 'predictions باید فهرستی با ' + fa(count) + ' برچسب باشد.'
+    if any(type(v) not in (int, str) for v in predictions):
+        return 'برچسب‌ها باید عدد یا متن باشند.'
+    return ''
+
+
+def clustering_criteria(key, runs, total):
+    out = []
+    for index, (payload, expected, run, actual) in enumerate(runs):
+        if run['state'] != 'succeeded':
+            out.append(_failure(runs, index, 'اجرای برنامه با وضعیت «' + STATE_FA.get(run['state'], 'ناموفق') + '» پایان یافت.'))
+            return _pending(out, total)
+        if actual is None:
+            out.append(_failure(runs, index, 'فایل result.json ساخته نشد یا خوانده نشد.'))
+            return _pending(out, total)
+        issue = _labels_problem(actual, len(payload['data']))
+        if issue:
+            out.append(_failure(runs, index, issue))
+            return _pending(out, total)
+    out.append({'passed': True, 'detail': 'خروجی هر تقسیم یک برچسب برای هر نمونه دارد.', 'execution_state': 'succeeded'})
+    details = []
+    for index, (payload, expected, run, actual) in enumerate(runs):
+        labels = actual['predictions']
+        if expected.get('ari') is not None:
+            score = adjusted_rand(expected['labels'], labels)
+            passed, label = score >= expected['ari'], 'ARI'
+        else:
+            vectors = _normalized([[float(row[name]) for name in expected['features']] for row in payload['data']])
+            score = silhouette(vectors, labels)
+            passed, label = score >= expected['threshold'], 'silhouette'
+        details.append(label + ' ' + fa(round(score, 3)))
+        if not passed:
+            out.append(_failure(runs, index, 'کیفیت خوشه‌بندی کافی نیست (' + label + ' ' + fa(round(score, 3)) + ').'))
+            return _pending(out, total)
+    out.append({'passed': True, 'detail': 'کیفیت خوشه‌بندی هر تقسیم: ' + '، '.join(details) + '.', 'execution_state': 'succeeded'})
+    for index, (payload, expected, run, actual) in enumerate(runs):
+        counts = {}
+        for label in actual['predictions']:
+            counts[label] = counts.get(label, 0) + 1
+        share = min(counts.values()) / len(actual['predictions'])
+        if not 2 <= len(counts) <= expected['max_k'] or share < 0.05:
+            out.append(_failure(runs, index, 'خوشه‌ها نامتوازن یا خارج از بازهٔ مجازند.'))
+            return _pending(out, total)
+    out.append({'passed': True, 'detail': 'هیچ خوشه‌ای خالی یا ناچیز نیست.', 'execution_state': 'succeeded'})
+    return _pending(out, total)
+
+
+def pca_criteria(key, runs, total):
+    out = []
+    for index, (payload, expected, run, actual) in enumerate(runs):
+        if run['state'] != 'succeeded':
+            out.append(_failure(runs, index, 'اجرای برنامه با وضعیت «' + STATE_FA.get(run['state'], 'ناموفق') + '» پایان یافت.'))
+            return _pending(out, total)
+        if actual is None:
+            out.append(_failure(runs, index, 'فایل result.json ساخته نشد یا خوانده نشد.'))
+            return _pending(out, total)
+        components, explained = actual.get('components'), actual.get('explained')
+        width = len(expected['features'])
+        if set(actual) != {'components', 'explained'} or not isinstance(components, list) or not isinstance(explained, list) \
+                or len(components) != expected['components'] or len(explained) != expected['components'] \
+                or any(not isinstance(row, list) or len(row) != width or any(type(v) not in (int, float) for v in row) for row in components) \
+                or any(type(v) not in (int, float) or not 0 < v <= 1 for v in explained):
+            out.append(_failure(runs, index, 'ساختار explained و components با قرارداد برابر نیست.'))
+            return _pending(out, total)
+    out.append({'passed': True, 'detail': 'خروجی تحلیل مؤلفه‌های اصلی ساختار درست را دارد.', 'execution_state': 'succeeded'})
+    for index, (payload, expected, run, actual) in enumerate(runs):
+        covered = sum(actual['explained'])
+        if covered < expected['coverage']:
+            out.append(_failure(runs, index, 'مجموع واریانس توجیه‌شده ' + fa(round(covered, 3)) + ' است و حداقل ' + fa(expected['coverage']) + ' لازم است.'))
+            return _pending(out, total)
+    out.append({'passed': True, 'detail': 'مؤلفه‌ها به‌اندازهٔ کافی از واریانس داده را نگه می‌دارند.', 'execution_state': 'succeeded'})
+    for index, (payload, expected, run, actual) in enumerate(runs):
+        rows_ = actual['components']
+        norms = [math.sqrt(sum(v * v for v in row)) for row in rows_]
+        dots = [abs(sum(a * b for a, b in zip(rows_[i], rows_[j])))
+                for i in range(len(rows_)) for j in range(i + 1, len(rows_))]
+        if any(abs(n - 1) > 0.02 for n in norms) or any(d > 0.02 for d in dots):
+            out.append(_failure(runs, index, 'مؤلفه‌ها یکه و متعامد نیستند.'))
+            return _pending(out, total)
+    out.append({'passed': True, 'detail': 'مؤلفه‌ها یکه و متعامدند.', 'execution_state': 'succeeded'})
+    return _pending(out, total)
+
+
+def anomaly_criteria(key, runs, total):
+    out = []
+    for index, (payload, expected, run, actual) in enumerate(runs):
+        if run['state'] != 'succeeded':
+            out.append(_failure(runs, index, 'اجرای برنامه با وضعیت «' + STATE_FA.get(run['state'], 'ناموفق') + '» پایان یافت.'))
+            return _pending(out, total)
+        if actual is None:
+            out.append(_failure(runs, index, 'فایل result.json ساخته نشد یا خوانده نشد.'))
+            return _pending(out, total)
+        issue = _labels_problem(actual, len(payload['data']))
+        if issue:
+            out.append(_failure(runs, index, issue))
+            return _pending(out, total)
+        if any(v not in (0, 1) for v in actual['predictions']):
+            out.append(_failure(runs, index, 'برچسب ناهنجاری باید صفر یا یک باشد.'))
+            return _pending(out, total)
+    out.append({'passed': True, 'detail': 'خروجی برای هر نمونه یک برچسب صفر یا یک دارد.', 'execution_state': 'succeeded'})
+    for index, (payload, expected, run, actual) in enumerate(runs):
+        predicted, truth = actual['predictions'], expected['labels']
+        tp = sum(1 for a, b in zip(predicted, truth) if a == 1 and b == 1)
+        fp = sum(1 for a, b in zip(predicted, truth) if a == 1 and b == 0)
+        fn = sum(1 for a, b in zip(predicted, truth) if a == 0 and b == 1)
+        f1 = 2 * tp / (2 * tp + fp + fn) if 2 * tp + fp + fn else 0.0
+        if f1 < expected['f1']:
+            out.append(_failure(runs, index, 'F1 ناهنجاری ' + fa(round(f1, 3)) + ' است و حداقل ' + fa(expected['f1']) + ' لازم است.'))
+            return _pending(out, total)
+    out.append({'passed': True, 'detail': 'ناهنجاری‌ها با F1 کافی شناسایی شدند.', 'execution_state': 'succeeded'})
+    for index, (payload, expected, run, actual) in enumerate(runs):
+        rate = sum(actual['predictions']) / len(actual['predictions'])
+        if rate > expected['rate']:
+            out.append(_failure(runs, index, 'نرخ هشدار ' + fa(round(rate, 3)) + ' از سقف ' + fa(expected['rate']) + ' بیشتر است.'))
+            return _pending(out, total)
+    out.append({'passed': True, 'detail': 'هشدارها به بخش کوچکی از داده محدود ماندند.', 'execution_state': 'succeeded'})
+    return _pending(out, total)
+
+
+def rules_criteria(key, runs, total):
+    out = []
+    for index, (payload, expected, run, actual) in enumerate(runs):
+        if run['state'] != 'succeeded':
+            out.append(_failure(runs, index, 'اجرای برنامه با وضعیت «' + STATE_FA.get(run['state'], 'ناموفق') + '» پایان یافت.'))
+            return _pending(out, total)
+        if actual is None:
+            out.append(_failure(runs, index, 'فایل result.json ساخته نشد یا خوانده نشد.'))
+            return _pending(out, total)
+        rules = actual.get('rules') if isinstance(actual, dict) else None
+        if not isinstance(rules, list) or not rules or any(
+                not isinstance(rule, dict) or set(rule) != {'antecedent', 'consequent', 'support', 'confidence'}
+                or not isinstance(rule['antecedent'], str) or not isinstance(rule['consequent'], str)
+                or type(rule['support']) not in (int, float) or type(rule['confidence']) not in (int, float)
+                for rule in rules):
+            out.append(_failure(runs, index, 'قواعد خروجی ساختار موردانتظار را ندارند.'))
+            return _pending(out, total)
+    out.append({'passed': True, 'detail': 'هر قاعده پیش‌ایند، نتیجه، support و confidence دارد.', 'execution_state': 'succeeded'})
+    for index, (payload, expected, run, actual) in enumerate(runs):
+        top = expected['top']
+        match = next((rule for rule in actual['rules']
+                      if rule['antecedent'] == top['antecedent'] and rule['consequent'] == top['consequent']), None)
+        if not match or abs(match['support'] - top['support']) > 0.02 or abs(match['confidence'] - top['confidence']) > 0.02:
+            out.append(_failure(runs, index, 'قاعدهٔ غالب با support و confidence درست گزارش نشد.'))
+            return _pending(out, total)
+    out.append({'passed': True, 'detail': 'قاعدهٔ غالب با پشتیبانی و اطمینان درست گزارش شد.', 'execution_state': 'succeeded'})
+    for index, (payload, expected, run, actual) in enumerate(runs):
+        if any(not 0 <= rule['support'] <= 1 or not 0 <= rule['confidence'] <= 1 for rule in actual['rules']) \
+                or any(rule['support'] < payload['min_support'] - 0.02 for rule in actual['rules']):
+            out.append(_failure(runs, index, 'قاعده‌ای خارج از بازهٔ مجاز یا زیر آستانهٔ پشتیبانی گزارش شد.'))
+            return _pending(out, total)
+    out.append({'passed': True, 'detail': 'همهٔ قواعد در بازهٔ معتبر و بالای آستانهٔ پشتیبانی‌اند.', 'execution_state': 'succeeded'})
+    return _pending(out, total)
+
+
 def validate(key, payload, actual, expected, files):
     """One case, one boolean: the check a caller made before criteria were named."""
-    if key in MODEL_KEYS:
+    family = assessment.FAMILY.get(key)
+    if family in ('supervised', 'pipeline'):
         if predictions_problem(actual, expected, key in CLASSIFICATION_KEYS):
             return False
         if not metric(key, actual, expected)[0]:
             return False
-        if key == 'pipeline' and not model_reconstruction(payload, actual, files)[0]:
+        if family == 'pipeline' and not model_reconstruction(payload, actual, files)[0]:
             return False
         return True
+    if family in ('clustering', 'anomaly'):
+        return not _labels_problem(actual, len(payload.get('data', expected.get('labels', []))))
+    if family == 'pca':
+        return isinstance(actual, dict) and set(actual) == {'components', 'explained'}
+    if family == 'rules':
+        return isinstance(actual, dict) and isinstance(actual.get('rules'), list)
     return close(actual, expected)
+
+
+EVALUATORS = {
+    'exact': lambda key, runs, total: exact_criteria(key, runs, total),
+    'artifact': lambda key, runs, total: exact_criteria(key, runs, total),
+    'supervised': lambda key, runs, total: model_criteria(key, runs, total),
+    'pipeline': lambda key, runs, total: model_criteria(key, runs, total),
+    'model+artifact': lambda key, runs, total: model_artifact_criteria(key, runs, total),
+    'clustering': lambda key, runs, total: clustering_criteria(key, runs, total),
+    'pca': lambda key, runs, total: pca_criteria(key, runs, total),
+    'anomaly': lambda key, runs, total: anomaly_criteria(key, runs, total),
+    'rules': lambda key, runs, total: rules_criteria(key, runs, total),
+}
 
 
 def grade(job, execute, image, cancelled):
@@ -422,7 +786,11 @@ def grade(job, execute, image, cancelled):
             return {'state': 'cancelled', 'stdout': '', 'stderr': '', 'files': {}}
         if time.monotonic() - started > 120:
             return {'state': 'timeout', 'stdout': '', 'stderr': 'Assessment time budget exceeded.', 'files': {}}
-        files = {k: v for k, v in job['files'].items() if k in ('main.py', 'requirements.txt')}
+        # Every module of a multi-file project runs, but data still arrives
+        # through request.json, so a dataset file never has to be shipped into
+        # the sandbox and the held-out answer never leaves the grader.
+        files = {k: v for k, v in job['files'].items()
+                 if k == 'requirements.txt' or (k.endswith('.py') and v.get('kind') == 'file')}
         files['request.json'] = pack(json.dumps(payload, allow_nan=False))
         # Expectations, holdout labels and verdict logic never enter the sandbox.
         run = execute({**job, 'files': files, 'entrypoint': 'main.py'}, image, lambda: cancelled() or time.monotonic() - started > 120)
@@ -441,12 +809,13 @@ def grade(job, execute, image, cancelled):
         # splits after it.
         if actual is None:
             break
-    evaluate = model_criteria if spec['key'] in MODEL_KEYS else beginner_criteria
+    evaluate = EVALUATORS[assessment.FAMILY.get(spec['key'], 'supervised' if spec['key'] in MODEL_KEYS else 'exact')]
     verdicts = evaluate(spec['key'], runs, len(criteria))
     checks = [{'id': 'c' + str(index + 1), 'order': index + 1, 'name': criteria[index],
                'passed': verdict['passed'], 'execution_state': verdict['execution_state'], 'detail': verdict['detail']}
               for index, verdict in enumerate(verdicts)]
     return {'state': 'succeeded', 'stdout': (last or {}).get('stdout', ''), 'stderr': (last or {}).get('stderr', ''),
-            'files': {k: v for k, v in (last or {}).get('files', {}).items() if k in ('result.json', 'chart.png', 'cleaned.csv', 'model.json')},
+            'files': {k: v for k, v in (last or {}).get('files', {}).items()
+                      if k in ('result.json', 'chart.png', 'cleaned.csv', 'model.json', 'report.md')},
             'assessment': {'key': spec['key'], 'version': spec['version'],
                            'passed': bool(checks) and all(check['passed'] is True for check in checks), 'checks': checks}}

@@ -34,8 +34,19 @@ function skill_topic_stats(int $userId): array {
     }
     foreach ($topics as &$topic) $topic['percent']=$topic['max']>0 ? (int)round($topic['earned']/$topic['max']*100) : 0;
     unset($topic);
+    // A skill carries its own level on the same scale as the overall profile,
+    // so "level" and "XP to the next level" are read from the ledger, not typed
+    // into the page.
+    foreach ($topics as &$topic) $topic['level']=skill_level((int)$topic['earned']);
+    unset($topic);
     usort($topics,fn(array $a,array $b): int=>$b['earned']<=>$a['earned'] ?: strcmp($a['topic'],$b['topic']));
     return $topics;
+}
+
+// The one skill whose catalogue topic is an English phrase rather than a
+// product name; the card shows it in Persian like the rest of the panel.
+function skill_topic_label(string $topic): string {
+    return $topic === 'Data Analysis' ? 'تحلیل داده' : $topic;
 }
 
 function profile_image_url(?string $image): string {

@@ -20,7 +20,7 @@ class BeginnerContentTests(unittest.TestCase):
     def test_every_project_has_specific_guidance_and_transfer(self):
         guidance = json.loads((ROOT / 'curriculum/project-guidance.json').read_text())
         self.assertEqual(set(guidance), {p['key'] for p in PROJECTS})
-        self.assertEqual(len({v[0] for v in guidance.values()}), 48)
+        self.assertEqual(len({v[0] for v in guidance.values()}), 100)
         self.assertTrue(all(len(v) == 2 and all(len(t) > 45 for t in v) for v in guidance.values()))
 
     def test_assessment_names_the_catalog_criteria_in_order(self):
@@ -48,7 +48,7 @@ class BeginnerContentTests(unittest.TestCase):
         self.assertEqual([check['passed'] for check in checks[1:]], [None, None])
 
     def test_exact_counts_order_and_prerequisites(self):
-        self.assertEqual((len(PROJECTS), len(BEGINNERS)), (48, 36))
+        self.assertEqual((len(PROJECTS), len(BEGINNERS)), (100, 48))
         # The 24 projects that used to open with a python-basics lesson: their
         # order and starter shape are unchanged, and the article they pointed
         # at is now only a retired-registry entry.

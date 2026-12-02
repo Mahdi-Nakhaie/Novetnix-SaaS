@@ -22,13 +22,14 @@ function lp_page(int $index): void {
         foreach ($manifest as $source) if (in_array($source['file'],$p['datasets'],true)) $sources[]=$source;
     }
     head_page($p['title'],$p['description'],false,true); notice();
-    echo '<link rel="stylesheet" href="/assets/learning-projects.css?v=4"><main class="lp-page lp-detail">';
+    echo '<link rel="stylesheet" href="/assets/learning-projects.css?v=5"><main class="lp-page lp-detail">';
     echo '<section class="lp-hero"><div class="container lp-hero-inner"><div class="lp-hero-copy"><nav class="lp-breadcrumb" aria-label="مسیر صفحه">';
     linkto('projects','پروژه‌ها'); echo '<span aria-hidden="true">/</span><span aria-current="page">'.h($p['title']).'</span></nav>';
     echo '<div class="lp-tags"><span class="lp-tag is-topic" dir="ltr">'.h($p['topic']).'</span><span class="lp-tag">'.h($p['level']).'</span>'.($completion?'<span class="lp-tag is-done">تکمیل‌شده</span>':'').'</div>';
     echo '<h1>'.h($p['title']).'</h1><p class="lp-lead">'.h($p['description']).'</p><div class="lp-hero-actions">';
     if ($completion) linkto('dashboard/workspace/'.(int)$row['project_id'],'بازکردن در میزکار ←','btn btn-primary');
     elseif ($row) linkto('dashboard/workspace/'.(int)$row['project_id'],'ادامه در میزکار ←','btn btn-primary');
+    elseif ($me && entitlement_project_locked($me,$index)) linkto('plans','این پروژه با پلن پرو باز می‌شود ←','btn btn-primary');
     elseif ($me) { form_start('projects/start','lp-start-form'); echo '<input type="hidden" name="index" value="'.$index.'"><button class="btn btn-primary">شروع پروژه و ذخیرهٔ فایل‌های اولیه</button></form>'; }
     else linkto('login','برای نوشتن و اجرای کد وارد شوید','btn btn-primary');
     linkto('dashboard/workspace','میزکار پایتون','btn btn-outline');
@@ -57,7 +58,17 @@ function lp_page(int $index): void {
     }
     if ($sources) {
         echo '<section class="lp-side-card"><span class="lp-block-label">منبع داده</span>';
-        foreach ($sources as $source) echo '<div class="lp-source"><strong dir="ltr">'.h($source['file']).'</strong><span>'.fa($source['rows']).' ردیف · '.h($source['license']).'</span><small>'.h($source['attribution']).'</small><small dir="ltr">'.h($source['source']).'</small><p>نسخهٔ محلی همراه پروژه؛ هنگام اجرا دانلود خارجی لازم نیست.</p></div>';
+        foreach ($sources as $source) {
+            echo '<div class="lp-source"><strong dir="ltr">'.h($source['file']).'</strong><span>'.fa($source['rows']).' ردیف · '.h($source['license']).'</span><small>'.h($source['attribution']).'</small><small dir="ltr">'.h($source['source']).'</small><p>نسخهٔ محلی همراه پروژه؛ هنگام اجرا دانلود خارجی لازم نیست.</p>';
+            // The column meanings are part of the contract a learner has to read
+            // before writing code, so they ship with the data description itself.
+            if (!empty($source['columns'])) {
+                echo '<details class="lp-columns"><summary>معنی ستون‌ها</summary><dl>';
+                foreach ($source['columns'] as $column=>$meaning) echo '<div><dt dir="ltr">'.h((string)$column).'</dt><dd>'.h((string)$meaning).'</dd></div>';
+                echo '</dl></details>';
+            }
+            echo '</div>';
+        }
         echo '</section>';
     }
     if (!empty($p['prerequisites'])) {

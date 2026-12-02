@@ -153,8 +153,8 @@ function expected(cards, title, category, level) {
   {
     const page = boot();
     const cards = page.cards();
-    ok(cards.length === 48, 'the page renders all 48 catalogue projects', cards.length);
-    ok(page.visible().length === 48 && page.hook('empty').hidden, 'every project is visible before filtering');
+    ok(cards.length === 100, 'the page renders all 100 catalogue projects', cards.length);
+    ok(page.visible().length === 100 && page.hook('empty').hidden, 'every project is visible before filtering');
     ok(page.hooks('reset').every(button => button.hidden), 'the reset control stays hidden until a filter is active');
 
     const search = page.hook('search');
@@ -172,12 +172,12 @@ function expected(cards, title, category, level) {
     page.select('category').value = 'Machine Learning';
     page.select('category').dispatch('change');
     const byCategory = expected(cards, '', 'Machine Learning', '');
-    ok(page.visible().length === byCategory && byCategory === 12, 'the category filter shows only that category', page.visible().length);
+    ok(page.visible().length === byCategory && byCategory === 32, 'the category filter shows only that category', page.visible().length);
 
     page.select('level').value = 'متوسط';
     page.select('level').dispatch('change');
     const both = expected(cards, '', 'Machine Learning', 'متوسط');
-    ok(page.visible().length === both && both === 7, 'category and difficulty apply together', page.visible().length);
+    ok(page.visible().length === both && both === 11, 'category and difficulty apply together', page.visible().length);
     ok(page.hooks('topic').some(link => link.getAttribute('aria-current') === 'page'), 'the category navigation follows the active category');
 
     search.value = 'دیابت';
@@ -194,7 +194,7 @@ function expected(cards, title, category, level) {
 
     page.hooks('reset')[0].click();
     await sleep(10);
-    ok(page.visible().length === 48, 'reset restores the whole catalogue');
+    ok(page.visible().length === 100, 'reset restores the whole catalogue');
     ok(page.hook('empty').hidden, 'reset hides the empty state');
     ok(page.select('category').value === '' && page.select('level').value === '', 'reset clears both filters');
     ok(search.value === '', 'reset clears the search field');
@@ -216,7 +216,7 @@ function expected(cards, title, category, level) {
     ok(page.chips('category')[1].getAttribute('aria-pressed') === 'true', 'selecting a chip marks it pressed');
     ok(page.chips('category')[0].getAttribute('aria-pressed') === 'false', 'the previous chip is released');
     ok(page.select('category').value === '', 'the choice is held in the sheet until it is applied');
-    ok(page.visible().length === 48, 'the list does not change before apply');
+    ok(page.visible().length === 100, 'the list does not change before apply');
 
     page.sheet.querySelector('[data-library-sheet-apply]').click();
     await sleep(300);
@@ -250,7 +250,7 @@ function expected(cards, title, category, level) {
     page.sheet.querySelector('[data-library-sheet-reset]').click();
     await sleep(10);
     ok(page.select('category').value === '' && page.select('level').value === '', 'the sheet reset clears both filters');
-    ok(page.visible().length === 48, 'the sheet reset restores the whole list');
+    ok(page.visible().length === 100, 'the sheet reset restores the whole list');
     ok(page.chips('category')[0].getAttribute('aria-pressed') === 'true', 'the sheet reset returns the chips to «همه»');
 
     const groupListeners = page.dom.querySelector('[data-library-sheet-group="category"]').listeners.click.length;
@@ -339,20 +339,19 @@ function expected(cards, title, category, level) {
     ok(slow.navigations.length === 0, 'a timed-out save does not navigate');
   }
 
-  console.log('remove — the same contract, without navigation');
+  console.log('saved state — a held project opens the workbench, it is not saved twice');
   {
     const page = boot();
-    const card = page.cards().find(node => node.querySelector('form[data-library-action="remove"]'));
-    ok(Boolean(card), 'a saved project offers its remove form');
-    const form = card.querySelector('form[data-library-action="remove"]');
-    const button = form.querySelector('button');
-    page.root.dispatch('click', { target: button });
-    await sleep(20);
-    ok(page.requests[0].url.endsWith('/workspace/library/remove'), 'removing posts to the remove endpoint');
-    ok(Boolean(card.querySelector('form[data-library-action="save"]')), 'the card returns to its save state');
-    ok(page.message().textContent.includes('سطل بازیافت'), 'removing explains that the files stay until restored');
-    ok(card.querySelector('[data-library-badge]').textContent === 'در سطل بازیافت', 'the card is marked as archived');
-    ok(page.navigations.length === 0, 'removing does not navigate');
+    // The fixture holds one project, so the page carries both card states.
+    const card = page.cards().find(node => node.className.includes('is-saved'));
+    ok(Boolean(card), 'the fixture carries a saved project');
+    const open = Array.from(card.querySelectorAll('a'))
+      .find(node => String(node.getAttribute('href') || '').startsWith('/dashboard/workspace/'));
+    ok(Boolean(open), 'a saved project opens its workbench');
+    ok(!card.querySelector('form[data-library-action="save"]'), 'and offers no second save form');
+    // The card's job is to open the workbench; removing the project belongs to
+    // the workspace it opens, not to a second form on the catalogue card.
+    ok(!card.querySelector('form[data-library-action="remove"]'), 'and no remove form of its own');
   }
 
   console.log('\n' + (fail === 0 ? 'ALL LIBRARY UI TESTS PASSED' : 'SOME LIBRARY UI TESTS FAILED (' + fail + ' failed)'));

@@ -131,7 +131,7 @@ function boot(options = {}) {
   {
     const page = boot();
     const total = page.cards().length;
-    ok(total === 48, 'the page renders all 48 challenges', total);
+    ok(total === 100, 'the page renders all 100 challenges', total);
     ok(page.visible().length === total, 'every challenge is visible before filtering');
     ok(page.resets().every(button => button.hidden), 'the reset controls stay hidden until a filter is active');
     ok(page.count().textContent === page.fa(total) + ' چالش', 'the count starts at the whole catalogue', page.count().textContent);

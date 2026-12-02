@@ -109,7 +109,9 @@ echo "\nthe other sections still work\n";
     ok(str_contains($html, 'pn-btn pn-btn--ghost pn-btn--danger"'), 'the delete action carries the danger style');
     ok(str_contains($html, 'data-confirm='), 'the delete action still asks before it runs');
     ok(substr_count($html, '>بازیابی پروژه<') === 1, 'restoring is offered once per archived project');
-    ok(str_contains($html, 'pn-projects__picker'), 'the catalogue picker is rendered');
+    // The catalogue picker was folded into the library section; the page must
+    // still carry every catalogue card there.
+    ok(substr_count($html, 'data-library-card') === count(PROJECTS), 'the catalogue library is rendered in full');
     ok(str_contains($html, '/workspace/create'), 'the create form still posts to the workspace endpoint');
     ok(str_contains($html, 'name="csrf"'), 'the create form still carries its CSRF token');
     ok(substr_count($html, 'pn-projects__grid') >= 2, 'more than one grid is rendered');

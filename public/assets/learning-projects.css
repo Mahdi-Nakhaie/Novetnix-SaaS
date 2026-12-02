@@ -64,6 +64,12 @@
 .lp-source strong{font-family:ui-monospace,monospace;color:var(--ink)}
 .lp-source span,.lp-source small{color:var(--muted);font-size:.8125rem}
 .lp-source p{margin:.4rem 0 0;font-size:.8125rem}
+.lp-columns{margin-top:.4rem}
+.lp-columns summary{cursor:pointer;font-size:.8125rem;color:var(--ink-2)}
+.lp-columns dl{display:grid;gap:.25rem;margin:.5rem 0 0}
+.lp-columns dl>div{display:grid;grid-template-columns:minmax(6rem,auto) 1fr;gap:.5rem;align-items:baseline}
+.lp-columns dt{font-family:ui-monospace,monospace;font-size:.8125rem;color:var(--ink)}
+.lp-columns dd{margin:0;font-size:.8125rem;color:var(--muted)}
 .lp-prereq{margin:0 0 .8rem;padding-inline-start:1.2rem;font-size:.86rem;line-height:1.95;color:var(--ink-2)}
 .lp-side-nav a{display:grid;gap:.15rem;padding:.7rem .9rem;border:1px solid var(--line);border-radius:var(--r-md);margin-top:.6rem;background:#fbfaff;transition:border-color .18s,background .18s}
 .lp-side-nav a:hover{border-color:var(--brand-line);background:var(--brand-soft)}

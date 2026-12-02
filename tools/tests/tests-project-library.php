@@ -46,6 +46,10 @@ foreach (PROJECTS as $index=>$definition) {
         $row=ws_owned($launcher,$id);
         $files=json_decode((string)$row['files_json'],true,512,JSON_THROW_ON_ERROR);
         if (!isset($files['main.py']) || !isset($files['request.json'])) $failures[]=$index.':starter files missing';
+        // The plan's active-project ceiling is a product rule, not a catalogue
+        // rule: archiving each workspace after checking it lets the suite prove
+        // every starter is valid without asking one account to hold all of them.
+        archive($launcher,$id);
     } catch (Throwable $e) { $failures[]=$index.': '.$e->getMessage(); }
 }
 ok($failures===[],'all '.count(PROJECTS).' catalogue projects create a workspace with their starter files'.($failures?': '.implode(' | ',array_slice($failures,0,3)):''));
@@ -128,12 +132,14 @@ $chips=0; foreach (array_keys($levels) as $level) if (str_contains($html,'data-v
 ok($options===count($levels) && $chips===count($levels),'every sheet difficulty chip has a matching select option');
 $firstCard=PROJECTS[0];
 ok(str_contains($html,h($firstCard['title'])) && str_contains($html,h($firstCard['description'])),'the card shows the title and short description');
-ok(str_contains($html,'pn-challenge__level">'.h($firstCard['level'])) && str_contains($html,'pn-challenge__topic">'.h($firstCard['topic'])),'the card shows the difficulty level and category');
+ok(str_contains($html,'pn-challenge__level">'.h($firstCard['level'])) && str_contains($html,'pn-challenge__topic">'.h(ws_topic_label($firstCard['topic']))),'the card shows the difficulty level and category');
 ok(!str_contains($html,'pn-challenge__goal'),'the library does not repeat the project goal');
 ok(str_contains($html,'/workspace/library/save') && str_contains($html,'name="csrf"'),'the save action is a CSRF-protected form');
 ob_start(); ws_index($viewerRow); $page=(string)ob_get_clean();
 ok(str_contains($page,'data-library') && str_contains($page,'library.js'),'the projects page renders the library and its script');
-ok(str_contains($page,'pn-projects__picker'),'the existing catalogue picker is still rendered');
+// The old catalogue picker was folded into the library itself; the page must
+// still carry every catalogue card, which is what replaced it.
+ok(substr_count($page,'data-library-card')===count(PROJECTS),'the projects page still carries every catalogue card');
 
 echo "endpoints — the HTTP layer answers the library the same way\n";
 // The page is only a client of these endpoints; a hand-written POST must meet
@@ -156,22 +162,28 @@ function probe(int $userId,string $path,array $post,bool $csrf=true): array {
     return ['status'=>$status,'raw'=>$raw,'json'=>is_array($json)?$json:null];
 }
 $api=account('09993000007','free');
-$saved=probe($api,'workspace/library/save',['index'=>'5']);
+// Index 12 is a from-zero project, which the plan table opens to every
+// account; the free account is the one this block exercises.
+$saved=probe($api,'workspace/library/save',['index'=>'12']);
 ok(($saved['json']['saved'] ?? null)===true && ($saved['json']['id'] ?? 0)>0,'a POST saves the project and answers with its id');
-$savedAgain=probe($api,'workspace/library/save',['index'=>'5']);
+$savedAgain=probe($api,'workspace/library/save',['index'=>'12']);
 ok(($savedAgain['json']['id'] ?? 0)===($saved['json']['id'] ?? -1),'posting the same project again returns the same workspace');
-ok((int)q('SELECT COUNT(*) FROM projects p JOIN project_workspaces w ON w.project_id=p.id WHERE p.user_id=? AND p.catalog_index=105',[$api])->fetchColumn()===1,'the repeated POST left one copy');
-$removed=probe($api,'workspace/library/remove',['index'=>'5']);
-ok(($removed['json']['saved'] ?? null)===false && (int)q('SELECT COUNT(*) FROM project_workspaces w JOIN projects p ON p.id=w.project_id WHERE p.user_id=? AND p.catalog_index=105 AND w.deleted_at IS NOT NULL',[$api])->fetchColumn()===1,'a POST removes the project from the list without deleting its files');
-$restored=probe($api,'workspace/library/save',['index'=>'5']);
+ok((int)q('SELECT COUNT(*) FROM projects p JOIN project_workspaces w ON w.project_id=p.id WHERE p.user_id=? AND p.catalog_index=112',[$api])->fetchColumn()===1,'the repeated POST left one copy');
+$removed=probe($api,'workspace/library/remove',['index'=>'12']);
+ok(($removed['json']['saved'] ?? null)===false && (int)q('SELECT COUNT(*) FROM project_workspaces w JOIN projects p ON p.id=w.project_id WHERE p.user_id=? AND p.catalog_index=112 AND w.deleted_at IS NOT NULL',[$api])->fetchColumn()===1,'a POST removes the project from the list without deleting its files');
+$restored=probe($api,'workspace/library/save',['index'=>'12']);
 ok(($restored['json']['id'] ?? 0)===($saved['json']['id'] ?? -1),'restoring returns the original workspace');
-foreach (['6','7'] as $extra) probe($api,'workspace/library/save',['index'=>$extra]);
-$limited=probe($api,'workspace/library/save',['index'=>'8']);
+foreach (['13','14'] as $extra) probe($api,'workspace/library/save',['index'=>$extra]);
+$limited=probe($api,'workspace/library/save',['index'=>'15']);
 ok(($limited['json']['code'] ?? null)==='project_limit','a fourth active project is refused over HTTP');
 ok(($limited['json']['limit'] ?? null)===3 && ($limited['json']['active'] ?? null)===3,'the refusal carries the limit and the active count');
 ok(($limited['json']['upgrade'] ?? null)==='پرو','the refusal offers the next plan up, not the plan the account already has');
-ok((int)q('SELECT COUNT(*) FROM projects p JOIN project_workspaces w ON w.project_id=p.id WHERE p.user_id=? AND p.catalog_index=108',[$api])->fetchColumn()===0,'the refused request stored nothing');
-$badCsrf=probe($api,'workspace/library/save',['index'=>'9'],false);
+ok((int)q('SELECT COUNT(*) FROM projects p JOIN project_workspaces w ON w.project_id=p.id WHERE p.user_id=? AND p.catalog_index=115',[$api])->fetchColumn()===0,'the refused request stored nothing');
+// A project above the account's plan is refused by the same endpoint, not only
+// hidden from the card: a hand-written POST meets the plan gate too.
+$locked=probe($api,'workspace/library/save',['index'=>'5']);
+ok(str_contains((string)($locked['json']['error'] ?? ''),'پلن پرو') && (int)q('SELECT COUNT(*) FROM projects p JOIN project_workspaces w ON w.project_id=p.id WHERE p.user_id=? AND p.catalog_index=105',[$api])->fetchColumn()===0,'a Pro-only project is refused over HTTP for a Free account');
+$badCsrf=probe($api,'workspace/library/save',['index'=>'16'],false);
 ok($badCsrf['json']===null && !str_contains($badCsrf['raw'],'"saved":true'),'a request without a valid token is rejected before it reaches the library');
 
 echo "\n".($fail===0?'ALL PROJECT LIBRARY TESTS PASSED':"SOME SUITES FAILED ($fail failed)")."\n";

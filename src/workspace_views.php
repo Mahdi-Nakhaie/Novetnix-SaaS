@@ -60,9 +60,13 @@ function ws_notebook_view(int $id): void {
 }
 
 // A topic is written in full in the catalogue; on a card it is a label, so
-// the one long name that never fits is shown as the abbreviation learners use.
+// the two long names are shown the way learners refer to them.
 function ws_topic_label(string $topic): string {
-    return $topic === 'Machine Learning' ? 'ML' : $topic;
+    return match($topic) {
+        'Machine Learning' => 'ML',
+        'Data Analysis' => 'تحلیل داده',
+        default => $topic,
+    };
 }
 function ws_form(string $action): void {
     echo '<form action="/workspace/'.h($action).'" method="post" enctype="multipart/form-data" class="stack-form" data-ws-form><input type="hidden" name="csrf" value="'.h(csrf()).'">';

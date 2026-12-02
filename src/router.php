@@ -333,7 +333,11 @@ function page_course(string $slug): void {
     render_course_page($course,$me);
 }
 function page_projects(): void {
-    echo '<main><section class="page-hero container projects-hero"><span class="eyebrow">پروژه‌ها</span><h1>یادگیری با ساختن، نه فقط خواندن</h1><p>'.fa(count(PROJECTS)).' پروژه؛ از ۲۴ تمرین پایتون مقدماتی تا یادگیری ماشین، با پیش‌نیاز، ورودی، خروجی و ارزیابی واقعی.</p>';
+    // The count and the range are read from the catalogue, so the sentence
+    // cannot describe a catalogue that no longer exists.
+    $topics=[]; foreach (PROJECTS as $project) $topics[$project['topic']]=($topics[$project['topic']] ?? 0)+1;
+    $parts=[]; foreach ($topics as $topic=>$count) $parts[]=fa($count).' پروژهٔ '.ws_topic_label($topic);
+    echo '<main><section class="page-hero container projects-hero"><span class="eyebrow">پروژه‌ها</span><h1>یادگیری با ساختن، نه فقط خواندن</h1><p>'.fa(count(PROJECTS)).' پروژه؛ '.h(implode('، ',$parts)).'، با پیش‌نیاز، ورودی، خروجی و ارزیابی واقعی.</p>';
     linkto('project/12','اولین بار است پایتون می‌نویسید؟ از اینجا شروع کنید','btn btn-primary');
     echo '</section><section class="section container">'; project_cards(); echo '</section></main>';
 }
