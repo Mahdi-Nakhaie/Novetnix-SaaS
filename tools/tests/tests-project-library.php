@@ -141,6 +141,17 @@ ok(str_contains($page,'data-library') && str_contains($page,'library.js'),'the p
 // still carry every catalogue card, which is what replaced it.
 ok(substr_count($page,'data-library-card')===count(PROJECTS),'the projects page still carries every catalogue card');
 
+// A Free account still sees the whole catalogue; the projects above its plan
+// are marked and link to the plans page instead of offering a save the server
+// would refuse.
+$freeViewer=account('09993000008','free');
+$freeRow=q('SELECT * FROM users WHERE id=?',[$freeViewer])->fetch();
+$open=0; foreach (PROJECTS as $index=>$definition) if (entitlement_can_project($freeRow,(int)$index)) $open++;
+ob_start(); ws_library($freeRow); $freeHtml=(string)ob_get_clean();
+ok(substr_count($freeHtml,'data-library-card')===count(PROJECTS),'a Free account sees every catalogue card too');
+ok(substr_count($freeHtml,'نیازمند پلن پرو')===count(PROJECTS)-$open,'exactly the projects above the Free plan are marked as locked');
+ok($open>0 && str_contains($freeHtml,'/plans'),'a locked card links to the plans page, and some projects stay open');
+
 echo "endpoints — the HTTP layer answers the library the same way\n";
 // The page is only a client of these endpoints; a hand-written POST must meet
 // the same checks. Each probe is its own process because a refusal ends it.
@@ -185,6 +196,35 @@ $locked=probe($api,'workspace/library/save',['index'=>'5']);
 ok(str_contains((string)($locked['json']['error'] ?? ''),'پلن پرو') && (int)q('SELECT COUNT(*) FROM projects p JOIN project_workspaces w ON w.project_id=p.id WHERE p.user_id=? AND p.catalog_index=105',[$api])->fetchColumn()===0,'a Pro-only project is refused over HTTP for a Free account');
 $badCsrf=probe($api,'workspace/library/save',['index'=>'16'],false);
 ok($badCsrf['json']===null && !str_contains($badCsrf['raw'],'"saved":true'),'a request without a valid token is rejected before it reaches the library');
+
+// The project page has its own start form, and it is a second door to the same
+// workspace. A direct POST there has to meet the plan gate too.
+function probe_start(int $userId,int $index): array {
+    $db=(string)getenv('LIBRARY_DB');
+    $script="<?php\nputenv(".var_export('DB_DSN=sqlite:'.$db,true).");\n"
+        ."\$_SERVER['REQUEST_METHOD']='POST';\n\$_SERVER['REQUEST_URI']='/projects/start';\n"
+        ."require ".var_export(ROOT.'/src/app.php',true).";\n"
+        ."\$_SESSION['uid']=".$userId.";\n"
+        ."\$_POST=".var_export(['index'=>(string)$index],true).";\n"
+        ."\$_POST['csrf']=csrf();\n"
+        // redirect() ends the process, so the answer is read from the session
+        // and the database at shutdown rather than from the return value.
+        ."register_shutdown_function(function(){\$f=\$_SESSION['flash'] ?? []; echo json_encode(['text'=>\$f['text'] ?? '',"
+        ."'created'=>(int)q('SELECT COUNT(*) FROM projects WHERE user_id=?',[\$_SESSION['uid']])->fetchColumn()]);});\n"
+        ."handle_post('projects/start');\n";
+    $file=tempnam(sys_get_temp_dir(),'nvstart');
+    file_put_contents($file,$script);
+    exec(escapeshellarg(PHP_BINARY).' '.escapeshellarg($file).' 2>&1', $out, $status);
+    unlink($file);
+    $json=json_decode(implode("\n",$out),true);
+    return is_array($json)?$json:[];
+}
+$starter=account('09993000009','free');
+$startLocked=probe_start($starter,5);
+ok(str_contains((string)($startLocked['text'] ?? ''),'پلن پرو'),'starting a Pro-only project from its page is refused for a Free account');
+ok((int)($startLocked['created'] ?? -1)===0,'the refused start created no project');
+$startOpen=probe_start($starter,12);
+ok((int)($startOpen['created'] ?? 0)===1,'the same form still starts a project the plan opens');
 
 echo "\n".($fail===0?'ALL PROJECT LIBRARY TESTS PASSED':"SOME SUITES FAILED ($fail failed)")."\n";
 exit($fail===0?0:1);
