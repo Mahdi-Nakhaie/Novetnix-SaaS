@@ -315,6 +315,17 @@
   const project = Number(root.dataset.wsProject);
   const csrf = root.dataset.csrf;
   const code = root.querySelector('[data-ws-code]');
+  const previewImage = root.querySelector('[data-ws-image]');
+  // A blob the browser refuses to decode would leave the code frame hidden
+  // behind a broken <img>, which reads as an editor that never loaded. Give the
+  // frame back instead of showing an empty picture.
+  previewImage?.addEventListener('error', () => {
+    const preview = root.querySelector('[data-ws-image-preview]');
+    const scroller = root.querySelector('[data-ws-code-wrap]');
+    if (preview) preview.hidden = true;
+    if (scroller) scroller.hidden = false;
+    message('پیش‌نمایش تصویر باز نشد؛ نسخهٔ اصلی را از لینک دانلود بگیر.', 'warning');
+  });
   const tree = root.querySelector('[data-ws-tree]');
   const tabBar = root.querySelector('[data-ws-file-tabs]');
   const highlight = root.querySelector('[data-ws-highlight]');
@@ -647,6 +658,10 @@
   // A notebook is a file like any other for the explorer and the tabs, but it
   // is edited by notebook.js: the cell document, not the JSON it is stored in.
   const notebookFile = name => /\.ipynb$/i.test(name || '');
+  // The code frame only ever holds text. A picture or a notebook has its own
+  // surface, so neither may be picked as "the file to open" by default.
+  const editableFile = name => Boolean(name && files[name]?.kind === 'file' && !binary(name) && !notebookFile(name));
+  const firstEditableFile = () => openFiles.find(editableFile) || Object.keys(files).find(editableFile) || '';
   const pathValid = path => typeof path === 'string' && path.length <= 160 && /^[A-Za-z0-9_][A-Za-z0-9_. /-]*$/.test(path) && path.split('/').every(p => p && !p.startsWith('.') && p.trim() === p);
   // Run acts on the file in the pane the reader is working in. The path is the
   // identity: a name typed into a field, the last tab opened, or a fixed
@@ -1191,7 +1206,10 @@
     renderPlanStatus();
     renderUsage();
     renderProblemCount();
-    select(files['main.py'] ? 'main.py' : Object.keys(files)[0] || '');
+    // The first thing on screen is a file the editor can edit. A project whose
+    // first entry is a chart or a notebook used to open straight into that
+    // surface, which on a phone looks like the code editor turned into a picture.
+    select(editableFile('main.py') ? 'main.py' : firstEditableFile() || Object.keys(files)[0] || '');
     message('نسخه ' + revision.toLocaleString('fa-IR') + ' از سرور باز شد.' + (runner ? '' : ' موتور اجرا راه‌اندازی نشده است؛ ذخیره فایل‌ها فعال است.'));
     refreshButtons();
     probeRuntime();
@@ -3743,8 +3761,29 @@
     if (view === 'explorer') setSidebar(true);
     if (view === 'editor' && window.innerWidth <= 900) setSidebar(false, false);
     syncMobile();
+    // Coming back to the code surface is a layout change: the line highlight,
+    // breadcrumbs and minimap were measured against the view that was on screen
+    // before, so they are repainted against the frame that is visible now.
+    if (view === 'editor') editorPainted();
   }
-  root.querySelectorAll('[data-ws-mobile-view]').forEach(button => button.addEventListener('click', () => setMobileView(button.dataset.wsMobileView)));
+  root.querySelectorAll('[data-ws-mobile-view]').forEach(button => button.addEventListener('click', () => {
+    const view = button.dataset.wsMobileView;
+    // The editor button asks for the code surface. A picture left open from the
+    // explorer is not code, so the view falls back to the last file the editor
+    // can edit instead of showing the same image again.
+    if (view === 'editor' && selected && !editableFile(selected)) {
+      const fallback = firstEditableFile();
+      if (fallback) select(fallback);
+    }
+    setMobileView(view);
+  }));
+  // The preview covers the code frame, so it carries its own way back: without
+  // one, a phone reader who opened a chart has no control that returns to code.
+  root.querySelector('[data-ws-image-back]')?.addEventListener('click', () => {
+    const fallback = firstEditableFile();
+    if (fallback) select(fallback);
+    else message('در این پروژه فایل متنی برای ویرایش نیست.', 'warning');
+  });
   root.querySelector('[data-ws-bottom-close]')?.addEventListener('click', () => {
     // On a phone the bottom panel is a full view; closing it returns to the
     // editor instead of leaving an empty screen behind. Above that width the
@@ -3788,7 +3827,7 @@
     setDockSize(next);
     if (next === 'normal') store('wsBottomHeight', Math.round(parseFloat(getComputedStyle(root).getPropertyValue('--ws-dock-h')) || 420));
   });
-  window.addEventListener('resize', syncMobile, {passive: true});
+  window.addEventListener('resize', () => { syncMobile(); editorPainted(); }, {passive: true});
   /* ---------------------------------------------------------------------
      Editor capabilities. The page receives its tier, every granted capability
      name and the saved settings from the server; Standard features are always

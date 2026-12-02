@@ -423,6 +423,61 @@ const sideOpen = h => q(h, '[data-ws-workbench]').dataset.sidebar === 'open';
     assert.strictEqual(code.value, 'print("kept")', 'the editor buffer is untouched by all of it');
   });
 
+  // A picture has its own surface inside the editor area. These cases pin the
+  // three ways the code frame used to be handed one instead of a text file.
+  const pngData = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 0]).toString('base64');
+  const pictureState = files => ({
+    files, revision: 5, runner_ready: true, dataset_paths: [], plan: {plan: 'pro'},
+    capabilities: {terminal: true, concurrency: 3, run_per_5h: 50}, budget: {limit: 50, used: 0, remaining: 50, reset_at: null},
+    versions: {plan: 'pro', enabled: true, limit: null, days: null}, terminal: {plan: 'pro', enabled: true, full: true},
+    projects: {open: 1, limit: 10}, multi_file: {granted: true, limit: null, files: Object.keys(files).length, multi_file: false, blocked: false},
+    plan_status: {read_only: false},
+  });
+  const textData = text => Buffer.from(text).toString('base64');
+
+  await test('a project whose first file is a chart opens on a text file', async () => {
+    const state = pictureState({
+      'chart.png': {kind: 'file', data: pngData},
+      'notes.txt': {kind: 'file', data: textData('hello\n')},
+    });
+    const h = boot({fetch: url => /\/workspace\/data/.test(url) ? {body: state} : undefined});
+    await drain();
+    assert.strictEqual(q(h, '[data-ws-image-preview]').hidden, true, 'the picture does not replace the editor on entry');
+    assert.strictEqual(q(h, '[data-ws-code]').value, 'hello\n', 'the first editable file is the one open');
+  });
+
+  await test('the mobile editor view returns to code when a picture was selected', async () => {
+    const state = pictureState({
+      'main.py': {kind: 'file', data: textData("print('main')\n")},
+      'chart.png': {kind: 'file', data: pngData},
+    });
+    const h = boot({innerWidth: 390, fetch: url => /\/workspace\/data/.test(url) ? {body: state} : undefined});
+    await drain();
+    const row = Array.from(q(h, '[data-ws-tree]').querySelectorAll('[data-name]')).find(node => node.dataset.name === 'chart.png');
+    assert.ok(row, 'the tree rendered the chart');
+    row.click();
+    assert.strictEqual(q(h, '[data-ws-image-preview]').hidden, false, 'selecting it shows the picture');
+    q(h, '[data-ws-mobile-view="editor"]').click();
+    assert.strictEqual(q(h, '[data-ws-image-preview]').hidden, true, 'asking for the editor leaves the picture');
+    assert.strictEqual(q(h, '[data-ws-code]').value, "print('main')\n", 'and the code frame is back');
+  });
+
+  await test('the image preview carries a control that returns to the editor', async () => {
+    const state = pictureState({
+      'main.py': {kind: 'file', data: textData("print('main')\n")},
+      'chart.png': {kind: 'file', data: pngData},
+    });
+    const h = boot({innerWidth: 390, fetch: url => /\/workspace\/data/.test(url) ? {body: state} : undefined});
+    await drain();
+    const row = Array.from(q(h, '[data-ws-tree]').querySelectorAll('[data-name]')).find(node => node.dataset.name === 'chart.png');
+    row.click();
+    const back = q(h, '[data-ws-image-back]');
+    assert.ok(back, 'the preview has a way back');
+    back.click();
+    assert.strictEqual(q(h, '[data-ws-image-preview]').hidden, true, 'the preview closes');
+    assert.strictEqual(q(h, '[data-ws-code]').value, "print('main')\n", 'and the editor is shown again');
+  });
+
   const failed = results.filter(r => !r[0]).length;
   console.log('\nworkspace-ide-ui: ' + results.length + ' cases, ' + failed + ' failed');
   process.exit(failed ? 1 : 0);

@@ -413,9 +413,12 @@ body.is-panel .panel-body:has(> .ws-shell)>.ws-shell{flex:1 1 auto;min-height:0}
 .ws-editor-scroll[data-theme=dark] .ws-highlight .tok-builtin{color:#A9C4DE}
 .ws-editor-scroll[data-theme=dark] .ws-highlight .tok-number{color:#F0A86B}
 .ws-editor-scroll[data-theme=dark] .ws-highlight .tok-decorator{color:#E2C56A}
-.ws-image-preview{padding:1.2rem;background:var(--ws-sunken);text-align:center}
+.ws-image-preview{padding:1.2rem;background:var(--ws-sunken);text-align:center;overflow:auto;min-height:0}
 .ws-image-preview img{display:block;max-width:100%;max-height:460px;object-fit:contain;margin-inline:auto;border:1px solid var(--ws-line);border-radius:8px;background:#fff}
 .ws-image-preview p{font-size:0.875rem;color:var(--ws-muted);margin:.7rem 0 0}
+.ws-image-preview__back{display:inline-flex;align-items:center;justify-content:center;min-height:40px;margin-top:.8rem;padding:.35rem 1rem;border:1px solid var(--ws-line-strong);border-radius:var(--ws-radius-sm);background:var(--ws-surface);color:var(--ws-text-2);font:inherit;font-size:0.9375rem;font-weight:600;cursor:pointer}
+.ws-image-preview__back:hover{border-color:var(--ws-primary-line);color:var(--ws-primary-strong)}
+.ws-image-preview__back:focus-visible{outline:2px solid var(--ws-primary-line);outline-offset:2px}
 .ws-editor-status{display:flex;justify-content:space-between;align-items:center;flex:0 0 auto;flex-wrap:wrap;gap:.5rem;padding:.2rem .6rem;border-top:1px solid var(--ws-line);background:var(--ws-sunken);color:var(--ws-muted);font-size:0.875rem;line-height:1.7}
 .ws-editor-status span:first-child{direction:ltr;overflow-wrap:anywhere}
 .ws-cursor{font-family:ui-monospace,monospace;direction:ltr}
@@ -1050,6 +1053,10 @@ body.nv-js.is-panel .ws-toolbar .nv-select__caret svg{width:14px;height:14px}
   .ws-activity__spacer{display:none}
   .ws-activity__item--quiet{border-top:0;margin:0;padding-top:var(--ws-space-1);border-inline-start:1px solid var(--ws-line);border-radius:0}
   .ws-main{grid-column:1/-1;grid-row:2/3}
+  /* A phone keyboard or a landscape viewport can leave the workbench shorter
+     than its own controls. The code surface keeps a floor so it never collapses
+     to an empty frame while the reader is typing. */
+  .ws-editor-scroll{min-height:240px}
   .ws-resizer{display:none}
   .ws-sidebar{position:fixed;inset:0;z-index:40;width:100%;max-width:none;border:0}
   .ws-sidebar__head{padding-top:calc(var(--ws-space-3) + env(safe-area-inset-top))}
