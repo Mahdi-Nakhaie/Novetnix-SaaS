@@ -141,6 +141,10 @@ has($conv,'فاکتور شما دوباره صادر شد','the support reply is
 has($conv,'data-sup-composer','the composer is present');
 has($conv,'<label class="sup-composer__label" for="sup-composer-input">پیام جدید</label>','the composer has a real label');
 has($conv,'action="/tickets/reply"','the composer has a working fallback action');
+has($conv,'class="sup-chat"','the thread and the composer share one chat box');
+has($conv,'<div class="sup-composer__row">','the input and the button sit in one row');
+ok(strpos($conv,'sup-composer__row')<strpos($conv,'data-sup-send'),'the send button follows the input');
+has($conv,'>ارسال</span>','the send button is labelled ارسال');
 has($conv,'data-sup-markread','the unread reply offers a mark-read control');
 
 echo "conversation — a closed ticket cannot be written to\n";
@@ -184,6 +188,11 @@ preg_match_all('~^\s*(background|color|border|border-color)\s*:\s*(#[0-9a-fA-F]{
 $outsideTokens=array_values(array_filter($literals,fn(array $m): bool=>!in_array(strtolower($m[2]),['#fff','#ffffff'],true)));
 ok($outsideTokens==[],'no colour is declared outside the token layer'.($outsideTokens ? ' — '.$outsideTokens[0][2] : ''));
 ok(substr_count($css,'var(--nv-')>80,'the file composes the design tokens throughout');
+ok(str_contains($css,'--sup-fs-body: 1.1875rem'),'the section raises body text to 19px');
+ok(str_contains($css,'--sup-fs-caption: 1.0625rem'),'the smallest visible label is 17px');
+ok(!preg_match('~font-size:\s*0\.[0-9]+rem~',$css),'no text in the section is declared below 16px');
+ok((bool)preg_match('~\.sup-form \{[^}]*margin-inline: auto~s',$css),'the new-ticket form is centred');
+ok((bool)preg_match('~\.sup-chat \{[^}]*overflow: hidden~s',$css),'one box frames the whole conversation');
 ok(!str_contains($css,'@font-face'),'no new typeface is declared');
 ok(!str_contains($css,':root'),'no second token block is declared');
 ok(str_contains($css,'.sup-hero h1') && str_contains($css,'clamp('),'headings scale with the viewport instead of a fixed size');

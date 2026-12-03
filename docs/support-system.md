@@ -322,7 +322,10 @@ stylesheet and script, which is the documented rule for sections that do.
 **Rendering and enhancement.** Every page is server-rendered from the same
 services the API exposes, so the list, the conversation, the status badge, the
 counts and the empty state are real on first paint and need no script. The
-script only removes reloads:
+script only removes reloads, and every request names the endpoint from the site
+root (`/api/support/...`): the conversation lives at `/dashboard/support/t/{id}`,
+so a relative path would resolve under that page instead of reaching the API.
+The script:
 
 - the new-ticket form posts to `/api/support/tickets` with `X-CSRF-Token`,
   shows backend field errors inline, disables the button while in flight, and
@@ -342,10 +345,22 @@ Without the script every action still works through `tickets/create`,
 `tickets/reply`, `tickets/read` and `tickets/reopen`, which call the same
 services and redirect back.
 
+**Layout.** The conversation is one framed chat box (`.sup-chat`): the thread
+scrolls inside it and the composer sits along its bottom edge, with the input
+and its «ارسال» button on one row. The composer textarea grows with the text up
+to a third of the viewport. The new-ticket form is centred in the pane and its
+two columns become one at ≤640 px.
+
+**Type scale.** The section sets its own scale instead of inheriting the panel's
+smaller one: body text is 19 px, field labels 18 px, captions 17 px and message
+metadata 16 px, and no declared size in `support.css` is below 16 px.
+`tests-support-ui.php` asserts the scale and the absence of smaller literals.
+
 **Responsive.** A real table at ≥901 px; below 900 px the same rows are cards.
-The form is two columns, then one column at ≤640 px; the composer and its
-button stack on a phone. `tests-support-ui.php` resolves the shipped cascade at
-1920/1440/1366/1024/768/430/390/360 and asserts which rules win at each width.
+The composer keeps its input and button side by side on a phone; only the hint
+and counter wrap beneath them. `tests-support-ui.php` resolves the shipped
+cascade at 1920/1440/1366/1024/768/430/390/360 and asserts which rules win at
+each width.
 
 **Accessibility.** Every input has a visible `<label>`; errors are placed next
 to their field and linked by `aria-describedby`; a status badge pairs a dot

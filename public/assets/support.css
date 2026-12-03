@@ -22,7 +22,15 @@
   --sup-ink-2: var(--nv-text-2);
   --sup-muted: var(--nv-text-muted);
   --sup-surface: var(--nv-surface-1);
+  /* The panel's own scale reads too small inside the support pages, so this
+     section sets its own: every label, caption and paragraph is a full step
+     larger than its design-system counterpart and nothing goes below 16px. */
+  --sup-fs-body: 1.1875rem;      /* 19px, was 14px */
+  --sup-fs-label: 1.125rem;      /* 18px, was 13px */
+  --sup-fs-caption: 1.0625rem;   /* 17px, was 12px */
+  --sup-fs-meta: 1rem;           /* 16px, was 11px */
   color: var(--sup-ink);
+  font-size: var(--sup-fs-body);
 }
 
 .nv-sup h1,
@@ -49,7 +57,7 @@
   display: inline-flex;
   align-items: center;
   gap: var(--nv-s2);
-  font-size: var(--nv-caption, 0.75rem);
+  font-size: var(--sup-fs-caption);
   font-weight: 700;
   letter-spacing: 0.02em;
   color: var(--nv-purple);
@@ -57,7 +65,7 @@
 
 .sup-hero h1 {
   margin: var(--nv-s2) 0 var(--nv-s1);
-  font-size: clamp(1.5rem, 3vw, 2.05rem);
+  font-size: clamp(1.9rem, 3.4vw, 2.6rem);
   letter-spacing: -0.02em;
 }
 
@@ -65,7 +73,7 @@
   margin: 0;
   max-width: 58ch;
   color: var(--sup-muted);
-  font-size: var(--nv-body, 0.875rem);
+  font-size: var(--sup-fs-body);
 }
 
 .sup-hero__side {
@@ -88,14 +96,14 @@
 }
 
 .sup-total span {
-  font-size: 1.35rem;
+  font-size: 1.75rem;
   font-weight: 700;
   line-height: 1.3;
   color: var(--sup-ink);
 }
 
 .sup-total small {
-  font-size: var(--nv-caption, 0.75rem);
+  font-size: var(--sup-fs-caption);
   color: var(--sup-muted);
 }
 
@@ -136,7 +144,7 @@
 }
 
 .sup-field--inline > span {
-  font-size: var(--nv-label, 0.8125rem);
+  font-size: var(--sup-fs-label);
   font-weight: 600;
   color: var(--sup-ink-2);
 }
@@ -146,7 +154,7 @@
   align-items: center;
   gap: var(--nv-s3);
   color: var(--sup-muted);
-  font-size: var(--nv-label, 0.8125rem);
+  font-size: var(--sup-fs-label);
 }
 
 .sup-reset {
@@ -177,14 +185,14 @@
 .sup-table__caption {
   padding: var(--nv-s3) var(--nv-s5) 0;
   color: var(--sup-muted);
-  font-size: var(--nv-caption, 0.75rem);
+  font-size: var(--sup-fs-caption);
   text-align: start;
 }
 
 .sup-table table {
   width: 100%;
   border-collapse: collapse;
-  font-size: var(--nv-body, 0.875rem);
+  font-size: var(--sup-fs-body);
 }
 
 .sup-table th {
@@ -192,7 +200,7 @@
   background: var(--nv-surface-2, #faf8fd);
   border-block-end: 1px solid var(--sup-line);
   color: var(--sup-ink-2);
-  font-size: var(--nv-label, 0.8125rem);
+  font-size: var(--sup-fs-label);
   font-weight: 700;
   text-align: start;
   white-space: nowrap;
@@ -214,7 +222,7 @@
   direction: ltr;
   unicode-bidi: isolate;
   font-family: var(--nv-font-code, monospace);
-  font-size: var(--nv-code, 0.8125rem);
+  font-size: var(--sup-fs-meta);
   letter-spacing: 0.01em;
   color: var(--sup-ink);
   white-space: nowrap;
@@ -285,7 +293,7 @@ html[dir="rtl"] .sup-open svg { transform: scaleX(-1); }
 
 .sup-card__title {
   margin: 0;
-  font-size: 1rem;
+  font-size: 1.3rem;
   font-weight: 600;
   color: var(--sup-ink);
   overflow-wrap: anywhere;
@@ -297,7 +305,7 @@ html[dir="rtl"] .sup-open svg { transform: scaleX(-1); }
   gap: var(--nv-s3);
   flex-wrap: wrap;
   color: var(--sup-muted);
-  font-size: var(--nv-caption, 0.75rem);
+  font-size: var(--sup-fs-caption);
 }
 
 .sup-card__time {
@@ -318,7 +326,7 @@ html[dir="rtl"] .sup-open svg { transform: scaleX(-1); }
   border-radius: var(--nv-r-full, 9999px);
   background: var(--nv-surface-2, #f6f3fa);
   color: var(--sup-ink-2);
-  font-size: var(--nv-caption, 0.75rem);
+  font-size: var(--sup-fs-caption);
   font-weight: 600;
   line-height: 1.7;
   white-space: nowrap;
@@ -345,7 +353,7 @@ html[dir="rtl"] .sup-open svg { transform: scaleX(-1); }
   border: 1px solid var(--nv-border, #e4dfee);
   border-radius: var(--nv-r-sm, 6px);
   color: var(--sup-ink-2);
-  font-size: var(--nv-caption, 0.75rem);
+  font-size: var(--sup-fs-caption);
   font-weight: 500;
   line-height: 1.9;
   white-space: nowrap;
@@ -359,12 +367,12 @@ html[dir="rtl"] .sup-open svg { transform: scaleX(-1); }
   border-radius: var(--nv-r-full, 9999px);
   background: var(--nv-purple);
   color: #fff;
-  font-size: 0.6875rem;
+  font-size: var(--sup-fs-meta);
   font-weight: 700;
   line-height: 1.9;
 }
 
-.sup-unread span:first-child { font-size: 0.8rem; line-height: 1; }
+.sup-unread span:first-child { font-size: 1rem; line-height: 1; }
 
 /* --------------------------------------------------------------------------
    Empty, error and loading states
@@ -398,7 +406,7 @@ html[dir="rtl"] .sup-open svg { transform: scaleX(-1); }
 .sup-empty h2,
 .sup-state h2 {
   margin: 0;
-  font-size: 1.15rem;
+  font-size: 1.5rem;
   font-weight: 700;
 }
 
@@ -407,7 +415,7 @@ html[dir="rtl"] .sup-open svg { transform: scaleX(-1); }
   margin: 0;
   max-width: 46ch;
   color: var(--sup-muted);
-  font-size: var(--nv-body, 0.875rem);
+  font-size: var(--sup-fs-body);
 }
 
 .sup-state.is-error { border-color: var(--nv-danger-line, #F3C4BF); }
@@ -418,7 +426,7 @@ html[dir="rtl"] .sup-open svg { transform: scaleX(-1); }
   align-items: center;
   justify-content: center;
   gap: var(--nv-s4);
-  font-size: var(--nv-label, 0.8125rem);
+  font-size: var(--sup-fs-label);
   color: var(--sup-muted);
 }
 
@@ -447,7 +455,7 @@ html[dir="rtl"] .sup-pager a[rel="prev"] svg { transform: scaleX(-1); }
   display: flex;
   align-items: center;
   gap: var(--nv-s2);
-  font-size: var(--nv-label, 0.8125rem);
+  font-size: var(--sup-fs-label);
   color: var(--sup-muted);
 }
 
@@ -469,6 +477,8 @@ html[dir="rtl"] .sup-pager a[rel="prev"] svg { transform: scaleX(-1); }
   display: grid;
   gap: var(--nv-s6);
   max-width: 780px;
+  /* The form is centred in the pane instead of hugging the reading edge. */
+  margin-inline: auto;
   padding: clamp(1.25rem, 2.4vw, 1.9rem);
   border: 1px solid var(--sup-line);
   border-radius: var(--nv-r-lg, 14px);
@@ -483,7 +493,7 @@ html[dir="rtl"] .sup-pager a[rel="prev"] svg { transform: scaleX(-1); }
 
 .sup-field > label,
 .sup-composer__label {
-  font-size: var(--nv-label, 0.8125rem);
+  font-size: var(--sup-fs-label);
   font-weight: 600;
   color: var(--sup-ink);
 }
@@ -504,7 +514,7 @@ html[dir="rtl"] .sup-pager a[rel="prev"] svg { transform: scaleX(-1); }
   background: var(--nv-surface-1, #fff);
   color: var(--sup-ink);
   font-family: var(--nv-font-fa);
-  font-size: var(--nv-body, 0.875rem);
+  font-size: var(--sup-fs-body);
   line-height: 1.9;
   transition: border-color var(--nv-t-fast, 120ms) ease, box-shadow var(--nv-t-fast, 120ms) ease;
 }
@@ -538,13 +548,13 @@ html[dir="rtl"] .sup-pager a[rel="prev"] svg { transform: scaleX(-1); }
 
 .sup-hint {
   color: var(--sup-muted);
-  font-size: var(--nv-caption, 0.75rem);
+  font-size: var(--sup-fs-caption);
   line-height: 1.7;
 }
 
 .sup-count {
   color: var(--sup-muted);
-  font-size: var(--nv-caption, 0.75rem);
+  font-size: var(--sup-fs-caption);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -554,7 +564,7 @@ html[dir="rtl"] .sup-pager a[rel="prev"] svg { transform: scaleX(-1); }
 .sup-error {
   margin: 0;
   color: var(--nv-danger, #B42318);
-  font-size: var(--nv-caption, 0.75rem);
+  font-size: var(--sup-fs-caption);
   font-weight: 600;
   line-height: 1.7;
 }
@@ -578,7 +588,7 @@ html[dir="rtl"] .sup-pager a[rel="prev"] svg { transform: scaleX(-1); }
   margin: 0;
   max-width: 42ch;
   color: var(--sup-muted);
-  font-size: var(--nv-caption, 0.75rem);
+  font-size: var(--sup-fs-caption);
 }
 
 .sup-submit,
@@ -598,7 +608,7 @@ html[dir="rtl"] .sup-pager a[rel="prev"] svg { transform: scaleX(-1); }
   margin: 0;
   padding: var(--nv-s3) var(--nv-s4);
   border-radius: var(--nv-r-sm, 6px);
-  font-size: var(--nv-label, 0.8125rem);
+  font-size: var(--sup-fs-label);
   line-height: 1.8;
 }
 
@@ -626,7 +636,7 @@ html[dir="rtl"] .sup-pager a[rel="prev"] svg { transform: scaleX(-1); }
 
 .sup-conv__title h1 {
   margin: var(--nv-s2) 0 var(--nv-s3);
-  font-size: clamp(1.25rem, 2.4vw, 1.65rem);
+  font-size: clamp(1.6rem, 2.8vw, 2.1rem);
   letter-spacing: -0.015em;
   overflow-wrap: anywhere;
 }
@@ -637,7 +647,7 @@ html[dir="rtl"] .sup-pager a[rel="prev"] svg { transform: scaleX(-1); }
   gap: var(--nv-s3);
   flex-wrap: wrap;
   color: var(--sup-muted);
-  font-size: var(--nv-caption, 0.75rem);
+  font-size: var(--sup-fs-caption);
 }
 
 .sup-conv__date {
@@ -656,15 +666,33 @@ html[dir="rtl"] .sup-pager a[rel="prev"] svg { transform: scaleX(-1); }
 
 .sup-conv__state small {
   color: var(--sup-muted);
-  font-size: var(--nv-caption, 0.75rem);
+  font-size: var(--sup-fs-caption);
 }
 
 .sup-markread { margin: 0; }
 .sup-markread .btn { display: inline-flex; align-items: center; gap: var(--nv-s1); }
 
+/* --------------------------------------------------------------------------
+   Chat box — the whole conversation, one framed surface
+   -------------------------------------------------------------------------- */
+.sup-chat {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  border: 1px solid var(--sup-line);
+  border-radius: var(--nv-r-lg, 14px);
+  background: var(--sup-surface);
+  overflow: hidden;
+}
+
 .sup-thread {
   display: grid;
+  align-content: start;
   gap: var(--nv-s4);
+  min-height: 280px;
+  max-height: min(62vh, 720px);
+  overflow-y: auto;
+  padding: var(--nv-s5);
+  scrollbar-width: thin;
 }
 
 .sup-thread__more { display: flex; justify-content: center; }
@@ -677,7 +705,7 @@ html[dir="rtl"] .sup-pager a[rel="prev"] svg { transform: scaleX(-1); }
   background: var(--nv-surface-1, #fff);
   color: var(--nv-purple);
   font-family: inherit;
-  font-size: var(--nv-label, 0.8125rem);
+  font-size: var(--sup-fs-label);
   font-weight: 600;
   cursor: pointer;
 }
@@ -720,7 +748,7 @@ html[dir="rtl"] .sup-pager a[rel="prev"] svg { transform: scaleX(-1); }
   align-items: center;
   gap: var(--nv-s2);
   color: var(--sup-muted);
-  font-size: var(--nv-caption, 0.75rem);
+  font-size: var(--sup-fs-caption);
   font-weight: 600;
 }
 
@@ -733,7 +761,7 @@ html[dir="rtl"] .sup-pager a[rel="prev"] svg { transform: scaleX(-1); }
   border-radius: var(--nv-r-full, 9999px);
   background: var(--nv-surface-2, #eef1f4);
   color: var(--nv-text-2, #4b5563);
-  font-size: 0.6875rem;
+  font-size: var(--sup-fs-caption);
   font-weight: 700;
 }
 
@@ -746,7 +774,7 @@ html[dir="rtl"] .sup-pager a[rel="prev"] svg { transform: scaleX(-1); }
 
 .sup-msg__bubble p {
   margin: 0;
-  font-size: var(--nv-body, 0.875rem);
+  font-size: var(--sup-fs-body);
   line-height: var(--nv-lh-body, 1.85);
   overflow-wrap: anywhere;
   white-space: normal;
@@ -766,7 +794,7 @@ html[dir="rtl"] .sup-pager a[rel="prev"] svg { transform: scaleX(-1); }
   align-items: center;
   gap: var(--nv-s2);
   color: var(--sup-muted);
-  font-size: 0.6875rem;
+  font-size: var(--sup-fs-meta);
 }
 
 .sup-msg.is-mine .sup-msg__meta { justify-content: flex-end; }
@@ -782,7 +810,7 @@ html[dir="rtl"] .sup-pager a[rel="prev"] svg { transform: scaleX(-1); }
   border-radius: var(--nv-r-lg, 14px);
   color: var(--sup-muted);
   text-align: center;
-  font-size: var(--nv-body, 0.875rem);
+  font-size: var(--sup-fs-body);
 }
 
 /* A message that arrived by polling is new to the reader; one short, calm
@@ -795,10 +823,43 @@ html[dir="rtl"] .sup-pager a[rel="prev"] svg { transform: scaleX(-1); }
 .sup-composer {
   display: grid;
   gap: var(--nv-s2);
-  padding: var(--nv-s4);
-  border: 1px solid var(--sup-line);
-  border-radius: var(--nv-r-lg, 14px);
-  background: var(--sup-surface);
+  padding: var(--nv-s3) var(--nv-s4) var(--nv-s4);
+  border-block-start: 1px solid var(--sup-line);
+  background: var(--nv-surface-2, #faf8fd);
+}
+
+.sup-composer__row {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--nv-s3);
+}
+
+/* The label stays a real label for assistive tech; the placeholder carries the
+   visible prompt so the input and its send button share one line. */
+.sup-composer__label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.sup-composer .sup-textarea {
+  flex: 1 1 auto;
+  min-height: 56px;
+  max-height: 33vh;
+  padding-block: 12px;
+  resize: none;
+}
+
+.sup-send {
+  flex: none;
+  min-height: 48px;
+  padding-inline: var(--nv-s5);
 }
 
 .sup-composer__foot {
@@ -815,7 +876,7 @@ html[dir="rtl"] .sup-pager a[rel="prev"] svg { transform: scaleX(-1); }
   border: 1px solid var(--nv-warning-line, #EED9AF);
   border-radius: var(--nv-r-sm, 6px);
   background: var(--nv-warning-soft, #FDF4E3);
-  font-size: var(--nv-label, 0.8125rem);
+  font-size: var(--sup-fs-label);
 }
 
 .sup-composer__closed[hidden] { display: none; }
@@ -874,11 +935,13 @@ html[dir="rtl"] .sup-pager a[rel="prev"] svg { transform: scaleX(-1); }
   .sup-msg__bubble { padding: var(--nv-s3); }
   .sup-composer__foot { flex-wrap: wrap; }
   .sup-composer__foot .sup-hint { flex: 1 1 100%; }
-  .sup-send { width: 100%; justify-content: center; }
+  .sup-composer__row { gap: var(--nv-s2); }
+  .sup-chat .sup-thread { padding: var(--nv-s4); max-height: 58vh; }
+  .sup-send { padding-inline: var(--nv-s4); }
 }
 
 @media (max-width: 400px) {
-  .sup-hero h1 { font-size: 1.35rem; }
+  .sup-hero h1 { font-size: 1.6rem; }
   .sup-total { min-width: 0; padding: var(--nv-s2) var(--nv-s3); }
   .sup-new-btn { padding-inline: var(--nv-s3); }
   .sup-conv__meta { gap: var(--nv-s2); }

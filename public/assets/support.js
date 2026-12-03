@@ -53,6 +53,9 @@
     }
   }
 
+  // Every endpoint is called from the site root. The conversation lives at
+  // /dashboard/support/t/{id}, so a relative path would resolve under that
+  // page and never reach the API.
   async function api(pathname, options = {}) {
     const headers = { Accept: 'application/json' };
     if (options.body !== undefined) headers['Content-Type'] = 'application/json';
@@ -184,7 +187,7 @@
       say(status, '', '');
       setBusy(submit, true, 'ثبت تیکت', 'در حال ثبت...');
       try {
-        const data = await api('api/support/tickets', {
+        const data = await api('/api/support/tickets', {
           method: 'POST',
           csrf,
           body: {
@@ -226,7 +229,7 @@
   if (conv) {
     const csrf = conv.getAttribute('data-csrf') || '';
     const ticket = conv.getAttribute('data-ticket') || '';
-    const base = `api/support/tickets/${encodeURIComponent(ticket)}`;
+    const base = `/api/support/tickets/${encodeURIComponent(ticket)}`;
     const thread = conv.querySelector('[data-sup-msgs]');
     const statusSlot = conv.querySelector('[data-sup-status-slot]');
     const threadStatus = conv.querySelector('[data-sup-thread-status]');
@@ -436,6 +439,15 @@
 
     if (keyField) keyField.value = newKey();
 
+    // The composer grows with the text up to a third of the screen, so a long
+    // reply stays readable without pushing the thread out of view.
+    const autosize = () => {
+      if (!input || !('scrollHeight' in input)) return;
+      input.style.height = 'auto';
+      const limit = Math.round((window.innerHeight || 480) / 3);
+      input.style.height = `${Math.min(input.scrollHeight || 0, limit)}px`;
+    };
+
     const submitMessage = async () => {
       if (sending) return;
       const text = input.value.trim();
@@ -457,6 +469,7 @@
         if (data.ticket) applyStatus(data.ticket.status, data.ticket.status_label);
         input.value = '';
         input.dispatchEvent(new Event('input'));
+        autosize();
         keyField.value = newKey();
         scrollToEnd();
         say(threadStatus, 'پیام شما ارسال شد.', 'success');
@@ -489,7 +502,9 @@
           // A retry of an unchanged text keeps its key; editing makes a new one.
           if (!keyField.value) keyField.value = newKey();
           say(sendError, '', '');
+          autosize();
         });
+        autosize();
       }
     }
 

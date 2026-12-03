@@ -170,6 +170,9 @@ const messagePayload = (id, text, type = 'admin') => ({
     await DRAIN();
     const posts = page.calls.filter((call) => call.method === 'POST' && call.url.endsWith('/messages'));
     ok(posts.length === 1, 'exactly one message request is sent', String(posts.length));
+    // The page lives at /dashboard/support/t/…, so a relative endpoint would
+    // resolve under it and 404: every call must start at the site root.
+    ok(posts[0] && posts[0].url.startsWith('/api/support/tickets/'), 'the message goes to the site-root endpoint', posts[0] && posts[0].url);
     const sent = posts[0] ? JSON.parse(posts[0].body) : {};
     ok(sent.message === input.value || sent.message === 'نسخهٔ تازه را ذخیره کردم؛ مشکل هنوز هست.', 'the typed text is what is sent', posts[0] && posts[0].body);
     ok(typeof sent.request_key === 'string' && sent.request_key.length >= 8, 'the request carries an idempotency key');
@@ -400,6 +403,7 @@ const messagePayload = (id, text, type = 'admin') => ({
     await sleep(40);
     const post = page.calls.find((call) => call.method === 'POST' && call.url.endsWith('/tickets'));
     ok(Boolean(post), 'the create request is sent');
+    ok(post && post.url === '/api/support/tickets', 'the create goes to the site-root endpoint, not a page-relative path', post && post.url);
     const body = post ? JSON.parse(post.body) : {};
     ok(body.subject === 'ورود به حساب ممکن نیست', 'the subject is sent as typed');
     ok(body.category === 'account', 'the category code is sent');

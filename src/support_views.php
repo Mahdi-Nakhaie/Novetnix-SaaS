@@ -264,23 +264,30 @@ function support_conversation_page(array $u,string $publicId): bool {
     }
     echo '</header>';
 
-    echo '<section class="sup-thread" data-sup-thread aria-label="پیام‌های مکالمه">';
+    // One chat box holds the whole conversation: the messages scroll inside it
+    // and the composer sits at its bottom edge, beside its input.
+    echo '<section class="sup-chat" aria-label="مکالمهٔ پشتیبانی">';
+    echo '<div class="sup-thread" data-sup-thread>';
     echo '<div class="sup-thread__more" data-sup-thread-more'.($thread['has_more']?'':' hidden').'><button type="button" class="sup-loadmore" data-sup-load-more>بارگذاری پیام‌های قبلی</button></div>';
     echo '<ol class="sup-msgs" data-sup-msgs aria-live="polite">';
     foreach ($thread['items'] as $message) support_message_bubble($message,(int)$u['id']);
     echo '</ol>';
     echo '<p class="sup-thread__empty" data-sup-thread-empty hidden>هنوز پیامی در این مکالمه نیست.</p>';
     echo '<p class="sup-thread__status" data-sup-thread-status role="status" aria-live="polite" hidden></p>';
-    echo '</section>';
+    echo '</div>';
 
     echo '<form class="sup-composer" data-sup-composer method="post" action="'.h(url('tickets/reply')).'" novalidate>';
     echo '<input type="hidden" name="csrf" value="'.h(csrf()).'">';
     echo '<input type="hidden" name="ticket" value="'.h($publicId).'">';
     echo '<input type="hidden" name="request_key" value="" data-sup-request-key>';
+    echo '<div class="sup-composer__row">';
+    // The label stays a real label for assistive tech; the placeholder carries
+    // the visible prompt so the row can stay one line with the send button.
     echo '<label class="sup-composer__label" for="sup-composer-input">پیام جدید</label>';
-    echo '<textarea id="sup-composer-input" name="body" class="sup-textarea" rows="4" maxlength="'.SUPPORT_MESSAGE_MAX.'" placeholder="پاسخ یا توضیح خود را بنویسید..." aria-describedby="sup-composer-help"'.($closed?' disabled':'').'>'.h($draftMessage).'</textarea>';
-    echo '<div class="sup-composer__foot"><small id="sup-composer-help" class="sup-hint">Enter برای ارسال · Shift+Enter برای خط جدید</small><span class="sup-count" data-sup-count-for="sup-composer-input"></span>';
-    echo '<button class="btn btn-primary sup-send" type="submit" data-sup-send'.($closed?' disabled':'').'>'.panel_icon('send',16).'<span data-sup-send-label>ارسال</span></button></div>';
+    echo '<textarea id="sup-composer-input" name="body" class="sup-textarea" rows="2" maxlength="'.SUPPORT_MESSAGE_MAX.'" placeholder="پیام خود را بنویسید..." aria-describedby="sup-composer-help"'.($closed?' disabled':'').'>'.h($draftMessage).'</textarea>';
+    echo '<button class="btn btn-primary sup-send" type="submit" data-sup-send'.($closed?' disabled':'').'>'.panel_icon('send',18).'<span data-sup-send-label>ارسال</span></button>';
+    echo '</div>';
+    echo '<div class="sup-composer__foot"><small id="sup-composer-help" class="sup-hint">Enter برای ارسال · Shift+Enter برای خط جدید</small><span class="sup-count" data-sup-count-for="sup-composer-input"></span></div>';
     echo '<p class="sup-error" data-sup-error="message" hidden></p>';
     echo '<div class="sup-composer__closed" data-sup-closed'.($closed?'':' hidden').'>';
     echo '<p>این تیکت بسته شده است و پیام تازه‌ای نمی‌پذیرد.</p><div class="sup-composer__actions">';
@@ -289,6 +296,6 @@ function support_conversation_page(array $u,string $publicId): bool {
     echo '<a class="btn btn-outline" href="'.h(url('dashboard/support/new')).'">ثبت تیکت جدید</a></div>';
     if (!$canReopen) echo '<small class="sup-hint">مهلت بازگشایی این تیکت به پایان رسیده است.</small>';
     echo '</div>';
-    echo '</form></main>';
+    echo '</form></section></main>';
     return true;
 }
