@@ -358,6 +358,11 @@ async function test(name, fn) {
   await test('a plan without terminal shows the locked panel instead of a working prompt', async () => {
     const h = boot({fetch: url => /terminal-open/.test(url) ? {ok: false, status: 402, body: {error: 'ترمینال در پلن فعلی شما فعال نیست؛ با ارتقای پلن در دسترس می‌شود.'}} : null});
     await drain(); await sleep(20); await drain();
+    // A first visit does not attach on its own: the account asking to connect
+    // is what makes the server state its plan, and that refusal is what the
+    // panel shows instead of a prompt.
+    h.hook('term-connect').click();
+    await drain(); await sleep(20); await drain();
     const locked = h.hook('term-locked');
     assert.strictEqual(locked.hidden, false, 'the locked notice is shown');
     assert.ok(locked.textContent.includes('فعال نیست'), 'the refusal is the server message: ' + locked.textContent.slice(0, 60));
@@ -456,6 +461,69 @@ async function test(name, fn) {
     assert.strictEqual(row.firstElementChild.tagName, 'INPUT', 'the checkbox comes before the file name');
     assert.strictEqual(row.lastElementChild.className, 'ws-dataset-file-size', 'the size closes the row');
     assert.strictEqual(detail.querySelector('.ws-dataset-file-type'), null, 'no format chip repeats the extension');
+  });
+
+  await test('files imported into a project appear beside the existing ones, and the typed buffer is kept', async () => {
+    let imported = false, release;
+    const gate = new Promise(resolve => { release = resolve; });
+    const data = () => imported ? {
+      files: {
+        'main.py': {kind: 'file', data: Buffer.from("print('main')\n").toString('base64')},
+        'datasets/9/iris.csv': {kind: 'file', data: Buffer.from('a,b\n').toString('base64')},
+      }, revision: 6, runner_ready: true, dataset_paths: ['datasets/9/iris.csv'], plan: {plan: 'pro'},
+      capabilities: {terminal: true, concurrency: 3, run_per_5h: 50}, budget: {limit: 50, used: 1, remaining: 49, reset_at: null},
+      versions: {plan: 'pro', enabled: true, limit: null, days: null}, terminal: {plan: 'pro', enabled: true, full: true},
+      projects: {open: 1, limit: 10}, multi_file: {granted: true, limit: null, files: 2, multi_file: false, blocked: false},
+      plan_status: {read_only: false},
+    } : {
+      files: {'main.py': {kind: 'file', data: Buffer.from("print('main')\n").toString('base64')}},
+      revision: 5, runner_ready: true, dataset_paths: [], plan: {plan: 'pro'},
+      capabilities: {terminal: true, concurrency: 3, run_per_5h: 50}, budget: {limit: 50, used: 1, remaining: 49, reset_at: null},
+      versions: {plan: 'pro', enabled: true, limit: null, days: null}, terminal: {plan: 'pro', enabled: true, full: true},
+      projects: {open: 1, limit: 10}, multi_file: {granted: true, limit: null, files: 1, multi_file: false, blocked: false},
+      plan_status: {read_only: false},
+    };
+    const h = boot({fetch: (url, init) => {
+      if (/\/workspace\/data\?/.test(url)) return {body: data()};
+      if (/\/workspace\/datasets-search/.test(url)) return {body: {datasets: [
+        {id: 'owner/iris', description: 'A classic flower dataset.', formats: ['csv'], approximate_bytes: 4096, license: 'cc0-1.0', source: 'https://example.invalid/iris'},
+      ]}};
+      if (/\/workspace\/datasets-detail/.test(url)) return {body: {id: 'owner/iris', description: 'A classic flower dataset.',
+        formats: ['csv'], approximate_bytes: 4096, license: 'cc0-1.0', source: 'https://example.invalid/iris', revision: 'a1b2c3',
+        notice: '', files: [{path: 'iris.csv', size: 4096}]}};
+      if (/\/workspace\/save/.test(url)) return {body: {revision: 6}};
+      if (/\/workspace\/datasets-begin/.test(url)) {
+        return {body: {id: 9, state: 'downloading', dataset_id: 'owner/iris', file_count: 1, completed_files: 0}};
+      }
+      if (/\/workspace\/datasets-step/.test(url)) {
+        return gate.then(() => { imported = true; return {body: {id: 9, state: 'succeeded', directory: 'datasets/9',
+          dataset_id: 'owner/iris', file_count: 1, completed_files: 1}}; });
+      }
+      if (/\/workspace\/datasets-state/.test(url)) return {body: {imports: []}};
+      return undefined;
+    }});
+    await drain();
+    h.root.querySelector('[data-ws-view="datasets"]').click();
+    await drain();
+    const query = h.dom.querySelector('[data-hf-query]');
+    query.value = 'iris'; query.dispatch('input');
+    await sleep(450); await drain();
+    h.dom.querySelector('[data-hf-results] article').click();
+    await drain();
+    const box = h.dom.querySelector('[data-hf-detail] .ws-dataset-files input');
+    box.checked = true;
+    h.dom.querySelector('[data-hf-detail] .btn-primary').click();
+    // The step is held open, so the reader can keep working while it runs.
+    for (let i = 0; i < 100 && !h.calls.some(c => /datasets-step/.test(c.url)); i++) await sleep(2);
+    h.hook('code').value = "print('typed')\n";
+    h.hook('code').dispatch('input');
+    release();
+    await drain(); await sleep(30); await drain();
+    const names = [...h.root.querySelectorAll('[data-name]')].map(node => node.dataset.name);
+    assert.ok(names.includes('datasets/9/iris.csv'), 'the imported file is beside the project files: ' + names.join(', '));
+    assert.ok(names.includes('main.py'), 'and the files that were already there are still listed');
+    assert.strictEqual(h.hook('code').value, "print('typed')\n", 'the text that was being typed is not replaced');
+    assert.ok(h.hook('message').textContent.includes('دست‌نخورده'), 'the page says the buffer survived the import');
   });
 
   // ---- R1: overflow menu, keyboard map and the find popup -----------------

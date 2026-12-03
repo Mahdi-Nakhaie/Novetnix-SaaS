@@ -27,7 +27,6 @@ verified_against: T09 (runner image probe + XOR training run inside noventix/pyt
 | SymPy | 1.13.3 | ریاضی نمادین |
 | NetworkX | 3.4.2 | گراف |
 | openpyxl | 3.1.5 | فایل اکسل |
-| Pillow | 13.0.0 | تصویر |
 
 فهرست کامل و دقیق را همیشه می‌توانی با `pip list` در ترمینال یا با اجرای
 `import` در نوتبوک ببینی.

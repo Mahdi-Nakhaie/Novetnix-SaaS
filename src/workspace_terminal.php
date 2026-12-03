@@ -48,16 +48,25 @@ function ws_terminal_session(int $userId,int $projectId,string $sessionId): arra
     return $row;
 }
 
-function ws_terminal_open(int $userId,int $projectId,int $revision): array {
+// Opening a terminal is also the way back to one. A reload, a reconnect or two
+// reconnects racing each other pass the id they remember, and while that session
+// is still open the same row comes back instead of a second one being inserted.
+// Without this, every page load spent one slot of the plan's session ceiling and
+// a user who reloaded twice could be locked out of their own terminal.
+function ws_terminal_open(int $userId,int $projectId,int $revision,string $resume=''): array {
     $policy=entitlement_terminal_detail(['id'=>$userId]);
     if (!$policy['enabled']) throw new InvalidArgumentException('ترمینال در پلن فعلی شما فعال نیست.');
     ws_owned($userId,$projectId);
     ws_terminal_expire($userId);
+    if ($resume!=='') {
+        $row=q('SELECT * FROM workspace_terminal_sessions WHERE id=? AND owner_id=? AND project_id=?',[$resume,$userId,$projectId])->fetch();
+        if ($row && $row['state']==='open') return ws_terminal_state($userId,$projectId,(string)$row['id'])+['resumed'=>true];
+    }
     $open=(int)q("SELECT COUNT(*) FROM workspace_terminal_sessions WHERE owner_id=? AND state='open'",[$userId])->fetchColumn();
-    if ($policy['sessions']>0 && $open>=$policy['sessions']) throw new InvalidArgumentException('سقف نشست‌های باز این پلن تکمیل است؛ نشست قدیمی را ببندید.');
+    if ($policy['sessions']>0 && $open>=$policy['sessions']) throw new InvalidArgumentException('سقف نشست‌های باز این پلن تکمیل است؛ یکی از نشست‌های باز را ببندید.');
     $id=ws_terminal_id();
     q("INSERT INTO workspace_terminal_sessions(id,project_id,owner_id,revision,commands,state,created_at) VALUES(?,?,?,?,0,'open',?)",[$id,$projectId,$userId,$revision,gmdate('Y-m-d H:i:s')]);
-    return ws_terminal_state($userId,$projectId,$id);
+    return ws_terminal_state($userId,$projectId,$id)+['resumed'=>false];
 }
 
 function ws_terminal_state(int $userId,int $projectId,string $sessionId): array {
@@ -97,6 +106,19 @@ function ws_terminal_close(int $userId,int $projectId,string $sessionId): array 
     ws_terminal_session($userId,$projectId,$sessionId);
     q("UPDATE workspace_terminal_sessions SET state=CASE WHEN state='open' THEN 'closed' ELSE state END,closed_at=COALESCE(closed_at,?) WHERE id=? AND owner_id=? AND project_id=?",[gmdate('Y-m-d H:i:s'),$sessionId,$userId,$projectId]);
     return ws_terminal_state($userId,$projectId,$sessionId);
+}
+
+// The sessions this project already has, so a panel that was reloaded can take
+// one back instead of starting another. Only the owner's own rows are listed,
+// and only for the project in the request: a session id from anywhere else is
+// never hinted at.
+function ws_terminal_sessions(int $userId,int $projectId): array {
+    ws_owned($userId,$projectId);
+    ws_terminal_expire($userId);
+    $rows=q("SELECT * FROM workspace_terminal_sessions WHERE owner_id=? AND project_id=? ORDER BY state='open' DESC,COALESCE(last_command_at,closed_at,created_at) DESC LIMIT 20",[$userId,$projectId])->fetchAll();
+    $sessions=[];
+    foreach ($rows as $row) $sessions[]=['id'=>$row['id'],'state'=>$row['state'],'commands'=>(int)$row['commands'],'cwd'=>(string)($row['cwd'] ?? ''),'created_at'=>$row['created_at'],'last_command_at'=>$row['last_command_at']];
+    return ['sessions'=>$sessions,'policy'=>entitlement_terminal_detail(['id'=>$userId])];
 }
 
 function ws_terminal_purge(int $userId,int $projectId): void {

@@ -234,11 +234,17 @@ foreach ([1920, 1440, 1366] as $w) {
     ok(str_contains($cols, 'minmax(var(--ws-editor-min),1fr)'), "{$w}px: the editor takes the rest of the width ({$cols})");
     $dock = (string)effective($rules, '.ws-bottom', 'grid-column', $w);
     ok($dock === '4/5', "{$w}px: the dock sits in the editor column, not under the rail or sidebar ({$dock})");
-    $pos = effective($rules, '.ws-bottom', 'position', $w);
-    ok($pos === null || $pos === 'static', "{$w}px: the dock is in the grid, not floating over the editor ({$pos})");
+    // The dock is a layer over the editor: it must not take height from the
+    // column, or every control under the code would move when it opens.
     $rows = (string)effective($rules, '.ws-ide', 'grid-template-rows', $w);
-    ok(str_contains($rows, 'minmax(0,1fr) 5px minmax(0,max(180px,min(var(--ws-dock-h),58%)))'),
-        "{$w}px: the editor row takes the height the dock leaves, and the dock is capped as a share ({$rows})");
+    ok($rows === 'minmax(0,1fr)',
+        "{$w}px: the editor row owns the whole workbench, so the dock cannot push it ({$rows})");
+    $cap = (string)effective($rules, '.ws-ide', '--ws-dock-now', $w);
+    ok(str_contains($cap, 'max(180px,min(var(--ws-dock-h),58%))'),
+        "{$w}px: the dock layer is capped as a share of the workbench ({$cap})");
+    ok(effective($rules, '.ws-bottom', 'align-self', $w) === 'end'
+        && str_contains((string)effective($rules, '.ws-bottom', 'height', $w), 'var(--ws-dock-now)'),
+        "{$w}px: the dock is pinned to the bottom edge at that capped height");
     $side = effective($rules, '.ws-sidebar', 'position', $w);
     ok($side === null || $side === 'static', "{$w}px: the sidebar is a column, not a drawer ({$side})");
 }
@@ -251,8 +257,8 @@ foreach ([1024] as $w) {
     ok($side === 'absolute', "{$w}px: the sidebar overlays the editor instead of shrinking it ({$side})");
     $dock = (string)effective($rules, '.ws-bottom', 'grid-column', $w);
     ok($dock === '2/3', "{$w}px: the dock follows the editor into column 2 ({$dock})");
-    $rows = (string)effective($rules, '.ws-ide', 'grid-template-rows', $w);
-    ok(str_contains($rows, '58%'), "{$w}px: the dock is still capped as a share of the workbench ({$rows})");
+    $cap = (string)effective($rules, '.ws-ide', '--ws-dock-now', $w);
+    ok(str_contains($cap, '58%'), "{$w}px: the dock is still capped as a share of the workbench ({$cap})");
 }
 
 echo "\nthe phone turns the dock and the sidebar into full views\n";

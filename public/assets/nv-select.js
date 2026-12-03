@@ -79,7 +79,20 @@
 
   function openWith(node, anchor) {
     closePopup(false);
-    layer.append(node);
+    // A modal <dialog> is drawn in the browser's top layer, above every
+    // z-index, so a menu portalled to the shared body layer would open behind
+    // it and could not be clicked. Inside a dialog the menu is drawn as part of
+    // that dialog — still fixed to the viewport, still positioned from the
+    // trigger — so it appears over the popup it belongs to.
+    const dialog = anchor.closest && anchor.closest('dialog[open]');
+    if (dialog) {
+      node.style.position = 'fixed';
+      node.style.zIndex = '3';
+      node.style.pointerEvents = 'auto';
+      dialog.append(node);
+    } else {
+      layer.append(node);
+    }
     node.hidden = false;
     anchor.setAttribute('aria-expanded', 'true');
     place(node, anchor);

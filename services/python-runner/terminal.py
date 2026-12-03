@@ -9,6 +9,17 @@ import shutil
 import subprocess
 import sys
 
+# The sandbox captures this program's output in a file rather than a terminal,
+# so Python would block-buffer it and a long command would show nothing until it
+# finished. Flushing each line makes the output arrive as it is produced, which
+# is also what lets a stopped command keep the lines it already printed (the
+# runner reads the sandbox's own output file before removing it).
+for _stream in (sys.stdout, sys.stderr):
+    try:
+        _stream.reconfigure(line_buffering=True)
+    except (AttributeError, ValueError):
+        pass
+
 # The terminal program is injected into the project as noventix_terminal.py and
 # runs from there, where policy.py does not exist; inside the image it does. The
 # fallback mirrors policy.EXTENSIONS so `touch` refuses a file the workspace
@@ -81,14 +92,17 @@ Files (inside the project only)
   grep [-n] <text> <path>   find a line of text in files (folders included)
 
 Runtime
+  python --version          the interpreter version
   pip list                  installed packages
+  pip show <package>        metadata of one installed package
   pip install <package>     refused: the sandbox has no network
   help                      this text
 
 Not available: rm, echo, pipes (|), redirection (>), &, and running other
 shells. Use Python instead — os.remove, pathlib, shutil. Every command runs in
-the isolated runtime under your plan's time and memory ceiling, and changes to
-project files are saved back to your workspace when the command ends.'''
+the isolated runtime under your plan's time and memory ceiling. Files it creates
+or changes are saved to the project when the command ends, exactly like the
+output, so the Explorer shows them without a second step.'''
 
 
 # A refused or failed command is reported the way a shell reports it: one line
@@ -189,7 +203,10 @@ _main(SOURCE)
 
 
 def run_python(source):
-    raise SystemExit(subprocess.call([sys.executable, '-I', '-B', '-c', RUNNER % source], cwd=os.getcwd()))
+    # `-u` is the only flag that survives `-I`: isolated mode ignores every
+    # PYTHON* variable, so a user program's output would otherwise stay in its
+    # buffer until the process ended.
+    raise SystemExit(subprocess.call([sys.executable, '-I', '-B', '-u', '-c', RUNNER % source], cwd=os.getcwd()))
 
 
 def dispatch(command):
@@ -297,12 +314,12 @@ def helper(args):
             runpy.run_path(str(target), run_name='__main__')
         elif args == ['--version']:
             print(sys.version.split()[0])
-        elif args == ['-m', 'pip', 'list']:
-            return helper(['pip', 'list'])
+        elif args[:2] == ['-m', 'pip']:
+            return helper(['pip', *args[2:]])
         elif args == ['-m', 'pytest']:
-            raise ValueError('pytest is not installed. Write asserts in a script and run it with python.')
+            raise ValueError('pytest is not installed in this runtime. Write asserts in a script and run it with python.')
         else:
-            raise ValueError('Use python main.py, python --version or python -c "code".')
+            raise ValueError('Use python main.py, python --version, python -m pip list or python -c "code".')
     elif verb in ('ls', 'dir'):
         flags, operands = _flags(args)
         if flags - {'a', 'l'}:
@@ -485,6 +502,15 @@ def helper(args):
     elif verb == 'pip' and args == ['list']:
         for package in sorted(importlib.metadata.distributions(), key=lambda p: p.metadata['Name'].lower()):
             print(package.metadata['Name'] + '==' + package.version)
+    elif verb == 'pip' and len(args) == 2 and args[0] == 'show':
+        try:
+            meta = importlib.metadata.metadata(args[1])
+        except importlib.metadata.PackageNotFoundError:
+            raise ValueError('Package not installed: ' + args[1])
+        for key in ('Name', 'Version', 'Summary', 'Requires', 'Home-page', 'License'):
+            value = meta.get(key)
+            if value:
+                print(key + ': ' + str(value))
     elif verb == 'pip' and args and args[0] == 'install':
         raise ValueError('Packages are preinstalled; online installation is disabled in the isolated runtime. Use pip list.')
     elif verb == 'help' and not args:

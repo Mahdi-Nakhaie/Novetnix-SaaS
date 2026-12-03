@@ -77,7 +77,16 @@ function hf_search(string $query,int $offset=0): array {
     $want=$offset+16;
     $rows=hf_api('?'.http_build_query(['search'=>$query,'limit'=>$want,'full'=>'true'])); $result=[];
     foreach (array_slice($rows,$offset,16) as $row) if (is_array($row) && hf_public($row)) {
-        try { $result[]=hf_summary($row); } catch (InvalidArgumentException $e) { continue; }
+        try {
+            $summary=hf_summary($row);
+            // Only datasets that advertise a format this runtime can actually
+            // read are listed. A dataset whose files are all parquet, images or
+            // archives would be offered here and then refused by the importer,
+            // which is the dead end the library must not lead a reader into.
+            $formats=array_map('strtolower',array_map('strval',$summary['formats']));
+            if (!array_intersect($formats,['csv','json','txt'])) continue;
+            $result[]=$summary;
+        } catch (InvalidArgumentException $e) { continue; }
     }
     return ['datasets'=>$result,'next'=>count($rows)>=$want?$offset+16:null];
 }

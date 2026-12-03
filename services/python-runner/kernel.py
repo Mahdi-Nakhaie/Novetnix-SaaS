@@ -182,10 +182,10 @@ def collect_images():
 def _repr_png(value):
     """The PNG an object knows how to show itself as, or None.
 
-    This is the protocol a notebook already uses for rich values: a Pillow
-    image carries `_repr_png_`, so `img` as the last expression of a cell
-    shows the picture instead of its `<PIL.Image.Image ...>` repr. The call is
-    guarded because the object is the learner's own code.
+    This is the protocol a notebook already uses for rich values: an object
+    carrying `_repr_png_` is shown as that picture when it is the last
+    expression of a cell, instead of as its repr. The call is guarded because
+    the object is the learner's own code.
     """
     method = getattr(value, '_repr_png_', None)
     if not callable(method):

@@ -141,6 +141,28 @@ function t_post(string $label,string $path,array $fields=[]): array {
 function t_get(string $label,string $path,array $query=[]): array {
     return t_parse(t_curl($label,'GET',$path.($query ? '?'.http_build_query($query) : '')));
 }
+// Several POSTs genuinely in flight at once: one curl process per request in the
+// same shell, then a single wait. The test server runs more than one worker, so
+// two reconnects hitting the endpoint together really are two PHP processes and
+// a race in the session service would show up here instead of being hidden by a
+// serialized queue. Each curl only reads the cookie jar, never writes it.
+function t_post_parallel(string $label,string $path,array $bodies): array {
+    $jobs=[];
+    foreach ($bodies as $index=>$fields) {
+        $file=TEST_T_ROOT.'/parallel-'.$label.'-'.$index;
+        @unlink($file);
+        $cmd='curl -s -k --max-time 60 -b '.escapeshellarg(t_jar($label)).' -X POST';
+        foreach (['csrf'=>t_csrf($label)]+$fields as $key=>$value) $cmd.=' --data-urlencode '.escapeshellarg($key.'='.(string)$value);
+        $cmd.=' -w '.escapeshellarg("\n%{http_code}").' '.escapeshellarg('http://127.0.0.1:'.(getenv('TEST_PORT') ?: '8088').'/'.ltrim($path,'/')).' -H '.escapeshellarg('Host: noventix.local').' > '.escapeshellarg($file);
+        $jobs[]=['file'=>$file,'command'=>$cmd];
+    }
+    $shell='';
+    foreach ($jobs as $job) $shell.=$job['command'].' & ';
+    shell_exec($shell.'wait');
+    $replies=[];
+    foreach ($jobs as $job) $replies[]=t_parse((string)file_get_contents($job['file']));
+    return $replies;
+}
 function t_login(string $label): void {
     $state=t_state($label);
     // The session is created by the PHP process that will use it, through a
@@ -161,6 +183,12 @@ function t_sql(string $sql): void {
 function t_revision(int $project): int {
     $db=new PDO('sqlite:'.TEST_T_DB,null,null,[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION]);
     return (int)$db->query('SELECT revision FROM project_workspaces WHERE project_id='.$project)->fetchColumn();
+}
+function t_count(string $sql,array $params=[]): int {
+    $db=new PDO('sqlite:'.TEST_T_DB,null,null,[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION]);
+    $db->exec('PRAGMA busy_timeout=5000');
+    $statement=$db->prepare($sql); $statement->execute($params);
+    return (int)$statement->fetchColumn();
 }
 function t_expect_error(array $reply,string $needle,string $what): void {
     [$status,$json,$raw]=$reply;
@@ -234,6 +262,19 @@ function t_wait(string $label,int $localId,int $timeout=40): array {
 function t_terminal(string $label,int $project,string $session,string $command): array {
     $run=t_run($label,$project,$session,$command);
     return t_wait($label,(int)$run['local_id']);
+}
+// A stop is only meaningful once the sandbox is really running the command, not
+// while it waits in the queue: waiting for that state makes the case assert the
+// thing it claims instead of racing the container's start.
+function t_running(string $label,int $localId,int $timeout=45): array {
+    $deadline=microtime(true)+$timeout;
+    do {
+        [$status,$json,$raw]=t_get($label,'workspace/run-state',['id'=>$localId]);
+        if ($status!==200) t_fail("run-state $localId: $status $raw");
+        if ($json['state']==='running' || !in_array($json['state'],['queued','cancelling'],true)) return $json;
+        usleep(200000);
+    } while (microtime(true)<$deadline);
+    t_fail("run $localId never started");
 }
 
 // ── cases ───────────────────────────────────────────────────────────────────
@@ -436,6 +477,240 @@ function t_cases(): void {
     [$status,$json,$raw]=t_get('pro2','workspace/run-state',['id'=>$local]);
     t_expect_error([$status,$json,$raw],'پیدا نشد','another user cannot read the run result');
 
+    echo "\nstop — the process dies, the output already printed is kept, the session survives\n";
+    // The new contract of the Stop button: the run is cancelled for real, the
+    // lines it had already written come back, and the session is still usable
+    // afterwards. A stop prints nothing on its own.
+    //
+    // The command prints one line a second, so waiting a few seconds is proof
+    // that output really existed before the stop: the run is then cancelled
+    // while it is still sleeping, and whatever comes back can only have been
+    // read out of the running sandbox. Stopping a process that had not printed
+    // yet would prove nothing either way.
+    $life=t_open('pro',$pro);
+    $run=t_run('pro',$pro,$life,'python -c "import time; [print(\'tick\',i,flush=True) or time.sleep(1) for i in range(1,60)]"');
+    $local=(int)$run['local_id'];
+    t_running('pro',$local);
+    usleep(6000000);
+    [$status,$first]=t_post('pro','workspace/cancel',['id'=>$pro,'revision'=>t_revision($pro),'run_id'=>$local,'session'=>$life]);
+    if ($status!==200) t_fail('stop: '.json_encode($first));
+    // A second press must not break anything: it asks for the same stop again
+    // and the server answers with the state it holds, not with an error.
+    [$status,$second]=t_post('pro','workspace/cancel',['id'=>$pro,'revision'=>t_revision($pro),'run_id'=>$local,'session'=>$life]);
+    if ($status!==200) t_fail('a repeated stop must stay harmless: '.json_encode($second));
+    $out=t_wait('pro',$local);
+    $ticks=preg_match_all('/^tick \d+$/m',(string)$out['stdout']);
+    if ($ticks<2) t_fail('a stopped command lost the output it had printed: '.json_encode($out));
+    if (str_contains((string)$out['stdout'],'tick 1')===false) t_fail('the first line printed before the stop is missing: '.json_encode($out));
+    if ($out['exit_code']!==1) t_fail('a stopped command must report a failure exit code: '.json_encode($out));
+    t_ok('stop → '.$out['state'].', exit '.$out['exit_code'].', and the '.$ticks.' lines printed before the stop are kept');
+    [$status,$reported]=t_post('pro','workspace/terminal-state',['id'=>$pro,'session'=>$life]);
+    if ($status!==200 || ($reported['state'] ?? '')!=='open') t_fail('the stop closed the session: '.json_encode($reported));
+    $out=t_terminal('pro',$pro,$life,'pwd');
+    if ($out['state']!=='succeeded' || trim($out['stdout'])!=='/workspace' || $out['exit_code']!==0) t_fail('a command after a stop: '.json_encode($out));
+    t_ok('after a stop the same session still runs the next command (pwd, exit 0)');
+    t_post('pro','workspace/terminal-close',['id'=>$pro,'revision'=>t_revision($pro),'session'=>$life]);
+
+    echo "\nstop — it kills its own run and no other session's\n";
+    $ownA=t_open('pro',$pro);
+    $ownB=t_open('pro',$pro);
+    $runA=t_run('pro',$pro,$ownA,'python -c "import time; time.sleep(45)"');
+    $runB=t_run('pro',$pro,$ownB,'python -c "import time; time.sleep(4); print(\'alive\')"');
+    t_running('pro',(int)$runA['local_id']);
+    usleep(1000000);
+    [$status,$cancelA]=t_post('pro','workspace/cancel',['id'=>$pro,'revision'=>t_revision($pro),'run_id'=>(int)$runA['local_id'],'session'=>$ownA]);
+    if ($status!==200) t_fail('stop A: '.json_encode($cancelA));
+    $outA=t_wait('pro',(int)$runA['local_id']);
+    $outB=t_wait('pro',(int)$runB['local_id'],90);
+    if ($outA['state']!=='cancelled') t_fail('the stopped run: '.json_encode($outA));
+    if ($outB['state']!=='succeeded' || trim($outB['stdout'])!=='alive') t_fail('stopping one session killed the other session\'s run: '.json_encode($outB));
+    t_ok('stopping session A cancelled its run while session B\'s run completed (alive)');
+    t_post('pro','workspace/terminal-close',['id'=>$pro,'revision'=>t_revision($pro),'session'=>$ownA]);
+    t_post('pro','workspace/terminal-close',['id'=>$pro,'revision'=>t_revision($pro),'session'=>$ownB]);
+
+    echo "\nreconnect — the same session comes back, never a duplicate\n";
+    $resume=t_open('pro',$pro);
+    // A reconnect is just an open with the id this tab remembers.
+    [$status,$again]=t_post('pro','workspace/terminal-open',['id'=>$pro,'revision'=>t_revision($pro),'session'=>$resume]);
+    if ($status!==201 || ($again['id'] ?? '')!==$resume || ($again['resumed'] ?? false)!==true) t_fail('resume: '.json_encode($again));
+    t_ok('opening with the remembered id returns the same session (resumed: true)');
+    // Six reconnects in a row must not insert six rows or spend a plan slot
+    // each: the row is reused while it is open.
+    $before=t_count("SELECT COUNT(*) FROM workspace_terminal_sessions WHERE state='open' AND owner_id=(SELECT user_id FROM projects WHERE id=?)",[$pro]);
+    for ($i=0;$i<6;$i++) {
+        [$status,$again]=t_post('pro','workspace/terminal-open',['id'=>$pro,'revision'=>t_revision($pro),'session'=>$resume]);
+        if ($status!==201 || ($again['id'] ?? '')!==$resume) t_fail('repeated reconnect: '.json_encode($again));
+    }
+    $after=t_count("SELECT COUNT(*) FROM workspace_terminal_sessions WHERE state='open' AND owner_id=(SELECT user_id FROM projects WHERE id=?)",[$pro]);
+    if ($after!==$before) t_fail("six reconnects wrote $after open sessions instead of $before");
+    t_ok('six reconnects in a row reuse the row (open sessions: '.$before.' → '.$after.')');
+    // Two reconnects racing each other, as two real processes at once.
+    $raced=t_post_parallel('pro','workspace/terminal-open',[
+        ['id'=>$pro,'revision'=>t_revision($pro),'session'=>$resume],
+        ['id'=>$pro,'revision'=>t_revision($pro),'session'=>$resume],
+    ]);
+    foreach ($raced as [$status,$json]) {
+        if ($status!==201 || ($json['id'] ?? '')!==$resume) t_fail('a reconnect raced the other: '.$status.' '.json_encode($json));
+    }
+    t_ok('two simultaneous reconnects both answer with the same session');
+    [$status,$listing]=t_post('pro','workspace/terminal-sessions',['id'=>$pro,'revision'=>t_revision($pro)]);
+    if ($status!==200) t_fail('sessions listing: '.$status);
+    $mine=array_values(array_filter($listing['sessions'],static fn(array $row): bool=>$row['id']===$resume));
+    if (count($mine)!==1 || ($mine[0]['state'] ?? '')!=='open') t_fail('the listing: '.json_encode($listing));
+    t_ok('the project\'s session listing shows that session once');
+    // A closed id is not silently reused: the user gets a controlled new
+    // session instead of a page that says connected to nothing.
+    t_post('pro','workspace/terminal-close',['id'=>$pro,'revision'=>t_revision($pro),'session'=>$resume]);
+    [$status,$fresh]=t_post('pro','workspace/terminal-open',['id'=>$pro,'revision'=>t_revision($pro),'session'=>$resume]);
+    if ($status!==201 || ($fresh['id'] ?? '')===$resume || ($fresh['resumed'] ?? true)!==false) t_fail('a closed id must give a new session: '.json_encode($fresh));
+    t_ok('a closed session id is replaced by a new session, never reused silently');
+    t_post('pro','workspace/terminal-close',['id'=>$pro,'revision'=>t_revision($pro),'session'=>$fresh['id']]);
+
+    echo "\nreconnect during a running command — the run survives and the page can resume it\n";
+    $live=t_open('pro',$pro);
+    $run=t_run('pro',$pro,$live,'python -c "import time; time.sleep(5); print(\'kept\')"');
+    $local=(int)$run['local_id'];
+    usleep(1200000);
+    // This is what a page reload reads: the run left in flight by the previous
+    // session, never re-sent and never replayed.
+    [$status,$data]=t_get('pro','workspace/data',['id'=>$pro]);
+    if ($status!==200 || !is_array($data['pending_run'] ?? null)) t_fail('no pending run after a reload: '.json_encode($data['pending_run'] ?? null));
+    if ((int)$data['pending_run']['id']!==$local || $data['pending_run']['entrypoint']!=='noventix_terminal.py') t_fail('pending run: '.json_encode($data['pending_run']));
+    t_ok('a reload during the command still finds it as pending (id '.$local.', noventix_terminal.py)');
+    [$status,$again]=t_post('pro','workspace/terminal-open',['id'=>$pro,'revision'=>t_revision($pro),'session'=>$live]);
+    if ($status!==201 || ($again['id'] ?? '')!==$live || ($again['resumed'] ?? false)!==true) t_fail('reconnect during a run: '.json_encode($again));
+    $out=t_wait('pro',$local);
+    if ($out['state']!=='succeeded' || trim($out['stdout'])!=='kept') t_fail('the run did not survive the reconnect: '.json_encode($out));
+    t_ok('the reconnect returned the same session and the run still settled (kept)');
+    t_post('pro','workspace/terminal-close',['id'=>$pro,'revision'=>t_revision($pro),'session'=>$live]);
+
+    echo "\nfilesystem — the Explorer and the terminal are the same project\n";
+    // Explorer → Terminal: a file saved through the endpoint the editor's Save
+    // button calls is what `cat` reads.
+    [$status,$data]=t_get('pro','workspace/data',['id'=>$pro]);
+    if ($status!==200) t_fail('workspace data: '.$status);
+    $map=$data['files'];
+    $map['explorer.txt']=['kind'=>'file','data'=>base64_encode("from the explorer\n")];
+    [$status,$saved]=t_post('pro','workspace/save',['id'=>$pro,'revision'=>t_revision($pro),'files'=>json_encode($map)]);
+    if ($status!==200) t_fail('a save from the Explorer: '.$status);
+    $sync=t_open('pro',$pro);
+    $out=t_terminal('pro',$pro,$sync,'cat explorer.txt');
+    if (trim($out['stdout'])!=='from the explorer') t_fail('the sandbox did not receive the saved file: '.json_encode($out));
+    t_ok('a file saved in the Explorer is what the terminal reads (Explorer → Terminal)');
+
+    // The epic's own scenario: mkdir, cd, touch in the terminal, write the
+    // Python from the Explorer, run it from the terminal, rename it from the
+    // Explorer and see the new name in the terminal.
+    $out=t_terminal('pro',$pro,$sync,'mkdir final_test');
+    if (trim($out['stdout'])!=='' || $out['exit_code']!==0) t_fail('mkdir final_test: '.json_encode($out));
+    if (!isset($out['files']['final_test'])) t_fail('mkdir did not report the new folder: '.json_encode($out['files'] ?? null));
+    // The panel writes a command's file changes back into the project as soon
+    // as the run settles; the suite does the same before the next command, so
+    // each run works against the tree the browser would really show.
+    [$status,$applied]=t_post('pro','workspace/apply-output',['id'=>$pro,'revision'=>t_revision($pro),'run_id'=>$out['local_id']]);
+    if ($status!==200) t_fail('apply after mkdir: '.json_encode($applied));
+    $out=t_terminal('pro',$pro,$sync,'cd final_test');
+    if (trim($out['stdout'])!=='/workspace/final_test') t_fail('cd final_test: '.json_encode($out));
+    [$status,$state]=t_post('pro','workspace/terminal-state',['id'=>$pro,'session'=>$sync]);
+    if (($state['cwd'] ?? null)!=='final_test') t_fail('the session cwd: '.json_encode($state));
+    [$status,$reopened]=t_post('pro','workspace/terminal-open',['id'=>$pro,'revision'=>t_revision($pro),'session'=>$sync]);
+    if ($status!==201 || ($reopened['cwd'] ?? null)!=='final_test') t_fail('a reconnect lost the working directory: '.json_encode($reopened));
+    t_ok('cd is saved in the session and a reconnect restores it (final_test)');
+    $out=t_terminal('pro',$pro,$sync,'touch main.py');
+    if (!isset($out['files']['final_test/main.py'])) t_fail('touch main.py in final_test: '.json_encode($out['files'] ?? null));
+    [$status,$applied]=t_post('pro','workspace/apply-output',['id'=>$pro,'revision'=>t_revision($pro),'run_id'=>$out['local_id']]);
+    if ($status!==200) t_fail('apply after touch: '.json_encode($applied));
+    [$status,$data]=t_get('pro','workspace/data',['id'=>$pro]);
+    if (!isset($data['files']['final_test/main.py'])) t_fail('the file touch made is not in the Explorer manifest');
+    t_ok('mkdir / cd / touch in the terminal created real project files (Terminal → Explorer)');
+
+    $program="print(\"NOVENTIX_TERMINAL_FILESYSTEM_OK\")\n";
+    $data['files']['final_test/main.py']=['kind'=>'file','data'=>base64_encode($program)];
+    [$status,$saved]=t_post('pro','workspace/save',['id'=>$pro,'revision'=>$data['revision'],'files'=>json_encode($data['files'])]);
+    if ($status!==200) t_fail('saving main.py from the Explorer: '.json_encode($saved));
+    $out=t_terminal('pro',$pro,$sync,'cat main.py');
+    if (trim($out['stdout'])!==trim($program)) t_fail('cat main.py after the Explorer save: '.json_encode($out));
+    $out=t_terminal('pro',$pro,$sync,'python main.py');
+    if ($out['state']!=='succeeded' || trim($out['stdout'])!=='NOVENTIX_TERMINAL_FILESYSTEM_OK' || $out['exit_code']!==0) t_fail('python main.py after the Explorer save: '.json_encode($out));
+    t_ok('the Python saved from the Explorer runs from the terminal → NOVENTIX_TERMINAL_FILESYSTEM_OK');
+
+    // Explorer rename: the same server-side operation the file tree calls.
+    [$status,$renamed]=t_post('pro','workspace/files',['id'=>$pro,'revision'=>t_revision($pro),'operation'=>'rename','parent'=>'','path'=>'final_test/main.py','target'=>'final_test/renamed.py','recursive'=>'0']);
+    if ($status!==200) t_fail('rename from the Explorer: '.json_encode($renamed));
+    $out=t_terminal('pro',$pro,$sync,'ls');
+    if (trim($out['stdout'])!=='renamed.py') t_fail('the terminal does not see the Explorer rename: '.json_encode($out));
+    $out=t_terminal('pro',$pro,$sync,'cat renamed.py');
+    if (trim($out['stdout'])!==trim($program)) t_fail('the renamed file lost its content: '.json_encode($out));
+    t_ok('a rename in the Explorer is the name the terminal lists (Explorer → Terminal)');
+    // And a file the terminal makes shows up in the manifest the tree draws.
+    $out=t_terminal('pro',$pro,$sync,'touch from_terminal.txt');
+    if (!isset($out['files']['final_test/from_terminal.txt'])) t_fail('touch from_terminal.txt: '.json_encode($out['files'] ?? null));
+    [$status,$applied]=t_post('pro','workspace/apply-output',['id'=>$pro,'revision'=>t_revision($pro),'run_id'=>$out['local_id']]);
+    if ($status!==200) t_fail('apply after touch: '.json_encode($applied));
+    [$status,$after]=t_get('pro','workspace/data',['id'=>$pro]);
+    if (!isset($after['files']['final_test/from_terminal.txt'])) t_fail('the file the terminal made is not in the Explorer manifest');
+    t_ok('a file the terminal created appears in the Explorer manifest');
+    t_post('pro','workspace/terminal-close',['id'=>$pro,'revision'=>t_revision($pro),'session'=>$sync]);
+
+    echo "\ncommand coverage — every supported verb through the panel pipeline\n";
+    // Each row is a real run in a real sandbox; a row passes only when its own
+    // output was checked against what the command promises. The pro plan is
+    // full, so one session holds them all.
+    $plans=[
+        ['pwd','pwd',static fn(array $o): bool=>trim($o['stdout'])==='/workspace','the project root',false],
+        ['ls','ls',static fn(array $o): bool=>str_contains($o['stdout'],'main.py')&&str_contains($o['stdout'],'datasets/'),'folders first, then files',false],
+        ['dir','dir',static fn(array $o): bool=>str_contains($o['stdout'],'main.py'),'same as ls',false],
+        ['ls -a','ls -a',static fn(array $o): bool=>!str_contains($o['stdout'],'noventix_terminal.py'),'-a includes dotfiles, never the internal entrypoint',false],
+        ['ls -la','ls -la',static fn(array $o): bool=>str_contains($o['stdout'],'main.py')&&str_contains($o['stdout'],'data.txt'),'-l adds the size of each entry',false],
+        ['tree','tree',static fn(array $o): bool=>str_contains($o['stdout'],'main.py')&&str_contains($o['stdout'],'datasets/'),'the whole project as a tree',false],
+        ['find .','find .',static fn(array $o): bool=>str_contains($o['stdout'],'datasets/course/scores.csv')&&str_contains($o['stdout'],'main.py'),'every path under the project',false],
+        ['find . -name "*.csv"','find . -name "*.csv"',static fn(array $o): bool=>trim($o['stdout'])==='datasets/course/scores.csv','a quoted name pattern',false],
+        ['grep -n <text> <file>','grep -n alpha data.txt',static fn(array $o): bool=>trim($o['stdout'])==='data.txt:1:alpha','the line number and the matching line',false],
+        ['grep <text> <file>','grep beta data.txt',static fn(array $o): bool=>trim($o['stdout'])==='data.txt:beta','without -n no line number',false],
+        ['head -n 1 <file>','head -n 1 data.txt',static fn(array $o): bool=>trim($o['stdout'])==='alpha','the first line',false],
+        ['tail -n 1 <file>','tail -n 1 data.txt',static fn(array $o): bool=>trim($o['stdout'])==='beta','the last line',false],
+        ['wc <file>','wc data.txt',static fn(array $o): bool=>preg_match('/^2 2 11 data\.txt$/',trim($o['stdout']))===1,'lines, words and bytes',false],
+        ['mkdir -p <path>','mkdir -p nested/a/b',static fn(array $o): bool=>isset($o['files']['nested/a/b']),'a nested folder in one command',true],
+        ['ls <dir>','ls nested/a',static fn(array $o): bool=>preg_match('~^b/?$~',trim($o['stdout']))===1,'the folder listing (a folder is marked with /)',false],
+        ['touch <file>','touch nested/a/b/example.txt',static fn(array $o): bool=>isset($o['files']['nested/a/b/example.txt']),'an empty file inside it',true],
+        ['cat <file>','cat nested/a/b/example.txt',static fn(array $o): bool=>trim($o['stdout'])===''&&$o['exit_code']===0,'an empty file reads empty, exit 0',false],
+        ['cp <source> <target>','cp data.txt copy.txt',static fn(array $o): bool=>($o['state']??'')==='succeeded','a real copy',true],
+        ['cat <file> (the copy)','cat copy.txt',static fn(array $o): bool=>trim($o['stdout'])==="alpha\nbeta",'the copy has the source content',false],
+        ['mv <source> <target>','mv copy.txt renamed.txt',static fn(array $o): bool=>($o['state']??'')==='succeeded','a real rename inside the project',true],
+        ['cat <file> (after mv)','cat renamed.txt',static fn(array $o): bool=>trim($o['stdout'])==="alpha\nbeta",'the renamed file keeps its content',false],
+        ['cp "<path with spaces>"','cp data.txt "copy of data.txt"',static fn(array $o): bool=>($o['state']??'')==='succeeded','a quoted target path with a space',true],
+        ['cat "<path with spaces>"','cat "copy of data.txt"',static fn(array $o): bool=>trim($o['stdout'])==="alpha\nbeta",'the quoted path is read back',false],
+        ['cd <dir>','cd nested/a',static fn(array $o): bool=>trim($o['stdout'])==='/workspace/nested/a','the directory is carried to the next command',false],
+        ['pwd (after cd)','pwd',static fn(array $o): bool=>trim($o['stdout'])==='/workspace/nested/a','the session stayed there',false],
+        ['cd ..','cd ..',static fn(array $o): bool=>trim($o['stdout'])==='/workspace/nested','one level up',false],
+        ['cd /workspace','cd /workspace',static fn(array $o): bool=>trim($o['stdout'])==='/workspace','back to the project root',false],
+        ['python --version','python --version',static fn(array $o): bool=>preg_match('/^3\.[0-9]+/',trim($o['stdout']))===1,'the interpreter version',false],
+        ['python3 --version','python3 --version',static fn(array $o): bool=>preg_match('/^3\.[0-9]+/',trim($o['stdout']))===1,'the same interpreter under its other name',false],
+        ['pip list','pip list',static fn(array $o): bool=>str_contains($o['stdout'],'numpy=='),'the preinstalled packages',false],
+        ['python -m pip list','python -m pip list',static fn(array $o): bool=>str_contains($o['stdout'],'numpy=='),'the same list through the interpreter',false],
+        ['pip show <package>','pip show numpy',static fn(array $o): bool=>str_contains($o['stdout'],'Name: numpy')&&str_contains($o['stdout'],'Version:'),'one package\'s metadata',false],
+        ['pip show <missing>','pip show not-a-real-package',static fn(array $o): bool=>$o['exit_code']===2&&str_contains($o['stderr'],'Package not installed'),'an honest failure for a package that is not there',false],
+        ['pip install <package>','pip install numpy',static fn(array $o): bool=>$o['exit_code']===2&&str_contains($o['stderr'],'preinstalled'),'refused: no network, packages are preinstalled',false],
+        ['python -m pip show <package>','python -m pip show numpy',static fn(array $o): bool=>str_contains($o['stdout'],'Name: numpy'),'the same through the interpreter',false],
+        ['python main.py','python main.py',static fn(array $o): bool=>trim($o['stdout'])==='9 10','a project script imports its own modules and datasets',false],
+        ['python -m pytest','python -m pytest',static fn(array $o): bool=>$o['exit_code']===2&&str_contains($o['stderr'],'pytest is not installed'),'an honest refusal, exit 2, not a fake pass',false],
+        ['help','help',static fn(array $o): bool=>str_contains($o['stdout'],'python main.py')&&str_contains($o['stdout'],'pip show'),'the command reference lists what really exists',false],
+        ['type <file>','type data.txt',static fn(array $o): bool=>trim($o['stdout'])==="alpha\nbeta",'the Windows name for cat',false],
+        ['unsupported command','echo hello',static fn(array $o): bool=>$o['exit_code']===2&&str_contains($o['stderr'],'not a shell'),'a shell verb says it is not a shell, exit 2',false],
+        ['stdout and stderr apart','python -c "import sys; print(\'out\'); print(\'err\', file=sys.stderr)"',static fn(array $o): bool=>trim($o['stdout'])==='out'&&trim($o['stderr'])==='err','two separate streams, never merged',false],
+    ];
+    $cover=t_open('pro',$pro);
+    foreach ($plans as [$syntax,$command,$check,$note,$apply]) {
+        $out=t_terminal('pro',$pro,$cover,$command);
+        if ($check($out)!==true) t_fail($syntax.' ('.$command.'): '.json_encode($out));
+        if ($apply) {
+            [$status,$applied]=t_post('pro','workspace/apply-output',['id'=>$pro,'revision'=>t_revision($pro),'run_id'=>$out['local_id']]);
+            if ($status!==200) t_fail('apply after '.$command.': '.json_encode($applied));
+        }
+        t_ok($syntax.' | '.$out['state'].' | exit '.$out['exit_code'].' | '.$note);
+    }
+    t_post('pro','workspace/terminal-close',['id'=>$pro,'revision'=>t_revision($pro),'session'=>$cover]);
+
     echo "\nnotebook challenge — the assessment grades the notebook and pays XP\n";
     $challenge=(int)file_get_contents(TEST_T_ROOT.'/u-pro-challenge');
     // The cases phase speaks HTTP only; the catalogue is read from its file
@@ -518,18 +793,24 @@ function t_cases(): void {
     if ($status!==200 || ($claim['awarded'] ?? false)!==true || (int)($claim['xp'] ?? 0)!==(int)$catalog[1]['xp']) t_fail("claim legacy XP: $status $raw");
     t_ok('the upgraded project pays its catalogue XP: '.$claim['xp']);
 
-    echo "\nnotebook surface — the challenge's assessment button is beside the notebook\n";
-    // The notebook fills the pane, so the editor's runbar is not on screen: the
-    // page itself has to carry the assessment control inside the notebook.
+    echo "\nchallenge surface — the assessment button sits in the runbar above the guide\n";
+    // The control belongs beside «بازخوانی از سرور» in the bar that sits directly
+    // above the challenge guide, on every project surface. The notebook's own
+    // toolbar carries notebook tools only.
     $page=t_curl('pro','GET','dashboard/workspace/'.$challenge);
     if (!preg_match('/<section class="ws-notebook".*?<\/section>/s',$page,$notebookSection)) t_fail('the notebook surface was not rendered on the project page');
-    if (!str_contains($notebookSection[0],'data-ws-action="assess"')) t_fail('the notebook toolbar carries no assessment button');
-    if (!str_contains($notebookSection[0],'ارزیابی چالش')) t_fail('the notebook assessment button has no label');
-    t_ok('the notebook pane carries its own «ارزیابی چالش» button');
+    if (str_contains($notebookSection[0],'data-ws-action="assess"')) t_fail('the notebook toolbar carries the assessment button instead of the runbar');
+    if (!preg_match('/<div class="ws-runbar">.*?<\/div>/s',$page,$runbar)) t_fail('the runbar was not rendered on the challenge page');
+    if (!str_contains($runbar[0],'data-ws-action="assess"')) t_fail('the runbar above the guide carries no assessment button');
+    if (!str_contains($runbar[0],'ارزیابی چالش')) t_fail('the assessment button has no label');
+    if (!str_contains($runbar[0],'data-ws-action="reload"')) t_fail('the assessment button is not beside the reload control');
+    if (strpos($page,$runbar[0])>strpos($page,'class="ws-guide"')) t_fail('the assessment bar is not above the challenge guide');
+    t_ok('«ارزیابی چالش» sits beside «بازخوانی از سرور» directly above the challenge guide');
     $page=t_curl('pro','GET','dashboard/workspace/'.$project);
-    if (!preg_match('/<section class="ws-notebook".*?<\/section>/s',$page,$notebookSection)) t_fail('the notebook surface was not rendered on the Python project page');
-    if (str_contains($notebookSection[0],'data-ws-action="assess"')) t_fail('a Python project offers a notebook assessment button');
-    t_ok('a Python project, graded on main.py, offers no notebook assessment button');
+    if (!preg_match('/<div class="ws-runbar">.*?<\/div>/s',$page,$runbar)) t_fail('the runbar was not rendered on the Python project page');
+    if (str_contains($runbar[0],'data-ws-action="assess"')) t_fail('a Python project offers an assessment button');
+    if (!str_contains($runbar[0],'data-ws-action="reload"')) t_fail('the plain project lost its reload control');
+    t_ok('a Python project, graded on main.py, offers no assessment button but keeps reload');
 
     echo "\nvalidation\n";
     // The catalogue decides the graded file: a notebook may not be handed to

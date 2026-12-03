@@ -245,7 +245,10 @@ if wanted terminal || wanted terminal-ui || wanted terminal-security || wanted h
         # The credentials are already in this script's environment (see
         # load_runner_env) and reach the server only that way: never through
         # argv, where anyone on the host could read them with ps.
-        "$PHP" -S "127.0.0.1:$PORT" -t "$TERM_ROOT/public" >"$WORK/server.log" 2>&1 &
+        # More than one worker, so "two reconnects at the same moment" really
+        # reaches the app as two concurrent requests instead of a serialized
+        # queue that would hide a race in the session service.
+        PHP_CLI_SERVER_WORKERS=4 "$PHP" -S "127.0.0.1:$PORT" -t "$TERM_ROOT/public" >"$WORK/server.log" 2>&1 &
         TERM_SERVER=$!
         sleep 2
         if wanted terminal; then

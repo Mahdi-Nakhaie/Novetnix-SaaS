@@ -121,8 +121,8 @@ echo "\nthe dock carries the runtime panels and the two libraries\n";
 $strip=substr($html,(int)strpos($html,'class="ws-bottom__tabs"'));
 $strip=substr($strip,0,(int)strpos($strip,'</div>'));
 preg_match_all('/data-ws-bt="([a-z]+)"/',$strip,$tabMatch);
-same($tabMatch[1],['terminal','output','problems','versions','datasets','charts','images'],
-    'the dock tab strip is the runtime panels, the two libraries and the two galleries');
+same($tabMatch[1],['terminal','output','problems','versions','datasets','charts'],
+    'the dock tab strip is the runtime panels, the two libraries and the chart gallery');
 ok(str_contains($html,'data-ws-pane="versions"'),'the history view has its pane in the dock');
 ok(str_contains($html,'data-ws-pane="datasets"'),'the dataset library has a dock pane');
 ok(str_contains($html,'class="ws-pane ws-pane--versions"'),'the history pane keeps its own scope class');

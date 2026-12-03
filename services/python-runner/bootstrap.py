@@ -63,7 +63,12 @@ def main():
                                    cwd=root, stdin=subprocess.DEVNULL, stdout=out, stderr=err,
                                    env={'PATH': '/usr/local/bin:/usr/bin', 'HOME': '/tmp',
                                         'MPLBACKEND': 'Agg', 'MPLCONFIGDIR': '/tmp/matplotlib',
-                                        'OPENBLAS_NUM_THREADS': '1', 'OMP_NUM_THREADS': '1'},
+                                        'OPENBLAS_NUM_THREADS': '1', 'OMP_NUM_THREADS': '1',
+                                        # Output goes to a file, so Python would
+                                        # block-buffer it and a long command would
+                                        # show nothing until it finished. A stopped
+                                        # command still keeps what it printed.
+                                        'PYTHONUNBUFFERED': '1'},
                                    start_new_session=True, preexec_fn=child_limits)
         while process.poll() is None:
             if os.fstat(out.fileno()).st_size + os.fstat(err.fileno()).st_size > 131_072:

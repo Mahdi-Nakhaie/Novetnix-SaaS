@@ -42,7 +42,7 @@
     kernel: {state: 'stopped', execution_count: 0}, selected: null,
     canRun: false, runnerReady: false, saveTimer: null, saving: false,
     saveStale: false, dirty: false, fileDirty: false, queue: [], afterRun: null,
-    running: false, pollToken: null, note: '', noteKind: '',
+    running: false, pollToken: null, note: '', noteKind: '', focusAfterLoad: null,
   };
 
   // --- transport ---------------------------------------------------------
@@ -489,6 +489,48 @@
     const area = cellsNode.querySelector('[data-ws-nb-source="' + id + '"]');
     if (area) { area.focus(); select(id); area.scrollIntoView({block: 'nearest'}); }
   }
+  // A project-search hit names a cell and a line inside it. The caret is placed
+  // on that line and the line is selected, so the reader lands on the words the
+  // result showed instead of at the top of the cell.
+  function focusHit(cellIndex, line) {
+    const cell = state.cells[cellIndex];
+    if (!cell) return false;
+    select(cell.id);
+    const area = cellsNode.querySelector('[data-ws-nb-source="' + cell.id + '"]');
+    if (!area) return false;
+    const lines = area.value.split('\n');
+    const row = Math.max(0, Math.min(Number(line || 1) - 1, lines.length - 1));
+    let start = 0;
+    for (let i = 0; i < row; i++) start += lines[i].length + 1;
+    area.focus();
+    area.setSelectionRange(start, start + lines[row].length);
+    area.scrollIntoView({block: 'center'});
+    return true;
+  }
+  // A snippet is inserted into the cell the reader is working in: the selected
+  // cell when it holds code, otherwise a new code cell after it. Nothing is
+  // written to a markdown cell, where Python would be prose.
+  function insertSnippet(text) {
+    let cell = selectedCell();
+    if (!cell || cell.type !== 'code') {
+      addCell('code', cell ? cell.id : null);
+      cell = selectedCell();
+    }
+    if (!cell) return false;
+    const area = cellsNode.querySelector('[data-ws-nb-source="' + cell.id + '"]');
+    if (area) {
+      const start = area.selectionStart ?? area.value.length;
+      const end = area.selectionEnd ?? start;
+      const prefix = start > 0 && area.value[start - 1] !== '\n' ? '\n' : '';
+      area.setRangeText(prefix + text, start, end, 'end');
+      area.focus();
+      cell.source = area.value;
+    } else {
+      cell.source = (cell.source ? cell.source.replace(/\n*$/, '\n') : '') + text;
+    }
+    scheduleSave();
+    return true;
+  }
   function move(id, delta) {
     const index = state.cells.findIndex(cell => cell.id === id);
     const target = index + delta;
@@ -762,6 +804,7 @@
   function reset() {
     clearTimeout(state.saveTimer);
     state.loaded = false;
+    state.focusAfterLoad = null;
     state.revision = 0;
     state.cells = [];
     state.outputs = {};
@@ -839,6 +882,11 @@
         setBusy(false);
       }
       refreshStatus();
+      // A search hit or a snippet that arrived while the document was loading
+      // is applied now that its cells exist.
+      const pendingAction = state.focusAfterLoad;
+      state.focusAfterLoad = null;
+      if (pendingAction) pendingAction();
     } catch (error) {
       state.loaded = false;
       status(error.message, 'error');
@@ -894,7 +942,17 @@
     const detail = event.detail || {};
     if (detail.type === 'open') open(detail.path).catch(error => status(error.message, 'error'));
     else if (detail.type === 'close') close();
-    else if (detail.type === 'save') {
+    else if (detail.type === 'focus') {
+      // The cell list may still be loading when a search result asks for it;
+      // the request waits for the document it belongs to.
+      const apply = () => { if (state.path === detail.path) focusHit(detail.cell, detail.line); };
+      if (state.loaded && state.path === detail.path) apply();
+      else state.focusAfterLoad = apply;
+    } else if (detail.type === 'snippet') {
+      const apply = () => { if (state.path === detail.path) insertSnippet(detail.code); };
+      if (state.loaded && state.path === detail.path) apply();
+      else state.focusAfterLoad = apply;
+    } else if (detail.type === 'save') {
       const reply = detail;
       saveFile().then(answer => reply.resolve(answer)).catch(error => reply.reject(error));
     }

@@ -120,7 +120,7 @@ body.is-panel .panel-body:has(> .ws-shell)>.ws-shell{flex:1 1 auto;min-height:0}
    in the editor ever sits against an edge. The workbench has no fixed floor:
    its height is whatever the shell leaves after the top bar, and the editor row
    keeps the rest of that height once the dock has taken its share. */
-.ws-ide{display:grid;grid-template-columns:var(--ws-activity-w) minmax(0,var(--ws-side-w)) 5px minmax(var(--ws-editor-min),1fr);grid-template-rows:minmax(0,1fr) 5px minmax(0,max(180px,min(var(--ws-dock-h),58%)));gap:0;background:var(--ws-surface);border:1px solid var(--ws-line);border-radius:0;overflow:hidden;min-height:0;flex:1 1 auto;height:auto;box-shadow:var(--ws-shadow-1);direction:rtl}
+.ws-ide{position:relative;display:grid;grid-template-columns:var(--ws-activity-w) minmax(0,var(--ws-side-w)) 5px minmax(var(--ws-editor-min),1fr);grid-template-rows:minmax(0,1fr);gap:0;background:var(--ws-surface);border:1px solid var(--ws-line);border-radius:0;overflow:hidden;min-height:0;flex:1 1 auto;height:auto;box-shadow:var(--ws-shadow-1);direction:rtl;--ws-dock-now:max(180px,min(var(--ws-dock-h),58%))}
 /* The workbench lays its columns in reading order — rail, sidebar, editor — so
    in this right-to-left page the activity bar is the rightmost surface. Every
    panel inside returns to the page's own direction; only the axis of the grid
@@ -130,9 +130,9 @@ body.is-panel .panel-body:has(> .ws-shell)>.ws-shell{flex:1 1 auto;min-height:0}
 .ws-resizer::after{content:'';position:absolute;inset:0;margin:auto;width:2px;height:22px;background:var(--ws-line-strong);border-radius:2px;transition:background var(--ws-fast) var(--ws-ease)}
 .ws-resizer:hover,.ws-resizer:focus-visible,.ws-resizer[data-active=true]{background:var(--ws-primary-soft);outline:none}
 .ws-resizer:hover::after,.ws-resizer:focus-visible::after,.ws-resizer[data-active=true]::after{background:var(--ws-primary)}
-.ws-resizer[data-ws-resize=bottom]{grid-column:4/5;grid-row:2/3;cursor:ns-resize;border:0;border-block:1px solid var(--ws-line)}
+.ws-resizer[data-ws-resize=bottom]{grid-column:4/5;grid-row:1/2;align-self:end;margin-block-end:var(--ws-dock-now);z-index:9;height:5px;cursor:ns-resize;border:0;border-block:1px solid var(--ws-line)}
 .ws-resizer[data-ws-resize=bottom]::after{width:22px;height:2px}
-.ws-resizer[data-ws-resize=sidebar]{grid-column:3/4;grid-row:1/4}
+.ws-resizer[data-ws-resize=sidebar]{grid-column:3/4;grid-row:1/2}
 .ws-ide[data-sidebar=closed]{grid-template-columns:var(--ws-activity-w) 0 0 minmax(0,1fr)}
 .ws-ide[data-sidebar=closed]>.ws-sidebar,.ws-ide[data-sidebar=closed]>.ws-resizer[data-ws-resize=sidebar]{display:none}
 .ws-ide[data-bottom=closed]{grid-template-rows:minmax(0,1fr) 0 0}
@@ -146,16 +146,16 @@ body.is-panel .panel-body:has(> .ws-shell)>.ws-shell{flex:1 1 auto;min-height:0}
    full-height sheet, so the attribute is ignored there instead of collapsing
    the editor behind a panel that covers the screen anyway. */
 @media (min-width:901px){
-  .ws-ide[data-dock-size=minimized]{grid-template-rows:minmax(0,1fr) 5px 42px}
+  .ws-ide[data-dock-size=minimized]{--ws-dock-now:42px}
   .ws-ide[data-dock-size=minimized] .ws-bottom__body{display:none}
-  .ws-ide[data-dock-size=maximized]{grid-template-rows:0 0 minmax(0,1fr)}
+  .ws-ide[data-dock-size=maximized]{--ws-dock-now:100%}
   .ws-ide[data-dock-size=maximized]>.ws-resizer[data-ws-resize=bottom]{display:none}
   .ws-ide[data-dock-size=maximized]>.ws-main{overflow:hidden}
 }
 .ws-shell[data-dragging=true] iframe,.ws-shell[data-dragging=true] textarea{pointer-events:none}
 
 /* Activity bar ---------------------------------------------------------- */
-.ws-activity{grid-column:1/2;grid-row:1/4;display:flex;flex-direction:column;align-items:stretch;gap:0;padding:0;background:var(--ws-sunken);border-inline-end:1px solid var(--ws-line);min-height:0;overflow:auto;scrollbar-width:none}
+.ws-activity{grid-column:1/2;grid-row:1/2;display:flex;flex-direction:column;align-items:stretch;gap:0;padding:0;background:var(--ws-sunken);border-inline-end:1px solid var(--ws-line);min-height:0;overflow:auto;scrollbar-width:none}
 .ws-activity::-webkit-scrollbar{display:none}
 /* Icon rail. The brief fixes two things here: the entries carry no permanent
    label, and the rail itself is square. Every entry is a full-width 48px
@@ -189,7 +189,7 @@ body.is-panel .panel-body:has(> .ws-shell)>.ws-shell{flex:1 1 auto;min-height:0}
 }
 
 /* Sidebar --------------------------------------------------------------- */
-.ws-sidebar{grid-column:2/3;grid-row:1/4;display:flex;flex-direction:column;min-width:0;min-height:0;background:var(--ws-sunken);overflow:hidden}
+.ws-sidebar{grid-column:2/3;grid-row:1/2;display:flex;flex-direction:column;min-width:0;min-height:0;background:var(--ws-sunken);overflow:hidden}
 .ws-sidebar__head{display:flex;align-items:center;gap:var(--ws-space-2);padding:var(--ws-space-3) var(--ws-space-3) var(--ws-space-2);border-bottom:1px solid var(--ws-line)}
 .ws-sidebar__title{flex:1;min-width:0;font-size:1.0625rem;font-weight:700;letter-spacing:.02em;color:var(--ws-text);margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}
 .ws-sidebar__collapse{display:grid;place-items:center;width:26px;height:26px;padding:0;border:0;background:transparent;color:var(--ws-muted);border-radius:var(--ws-radius-sm);cursor:pointer}
@@ -202,10 +202,17 @@ body.is-panel .panel-body:has(> .ws-shell)>.ws-shell{flex:1 1 auto;min-height:0}
    the reading edge. */
 .ws-side-view .ws-section-heading{justify-content:center;text-align:center}
 .ws-side-view .ws-micro-label{text-align:center}
-.ws-side-search{display:grid;gap:var(--ws-space-2);padding:var(--ws-space-3);border:1px solid var(--ws-line);border-radius:var(--ws-radius);background:var(--ws-surface)}
-.ws-side-search label{display:grid;gap:var(--ws-space-1);font-size:0.875rem;color:var(--ws-muted)}
+.ws-side-search{display:grid;gap:var(--ws-space-2);padding:var(--ws-space-3);border:1px solid var(--ws-line);border-radius:var(--ws-radius);background:var(--ws-surface);min-width:0}
+.ws-side-search label{display:grid;gap:var(--ws-space-1);font-size:0.9375rem;color:var(--ws-muted)}
 .ws-side-search label.ws-check{display:inline-flex;align-items:center;justify-self:start;gap:.45rem;color:var(--ws-text-2)}
-.ws-side-search input[type=text],.ws-side-search input:not([type]){min-height:36px;padding:.35rem .55rem;border:1px solid var(--ws-line-strong);border-radius:var(--ws-radius-sm);background:var(--ws-surface);color:var(--ws-text);font:0.875rem var(--ws-font-code)}
+/* The search field spans the whole view. Its placeholder is the description of
+   what it searches and is set in the brand face, aligned to the reading edge,
+   the way the panel's own copy is. */
+.ws-side-search__caption{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+.ws-side-search__input{width:100%;min-width:0;box-sizing:border-box;min-height:40px;padding:.4rem .65rem;border:1px solid var(--ws-line-strong);border-radius:var(--ws-radius-sm);background:var(--ws-surface);color:var(--ws-text);font-family:Estedad,Vazirmatn,var(--ws-font-ui);font-size:1rem;text-align:right}
+.ws-side-search__input::placeholder{font-family:Estedad,Vazirmatn,var(--ws-font-ui);color:var(--ws-muted);opacity:1;text-align:right}
+.ws-side-search__case{font-size:0.9375rem}
+.ws-side-search__go{justify-self:stretch;min-height:38px}
 .ws-side-search__status{margin:0;font-size:0.875rem;line-height:1.8;color:var(--ws-muted);min-height:1.4em}
 .ws-side-search__status[data-state=error]{color:var(--ws-danger)}
 .ws-side-search__results{max-height:none}
@@ -255,12 +262,15 @@ body.is-panel .panel-body:has(> .ws-shell)>.ws-shell{flex:1 1 auto;min-height:0}
 .ws-tree button small{flex:0 0 auto;color:var(--ws-accent);font:600 0.875rem var(--font-body,inherit)}
 .ws-tree-caret{flex:0 0 1rem}
 .ws-tree-rename{width:100%;padding:.2rem .4rem;border:1px solid var(--ws-primary);border-radius:6px;background:var(--ws-surface);color:var(--ws-text);font:0.875rem ui-monospace,monospace;direction:ltr;text-align:left}
-.ws-create{display:grid;gap:.45rem;padding:.6rem;border:1px solid var(--ws-primary-line);border-radius:8px;background:var(--ws-surface)}
-.ws-create label{display:grid;gap:.25rem;font-size:0.875rem;color:var(--ws-muted)}
-.ws-create input{padding:.35rem .5rem;border:1px solid var(--ws-line-strong);border-radius:6px;background:var(--ws-surface);color:var(--ws-text);font:0.875rem ui-monospace,monospace}
+/* The create form lives in the sidebar, which is narrow. Every part of it is
+   therefore allowed to shrink: a field or a button that keeps its intrinsic
+   width is what pushed the actions out of the box and off the panel. */
+.ws-create{display:grid;gap:.45rem;padding:.6rem;border:1px solid var(--ws-primary-line);border-radius:8px;background:var(--ws-surface);min-width:0}
+.ws-create label{display:grid;gap:.25rem;font-size:0.9375rem;color:var(--ws-muted);min-width:0}
+.ws-create input{width:100%;min-width:0;box-sizing:border-box;padding:.35rem .5rem;border:1px solid var(--ws-line-strong);border-radius:6px;background:var(--ws-surface);color:var(--ws-text);font:0.9375rem ui-monospace,monospace}
 .ws-create-hint{margin:0;font-size:0.875rem;line-height:1.7;color:var(--ws-muted);min-height:1.2em}
-.ws-create-actions{display:flex;gap:.4rem}
-.ws-create-actions .ws-tool{flex:1}
+.ws-create-actions{display:flex;gap:.4rem;flex-wrap:wrap;min-width:0}
+.ws-create-actions .ws-tool{flex:1 1 0;min-width:0;justify-content:center}
 /* One link out of the panel, drawn as a control rather than as a word in the
    margin: the same full width as the buttons above it, centred, and with the
    icon the challenges page carries in the rail so the destination is obvious. */
@@ -383,7 +393,10 @@ body.is-panel .panel-body:has(> .ws-shell)>.ws-shell{flex:1 1 auto;min-height:0}
    browser maps clicks into, so its box must be identical to the text the
    reader sees — same origin, same width, same height. A textarea given a
    height of its own would clip its text and answer clicks for offsets that
-   are no longer on screen, which is how a caret lands on the wrong character. */
+   are no longer on screen, which is how a caret lands on the wrong character.
+   The paint ends with a zero-width space rather than a newline (see the
+   editor script), so both layers end on the same row, and the area is grown
+   to the visible height so the empty rows under a short file stay clickable. */
 .ws-code-area{position:relative;flex:0 0 auto;width:max-content;min-width:100%;min-height:100%;display:block}
 .ws-highlight,.ws-code-area textarea{margin:0;padding:12px 16px;border:0;font:var(--ws-code-size)/var(--ws-line-height) ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;tab-size:var(--ws-tab-size,4);letter-spacing:0;word-spacing:0;font-kerning:none;font-variant-ligatures:none;font-synthesis:none;white-space:pre;overflow-wrap:normal}
 /* The token layer is a <code> inside the <pre>. Without this rule the browser's
@@ -445,7 +458,7 @@ body.is-panel .panel-body:has(> .ws-shell)>.ws-shell{flex:1 1 auto;min-height:0}
    under the sidebar and the editor, which is where the work it reports on is,
    and leaves the rail whole. On a phone the panel is an absolute sheet, so the
    column has no effect there. */
-.ws-bottom{grid-row:3/4;grid-column:4/5;display:flex;flex-direction:column;min-height:0;background:var(--ws-surface);border:0;border-top:0;min-width:0}
+.ws-bottom{grid-row:1/2;grid-column:4/5;align-self:end;z-index:8;display:flex;flex-direction:column;height:var(--ws-dock-now);min-height:0;max-height:100%;background:var(--ws-surface);border:0;border-top:1px solid var(--ws-line);box-shadow:0 -12px 28px -22px rgba(40,18,62,.55);min-width:0}
 .ws-bottom__tabs{display:flex;align-items:center;gap:.15rem;overflow-x:auto;border-bottom:1px solid var(--ws-line);background:var(--ws-sunken);min-height:42px;padding-inline:.4rem;scrollbar-width:thin}
 .ws-bottom__tabs [role=tab]{display:inline-flex;align-items:center;gap:.35rem;padding:.4rem .8rem;border:0;border-bottom:2px solid transparent;background:transparent;color:var(--ws-muted);font:inherit;font-size:1rem;cursor:pointer;white-space:nowrap;min-height:42px}
 .ws-bottom__tabs [role=tab]:hover{color:var(--ws-text)}
@@ -483,12 +496,24 @@ body.is-panel .panel-body:has(> .ws-shell)>.ws-shell{flex:1 1 auto;min-height:0}
 .ws-term-badge[data-state=open]{color:var(--t-green)}
 .ws-term-badge[data-state=open]::before{background:#5FC48F;box-shadow:0 0 0 3px rgba(95,196,143,.16)}
 .ws-term-badge[data-state=closed]::before{background:#C7A25B}
+/* A command running is the one state worth a live mark: the dot pulses while the
+   sandbox works, so "in progress" reads at a glance and not only as a word. */
+.ws-term-badge[data-state=running]{color:var(--t-purple)}
+.ws-term-badge[data-state=running]::before{background:#B79CF0;animation:ws-term-pulse 1.2s ease-in-out infinite}
+.ws-term-badge[data-state=stopping]{color:#C7A25B}
+.ws-term-badge[data-state=stopping]::before{background:#C7A25B;animation:ws-term-pulse .8s ease-in-out infinite}
+@keyframes ws-term-pulse{0%,100%{opacity:1}50%{opacity:.25}}
+@media (prefers-reduced-motion:reduce){.ws-term-badge[data-state=running]::before,.ws-term-badge[data-state=stopping]::before{animation:none}}
 .ws-term-meta-line{display:inline-flex;align-items:center;gap:.7rem;color:var(--t-muted);flex-wrap:wrap;font-size:0.875rem}
 .ws-term-fact{display:inline-flex;align-items:center;gap:.3rem;white-space:nowrap}
 .ws-term-fact+.ws-term-fact{padding-inline-start:.7rem;border-inline-start:1px solid var(--t-line)}
 .ws-term-meta-line b{color:var(--t-text);font-weight:600}
 .ws-term-meta-line [data-ws-term-process][data-state=running]{color:var(--t-purple)}
+.ws-term-meta-line [data-ws-term-process][data-state=stopping]{color:#C7A25B}
+.ws-term-meta-line [data-ws-term-process][data-state=connected]{color:var(--t-green)}
 .ws-term-meta-line [data-ws-term-process][data-state=error]{color:var(--t-red)}
+.ws-term-meta-line [data-ws-term-process][data-state=connecting],
+.ws-term-meta-line [data-ws-term-process][data-state=reconnecting]{color:var(--t-muted)}
 .ws-term-actions{margin-inline-start:auto;display:flex;align-items:center;gap:.3rem;flex-wrap:wrap}
 .ws-pane--term .ws-tool{min-height:30px;padding:.25rem .7rem;border:1px solid var(--t-line);border-radius:7px;background:var(--t-raised);color:var(--t-text-2);font-size:0.875rem}
 .ws-pane--term .ws-tool:hover:not(:disabled){border-color:#6A4EA0;background:#3A3147;color:#fff}
@@ -559,7 +584,11 @@ body.is-panel .panel-body:has(> .ws-shell)>.ws-shell{flex:1 1 auto;min-height:0}
 .ws-budget{font-size:0.875rem;color:var(--ws-muted);white-space:nowrap}
 .ws-budget[data-state=empty]{color:var(--ws-danger)}
 .ws-budget[data-state=none]{opacity:.7}
-.ws-outbar .ws-tool{margin-inline-start:auto}
+/* The three output actions are one group at the reading end of the bar: they
+   sit beside each other with one gap, instead of each carrying its own auto
+   margin and being pushed to a different corner. */
+.ws-outbar__actions{display:flex;align-items:center;gap:.4rem;flex-wrap:wrap;margin-inline-start:auto}
+.ws-outbar__actions .ws-tool{margin-inline-start:0}
 .ws-runtime{margin:0;padding:.3rem .6rem;border:1px solid var(--ws-line);border-radius:6px;background:var(--ws-sunken);color:var(--ws-muted);font:0.875rem/1.7 ui-monospace,monospace;direction:ltr;text-align:left;overflow-wrap:anywhere;max-height:3.4rem;overflow:auto}
 .ws-runtime[data-state=ready]{color:var(--ws-ok)}
 .ws-runtime[data-state=offline]{color:#6B4C00;border-color:var(--ws-accent-line);background:var(--ws-accent-soft)}
@@ -651,10 +680,10 @@ button.ws-problem:hover,button.ws-problem:focus-visible{background:var(--ws-seco
 .ws-versions__head{display:flex;align-items:flex-start;justify-content:space-between;gap:.6rem 1rem;flex-wrap:wrap;padding-bottom:.8rem;border-bottom:1px solid var(--ws-line)}
 .ws-versions__title{display:grid;gap:.15rem;min-width:0}
 .ws-versions__title h2{font-size:1.5rem;font-weight:700;line-height:1.45;letter-spacing:-.01em}
-.ws-versions__lead{margin:.1rem 0 0;font-size:.875rem;line-height:1.8;color:var(--ws-muted);max-width:64ch}
+.ws-versions__lead{margin:.1rem 0 0;font-size:.9375rem;line-height:1.8;color:var(--ws-muted);max-width:64ch}
 .ws-versions__tools{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;justify-content:flex-end}
 .ws-versions__tools .ws-tool{min-height:36px;font-size:.9375rem}
-.ws-versions-status{margin:0;font-size:.875rem;line-height:1.7;color:var(--ws-muted);flex:1 1 12rem;min-height:1.4em}
+.ws-versions-status{margin:0;font-size:.9375rem;line-height:1.7;color:var(--ws-muted);flex:1 1 12rem;min-height:1.4em}
 .ws-versions-status[data-state=error]{color:var(--ws-danger)}
 .ws-versions-status[data-state=loading]::before{content:'';display:inline-block;width:.6em;height:.6em;margin-inline-end:.45em;border-radius:50%;border:2px solid var(--ws-line-strong);border-top-color:var(--ws-primary);animation:ws-spin .8s linear infinite;vertical-align:-1px}
 .ws-versions__body{display:grid;grid-template-columns:minmax(15rem,19rem) minmax(0,1fr);gap:.9rem;min-height:0;align-items:start}
@@ -679,7 +708,7 @@ button.ws-problem:hover,button.ws-problem:focus-visible{background:var(--ws-seco
 .ws-commit-button:focus-visible{outline:2px solid var(--ws-primary);outline-offset:1px}
 .ws-commit-main{display:grid;gap:.3rem;min-width:0}
 .ws-commit-message{font-size:1rem;font-weight:600;line-height:1.7;color:var(--ws-text);overflow-wrap:anywhere}
-.ws-commit-meta{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;font-size:.875rem;line-height:1.7;color:var(--ws-muted)}
+.ws-commit-meta{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;font-size:.9375rem;line-height:1.7;color:var(--ws-muted)}
 .ws-commit-ref{font:500 .875rem/1.6 'JetBrains Mono',ui-monospace,SFMono-Regular,Consolas,monospace;direction:ltr;padding:.02rem .4rem;border:1px solid var(--ws-line);border-radius:5px;background:var(--ws-sunken);color:var(--ws-text-2)}
 .ws-commit-chevron{color:var(--ws-muted);font-size:1.1rem;line-height:1;transition:color .14s ease,transform .14s ease}
 .ws-commit-button:hover .ws-commit-chevron{color:var(--ws-primary-strong)}
@@ -701,10 +730,10 @@ button.ws-problem:hover,button.ws-problem:focus-visible{background:var(--ws-seco
 .ws-commit-detail__actions{display:flex;align-items:center;gap:.4rem;flex-wrap:wrap}
 .ws-commit-detail__actions .ws-tool{min-height:36px;font-size:.9375rem}
 .ws-commit-facts{display:grid;grid-template-columns:auto minmax(0,1fr);gap:.45rem 1rem;margin:0;padding:.75rem .85rem;border:1px solid var(--ws-line);border-radius:10px;background:var(--ws-sunken);font-size:.875rem}
-.ws-commit-facts dt{font-size:.875rem;line-height:1.7;color:var(--ws-muted)}
-.ws-commit-facts dd{margin:0;font-size:.875rem;line-height:1.7;color:var(--ws-text);overflow-wrap:anywhere}
+.ws-commit-facts dt{font-size:.9375rem;line-height:1.7;color:var(--ws-muted)}
+.ws-commit-facts dd{margin:0;font-size:.9375rem;line-height:1.7;color:var(--ws-text);overflow-wrap:anywhere}
 .ws-commit-facts dd[dir=ltr]{font-family:'JetBrains Mono',ui-monospace,SFMono-Regular,Consolas,monospace;direction:ltr;text-align:start}
-.ws-commit-snapshot{display:flex;align-items:flex-start;gap:.5rem;margin:0;padding:.55rem .75rem;border:1px solid var(--ws-line);border-inline-start:3px solid var(--ws-secondary);border-radius:8px;background:var(--ws-sunken);font-size:.875rem;line-height:1.85;color:var(--ws-text-2)}
+.ws-commit-snapshot{display:flex;align-items:flex-start;gap:.5rem;margin:0;padding:.55rem .75rem;border:1px solid var(--ws-line);border-inline-start:3px solid var(--ws-secondary);border-radius:8px;background:var(--ws-sunken);font-size:.9375rem;line-height:1.85;color:var(--ws-text-2)}
 .ws-commit-snapshot::before{content:'i';flex:0 0 auto;display:grid;place-items:center;width:20px;height:20px;margin-top:.15rem;border-radius:50%;background:var(--ws-secondary-soft);color:var(--ws-secondary);font:700 .875rem/1 ui-monospace,monospace;text-transform:uppercase}
 .ws-commit-snapshot[data-state=ok]{border-color:var(--ws-ok-line);border-inline-start-color:var(--ws-ok);background:var(--ws-ok-soft);color:#145C39}
 .ws-commit-snapshot[data-state=ok]::before{content:'✓';background:transparent;color:var(--ws-ok);font-size:.875rem}
@@ -724,7 +753,7 @@ button.ws-problem:hover,button.ws-problem:focus-visible{background:var(--ws-seco
 .ws-compare{display:flex;flex-direction:column;gap:.9rem;padding:.95rem 1rem;border:1px solid var(--ws-line);border-radius:12px;background:var(--ws-surface);min-width:0;box-shadow:0 1px 2px #28123E0A}
 .ws-compare__head{display:flex;align-items:baseline;justify-content:space-between;gap:.4rem 1rem;flex-wrap:wrap;padding-bottom:.7rem;border-bottom:1px solid var(--ws-line)}
 .ws-compare__head h3{font-size:1.25rem;font-weight:700}
-.ws-compare__hint{margin:0;font-size:.875rem;line-height:1.8;color:var(--ws-muted);flex:1 1 16rem}
+.ws-compare__hint{margin:0;font-size:.9375rem;line-height:1.8;color:var(--ws-muted);flex:1 1 16rem}
 .ws-compare__hint[data-state=error]{color:var(--ws-danger)}
 .ws-compare__bar{display:flex;align-items:flex-end;gap:.6rem;flex-wrap:wrap}
 .ws-compare__field{display:flex;flex-direction:column;gap:.35rem;font-size:.875rem;font-weight:600;color:var(--ws-text-2);min-width:0;flex:1 1 13rem}
@@ -789,19 +818,19 @@ body.nv-js.is-panel .ws-toolbar .nv-select__caret svg{width:14px;height:14px}
 .ws-change-path{font:500 .875rem/1.7 'JetBrains Mono',ui-monospace,SFMono-Regular,Consolas,monospace;direction:ltr;text-align:start;overflow-wrap:anywhere;color:var(--ws-text)}
 .ws-change-from{font:400 .875rem/1.7 'JetBrains Mono',ui-monospace,SFMono-Regular,Consolas,monospace;color:var(--ws-muted);overflow-wrap:anywhere}
 .ws-change-size{font-size:.875rem;color:var(--ws-muted)}
-.ws-change-tag{flex:0 0 auto;font-size:.875rem;font-weight:600;line-height:1.6;padding:.05rem .5rem;border-radius:999px;border:1px solid var(--ws-line);background:var(--ws-sunken);color:var(--ws-text-2);white-space:nowrap}
+.ws-change-tag{flex:0 0 auto;font-size:.9375rem;font-weight:600;line-height:1.6;padding:.05rem .5rem;border-radius:999px;border:1px solid var(--ws-line);background:var(--ws-sunken);color:var(--ws-text-2);white-space:nowrap}
 .ws-change-tag[data-status=added]{color:#145C39;border-color:var(--ws-ok-line);background:var(--ws-ok-soft)}
 .ws-change-tag[data-status=deleted]{color:#7A1D14;border-color:var(--ws-danger-line);background:var(--ws-danger-soft)}
 .ws-change-tag[data-status=modified]{color:#6B4C00;border-color:var(--ws-accent-line);background:var(--ws-accent-soft)}
 .ws-change-tag[data-status=renamed]{color:#3F4B57;border-color:var(--ws-secondary-line);background:var(--ws-secondary-soft)}
-.ws-change-empty{margin:0;padding:.9rem .75rem;font-size:.875rem;line-height:1.8;color:var(--ws-muted);text-align:center}
-.ws-compare__note{margin:0;font-size:.875rem;line-height:1.8;color:var(--ws-muted)}
+.ws-change-empty{margin:0;padding:.9rem .75rem;font-size:.9375rem;line-height:1.8;color:var(--ws-muted);text-align:center}
+.ws-compare__note{margin:0;font-size:.9375rem;line-height:1.8;color:var(--ws-muted)}
 
 /* D. File diff ----------------------------------------------------------- */
 .ws-compare__diff{display:flex;flex-direction:column;gap:.5rem;min-width:0}
 .ws-compare__diff-head{display:flex;align-items:center;justify-content:space-between;gap:.4rem;flex-wrap:wrap;min-height:1.9rem}
 .ws-compare__diff-head h4{margin:0;font:600 .875rem/1.7 'JetBrains Mono',ui-monospace,SFMono-Regular,Consolas,monospace;overflow-wrap:anywhere}
-.ws-compare__diff-status{margin:0;font-size:.875rem;line-height:1.8;color:var(--ws-muted);min-height:1.3em}
+.ws-compare__diff-status{margin:0;font-size:.9375rem;line-height:1.8;color:var(--ws-muted);min-height:1.3em}
 .ws-diff-view{overflow:auto;max-height:none;border:1px solid var(--ws-line);border-radius:10px;background:var(--ws-surface);direction:ltr;scrollbar-width:thin}
 .ws-diff-view::-webkit-scrollbar{width:10px;height:10px}
 .ws-diff-view::-webkit-scrollbar-thumb{background:var(--ws-line-strong);border-radius:6px;border:2px solid var(--ws-surface)}
@@ -836,7 +865,7 @@ body.nv-js.is-panel .ws-toolbar .nv-select__caret svg{width:14px;height:14px}
 .ws-version-detail{display:flex;flex-direction:column;gap:.6rem;min-width:0;padding:.9rem 1rem;border:1px solid var(--ws-line);border-radius:12px;background:var(--ws-surface)}
 .ws-version-detail-head{display:flex;align-items:center;justify-content:space-between;gap:.5rem;flex-wrap:wrap}
 .ws-version-detail-head h3{font-size:1.125rem;font-weight:700;line-height:1.6}
-.ws-version-badge{font-size:.875rem;font-weight:600;line-height:1.6;padding:.05rem .55rem;border-radius:999px;border:1px solid var(--ws-line);background:var(--ws-sunken);color:var(--ws-muted)}
+.ws-version-badge{font-size:.9375rem;font-weight:600;line-height:1.6;padding:.05rem .55rem;border-radius:999px;border:1px solid var(--ws-line);background:var(--ws-sunken);color:var(--ws-muted)}
 .ws-version-badge:empty{display:none}
 .ws-version-badge[data-current=true]{color:var(--ws-ok);border-color:var(--ws-ok-line);background:var(--ws-ok-soft)}
 .ws-version-files{display:flex;flex-wrap:wrap;gap:.35rem}
@@ -858,7 +887,7 @@ body.nv-js.is-panel .ws-toolbar .nv-select__caret svg{width:14px;height:14px}
 .ws-restore-button{min-height:40px;padding:.3rem 1rem;border:1px solid var(--ws-primary);border-radius:8px;background:var(--ws-primary);color:#fff;font:inherit;font-size:1rem;font-weight:600;cursor:pointer;transition:background-color .14s ease}
 .ws-restore-button:hover:not(:disabled){background:var(--ws-primary-strong)}
 .ws-restore-button:disabled{opacity:.45;cursor:not-allowed}
-.ws-version-restore-note{margin:0;font-size:.875rem;line-height:1.8;color:var(--ws-muted);max-width:62ch}
+.ws-version-restore-note{margin:0;font-size:.9375rem;line-height:1.8;color:var(--ws-muted);max-width:62ch}
 .ws-restore-dialog{width:min(540px,calc(100vw - 2rem));padding:0;border:1px solid var(--ws-line-strong);border-radius:14px;background:var(--ws-surface);color:var(--ws-text);direction:rtl;text-align:right;box-shadow:0 24px 60px -24px #28123E55}
 .ws-restore-dialog::backdrop{background:#28123E66}
 .ws-restore-dialog form{padding:1.2rem 1.3rem}
@@ -931,9 +960,9 @@ body.nv-js.is-panel .ws-toolbar .nv-select__caret svg{width:14px;height:14px}
 .ws-resources__status[data-state=loading]::before{content:'';display:inline-block;width:.6em;height:.6em;margin-inline-end:.45em;border-radius:50%;border:2px solid var(--ws-line-strong);border-top-color:var(--ws-primary);animation:ws-spin .8s linear infinite;vertical-align:-1px}
 .ws-meter-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:.6rem}
 .ws-meter{display:flex;flex-direction:column;align-items:center;gap:.25rem;padding:.85rem .9rem;border:1px solid var(--ws-line);border-radius:10px;background:var(--ws-surface);min-width:0;text-align:center}
-.ws-meter__label{margin:0;font-size:0.875rem;font-weight:500;color:var(--ws-muted);text-align:center}
+.ws-meter__label{margin:0;font-size:0.9375rem;font-weight:500;color:var(--ws-muted);text-align:center}
 .ws-meter__value{margin:0;font:700 1.375rem/1.35 var(--ws-font-code);color:var(--ws-text);overflow-wrap:anywhere}
-.ws-meter__cap{margin:0;font-size:0.875rem;line-height:1.7;color:var(--ws-muted)}
+.ws-meter__cap{margin:0;font-size:0.9375rem;line-height:1.7;color:var(--ws-muted)}
 .ws-meter__bar{width:100%;height:6px;margin-top:.15rem;border-radius:999px;background:var(--ws-secondary-soft);overflow:hidden}
 .ws-meter__fill{display:block;height:100%;width:0;background:var(--ws-primary);border-radius:inherit;transition:width .4s var(--ws-ease)}
 .ws-meter[data-state=warn] .ws-meter__fill{background:var(--ws-accent)}
@@ -941,7 +970,7 @@ body.nv-js.is-panel .ws-toolbar .nv-select__caret svg{width:14px;height:14px}
 .ws-meter[data-state=full] .ws-meter__value{color:var(--ws-danger)}
 .ws-meter[data-state=none] .ws-meter__bar,.ws-meter[data-state=live] .ws-meter__bar{display:none}
 .ws-meter[data-state=live] .ws-meter__value{direction:ltr;text-align:start}
-.ws-meter__note{margin:.1rem 0 0;font-size:0.875rem;line-height:1.7;color:var(--ws-muted)}
+.ws-meter__note{margin:.1rem 0 0;font-size:0.9375rem;line-height:1.7;color:var(--ws-muted)}
 .ws-plan-card{display:flex;flex-direction:column;gap:.35rem;padding:.9rem 1rem;border:1px solid var(--ws-line-strong);border-radius:10px;background:var(--ws-surface)}
 .ws-plan-card[data-state=active]{border-color:var(--ws-primary-line);background:var(--ws-primary-soft)}
 .ws-plan-card__head{display:flex;align-items:center;justify-content:space-between;gap:.6rem;flex-wrap:wrap}
@@ -951,13 +980,13 @@ body.nv-js.is-panel .ws-toolbar .nv-select__caret svg{width:14px;height:14px}
 .ws-plan-card[data-state=expired] .ws-plan-card__state{background:var(--ws-danger-soft);color:var(--ws-danger)}
 .ws-plan-card__facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,120px),1fr));gap:.35rem .8rem;margin:.2rem 0 0}
 .ws-plan-card__facts div{min-width:0}
-.ws-plan-card__facts dt{font-size:0.875rem;color:var(--ws-muted)}
-.ws-plan-card__facts dd{margin:0;font-size:0.875rem;font-weight:600;color:var(--ws-text)}
-.ws-plan-card__note{margin:0;font-size:0.875rem;line-height:1.8;color:var(--ws-muted)}
+.ws-plan-card__facts dt{font-size:0.9375rem;color:var(--ws-muted)}
+.ws-plan-card__facts dd{margin:0;font-size:0.9375rem;font-weight:600;color:var(--ws-text)}
+.ws-plan-card__note{margin:0;font-size:0.9375rem;line-height:1.8;color:var(--ws-muted)}
 .ws-resource-facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:.4rem .8rem;margin:0}
 .ws-resource-facts div{min-width:0}
-.ws-resource-facts dt{font-size:0.875rem;color:var(--ws-muted)}
-.ws-resource-facts dd{margin:0;font-size:0.875rem;font-weight:600;color:var(--ws-text);overflow-wrap:anywhere}
+.ws-resource-facts dt{font-size:0.9375rem;color:var(--ws-muted)}
+.ws-resource-facts dd{margin:0;font-size:0.9375rem;font-weight:600;color:var(--ws-text);overflow-wrap:anywhere}
 .ws-resource-facts dd[data-state=locked]{color:var(--ws-muted);font-weight:400}
 .ws-resources__foot{display:flex;align-items:center;justify-content:space-between;gap:.5rem;margin-top:auto}
 
@@ -1015,7 +1044,7 @@ body.nv-js.is-panel .ws-toolbar .nv-select__caret svg{width:14px;height:14px}
    panel is Persian; only the "no description" note is Persian and stays right. */
 .ws-dataset-head{display:flex;align-items:center;justify-content:space-between;gap:.6rem;min-width:0;flex-wrap:wrap}
 .ws-dataset-title{margin:0;flex:0 1 auto;min-width:0;font:600 1.0625rem/1.6 ui-monospace,monospace;color:var(--ws-text);overflow-wrap:anywhere;text-align:left}
-.ws-dataset-source{flex:0 0 auto;display:inline-flex;align-items:center;padding:.3rem .75rem;border:1px solid var(--ws-line-strong);border-radius:6px;background:var(--ws-surface);color:var(--ws-primary);font-size:0.875rem;font-weight:600;text-decoration:none;white-space:nowrap}
+.ws-dataset-source{flex:0 0 auto;display:inline-flex;align-items:center;padding:.3rem .75rem;border:1px solid var(--ws-line-strong);border-radius:6px;background:var(--ws-surface);color:var(--ws-primary);font-size:0.9375rem;font-weight:600;text-decoration:none;white-space:nowrap}
 .ws-dataset-source:hover{background:var(--ws-primary-soft);border-color:var(--ws-primary)}
 .ws-dataset-description{margin:0;color:var(--ws-text-2);font-size:0.9375rem;line-height:1.9;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .ws-dataset-description[dir=ltr]{text-align:left}
@@ -1027,16 +1056,16 @@ body.nv-js.is-panel .ws-toolbar .nv-select__caret svg{width:14px;height:14px}
 .ws-dataset-files label:has(input:checked){background:var(--ws-primary-soft)}
 .ws-dataset-files input[type=checkbox]{width:16px;height:16px;accent-color:var(--ws-primary);margin:0}
 .ws-dataset-files .ws-dataset-file-name{font:0.9375rem ui-monospace,monospace;color:var(--ws-text);overflow-wrap:anywhere;text-align:left}
-.ws-dataset-files .ws-dataset-file-size{font-size:0.875rem;color:var(--ws-muted);text-align:right;white-space:nowrap}
+.ws-dataset-files .ws-dataset-file-size{font-size:0.9375rem;color:var(--ws-muted);text-align:right;white-space:nowrap}
 [data-hf-detail]{background:var(--ws-primary-soft);border-color:var(--ws-primary-line);margin-block:.6rem}
 .ws-dataset-file-heading{font-size:1rem;color:var(--ws-text-2);margin-block:.6rem .3rem}
 .ws-section-heading{display:flex;justify-content:space-between;align-items:center;gap:.6rem;flex-wrap:wrap;margin-block:.9rem .4rem}
 .ws-section-heading h3{margin:0;font-size:1.1875rem}
-.ws-dataset-empty{margin:0;padding:.9rem;border:1px dashed var(--ws-line-strong);border-radius:8px;color:var(--ws-muted);font-size:0.875rem;line-height:1.8;text-align:center;grid-column:1/-1}
-.ws-dataset-import{padding:.6rem .7rem;border:1px solid var(--ws-line);border-radius:8px;background:var(--ws-surface);margin-block:.4rem;font-size:0.875rem}
+.ws-dataset-empty{margin:0;padding:.9rem;border:1px dashed var(--ws-line-strong);border-radius:8px;color:var(--ws-muted);font-size:0.9375rem;line-height:1.8;text-align:center;grid-column:1/-1}
+.ws-dataset-import{padding:.6rem .7rem;border:1px solid var(--ws-line);border-radius:8px;background:var(--ws-surface);margin-block:.4rem;font-size:0.9375rem;line-height:1.8}
 .ws-dataset-import p{margin:.15rem 0;color:var(--ws-text-2)}
 .ws-dataset-import code{display:block;padding:.3rem .5rem;background:var(--ws-sunken);border-radius:5px;direction:ltr;text-align:left;overflow-wrap:anywhere;color:var(--ws-text)}
-.ws-dataset-import button{margin-inline-end:.4rem;margin-top:.4rem;min-height:28px}
+.ws-dataset-import button{margin-inline-end:.4rem;margin-top:.4rem;min-height:34px;font-size:0.9375rem}
 .ws-danger{border:1px solid var(--ws-line);border-radius:12px;background:var(--ws-surface);padding:.2rem .9rem}
 .ws-shell .ws-danger>summary{display:flex;align-items:center;justify-content:space-between;list-style:none;padding:.6rem 0;font-weight:600;color:var(--ws-text-2);cursor:pointer}
 .ws-danger>summary::-webkit-details-marker{display:none}
@@ -1228,7 +1257,7 @@ body.nv-js.is-panel .ws-toolbar .nv-select__caret svg{width:14px;height:14px}
 .ws-highlight .tok-space{opacity:.45}
 .ws-findbar__modes[hidden]{display:none}
 .ws-findbar__modes .ws-check{font-size:0.875rem;white-space:nowrap}
-.ws-check{display:inline-flex;align-items:center;gap:.25rem;font-size:0.875rem;color:var(--ws-text-2)}
+.ws-check{display:inline-flex;align-items:center;gap:.25rem;font-size:0.9375rem;color:var(--ws-text-2)}
 .ws-check input{width:auto;min-height:0}
 .ws-editor-dialog{max-width:min(560px,calc(100vw - 2rem));border:1px solid var(--ws-line);border-radius:12px;padding:0;background:var(--ws-surface);color:var(--ws-text);box-shadow:0 24px 60px -30px rgba(40,18,62,.45)}
 .ws-editor-dialog--wide{max-width:min(760px,calc(100vw - 2rem))}
@@ -1236,10 +1265,10 @@ body.nv-js.is-panel .ws-toolbar .nv-select__caret svg{width:14px;height:14px}
 .ws-editor-dialog__form{display:grid;gap:.6rem;padding:1rem 1.1rem 1.1rem}
 .ws-editor-dialog__form h2{margin:0;font-size:1.1875rem}
 .ws-editor-dialog__row{display:flex;gap:.8rem;flex-wrap:wrap;align-items:flex-end}
-.ws-editor-dialog__field{display:grid;gap:.25rem;font-size:0.875rem;color:var(--ws-text-2)}
+.ws-editor-dialog__field{display:grid;gap:.25rem;font-size:0.9375rem;color:var(--ws-text-2)}
 .ws-editor-dialog__field input,.ws-editor-dialog__field select{padding:.35rem .5rem;border:1px solid var(--ws-line);border-radius:6px;background:var(--ws-surface);color:var(--ws-text);font:inherit}
 .ws-editor-dialog__field input[dir=ltr]{font-family:ui-monospace,monospace}
-.ws-editor-dialog__note{margin:0;font-size:0.875rem;line-height:1.9;color:var(--ws-muted);min-height:1.2em}
+.ws-editor-dialog__note{margin:0;font-size:0.9375rem;line-height:1.9;color:var(--ws-muted);min-height:1.2em}
 .ws-editor-dialog__note[data-state=error]{color:var(--ws-danger)}
 .ws-editor-dialog__note[data-state=success]{color:var(--ws-success,#1F7A4D)}
 .ws-editor-dialog__actions{display:flex;gap:.4rem;justify-content:flex-end;flex-wrap:wrap}
@@ -1280,10 +1309,24 @@ body.nv-js.is-panel .ws-toolbar .nv-select__caret svg{width:14px;height:14px}
    other half. Dissolving it hands its remaining children — the dialogs — back
    to the column and lets the notebook own the whole height. */
 .ws-main[data-ws-mode=notebook] .ws-editor-host{display:contents}
-.ws-notebook{display:flex;flex-direction:column;flex:1 1 auto;min-height:0;background:var(--ws-sunken)}
+/* A notebook project has a split editor too: the notebook keeps one half and
+   the second pane holds a code file beside it. The row is a flex row only while
+   the pane is open, so a closed split leaves the notebook at full width. */
+.ws-main[data-ws-mode=notebook][data-ws-split=on]{flex-direction:row;align-items:stretch}
+.ws-main[data-ws-mode=notebook][data-ws-split=on]>.ws-notebook{flex:1 1 50%;min-width:0;border-inline-end:1px solid var(--ws-line)}
+.ws-main[data-ws-mode=notebook][data-ws-split=on] .ws-editor-panes{display:flex;flex:1 1 50%;min-width:0;min-height:0}
+.ws-main[data-ws-mode=notebook][data-ws-split=on] .ws-editor-panes>.ws-split{flex:1 1 auto;min-width:0;border-inline-start:1px solid var(--ws-line)}
+.ws-notebook{display:flex;flex-direction:column;flex:1 1 auto;min-height:0;overflow:hidden;background:var(--ws-sunken)}
 .ws-notebook[hidden]{display:none}
+/* The cell list is the notebook's only scroll container. It is bounded by the
+   pane, never by its own content, so a long document scrolls inside the
+   notebook instead of pushing the page taller and leaving nothing to scroll. */
+.ws-main[data-ws-mode=notebook]{overflow:hidden}
 .ws-nb-head{display:flex;align-items:flex-start;justify-content:space-between;gap:var(--ws-space-3);flex-wrap:wrap;padding:var(--ws-space-3) var(--ws-space-4);border-bottom:1px solid var(--ws-line);background:var(--ws-surface)}
-.ws-nb-title h2{font-size:1.25rem;line-height:1.5}
+/* The name is the left edge of the row and the kernel state is the right edge,
+   so the two never trade places when a run message appears. */
+.ws-nb-title{flex:1 1 12rem;min-width:0;text-align:left}
+.ws-nb-title h2{font-size:1.25rem;line-height:1.5;overflow-wrap:anywhere}
 .ws-nb-lead{margin:.2rem 0 0;color:var(--ws-muted);font-size:0.9375rem;line-height:1.9;max-width:60ch}
 .ws-nb-side{display:flex;align-items:center;gap:var(--ws-space-2);flex-wrap:wrap;justify-content:flex-end}
 .ws-nb-kernel{display:inline-flex;align-items:center;gap:.45rem;padding:.3rem .75rem;border:1px solid var(--ws-line);border-radius:999px;background:var(--ws-sunken);color:var(--ws-text-2);font-size:0.9375rem;white-space:nowrap}
@@ -1306,11 +1349,11 @@ body.nv-js.is-panel .ws-toolbar .nv-select__caret svg{width:14px;height:14px}
 .ws-nb-toolbar__group--assess{margin-inline-start:var(--ws-space-1)}
 .ws-nb-toolbar .ws-tool{min-height:36px;font-size:1rem}
 .ws-nb-toolbar .ws-tool--icon{width:38px;height:38px;min-height:38px;padding:0}
-.ws-nb-save{margin:0;font-size:0.875rem;color:var(--ws-muted);min-height:1.2em;max-width:34ch;text-align:end}
+.ws-nb-save{margin:0;font-size:0.9375rem;color:var(--ws-muted);min-height:1.2em;max-width:34ch;text-align:right}
 .ws-nb-save[data-state=saved]{color:var(--ws-ok)}
 .ws-nb-save[data-state=saving],.ws-nb-save[data-state=pending]{color:#6B4C00}
 .ws-nb-save[data-state=error],.ws-nb-save[data-state=conflict]{color:var(--ws-danger);font-weight:600}
-.ws-nb-cells{display:flex;flex-direction:column;gap:var(--ws-space-2);flex:1 1 auto;min-height:0;overflow:auto;padding:var(--ws-space-3) var(--ws-space-4);scroll-behavior:smooth}
+.ws-nb-cells{display:flex;flex-direction:column;gap:var(--ws-space-2);flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;padding:var(--ws-space-3) var(--ws-space-4);scroll-behavior:smooth}
 .ws-nb-cells>*{flex:0 0 auto}
 .ws-nb-cell{border:1px solid var(--ws-line);border-radius:10px;background:var(--ws-surface);box-shadow:0 1px 0 rgba(40,18,62,.03);overflow:hidden}
 .ws-nb-cell.is-selected{border-color:var(--ws-primary-line);box-shadow:0 0 0 2px var(--ws-primary-soft)}

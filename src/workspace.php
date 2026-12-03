@@ -601,7 +601,7 @@ function ws_get(string $path): never {
         // the row. The response then carries the notebook as the entry, exactly
         // like a project created today.
         $row=lp_upgrade_workspace($userId,$row);
-        $pending=q("SELECT id,request_key,entrypoint,remote_id FROM workspace_runs WHERE project_id=? AND state IN ('submitting','queued','running','cancelling') ORDER BY id DESC LIMIT 1",[$row['project_id']])->fetch();
+        $pending=q("SELECT id,request_key,entrypoint,remote_id,terminal_session FROM workspace_runs WHERE project_id=? AND state IN ('submitting','queued','running','cancelling') ORDER BY id DESC LIMIT 1",[$row['project_id']])->fetch();
         $material=hf_materialize((int)$row['project_id'],json_decode($row['files_json'],true,512,JSON_THROW_ON_ERROR)+hf_refs((int)$row['project_id']));
         $sources=0; foreach ($material as $name=>$file) if ($file['kind']==='file' && str_ends_with($name,'.py')) $sources++;
         // Everything the editor shows about the plan comes from the same
@@ -1028,9 +1028,14 @@ function ws_post(string $path): never {
             }
             ws_reply(202,['local_id'=>(int)$run['id']]);
         }
-        if ($path==='workspace/terminal-open' || $path==='workspace/terminal-state' || $path==='workspace/terminal-close') {
+        if ($path==='workspace/terminal-open' || $path==='workspace/terminal-state' || $path==='workspace/terminal-close' || $path==='workspace/terminal-sessions') {
             $session=trim((string)($_POST['session'] ?? ''));
-            if ($path==='workspace/terminal-open') ws_reply(201,ws_terminal_open($userId,$id,$revision));
+            if ($path==='workspace/terminal-open') {
+                $resume=trim((string)($_POST['session'] ?? ''));
+                if ($resume!=='' && !preg_match('/^[a-f0-9-]{36}$/D',$resume)) throw new InvalidArgumentException('شناسه نشست ترمینال معتبر نیست.');
+                ws_reply(201,ws_terminal_open($userId,$id,$revision,$resume));
+            }
+            if ($path==='workspace/terminal-sessions') ws_reply(200,ws_terminal_sessions($userId,$id));
             if (!preg_match('/^[a-f0-9-]{36}$/D',$session)) throw new InvalidArgumentException('شناسه نشست ترمینال معتبر نیست.');
             if ($path==='workspace/terminal-state') ws_reply(200,ws_terminal_state($userId,$id,$session));
             ws_reply(200,ws_terminal_close($userId,$id,$session));
@@ -1048,6 +1053,15 @@ function ws_post(string $path): never {
                     $reserved=ws_usage_row($userId,'run',(string)$run['request_key']);
                     $reserve=$reserved!==null?(int)$reserved['reserved_seconds']:0;
                     ws_usage_settle($userId,'run',(string)$run['request_key'],USAGE_STATE_FAILED,0,$reserve);
+                }
+                // A stop is asked for from inside a session, so the answer says
+                // what that session is now: the panel shows the state the server
+                // holds instead of assuming the stop landed.
+                $stopSession=trim((string)($_POST['session'] ?? ''));
+                if ($stopSession!=='' && preg_match('/^[a-f0-9-]{36}$/D',$stopSession) && (string)($run['terminal_session'] ?? '')===$stopSession) {
+                    // A run can outlive its session row; that is not a reason to
+                    // report the stop itself as failed.
+                    try { $cancelled['session']=ws_terminal_state($userId,$id,$stopSession); } catch (InvalidArgumentException $e) { /* no session left to report */ }
                 }
                 ws_reply(200,$cancelled);
             }

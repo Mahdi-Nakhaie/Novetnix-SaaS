@@ -29,9 +29,20 @@ function ws_editor_search(int $userId, array $user): never {
     $files=hf_materialize((int)$row['project_id'],json_decode($row['files_json'],true,512,JSON_THROW_ON_ERROR)+hf_refs((int)$row['project_id']));
     $needle=$case ? $query : mb_strtolower($query);
     $results=[]; $scanned=0; $truncated=false;
+    // A notebook's cells are the text a reader wrote, so the search reads the
+    // cell sources of an .ipynb instead of its JSON envelope: a hit names the
+    // file, the cell and the line inside that cell.
+    $hit=static function(string $line) use ($query,$needle,$case): bool {
+        return $case ? str_contains($line,$query) : str_contains(mb_strtolower($line),$needle);
+    };
+    $snippet=static function(string $line): string {
+        $text=trim($line);
+        return mb_strlen($text)>200 ? mb_substr($text,0,200).'…' : $text;
+    };
     foreach ($files as $name=>$file) {
         if (count($results)>=EDITOR_SEARCH_MAX_RESULTS) { $truncated=true; break; }
-        if (($file['kind'] ?? '')!=='file' || !str_ends_with($name,'.py')) continue;
+        $notebook=str_ends_with($name,'.ipynb');
+        if (($file['kind'] ?? '')!=='file' || (!$notebook && !str_ends_with($name,'.py'))) continue;
         // The encoded length is known before decoding, so a file that cannot fit
         // in what is left of the scan budget is skipped without being expanded
         // into memory first.
@@ -42,11 +53,25 @@ function ws_editor_search(int $userId, array $user): never {
         $scanned+=strlen($bytes);
         $text=str_replace(["\r\n","\r"],"\n",$bytes);
         if (!mb_check_encoding($text,'UTF-8')) continue;
+        if ($notebook) {
+            $document=json_decode($text,true,64);
+            $cells=is_array($document) && is_array($document['cells'] ?? null) ? $document['cells'] : [];
+            foreach ($cells as $cellIndex=>$cell) {
+                if (count($results)>=EDITOR_SEARCH_MAX_RESULTS) { $truncated=true; break 2; }
+                $source=$cell['source'] ?? '';
+                if (is_array($source)) $source=implode('',$source);
+                if (!is_string($source)) continue;
+                foreach (explode("\n",$source) as $index=>$line) {
+                    if (!$hit($line)) continue;
+                    $results[]=['file'=>$name,'line'=>$index+1,'cell'=>(int)$cellIndex,'text'=>$snippet($line)];
+                    if (count($results)>=EDITOR_SEARCH_MAX_RESULTS) { $truncated=true; break 3; }
+                }
+            }
+            continue;
+        }
         foreach (explode("\n",$text) as $index=>$line) {
-            if ($case ? !str_contains($line,$query) : !str_contains(mb_strtolower($line),$needle)) continue;
-            $snippet=trim($line);
-            if (mb_strlen($snippet)>200) $snippet=mb_substr($snippet,0,200).'…';
-            $results[]=['file'=>$name,'line'=>$index+1,'text'=>$snippet];
+            if (!$hit($line)) continue;
+            $results[]=['file'=>$name,'line'=>$index+1,'text'=>$snippet($line)];
             if (count($results)>=EDITOR_SEARCH_MAX_RESULTS) { $truncated=true; break; }
         }
     }

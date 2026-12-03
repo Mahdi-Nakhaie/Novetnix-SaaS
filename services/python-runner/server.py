@@ -8,9 +8,12 @@ import os
 import re
 import select
 import selectors
+import shutil
 import sqlite3
 import subprocess
+import tempfile
 import threading
+import traceback
 import time
 import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -170,6 +173,43 @@ def remove_container(name):
         raise CleanupFailure('Sandbox cleanup could not be confirmed.') from error
 
 
+# A stopped command never reaches the end of bootstrap.py, so it never writes its
+# result and the runner would have nothing to report. The output it had already
+# written is still inside the running container, so it is read out before the
+# container is removed: stopping a command keeps the lines it produced instead of
+# clearing the screen. The sandbox writes the bytes itself, so this reads two
+# fixed files and trusts nothing the program printed.
+MAX_SALVAGE = 65536
+
+
+# The output files live on a tmpfs mounted inside the sandbox, and `docker cp`
+# resolves a path against the container's root filesystem on the host, where
+# that mount does not exist. A stop would therefore report no output at all
+# even though the program had printed. `docker exec` runs inside the sandbox
+# mount namespace, so it is the only reader that sees the file; the program
+# used is the same interpreter the sandbox already has.
+SALVAGE_READER = "import sys;sys.stdout.write(open('/tmp/%s','rb').read().decode('utf-8','replace'))"
+
+
+def salvage(name):
+    output = {'stdout': '', 'stderr': ''}
+    for stream in ('stdout', 'stderr'):
+        try:
+            data = subprocess.check_output(['docker', 'exec', name, '/usr/local/bin/python3', '-c', SALVAGE_READER % stream],
+                                           env=DOCKER_ENV, stderr=subprocess.PIPE, timeout=10)
+            output[stream] = data[:MAX_SALVAGE].decode('utf-8', 'replace')
+        except subprocess.CalledProcessError as error:
+            # The daemon's own message is the only evidence of why the sandbox
+            # could not be read, so it goes to the service log rather than being
+            # dropped; the stop itself is still reported.
+            print('salvage ' + stream + ': ' + error.stderr.decode('utf-8', 'replace')[:400].strip(), file=sys.stderr)
+        except (OSError, subprocess.SubprocessError):
+            # Nothing written yet, or the container is already gone: the stop is
+            # still reported, only without those lines.
+            pass
+    return output
+
+
 def execute(job, image, cancelled):
     files = manifest(job['files'])
     try:
@@ -254,6 +294,9 @@ def execute(job, image, cancelled):
                 state = 'program_error'
         if state == 'program_error':
             return {'state': state, 'stdout': bytes(output[:65536]).decode('utf-8', 'replace'), 'stderr': 'Sandbox terminated the program (it may have exceeded the process, memory or output limit).', 'files': {}, 'usage': elapsed()}
+        if state == 'cancelled':
+            partial = salvage(name)
+            return {'state': state, 'stdout': partial['stdout'], 'stderr': partial['stderr'], 'files': {}, 'usage': elapsed()}
         return {'state': state, 'stdout': '', 'stderr': 'Sandbox stopped: ' + state, 'files': {}, 'usage': elapsed()}
     finally:
         try:
@@ -826,8 +869,13 @@ class Queue:
             row = db.execute('SELECT state FROM jobs WHERE id=?', (job['id'],)).fetchone()
             if row and row['state'] == 'cancelling':
                 # The run still held its slot until it was cancelled, so the
-                # measured usage is kept and only the state is replaced.
-                result = {'state': 'cancelled', 'stdout': '', 'stderr': '', 'files': {}, 'usage': result.get('usage', {})}
+                # measured usage is kept and only the state is replaced. What the
+                # program printed before it was stopped is kept as well: a stop
+                # must not erase the output the reader already saw.
+                result = {'state': 'cancelled',
+                          'stdout': str(result.get('stdout') or '')[:65536],
+                          'stderr': str(result.get('stderr') or '')[:65536],
+                          'files': {}, 'usage': result.get('usage', {})}
             db.execute('UPDATE jobs SET state=?,result=?,payload=? WHERE id=?',
                        (result['state'], json.dumps(result), '{}', job['id']))
         self.remove_input(job['id'])
@@ -866,6 +914,10 @@ def worker(queue, image, stop):
                 stop.set()
                 result = {'state': 'infrastructure_error', 'stdout': '', 'stderr': 'Sandbox cleanup failed; runner paused.', 'files': {}}
             except Exception:
+                # The job still ends in a terminal state, but a swallowed trace
+                # makes a real fault indistinguishable from a transient one, so
+                # it is written to the service log once per failure.
+                traceback.print_exc()
                 result = {'state': 'infrastructure_error', 'stdout': '', 'stderr': 'Runner infrastructure failed.', 'files': {}}
             try:
                 queue.finish(job, result)

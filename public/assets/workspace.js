@@ -484,7 +484,7 @@
     if (!selectPane(name)) return;
     // A gallery is built when its tab is opened, not for every file change: the
     // badges already say how many files there are without decoding a picture.
-    if (name === 'charts' || name === 'images') renderGallery(name);
+    if (name === 'charts') renderGallery(name);
     openBottom();
     refreshActivity();
     if (window.innerWidth <= 900) setMobileView('bottom');
@@ -586,11 +586,12 @@
      screenshot dropped into a data folder is not presented as a chart. Every
      action is real: preview and download read the project file, delete is the
      same server operation the explorer uses, and refresh asks the server. */
+  // One gallery, for the charts a run produced. Pictures are not a subject of
+  // this workspace any more, so there is no second image library beside it.
   const GALLERIES = {
     charts: {dirs: ['outputs/charts/'], formats: ['png', 'svg', 'pdf']},
-    images: {dirs: ['inputs/images/', 'outputs/images/'], formats: ['png', 'jpg', 'jpeg', 'webp', 'bmp']},
   };
-  const galleryUrls = {charts: [], images: []};
+  const galleryUrls = {charts: []};
   function galleryFormat(name) {
     const ext = String(name).split('.').pop().toLowerCase();
     return ext === 'jpeg' ? 'jpg' : ext;
@@ -636,9 +637,8 @@
     return galleryEntries(kind).length;
   }
   function galleryBadges() {
-    const charts = root.querySelector('[data-ws-chart-count]'), images = root.querySelector('[data-ws-image-count]');
+    const charts = root.querySelector('[data-ws-chart-count]');
     if (charts) charts.textContent = galleryCount('charts').toLocaleString('fa-IR');
-    if (images) images.textContent = galleryCount('images').toLocaleString('fa-IR');
   }
   function renderGallery(kind) {
     const grid = root.querySelector('[data-ws-gallery-grid="' + kind + '"]');
@@ -896,7 +896,7 @@
     renderRunTarget();
     setActionLabel(buttons.run, active() ? 'بررسی وضعیت اجرا' : requestKey ? 'تلاش مجدد' : budgetSpent ? 'سهمیهٔ اجرا تکمیل شد' : 'اجرا');
     buttons.cancel.disabled = !ready || locked || !active();
-    if (termEl('stop')) termEl('stop').disabled = !ready || !active();
+    if (termEl('stop')) termEl('stop').disabled = !ready || !active() || !termOwned || termPhase === 'stopping';
     // The toolbar and the notebook each carry an assessment control; both have
     // to follow the same readiness, not just the last one found.
     assessNodes.forEach(button => { button.disabled = !ready || locked || !runner || active() || requestKey !== null; });
@@ -904,7 +904,7 @@
     // Rename and delete live in the explorer's context menu now; the toolbar
     // keeps them for the tree's own keyboard users only when they exist.
     for (const action of ['remove-file', 'rename']) if (buttons[action]) buttons[action].disabled = !ready || locked || !selected || datasetPaths.has(selected);
-    commandInput.disabled = commandSubmit.disabled = !ready || locked || !runner || active() || requestKey !== null || !(termSession && termSession.state === 'open');
+    commandInput.disabled = commandSubmit.disabled = !ready || locked || !runner || active() || requestKey !== null || !(termSession && termSession.state === 'open') || !['connected', 'stopped'].includes(termPhase);
     buttons.upload.disabled = !ready || locked || !uploadsValid;
     setActionLabel(buttons.upload, busy ? 'در حال پردازش…' : 'بارگذاری فایل‌های انتخابی');
     // A notebook's file is saved even though its textarea is empty: the cell
@@ -984,11 +984,28 @@
     }
     return out;
   }
+  /* The painted copy must have exactly the same line boxes as the textarea.
+     The two layers disagree at the last line: a textarea draws the trailing
+     newline of a file as a real empty line, while a <pre> drops the final
+     break. The copy was therefore one row shorter than the text, the textarea
+     scrolled itself by a row to reach the caret, and the caret was painted a
+     line above the glyphs it belonged to — which is also why the rows under the
+     last line could not be clicked. Ending the paint with a zero-width space
+     gives both layers the same row count without adding a visible character. */
+  const PAINT_TAIL = '\u200B';
+  /* The textarea answers a click only inside its own box, so the code area is
+     grown to the visible height of the scroller: the empty rows under a short
+     file belong to the editor too, and a click there places the caret instead
+     of missing it. */
+  function fitCodeArea(area, scroller) {
+    if (!area) return;
+    const visible = scroller ? scroller.clientHeight : 0;
+    area.style.minHeight = visible > 0 ? visible + 'px' : '';
+  }
   function paintCode() {
     if (!highlight) return;
-    // A trailing newline needs one extra blank line so the view scrolls with
-    // the textarea; without it the last line sits a row above the caret.
-    highlight.innerHTML = tokenize(code.value, paintOptions()) + '\n';
+    highlight.innerHTML = tokenize(code.value, paintOptions()) + PAINT_TAIL;
+    fitCodeArea(code.closest('.ws-code-area'), root.querySelector('[data-ws-code-wrap]'));
     editorPainted();
   }
   function stashBuffer() {
@@ -1092,6 +1109,9 @@
       box.hidden = true;
       if (main) delete main.dataset.wsMode;
     }
+    // The split pane is available in both surfaces; what it may hold changes
+    // with the surface, so its list and the layout that draws it follow here.
+    if (splitNode && !splitNode.hidden) { refreshSplitOptions(); syncSplitSurface(); }
   }
   /* The .ipynb is written through the notebook's own save, because the cells
      are the source of truth and only notebook.js has them. On success the
@@ -1204,10 +1224,20 @@
     renameField = null;
     const sortMode = treeSortMode();
     const allNames = Object.keys(files).sort(treeCompare(sortMode));
+    // A dataset import lands as `datasets/<id>/<file>` without folder rows of
+    // its own, so the tree draws the folders that path implies; a file is
+    // never hidden just because its parent is not a manifest entry.
+    const implied = new Set();
+    allNames.forEach(name => {
+      const parts = name.split('/'); parts.pop(); let parent = '';
+      parts.forEach(part => { parent = parent === '' ? part : parent + '/' + part; if (!files[parent]) implied.add(parent); });
+    });
+    const dirLike = name => files[name]?.kind === 'directory' || implied.has(name);
+    const rows = [...new Set([...allNames, ...implied])].sort(treeCompare(sortMode));
     const query = (root.querySelector('[data-ws-tree-filter]')?.value || '').trim().toLowerCase();
     // A filter keeps a matching row and every folder on the way to it, so the
     // tree never shows a file without the path that leads to it.
-    const names = query === '' ? allNames : allNames.filter(name => name.toLowerCase().includes(query) || allNames.some(other => other.toLowerCase().includes(query) && other.startsWith(name + '/')));
+    const names = query === '' ? rows : rows.filter(name => name.toLowerCase().includes(query) || allNames.some(other => other.toLowerCase().includes(query) && other.startsWith(name + '/')));
     if (query !== '' && !names.length) {
       root.querySelector('[data-ws-file-count]').textContent = '۰';
       const empty = document.createElement('p'); empty.className = 'ws-tree-empty';
@@ -1219,7 +1249,7 @@
     const children = new Map([['', []]]);
     const ensure = path => { if (!children.has(path)) children.set(path, []); return children.get(path); };
     names.forEach(name => {
-      if (files[name].kind === 'directory' && !children.has(name)) children.set(name, []);
+      if (dirLike(name) && !children.has(name)) children.set(name, []);
       const parts = name.split('/'); parts.pop();
       const parent = parts.join('/');
       ensure(parent).push(name);
@@ -1230,7 +1260,7 @@
       if (parent !== '') list.style.setProperty('--ws-depth', String(depth));
       (children.get(parent) || []).sort(treeCompare(sortMode)).forEach(name => {
         const item = document.createElement('li'); item.className = 'ws-tree-item';
-        const isDir = files[name].kind === 'directory';
+        const isDir = dirLike(name);
         const open = isDir && !collapsed.has(name);
         if (renaming === name) {
           const field = document.createElement('input');
@@ -1487,9 +1517,14 @@
   const labels = {queued: 'در صف', running: 'در حال اجرا', cancelling: 'در حال توقف', cancelled: 'متوقف‌شده', succeeded: 'موفق', program_error: 'خطای برنامه', dependency_error: 'وابستگی غیرمجاز یا نسخه ناسازگار', memory_limit: 'پایان سهمیه حافظه', cpu_limit: 'پایان سهمیه پردازنده', artifact_limit: 'محدودیت فایل خروجی', timeout: 'پایان مهلت اجرا', output_limit: 'خروجی بیش از حد مجاز', infrastructure_error: 'خطای زیرساخت اجرا'};
   async function poll() {
     clearTimeout(timer); timer = null;
-    if (!runId) return;
+    const watching = runId;
+    if (!watching) return;
     try {
-      const state = await request('/workspace/run-state?id=' + runId);
+      const state = await request('/workspace/run-state?id=' + watching);
+      // A newer run may have been started while this poll was in flight. Its
+      // answer describes the old one and must not overwrite the state of the
+      // run the panel is following now.
+      if (runId !== watching) return;
       runState.textContent = labels[state.state] || state.state; runState.dataset.state = state.state;
       if (!termOwned) {
         output.textContent = state.stdout || (['queued', 'running', 'cancelling'].includes(state.state) ? 'در انتظار نتیجهٔ اجرا…' : 'خروجی متنی برای این اجرا ثبت نشده است.');
@@ -1500,7 +1535,11 @@
         runProblems = tracebackProblems(state.stderr);
         renderProblems();
       }
-      if (termOwned && ['queued', 'running', 'cancelling'].includes(state.state)) termSetProcess('running', labels[state.state] || state.state);
+      // A running command is 'running' and a cancellation in flight is
+      // 'stopping'; neither is reported as idle while the sandbox works.
+      if (termOwned && ['queued', 'running', 'cancelling'].includes(state.state)) {
+        termSetPhase(state.state === 'cancelling' ? 'stopping' : 'running', labels[state.state] || state.state);
+      }
       if (['queued', 'running', 'cancelling'].includes(state.state)) timer = setTimeout(poll, 1000);
       else {
         if (termOwned) termSettle(state);
@@ -1522,11 +1561,15 @@
         const plots = renderPlots(state.files);
         if (plots) showPane('plots');
         else if (state.stderr && !termOwned) showPane('output');
-        result = state; runId = null; requestKey = null; pendingCommand = ''; pendingAssess = false; termOwned = false; runStartedAt = null;
-        message('اجرا پایان یافت؛ برای نگهداری فایل‌های تولیدشده دکمه ذخیره خروجی را بزنید.', state.stderr ? 'warning' : 'success');
+        result = state; runId = null; requestKey = null; pendingCommand = ''; pendingAssess = false;
+        // A terminal command already printed its own outcome line in the panel;
+        // the toast belongs to the Output pane's runs.
+        if (!termOwned) message('اجرا پایان یافت؛ برای نگهداری فایل‌های تولیدشده دکمه ذخیره خروجی را بزنید.', state.stderr ? 'warning' : 'success');
+        termOwned = false; runStartedAt = null;
         // The plan's counters moved because of this run; refresh what is shown
         // the next time Resource Usage is opened rather than polling for it.
         usageSnapshot = null;
+        if (termPhase === 'stopping' || termPhase === 'running') termReset();
       }
     } catch (error) {
       // The run is still in flight on the server; a lost connection is not a
@@ -1590,12 +1633,28 @@
   const term = root.querySelector('[data-ws-term]');
   const termTabsHost = root.querySelector('[data-ws-term-tabs]');
   const termNewButton = root.querySelector('[data-ws-term-new]');
-  let termSession = null, termPolicy = null, termState = 'idle', termPolling = false;
+  let termSession = null, termPolicy = null;
+  // One phase describes the whole panel: the badge, the status line and every
+  // button are derived from it, so the page can never show two different
+  // answers at once. It follows the server, not a click: 'running' appears
+  // when a run is accepted, 'stopping' while a cancellation is in flight, and
+  // the phase after that comes from the state the run actually settled in.
+  const TERM_PHASES = {disconnected: 'قطع', connecting: 'در حال اتصال…', connected: 'متصل',
+    running: 'در حال اجرا', stopping: 'در حال توقف…', stopped: 'متوقف',
+    reconnecting: 'در حال اتصال دوباره…', error: 'خطا'};
+  let termPhase = 'disconnected';
   let termChunks = [];
   let termTabs = [], activeTerminal = null, termTabSeq = 0;
   let lastAssessment = null, lastRunPayload = null;
   const termNum = value => Number(value).toLocaleString('fa-IR');
   const termEl = name => term && term.querySelector('[data-ws-term-' + name + ']');
+  // The session this browser last opened for this project. A reload, a
+  // reconnect or a second tab hands it back instead of opening another one,
+  // which is what keeps the plan's session ceiling from being spent by
+  // refreshing. It holds an opaque id only, never anything of the project.
+  const termSessionKey = () => 'wsTermSession:' + project;
+  const termRemembered = () => { try { return localStorage.getItem(termSessionKey()) || ''; } catch (error) { return ''; } };
+  const termRemember = id => { try { if (id) localStorage.setItem(termSessionKey(), id); else localStorage.removeItem(termSessionKey()); } catch (error) { /* storage blocked */ } };
   const termStatus = text => {
     const node = termEl('status');
     if (!node) return;
@@ -1607,20 +1666,29 @@
   const termSessionLabel = () => {
     const node = termEl('session');
     if (!node) return;
-    if (!termSession) { node.textContent = 'نشست: ایجاد نشده'; node.dataset.state = 'closed'; return; }
+    if (!termSession) {
+      // A detached panel still has a session it can come back to; saying
+      // "never created" there would hide that from the reader.
+      node.textContent = termRemembered() ? 'نشست: قطع شده' : 'نشست: ایجاد نشده';
+      node.dataset.state = 'closed';
+      return;
+    }
     if (termSession.state !== 'open') {
       node.textContent = termSession.state === 'expired' ? 'نشست: منقضی شده' : 'نشست: بسته شده';
       node.dataset.state = 'closed';
       return;
     }
-    node.textContent = 'نشست: متصل' + (termSession.remaining !== null ? ' · ' + termNum(termSession.remaining) + ' فرمان' : ' · نامحدود');
-    node.dataset.state = 'open';
+    node.textContent = 'نشست: متصل' + (termSession.remaining !== null && termSession.remaining !== undefined ? ' · ' + termNum(termSession.remaining) + ' فرمان' : ' · نامحدود');
+    node.dataset.state = termPhase === 'running' || termPhase === 'stopping' ? termPhase : 'open';
   };
-  const termSetProcess = (state, label) => {
+  const termSetPhase = (phase, label) => {
+    termPhase = phase;
     const node = termEl('process');
-    if (!node) return;
-    node.dataset.state = state;
-    node.textContent = label;
+    if (node) {
+      node.dataset.state = phase;
+      node.textContent = label || TERM_PHASES[phase] || phase;
+    }
+    termSessionLabel();
   };
   // The prompt shows the directory the session is actually in: the value comes
   // from the session row the server keeps, not from a client-side guess, so a
@@ -1693,36 +1761,71 @@
     }
   }
   function termRefresh() {
-    if (activeTerminal) activeTerminal.session = termSession;
+    if (activeTerminal) { if (!activeTerminal.detached) activeTerminal.session = termSession; activeTerminal.chunks = termChunks; activeTerminal.phase = termPhase; }
     termSessionLabel(); termPathLabel();
     renderTermTabs();
-    const connected = !!termSession && termSession.state === 'open';
-    // A session that is closed or expired is exactly when a new one is needed,
-    // so only a live connection blocks the connect button. Keying it on the
-    // session object itself left the panel with no way back after expiry.
-    if (termEl('connect')) termEl('connect').disabled = connected || !termPolicy?.enabled;
-    if (termEl('disconnect')) termEl('disconnect').disabled = !connected;
+    const live = !!termSession && termSession.state === 'open';
+    const enabled = !!termPolicy?.enabled;
+    const busy = termPhase === 'connecting' || termPhase === 'reconnecting';
+    const running = termPhase === 'running' || termPhase === 'stopping';
+    // Each control answers one question, and the phase answers it: connect only
+    // while there is no live session, disconnect only while there is one and
+    // nothing is running, reconnect while this browser remembers a session it
+    // is not attached to.
+    if (termEl('connect')) termEl('connect').disabled = live || !enabled || busy;
+    if (termEl('reconnect')) {
+      const remembered = termRemembered();
+      termEl('reconnect').disabled = live || !enabled || busy || (!remembered && !termSession);
+      termEl('reconnect').title = remembered
+        ? 'بازگشت به نشست همین پروژه که مرورگر به یاد دارد'
+        : 'نشست قبلی‌ای برای بازگشت به یاد سپرده نشده است';
+    }
+    if (termEl('disconnect')) {
+      termEl('disconnect').disabled = !live || running;
+      termEl('disconnect').title = running ? 'تا پایان یا توقف فرمان در حال اجرا، قطع اتصال انجام نمی‌شود' : 'بستن این نشست؛ فایل‌های پروژه دست‌نخورده می‌مانند';
+    }
+    if (termEl('stop')) termEl('stop').disabled = !ready || !termOwned || !runId || termPhase === 'stopping';
     // A suggestion only fills the field, so it is offered exactly when the
     // field itself can be used.
     if (term) term.querySelectorAll('[data-ws-term-suggest]').forEach(chip => {
-      chip.disabled = !connected || !termPolicy?.enabled || termState === 'running';
+      chip.disabled = !live || !enabled || running;
     });
     if (typeof refreshButtons === 'function' && ready) refreshButtons();
   }
-  async function termOpen() {
+  /* Attaching is one operation with two starting points: a first connection and
+     a reconnection that hands back the id this browser remembers. The server is
+     the one that decides whether that id is still open — a session that is gone
+     is replaced by a new one in the same answer, never by a page stuck on
+     "connected" — and the panel then reports the state it was given. */
+  async function termOpen(resume = false) {
     termStatus('');
-    termSetProcess('loading', 'در حال اتصال…');
-    if (termEl('connect')) termEl('connect').disabled = true;
+    termSetPhase(resume ? 'reconnecting' : 'connecting');
+    termRefresh();
+    // Every attach asks the server the same question: "is the session this
+    // browser remembers still open?" A new id is only created when the answer
+    // is no, so connecting after a disconnection resumes the same session —
+    // with its working directory and command budget — instead of opening a
+    // second one and leaving the first orphaned.
+    // A session another tab is already using stays that tab's: resuming it here
+    // would silently make two terminals share one working directory. Only when
+    // no other tab holds a session does this browser hand back the one it
+    // remembers, which is the reconnect path.
+    const shared = termTabs.some(tab => tab !== activeTerminal && tab.session && tab.session.state === 'open' && !tab.detached);
+    const remembered = shared ? '' : termRemembered();
     try {
-      const data = await request('/workspace/terminal-open', form({revision}));
+      const data = await request('/workspace/terminal-open', form(remembered ? {session: remembered} : {}));
       termSession = data; termApply(data.policy);
-      termPush('نشست ترمینال ایجاد شد. قصد اتصال به Runtime ایزوله. برای شروع، فرمان بزن.', 'note');
-      termSetProcess('idle', 'آماده');
+      if (activeTerminal) activeTerminal.detached = false;
+      termRemember(data.state === 'open' ? data.id : '');
+      termSetPhase('connected');
+      termPush(data.resumed
+        ? 'به نشست قبلی این پروژه وصل شد؛ پوشهٔ کاری و سهمیهٔ فرمان همان نشست است.'
+        : (remembered ? 'نشست قبلی در دسترس نبود؛ نشست تازه ساخته شد.' : 'نشست ترمینال ایجاد شد؛ قصد اتصال به Runtime ایزوله. برای شروع، فرمان بزن.'), 'note');
     } catch (error) {
-      termSession = null;
+      termSession = null; termRemember('');
       termStatus(error.message);
       setPlanLock(error);
-      termSetProcess('error', 'اتصال ناموفق');
+      termSetPhase('error', 'اتصال ناموفق');
       message(error.message);
     } finally { termRefresh(); }
   }
@@ -1736,33 +1839,58 @@
     locked.hidden = false;
     if (termEl('lockedText')) termEl('lockedText').textContent = error.message;
   }
+  /* Disconnecting detaches this browser from the session; it does not end it.
+     The row stays open (and expires on its own after the idle window), so
+     "reconnect" comes back to the same working directory and command budget,
+     the project's files are never touched, and no run is killed behind the
+     panel's back. While a command from this panel is running the detachment is
+     refused with that reason, so client and server always agree about who is
+     watching the run. Closing a terminal tab is the explicit way to end a
+     session. */
   async function termClose(quiet) {
     if (!termSession) return;
-    const closing = termSession;
-    termSession = null; termRefresh();
-    try {
-      const data = await request('/workspace/terminal-close', form({session: closing.id}));
-      if (!quiet) termPush('نشست بسته شد · ' + termNum(data.commands) + ' فرمان اجرا شد.', 'note');
-    } catch (error) { if (!quiet) termStatus(error.message); }
-    termSessionLabel();
+    if (termOwned && runId) { message('یک فرمان از این ترمینال در حال اجراست؛ نخست آن را متوقف کن یا پایانش را صبر کن.', 'warning'); return; }
+    const detaching = termSession;
+    termSession = null;
+    // The tab keeps the row so closing it later is still an explicit end of
+    // that session; the panel itself shows disconnected until the server is
+    // asked again.
+    if (activeTerminal) { activeTerminal.session = detaching; activeTerminal.detached = true; }
+    termSetPhase('disconnected'); termRefresh();
+    if (!quiet) termPush('اتصال این صفحه قطع شد · ' + termNum(detaching.commands || 0) + ' فرمان در این نشست اجرا شد. نشست، پوشهٔ کاری و فایل‌های پروژه حفظ می‌شوند؛ با «اتصال دوباره» به همین نشست برگرد.', 'note');
+    termRefresh();
   }
+  /* Stop asks the server to cancel this one run. The button is only enabled for
+     a run the panel itself started, the phase moves to 'stopping' immediately,
+     and the final phase is whatever the run settles in — the cancellation is
+     never assumed to have happened. Pressing it again while stopping does
+     nothing, so a double click cannot break the session. */
   async function termStop() {
-    if (!runId) return;
-    if (termEl('stop')) termEl('stop').disabled = true;
-    termSetProcess('stopping', 'در حال توقف…');
+    const stopping = runId;
+    if (!stopping || !termOwned || termPhase === 'stopping') return;
+    termSetPhase('stopping'); termRefresh();
     try {
-      await request('/workspace/cancel', form({run_id: runId, session: termSession?.id || ''}));
-      termPush('درخواست توقف فرستاده شد.', 'note');
-    } catch (error) { termStatus(error.message); }
+      const data = await request('/workspace/cancel', form({run_id: stopping, session: termSession?.id || ''}));
+      termPush('درخواست توقف فرستاده شد؛ Runtime پردازهٔ همین فرمان را متوقف می‌کند.', 'note');
+      // The answer carries the session after the stop, so the quota is not
+      // re-read by guessing.
+      if (data.session && termSession && data.session.id === termSession.id) { termSession = data.session; termApply(data.session.policy); }
+    } catch (error) {
+      termStatus(error.message);
+      termPush(error.message, 'error');
+    }
+    // The run's own poll reports the outcome ('cancelled' with the output it
+    // produced up to that moment); asking it again now shows the truth.
     poll();
   }
   /* The panel reuses the workspace run pipeline so terminal commands and code
      runs share one queue, one stop control and one resource ceiling. */
   async function termRun(command) {
-    if (!termSession || termSession.state !== 'open') throw new Error('نشست ترمینال باز نیست؛ روی اتصال بزن.');
+    if (!termSession || termSession.state !== 'open') throw new Error('نشست ترمینال باز نیست؛ روی «اتصال» بزن.');
+    if (runId) throw new Error('یک اجرا در جریان است؛ تا پایان یا توقف آن صبر کن.');
     termStatus('');
     termPush(termPath() + ' $ ' + command, 'input');
-    termState = 'queued'; termSetProcess('running', 'در صف اجرا…');
+    termSetPhase('running', 'در حال ارسال…');
     termRefresh();
     try {
       await save();
@@ -1772,20 +1900,18 @@
         request_key: crypto.randomUUID(), entrypoint: runTarget() || 'main.py',
         terminal_command: command, terminal_session: termSession.id, assess: '0',
       }));
-      runId = data.local_id; result = null;
+      runId = data.local_id; result = null; runStartedAt = performance.now();
       // This run belongs to the terminal panel: its output is printed into the
       // terminal log after the command line, not into the Output pane.
       termOwned = true;
-      termState = 'running';
       runState.textContent = 'در حال اجرا'; runState.dataset.state = 'running';
-      termSetProcess('running', 'در حال اجرا');
+      termSetPhase('running', 'در حال اجرا');
       termRefresh();
       await poll();
     } catch (error) {
-      termState = 'idle';
       termPush(error.message, 'error');
       termStatus(error.message);
-      termSetProcess('error', 'اجرا ناموفق');
+      termSetPhase('error', 'اجرا ناموفق');
       setPlanLock(error);
       // The refusal's stable code says what the user can do next: a full server
       // or a busy account is worth retrying, a payload the sandbox refuses is
@@ -1795,7 +1921,7 @@
       else if (code === 'owner_capacity') termPush('یک اجرا از این حساب هنوز تمام نشده؛ پس از پایان یا توقف آن دوباره تلاش کن.', 'note');
       else if (code === 'runner_unavailable') termPush('ارتباط با موتور اجرا برقرار نشد؛ تلاش دوباره بی‌خطر است.', 'note');
       else if (code === 'invalid_request') termPush('این درخواست با محدودیت‌های محیط اجرا سازگار نیست؛ تکرار آن نتیجه‌ای ندارد.', 'note');
-      termRefresh();
+      termReset();
       // A closed or exhausted session is re-read from the server, which is the
       // authority on its state and remaining budget.
       if (/نشست|سقف فرمان/.test(error.message || '')) await termRefreshQuota();
@@ -1809,8 +1935,7 @@
     if (typeof termEnsureVisible === 'function') termEnsureVisible();
   }
   function termReset() {
-    termState = 'idle';
-    termSetProcess('idle', 'آماده');
+    termSetPhase(termSession && termSession.state === 'open' ? 'connected' : 'disconnected');
     termRefresh();
   }
   function termTimeoutNote(state) {
@@ -1818,7 +1943,7 @@
     // only repeats the number the plan reports, and stays quiet when there is none.
     const ceiling = termNum(termPolicy?.seconds) !== '0' ? ' (' + termNum(termPolicy.seconds) + ' ثانیه)' : '';
     if (state === 'timeout') termPush('مهلت اجرا' + ceiling + ' پایان یافت و پردازه متوقف شد. اجرای طولانی‌تر را به بخش‌های کوچک‌تر تقسیم کن.', 'note');
-    else if (state === 'cancelled') termPush('اجرا با درخواست کاربر متوقف شد.', 'note');
+    else if (state === 'cancelled') termPush('اجرا با درخواست کاربر متوقف شد؛ خطوطی که تا همان لحظه چاپ شده بود بالا نگه داشته شده است.', 'note');
     else if (state === 'output_limit') termPush('حجم خروجی از سقف Runtime بیشتر شد و اجرا متوقف شد.', 'note');
     else if (state === 'memory_limit' || state === 'cpu_limit') termPush('سهمیهٔ منابع Runtime تکمیل شد و اجرا متوقف شد.', 'note');
   }
@@ -1831,38 +1956,88 @@
     // like a defect in the terminal.
     if (state.stderr && /NameError: name '[^']+' is not defined/.test(state.stderr))
       termPush('هر فرمان در مفسر تازه اجرا می‌شود؛ متغیرهای فرمان قبلی بین فرمان‌ها باقی نمی‌مانند.', 'note');
-    termPush('[' + (labels[state.state] || state.state) + ' · exit ' + (state.exit_code ?? '—') + ' · ' + elapsed + ']', 'note');
+    // The wall clock this browser measured is the one thing the panel can say
+    // about duration without inventing it; the server's own figure is used when
+    // it has one. A measured value is never shown as 'undefined' or as zero.
+    const measured = runStartedAt !== null ? (performance.now() - runStartedAt) / 1000 : null;
+    const seconds = Number(state.usage?.elapsed_seconds) || measured;
+    const took = seconds === null || !Number.isFinite(seconds) ? '' : ' · ' + (seconds < 10 ? seconds.toFixed(1) : Math.round(seconds)) + 's';
+    termPush('[' + (labels[state.state] || state.state) + ' · exit ' + (state.exit_code ?? '—') + took + ']', 'note');
     termTimeoutNote(state.state);
-    // A command that changed the project's files says so. The change is real in
-    // the sandbox but is committed by the same explicit apply every run uses,
-    // so the reader is told where that control is instead of hunting for a file
-    // that the explorer does not show yet.
+    termReset();
+    // A command that changed the project's files is written back through the
+    // same guarded apply path every run uses, so the explorer shows the real
+    // files instead of asking the reader to hunt for a button in another tab.
+    termSyncFiles(state).catch(() => {});
+    termRefreshQuota();
+  }
+  /* A terminal command works on the project's own files inside the sandbox. The
+     server refuses the write when this tab has unsaved edits or when the
+     project moved past the revision the run started from — in that case it says
+     so and nothing is overwritten, on either side. */
+  async function termSyncFiles(state) {
     const returned = state.files || {};
-    const changed = Object.keys(returned).some(path => {
+    const changed = Object.keys(returned).filter(path => {
       const before = files[path];
       if (!before) return true;
       if (before.kind !== returned[path].kind) return true;
       return before.kind === 'file' && before.data !== returned[path].data;
     });
-    if (changed) termPush('فایل‌های پروژه با این فرمان تغییر کردند؛ برای دیدن آن‌ها در Explorer دکمهٔ «ذخیرهٔ خروجی‌ها» را در تب Output بزن.', 'note');
-    termReset();
-    termRefreshQuota();
+    if (!changed.length) return;
+    if (dirty) {
+      termPush('این فرمان ' + termNum(changed.length) + ' فایل پروژه را تغییر داد؛ چون تغییرات ذخیره‌نشده‌ای در ویرایشگر داری، روی Explorer نوشته نشد. ابتدا ذخیره کن و بعد دوباره فرمان را بزن.', 'note');
+      return;
+    }
+    try {
+      const applied = await request('/workspace/apply-output', form({run_id: state.local_id ?? runId}));
+      revision = Number(applied.revision);
+      await refreshFiles(changed);
+      termPush('تغییرات فایل‌های پروژه در Explorer ذخیره شد (نسخه ' + termNum(revision) + ').', 'note');
+    } catch (error) {
+      termPush('تغییرات فایل این فرمان روی Explorer نوشته نشد: ' + error.message, 'error');
+    }
+  }
+  /* Re-reads the manifest after a run wrote files back, without reloading the
+     editor: a file with unsaved edits keeps its buffer, and the tree, the tabs
+     and the gallery badges follow the server's copy. */
+  async function refreshFiles(touched = []) {
+    const state = await request('/workspace/data?id=' + project);
+    files = {...state.files};
+    revision = state.revision;
+    datasetPaths = new Set(state.dataset_paths || []);
+    renderTree(); renderTabs(); galleryBadges();
+    // The open file is reloaded only when the run is one of the writers and the
+    // buffer is clean; anything else would discard what the reader is typing.
+    if (selected && touched.includes(selected) && !dirtySet.has(selected) && files[selected]?.kind === 'file') loadFile(selected);
+    refreshButtons();
   }
   async function termRefreshQuota() {
     if (!termSession) return;
-    try { const data = await request('/workspace/terminal-state', form({session: termSession.id})); termSession = data; termApply(data.policy); }
-    catch (error) {
+    try {
+      const data = await request('/workspace/terminal-state', form({session: termSession.id}));
+      termSession = data; termApply(data.policy);
+      // A session the server no longer accepts must not stay on screen as a
+      // connected one: the remembered id is dropped and the panel goes back to
+      // disconnected, ready for a fresh connect.
+      if (data.state !== 'open') { termRemember(''); if (!runId) termSetPhase('disconnected'); }
+      else if (!runId) termSetPhase('connected');
+    } catch (error) {
       // The state could not be re-read, which says nothing about the session.
       // Keeping the last state the server reported is truthful; the next
       // command reports a session the server really closed, and then the
-      // connect button is free to open a new one.
+      // connect button is free to open a new one. A 404 is different: the row
+      // is gone, so the connection is gone with it.
+      if (error.status === 404) { termSession = null; termRemember(''); if (!runId) termSetPhase('disconnected'); }
       termStatus(error.message);
     }
     termRefresh();
   }
   if (term) {
     term.pinned = true;
-    termEl('connect').addEventListener('click', () => termOpen());
+    // Each of these is bound exactly once, at page load. Reconnecting reuses
+    // them, so no listener, timer or interval is ever added twice.
+    termEl('connect').addEventListener('click', () => termOpen(false));
+    if (termEl('reconnect')) termEl('reconnect').addEventListener('click', () => termOpen(true));
     termEl('disconnect').addEventListener('click', () => termClose(false));
     termEl('stop').addEventListener('click', () => termStop());
     const copyLog = () => {
@@ -2234,10 +2409,27 @@
       }
       if (job.state === 'succeeded') {
         hfText('دیتاست در ' + job.directory + ' ذخیره شد. فایل‌های اصلی فقط‌خواندنی‌اند؛ در Python با مسیر نسبی بخوانید.');
+        // The imported files are part of the project from now on, so they are
+        // added to the tree on screen immediately. A clean editor gets the
+        // whole manifest back; a dirty one only receives the new dataset
+        // entries, because a full reload would discard what is being typed.
         if (!dirty) await load();
-        else message('دریافت کامل شد؛ پس از نگهداری تغییرات، نسخه سرور را باز کنید.');
+        else {
+          await mergeDatasetFiles();
+          message('دریافت کامل شد؛ فایل‌های دیتاست در Explorer اضافه شدند و تغییرات ویرایشگر دست‌نخورده ماند.');
+        }
       } else hfText(job.error || (job.state === 'cancelled' ? 'دریافت لغو شد.' : 'دریافت ناموفق بود.'));
     } finally { downloading = null; code.readOnly = datasetPaths.has(selected); refreshButtons(); }
+  }
+  // Adds the dataset files the server now holds to the tree without touching
+  // the open buffer: only the read-only dataset paths are replaced.
+  async function mergeDatasetFiles() {
+    const state = await request('/workspace/data?id=' + project);
+    const paths = new Set(Array.isArray(state.dataset_paths) ? state.dataset_paths : []);
+    Object.keys(files).forEach(path => { if (datasetPaths.has(path) && !paths.has(path)) delete files[path]; });
+    paths.forEach(path => { if (state.files && state.files[path]) files[path] = state.files[path]; });
+    datasetPaths = paths;
+    renderTree(); renderTabs(); galleryBadges(); refreshButtons();
   }
   async function hfRefresh() {
     const state = await request('/workspace/datasets-state?id=' + project);
@@ -4422,7 +4614,19 @@
     if (!box) { lineHighlight.hidden = false; return; }
     lineHighlight.hidden = top + height < box.scrollTop || top > box.scrollTop + box.clientHeight;
   }
-  function editorPainted() { renderMinimap(); renderLineHighlight(); renderBreadcrumbs(); renderSticky(); }
+  function editorPainted() {
+    fitCodeArea(code.closest('.ws-code-area'), root.querySelector('[data-ws-code-wrap]'));
+    renderMinimap(); renderLineHighlight(); renderBreadcrumbs(); renderSticky();
+  }
+  // The editor's own height changes when the dock, the sidebar or the window
+  // does, and the click surface has to follow it rather than keep the height it
+  // had when the file opened.
+  if (typeof ResizeObserver === 'function' && editorScrollNode) {
+    new ResizeObserver(() => {
+      fitCodeArea(codeAreaNode, editorScrollNode);
+      if (splitCode && splitWrapNode) fitCodeArea(splitCode.closest('.ws-code-area'), splitWrapNode);
+    }).observe(editorScrollNode);
+  }
   function editorScrolled() { renderSticky(); renderLineHighlight(); renderMinimap(); }
   // Bring a row into view without moving the caret: the scroll belongs to the
   // frame, so the row's top is measured against the frame's own scroll offset.
@@ -4440,6 +4644,17 @@
 
   /* --- Split editor (Professional) -------------------------------------- */
   let splitPath = '', splitCode = null, splitHighlight = null, splitLines = null, splitLine = null, splitWrapNode = null;
+  // The second pane exists in a notebook project too. There the notebook owns
+  // the main side and the second pane holds a code file beside it, so a helper
+  // module can be edited while the cells stay on screen. The surface tells CSS
+  // which layout to draw through one attribute, and it is removed again the
+  // moment the pane closes.
+  function syncSplitSurface() {
+    const main = root.querySelector('.ws-main');
+    if (!main) return;
+    if (splitNode && !splitNode.hidden) main.dataset.wsSplit = 'on';
+    else delete main.dataset.wsSplit;
+  }
   // Closing the second pane keeps whatever the first pane holds; only the
   // second pane and its own file are let go, and the caret returns to the main
   // editor so the next keystroke lands somewhere visible.
@@ -4447,6 +4662,7 @@
     if (!splitNode || splitNode.hidden) return;
     splitNode.hidden = true;
     setActivePane('main');
+    syncSplitSurface();
     if (!quiet) message('پنل مقابل بسته شد؛ ویرایشگر اصلی و فایل باز آن دست‌نخورده ماند.');
   }
   // Close All is the pane plus every other tab: the main editor's own file is
@@ -4523,7 +4739,16 @@
     const empty = document.createElement('option');
     empty.value = ''; empty.textContent = 'فایلی انتخاب نشده';
     selectNode.append(empty);
-    openFiles.filter(name => files[name]?.kind === 'file' && !binary(name)).forEach(name => {
+    // A notebook stays on the main side; the second pane holds a code file. The
+    // raw JSON of a notebook is not a file a reader edits beside itself, so it
+    // is not offered here. In a notebook project the pane offers every Python
+    // file of the project, not only the ones already open, because the helper a
+    // reader wants beside the cells is usually not open yet.
+    const notebooks = notebookActive();
+    const names = notebooks
+      ? Object.keys(files).filter(name => files[name]?.kind === 'file' && /\.py$/i.test(name))
+      : openFiles.filter(name => files[name]?.kind === 'file' && !binary(name));
+    names.forEach(name => {
       const option = document.createElement('option');
       option.value = name; option.textContent = name;
       selectNode.append(option);
@@ -4554,7 +4779,8 @@
   }
   function paintSplit() {
     if (!splitCode || !splitHighlight || splitCode.disabled) return;
-    splitHighlight.innerHTML = tokenize(splitCode.value, paintOptions(bracketMarksFor(splitCode.value, splitCode.selectionStart))) + '\n';
+    splitHighlight.innerHTML = tokenize(splitCode.value, paintOptions(bracketMarksFor(splitCode.value, splitCode.selectionStart))) + PAINT_TAIL;
+    fitCodeArea(splitCode.closest('.ws-code-area'), splitWrapNode);
     const count = splitCode.value.split('\n').length;
     splitLines.textContent = Array.from({length: count}, (_, i) => i + 1).join('\n');
     if (splitLine) {
@@ -4592,11 +4818,12 @@
   function toggleSplit() {
     buildSplit();
     if (!splitNode) return;
-    if (!splitNode.hidden) { splitNode.hidden = true; setActivePane('main'); message('ویرایشگر دوقسمتی بسته شد.'); return; }
+    if (!splitNode.hidden) { splitNode.hidden = true; setActivePane('main'); syncSplitSurface(); message('ویرایشگر دوقسمتی بسته شد.'); return; }
     splitNode.hidden = false;
     refreshSplitOptions();
-    const other = openFiles.find(name => name !== selected && files[name]?.kind === 'file' && !binary(name));
+    const other = openFiles.find(name => name !== selected && files[name]?.kind === 'file' && !binary(name) && !(notebookActive() && notebookFile(name)));
     splitSelect(other || '');
+    syncSplitSurface();
     applyEditorSettings();
     message('ویرایشگر دوقسمتی باز شد؛ فایل دوم را از فهرست بالای پنل مقابل انتخاب کن.');
   }
@@ -4683,14 +4910,16 @@
     const hits = Array.isArray(data.results) ? data.results : [];
     projectSearchStatus.textContent = hits.length
       ? fa(hits.length) + ' نتیجه' + (data.truncated ? ' · فهرست کوتاه شد؛ عبارت دقیق‌تری بزن' : '')
-      : 'نتیجه‌ای در فایل‌های پایتون پروژه یافت نشد.';
+      : 'نتیجه‌ای در فایل‌های پایتون و نوتبوک‌های پروژه یافت نشد.';
     projectSearchStatus.dataset.state = hits.length ? '' : 'error';
     hits.forEach(hit => {
       const item = document.createElement('li');
       const button = document.createElement('button');
       button.type = 'button';
       const file = document.createElement('span'); file.className = 'ws-hit-file'; file.textContent = hit.file;
-      const line = document.createElement('span'); line.className = 'ws-hit-line'; line.textContent = 'خط ' + fa(hit.line);
+      const line = document.createElement('span'); line.className = 'ws-hit-line';
+      // A notebook hit names its cell as well as the line inside it.
+      line.textContent = (hit.cell !== undefined ? 'سلول ' + fa(Number(hit.cell) + 1) + ' · ' : '') + 'خط ' + fa(hit.line);
       const text = document.createElement('span'); text.className = 'ws-hit-text'; text.textContent = hit.text;
       button.append(file, line, text);
       button.addEventListener('click', () => { closeDialog(projectSearchDialog); jumpToHit(hit); });
@@ -4701,6 +4930,9 @@
   function jumpToHit(hit) {
     if (!files[hit.file] || files[hit.file].kind !== 'file') { message('این فایل در نسخهٔ فعلی پروژه نیست.'); return; }
     select(hit.file);
+    // A notebook hit names the cell it was found in, so the caret goes to that
+    // cell instead of a line number the hidden textarea does not have.
+    if (notebookFile(hit.file)) { notebookTell({type: 'focus', path: hit.file, cell: hit.cell, line: hit.line}); return; }
     gotoLine(hit.line);
   }
   async function runProjectSearch() {
@@ -4743,6 +4975,14 @@
     {name: 'نمودار matplotlib', hint: 'رسم و نمایش نمودار', code: 'import matplotlib.pyplot as plt\n\nplt.plot(x, y)\nplt.show()\n'},
   ];
   function insertSnippet(text) {
+    // In a notebook project the snippet belongs to the cell the reader is in,
+    // not to the hidden textarea behind the cells.
+    if (notebookActive()) {
+      if (notebookTell({type: 'snippet', path: selected, code: text})) {
+        message('قطعه‌کد در سلول انتخاب‌شده درج شد و تا ذخیره، تغییر ذخیره‌نشده است.');
+        return;
+      }
+    }
     if (code.readOnly || code.disabled) { message('در این فایل امکان درج قطعه‌کد نیست.'); return; }
     const start = code.selectionStart, end = code.selectionEnd;
     const prefix = start > 0 && code.value[start - 1] !== '\n' ? '\n' : '';
@@ -4976,24 +5216,46 @@
   });
   if (typeof navigator !== 'undefined' && navigator.onLine === false) root.dataset.wsConnection = 'offline';
   else root.dataset.wsConnection = 'online';
-  /* The terminal reads its plan policy once, so the locked state and the quota
-     are right before the first click. A refusal here is informational only: the
-     server enforces the plan again on every command. */
+  /* The panel reads its plan policy once and, if this browser remembers a
+     session for this project, tries to attach to it — a reload or a reconnect
+     must not open a second session and spend a slot of the plan's ceiling.
+     Nothing is created here: the first "connect" is the user's, and a session
+     that is gone leaves the panel honestly disconnected, ready for it. A
+     refusal here is informational only; the server enforces the plan again on
+     every command. */
   async function termInit() {
     if (!term) return;
     termAddTab(true);
+    const remembered = termRemembered();
+    if (remembered) {
+      termSetPhase('reconnecting');
+      try {
+        // The state is asked for first: the id is a view of the session, not a
+        // claim that it is still open, and the server is the one that says.
+        const data = await request('/workspace/terminal-state', form({session: remembered}));
+        if (data.state === 'open') {
+          termSession = data; termApply(data.policy); termSetPhase('connected');
+          termPush('به نشست قبلی این پروژه وصل شد؛ پوشهٔ کاری و سهمیهٔ فرمان همان نشست است.', 'note');
+        } else {
+          termSession = null; termRemember(''); termSetPhase('disconnected');
+          termPush('نشست قبلی بسته یا منقضی شده است؛ برای ادامه «اتصال» را بزن تا نشست تازه ساخته شود.', 'note');
+        }
+      } catch (error) {
+        termSession = null;
+        if (error.status === 404) { termRemember(''); termSetPhase('disconnected'); }
+        else {
+          // A transport fault says nothing about the session, so the id is kept
+          // and the next reconnect can use it.
+          termSetPhase('error', 'وضعیت نشست خوانده نشد');
+          termStatus(error.message);
+        }
+      }
+    } else termSetPhase('disconnected');
+    termPolicy = termPolicy || {};
     try {
-      const data = await request('/workspace/terminal-open', form({revision}));
-      termSession = data;
-      termApply(data.policy);
-      termPush('نشست ترمینال ایجاد شد · ' + (data.remaining === null ? 'سهمیهٔ نامحدود' : termNum(data.remaining) + ' فرمان باقی‌مانده'), 'note');
-    } catch (error) {
-      termSession = null;
-      termPolicy = termPolicy || {enabled: false, plan: 'free'};
-      setPlanLock(error);
-      if (!termEl('locked').hidden) termApply({...termPolicy, enabled: false});
-      else termStatus(error.message + ' دوباره تلاش کن.');
-    }
+      const listing = await request('/workspace/terminal-sessions', form({}));
+      termApply({...listing.policy, enabled: listing.policy?.enabled ?? terminalPolicy?.enabled ?? false});
+    } catch (error) { setPlanLock(error); }
     if (termPending) termPush('اجرای ترمینال از نشست قبلی در حال پردازش است؛ وضعیت به‌روز می‌شود.', 'note');
     termRefresh();
   }
@@ -5270,7 +5532,9 @@
         const item = document.createElement('li');
         const button = document.createElement('button'); button.type = 'button';
         const file = document.createElement('span'); file.className = 'ws-hit-file'; file.textContent = hit.file;
-        const line = document.createElement('span'); line.className = 'ws-hit-line'; line.textContent = 'خط ' + fa(hit.line);
+        const line = document.createElement('span'); line.className = 'ws-hit-line';
+      // A notebook hit names its cell as well as the line inside it.
+      line.textContent = (hit.cell !== undefined ? 'سلول ' + fa(Number(hit.cell) + 1) + ' · ' : '') + 'خط ' + fa(hit.line);
         const text = document.createElement('span'); text.className = 'ws-hit-text'; text.textContent = hit.text;
         button.append(file, line, text);
         button.addEventListener('click', () => jumpToHit(hit));
@@ -5499,15 +5763,20 @@
   }
   function termActivateTab(tab) {
     if (!tab || tab === activeTerminal) return;
-    if (activeTerminal) { activeTerminal.session = termSession; activeTerminal.chunks = termChunks; }
+    if (activeTerminal) { if (!activeTerminal.detached) activeTerminal.session = termSession; activeTerminal.chunks = termChunks; activeTerminal.phase = termPhase; }
     activeTerminal = tab;
-    termSession = tab.session || null;
+    termSession = tab.detached ? null : (tab.session || null);
     termChunks = Array.isArray(tab.chunks) ? tab.chunks : [];
     if (!termChunks.length) { termRestore(); tab.chunks = termChunks; }
-    termState = 'idle';
+    // A tab carries the phase of its own session, so switching back to a tab
+    // whose session ran something shows that, not a blanket "ready".
+    const phase = tab.detached ? 'disconnected' : (tab.phase || (tab.session && tab.session.state === 'open' ? 'connected' : 'disconnected'));
     termStatus('');
-    termSetProcess('idle', 'آماده');
+    termSetPhase(phase);
     termRender(); termRefresh(); renderTermTabs();
+    // Coming back to a tab that was disconnected is the same question as a page
+    // reload: ask the server whether that session is still open.
+    if (tab.detached && tab.session && tab.session.state === 'open') termOpen(true);
   }
   function termAddTab(activate = true) {
     if (termTabs.length >= termTabLimit()) {
@@ -5526,10 +5795,14 @@
       message('یک فرمان از این ترمینال در حال اجراست؛ نخست آن را متوقف کن.', 'warning');
       return;
     }
-    const session = tab === activeTerminal ? termSession : tab.session;
+    // The tab's own row is the one being ended, connected or detached alike.
+    const session = (tab === activeTerminal ? termSession : null) || tab.session || null;
     if (tab === activeTerminal) { activeTerminal = null; termSession = null; }
     if (session && session.state === 'open') {
       try { await request('/workspace/terminal-close', form({session: session.id})); } catch (_) { /* the tab still closes */ }
+      // A remembered id that now points at a closed session would only make the
+      // next reconnect look for a row that is gone.
+      if (termRemembered() === session.id) termRemember('');
     }
     try { sessionStorage.removeItem('wsTermLog:' + project + ':' + tab.key); } catch (_) {}
     const at = termTabs.indexOf(tab);

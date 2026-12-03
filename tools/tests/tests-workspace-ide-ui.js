@@ -523,7 +523,7 @@ const realPng = 'iVBORw0KGgoAAAANSUhEUgAAAAQAAAADCAIAAAA7ljmRAAAAFElEQVR4nGM8ISf
     assert.ok(q(h, '[data-ws-gallery-grid="charts"]').textContent.includes('4×3'), 'the card reports the real dimensions');
   });
 
-  await test('the images gallery lists inputs and outputs and only outputs can be removed', async () => {
+  await test('the image gallery is gone and only the chart gallery remains', async () => {
     const state = pictureState({
       'main.py': {kind: 'file', data: textData("print('main')\n")},
       'inputs/images/sample.png': {kind: 'file', data: realPng},
@@ -531,27 +531,12 @@ const realPng = 'iVBORw0KGgoAAAANSUhEUgAAAAQAAAADCAIAAAA7ljmRAAAAFElEQVR4nGM8ISf
     });
     const h = boot({fetch: url => /\/workspace\/data/.test(url) ? {body: state} : undefined});
     await drain();
-    q(h, '[data-ws-bt="images"]').click();
-    const cards = q(h, '[data-ws-gallery-grid="images"]').children;
-    assert.strictEqual(cards.length, 2, 'both folders are listed, got ' + cards.length);
-    const input = cards.find(card => card.dataset.path === 'inputs/images/sample.png');
-    const output = cards.find(card => card.dataset.path === 'outputs/images/result.png');
-    assert.ok(input && output, 'the input and the output are both there');
-    // The DOM double's element-level querySelectorAll does not search
-    // descendants, so the card is walked by hand.
-    const findIn = (card, match) => {
-      let found = null;
-      const walk = node => (node.children || []).forEach(child => {
-        if (!found && match(child)) found = child;
-        walk(child);
-      });
-      walk(card);
-      return found;
-    };
-    const hasRemove = card => Boolean(findIn(card, child => child.dataset && child.dataset.wsGalleryRemove !== undefined));
-    assert.strictEqual(hasRemove(input), false, 'an input picture has no delete');
-    assert.strictEqual(hasRemove(output), true, 'an output can be removed from the gallery');
-    assert.ok(findIn(output, child => child.tagName === 'A' && child.download), 'and every card downloads the real file');
+    assert.strictEqual(q(h, '[data-ws-bt="images"]'), null, 'there is no images tab any more');
+    assert.strictEqual(q(h, '[data-ws-pane="images"]'), null, 'there is no images pane any more');
+    assert.strictEqual(q(h, '[data-ws-gallery-grid="images"]'), null, 'there is no images grid any more');
+    q(h, '[data-ws-bt="charts"]').click();
+    assert.strictEqual(q(h, '[data-ws-gallery-grid="charts"]').children.length, 0,
+      'pictures under images folders are not charts');
   });
 
   await test('a gallery with no file explains the contract instead of showing an empty list', async () => {

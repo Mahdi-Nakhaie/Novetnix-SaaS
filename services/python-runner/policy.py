@@ -14,10 +14,13 @@ FILE_COUNT = 100
 # inputs and write its outputs back into the same project.
 EXTENSIONS = {'py', 'ipynb', 'txt', 'csv', 'json', 'md', 'png', 'jpg', 'jpeg',
               'webp', 'bmp', 'joblib', 'pkl', 'npy', 'npz'}
+# The image library is not part of this runtime: the workspace has no picture
+# subject any more, and a package list is a promise about what a project can
+# import. A project that needs an image library says so and gets a clear error.
 PACKAGES = {'numpy': '2.2.3', 'pandas': '2.2.3', 'scipy': '1.15.2',
             'scikit-learn': '1.6.1', 'matplotlib': '3.10.1', 'joblib': '1.4.2',
             'seaborn': '0.13.2', 'sympy': '1.13.3', 'networkx': '3.4.2',
-            'openpyxl': '3.1.5', 'requests': '2.32.3', 'pillow': '13.0.0'}
+            'openpyxl': '3.1.5', 'requests': '2.32.3'}
 
 
 def valid_path(path):

@@ -406,9 +406,15 @@ ok(effective($rules, '.ws-upload-input', 'position', 1440) === 'absolute'
     'the native file control is set aside, not styled as the interface');
 ok((px(effective($rules, '.ws-upload-item__remove', 'width', 1440)) ?? 0) >= 24.0,
     'the remove control of a chosen file is a real target');
-preg_match('~<span class="ws-state" data-ws-kernel[^>]*>([^<]*)</span>~', $html, $kernelChip);
-ok($kernelChip !== [] && str_contains($kernelChip[1], 'هسته'),
-    'the top bar carries the kernel state, so entry shows the interpreter even before a notebook is opened');
+// The interpreter state belongs to the notebook's own header, beside its file
+// name, not to a permanent chip in the top bar. Until a notebook is open there
+// is nothing to say, and the bar stays empty.
+preg_match('~<div class="ws-nb-side">.*?</div>\s*<div class="ws-nb-title">~s', $html, $kernelChip);
+ok($kernelChip !== [] && str_contains($kernelChip[0], 'data-ws-nb-kernel-box') && str_contains($kernelChip[0], 'هسته'),
+    'the notebook header carries the kernel state beside the file title, on the reading left of the name');
+preg_match('~<div class="ws-nb-title">(.*?)</header>~s', $html, $titleBox);
+ok($titleBox !== [] && !str_contains($titleBox[1], 'data-ws-nb-kernel-box') && !str_contains($titleBox[1], 'هسته:'),
+    'the kernel state is not printed inside the title box');
 ok(str_contains($css, '.ws-state[data-state=starting]::before'), 'a booting kernel reads as work in progress');
 ok(str_contains($css, '.ws-state[data-state=unavailable]'), 'a kernel that is not there reads as a fault, not as idle');
 
@@ -472,11 +478,19 @@ $dockColumn = (string)effective($rules, '.ws-bottom', 'grid-column', 1440);
 ok($dockColumn === '4/5', "the dock sits in the editor column, clear of the rail and the sidebar ({$dockColumn})");
 $railColumn = (string)effective($rules, '.ws-activity', 'grid-column', 1440);
 ok(str_contains($railColumn, '1/'), "the rail still owns its own column ({$railColumn})");
+// The dock is a layer over the editor, not a row that takes height away from
+// it: opening it must not move the runbar, the assessment control or the
+// challenge guide, and it must not reflow the code behind it.
 $dockRows = (string)effective($rules, '.ws-ide', 'grid-template-rows', 1440);
-ok(str_contains($dockRows, 'minmax(0,1fr)'),
-    'the editor row takes the height the dock leaves, with no floor that could push the dock off screen');
-ok(str_contains($dockRows, 'max(180px,min(var(--ws-dock-h),58%))'),
-    'the dock row is capped as a share of the workbench, not by a fixed pixel height or a viewport guess');
+ok($dockRows === 'minmax(0,1fr)',
+    "the editor row owns the whole workbench, so the dock cannot push it ({$dockRows})");
+$dockCap = (string)effective($rules, '.ws-ide', '--ws-dock-now', 1440);
+ok(str_contains($dockCap, 'max(180px,min(var(--ws-dock-h),58%))'),
+    "the dock layer is capped as a share of the workbench, not by a fixed pixel height or a viewport guess ({$dockCap})");
+ok(str_contains((string)effective($rules, '.ws-bottom', 'height', 1440), 'var(--ws-dock-now)'),
+    'the dock takes its height from that cap');
+ok((string)effective($rules, '.ws-bottom', 'align-self', 1440) === 'end',
+    'the dock is pinned to the bottom edge of the editor column');
 ok(str_contains($css, '.ws-ide[data-dock-size=minimized]') && str_contains($css, '.ws-ide[data-dock-size=maximized]'),
     'the dock can be minimized to its tab strip and maximized over the workbench');
 $dockBg = (string)effective($rules, '.ws-bottom', 'background', 1440);
@@ -630,9 +644,13 @@ foreach (['add-code' => '+ سلول کد', 'add-markdown' => '+ سلول متن'
 foreach ($widths as $width) {
     ok(effective($rules, '.ws-nb-toolbar__group--tools', 'margin-inline-start', $width) === 'auto',
         "{$width}px: the named buttons hold the reading end of the toolbar");
-    ok(effective($rules, '.ws-nb-cells', 'overflow', $width) === 'auto'
+    ok(effective($rules, '.ws-nb-cells', 'overflow-y', $width) === 'auto'
+        && effective($rules, '.ws-nb-cells', 'overflow-x', $width) === 'hidden'
         && effective($rules, '.ws-nb-cells', 'min-height', $width) === '0',
         "{$width}px: the cell list is the one scroller, so many cells never stretch the page");
+    ok(effective($rules, '.ws-notebook', 'overflow', $width) === 'hidden'
+        && effective($rules, '.ws-notebook', 'min-height', $width) === '0',
+        "{$width}px: the notebook is bounded by its pane, so its cells scroll inside it");
     ok(effective($rules, '.ws-nb-cells>*', 'flex', $width) === '0 0 auto',
         "{$width}px: a cell keeps its own height instead of being squeezed");
     $source = effective($rules, '.ws-nb-source', 'max-height', $width) ?? '';
@@ -649,14 +667,20 @@ foreach ($widths as $width) {
         "{$width}px: an icon control keeps its square box");
 }
 
-echo "\ngalleries — charts and images are real dock views\n";
-foreach (['charts', 'images'] as $gallery) {
+echo "\ngallery — charts are a real dock view, and the image library is gone\n";
+foreach (['charts'] as $gallery) {
     ok(str_contains($views, 'data-ws-bt="'.$gallery.'"'), $gallery.': the dock has its own tab');
     ok(str_contains($views, 'data-ws-pane="'.$gallery.'"'), $gallery.': the tab owns a pane');
     ok(str_contains($views, 'data-ws-gallery-grid="'.$gallery.'"'), $gallery.': the pane has a grid to fill');
     ok(str_contains($views, 'data-ws-gallery-empty="'.$gallery.'"'), $gallery.': the pane has an empty state');
     ok(str_contains($views, 'data-ws-gallery-refresh="'.$gallery.'"'), $gallery.': the pane can refresh from the server');
 }
+// The image subject was removed: no tab, no pane, no second gallery.
+ok(!str_contains($views, 'data-ws-bt="images"'), 'the images tab is gone from the dock');
+ok(!str_contains($views, 'data-ws-pane="images"'), 'the images pane is gone from the markup');
+ok(!str_contains($views, 'data-ws-image-count'), 'the image counter badge is gone');
+ok(!str_contains((string)file_get_contents(ROOT.'/public/assets/workspace.js'), "'images': {dirs:"),
+    'the image gallery is gone from the script as well');
 foreach ($widths as $width) {
     ok(effective($rules, '.ws-gallery-card img', 'object-fit', $width) === 'contain',
         "{$width}px: a gallery thumbnail keeps the picture's shape");
