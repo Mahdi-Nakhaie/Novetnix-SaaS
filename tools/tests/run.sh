@@ -110,6 +110,7 @@ db_suites=(
     "editor-capabilities|tests-editor-capabilities.php|EDITOR_DB"
     "workspace-ide|tests-workspace-ide.php|IDE_DB"
     "support|tests-support-tickets.php|SUPPORT_DB"
+    "support-ui|tests-support-ui.php|SUPPORT_UI_DB"
 )
 for entry in "${db_suites[@]}"; do
     IFS='|' read -r name file var <<<"$entry"
@@ -117,6 +118,23 @@ for entry in "${db_suites[@]}"; do
     if ! fresh_db "$WORK/$name"; then say "  FAILED: cannot create database for $name"; FAILED=$((FAILED+1)); continue; fi
     run_suite "$name" "$TESTS/$file" "" "$var=$WORK/$name/db.sqlite"
 done
+
+# The Support Center end to end: a real server on a loopback port, its own
+# database and sessions, and requests that go through public/index.php.
+if wanted support-http; then
+    run_suite support-http "$TESTS/tests-support-http.php" ""
+fi
+
+# The support pages' script is driven against the markup the server renders,
+# with a requested-fetch double and no browser.
+if wanted support-script; then
+    if command -v node >/dev/null 2>&1; then
+        printf '\n== support-script\n'
+        if node "$TESTS/tests-support-ui.js"; then PASSED=$((PASSED+1)); else FAILED=$((FAILED+1)); say "  FAILED: support-script"; fi
+    else
+        say "  SKIP support-script — no JavaScript engine on this host."
+    fi
+fi
 
 if wanted restore-ui; then
     run_suite restore-ui "$TESTS/tests-restore-ui.php" ""

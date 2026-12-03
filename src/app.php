@@ -746,13 +746,39 @@ function handle_post(string $path): void {
         else q('DELETE FROM message_requests WHERE sender_id=? AND recipient_id=?',[$requester,$u['id']]);
         redirect('messages');
     }
+    // The support pages' forms: the same services the JSON API calls, so a
+    // reader whose script did not run can still take every action.
     if ($path==='tickets/reply') {
-        $ticketId=filter_var($_POST['ticket_id'] ?? '',FILTER_VALIDATE_INT); $body=trim((string)($_POST['body'] ?? ''));
-        $publicId=$ticketId ? ticket_public_id_for_owner((int)$ticketId,(int)$u['id']) : null;
-        if (!$publicId) { flash('تیکت معتبر انتخاب کنید.','error'); redirect('dashboard/support'); }
-        try { ticket_message_add($u,$publicId,$body,(string)($_POST['request_key'] ?? '')); flash('پاسخ شما به تیکت اضافه شد.'); }
+        $body=trim((string)($_POST['body'] ?? ''));
+        $publicId=trim((string)($_POST['ticket'] ?? ''));
+        if ($publicId==='') {
+            $ticketId=filter_var($_POST['ticket_id'] ?? '',FILTER_VALIDATE_INT);
+            $publicId=$ticketId ? (string)ticket_public_id_for_owner((int)$ticketId,(int)$u['id']) : '';
+        }
+        if (!support_public_id_valid($publicId)) { flash('تیکت معتبر انتخاب کنید.','error'); redirect('dashboard/support'); }
+        try {
+            ticket_message_add($u,$publicId,$body,(string)($_POST['request_key'] ?? ''));
+            flash('پیام شما ارسال شد.');
+        } catch (TicketError $e) {
+            // The text is kept for the next render instead of being lost.
+            if ($e->status===422) $_SESSION['support_draft']=['message'=>$body];
+            flash($e->getMessage(),'error');
+        }
+        redirect('dashboard/support/t/'.$publicId);
+    }
+    if ($path==='tickets/read') {
+        $publicId=trim((string)($_POST['ticket'] ?? ''));
+        if (!support_public_id_valid($publicId)) { http_response_code(404); exit; }
+        try { ticket_message_mark_read($u,$publicId); }
         catch (TicketError $e) { flash($e->getMessage(),'error'); }
-        redirect('dashboard/support');
+        redirect('dashboard/support/t/'.$publicId);
+    }
+    if ($path==='tickets/reopen') {
+        $publicId=trim((string)($_POST['ticket'] ?? ''));
+        if (!support_public_id_valid($publicId)) { http_response_code(404); exit; }
+        try { ticket_reopen($u,$publicId); flash('تیکت دوباره باز شد؛ می‌توانید پیام بنویسید.'); }
+        catch (TicketError $e) { flash($e->getMessage(),'error'); }
+        redirect('dashboard/support/t/'.$publicId);
     }
     if ($path==='community/delete') {
         $id=filter_var($_POST['post_id'] ?? '',FILTER_VALIDATE_INT);
@@ -792,12 +818,17 @@ function handle_post(string $path): void {
         redirect(($_POST['return_to'] ?? '')==='community' ? 'community' : 'dashboard/community');
     }
     if ($path==='tickets/create') {
-        $subject=trim((string)($_POST['subject'] ?? '')); $body=trim((string)($_POST['body'] ?? '')); $priority=(string)($_POST['priority'] ?? 'متوسط');
+        $subject=trim((string)($_POST['subject'] ?? '')); $body=trim((string)($_POST['message'] ?? $_POST['body'] ?? ''));
+        $priority=(string)($_POST['priority'] ?? 'normal'); $category=(string)($_POST['category'] ?? 'other');
         try {
-            $created=ticket_create($u,['subject'=>$subject,'message'=>$body,'priority'=>$priority,'category'=>'other','request_key'=>(string)($_POST['request_key'] ?? '')]);
+            $created=ticket_create($u,['subject'=>$subject,'message'=>$body,'priority'=>$priority,'category'=>$category,'request_key'=>(string)($_POST['request_key'] ?? '')]);
             flash('تیکت شما ثبت شد؛ شمارهٔ پیگیری '.$created['ticket']['public_id'].'.');
-        } catch (TicketError $e) { flash($e->getMessage(),'error'); }
-        redirect('dashboard/support');
+            redirect('dashboard/support/t/'.$created['ticket']['public_id']);
+        } catch (TicketError $e) {
+            if ($e->status===422) $_SESSION['support_draft']=['subject'=>$subject,'message'=>$body,'category'=>support_category_code($category) ?? 'account','priority'=>support_priority_code($priority) ?? 'normal'];
+            flash($e->getMessage(),'error');
+        }
+        redirect('dashboard/support/new');
     }
     if ($path==='profile/image') {
         $raw=null; $mime='';

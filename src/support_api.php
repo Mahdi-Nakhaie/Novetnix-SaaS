@@ -82,9 +82,9 @@ function support_api_query_int(string $key,int $default,int $min,int $max): int 
     return support_page_int($_GET[$key] ?? null,$default,$min,$max);
 }
 
-function support_api_status_list(): array {
+function support_api_status_list(bool $self=false): array {
     $list=[];
-    foreach (SUPPORT_TICKET_STATUSES as $status) $list[]=['code'=>$status,'label'=>support_status_label($status)];
+    foreach (SUPPORT_TICKET_STATUSES as $status) $list[]=['code'=>$status,'label'=>support_status_label($status,$self)];
     return $list;
 }
 
@@ -107,7 +107,7 @@ function support_api_dispatch(string $path,string $method): array {
         return [200,['ok'=>true,'data'=>[
             'user'=>['id'=>(int)$u['id'],'name'=>trim((string)$u['name'])],
             'csrf'=>csrf(),
-            'statuses'=>support_api_status_list(),
+            'statuses'=>support_api_status_list(true),
             'categories'=>support_api_category_list(),
             'priorities'=>support_api_priority_list(),
             'counts'=>ticket_counts((int)$u['id']),
@@ -131,7 +131,7 @@ function support_api_dispatch(string $path,string $method): array {
     if ($path==='api/support/tickets') {
         if ($method==='GET') {
             $u=support_api_require_user();
-            $list=ticket_list($u,['status'=>(string)($_GET['status'] ?? '')],support_api_query_int('page',1,1,100000),support_api_query_int('per_page',SUPPORT_PAGE_DEFAULT,1,SUPPORT_PAGE_MAX));
+            $list=ticket_list($u,['status'=>(string)($_GET['status'] ?? ''),'sort'=>(string)($_GET['sort'] ?? '')],support_api_query_int('page',1,1,100000),support_api_query_int('per_page',SUPPORT_PAGE_DEFAULT,1,SUPPORT_PAGE_MAX));
             return [200,['ok'=>true,'data'=>$list]];
         }
         support_api_method($method,'POST');

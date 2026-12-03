@@ -49,9 +49,19 @@ All times are stored in UTC as `Y-m-d H:i:s`, matching the rest of the schema.
 | `public_id` | TEXT / VARCHAR(24) | opaque ticket number `NV-` + 12 hex; unique |
 | `user_id` | INTEGER / BIGINT UNSIGNED | owner; FK `users(id)` |
 | `subject` | TEXT / VARCHAR(180) | 5–180 characters, validated server-side |
-| `category` | TEXT / VARCHAR(20) | `technical`, `account`, `billing`, `course`, `other` |
+| `category` | TEXT / VARCHAR(20) | `account`, `course`, `workspace`, `projects`, `billing`, `technical`, `other` |
 | `priority` | TEXT / VARCHAR(20) | stored Persian label: `کم`, `متوسط`, `زیاد`, `بحرانی` |
 | `status` | TEXT / VARCHAR(20) | `open`, `awaiting_support`, `awaiting_user`, `answered`, `closed` |
+
+| Code | Label (student view) | Label (agent view) |
+| --- | --- | --- |
+| `open` | باز | باز |
+| `awaiting_support` | در انتظار پاسخ پشتیبانی | در انتظار پاسخ پشتیبانی |
+| `awaiting_user` | منتظر پاسخ شما | در انتظار پاسخ کاربر |
+| `answered` | پاسخ داده شده | پاسخ داده شده |
+| `closed` | بسته شده | بسته شده |
+
+The label is part of the API answer (`status_label`); a panel never translates a status itself.
 | `request_key` | TEXT / VARCHAR(64) | optional idempotency key; unique per owner |
 | `created_at` | TEXT / DATETIME | UTC |
 | `updated_at` | TEXT / DATETIME | UTC; set on every write |
@@ -272,8 +282,16 @@ Admin awareness comes from the unread counts and the `unread=1` filter.
 
 ## 8. Testing
 
-`tools/tests/run.sh support` builds a throwaway SQLite database from the schema
-and every migration, then runs `tests-support-tickets.php`. The suite covers:
+Four suites cover the feature:
+
+| Suite | Command | What it proves |
+| --- | --- | --- |
+| `support` | `tools/tests/run.sh support` | the service layer and the legacy upgrade on a throwaway SQLite database |
+| `support-ui` | `tools/tests/run.sh support-ui` | the rendered pages and the stylesheet's cascade at the named widths |
+| `support-http` | `tools/tests/run.sh support-http` | the real application over HTTP: pages, API, CSRF, ownership, pagination, fallback forms |
+| `support-script` | `node tools/tests/tests-support-ui.js` | the shipped script against the server-rendered markup with a fetch double |
+
+The service suite covers:
 
 - schema columns and indexes;
 - the legacy upgrade and backfill, including idempotence and the unique index;
@@ -289,9 +307,55 @@ and every migration, then runs `tests-support-tickets.php`. The suite covers:
 - foreign keys and attachment cascade;
 - the JSON envelope, auth failures and admin-only routes.
 
-## 9. Not in this task
+## 9. Student Support Center (Task 02)
 
-- Student and admin panel UI (Tasks 02 and 03).
+| Route | Page |
+| --- | --- |
+| `/dashboard/support` | the ticket list, with `?status=` and `?sort=activity\|created\|status` and `?page=` |
+| `/dashboard/support/new` | the new-ticket form |
+| `/dashboard/support/t/{public_id}` | the conversation |
+
+Files: `src/support_views.php`, `public/assets/support.css`, `public/assets/support.js`.
+The three pages are **not** in `PANEL_SPA_SECTIONS`: each carries its own
+stylesheet and script, which is the documented rule for sections that do.
+
+**Rendering and enhancement.** Every page is server-rendered from the same
+services the API exposes, so the list, the conversation, the status badge, the
+counts and the empty state are real on first paint and need no script. The
+script only removes reloads:
+
+- the new-ticket form posts to `/api/support/tickets` with `X-CSRF-Token`,
+  shows backend field errors inline, disables the button while in flight, and
+  navigates only to the `public_id` the server returned;
+- the composer posts to `/api/support/tickets/{id}/messages`, clears the text
+  only after the server confirms, and keeps the text plus the same
+  `request_key` on failure so the retry is deduped;
+- marking read posts to `/read` on load; the header also carries a real form
+  button for the scriptless path;
+- polling runs every 20 s while the tab is visible, pauses when hidden, stops
+  after three consecutive failures and offers a manual retry instead of
+  looping. It is the only "real-time" mechanism: the stack has no WebSocket
+  server and none was added for this task;
+- `بارگذاری پیام‌های قبلی` fetches `?before_id=` and prepends the older page.
+
+Without the script every action still works through `tickets/create`,
+`tickets/reply`, `tickets/read` and `tickets/reopen`, which call the same
+services and redirect back.
+
+**Responsive.** A real table at ≥901 px; below 900 px the same rows are cards.
+The form is two columns, then one column at ≤640 px; the composer and its
+button stack on a phone. `tests-support-ui.php` resolves the shipped cascade at
+1920/1440/1366/1024/768/430/390/360 and asserts which rules win at each width.
+
+**Accessibility.** Every input has a visible `<label>`; errors are placed next
+to their field and linked by `aria-describedby`; a status badge pairs a dot
+with the backend's text so colour is never the only signal; the thread is an
+`aria-live` region; focus states use the design system's focus ring.
+
+## 10. Not in this task
+
+- The admin support panel (Task 03); the admin JSON surface is ready and the
+  console keeps the section it already had.
 - File upload (the table and cascade rules are ready; no endpoint exists).
 - Email/SMS delivery (not configured; nothing is simulated).
 - A new admin account or login flow (the existing verified admin session is

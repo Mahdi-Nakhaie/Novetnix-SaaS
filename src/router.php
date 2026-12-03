@@ -3,6 +3,7 @@ declare(strict_types=1);
 require_once __DIR__.'/app.php';
 require_once __DIR__.'/help.php';
 require_once __DIR__.'/help_views.php';
+require_once __DIR__.'/support_views.php';
 require_once __DIR__.'/workspace_views.php';
 require_once __DIR__.'/darycheh_views.php';
 require_once __DIR__.'/design_system_views.php';
@@ -15,6 +16,29 @@ function route(): void {
     // dispatched from handle_post() after CSRF validation; this branch answers
     // the protected reads.
     if ($path==='api/support' || str_starts_with($path,'api/support/')) support_api_get($path);
+    // The Student Support Center. The three pages share one implementation with
+    // the JSON API; the administrator keeps the console section it already had.
+    if ($path==='dashboard/support' || str_starts_with($path,'dashboard/support/')) {
+        $u=require_user();
+        if ($u['role']!=='admin') {
+            if ($path==='dashboard/support') {
+                head_page('مرکز پشتیبانی','درخواست‌های پشتیبانی خود را ثبت و پیگیری کنید.',true);
+                notice(); support_center_page($u); foot_page(true); return;
+            }
+            if ($path==='dashboard/support/new') {
+                head_page('تیکت جدید','ثبت درخواست پشتیبانی با عنوان، دسته و شرح کامل.',true);
+                notice(); support_new_page($u); foot_page(true); return;
+            }
+            if (preg_match('~^dashboard/support/t/(NV-[A-F0-9]{12})$~D',$path,$supportMatch)) {
+                head_page('مکالمهٔ پشتیبانی','پیگیری درخواست پشتیبانی و ادامهٔ گفت‌وگو.',true);
+                notice(); support_conversation_page($u,$supportMatch[1]); foot_page(true); return;
+            }
+            page_not_found(); return;
+        }
+        // An administrator's support queue is the console section, so a deep
+        // student link returns there instead of rendering a second list.
+        if ($path!=='dashboard/support') { redirect('dashboard/support'); }
+    }
     if ($path==='dashboard/darycheh-manage') {
         require_admin(); head_page('مدیریت سناریوهای دریچه','',true); notice(); dr_admin_page(); foot_page(true); return;
     }

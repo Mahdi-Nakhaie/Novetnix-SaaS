@@ -44,7 +44,12 @@ function head_page(string $title,string $description='',bool $panel=false,bool $
     $helpAssets=($path==='dashboard/help' || str_starts_with($path,'dashboard/help/'))
         ? '<link rel="stylesheet" href="/assets/help.css?v='.$assetVer('help.css').'"><script src="/assets/help.js?v='.$assetVer('help.js').'" defer></script>'
         : '';
-    echo '<link rel="stylesheet" href="/assets/style.css?v=42">'.($adminPanel?'<link rel="stylesheet" href="/assets/design-system.css?v=1"><link rel="stylesheet" href="/assets/admin.css?v=1">':($panel?'<link rel="stylesheet" href="/assets/design-system.css?v=1"><link rel="stylesheet" href="/assets/panel.css?v='.$assetVer('panel.css').'"><script src="/assets/nv-select.js?v='.$assetVer('nv-select.js').'" defer></script><script src="/assets/panel.js?v=5" defer></script>':'')).'<script src="/assets/app.js?v=5" defer></script><script src="/assets/playback-events.js" defer></script>'.$darychehAssets.$helpAssets.'</head><body class="'.($panel?'is-panel':'').($adminPanel?' is-admin':'').'"'.($panel && !$adminPanel?' data-pn-spa="'.h(implode(',',PANEL_SPA_SECTIONS)).'"':'').'>';
+    // The Support Center is a full page, not an SPA section: its three routes
+    // share one stylesheet and one script, versioned by their own mtime.
+    $supportAssets=($path==='dashboard/support' || str_starts_with($path,'dashboard/support/'))
+        ? '<link rel="stylesheet" href="/assets/support.css?v='.$assetVer('support.css').'"><script src="/assets/support.js?v='.$assetVer('support.js').'" defer></script>'
+        : '';
+    echo '<link rel="stylesheet" href="/assets/style.css?v=42">'.($adminPanel?'<link rel="stylesheet" href="/assets/design-system.css?v=1"><link rel="stylesheet" href="/assets/admin.css?v=1">':($panel?'<link rel="stylesheet" href="/assets/design-system.css?v=1"><link rel="stylesheet" href="/assets/panel.css?v='.$assetVer('panel.css').'"><script src="/assets/nv-select.js?v='.$assetVer('nv-select.js').'" defer></script><script src="/assets/panel.js?v=5" defer></script>':'')).'<script src="/assets/app.js?v=5" defer></script><script src="/assets/playback-events.js" defer></script>'.$darychehAssets.$helpAssets.$supportAssets.'</head><body class="'.($panel?'is-panel':'').($adminPanel?' is-admin':'').'"'.($panel && !$adminPanel?' data-pn-spa="'.h(implode(',',PANEL_SPA_SECTIONS)).'"':'').'>';
     echo '<div class="noventix-loading" id="noventix-loading" role="status" aria-live="polite" hidden><div class="noventix-loading-card"><span class="noventix-loading-mark" aria-hidden="true">N</span><strong>Noventix</strong><span class="noventix-loading-track" aria-hidden="true"><span></span></span><p>در حال آماده‌سازی فضای یادگیری...</p></div></div>';
     if ($panel) { panel_nav(); return; }
     echo '<header class="site-header"><div class="container header-inner"><a href="/" class="brand" aria-label="Noventix، صفحه اصلی"><img src="/assets/noventix-logo.webp?v=2" alt="Noventix" width="72" height="72"><span class="brand-name" lang="en" dir="ltr">Noventix</span></a><nav class="main-nav" aria-label="ناوبری اصلی">';
@@ -96,7 +101,7 @@ function page_gone(): void {
    stylesheet or script tag, and no inline script. Sections that pull their own
    assets (workspace, darycheh, challenges, projects) stay out and are always
    loaded as a full page, so nothing silently loses its behaviour. */
-const PANEL_SPA_SECTIONS = ['','profile','learning','community','nova','subscription','support','gamification','activity','settings'];
+const PANEL_SPA_SECTIONS = ['','profile','learning','community','nova','subscription','gamification','activity','settings'];
 
 function panel_nav_groups(array $me): array {
     $role=$me['role'];
@@ -121,6 +126,8 @@ function panel_section_label(string $path): string {
     global $me;
     if ($path==='dashboard' || $path==='') return 'نمای کلی';
     if ($path==='dashboard/help' || str_starts_with($path,'dashboard/help/')) return 'مرکز راهنما';
+    if ($path==='dashboard/support/new') return 'تیکت جدید';
+    if (str_starts_with($path,'dashboard/support/t/')) return 'مکالمهٔ پشتیبانی';
     foreach (panel_nav_groups($me) as $group) foreach ($group as $href=>$label) if ($path===$href) return $label;
     return 'پنل من';
 }
@@ -701,15 +708,6 @@ function panel(string $sub): void {
         if ($page>1) linkto('dashboard/community?page='.($page-1).$filter,'صفحهٔ قبل','btn btn-outline');
         if (count($posts)===50) linkto('dashboard/community?page='.($page+1).$filter,'صفحهٔ بعد','btn btn-outline');
         echo '</nav>';
-    } elseif ($sub==='support') {
-        panel_head('پشتیبانی','تیکت‌های باز و اولویت‌بندی آن‌ها.');
-        $open=(int)q("SELECT COUNT(*) FROM tickets WHERE user_id=? AND status<>'closed'",[$me['id']])->fetchColumn();
-        echo '<div class="panel-card narrow-left"><span class="pill">صف درخواست‌های پشتیبانی</span><h2>'.fa($open).' تیکت باز</h2><p class="muted">تیکت‌های اولویت‌دار را بررسی یا تیکت جدیدی ایجاد کن.</p><button type="button" class="btn btn-primary" data-toggle="#ticket-form">ایجاد تیکت</button></div>';
-        echo '<div id="ticket-form" class="panel-card narrow" hidden><h2>تیکت جدید</h2>'; form_start('tickets/create','stack-form'); echo '<input type="hidden" name="request_key" value="'.h(bin2hex(random_bytes(12))).'"><label>موضوع<input name="subject" required minlength="5" maxlength="180"></label><label>اولویت<select name="priority">'; foreach (TICKET_PRIORITIES as $pr) echo '<option value="'.h($pr).'">'.h($pr).'</option>'; echo '</select></label><label>شرح مشکل<textarea name="body" required minlength="10" maxlength="5000" rows="5"></textarea></label><button class="btn btn-primary">ثبت تیکت</button></form></div>';
-        echo '<div class="panel-list">'; $rows=q('SELECT * FROM tickets WHERE user_id=? ORDER BY COALESCE(last_message_at,created_at) DESC, id DESC LIMIT 30',[$me['id']])->fetchAll();
-        if (!$rows) echo '<div class="empty-state">هنوز تیکتی ثبت نکرده‌ای.</div>';
-        foreach ($rows as $t) { echo '<div class="ticket-card"><div class="meta-row"><span class="pill">'.h($t['priority']).'</span><span>'.h(ticket_status_label((string)$t['status'])).'</span><span>'.h(SUPPORT_CATEGORIES[$t['category']] ?? SUPPORT_CATEGORIES['other']).'</span><span dir="ltr">'.h($t['public_id']).'</span><span>'.h(jdate($t['created_at'])).'</span></div><h3>'.h($t['subject']).'</h3><div class="ticket-thread">'; foreach (q('SELECT r.body,r.created_at,r.sender_type,u.name FROM ticket_replies r JOIN users u ON u.id=r.user_id WHERE r.ticket_id=? ORDER BY r.id',[$t['id']])->fetchAll() as $reply) { $fromSupport=($reply['sender_type'] ?? 'student')==='admin'; echo '<div class="ticket-message'.($fromSupport?'':' is-user').'"><strong>'.($fromSupport ? 'پشتیبانی' : 'شما').'</strong><p>'.nl2br(h($reply['body'])).'</p></div>'; } echo '</div>'; form_start('tickets/reply','ticket-reply-form'); echo '<input type="hidden" name="request_key" value="'.h(bin2hex(random_bytes(12))).'"><input type="hidden" name="ticket_id" value="'.(int)$t['id'].'"><textarea name="body" required minlength="2" maxlength="5000" rows="3" placeholder="پاسخ خود را بنویسید…"></textarea><button class="btn btn-small btn-outline">ارسال پاسخ</button></form></div>'; }
-        echo '</div>';
     } elseif ($sub==='payments') {
         panel_head('پرداخت‌ها','تاریخچه تراکنش‌های تأییدشده');
         payment_history($me,$role==='admin');
@@ -876,7 +874,7 @@ function admin_panel(string $sub): void {
         echo '<div id="ticket-form" class="panel-card narrow" hidden><h2>تیکت جدید</h2>'; form_start('tickets/create','stack-form'); echo '<input type="hidden" name="request_key" value="'.h(bin2hex(random_bytes(12))).'"><label>موضوع<input name="subject" required minlength="5" maxlength="180"></label><label>اولویت<select name="priority">'; foreach (TICKET_PRIORITIES as $pr) echo '<option value="'.h($pr).'">'.h($pr).'</option>'; echo '</select></label><label>شرح مشکل<textarea name="body" required minlength="10" maxlength="5000" rows="5"></textarea></label><button class="btn btn-primary">ثبت تیکت</button></form></div>';
         echo '<div class="panel-list">'; $tickets=q('SELECT t.id,t.public_id,t.subject,t.category,t.priority,t.status,t.created_at,u.name,u.phone FROM tickets t JOIN users u ON u.id=t.user_id ORDER BY COALESCE(t.last_message_at,t.created_at) DESC, t.id DESC LIMIT 40')->fetchAll();
         if (!$tickets) echo '<div class="empty-state">هنوز تیکتی ثبت نشده است.</div>';
-        foreach ($tickets as $t) echo '<div class="list-item"><div><div class="meta-row"><span class="pill">'.h($t['priority']).'</span><span>'.h(ticket_status_label((string)$t['status'])).'</span><span>'.h(SUPPORT_CATEGORIES[$t['category']] ?? SUPPORT_CATEGORIES['other']).'</span><span dir="ltr">'.h($t['public_id']).'</span><span>'.h(jdate($t['created_at'])).'</span></div><h3>'.h($t['subject']).'</h3><p>'.h($t['name'] ?: mb_substr($t['phone'],0,4).'****').'</p></div></div>';
+        foreach ($tickets as $t) echo '<div class="list-item"><div><div class="meta-row"><span class="pill">'.h($t['priority']).'</span><span>'.h(support_status_label((string)$t['status'])).'</span><span>'.h(SUPPORT_CATEGORIES[$t['category']] ?? SUPPORT_CATEGORIES['other']).'</span><span dir="ltr">'.h($t['public_id']).'</span><span>'.h(jdate($t['created_at'])).'</span></div><h3>'.h($t['subject']).'</h3><p>'.h($t['name'] ?: mb_substr($t['phone'],0,4).'****').'</p></div></div>';
         echo '</div>';
     } elseif ($sub==='announcements') {
         panel_head('اعلان‌ها','آخرین رخدادهای مسیر یادگیری.');

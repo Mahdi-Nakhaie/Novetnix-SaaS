@@ -22,11 +22,16 @@ declare(strict_types=1);
 
 const SUPPORT_TICKET_STATUSES = ['open','awaiting_support','awaiting_user','answered','closed'];
 const SUPPORT_OPEN_STATUSES = ['open','awaiting_support','awaiting_user','answered'];
+// The one list both panels render: the student form, the list filter and the
+// admin queue all read it from the bootstrap endpoint, so a category can never
+// exist in one place and be missing from another.
 const SUPPORT_CATEGORIES = [
-    'technical'=>'مشکل فنی',
     'account'=>'حساب کاربری',
+    'course'=>'دوره‌ها و آموزش',
+    'workspace'=>'Python Workspace',
+    'projects'=>'پروژه‌ها و چالش‌ها',
     'billing'=>'پرداخت و اشتراک',
-    'course'=>'دوره و محتوا',
+    'technical'=>'گزارش خطا',
     'other'=>'سایر موارد',
 ];
 // The stored priority keeps the Persian labels the early table already used, so
@@ -74,13 +79,17 @@ function support_public_id_valid(string $value): bool { return (bool)preg_match(
 
 function support_status_valid(string $status): bool { return in_array($status,SUPPORT_TICKET_STATUSES,true); }
 
-function support_status_label(string $status): string {
+// The badge text is part of the contract: a panel never translates a status by
+// itself. $self switches the one status whose wording depends on who is
+// looking — a student is told the reply is «waiting for you», an agent is told
+// it is waiting for the customer.
+function support_status_label(string $status,bool $self=false): string {
     return [
         'open'=>'باز',
-        'awaiting_support'=>'در انتظار پشتیبانی',
-        'awaiting_user'=>'در انتظار پاسخ کاربر',
+        'awaiting_support'=>'در انتظار پاسخ پشتیبانی',
+        'awaiting_user'=>$self ? 'منتظر پاسخ شما' : 'در انتظار پاسخ کاربر',
         'answered'=>'پاسخ داده شده',
-        'closed'=>'بسته',
+        'closed'=>'بسته شده',
     ][$status] ?? 'نامشخص';
 }
 
@@ -203,7 +212,7 @@ function ticket_notify(int $userId,string $event,array $ticket,array $extra=[]):
 
 // ------------------------------------------------------------------ payloads
 
-function ticket_payload(array $row,bool $includeOwner=false): array {
+function ticket_payload(array $row,bool $viewerIsAdmin=false): array {
     $category=isset(SUPPORT_CATEGORIES[(string)($row['category'] ?? '')]) ? (string)$row['category'] : 'other';
     $priority=support_priority_code((string)($row['priority'] ?? '')) ?? 'normal';
     $payload=[
@@ -212,7 +221,7 @@ function ticket_payload(array $row,bool $includeOwner=false): array {
         'category'=>$category,
         'category_label'=>SUPPORT_CATEGORIES[$category],
         'status'=>(string)($row['status'] ?? 'open'),
-        'status_label'=>support_status_label((string)($row['status'] ?? 'open')),
+        'status_label'=>support_status_label((string)($row['status'] ?? 'open'),!$viewerIsAdmin),
         'priority'=>$priority,
         'priority_label'=>support_priority_label($priority),
         'created_at'=>(string)($row['created_at'] ?? ''),
@@ -222,7 +231,7 @@ function ticket_payload(array $row,bool $includeOwner=false): array {
         'unread_count'=>(int)($row['unread_count'] ?? 0),
     ];
     if (array_key_exists('message_count',$row)) $payload['message_count']=(int)$row['message_count'];
-    if ($includeOwner) {
+    if ($viewerIsAdmin) {
         $payload['owner']=[
             'id'=>(int)($row['user_id'] ?? 0),
             'name'=>trim((string)($row['owner_name'] ?? ''))!=='' ? trim((string)$row['owner_name']) : 'کاربر Noventix',
@@ -351,10 +360,18 @@ function ticket_list(array $user,array $filters,int $page,int $perPage): array {
     $whereSql=$where ? ' WHERE '.implode(' AND ',$where) : '';
     $total=(int)q('SELECT COUNT(*) FROM tickets t'.$whereSql,$whereParams)->fetchColumn();
     $offset=($page-1)*$perPage;
+    // Ordering runs on the server so a page is consistent: only these clauses
+    // are ever concatenated, and each ends with id DESC so the sort is stable.
+    $orders=[
+        'activity'=>'COALESCE(t.last_message_at,t.created_at) DESC, t.id DESC',
+        'created'=>'t.created_at DESC, t.id DESC',
+        'status'=>"CASE t.status WHEN 'open' THEN 1 WHEN 'awaiting_support' THEN 2 WHEN 'awaiting_user' THEN 3 WHEN 'answered' THEN 4 ELSE 5 END ASC, t.id DESC",
+    ];
+    $order=$orders[(string)($filters['sort'] ?? '')] ?? $orders['activity'];
     $sql='SELECT t.*,u.name AS owner_name,u.phone AS owner_phone,'
         .'(SELECT COUNT(*) FROM ticket_replies r WHERE r.ticket_id=t.id AND r.sender_type=? AND r.read_at IS NULL) AS unread_count '
         .'FROM tickets t INNER JOIN users u ON u.id=t.user_id'.$whereSql
-        .' ORDER BY COALESCE(t.last_message_at,t.created_at) DESC, t.id DESC LIMIT '.$perPage.' OFFSET '.$offset;
+        .' ORDER BY '.$order.' LIMIT '.$perPage.' OFFSET '.$offset;
     $rows=q($sql,array_merge([$unreadType],$whereParams))->fetchAll();
     $items=[];
     foreach ($rows as $row) $items[]=ticket_payload($row,$admin);
@@ -582,7 +599,7 @@ function ticket_message_mark_read(array $user,string $publicId): array {
             if ($moved===1) $status='awaiting_user';
         }
     }
-    return ['marked'=>$marked,'status'=>$status,'status_label'=>support_status_label($status)];
+    return ['marked'=>$marked,'status'=>$status,'status_label'=>support_status_label($status,!$admin)];
 }
 
 function ticket_unread_total(int $userId): int {

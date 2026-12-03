@@ -35,6 +35,8 @@ function panel_icon(string $name,int $size=20): string {
         'check'=>'<rect x="3.5" y="4" width="17" height="16" rx="3"/><path d="M7.6 12.2l2.9 2.9 5.9-6.2"/>',
         'plus'=>'<path d="M12 5v14M5 12h14"/>',
         'clock'=>'<circle cx="12" cy="12" r="8.4"/><path d="M12 7.5V12l3.2 2"/>',
+        'send'=>'<path d="M21 3.5 10.6 13.9"/><path d="M21 3.5 14.6 20.4 10.6 13.9 4 9.5z"/><path d="M4 9.5 21 3.5"/>',
+        'inbox'=>'<path d="M3.5 12.5h17v7a1.5 1.5 0 0 1-1.5 1.5H5a1.5 1.5 0 0 1-1.5-1.5z"/><path d="M3.5 12.5 6 4.5h12l2.5 8"/><path d="M9 12.5h6"/>',
         'close'=>'<path d="M6.8 6.8l10.4 10.4M17.2 6.8 6.8 17.2"/>',
         // A bare tick, for a box that already draws its own outline. The shape
         // carries the state; the colour only reinforces it.
