@@ -228,7 +228,22 @@ function db_support_public_id(PDO $db): string {
 // one by one rather than by replaying migration 023, so a live database that is
 // missing some of them still reaches the full shape even if an earlier attempt
 // stopped halfway. The function is idempotent: it is safe on every connect.
-function db_upgrade_support_tickets(PDO $db,string $driver): void {
+function db_support_table_exists(PDO $db,string $driver,string $table): bool {
+    if ($driver==='sqlite') {
+        $statement=$db->prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?");
+    } else {
+        $statement=$db->prepare('SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=?');
+    }
+    $statement->execute([$table]);
+    return (bool)$statement->fetchColumn();
+}
+
+// The columns have to exist before the schema file runs: the schema also
+// declares the support indexes, and CREATE INDEX on a column the old table does
+// not have yet would fail the whole connect. This half therefore runs first and
+// does nothing but add missing columns; the indexes, the attachments table and
+// the backfill stay in db_upgrade_support_tickets() below, after the schema.
+function db_upgrade_support_columns(PDO $db,string $driver): void {
     $mysql=$driver==='mysql';
     $definitions=[
         'tickets'=>[
@@ -246,16 +261,25 @@ function db_upgrade_support_tickets(PDO $db,string $driver): void {
             'request_key'=>$mysql?'VARCHAR(64) NULL':'TEXT',
         ],
     ];
-    $missing=false;
     foreach ($definitions as $table=>$columns) {
+        // A brand-new database has no support table yet; the schema file will
+        // create it complete, so there is nothing to widen here.
+        if (!db_support_table_exists($db,$driver,$table)) continue;
         $existing=db_support_ticket_columns($db,$driver,$table);
         foreach ($columns as $column=>$definition) {
             if (isset($existing[$column])) continue;
-            $missing=true;
             try { $db->exec('ALTER TABLE '.$table.' ADD COLUMN '.$column.' '.$definition); }
-            catch (Throwable $e) { error_log('Support schema column '.$table.'.'.$column.' failed: '.get_class($e)); }
+            catch (Throwable $e) { error_log('Support schema column '.$table.'.'.$column.' failed: '.$e->getMessage()); }
         }
     }
+}
+
+// The complete upgrade: widening, indexes, the attachments table and the
+// backfill. It repeats the column step so a caller that only has this function
+// — the test suite, a maintenance script — still reaches the full shape.
+function db_upgrade_support_tickets(PDO $db,string $driver): void {
+    db_upgrade_support_columns($db,$driver);
+    $mysql=$driver==='mysql';
     $attachments=$mysql
         ? 'CREATE TABLE IF NOT EXISTS ticket_attachments (id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY, ticket_id BIGINT UNSIGNED NOT NULL, message_id BIGINT UNSIGNED NULL, uploaded_by BIGINT UNSIGNED NULL, storage_path VARCHAR(255) NOT NULL, original_name VARCHAR(255) NOT NULL, mime_type VARCHAR(100) NOT NULL DEFAULT \'application/octet-stream\', size_bytes BIGINT UNSIGNED NOT NULL, created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, INDEX idx_ticket_attachments_ticket (ticket_id,id), CONSTRAINT fk_ticket_attachments_ticket FOREIGN KEY (ticket_id) REFERENCES tickets(id) ON DELETE CASCADE, CONSTRAINT fk_ticket_attachments_message FOREIGN KEY (message_id) REFERENCES ticket_replies(id) ON DELETE CASCADE, CONSTRAINT fk_ticket_attachments_user FOREIGN KEY (uploaded_by) REFERENCES users(id) ON DELETE SET NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci'
         : 'CREATE TABLE IF NOT EXISTS ticket_attachments (id INTEGER PRIMARY KEY AUTOINCREMENT, ticket_id INTEGER NOT NULL, message_id INTEGER, uploaded_by INTEGER, storage_path TEXT NOT NULL, original_name TEXT NOT NULL, mime_type TEXT NOT NULL DEFAULT \'application/octet-stream\', size_bytes INTEGER NOT NULL CHECK(size_bytes>0), created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, FOREIGN KEY(ticket_id) REFERENCES tickets(id) ON DELETE CASCADE, FOREIGN KEY(message_id) REFERENCES ticket_replies(id) ON DELETE CASCADE, FOREIGN KEY(uploaded_by) REFERENCES users(id) ON DELETE SET NULL)';
@@ -276,11 +300,14 @@ function db_upgrade_support_tickets(PDO $db,string $driver): void {
         // SQLite needs a partial unique index: a NULL request key must not
         // collide with another request that also omitted one.
         if ($driver==='sqlite' && $unique && str_contains($sql,'request_key')) $sql.=' WHERE request_key IS NOT NULL';
+        // The index names one of the columns added above. If an add failed, the
+        // index cannot exist yet; the next connect retries both, so this is
+        // reported with its reason instead of hidden behind a class name.
         try { $db->exec($sql); }
-        catch (Throwable $e) { error_log('Support schema index '.$index.' failed: '.get_class($e)); }
+        catch (Throwable $e) { error_log('Support schema index '.$index.' failed: '.$e->getMessage()); }
     }
     $backfilled=(int)$db->query("SELECT COUNT(*) FROM settings WHERE skey='support_tickets_backfilled'")->fetchColumn();
-    if ($missing || $backfilled===0) {
+    if ($backfilled===0) {
         $backfillOk=true;
         try {
             $db->exec("UPDATE tickets SET last_message_at=COALESCE((SELECT MAX(created_at) FROM ticket_replies r WHERE r.ticket_id=tickets.id),created_at) WHERE last_message_at IS NULL OR last_message_at=''");
@@ -324,6 +351,9 @@ function db(): PDO {
         $driver=$db->getAttribute(PDO::ATTR_DRIVER_NAME);
         if (!in_array($driver,['sqlite','mysql'],true)) throw new RuntimeException('Unsupported database driver.');
         if ($driver==='sqlite') $db->exec('PRAGMA foreign_keys=ON');
+        // Widen the support tables before the schema file, which also declares
+        // their indexes; see db_upgrade_support_columns().
+        db_upgrade_support_columns($db,$driver);
         $schema=$driver==='mysql' ? '/database/schema.mysql.sql' : '/database/schema.sqlite.sql';
         $db->exec(file_get_contents(dirname(__DIR__).$schema));
         try { $db->exec('ALTER TABLE users ADD COLUMN profile_image '.($driver==='mysql' ? "VARCHAR(40) NOT NULL DEFAULT ''" : "TEXT NOT NULL DEFAULT ''")); } catch (Throwable $e) { }
