@@ -11,6 +11,10 @@ function route(): void {
     global $path,$me,$plan;
     if ($path==='payment/continue') payment_resume();
     if (seo_route($path)) return;
+    // The support JSON contract used by the student and admin panels. POSTs are
+    // dispatched from handle_post() after CSRF validation; this branch answers
+    // the protected reads.
+    if ($path==='api/support' || str_starts_with($path,'api/support/')) support_api_get($path);
     if ($path==='dashboard/darycheh-manage') {
         require_admin(); head_page('مدیریت سناریوهای دریچه','',true); notice(); dr_admin_page(); foot_page(true); return;
     }

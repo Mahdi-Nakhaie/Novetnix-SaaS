@@ -191,6 +191,125 @@ function db_widen_version_sources(PDO $db, string $driver): void {
     } catch (Throwable $e) { }
 }
 
+function db_support_ticket_columns(PDO $db,string $driver,string $table): array {
+    $names=[];
+    if ($driver==='sqlite') {
+        foreach ($db->query('PRAGMA table_info('.$table.')') as $column) $names[(string)$column['name']]=true;
+    } else {
+        $statement=$db->prepare('SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=?');
+        $statement->execute([$table]);
+        foreach ($statement->fetchAll() as $column) $names[(string)$column['COLUMN_NAME']]=true;
+    }
+    return $names;
+}
+
+function db_support_ticket_index(PDO $db,string $driver,string $table,string $index): bool {
+    if ($driver==='sqlite') {
+        $statement=$db->prepare("SELECT 1 FROM sqlite_master WHERE type='index' AND name=?");
+        $statement->execute([$index]);
+        return (bool)$statement->fetchColumn();
+    }
+    $statement=$db->prepare('SELECT 1 FROM information_schema.STATISTICS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=? AND INDEX_NAME=? LIMIT 1');
+    $statement->execute([$table,$index]);
+    return (bool)$statement->fetchColumn();
+}
+
+function db_support_public_id(PDO $db): string {
+    for ($i=0;$i<6;$i++) {
+        $candidate='NV-'.strtoupper(bin2hex(random_bytes(6)));
+        $statement=$db->prepare('SELECT 1 FROM tickets WHERE public_id=? LIMIT 1');
+        $statement->execute([$candidate]);
+        if (!$statement->fetchColumn()) return $candidate;
+    }
+    return 'NV-'.strtoupper(bin2hex(random_bytes(8)));
+}
+
+// The support tables predate the ticketing lifecycle. Their columns are added
+// one by one rather than by replaying migration 023, so a live database that is
+// missing some of them still reaches the full shape even if an earlier attempt
+// stopped halfway. The function is idempotent: it is safe on every connect.
+function db_upgrade_support_tickets(PDO $db,string $driver): void {
+    $mysql=$driver==='mysql';
+    $definitions=[
+        'tickets'=>[
+            'public_id'=>$mysql?'VARCHAR(24) NULL':'TEXT',
+            'category'=>$mysql?"VARCHAR(20) NOT NULL DEFAULT 'other'":"TEXT NOT NULL DEFAULT 'other'",
+            'updated_at'=>$mysql?'DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP':"TEXT NOT NULL DEFAULT ''",
+            'last_message_at'=>$mysql?'DATETIME NULL':'TEXT',
+            'closed_at'=>$mysql?'DATETIME NULL':'TEXT',
+            'request_key'=>$mysql?'VARCHAR(64) NULL':'TEXT',
+        ],
+        'ticket_replies'=>[
+            'sender_type'=>$mysql?"VARCHAR(16) NOT NULL DEFAULT 'student'":"TEXT NOT NULL DEFAULT 'student'",
+            'read_at'=>$mysql?'DATETIME NULL':'TEXT',
+            'updated_at'=>$mysql?'DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP':"TEXT NOT NULL DEFAULT ''",
+            'request_key'=>$mysql?'VARCHAR(64) NULL':'TEXT',
+        ],
+    ];
+    $missing=false;
+    foreach ($definitions as $table=>$columns) {
+        $existing=db_support_ticket_columns($db,$driver,$table);
+        foreach ($columns as $column=>$definition) {
+            if (isset($existing[$column])) continue;
+            $missing=true;
+            try { $db->exec('ALTER TABLE '.$table.' ADD COLUMN '.$column.' '.$definition); }
+            catch (Throwable $e) { error_log('Support schema column '.$table.'.'.$column.' failed: '.get_class($e)); }
+        }
+    }
+    $attachments=$mysql
+        ? 'CREATE TABLE IF NOT EXISTS ticket_attachments (id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY, ticket_id BIGINT UNSIGNED NOT NULL, message_id BIGINT UNSIGNED NULL, uploaded_by BIGINT UNSIGNED NULL, storage_path VARCHAR(255) NOT NULL, original_name VARCHAR(255) NOT NULL, mime_type VARCHAR(100) NOT NULL DEFAULT \'application/octet-stream\', size_bytes BIGINT UNSIGNED NOT NULL, created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, INDEX idx_ticket_attachments_ticket (ticket_id,id), CONSTRAINT fk_ticket_attachments_ticket FOREIGN KEY (ticket_id) REFERENCES tickets(id) ON DELETE CASCADE, CONSTRAINT fk_ticket_attachments_message FOREIGN KEY (message_id) REFERENCES ticket_replies(id) ON DELETE CASCADE, CONSTRAINT fk_ticket_attachments_user FOREIGN KEY (uploaded_by) REFERENCES users(id) ON DELETE SET NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci'
+        : 'CREATE TABLE IF NOT EXISTS ticket_attachments (id INTEGER PRIMARY KEY AUTOINCREMENT, ticket_id INTEGER NOT NULL, message_id INTEGER, uploaded_by INTEGER, storage_path TEXT NOT NULL, original_name TEXT NOT NULL, mime_type TEXT NOT NULL DEFAULT \'application/octet-stream\', size_bytes INTEGER NOT NULL CHECK(size_bytes>0), created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, FOREIGN KEY(ticket_id) REFERENCES tickets(id) ON DELETE CASCADE, FOREIGN KEY(message_id) REFERENCES ticket_replies(id) ON DELETE CASCADE, FOREIGN KEY(uploaded_by) REFERENCES users(id) ON DELETE SET NULL)';
+    try { $db->exec($attachments); } catch (Throwable $e) { error_log('Support attachments table failed: '.get_class($e)); }
+    $indexes=[
+        ['tickets','uniq_tickets_public','CREATE UNIQUE INDEX uniq_tickets_public ON tickets(public_id)',true],
+        ['tickets','uniq_tickets_request','CREATE UNIQUE INDEX uniq_tickets_request ON tickets(user_id,request_key)',true],
+        ['tickets','idx_tickets_user_last','CREATE INDEX idx_tickets_user_last ON tickets(user_id,last_message_at)',false],
+        ['tickets','idx_tickets_queue','CREATE INDEX idx_tickets_queue ON tickets(status,last_message_at)',false],
+        ['ticket_replies','idx_ticket_replies_ticket','CREATE INDEX idx_ticket_replies_ticket ON ticket_replies(ticket_id,id)',false],
+        ['ticket_replies','idx_ticket_replies_sender','CREATE INDEX idx_ticket_replies_sender ON ticket_replies(user_id,created_at)',false],
+        ['ticket_replies','idx_ticket_replies_unread','CREATE INDEX idx_ticket_replies_unread ON ticket_replies(ticket_id,sender_type,read_at)',false],
+        ['ticket_replies','uniq_ticket_replies_request','CREATE UNIQUE INDEX uniq_ticket_replies_request ON ticket_replies(user_id,request_key)',true],
+        ['ticket_attachments','idx_ticket_attachments_ticket','CREATE INDEX idx_ticket_attachments_ticket ON ticket_attachments(ticket_id,id)',false],
+    ];
+    foreach ($indexes as [$table,$index,$sql,$unique]) {
+        if (db_support_ticket_index($db,$driver,$table,$index)) continue;
+        // SQLite needs a partial unique index: a NULL request key must not
+        // collide with another request that also omitted one.
+        if ($driver==='sqlite' && $unique && str_contains($sql,'request_key')) $sql.=' WHERE request_key IS NOT NULL';
+        try { $db->exec($sql); }
+        catch (Throwable $e) { error_log('Support schema index '.$index.' failed: '.get_class($e)); }
+    }
+    $backfilled=(int)$db->query("SELECT COUNT(*) FROM settings WHERE skey='support_tickets_backfilled'")->fetchColumn();
+    if ($missing || $backfilled===0) {
+        $backfillOk=true;
+        try {
+            $db->exec("UPDATE tickets SET last_message_at=COALESCE((SELECT MAX(created_at) FROM ticket_replies r WHERE r.ticket_id=tickets.id),created_at) WHERE last_message_at IS NULL OR last_message_at=''");
+            $db->exec("UPDATE tickets SET updated_at=COALESCE(NULLIF(last_message_at,''),created_at) WHERE updated_at IS NULL OR updated_at=''");
+            $db->exec("UPDATE tickets SET closed_at=COALESCE(NULLIF(updated_at,''),created_at) WHERE status='closed' AND (closed_at IS NULL OR closed_at='')");
+            $db->exec("UPDATE ticket_replies SET updated_at=created_at WHERE updated_at IS NULL OR updated_at=''");
+            // One-time: a legacy reply written by an admin account is the
+            // support side. Later promotions never relabel old student messages.
+            $db->exec("UPDATE ticket_replies SET sender_type='admin' WHERE sender_type='student' AND EXISTS (SELECT 1 FROM users WHERE users.id=ticket_replies.user_id AND users.role='admin')");
+        } catch (Throwable $e) { $backfillOk=false; error_log('Support backfill failed: '.get_class($e)); }
+        // The marker is only written after a complete backfill, so a failed
+        // attempt is retried on the next connect instead of being forgotten.
+        if ($backfillOk) {
+            try {
+                if ($mysql) $db->exec("INSERT IGNORE INTO settings(skey,svalue) VALUES ('support_tickets_backfilled','1')");
+                else $db->exec("INSERT OR IGNORE INTO settings(skey,svalue) VALUES ('support_tickets_backfilled','1')");
+            } catch (Throwable $e) { }
+        }
+    }
+    // A row inserted outside the service (an old script, a manual import) still
+    // gets its opaque number the next time the application connects.
+    $statement=$db->query("SELECT id FROM tickets WHERE public_id IS NULL OR public_id='' LIMIT 500");
+    $pending=$statement ? $statement->fetchAll() : [];
+    foreach ($pending as $row) {
+        try { $db->prepare('UPDATE tickets SET public_id=? WHERE id=?')->execute([db_support_public_id($db),(int)$row['id']]); }
+        catch (Throwable $e) { error_log('Support public id backfill failed: '.get_class($e)); }
+    }
+}
+
 function db(): PDO {
     static $db;
     if ($db instanceof PDO) return $db;
@@ -328,6 +447,7 @@ function db(): PDO {
         if (!$workspaceKernelsReady) {
             try { $db->exec(file_get_contents(dirname(__DIR__).$workspaceKernelsMigration)); } catch (Throwable $e) { }
         }
+        db_upgrade_support_tickets($db,$driver);
         db_widen_version_sources($db,$driver);
         glossary_backfill_legacy($db);
         glossary_seed_initial_drafts($db);

@@ -12,7 +12,27 @@ function validate_captcha(): bool {
     unset($_SESSION['captcha']);
     return $expected!=='' && hash_equals($expected,$given);
 }
-function validate_csrf(): void { $given=$_POST['csrf'] ?? null; if (!is_string($given) || !hash_equals(csrf(),$given)) { http_response_code(419); exit('درخواست نامعتبر است. صفحه را دوباره بارگذاری کنید.'); } }
+function csrf_valid(?string $given): bool { return is_string($given) && $given!=='' && hash_equals(csrf(),$given); }
+// A plain form posts the token in the body. A JSON client (the support API the
+// student and admin panels will use) sends the same session token in a custom
+// header, which a cross-origin page cannot set without a CORS preflight.
+function csrf_request_token(): ?string {
+    $given=$_POST['csrf'] ?? $_SERVER['HTTP_X_CSRF_TOKEN'] ?? null;
+    return is_string($given) ? $given : null;
+}
+function validate_csrf(): void {
+    if (csrf_valid(csrf_request_token())) return;
+    http_response_code(419);
+    // A JSON client must receive a JSON refusal, not the HTML page a browser
+    // form gets. The token is still required; only the shape changes.
+    $requestPath=(string)(parse_url($_SERVER['REQUEST_URI'] ?? '',PHP_URL_PATH) ?: '');
+    if (str_starts_with($requestPath,'/api/')) {
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode(['ok'=>false,'error'=>['code'=>'csrf_invalid','message'=>'توکن امنیتی معتبر نیست؛ صفحه را دوباره بارگذاری کنید.']],JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+    exit('درخواست نامعتبر است. صفحه را دوباره بارگذاری کنید.');
+}
 function redirect(string $path): never { header('Location: '.url($path),true,303); exit; }
 function flash(string $message, string $kind='success'): void { $_SESSION['flash']=['text'=>$message,'kind'=>$kind]; }
 function user(): ?array {

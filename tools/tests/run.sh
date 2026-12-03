@@ -109,6 +109,7 @@ db_suites=(
     "workspace-restore|tests-workspace-restore.php|RESTORE_DB"
     "editor-capabilities|tests-editor-capabilities.php|EDITOR_DB"
     "workspace-ide|tests-workspace-ide.php|IDE_DB"
+    "support|tests-support-tickets.php|SUPPORT_DB"
 )
 for entry in "${db_suites[@]}"; do
     IFS='|' read -r name file var <<<"$entry"

@@ -24,6 +24,8 @@ require_once __DIR__.'/courses_views.php';
 require_once __DIR__.'/courses_catalog_views.php';
 require_once __DIR__.'/course_page_views.php';
 require_once __DIR__.'/messaging.php';
+require_once __DIR__.'/support.php';
+require_once __DIR__.'/support_api.php';
 require_once __DIR__.'/profile_views.php';
 require_once __DIR__.'/message_views.php';
 require_once __DIR__.'/glossary.php';
@@ -573,6 +575,7 @@ function save_lesson_progress(array $u): void {
 function handle_post(string $path): void {
     if (handle_auth_post($path)) return;
     validate_csrf();
+    if (str_starts_with($path,'api/support/')) support_api_post($path);
     if (str_starts_with($path,'workspace/category/')) project_category_post($path);
     // Tags, notes and tasks have their own handler: they answer JSON to the
     // page's own script and a redirect-plus-flash to a plain form, so both
@@ -744,10 +747,12 @@ function handle_post(string $path): void {
         redirect('messages');
     }
     if ($path==='tickets/reply') {
-        $ticket=filter_var($_POST['ticket_id'] ?? '',FILTER_VALIDATE_INT); $body=trim((string)($_POST['body'] ?? ''));
-        $owned=$ticket ? q('SELECT id FROM tickets WHERE id=? AND user_id=?',[$ticket,$u['id']])->fetch() : false;
-        if (!$owned || mb_strlen($body)<2 || mb_strlen($body)>5000) { flash('پاسخ معتبر وارد کنید.','error'); redirect('dashboard/support'); }
-        q('INSERT INTO ticket_replies(ticket_id,user_id,body) VALUES (?,?,?)',[$ticket,$u['id'],$body]); q("UPDATE tickets SET status='open' WHERE id=?",[$ticket]); flash('پاسخ شما به تیکت اضافه شد.'); redirect('dashboard/support');
+        $ticketId=filter_var($_POST['ticket_id'] ?? '',FILTER_VALIDATE_INT); $body=trim((string)($_POST['body'] ?? ''));
+        $publicId=$ticketId ? ticket_public_id_for_owner((int)$ticketId,(int)$u['id']) : null;
+        if (!$publicId) { flash('تیکت معتبر انتخاب کنید.','error'); redirect('dashboard/support'); }
+        try { ticket_message_add($u,$publicId,$body,(string)($_POST['request_key'] ?? '')); flash('پاسخ شما به تیکت اضافه شد.'); }
+        catch (TicketError $e) { flash($e->getMessage(),'error'); }
+        redirect('dashboard/support');
     }
     if ($path==='community/delete') {
         $id=filter_var($_POST['post_id'] ?? '',FILTER_VALIDATE_INT);
@@ -788,14 +793,11 @@ function handle_post(string $path): void {
     }
     if ($path==='tickets/create') {
         $subject=trim((string)($_POST['subject'] ?? '')); $body=trim((string)($_POST['body'] ?? '')); $priority=(string)($_POST['priority'] ?? 'متوسط');
-        if (mb_strlen($subject)<5 || mb_strlen($subject)>180 || mb_strlen($body)<10 || mb_strlen($body)>5000 || !in_array($priority,TICKET_PRIORITIES,true)) { flash('موضوع، متن و اولویت معتبر وارد کنید.','error'); redirect('dashboard/support'); }
-        $pdo=db(); $pdo->beginTransaction();
         try {
-            q('INSERT INTO tickets(user_id,subject,priority) VALUES (?,?,?)',[$u['id'],$subject,$priority]);
-            q('INSERT INTO ticket_replies(ticket_id,user_id,body) VALUES (?,?,?)',[$pdo->lastInsertId(),$u['id'],$body]);
-            $pdo->commit();
-        } catch (Throwable $e) { $pdo->rollBack(); throw $e; }
-        flash('تیکت شما ثبت شد.'); redirect('dashboard/support');
+            $created=ticket_create($u,['subject'=>$subject,'message'=>$body,'priority'=>$priority,'category'=>'other','request_key'=>(string)($_POST['request_key'] ?? '')]);
+            flash('تیکت شما ثبت شد؛ شمارهٔ پیگیری '.$created['ticket']['public_id'].'.');
+        } catch (TicketError $e) { flash($e->getMessage(),'error'); }
+        redirect('dashboard/support');
     }
     if ($path==='profile/image') {
         $raw=null; $mime='';
