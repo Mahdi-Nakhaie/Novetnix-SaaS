@@ -121,6 +121,15 @@ has($new,'>ثبت تیکت</span>','the submit label');
 has($new,'data-sup-error="subject"','the subject has an inline error slot');
 has($new,'data-sup-error="message"','the message has an inline error slot');
 has($new,'name="csrf" value="','the form carries the CSRF token');
+has($new,'enctype="multipart/form-data"','the form can carry attachments');
+has($new,'name="files[]"','the file input posts a files array');
+has($new,'type="file"','the picker is a real file input');
+has($new,'data-sup-file-list','the chosen files have a list slot');
+has($new,'انتخاب فایل','the file picker is labelled');
+has($new,'class="sup-guidelines"','the support rules sit beside the form');
+lacks($new,'نویسه؛ موضوع را کوتاه','the old subject help line is gone');
+lacks($new,'اولویت فقط ترتیب بررسی','the old priority help line is gone');
+lacks($new,'شناسهٔ تیکت را می‌بینید','the old post-submit note is gone');
 
 echo "conversation — header, thread and composer\n";
 $publicId=(string)$answered['ticket']['public_id'];
@@ -146,6 +155,14 @@ has($conv,'<div class="sup-composer__row">','the input and the button sit in one
 ok(strpos($conv,'sup-composer__row')<strpos($conv,'data-sup-send'),'the send button follows the input');
 has($conv,'>ارسال</span>','the send button is labelled ارسال');
 has($conv,'data-sup-markread','the unread reply offers a mark-read control');
+has($conv,'class="sup-conv__heading"','the status badge shares the title row');
+ok(strpos($conv,'sup-conv__heading') < strpos($conv,'data-sup-status-slot'),'the badge follows the title');
+lacks($conv,'آخرین فعالیت','the last-activity line is gone from the header');
+has($conv,'data-sup-confirm-close','closing a ticket asks first');
+has($conv,'data-sup-close','the close-ticket control is in the header');
+lacks($conv,'sup-msg__avatar','messages carry no letter avatar');
+has($conv,'sup-msg__ticks','the sender\'s messages carry read ticks');
+lacks($conv,'در صف خواندن','the read state is not spelled out');
 
 echo "conversation — a closed ticket cannot be written to\n";
 $closedHtml=render(fn()=>support_conversation_page($ownerRow,(string)$closed['ticket']['public_id']));
@@ -191,7 +208,9 @@ ok(substr_count($css,'var(--nv-')>80,'the file composes the design tokens throug
 ok(str_contains($css,'--sup-fs-body: 1.1875rem'),'the section raises body text to 19px');
 ok(str_contains($css,'--sup-fs-caption: 1.0625rem'),'the smallest visible label is 17px');
 ok(!preg_match('~font-size:\s*0\.[0-9]+rem~',$css),'no text in the section is declared below 16px');
-ok((bool)preg_match('~\.sup-form \{[^}]*margin-inline: auto~s',$css),'the new-ticket form is centred');
+ok((bool)preg_match('~\.sup-new__layout \{[^}]*grid-template-columns~s',$css),'the form and the rules sit side by side');
+ok(str_contains($css,'.sup-guidelines'),'the support rules have their own column');
+ok((bool)preg_match('~\.sup-form \{[^}]*text-align: right~s',$css),'the new-ticket form is right-aligned');
 ok((bool)preg_match('~\.sup-chat \{[^}]*overflow: hidden~s',$css),'one box frames the whole conversation');
 ok(!str_contains($css,'@font-face'),'no new typeface is declared');
 ok(!str_contains($css,':root'),'no second token block is declared');

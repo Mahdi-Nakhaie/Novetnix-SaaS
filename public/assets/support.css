@@ -473,16 +473,21 @@ html[dir="rtl"] .sup-pager a[rel="prev"] svg { transform: scaleX(-1); }
 
 .sup-hero--compact { align-items: flex-start; }
 
+.sup-new__layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr);
+  gap: var(--nv-s5);
+  align-items: start;
+}
+
 .sup-form {
   display: grid;
   gap: var(--nv-s6);
-  max-width: 780px;
-  /* The form is centred in the pane instead of hugging the reading edge. */
-  margin-inline: auto;
   padding: clamp(1.25rem, 2.4vw, 1.9rem);
   border: 1px solid var(--sup-line);
   border-radius: var(--nv-r-lg, 14px);
   background: var(--sup-surface);
+  text-align: right;
 }
 
 .sup-field {
@@ -634,13 +639,6 @@ html[dir="rtl"] .sup-pager a[rel="prev"] svg { transform: scaleX(-1); }
 
 .sup-conv__title { min-width: 0; }
 
-.sup-conv__title h1 {
-  margin: var(--nv-s2) 0 var(--nv-s3);
-  font-size: clamp(1.6rem, 2.8vw, 2.1rem);
-  letter-spacing: -0.015em;
-  overflow-wrap: anywhere;
-}
-
 .sup-conv__meta {
   display: flex;
   align-items: center;
@@ -656,18 +654,40 @@ html[dir="rtl"] .sup-pager a[rel="prev"] svg { transform: scaleX(-1); }
   gap: var(--nv-s1);
 }
 
-.sup-conv__state {
-  display: grid;
-  justify-items: end;
-  gap: var(--nv-s2);
-  flex: 0 0 auto;
-  text-align: end;
+.sup-conv__heading {
+  display: flex;
+  align-items: center;
+  gap: var(--nv-s3);
+  flex-wrap: wrap;
+  margin-block: var(--nv-s2) var(--nv-s3);
 }
 
-.sup-conv__state small {
-  color: var(--sup-muted);
-  font-size: var(--sup-fs-caption);
+.sup-conv__heading h1 {
+  margin: 0;
+  font-size: clamp(1.6rem, 2.8vw, 2.1rem);
+  letter-spacing: -0.015em;
+  overflow-wrap: anywhere;
 }
+
+.sup-close-ticket { margin: 0; }
+.sup-close-btn { display: inline-flex; align-items: center; gap: var(--nv-s1); }
+
+/* The confirmation popup: a native dialog, so focus and Escape work without
+   a focus trap of our own. */
+.sup-dialog {
+  max-width: min(92vw, 460px);
+  padding: var(--nv-s5);
+  border: 1px solid var(--sup-line);
+  border-radius: var(--nv-r-lg, 14px);
+  background: var(--nv-surface-1, #fff);
+  color: var(--sup-ink);
+}
+
+.sup-dialog::backdrop { background: rgba(20, 12, 30, 0.35); }
+.sup-dialog h2 { margin: 0 0 var(--nv-s2); font-size: 1.4rem; }
+.sup-dialog p { margin: 0 0 var(--nv-s4); color: var(--sup-ink-2); line-height: 1.9; }
+.sup-dialog__actions { display: flex; gap: var(--nv-s2); flex-wrap: wrap; }
+.sup-dialog__actions .btn { display: inline-flex; align-items: center; min-height: 44px; }
 
 .sup-markread { margin: 0; }
 .sup-markread .btn { display: inline-flex; align-items: center; gap: var(--nv-s1); }
@@ -680,7 +700,8 @@ html[dir="rtl"] .sup-pager a[rel="prev"] svg { transform: scaleX(-1); }
   grid-template-rows: minmax(0, 1fr) auto;
   border: 1px solid var(--sup-line);
   border-radius: var(--nv-r-lg, 14px);
-  background: var(--sup-surface);
+  /* The thread and the composer share one white surface. */
+  background: var(--nv-surface-1, #fff);
   overflow: hidden;
 }
 
@@ -732,13 +753,19 @@ html[dir="rtl"] .sup-pager a[rel="prev"] svg { transform: scaleX(-1); }
   margin: 0;
   padding: 0;
   list-style: none;
+  /* Persian conversation: every bubble starts at the right edge. */
+  direction: rtl;
+  text-align: right;
 }
 
 .sup-msg {
   display: grid;
   gap: var(--nv-s1);
   max-width: min(78%, 72ch);
-  justify-self: start;
+  /* Every message hugs the right edge; the colour tells the two sides apart. */
+  justify-self: end;
+  direction: rtl;
+  text-align: right;
 }
 
 .sup-msg.is-mine { justify-self: end; }
@@ -752,20 +779,7 @@ html[dir="rtl"] .sup-pager a[rel="prev"] svg { transform: scaleX(-1); }
   font-weight: 600;
 }
 
-.sup-msg__avatar {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 24px;
-  height: 24px;
-  border-radius: var(--nv-r-full, 9999px);
-  background: var(--nv-surface-2, #eef1f4);
-  color: var(--nv-text-2, #4b5563);
-  font-size: var(--sup-fs-caption);
-  font-weight: 700;
-}
-
-.sup-msg__bubble {
+.sup-msg.is-support .sup-msg__bubble { border-color: var(--nv-border, #ddd7ea); background: var(--nv-surface-1, #fff); }.sup-msg__bubble {
   padding: var(--nv-s3) var(--nv-s4);
   border: 1px solid var(--sup-line);
   border-radius: var(--nv-r-lg, 14px);
@@ -785,8 +799,6 @@ html[dir="rtl"] .sup-pager a[rel="prev"] svg { transform: scaleX(-1); }
   border-color: var(--nv-purple-line, #DCC6EC);
 }
 
-.sup-msg.is-mine .sup-msg__avatar { background: var(--nv-purple); color: #fff; }
-
 .sup-msg.is-support .sup-msg__bubble { border-color: var(--nv-border, #ddd7ea); background: var(--nv-surface-1, #fff); }
 
 .sup-msg__meta {
@@ -797,9 +809,22 @@ html[dir="rtl"] .sup-pager a[rel="prev"] svg { transform: scaleX(-1); }
   font-size: var(--sup-fs-meta);
 }
 
-.sup-msg.is-mine .sup-msg__meta { justify-content: flex-end; }
+.sup-msg.is-mine .sup-msg__meta { justify-content: flex-start; }
 
 .sup-msg__read.is-new { color: var(--nv-purple); font-weight: 700; }
+
+/* Read receipts, messenger-style: one grey tick is unseen, two blue ticks have
+   been read. The shape is drawn with the shared icon set. */
+.sup-msg__ticks {
+  display: inline-flex;
+  align-items: center;
+  margin-inline-start: 2px;
+  color: var(--sup-muted);
+}
+
+.sup-msg__ticks svg { display: block; }
+.sup-msg__ticks svg + svg { margin-inline-start: -6px; }
+.sup-msg__ticks.is-read { color: var(--nv-info, #2B6CB0); }
 
 .sup-msg.is-unread .sup-msg__bubble { border-color: var(--nv-purple-line, #DCC6EC); }
 
@@ -825,7 +850,9 @@ html[dir="rtl"] .sup-pager a[rel="prev"] svg { transform: scaleX(-1); }
   gap: var(--nv-s2);
   padding: var(--nv-s3) var(--nv-s4) var(--nv-s4);
   border-block-start: 1px solid var(--sup-line);
-  background: var(--nv-surface-2, #faf8fd);
+  /* The thread and the composer are one white surface; only the rule between
+     them separates them. */
+  background: var(--nv-surface-1, #fff);
 }
 
 .sup-composer__row {
@@ -922,7 +949,6 @@ html[dir="rtl"] .sup-pager a[rel="prev"] svg { transform: scaleX(-1); }
   .sup-field--inline { flex: 1 1 160px; min-width: 0; }
   .sup-toolbar__meta { justify-content: space-between; }
   .sup-conv__head { flex-direction: column; gap: var(--nv-s3); }
-  .sup-conv__state { justify-items: start; text-align: start; }
   .sup-msg { max-width: 88%; }
 }
 
@@ -957,3 +983,158 @@ html[dir="rtl"] .sup-pager a[rel="prev"] svg { transform: scaleX(-1); }
   }
   .sup-loadmore-skeleton span { animation: none; }
 }
+
+/* --------------------------------------------------------------------------
+   New-ticket form: the rules column, the file picker and its list
+   -------------------------------------------------------------------------- */
+.sup-guidelines {
+  padding: var(--nv-s5);
+  border: 1px solid var(--sup-line);
+  border-radius: var(--nv-r-lg, 14px);
+  background: var(--nv-purple-soft, #F3EAF9);
+  color: var(--sup-ink-2);
+}
+
+.sup-guidelines h2 {
+  margin: 0 0 var(--nv-s3);
+  font-size: 1.25rem;
+  color: var(--sup-ink);
+}
+
+.sup-guidelines ul {
+  margin: 0;
+  padding-inline-start: var(--nv-s4);
+  display: grid;
+  gap: var(--nv-s3);
+  line-height: 1.95;
+  font-size: var(--sup-fs-caption);
+}
+
+.sup-guidelines strong { color: var(--sup-ink); }
+
+.sup-form__foot--split {
+  justify-content: space-between;
+  flex-direction: row;
+}
+
+/* In an RTL row the first child sits on the right: the file picker there,
+   «ثبت تیکت» on the left. */
+
+.sup-files__pick {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--nv-s2);
+  min-height: var(--nv-touch, 44px);
+  cursor: pointer;
+}
+
+.sup-files__hint {
+  margin: 0;
+  color: var(--sup-muted);
+  font-size: var(--sup-fs-meta);
+}
+
+.sup-files__list {
+  display: grid;
+  gap: var(--nv-s2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sup-files__list:empty { display: none; }
+
+.sup-files__item {
+  display: flex;
+  align-items: center;
+  gap: var(--nv-s2);
+  padding: var(--nv-s2) var(--nv-s3);
+  border: 1px solid var(--sup-line);
+  border-radius: var(--nv-r-sm, 6px);
+  background: var(--nv-surface-1, #fff);
+  font-size: var(--sup-fs-label);
+}
+
+.sup-files__item span { flex: 1 1 auto; overflow-wrap: anywhere; }
+.sup-files__item small { color: var(--sup-muted); font-size: var(--sup-fs-meta); white-space: nowrap; }
+
+.sup-files__remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 1px solid var(--nv-danger-line, #F3C4BF);
+  border-radius: var(--nv-r-sm, 6px);
+  background: var(--nv-danger-soft, #FDECEA);
+  color: var(--nv-danger, #B42318);
+  cursor: pointer;
+}
+
+/* --------------------------------------------------------------------------
+   Attachments on the conversation page
+   -------------------------------------------------------------------------- */
+.sup-attachments {
+  display: grid;
+  gap: var(--nv-s2);
+  padding: var(--nv-s4);
+  border: 1px solid var(--sup-line);
+  border-radius: var(--nv-r-lg, 14px);
+  background: var(--nv-surface-1, #fff);
+}
+
+.sup-attachments h2 { margin: 0; font-size: 1.15rem; }
+
+.sup-attachments ul {
+  display: grid;
+  gap: var(--nv-s2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sup-attachments a {
+  display: flex;
+  align-items: center;
+  gap: var(--nv-s2);
+  padding: var(--nv-s2) var(--nv-s3);
+  border: 1px solid var(--sup-line);
+  border-radius: var(--nv-r-sm, 6px);
+  color: var(--sup-ink);
+  text-decoration: none;
+  font-size: var(--sup-fs-label);
+}
+
+.sup-attachments a:hover { border-color: var(--nv-purple-line, #DCC6EC); color: var(--nv-purple); }
+.sup-attachments a span { flex: 1 1 auto; overflow-wrap: anywhere; }
+.sup-attachments a small { color: var(--sup-muted); font-size: var(--sup-fs-meta); white-space: nowrap; }
+
+@media (max-width: 1100px) {
+  .sup-new__layout { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 640px) {
+  .sup-form__foot--split { flex-direction: column-reverse; align-items: stretch; }
+  .sup-files__pick { justify-content: center; }
+}
+
+/* Attachment links inside the admin support list. */
+.list-item__files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--nv-s2);
+  margin: var(--nv-s2) 0 0;
+}
+
+.list-item__files a {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: .95rem;
+  color: var(--nv-purple);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.list-item__files a:hover { text-decoration: underline; }

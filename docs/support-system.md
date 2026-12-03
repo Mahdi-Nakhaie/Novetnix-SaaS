@@ -91,14 +91,30 @@ Indexes: `idx_ticket_replies_ticket(ticket_id,id)`,
 `idx_ticket_replies_unread(ticket_id,sender_type,read_at)`,
 `uniq_ticket_replies_request(user_id,request_key)`.
 
-### ticket_attachments (prepared, not implemented)
+### ticket_attachments
 
-The table exists so a future upload feature has a stable parent and cascade
-rules; **no upload endpoint or UI is exposed in this task**. A row names the
-ticket, optionally the message, the uploader, a private `storage_path`, the
-original name, MIME type and size. `storage_path` is never served directly.
-`ticket_id` and `message_id` cascade on delete; `uploaded_by` is set to NULL so
-an account deletion is not blocked.
+A row names the ticket, optionally the message, the uploader, a private
+`storage_path`, the original name, MIME type and size. `storage_path` is never
+served directly. `ticket_id` and `message_id` cascade on delete; `uploaded_by` is
+set to NULL so an account deletion is not blocked.
+
+Uploads live in `storage/support-attachments` (outside the web root, `0750`,
+`www-data`). The rules: at most **3 files per ticket**, **5 MB** each, and only
+`jpg`, `png`, `webp`, `gif`, `pdf`, `txt` or `zip`. The MIME type comes from
+`finfo`, and images must also pass `getimagesize`; the client's declared type is
+never trusted. A ticket that is closed refuses new files. Stored names are
+random, so the download route is the only way to reach them:
+
+| Method | Path | Who |
+| --- | --- | --- |
+| GET | `/tickets/attachment/{id}` | the ticket owner or an admin |
+| GET | `/api/support/tickets/{public_id}/attachments` | the owner (list) |
+| POST | `/api/support/tickets/{public_id}/attachments` | the owner (`files[]`) |
+| GET | `/api/support/admin/tickets/{public_id}/attachments` | admin (list) |
+
+The download route sends the stored MIME type with `nosniff`, opens images, PDFs
+and text inline, and everything else as an attachment. The admin support list
+links each file, so an admin can open or download it from the panel.
 
 ### Legacy backfill
 

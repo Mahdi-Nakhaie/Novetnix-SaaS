@@ -34,6 +34,28 @@
 
   const multiline = (value) => escape(value).replace(/\r?\n/g, '<br>');
 
+  // Static icons are built as nodes, never as markup carrying message text.
+  const iconSvg = (d, size = 15) => {
+    const ns = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('width', String(size));
+    svg.setAttribute('height', String(size));
+    svg.setAttribute('fill', 'none');
+    svg.setAttribute('stroke', 'currentColor');
+    svg.setAttribute('stroke-width', '1.7');
+    svg.setAttribute('stroke-linecap', 'round');
+    svg.setAttribute('stroke-linejoin', 'round');
+    svg.setAttribute('aria-hidden', 'true');
+    svg.setAttribute('focusable', 'false');
+    const path = document.createElementNS(ns, 'path');
+    path.setAttribute('d', d);
+    svg.append(path);
+    return svg;
+  };
+
+  const TICK_PATH = 'M5 12.6 9.7 17.3 19 7.4';
+
   // The backend answers {ok:true,data} or {ok:false,error:{code,message,fields}}.
   class RequestError extends Error {
     constructor(kind, status, body) {
@@ -149,7 +171,79 @@
     const submit = newForm.querySelector('[data-sup-submit]');
     const messageMin = Number(message.getAttribute('minlength')) || 0;
     const subjectMin = Number(subject.getAttribute('minlength')) || 0;
+    const fileInput = newForm.querySelector('[data-sup-file-input]');
+    const fileList = newForm.querySelector('[data-sup-file-list]');
+    const MAX_FILES = 3;
+    let selectedFiles = [];
     let inFlight = false;
+
+    const sizeLabel = (bytes) => {
+      const kb = bytes / 1024;
+      if (kb < 1024) return `${Math.max(1, Math.round(kb)).toLocaleString('fa-IR')} کیلوبایت`;
+      return `${(kb / 1024).toLocaleString('fa-IR', { maximumFractionDigits: 1 })} مگابایت`;
+    };
+
+    const paintFiles = () => {
+      if (!fileList) return;
+      fileList.textContent = '';
+      selectedFiles.forEach((file) => {
+        const item = document.createElement('li');
+        item.className = 'sup-files__item';
+        const name = document.createElement('span');
+        name.textContent = file.name;
+        const size = document.createElement('small');
+        size.textContent = sizeLabel(file.size);
+        const remove = document.createElement('button');
+        remove.type = 'button';
+        remove.className = 'sup-files__remove';
+        remove.setAttribute('aria-label', `حذف ${file.name}`);
+        remove.append(iconSvg('M6.8 6.8l10.4 10.4M17.2 6.8 6.8 17.2', 16));
+        remove.addEventListener('click', () => {
+          selectedFiles = selectedFiles.filter((entry) => entry !== file);
+          paintFiles();
+        });
+        item.append(name, size, remove);
+        fileList.append(item);
+      });
+      if (fileInput) fileInput.disabled = selectedFiles.length >= MAX_FILES;
+    };
+
+    if (fileInput) {
+      fileInput.addEventListener('change', () => {
+        const incoming = Array.from(fileInput.files || []);
+        fileInput.value = '';
+        const room = MAX_FILES - selectedFiles.length;
+        const accepted = incoming.slice(0, Math.max(0, room));
+        accepted.forEach((file) => { if (!selectedFiles.includes(file)) selectedFiles.push(file); });
+        say(fieldErrorNode('files'), '', '');
+        paintFiles();
+        if (incoming.length > accepted.length) {
+          say(fieldErrorNode('files'), `حداکثر ${MAX_FILES.toLocaleString('fa-IR')} فایل می‌توانید پیوست کنید.`, 'error');
+        }
+      });
+    }
+
+    function fieldErrorNode(name) { return newForm.querySelector(`[data-sup-error="${name}"]`); }
+
+    const uploadFiles = async (publicId) => {
+      if (!selectedFiles.length) return;
+      const body = new FormData();
+      selectedFiles.forEach((file) => body.append('files[]', file, file.name));
+      let response;
+      try {
+        response = await fetch(`/api/support/tickets/${encodeURIComponent(publicId)}/attachments`, {
+          method: 'POST',
+          headers: { Accept: 'application/json', 'X-CSRF-Token': csrf },
+          body,
+        });
+      } catch (error) {
+        throw new RequestError('network', 0, null);
+      }
+      let payload = null;
+      try { payload = await response.json(); } catch (error) { payload = null; }
+      if (!response.ok || !payload || payload.ok !== true) throw new RequestError('http', response.status, payload);
+      return payload.data;
+    };
 
     const fieldError = (name, text) => {
       const node = newForm.querySelector(`[data-sup-error="${name}"]`);
@@ -199,6 +293,17 @@
           },
         });
         const ticket = data.ticket || {};
+        if (selectedFiles.length) {
+          say(status, 'در حال پیوست فایل‌ها...', '');
+          try {
+            await uploadFiles(ticket.public_id);
+          } catch (error) {
+            say(status, error.message || error, 'error');
+            setBusy(submit, false, 'ثبت تیکت', '');
+            inFlight = false;
+            return;
+          }
+        }
         say(status, `تیکت ${ticket.public_id} ثبت شد؛ در حال باز کردن مکالمه...`, 'success');
         setBusy(submit, true, 'ثبت تیکت', 'در حال انتقال...');
         window.location.assign(`/dashboard/support/t/${encodeURIComponent(ticket.public_id)}`);
@@ -287,6 +392,16 @@
       return changed;
     };
 
+    const ticksNode = (read) => {
+      const span = document.createElement('span');
+      span.className = `sup-msg__ticks${read ? ' is-read' : ''}`;
+      span.setAttribute('aria-label', read ? 'خوانده شده' : 'خوانده نشده');
+      span.setAttribute('title', read ? 'خوانده شده' : 'خوانده نشده');
+      span.append(iconSvg(TICK_PATH));
+      if (read) span.append(iconSvg(TICK_PATH));
+      return span;
+    };
+
     const bubble = (message, arriving) => {
       const mine = message.sender_type === 'student';
       const item = document.createElement('li');
@@ -294,10 +409,13 @@
       item.setAttribute('data-msg-id', String(message.id));
       item.setAttribute('data-sender', message.sender_type);
       item.innerHTML =
-        `<div class="sup-msg__who"><span class="sup-msg__avatar" aria-hidden="true">${mine ? 'ش' : 'پ'}</span><span>${mine ? 'شما' : 'پشتیبانی Noventix'}</span></div>` +
+        `<div class="sup-msg__who"><span>${mine ? 'شما' : 'پشتیبانی Noventix'}</span></div>` +
         `<div class="sup-msg__bubble"><p>${multiline(message.message)}</p></div>` +
-        `<div class="sup-msg__meta"><time datetime="${escape(message.created_at)}">${escape(timeLabel(message.created_at))}</time>` +
-        `${mine ? `<span class="sup-msg__read">${message.read_at ? 'خوانده شد' : 'در صف خواندن'}</span>` : ''}</div>`;
+        `<div class="sup-msg__meta"><time datetime="${escape(message.created_at)}">${escape(timeLabel(message.created_at))}</time></div>`;
+      if (mine) {
+        const meta = item.querySelector('.sup-msg__meta');
+        if (meta) meta.append(ticksNode(Boolean(message.read_at)));
+      }
       return item;
     };
 
@@ -335,7 +453,7 @@
         const data = await api(`${base}/read`, { method: 'POST', csrf });
         thread.querySelectorAll('.sup-msg.is-support.is-unread').forEach((item) => item.classList.remove('is-unread'));
         const fresh = thread.querySelectorAll('.sup-msg__read.is-new');
-        fresh.forEach((node) => { node.classList.remove('is-new'); node.textContent = 'خوانده شد'; });
+        fresh.forEach((node) => node.remove());
         if (data && data.status) applyStatus(data.status, data.status_label);
         if (markReadForm) {
           const button = markReadForm.querySelector('button');
@@ -347,6 +465,21 @@
       }
     };
 
+    // The two ticks on the student's own messages follow what support has read.
+    const applyReadState = (message) => {
+      const item = thread && thread.querySelector(`[data-msg-id="${message.id}"]`);
+      if (!item || item.getAttribute('data-sender') !== 'student') return;
+      const slot = item.querySelector('.sup-msg__ticks');
+      if (!slot) return;
+      const read = Boolean(message.read_at);
+      slot.classList.toggle('is-read', read);
+      slot.setAttribute('aria-label', read ? 'خوانده شده' : 'خوانده نشده');
+      slot.setAttribute('title', read ? 'خوانده شده' : 'خوانده نشده');
+      slot.replaceChildren();
+      slot.append(iconSvg(TICK_PATH));
+      if (read) slot.append(iconSvg(TICK_PATH));
+    };
+
     const poll = async () => {
       if (polling || document.hidden || sending) return;
       polling = true;
@@ -356,6 +489,7 @@
         const messages = await api(`${base}/messages?limit=50`);
         (messages.items || []).forEach((message) => {
           if (Number(message.id) > lastId) append(message, true);
+          else applyReadState(message);
         });
         pollFailures = 0;
         say(threadStatus, '', '');
@@ -398,6 +532,37 @@
     if (markReadForm) {
       markReadForm.addEventListener('submit', (event) => { event.preventDefault(); markRead(true); });
       markRead(true);
+    }
+
+    // Closing asks first: the button only opens the dialog; the dialog's own
+    // submit is what posts to the server.
+    const closeDialog = conv.querySelector('[data-sup-confirm-close]');
+    const closeForm = closeDialog ? closeDialog.querySelector('form') : null;
+    const closeButton = conv.querySelector('[data-sup-close]');
+    if (closeForm && closeDialog && closeButton) {
+      closeButton.addEventListener('click', (event) => {
+        if (typeof closeDialog.showModal === 'function') { event.preventDefault(); closeDialog.showModal(); }
+      });
+      const cancel = closeDialog.querySelector('[data-sup-confirm-close-no]');
+      if (cancel) cancel.addEventListener('click', () => closeDialog.close());
+      closeDialog.addEventListener('click', (event) => { if (event.target === closeDialog) closeDialog.close(); });
+      closeForm.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        const confirm = closeDialog.querySelector('[data-sup-confirm-close-yes]');
+        if (confirm && confirm.disabled) return;
+        setBusy(confirm, true, 'بله، تیکت بسته شود', 'در حال بستن...');
+        try {
+          const data = await api(`${base}/close`, { method: 'POST', csrf });
+          const next = data.ticket || {};
+          applyStatus(next.status || 'closed', next.status_label || 'بسته شده');
+          if (typeof closeDialog.close === 'function') closeDialog.close();
+          say(threadStatus, 'تیکت بسته شد.', 'success');
+          window.setTimeout(() => say(threadStatus, '', ''), 4000);
+        } catch (error) {
+          say(threadStatus, error.message, 'error');
+          setBusy(confirm, false, 'بله، تیکت بسته شود', '');
+        }
+      });
     }
 
     if (loadMore) {

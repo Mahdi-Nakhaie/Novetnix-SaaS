@@ -873,8 +873,28 @@ function admin_panel(string $sub): void {
         echo '<div class="panel-card narrow-left"><span class="pill">صف درخواست‌های پشتیبانی</span><h2>'.fa($open).' تیکت باز</h2><p class="muted">تیکت‌های اولویت‌دار را بررسی یا تیکت جدیدی ایجاد کن.</p><button type="button" class="btn btn-primary" data-toggle="#ticket-form">ایجاد تیکت</button></div>';
         echo '<div id="ticket-form" class="panel-card narrow" hidden><h2>تیکت جدید</h2>'; form_start('tickets/create','stack-form'); echo '<input type="hidden" name="request_key" value="'.h(bin2hex(random_bytes(12))).'"><label>موضوع<input name="subject" required minlength="5" maxlength="180"></label><label>اولویت<select name="priority">'; foreach (TICKET_PRIORITIES as $pr) echo '<option value="'.h($pr).'">'.h($pr).'</option>'; echo '</select></label><label>شرح مشکل<textarea name="body" required minlength="10" maxlength="5000" rows="5"></textarea></label><button class="btn btn-primary">ثبت تیکت</button></form></div>';
         echo '<div class="panel-list">'; $tickets=q('SELECT t.id,t.public_id,t.subject,t.category,t.priority,t.status,t.created_at,u.name,u.phone FROM tickets t JOIN users u ON u.id=t.user_id ORDER BY COALESCE(t.last_message_at,t.created_at) DESC, t.id DESC LIMIT 40')->fetchAll();
+        // One query for every attachment on this page, grouped by ticket, so the
+        // list stays a single round trip.
+        $filesByTicket=[];
+        if ($tickets) {
+            $ids=array_map(static fn(array $row): int => (int)$row['id'],$tickets);
+            $in=implode(',',array_fill(0,count($ids),'?'));
+            foreach (q("SELECT ticket_id,id,original_name FROM ticket_attachments WHERE ticket_id IN ($in) ORDER BY id",$ids)->fetchAll() as $file) {
+                $filesByTicket[(int)$file['ticket_id']][]=$file;
+            }
+        }
         if (!$tickets) echo '<div class="empty-state">هنوز تیکتی ثبت نشده است.</div>';
-        foreach ($tickets as $t) echo '<div class="list-item"><div><div class="meta-row"><span class="pill">'.h($t['priority']).'</span><span>'.h(support_status_label((string)$t['status'])).'</span><span>'.h(SUPPORT_CATEGORIES[$t['category']] ?? SUPPORT_CATEGORIES['other']).'</span><span dir="ltr">'.h($t['public_id']).'</span><span>'.h(jdate($t['created_at'])).'</span></div><h3>'.h($t['subject']).'</h3><p>'.h($t['name'] ?: mb_substr($t['phone'],0,4).'****').'</p></div></div>';
+        foreach ($tickets as $t) {
+            echo '<div class="list-item"><div><div class="meta-row"><span class="pill">'.h($t['priority']).'</span><span>'.h(support_status_label((string)$t['status'])).'</span><span>'.h(SUPPORT_CATEGORIES[$t['category']] ?? SUPPORT_CATEGORIES['other']).'</span><span dir="ltr">'.h($t['public_id']).'</span><span>'.h(jdate($t['created_at'])).'</span></div><h3>'.h($t['subject']).'</h3><p>'.h($t['name'] ?: mb_substr($t['phone'],0,4).'****').'</p>';
+            if (!empty($filesByTicket[(int)$t['id']])) {
+                echo '<p class="list-item__files">';
+                foreach ($filesByTicket[(int)$t['id']] as $file) {
+                    echo '<a href="'.h(url('tickets/attachment/'.(int)$file['id'])).'" target="_blank" rel="noopener">'.panel_icon('download',14).h((string)$file['original_name']).'</a> ';
+                }
+                echo '</p>';
+            }
+            echo '</div></div>';
+        }
         echo '</div>';
     } elseif ($sub==='announcements') {
         panel_head('اعلان‌ها','آخرین رخدادهای مسیر یادگیری.');

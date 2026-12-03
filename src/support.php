@@ -605,3 +605,151 @@ function ticket_message_mark_read(array $user,string $publicId): array {
 function ticket_unread_total(int $userId): int {
     return (int)q("SELECT COUNT(*) FROM ticket_replies r INNER JOIN tickets t ON t.id=r.ticket_id WHERE t.user_id=? AND r.sender_type='admin' AND r.read_at IS NULL",[$userId])->fetchColumn();
 }
+
+// ------------------------------------------------------------------ attachments
+//
+// The table was created with the support schema; this is the first writer and
+// reader. Files live outside the web root and are only reachable through a
+// route that resolves the viewer's session and authorizes the ticket, so a
+// guessed attachment id never yields somebody else's file.
+
+const SUPPORT_ATTACHMENT_MAX = 3;
+const SUPPORT_ATTACHMENT_BYTES = 5242880;
+
+function support_attachment_dir(): string {
+    $dir=dirname(__DIR__).'/storage/support-attachments';
+    if (!is_dir($dir) && !mkdir($dir,0750,true) && !is_dir($dir)) {
+        throw new TicketError(500,'storage_error','محل ذخیرهٔ پیوست‌ها آماده نشد.');
+    }
+    return $dir;
+}
+
+function support_attachment_types(): array {
+    return [
+        'image/jpeg'=>'jpg',
+        'image/png'=>'png',
+        'image/webp'=>'webp',
+        'image/gif'=>'gif',
+        'application/pdf'=>'pdf',
+        'text/plain'=>'txt',
+        'application/zip'=>'zip',
+        'application/x-zip-compressed'=>'zip',
+    ];
+}
+
+// $_FILES gives one shape for a single field and another for an array; this
+// turns either into a plain list so the rest of the service has one case.
+function support_attachment_normalize(array $files): array {
+    $out=[];
+    $names=is_array($files['name'] ?? null) ? $files['name'] : [$files['name'] ?? ''];
+    $tmpNames=is_array($files['tmp_name'] ?? null) ? $files['tmp_name'] : [$files['tmp_name'] ?? ''];
+    $errors=is_array($files['error'] ?? null) ? $files['error'] : [$files['error'] ?? UPLOAD_ERR_NO_FILE];
+    $sizes=is_array($files['size'] ?? null) ? $files['size'] : [$files['size'] ?? 0];
+    foreach ($names as $index=>$name) {
+        $error=(int)($errors[$index] ?? UPLOAD_ERR_NO_FILE);
+        if ($error===UPLOAD_ERR_NO_FILE) continue;
+        $out[]=['name'=>(string)$name,'tmp'=>(string)($tmpNames[$index] ?? ''),'error'=>$error,'size'=>(int)($sizes[$index] ?? 0)];
+    }
+    return $out;
+}
+
+function support_attachment_payload(array $row): array {
+    return [
+        'id'=>(int)$row['id'],
+        'name'=>(string)$row['original_name'],
+        'mime'=>(string)$row['mime_type'],
+        'size'=>(int)$row['size_bytes'],
+        'created_at'=>(string)$row['created_at'],
+        'url'=>url('tickets/attachment/'.(int)$row['id']),
+    ];
+}
+
+function support_attachment_size_label(int $bytes): string {
+    if ($bytes>=1048576) return fa(rtrim(rtrim(number_format($bytes/1048576,1,'.',''),'0'),'.')).' مگابایت';
+    if ($bytes>=1024) return fa((int)round($bytes/1024)).' کیلوبایت';
+    return fa($bytes).' بایت';
+}
+
+function ticket_attachment_list(array $user,string $publicId): array {
+    $ticket=ticket_find_for_user($user,$publicId);
+    $rows=q('SELECT * FROM ticket_attachments WHERE ticket_id=? ORDER BY id ASC',[(int)$ticket['id']])->fetchAll();
+    return array_map('support_attachment_payload',$rows);
+}
+
+// The one place a file may leave the server. The viewer must be the owner or an
+// admin, and the stored path is rebuilt from the row's basename so a crafted
+// value can never step outside the attachment directory.
+function ticket_attachment_open(array $user,int $id): array {
+    $row=q('SELECT a.*,t.user_id FROM ticket_attachments a INNER JOIN tickets t ON t.id=a.ticket_id WHERE a.id=?',[$id])->fetch();
+    if (!$row) throw new TicketError(404,'not_found','این پیوست پیدا نشد.');
+    if (!ticket_is_admin($user) && (int)$user['id']!==(int)$row['user_id']) throw new TicketError(404,'not_found','این پیوست پیدا نشد.');
+    $path=support_attachment_dir().'/'.basename((string)$row['storage_path']);
+    if (!is_file($path)) throw new TicketError(404,'not_found','فایل این پیوست در دسترس نیست.');
+    return [$row,$path];
+}
+
+function ticket_attachment_upload(array $user,string $publicId,array $files): array {
+    $ticket=ticket_find_for_user($user,$publicId);
+    if ($ticket['status']==='closed') throw new TicketError(409,'ticket_closed','این تیکت بسته شده است و پیوست تازه نمی‌پذیرد.');
+    $files=support_attachment_normalize($files);
+    if (!$files) throw new TicketError(422,'validation_error','فایلی برای پیوست انتخاب نشده است.');
+    $count=(int)q('SELECT COUNT(*) FROM ticket_attachments WHERE ticket_id=?',[(int)$ticket['id']])->fetchColumn();
+    if ($count+count($files)>SUPPORT_ATTACHMENT_MAX) {
+        throw new TicketError(422,'too_many_files','برای هر تیکت حداکثر '.SUPPORT_ATTACHMENT_MAX.' فایل می‌توانید پیوست کنید.',['files'=>'حداکثر '.SUPPORT_ATTACHMENT_MAX.' فایل مجاز است.']);
+    }
+    $types=support_attachment_types();
+    $checked=[];
+    foreach ($files as $file) {
+        if ($file['error']!==UPLOAD_ERR_OK || $file['tmp']==='' || !is_uploaded_file($file['tmp'])) {
+            throw new TicketError(422,'upload_failed','فایل ارسال نشد؛ دوباره تلاش کنید.',['files'=>'ارسال فایل کامل نشد.']);
+        }
+        if ($file['size']<1 || $file['size']>SUPPORT_ATTACHMENT_BYTES) {
+            throw new TicketError(422,'file_too_large','هر فایل باید حداکثر ۵ مگابایت باشد.',['files'=>'حجم فایل بیش از حد مجاز است.']);
+        }
+        $mime=(new finfo(FILEINFO_MIME_TYPE))->file($file['tmp']) ?: '';
+        if (!isset($types[$mime])) {
+            throw new TicketError(422,'file_type','فقط تصویر، PDF، متن یا فایل فشرده مجاز است.',['files'=>'نوع فایل مجاز نیست.']);
+        }
+        if (str_starts_with($mime,'image/') && @getimagesize($file['tmp'])===false) {
+            throw new TicketError(422,'file_type','تصویر انتخاب‌شده معتبر نیست.',['files'=>'تصویر معتبر نیست.']);
+        }
+        $name=mb_substr(basename(str_replace('\\','/',$file['name'])),0,180);
+        if ($name==='') $name='پیوست.'.$types[$mime];
+        $checked[]=['tmp'=>$file['tmp'],'name'=>$name,'mime'=>$mime,'size'=>$file['size'],'ext'=>$types[$mime]];
+    }
+    $dir=support_attachment_dir();
+    $stored=[];
+    $saved=[];
+    foreach ($checked as $file) {
+        $storedName=bin2hex(random_bytes(16)).'.'.$file['ext'];
+        if (!move_uploaded_file($file['tmp'],$dir.'/'.$storedName)) {
+            foreach ($stored as $path) @unlink($path);
+            throw new TicketError(500,'storage_error','ذخیرهٔ پیوست انجام نشد.');
+        }
+        $stored[]=$dir.'/'.$storedName;
+        $saved[]=['stored'=>$storedName,'name'=>$file['name'],'mime'=>$file['mime'],'size'=>$file['size']];
+    }
+    $rows=[];
+    $now=support_now();
+    $pdo=db();
+    try {
+        $pdo->beginTransaction();
+        foreach ($saved as $file) {
+            q('INSERT INTO ticket_attachments(ticket_id,uploaded_by,storage_path,original_name,mime_type,size_bytes,created_at) VALUES (?,?,?,?,?,?,?)',[
+                (int)$ticket['id'],(int)$user['id'],$file['stored'],$file['name'],$file['mime'],(int)$file['size'],$now,
+            ]);
+            $rows[]=(int)$pdo->lastInsertId();
+        }
+        $pdo->commit();
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        foreach ($stored as $path) @unlink($path);
+        throw $e;
+    }
+    $out=[];
+    foreach ($rows as $id) {
+        $row=q('SELECT * FROM ticket_attachments WHERE id=?',[$id])->fetch();
+        if ($row) $out[]=support_attachment_payload($row);
+    }
+    return ['attachments'=>$out,'ticket'=>ticket_get($user,$publicId)];
+}

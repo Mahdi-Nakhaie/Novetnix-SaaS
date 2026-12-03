@@ -453,6 +453,7 @@ function bootPage(opts) {
       querySelector: s => (opts.rootSelector && s === opts.rootSelector) ? root : dom.querySelector(s),
       querySelectorAll: s => dom.querySelectorAll(s),
       createElement: tag => new Node(tag),
+      createElementNS: (ns, tag) => new Node(tag),
       createDocumentFragment: () => new Node('fragment'),
     },
     navigator: {onLine: true},

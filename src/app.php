@@ -748,6 +748,13 @@ function handle_post(string $path): void {
     }
     // The support pages' forms: the same services the JSON API calls, so a
     // reader whose script did not run can still take every action.
+    if ($path==='tickets/close') {
+        $publicId=trim((string)($_POST['ticket'] ?? ''));
+        if (!support_public_id_valid($publicId)) { http_response_code(404); exit; }
+        try { ticket_close($u,$publicId); flash('تیکت بسته شد.'); }
+        catch (TicketError $e) { flash($e->getMessage(),'error'); }
+        redirect('dashboard/support/t/'.$publicId);
+    }
     if ($path==='tickets/reply') {
         $body=trim((string)($_POST['body'] ?? ''));
         $publicId=trim((string)($_POST['ticket'] ?? ''));
@@ -822,6 +829,12 @@ function handle_post(string $path): void {
         $priority=(string)($_POST['priority'] ?? 'normal'); $category=(string)($_POST['category'] ?? 'other');
         try {
             $created=ticket_create($u,['subject'=>$subject,'message'=>$body,'priority'=>$priority,'category'=>$category,'request_key'=>(string)($_POST['request_key'] ?? '')]);
+            // A scriptless submit carries the files in the same form; they are
+            // stored against the ticket that was just created.
+            if (isset($_FILES['files'])) {
+                try { ticket_attachment_upload($u,(string)$created['ticket']['public_id'],$_FILES['files']); }
+                catch (TicketError $e) { flash($e->getMessage(),'error'); }
+            }
             flash('تیکت شما ثبت شد؛ شمارهٔ پیگیری '.$created['ticket']['public_id'].'.');
             redirect('dashboard/support/t/'.$created['ticket']['public_id']);
         } catch (TicketError $e) {

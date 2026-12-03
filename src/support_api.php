@@ -160,6 +160,15 @@ function support_api_dispatch(string $path,string $method): array {
         return [$result['deduplicated'] ? 200 : 201,['ok'=>true,'data'=>$result]];
     }
 
+    if (preg_match('~^api/support/tickets/(NV-[A-F0-9]{12})/attachments$~D',$path,$match)) {
+        $u=support_api_require_user();
+        if ($method==='GET') return [200,['ok'=>true,'data'=>['items'=>ticket_attachment_list($u,$match[1]),'max'=>SUPPORT_ATTACHMENT_MAX]]];
+        support_api_method($method,'POST');
+        $files=$_FILES['files'] ?? $_FILES['attachments'] ?? null;
+        if (!is_array($files)) throw new TicketError(422,'validation_error','فایلی برای پیوست انتخاب نشده است.',['files'=>'فایل انتخاب نشده است.']);
+        return [201,['ok'=>true,'data'=>ticket_attachment_upload($u,$match[1],$files)]];
+    }
+
     if (preg_match('~^api/support/tickets/(NV-[A-F0-9]{12})/read$~D',$path,$match)) {
         support_api_method($method,'POST');
         $u=support_api_require_user();
@@ -217,6 +226,12 @@ function support_api_dispatch(string $path,string $method): array {
         support_api_method($method,'POST');
         $u=support_api_require_admin();
         return [200,['ok'=>true,'data'=>ticket_message_mark_read($u,$match[1])]];
+    }
+
+    if (preg_match('~^api/support/admin/tickets/(NV-[A-F0-9]{12})/attachments$~D',$path,$match)) {
+        support_api_method($method,'GET');
+        $u=support_api_require_admin();
+        return [200,['ok'=>true,'data'=>['items'=>ticket_attachment_list($u,$match[1]),'max'=>SUPPORT_ATTACHMENT_MAX]]];
     }
 
     if (preg_match('~^api/support/admin/tickets/(NV-[A-F0-9]{12})/status$~D',$path,$match)) {

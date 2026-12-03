@@ -73,6 +73,7 @@ function boot(markup, options = {}) {
       querySelectorAll: (selector) => dom.querySelectorAll(selector),
       getElementById: (id) => dom.querySelector('#' + id),
       createElement: (tag) => new Node(tag),
+      createElementNS: (ns, tag) => new Node(tag),
       addEventListener: (type, fn) => { (documentListeners[type] ||= []).push(fn); },
       get hidden() { return hidden; },
     },

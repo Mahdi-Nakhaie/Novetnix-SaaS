@@ -16,6 +16,22 @@ function route(): void {
     // dispatched from handle_post() after CSRF validation; this branch answers
     // the protected reads.
     if ($path==='api/support' || str_starts_with($path,'api/support/')) support_api_get($path);
+    // A ticket attachment never leaves the server by guesswork: the session is
+    // resolved here and the owner (or an administrator) is checked first.
+    if (preg_match('~^tickets/attachment/([1-9][0-9]*)$~D',$path,$attachmentMatch)) {
+        $u=require_user();
+        try { [$row,$file]=ticket_attachment_open($u,(int)$attachmentMatch[1]); }
+        catch (TicketError $e) { http_response_code($e->status===404 ? 404 : 403); echo '<main class="panel-content"><div class="empty-state"><h1>پیوست پیدا نشد</h1><p>این فایل در دسترس نیست یا به حساب دیگری تعلق دارد.</p></div></main>'; return; }
+        $inline=in_array((string)$row['mime_type'],['image/jpeg','image/png','image/webp','image/gif','application/pdf','text/plain'],true);
+        $name=str_replace(['"','\\',"\r","\n"],' ',(string)$row['original_name']);
+        header('Content-Type: '.(string)$row['mime_type']);
+        header('Content-Disposition: '.($inline?'inline':'attachment').'; filename="'.$name.'"; filename*=UTF-8\'\''.rawurlencode($name));
+        header('Content-Length: '.filesize($file));
+        header('Cache-Control: private, no-store');
+        header('X-Content-Type-Options: nosniff');
+        readfile($file);
+        return;
+    }
     // The Student Support Center. The three pages share one implementation with
     // the JSON API; the administrator keeps the console section it already had.
     if ($path==='dashboard/support' || str_starts_with($path,'dashboard/support/')) {
