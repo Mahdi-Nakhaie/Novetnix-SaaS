@@ -215,14 +215,14 @@ try {
     ok((string)q('SELECT state FROM admin_bootstrap WHERE id=1')->fetchColumn()==='consumed','the bootstrap guard is consumed');
     ok((int)q('SELECT COUNT(*) FROM admin_audit_log WHERE event=?',['admin.bootstrap.success'])->fetchColumn()===1,'the bootstrap is audited');
 
-    echo "bootstrap — the owner page proves the session and the guard\n";
+    echo "bootstrap — the dashboard proves the session and the guard\n";
     $home=http_request('GET','/admin',$jar);
     ok($home['status']===200,'the owner page answers 200',$home['status']);
     ok(str_contains($home['body'],'پنل مدیریت Noventix'),'the panel title is shown');
-    ok(str_contains($home['body'],'مالک وارد شده است'),'the owner login status is shown');
+    ok(str_contains($home['body'],'مالک پلتفرم'),'the owner login status is shown');
     ok(str_contains($home['body'],$username),'the signed-in username is shown');
     ok(str_contains($home['body'],'خروج از پنل'),'the logout control is shown');
-    ok(!str_contains($home['body'],'ساخت حساب مالک'),'the setup form is gone');
+    ok(!str_contains($home['body'],'name="bootstrap_key"'),'the setup form is gone');
     ok(has_header($home,'Cache-Control: private, no-store'),'the owner page is never cached');
 
     echo "bootstrap — setup stays closed for everyone afterwards\n";
@@ -250,7 +250,7 @@ try {
     $logoutGet=http_request('GET','/admin/logout',$jar);
     ok($logoutGet['status']===303,'a GET on the logout path does not sign out',(string)$logoutGet['status']);
     $stillIn=http_request('GET','/admin',$jar);
-    ok(str_contains($stillIn['body'],'مالک وارد شده است'),'the session survives the GET');
+    ok(str_contains($stillIn['body'],'مالک پلتفرم'),'the session survives the GET');
     $logout=http_request('POST','/admin/logout',$jar,['csrf'=>$logoutCsrf]);
     absorb($jar,$logout);
     ok($logout['status']===303,'a valid logout redirects',(string)$logout['status']);
@@ -261,7 +261,7 @@ try {
     $replayJar=['noventix_admin'=>$oldSessionCookie];
     $replayOld=http_request('GET','/admin',$replayJar);
     ok($replayOld['status']===200 && str_contains($replayOld['body'],'ورود به پنل مدیریت'),'the old session cookie cannot be replayed');
-    ok(!str_contains($replayOld['body'],'مالک وارد شده است'),'the replayed cookie grants nothing');
+    ok(!str_contains($replayOld['body'],'adm-sidebar'),'the replayed cookie grants nothing');
 
     /* ---------------------------------------------------------------------
      * Login
@@ -303,7 +303,7 @@ try {
     $afterCookie=$loginJar['noventix_admin'] ?? '';
     ok($afterCookie!=='' && $afterCookie!==$beforeCookie,'a new admin session is issued at sign-in');
     $signedIn=http_request('GET','/admin',$loginJar);
-    ok(str_contains($signedIn['body'],'مالک وارد شده است'),'the owner page is reachable after login');
+    ok(str_contains($signedIn['body'],'مالک پلتفرم'),'the owner page is reachable after login');
     ok(str_contains($signedIn['body'],$username),'the owner page names the account');
 
     echo "login — every sign-in issues a fresh session, and a planted cookie is replaced\n";
@@ -319,7 +319,7 @@ try {
     $secondCookie=$loginJar['noventix_admin'];
     ok($secondCookie!==$firstCookie,'the session value changed after signing in again');
     $replaced=http_request('GET','/admin',['noventix_admin'=>$firstCookie]);
-    ok(!str_contains($replaced['body'],'مالک وارد شده است'),'the previous session no longer works');
+    ok(!str_contains($replaced['body'],'adm-sidebar'),'the previous session no longer works');
 
     // Session fixation: a cookie planted before login is not the one that ends
     // up authenticated, and the planted value never resolves to an owner.
@@ -332,7 +332,7 @@ try {
     ok($fixLogin['status']===303,'login succeeds with a planted cookie present',(string)$fixLogin['status']);
     ok(($fixJar['noventix_admin'] ?? '')!==$planted,'the planted cookie value is replaced at sign-in');
     $fixReplay=http_request('GET','/admin',['noventix_admin'=>$planted]);
-    ok(!str_contains($fixReplay['body'],'مالک وارد شده است'),'the planted cookie never grants access');
+    ok(!str_contains($fixReplay['body'],'adm-sidebar'),'the planted cookie never grants access');
 
     /* ---------------------------------------------------------------------
      * Access control and student isolation
@@ -346,7 +346,7 @@ try {
     $studentJar=['PHPSESSID'=>$studentSid];
     $studentOnAdmin=http_request('GET','/admin',$studentJar);
     ok($studentOnAdmin['status']===200 && str_contains($studentOnAdmin['body'],'ورود به پنل مدیریت'),'a student session alone does not open the panel');
-    ok(!str_contains($studentOnAdmin['body'],'مالک وارد شده است'),'the student session grants no owner identity');
+    ok(!str_contains($studentOnAdmin['body'],'adm-sidebar'),'the student session grants no owner identity');
     ok(!isset($studentOnAdmin['set_cookies']['noventix_admin']),'the student request received no admin session');
     $studentDeep=http_request('GET','/admin/settings/users',$studentJar);
     ok($studentDeep['status']===303 && str_contains($studentDeep['location'],'/admin'),'a student session is redirected away from admin internals');
@@ -410,11 +410,11 @@ try {
      * ------------------------------------------------------------------ */
     echo "session — expiry and revocation over HTTP\n";
     $live=http_request('GET','/admin',$bruteJar);
-    ok(str_contains($live['body'],'مالک وارد شده است'),'the fresh session works');
+    ok(str_contains($live['body'],'مالک پلتفرم'),'the fresh session works');
     q('UPDATE admin_sessions SET expires_at=?',[time()-1]);
     $expired=http_request('GET','/admin',$bruteJar);
     ok($expired['status']===200 && str_contains($expired['body'],'ورود به پنل مدیریت'),'an expired session is sent back to the login form');
-    ok(!str_contains($expired['body'],'مالک وارد شده است'),'an expired session grants nothing');
+    ok(!str_contains($expired['body'],'adm-sidebar'),'an expired session grants nothing');
 } catch (Throwable $e) {
     $fail++;
     echo '  FAIL suite aborted — '.$e->getMessage()."\n";

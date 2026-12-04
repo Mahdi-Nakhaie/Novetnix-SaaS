@@ -35,6 +35,12 @@ require_once __DIR__.'/glossary_admin.php';
 // student session, and the student login must keep working untouched.
 require_once __DIR__.'/admin_auth.php';
 require_once __DIR__.'/admin_views.php';
+// Task 02: the panel's registry, data services, component kit, shell and pages.
+require_once __DIR__.'/admin_routes.php';
+require_once __DIR__.'/admin_data.php';
+require_once __DIR__.'/admin_ui.php';
+require_once __DIR__.'/admin_layout.php';
+require_once __DIR__.'/admin_pages.php';
 function h(mixed $value): string { return htmlspecialchars((string)$value, ENT_QUOTES|ENT_SUBSTITUTE, 'UTF-8'); }
 // Array form is required: three-argument strtr() maps bytes, which corrupts multibyte Persian digits.
 // The digit map itself lives in data.php (plan_number), so the plan figures and

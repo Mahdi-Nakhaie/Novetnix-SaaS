@@ -112,6 +112,7 @@ db_suites=(
     "support|tests-support-tickets.php|SUPPORT_DB"
     "support-ui|tests-support-ui.php|SUPPORT_UI_DB"
     "admin-auth|tests-admin-auth.php|ADMIN_DB"
+    "admin-panel|tests-admin-panel.php|ADMIN_DB"
 )
 for entry in "${db_suites[@]}"; do
     IFS='|' read -r name file var <<<"$entry"
@@ -131,6 +132,13 @@ fi
 # student-side regression, all through public/index.php on a loopback port.
 if wanted admin-http; then
     run_suite admin-http "$TESTS/tests-admin-http.php" ""
+fi
+
+# The panel shell end to end: the owner's route from /admin, the dashboard and
+# its JSON payload, the reserved routes, the account page, logout from inside,
+# the student isolation and the public pages that must not regress.
+if wanted admin-panel-http; then
+    run_suite admin-panel-http "$TESTS/tests-admin-panel-http.php" ""
 fi
 
 # The support pages' script is driven against the markup the server renders,

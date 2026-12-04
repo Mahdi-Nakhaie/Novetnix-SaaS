@@ -113,19 +113,6 @@ function admin_setup_page(array $errors=[],array $old=[],int $status=200): void 
     admin_gate_close();
 }
 
-function admin_owner_page(array $owner): void {
-    $csrf=admin_csrf_token();
-    admin_page_head('پنل مدیریت','پنل مدیریت Noventix.');
-    admin_gate_open('پنل مدیریت','پنل مدیریت Noventix','شما با حساب مالک وارد شده‌اید.','nv-admin__card--wide');
-    echo '<dl class="nv-admin__facts">';
-    echo '<div><dt>وضعیت ورود</dt><dd><span class="nv-admin__badge nv-admin__badge--ok">مالک وارد شده است</span></dd></div>';
-    echo '<div><dt>نقش</dt><dd dir="ltr">OWNER / SUPER_ADMIN</dd></div>';
-    echo '<div><dt>نام کاربری</dt><dd dir="ltr" class="nv-admin__value">'.h($owner['username']).'</dd></div>';
-    echo '</dl>';
-    echo '<form action="'.h(url('admin/logout')).'" method="post" class="nv-admin__logout" data-admin-form><input type="hidden" name="csrf" value="'.h($csrf).'"><button class="btn btn-outline nv-admin__submit" type="submit" data-admin-submit><span data-admin-submit-label>خروج از پنل</span></button></form>';
-    admin_gate_close();
-}
-
 function admin_not_found(): void {
     http_response_code(404);
     admin_page_head('صفحه پیدا نشد','این نشانی در دسترس نیست.');
@@ -135,11 +122,18 @@ function admin_not_found(): void {
 }
 
 // GET dispatch. Nothing here changes state: logout and setup only act on POST.
+//
+// The panel's own pages are resolved from admin_routes.php: a path that is
+// registered and enabled goes to its handler; any other path an authenticated
+// owner reaches is answered by the panel's own 404 inside the shell. An
+// anonymous request is sent to the entry point before anything about which
+// paths exist is said.
 function admin_route(string $path): void {
     $owner=admin_current();
     if ($path==='admin/logout') { admin_redirect('admin'); }
+    if ($path==='admin/api/dashboard') { admin_api_dashboard(); return; }
     if ($path==='admin') {
-        if ($owner!==null) { admin_owner_page($owner); return; }
+        if ($owner!==null) { admin_page_dashboard($owner,$_GET); return; }
         if (admin_bootstrap_available()) { admin_setup_page(); return; }
         if (admin_owner_exists()) { admin_login_page(); return; }
         admin_not_found();
@@ -151,12 +145,14 @@ function admin_route(string $path): void {
         admin_setup_page();
         return;
     }
-    // Every other admin path is an internal page. Task 02 adds them; until then
-    // they exist only behind the same guard, and an anonymous request is sent
-    // to the one entry point instead of being told which paths exist.
     if ($owner===null) admin_require();   // audits the refusal and redirects
+    $route=admin_route_definition($path);
+    if ($route!==null && $route['enabled']===true && is_string($route['handler'])) {
+        ($route['handler'])($owner,$_GET);
+        return;
+    }
     admin_audit('admin.route.unknown','denied',$owner['id'],['path'=>$path]);
-    admin_not_found();
+    admin_page_not_found($owner,$path);
 }
 
 // POST dispatch, called from handle_post() before the student CSRF check. It
