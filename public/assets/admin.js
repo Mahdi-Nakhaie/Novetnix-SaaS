@@ -252,6 +252,189 @@
   }
   initProgress(doc);
 
+  /* ---- selects ---------------------------------------------------------- */
+
+  // The native <select> stays in the form and keeps submitting; this only
+  // paints a menu that matches the learner panel. Without the script the native
+  // control is still there, so nothing depends on it.
+  function closeSelect(wrapper) {
+    if (!wrapper) return;
+    var menu = wrapper.querySelector('.adm-select__menu');
+    var trigger = wrapper.querySelector('.adm-select__trigger');
+    if (menu) menu.hidden = true;
+    if (trigger) trigger.setAttribute('aria-expanded', 'false');
+    wrapper.classList.remove('is-open');
+  }
+  function closeAllSelects(except) {
+    each(doc.querySelectorAll('.adm-select.has-custom'), function (wrapper) {
+      if (wrapper !== except) closeSelect(wrapper);
+    });
+  }
+  function initSelects(scope) {
+    each((scope || doc).querySelectorAll('[data-adm-select]'), function (wrapper) {
+      if (wrapper.getAttribute('data-adm-ready') === '1') return;
+      var select = wrapper.querySelector('select');
+      if (!select) return;
+      wrapper.setAttribute('data-adm-ready', '1');
+      wrapper.classList.add('has-custom');
+      var trigger = doc.createElement('button');
+      trigger.type = 'button';
+      trigger.className = 'adm-select__trigger';
+      trigger.setAttribute('aria-haspopup', 'listbox');
+      trigger.setAttribute('aria-expanded', 'false');
+      var valueEl = doc.createElement('span');
+      valueEl.className = 'adm-select__value';
+      trigger.appendChild(valueEl);
+      var menu = doc.createElement('ul');
+      menu.className = 'adm-select__menu';
+      menu.setAttribute('role', 'listbox');
+      menu.hidden = true;
+
+      function labelOf(option) { return option ? (option.textContent || '').trim() : ''; }
+      function syncLabel() {
+        var option = select.options[select.selectedIndex];
+        valueEl.textContent = labelOf(option);
+      }
+      function markSelected() {
+        each(menu.querySelectorAll('.adm-select__option'), function (item) {
+          item.setAttribute('aria-selected', item.getAttribute('data-value') === select.value ? 'true' : 'false');
+        });
+      }
+      each(select.options, function (option) {
+        var item = doc.createElement('li');
+        item.className = 'adm-select__option';
+        item.setAttribute('role', 'option');
+        item.setAttribute('data-value', option.value);
+        item.textContent = labelOf(option);
+        item.addEventListener('click', function () {
+          if (select.value !== option.value) {
+            select.value = option.value;
+            select.dispatchEvent(new Event('change', { bubbles: true }));
+          }
+          syncLabel();
+          markSelected();
+          closeSelect(wrapper);
+          trigger.focus();
+        });
+        menu.appendChild(item);
+      });
+
+      wrapper.appendChild(trigger);
+      wrapper.appendChild(menu);
+      syncLabel();
+      markSelected();
+
+      trigger.addEventListener('click', function (event) {
+        event.stopPropagation();
+        var open = trigger.getAttribute('aria-expanded') === 'true';
+        closeAllSelects(wrapper);
+        trigger.setAttribute('aria-expanded', open ? 'false' : 'true');
+        menu.hidden = open;
+        wrapper.classList.toggle('is-open', !open);
+        if (!open) {
+          var selected = menu.querySelector('[aria-selected="true"]') || menu.querySelector('.adm-select__option');
+          if (selected) selected.focus();
+        }
+      });
+      menu.addEventListener('keydown', function (event) {
+        var items = menu.querySelectorAll('.adm-select__option');
+        var index = -1;
+        for (var i = 0; i < items.length; i++) if (items[i] === doc.activeElement) index = i;
+        if (event.key === 'Escape') { event.preventDefault(); closeSelect(wrapper); trigger.focus(); return; }
+        if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+          event.preventDefault();
+          var next = event.key === 'ArrowDown' ? index + 1 : index - 1;
+          if (next < 0) next = items.length - 1;
+          if (next >= items.length) next = 0;
+          if (items[next]) items[next].focus();
+        }
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          if (index >= 0) items[index].click();
+        }
+      });
+      // A keyboard or script change keeps the painted label honest.
+      select.addEventListener('change', function () { syncLabel(); markSelected(); });
+    });
+  }
+  initSelects(doc);
+  doc.addEventListener('click', function (event) {
+    if (!event.target.closest('.adm-select.has-custom')) closeAllSelects(null);
+  });
+
+  /* ---- live filters ----------------------------------------------------- */
+
+  // The toolbar is still a GET form. Typing or changing a control asks the same
+  // URL for the page and swaps only the result block, so the list updates
+  // without a reload while the address bar keeps the filters.
+  function initLiveForms(scope) {
+    each((scope || doc).querySelectorAll('[data-adm-live-form]'), function (form) {
+      if (form.getAttribute('data-adm-ready') === '1') return;
+      form.setAttribute('data-adm-ready', '1');
+      var selector = form.getAttribute('data-adm-live-target') || '[data-adm-live-results]';
+      var results = doc.querySelector(selector);
+      if (!results) return;
+      var input = form.querySelector('[data-adm-live-input]');
+      var timer = null;
+      var request = null;
+
+      function run() {
+        if (request) request.abort();
+        var controller = window.AbortController ? new AbortController() : null;
+        request = controller;
+        var params = new URLSearchParams(new FormData(form));
+        params.delete('page');
+        Array.from(params.keys()).forEach(function (key) {
+          if (params.get(key) === '') params.delete(key);
+        });
+        var url = form.action + (form.action.indexOf('?') === -1 ? '?' : '&') + params.toString();
+        results.setAttribute('aria-busy', 'true');
+        results.classList.add('is-loading');
+        var options = { credentials: 'same-origin', headers: { 'Accept': 'text/html', 'X-Requested-With': 'fetch' } };
+        if (controller) options.signal = controller.signal;
+        window.fetch(url, options)
+          .then(function (response) {
+            if (!response.ok || response.redirected) { window.location.href = url; return null; }
+            return response.text();
+          })
+          .then(function (html) {
+            if (html === null) return;
+            var parsed = new DOMParser().parseFromString(html, 'text/html');
+            var next = parsed.querySelector(selector);
+            if (!next) { window.location.href = url; return; }
+            results.innerHTML = next.innerHTML;
+            window.history.replaceState({ adm: 1 }, '', url);
+            initDialogs(results);
+            initProgress(results);
+            initSelects(results);
+          })
+          .catch(function (error) {
+            if (error && error.name === 'AbortError') return;
+            window.location.href = url;
+          })
+          .then(function () {
+            // A newer request owns the busy state now; leave it alone.
+            if (request !== controller) return;
+            results.setAttribute('aria-busy', 'false');
+            results.classList.remove('is-loading');
+          });
+      }
+      function schedule() {
+        if (timer) window.clearTimeout(timer);
+        timer = window.setTimeout(run, 260);
+      }
+      if (input) input.addEventListener('input', schedule);
+      each(form.querySelectorAll('select, input[type="date"]'), function (control) {
+        control.addEventListener('change', run);
+      });
+      form.addEventListener('submit', function (event) {
+        event.preventDefault();
+        run();
+      });
+    });
+  }
+  initLiveForms(doc);
+
   /* ---- charts ----------------------------------------------------------- */
 
   function el(name, attrs) {
@@ -619,7 +802,7 @@
     if (path.indexOf('/admin/revenue/export') === 0) return false;
     if (path.indexOf('/admin/support/attachment/') === 0) return false;
     if (path.indexOf('/admin/api/') === 0) return false;
-    if (link.getAttribute('href') === '#') return false;
+    if (link.getAttribute('href').charAt(0) === '#') return false;
     return true;
   }
 
@@ -653,12 +836,18 @@
     content.classList.remove('adm-enter');
     void content.offsetWidth;
     content.classList.add('adm-enter');
-    window.scrollTo(0, 0);
+    var hash = '';
+    try { hash = new URL(url, window.location.origin).hash; } catch (e) { hash = ''; }
+    var target = hash ? doc.getElementById(hash.slice(1)) : null;
+    if (target) target.scrollIntoView();
+    else window.scrollTo(0, 0);
     setDrawer(false);
     closeAllDropdowns(null);
     initDropdowns(content);
     initDialogs(content);
     initProgress(content);
+    initSelects(content);
+    initLiveForms(content);
     initCharts();
     initChartRetry(content);
     initLogoutOpeners(content);

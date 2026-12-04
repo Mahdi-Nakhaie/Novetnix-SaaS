@@ -120,6 +120,7 @@ db_suites=(
     "admin-support|tests-admin-support.php|SUPPORT_ADMIN_DB"
     "admin-export|tests-admin-export.php|ADMIN_EXPORT_DB"
     "admin-ui-polish|tests-admin-ui-polish.php|ADMIN_UI_DB"
+    "admin-help-messages|tests-admin-help-messages.php|ADMIN_HELP_DB"
 )
 for entry in "${db_suites[@]}"; do
     IFS='|' read -r name file var <<<"$entry"

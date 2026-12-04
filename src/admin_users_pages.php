@@ -62,6 +62,7 @@ function admin_page_users(array $owner,array $query): void {
         return adm_url('admin/users',$keep);
     };
 
+    echo '<div data-adm-live-results aria-live="polite" aria-busy="false">';
     adm_card_open([
         'title'=>'کاربران',
         'subtitle'=>'نمایش '.fa(count($list['rows'])).' کاربر از '.fa($list['filtered']).' نتیجهٔ فیلترشده',
@@ -92,6 +93,7 @@ function admin_page_users(array $owner,array $query): void {
             : '',
     ]);
     adm_card_close();
+    echo '</div>';
 
     admin_panel_foot();
 }
@@ -102,7 +104,7 @@ function admin_user_filters_bar(array $filters): string {
     if (SMS_VERIFICATION_ENABLED) {
         $fields.=adm_select('verified',$filters['verified'],[''=>'همهٔ حساب‌ها','yes'=>'تأییدشده','no'=>'تأییدنشده'],'تأیید موبایل');
     }
-    $fields.=adm_daterange_labeled('from',$filters['from'],'to',$filters['to']);
+    $fields.=adm_date_range('from','to',$filters['from']!==null?admin_local_day($filters['from']):'',$filters['to']!==null?admin_local_day(gmdate('Y-m-d H:i:s',strtotime($filters['to'].' UTC')-86400)):'');
     $fields.=adm_select('usort',$filters['sort'],['created'=>'تاریخ ثبت‌نام','activity'=>'آخرین فعالیت','login'=>'آخرین ورود'],'مرتب‌سازی');
 
     return adm_filter_toolbar([
@@ -110,6 +112,8 @@ function admin_user_filters_bar(array $filters): string {
         'extra'=>['udir'=>$filters['dir']],
         'fields'=>$fields,
         'reset_url'=>url('admin/users'),
+        'live'=>true,
+        'live_target'=>'[data-adm-live-results]',
     ]);
 }
 
@@ -337,7 +341,10 @@ function admin_user_action_controls(array $user,array $owner): string {
     return '<button class="adm-btn adm-btn--danger adm-btn--sm" type="button" data-adm-dialog-open="adm-user-suspend">'.adm_icon('lock',16).'<span>تعلیق حساب</span></button>';
 }
 
-function admin_user_suspend_dialog(array $user,array $owner): void {
+// The dialog id and form id are parameters so a page that lists several
+// accounts (the messages viewer) can render one unique dialog per sender
+// without duplicating this markup or the reason field's rules.
+function admin_user_suspend_dialog(array $user,array $owner,string $dialogId='adm-user-suspend',string $formId='adm-user-suspend-form'): void {
     if ((string)$user['role']!=='student' || (string)$user['status']==='suspended') return;
     $csrf=admin_csrf_token();
     $name=admin_user_display_name((string)$user['name'],(string)$user['phone']);
@@ -348,7 +355,7 @@ function admin_user_suspend_dialog(array $user,array $owner): void {
     $body='<div class="adm-dialog__warning">'.adm_icon('lock',18)
         .'<span>با ثبت تعلیق، همهٔ نشست‌های باز این کاربر بسته می‌شود و ورود بعدی مسدود می‌ماند. اطلاعات او حذف نمی‌شود و هر زمان می‌توانید حساب را فعال کنید.</span></div>'
         .$subject
-        .'<form id="adm-user-suspend-form" class="adm-form" action="'.h(url('admin/users/'.(int)$user['id'].'/suspend')).'" method="post">'
+        .'<form id="'.h($formId).'" class="adm-form" action="'.h(url('admin/users/'.(int)$user['id'].'/suspend')).'" method="post">'
         .'<input type="hidden" name="csrf" value="'.h($csrf).'">'
         .adm_field([
             'name'=>'reason','label'=>'دلیل تعلیق','type'=>'textarea','required'=>true,'rows'=>4,
@@ -357,17 +364,17 @@ function admin_user_suspend_dialog(array $user,array $owner): void {
         ])
         .'</form>';
     echo adm_dialog([
-        'id'=>'adm-user-suspend',
+        'id'=>$dialogId,
         'class'=>'adm-dialog--wide',
         'title'=>'تعلیق حساب',
         'description'=>'دسترسی این کاربر به پلتفرم متوقف می‌شود و دلیل آن برای خودش نمایش داده خواهد شد.',
         'body'=>$body,
         'actions'=>'<button class="adm-btn adm-btn--ghost" type="button" data-adm-dialog-cancel>انصراف</button>'
-            .'<button class="adm-btn adm-btn--danger" type="submit" form="adm-user-suspend-form">'.adm_icon('lock',16).'<span>تعلیق حساب</span></button>',
+            .'<button class="adm-btn adm-btn--danger" type="submit" form="'.h($formId).'">'.adm_icon('lock',16).'<span>تعلیق حساب</span></button>',
     ]);
 }
 
-function admin_user_reactivate_dialog(array $user,array $owner): void {
+function admin_user_reactivate_dialog(array $user,array $owner,string $dialogId='adm-user-reactivate'): void {
     if ((string)$user['role']!=='student' || (string)$user['status']!=='suspended') return;
     $name=admin_user_display_name((string)$user['name'],(string)$user['phone']);
     $body='<div class="adm-dialog__subject">'
@@ -375,7 +382,7 @@ function admin_user_reactivate_dialog(array $user,array $owner): void {
         .'<span class="adm-dialog__subject-text"><span class="adm-dialog__subject-name">'.h($name).'</span>'
         .'<span class="adm-dialog__subject-meta" dir="ltr">'.h((string)$user['phone']).' · #'.(int)$user['id'].'</span></span></div>';
     echo adm_dialog([
-        'id'=>'adm-user-reactivate',
+        'id'=>$dialogId,
         'title'=>'فعال‌سازی مجدد حساب',
         'description'=>'کاربر می‌تواند دوباره وارد شود و دلیل تعلیق از حساب او پاک می‌شود. این عملیات در گزارش پنل ثبت می‌شود.',
         'body'=>$body,
@@ -459,11 +466,15 @@ function admin_percent_text(float $percent): string {
     return fa(str_replace('.','٫',rtrim(rtrim(number_format($percent,1,'.',''),'0'),'.'))).'٪';
 }
 
+// Kept for the pages that already call it; the two field labels are gone and
+// the inputs now share the compact date-range look.
 function adm_daterange_labeled(string $fromName,mixed $from,string $toName,mixed $to): string {
-    return '<label class="adm-field"><span class="adm-field__label">از تاریخ ثبت‌نام</span>'
-        .'<span class="adm-input adm-input--date"><input type="date" name="'.h($fromName).'" value="'.h($from!==null ? admin_local_day($from) : '').'" aria-label="از تاریخ ثبت‌نام"></span></label>'
-        .'<label class="adm-field"><span class="adm-field__label">تا تاریخ ثبت‌نام</span>'
-        .'<span class="adm-input adm-input--date"><input type="date" name="'.h($toName).'" value="'.h($to!==null ? admin_local_day(gmdate('Y-m-d H:i:s',strtotime($to.' UTC')-86400)) : '').'" aria-label="تا تاریخ ثبت‌نام"></span></label>';
+    return adm_date_range(
+        $fromName,
+        $toName,
+        $from!==null ? admin_local_day((string)$from) : '',
+        $to!==null ? admin_local_day(gmdate('Y-m-d H:i:s',strtotime((string)$to.' UTC')-86400)) : ''
+    );
 }
 
 // The outcome banner after a management action. It is driven by the redirect's

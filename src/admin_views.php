@@ -197,6 +197,12 @@ function admin_route(string $path): void {
         admin_page_support_ticket($owner,$matches[1],$_GET);
         return;
     }
+    // One conversation between two accounts. Both ids are validated before the
+    // page reads anything, so a guessed number can only reach a real pair.
+    if (preg_match('~^admin/messages/([1-9][0-9]{0,18})/([1-9][0-9]{0,18})$~D',$path,$matches)) {
+        admin_page_message_thread($owner,(int)$matches[1],(int)$matches[2],$_GET);
+        return;
+    }
     $route=admin_route_definition($path);
     if ($route!==null && $route['enabled']===true && is_string($route['handler'])) {
         ($route['handler'])($owner,$_GET);

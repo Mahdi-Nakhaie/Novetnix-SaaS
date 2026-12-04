@@ -86,6 +86,17 @@ function adm_status(string $label,string $tone='neutral'): string {
  * Cards
  * ---------------------------------------------------------------------- */
 
+// Remembers whether the last opened card still has an open body element. A page
+// that opens a card with a body must always produce balanced markup, even when
+// it closes with adm_card_close() and does not repeat the body class; without
+// this, the following card nests inside the previous one and the two surfaces
+// look glued together.
+function adm_card_body_open(?bool $set=null): bool {
+    static $open=false;
+    if ($set!==null) $open=$set;
+    return $open;
+}
+
 // o: title, subtitle, actions (html), class, id, tone, body_class
 function adm_card_open(array $o=[]): void {
     $classes=['adm-card'];
@@ -101,10 +112,12 @@ function adm_card_open(array $o=[]): void {
         echo '</header>';
     }
     if (isset($o['body_class'])) echo '<div class="'.h((string)$o['body_class']).'">';
+    adm_card_body_open(isset($o['body_class']));
 }
 
 function adm_card_close(array $o=[]): void {
-    if (isset($o['body_class'])) echo '</div>';
+    if (adm_card_body_open()) echo '</div>';
+    adm_card_body_open(false);
     echo '</section>';
 }
 
@@ -316,14 +329,21 @@ function adm_pagination(int $page,int $pages,string $baseUrl,array $query=[]): s
 // The toolbar is a real GET form: every control writes a query parameter the
 // page reads on the server, so filtering survives a reload and needs no script.
 // o: action, method(get), fields(html), reset_url, submit_label, extra(hidden
-//    name=>value), class
+//    name=>value), class, live(bool), live_target(selector). A live toolbar is
+//    still a real GET form; the script only asks the same URL for the result
+//    block and replaces it, so search and filters apply without a reload.
 function adm_filter_toolbar(array $o): string {
-    $html='<form class="adm-filters'.(($o['class'] ?? '')!==''?' '.h((string)$o['class']):'').'" action="'.h((string)($o['action'] ?? '')).'" method="'.h((string)($o['method'] ?? 'get')).'" role="search">';
+    $attrs='';
+    if (($o['live'] ?? false)===true) {
+        $attrs.=' data-adm-live-form="1"';
+        if (($o['live_target'] ?? '')!=='') $attrs.=' data-adm-live-target="'.h((string)$o['live_target']).'"';
+    }
+    $html='<form class="adm-filters'.(($o['class'] ?? '')!==''?' '.h((string)$o['class']):'').'" action="'.h((string)($o['action'] ?? '')).'" method="'.h((string)($o['method'] ?? 'get')).'" role="search"'.$attrs.'>';
     foreach ((array)($o['extra'] ?? []) as $name=>$value) $html.='<input type="hidden" name="'.h((string)$name).'" value="'.h((string)$value).'">';
     $html.='<div class="adm-filters__fields">'.(string)($o['fields'] ?? '').'</div>';
     $html.='<div class="adm-filters__actions">'
-        .adm_btn((string)($o['submit_label'] ?? 'اعمال فیلتر'),['variant'=>'primary','size'=>'sm','icon'=>'search','type'=>'submit'])
-        .(isset($o['reset_url']) ? adm_btn('حذف فیلترها',['variant'=>'ghost','size'=>'sm','href'=>(string)$o['reset_url'],'icon'=>'close']) : '')
+        .adm_btn((string)($o['submit_label'] ?? 'اعمال فیلتر'),['variant'=>'primary','icon'=>'search','type'=>'submit','class'=>'adm-filters__submit'])
+        .(isset($o['reset_url']) ? adm_btn('حذف فیلترها',['variant'=>'ghost','href'=>(string)$o['reset_url'],'icon'=>'close','class'=>'adm-filters__reset']) : '')
         .'</div></form>';
     return $html;
 }
@@ -331,24 +351,28 @@ function adm_filter_toolbar(array $o): string {
 function adm_search_input(string $name,string $value,string $placeholder='جستجو'): string {
     return '<label class="adm-input adm-input--search"><span class="adm-sr">'.h($placeholder).'</span>'
         .adm_icon('search',18)
-        .'<input type="search" name="'.h($name).'" value="'.h($value).'" placeholder="'.h($placeholder).'" autocomplete="off"></label>';
+        .'<input type="search" name="'.h($name).'" value="'.h($value).'" placeholder="'.h($placeholder).'" autocomplete="off" data-adm-live-input></label>';
 }
 
-// options: value=>label. An empty value is the "all" choice.
+// options: value=>label. An empty value is the "all" choice. The native select
+// stays in the form; the script paints the menu beside it, so the control works
+// with and without scripting.
 function adm_select(string $name,string $value,array $options,string $label=''): string {
-    $html='<label class="adm-select">'.($label!==''?'<span class="adm-sr">'.h($label).'</span>':'');
-    $html.='<select name="'.h($name).'">';
+    $html='<div class="adm-select" data-adm-select>';
+    $html.='<select name="'.h($name).'"'.($label!==''?' aria-label="'.h($label).'"':'').'>';
     foreach ($options as $optionValue=>$optionLabel) {
         $html.='<option value="'.h((string)$optionValue).'"'.((string)$optionValue===$value?' selected':'').'>'.h((string)$optionLabel).'</option>';
     }
-    return $html.'</select>'.adm_icon('chevron-down',16).'</label>';
+    return $html.'</select>'.adm_icon('chevron-down',16).'</div>';
 }
 
 function adm_date_range(string $fromName,string $toName,string $from,string $to): string {
-    return '<div class="adm-daterange">'
-        .'<label class="adm-input adm-input--date"><span class="adm-sr">از تاریخ</span><input type="date" name="'.h($fromName).'" value="'.h($from).'" aria-label="از تاریخ"></label>'
+    return '<div class="adm-daterange adm-daterange--compact">'
+        .'<label class="adm-input adm-input--date"><span class="adm-sr">از تاریخ</span>'.adm_icon('calendar',17)
+        .'<input type="date" name="'.h($fromName).'" value="'.h($from).'" aria-label="از تاریخ" dir="ltr"></label>'
         .'<span class="adm-daterange__sep" aria-hidden="true">تا</span>'
-        .'<label class="adm-input adm-input--date"><span class="adm-sr">تا تاریخ</span><input type="date" name="'.h($toName).'" value="'.h($to).'" aria-label="تا تاریخ"></label>'
+        .'<label class="adm-input adm-input--date"><span class="adm-sr">تا تاریخ</span>'.adm_icon('calendar',17)
+        .'<input type="date" name="'.h($toName).'" value="'.h($to).'" aria-label="تا تاریخ" dir="ltr"></label>'
         .'</div>';
 }
 

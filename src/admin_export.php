@@ -31,6 +31,7 @@ function admin_export_kinds(): array {
         'ticket'=>'اطلاعات تیکت',
         'sessions'=>'نشست‌های فعال',
         'support'=>'تیکت‌های پشتیبانی',
+        'messages'=>'پیام‌های کاربران',
         'audit'=>'رویدادهای پنل',
         'analytics'=>'مقایسهٔ شاخص‌ها',
         'cohort'=>'نقشهٔ ماندگاری',
@@ -61,6 +62,7 @@ function admin_export_dispatch(string $what,array $query,array $owner): void {
         'ticket'=>admin_export_ticket($query,$owner),
         'sessions'=>admin_export_sessions($owner),
         'support'=>admin_export_support($query),
+        'messages'=>admin_export_messages($query),
         'audit'=>admin_export_audit($query),
         'analytics'=>admin_export_analytics($query),
         'cohort'=>admin_export_cohort($query),
@@ -346,6 +348,28 @@ function admin_export_support(array $query): array {
     return [
         'filename'=>'noventix-support-tickets.csv',
         'header'=>['شناسه','موضوع','کاربر','موبایل','دسته','اولویت','وضعیت','ثبت','آخرین فعالیت','خوانده‌نشده'],
+        'rows'=>$body,
+    ];
+}
+
+function admin_export_messages(array $query): array {
+    $filters=admin_messages_filters($query);
+    $body=[];
+    foreach (admin_messages_export_rows($filters) as $message) {
+        $body[]=[
+            (int)$message['id'],
+            (string)$message['sender_name'],
+            (string)$message['sender_phone'],
+            (string)$message['recipient_name'],
+            (string)$message['recipient_phone'],
+            (string)$message['body'],
+            admin_export_date($message['created_at']),
+            $message['read_at']===null ? 'خوانده‌نشده' : 'خوانده‌شده',
+        ];
+    }
+    return [
+        'filename'=>'noventix-messages.csv',
+        'header'=>['شناسه پیام','فرستنده','موبایل فرستنده','گیرنده','موبایل گیرنده','متن پیام','زمان ارسال','وضعیت خواندن'],
         'rows'=>$body,
     ];
 }

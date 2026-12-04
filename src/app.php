@@ -53,6 +53,10 @@ require_once __DIR__.'/admin_finance_pages.php';
 // Task 06: the support queue over the product's existing ticket service.
 require_once __DIR__.'/admin_support.php';
 require_once __DIR__.'/admin_support_pages.php';
+// The owner's read-only view of direct messages, and the help center.
+require_once __DIR__.'/admin_messages.php';
+require_once __DIR__.'/admin_messages_pages.php';
+require_once __DIR__.'/admin_help_pages.php';
 // CSV downloads for every list in the panel, over the same filter builders.
 require_once __DIR__.'/admin_export.php';
 function h(mixed $value): string { return htmlspecialchars((string)$value, ENT_QUOTES|ENT_SUBSTITUTE, 'UTF-8'); }
