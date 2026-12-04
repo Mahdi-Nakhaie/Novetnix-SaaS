@@ -8,6 +8,11 @@ CREATE TABLE IF NOT EXISTS lesson_quizzes (lesson_id INTEGER PRIMARY KEY, pass_p
 CREATE TABLE IF NOT EXISTS activities (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, event_name TEXT NOT NULL CHECK(length(trim(event_name))>0), created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, metadata TEXT CHECK(metadata IS NULL OR json_valid(metadata)), FOREIGN KEY(user_id) REFERENCES users(id));
 CREATE INDEX IF NOT EXISTS idx_activities_user_created ON activities(user_id,created_at);
 CREATE INDEX IF NOT EXISTS idx_activities_created ON activities(created_at);
+-- Analytics reads activity by event type over a date window and registrations
+-- by signup date; both are plain covering indexes on columns the queries filter.
+CREATE INDEX IF NOT EXISTS idx_activities_event_created ON activities(event_name,created_at);
+CREATE INDEX IF NOT EXISTS idx_users_created ON users(created_at);
+CREATE INDEX IF NOT EXISTS idx_lesson_progress_completed ON lesson_progress(status,completed_at);
 CREATE TABLE IF NOT EXISTS leads (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL CHECK(length(trim(name))>0), email TEXT, phone TEXT, source TEXT NOT NULL CHECK(length(trim(source))>0), status TEXT NOT NULL DEFAULT 'new' CHECK(status IN ('new','contacted','qualified','closed')), created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, CHECK((email IS NOT NULL AND length(trim(email))>0) OR (phone IS NOT NULL AND length(trim(phone))>0)));
 CREATE INDEX IF NOT EXISTS idx_leads_status_created ON leads(status,created_at);
 CREATE TABLE IF NOT EXISTS otp_codes (phone TEXT PRIMARY KEY, otp_hash TEXT NOT NULL, pending_password_hash TEXT, pending_source TEXT NOT NULL DEFAULT 'Unknown', pending_campaign TEXT DEFAULT NULL, expires_at INTEGER NOT NULL, used_at INTEGER, attempts INTEGER NOT NULL DEFAULT 0 CHECK(attempts BETWEEN 0 AND 5), created_at INTEGER NOT NULL, CHECK(expires_at>created_at), CHECK(used_at IS NULL OR (used_at>=created_at AND used_at<=expires_at)));
@@ -66,6 +71,7 @@ CREATE INDEX IF NOT EXISTS idx_workspace_usage_month ON workspace_usage(owner_id
 CREATE INDEX IF NOT EXISTS idx_workspace_usage_open ON workspace_usage(state,created_at);
 CREATE TABLE IF NOT EXISTS project_completions (user_id INTEGER NOT NULL, learning_key TEXT NOT NULL, project_id INTEGER NOT NULL, run_id INTEGER NOT NULL UNIQUE, revision INTEGER NOT NULL, snapshot_hash TEXT NOT NULL, assessment_version TEXT NOT NULL, xp INTEGER NOT NULL CHECK(xp>0), completed_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(user_id,learning_key), FOREIGN KEY(user_id) REFERENCES users(id), FOREIGN KEY(project_id) REFERENCES projects(id), FOREIGN KEY(run_id) REFERENCES workspace_runs(id));
 CREATE INDEX IF NOT EXISTS idx_workspace_runs_project ON workspace_runs(project_id,id);
+CREATE INDEX IF NOT EXISTS idx_project_completions_completed ON project_completions(completed_at);
 CREATE TABLE IF NOT EXISTS workspace_dataset_imports (id TEXT PRIMARY KEY, project_id INTEGER NOT NULL, owner INTEGER NOT NULL, dataset_id TEXT NOT NULL, revision TEXT NOT NULL, fingerprint TEXT NOT NULL, state TEXT NOT NULL CHECK(state IN ('downloading','succeeded','cancelled','failed')), files_json TEXT NOT NULL, metadata_json TEXT NOT NULL, bytes INTEGER NOT NULL CHECK(bytes BETWEEN 1 AND 2097152), completed_files INTEGER NOT NULL DEFAULT 0, created INTEGER NOT NULL, error TEXT, FOREIGN KEY(project_id) REFERENCES projects(id), FOREIGN KEY(owner) REFERENCES users(id));
 CREATE INDEX IF NOT EXISTS idx_dataset_project ON workspace_dataset_imports(project_id,fingerprint);
 CREATE INDEX IF NOT EXISTS idx_dataset_owner ON workspace_dataset_imports(owner,state,created);

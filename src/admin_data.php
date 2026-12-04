@@ -31,7 +31,15 @@ function admin_local_day(string $utc): string {
 }
 
 function admin_range_presets(): array {
-    return ['today'=>'امروز','7d'=>'۷ روز گذشته','30d'=>'۳۰ روز گذشته','90d'=>'۹۰ روز گذشته'];
+    return [
+        'today'=>'امروز',
+        'yesterday'=>'دیروز',
+        '7d'=>'۷ روز گذشته',
+        '30d'=>'۳۰ روز گذشته',
+        '90d'=>'۹۰ روز گذشته',
+        'this_month'=>'این ماه',
+        'last_month'=>'ماه گذشته',
+    ];
 }
 
 // Resolves ?range=today|7d|30d|90d or ?range=custom&from=Y-m-d&to=Y-m-d.
@@ -68,9 +76,17 @@ function admin_range_parse(array $query): array {
     }
 
     if ($error===null && $key!=='custom') {
-        $days=['today'=>1,'7d'=>7,'30d'=>30,'90d'=>90][$key];
-        $from=$days===1 ? $today : $today->modify('-'.($days-1).' days');
-        $to=$today;
+        if ($key==='this_month') {
+            $from=$today->modify('first day of this month');
+            $to=$today;
+        } elseif ($key==='last_month') {
+            $from=$today->modify('first day of last month');
+            $to=$from->modify('last day of this month');
+        } else {
+            $days=['today'=>1,'yesterday'=>1,'7d'=>7,'30d'=>30,'90d'=>90][$key];
+            $to=$key==='yesterday' ? $today->modify('-1 day') : $today;
+            $from=$days===1 ? $to : $to->modify('-'.($days-1).' days');
+        }
     }
     if ($error!==null) {
         // A rejected custom range still has to render a page; it falls back to

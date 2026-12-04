@@ -113,6 +113,7 @@ db_suites=(
     "support-ui|tests-support-ui.php|SUPPORT_UI_DB"
     "admin-auth|tests-admin-auth.php|ADMIN_DB"
     "admin-panel|tests-admin-panel.php|ADMIN_DB"
+    "analytics|tests-analytics.php|ANALYTICS_DB"
 )
 for entry in "${db_suites[@]}"; do
     IFS='|' read -r name file var <<<"$entry"
@@ -139,6 +140,13 @@ fi
 # the student isolation and the public pages that must not regress.
 if wanted admin-panel-http; then
     run_suite admin-panel-http "$TESTS/tests-admin-panel-http.php" ""
+fi
+
+# The analytics module end to end: the owner-only pages, the JSON payloads,
+# the numbers checked against the seeded rows, invalid input, and the student
+# isolation, all through public/index.php on a loopback port.
+if wanted analytics-http; then
+    run_suite analytics-http "$TESTS/tests-analytics-http.php" ""
 fi
 
 # The support pages' script is driven against the markup the server renders,

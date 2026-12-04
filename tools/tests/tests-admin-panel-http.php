@@ -200,10 +200,12 @@ try {
         ok(is_file($file) && filesize($file)>1000,'the asset '.$asset.' has content',(string)(is_file($file) ? filesize($file) : 0));
     }
 
-    foreach (['admin/users','admin/analytics','admin/cohort','admin/subscriptions','admin/revenue','admin/support'] as $path) {
+    foreach (['admin/users','admin/subscriptions','admin/revenue','admin/support'] as $path) {
         ok(!str_contains($home['body'],'href="/'.$path.'"'),'the reserved route '.$path.' is not a link');
     }
-    ok(substr_count($home['body'],'adm-nav__soon')===6,'the reserved modules are marked as not yet available',(string)substr_count($home['body'],'adm-nav__soon'));
+    ok(substr_count($home['body'],'adm-nav__soon')===4,'the remaining reserved modules are marked as not yet available',(string)substr_count($home['body'],'adm-nav__soon'));
+    ok(str_contains($home['body'],'href="/admin/analytics"'),'the analytics module is a link');
+    ok(str_contains($home['body'],'href="/admin/cohort"'),'the cohort module is a link');
 
     echo "dashboard — the range changes the real numbers\n";
     $today=http_request('GET','/admin?range=today',$jar);

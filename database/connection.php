@@ -356,6 +356,17 @@ function db(): PDO {
         db_upgrade_support_columns($db,$driver);
         $schema=$driver==='mysql' ? '/database/schema.mysql.sql' : '/database/schema.sqlite.sql';
         $db->exec(file_get_contents(dirname(__DIR__).$schema));
+        // Analytics filters activity by event and date and users by signup
+        // date. SQLite declares these indexes in the schema file; MySQL has no
+        // IF NOT EXISTS for keys, so each one is added once and a database that
+        // already has it ignores the duplicate-key error.
+        if ($driver==='mysql') {
+            foreach ([
+                'ALTER TABLE users ADD INDEX idx_users_created (created_at)',
+                'ALTER TABLE lesson_progress ADD INDEX idx_lesson_progress_completed (status,completed_at)',
+                'ALTER TABLE project_completions ADD INDEX idx_project_completions_completed (completed_at)',
+            ] as $analyticsIndex) { try { $db->exec($analyticsIndex); } catch (Throwable $e) { } }
+        }
         try { $db->exec('ALTER TABLE users ADD COLUMN profile_image '.($driver==='mysql' ? "VARCHAR(40) NOT NULL DEFAULT ''" : "TEXT NOT NULL DEFAULT ''")); } catch (Throwable $e) { }
         try { $db->exec('ALTER TABLE users ADD COLUMN bio '.($driver==='mysql' ? "VARCHAR(1000) NOT NULL DEFAULT ''" : "TEXT NOT NULL DEFAULT ''")); } catch (Throwable $e) { }
         $migration=$driver==='mysql' ? '/database/migrations/001_glossary.mysql.sql' : '/database/migrations/001_glossary.sqlite.sql';

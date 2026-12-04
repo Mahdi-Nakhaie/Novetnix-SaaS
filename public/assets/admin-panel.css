@@ -598,3 +598,57 @@
 @media(prefers-reduced-motion:reduce){
   .adm *,.adm *::before,.adm *::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important}
 }
+
+/* ---------------------------------------------------------------------------
+ * Analytics (task 03)
+ *
+ * The heatmap is the only place in the panel where colour carries a value, so
+ * it uses five fixed bands instead of a continuous scale: a percentage is read
+ * the same way on every screen, and the class name is the band. The numeric
+ * value is always printed inside the cell, so colour is never the only carrier.
+ * ------------------------------------------------------------------------ */
+.adm-welcome--compact .adm-welcome__title{font-size:1.35rem}
+.adm-welcome--compact .adm-welcome__lead{max-width:62ch}
+
+.adm-section-head{margin:26px 0 12px}
+.adm-section-head__title{margin:0;font-size:1.05rem;font-weight:800;color:var(--ink)}
+.adm-section-head__lead{margin:4px 0 0;font-size:.85rem;color:var(--muted);max-width:70ch}
+
+.adm-alert{display:flex;align-items:flex-start;gap:8px;margin:0 0 14px;padding:10px 12px;border:1px solid #EBC9A0;border-radius:12px;background:#FDF6EC;color:#7A4A12;font-size:.85rem}
+.adm-alert svg{flex:none;margin-top:1px}
+
+.adm-cohort__controls{display:flex;align-items:center;gap:8px}
+.adm-cohort__controls .adm-tabs{margin:0}
+
+.adm-table--heat{font-size:.8125rem}
+.adm-table--heat th,.adm-table--heat td{padding:6px 7px;text-align:center;white-space:nowrap}
+.adm-table--heat th:first-child,.adm-table--heat td:first-child{text-align:start}
+.adm-table--heat tbody tr:hover{background:transparent}
+
+.adm-heat{display:inline-flex;align-items:center;justify-content:center;min-width:46px;padding:4px 7px;border-radius:8px;font-variant-numeric:tabular-nums;font-weight:700;font-size:.78rem;border:1px solid transparent}
+.adm-heat--r1{background:#F6EEF9;color:#4E087F;border-color:#EADFF2}
+.adm-heat--r2{background:#EADCF4;color:#4E087F;border-color:#DCC6EC}
+.adm-heat--r3{background:#D8BCEB;color:#3C0662;border-color:#C9A6E0}
+.adm-heat--r4{background:#B98BD9;color:#2A0445;border-color:#A97ACD}
+.adm-heat--r5{background:#6A0DAD;color:#fff;border-color:#5A0A94}
+.adm-heat--na{background:#F3F4F6;color:var(--muted);border-color:#E5E7EB;font-weight:600}
+
+@media(max-width:900px){
+  .adm-cohort__controls{width:100%}
+  .adm-cohort__controls .adm-tabs{width:100%}
+  .adm-cohort__controls .adm-tabs__tab{flex:1;justify-content:center}
+}
+
+@media(max-width:640px){
+  .adm-table--heat td{white-space:normal}
+  .adm-table--heat td[data-label]{display:flex;align-items:center;justify-content:space-between;gap:12px;text-align:end}
+  .adm-table--heat td[data-label]::before{text-align:start}
+  .adm-heat{min-width:58px}
+}
+
+/* Seven presets fit a desktop rail but not a phone: below 640 they wrap into
+ * two rows instead of scrolling sideways, so every range stays visible. */
+@media(max-width:640px){
+  .adm-range__presets{flex-wrap:wrap;overflow:visible;width:100%}
+  .adm-range__preset{flex:1 1 auto;justify-content:center}
+}

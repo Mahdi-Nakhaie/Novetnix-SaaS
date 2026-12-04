@@ -53,13 +53,13 @@ function finish(): never {
  * ---------------------------------------------------------------------- */
 echo "registry — one source of truth for routes and navigation\n";
 $routes=admin_routes();
-ok(count($routes)===8,'the registry holds the dashboard, six reserved modules and the account page',(string)count($routes));
+ok(count($routes)===8,'the registry holds the dashboard, six business modules and the account page',(string)count($routes));
 foreach (['admin','admin/analytics','admin/cohort','admin/users','admin/subscriptions','admin/revenue','admin/support','admin/account'] as $path) {
     ok(isset($routes[$path]),'route '.$path.' is registered');
 }
 ok(admin_route_enabled('admin'),'the dashboard is enabled');
 ok(admin_route_enabled('admin/account'),'the account page is enabled');
-foreach (['admin/analytics','admin/cohort','admin/users','admin/subscriptions','admin/revenue','admin/support'] as $path) {
+foreach (['admin/users','admin/subscriptions','admin/revenue','admin/support'] as $path) {
     ok(!admin_route_enabled($path),$path.' is reserved but not navigable yet');
     ok($routes[$path]['handler']===null,$path.' has no handler until its page exists');
 }
@@ -337,10 +337,12 @@ ok(str_contains($html,'داشبورد مدیریت'),'the dashboard title is sho
 foreach (['داشبورد','تحلیل و آمار','تحلیل Cohort','مدیریت کاربران','اشتراک‌ها','درآمد و گزارش مالی','پشتیبانی','حساب و تنظیمات'] as $item) {
     ok(str_contains($html,$item),'the menu lists '.$item);
 }
-foreach (['admin/analytics','admin/cohort','admin/users','admin/subscriptions','admin/revenue','admin/support'] as $path) {
+foreach (['admin/users','admin/subscriptions','admin/revenue','admin/support'] as $path) {
     ok(!str_contains($html,'href="/'.$path.'"'),'the reserved route '.$path.' is not a link');
 }
-ok(substr_count($html,'adm-nav__soon')===6,'the six reserved modules are marked as coming later',(string)substr_count($html,'adm-nav__soon'));
+ok(substr_count($html,'adm-nav__soon')===4,'the four task-04 modules are marked as coming later',(string)substr_count($html,'adm-nav__soon'));
+ok(str_contains($html,'href="/admin/analytics"'),'the analytics module is a real link now that its page exists');
+ok(str_contains($html,'href="/admin/cohort"'),'the cohort module is a real link now that its page exists');
 ok(str_contains($html,'data-adm-metric="users_total"'),'the user metric card is rendered');
 ok(str_contains($html,'data-adm-metric="revenue"'),'the revenue metric card is rendered');
 ok(str_contains($html,'data-adm-metric="paid_ratio"'),'the ratio card is rendered');

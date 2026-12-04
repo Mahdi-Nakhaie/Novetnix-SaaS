@@ -36,8 +36,8 @@ function admin_routes(): array {
             'icon'=>'spark',
             'group'=>'business',
             'description'=>'روند رشد و شاخص‌های کلیدی',
-            'enabled'=>false,
-            'handler'=>null,
+            'enabled'=>true,
+            'handler'=>'admin_page_analytics',
         ],
         'admin/cohort'=>[
             'title'=>'تحلیل Cohort',
@@ -45,8 +45,8 @@ function admin_routes(): array {
             'icon'=>'calendar',
             'group'=>'business',
             'description'=>'ماندگاری و رفتار گروه‌های کاربری',
-            'enabled'=>false,
-            'handler'=>null,
+            'enabled'=>true,
+            'handler'=>'admin_page_cohort',
         ],
         'admin/users'=>[
             'title'=>'مدیریت کاربران',

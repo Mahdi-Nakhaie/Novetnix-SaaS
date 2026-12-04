@@ -89,3 +89,55 @@ tools/tests/run.sh admin-panel admin-panel-http admin-http admin-auth
 2. PHP-FPM 8.2 ری‌لود می‌شود تا OPcache فایل‌های جدید را بردارد.
 3. `/admin`، `/admin/account`، `/admin/api/dashboard`، `/`، `/login` و
    `/dashboard/support` بررسی می‌شوند و لاگ خطا چک می‌شود.
+
+## ماژول تحلیل و آمار (Task 03)
+
+دو صفحهٔ فعال روی همان پوسته:
+
+- `/admin/analytics` — کارت‌های کاربران، شش نمودار رشد و فعالیت، مقایسه با دورهٔ قبل و
+  شاخص‌های آموزشی.
+- `/admin/cohort` — Cohort هفتگی/ماهانه، نقشهٔ حرارتی ماندگاری و خلاصهٔ ماندگاری.
+
+APIهای فقط‌خواندنی `GET /admin/api/analytics` و `GET /admin/api/cohort` همان
+محاسبات را JSON می‌دهند؛ بدون نشست مالک 401، بازهٔ نامعتبر 400 و خطای داخلی 503.
+
+### تعریف فعالیت معتبر
+
+فهرست `ANALYTICS_ACTIVE_EVENTS` در `src/analytics.php` تنها مرجع است:
+`course_started`، `lesson_started`، `lesson_completed`، `darycheh_started`،
+`darycheh_completed`، `project_completed`، `message_sent`، `user_verified`.
+ورود و ثبت‌نام در شمارش فعالیت نمی‌آیند.
+
+### فرمول‌ها
+
+- **کاربر جدید:** `users.created_at` در بازه.
+- **کاربر فعال:** تعداد کاربران یکتا با حداقل یک رویداد معتبر در بازه.
+- **DAU:** کاربران یکتای فعال در یک روز؛ **WAU/MAU:** پنجرهٔ غلتان ۷ و ۳۰ روزه.
+- **نرخ رشد:** ثبت‌نام‌های بازه ÷ کاربران ابتدای بازه × ۱۰۰.
+- **درصد تغییر:** `(جاری − قبل) ÷ قبل × ۱۰۰`؛ اگر `قبل = 0` عدد نمایش داده نمی‌شود و
+  وضعیت «دورهٔ قبل صفر بود» می‌آید.
+- **ماندگاری دورهٔ n:** کاربران فعال Cohort در آن دوره ÷ اندازهٔ اولیهٔ Cohort × ۱۰۰.
+  دورهٔ صفر ۱۰۰٪ است و دورهٔ ناتمام «—».
+
+### زمان و Cohort
+
+همهٔ مرزها وقت تهران‌اند. هفته از شنبه شروع می‌شود. Cohort از اولین ثبت‌نام موفق
+ساخته می‌شود. میانگین ماندگاری وزنی و بدون دورهٔ صفر است.
+
+### شاخص‌های آموزشی
+
+شروع دوره، تکمیل درس، شروع و تکمیل پروژه و XP از جدول‌های واقعی خوانده می‌شوند.
+تکمیل دوره و تکمیل چالش در این نسخه رویداد/وضعیت واقعی ندارند و با «—» نمایش
+داده می‌شوند؛ هیچ عدد ساختگی جای آن‌ها نیست.
+
+### ایندکس‌ها
+
+`database/migrations/025_analytics_indexes.{sqlite,mysql}.sql` چهار ایندکس فقط‌خواندنی
+اضافه می‌کند: `activities(event_name,created_at)`، `users(created_at)`،
+`lesson_progress(status,completed_at)` و `project_completions(completed_at)`.
+
+### تست
+
+```bash
+tools/tests/run.sh analytics analytics-http admin-panel admin-panel-http admin-http
+```
