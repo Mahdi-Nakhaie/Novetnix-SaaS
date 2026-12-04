@@ -6,19 +6,29 @@ ini_set('session.cookie_samesite','Lax');
 if (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS']!=='off') ini_set('session.cookie_secure','1');
 ini_set('display_errors','0');
 ini_set('log_errors','1');
-session_start();
-if (!empty($_SESSION['uid'])) {
-    $now=time();
-    if ($now-(int)($_SESSION['last_seen'] ?? $now)>1800 || $now-(int)($_SESSION['authenticated_at'] ?? $now)>43200) {
-        $_SESSION=[];
-        session_regenerate_id(true);
-    } else {
-        $_SESSION['last_seen']=$now;
-        $_SESSION['authenticated_at'] ??= $now;
+$path=trim(parse_url($_SERVER['REQUEST_URI'],PHP_URL_PATH) ?: '/','/');
+// The admin panel keeps its own cookie and its own database-backed session, so
+// an /admin request must never open or refresh the student session: the two
+// identities cannot borrow each other's login, and a stale student cookie on
+// the browser has no effect on the admin guard. admin_panel_request() names the
+// paths that qualify; the older student-admin POST endpoints under admin/ are
+// not among them and keep their existing session.
+require_once dirname(__DIR__).'/src/admin_auth.php';
+$adminRequest=admin_panel_request($path,(string)($_SERVER['REQUEST_METHOD'] ?? 'GET'));
+if (!$adminRequest) {
+    session_start();
+    if (!empty($_SESSION['uid'])) {
+        $now=time();
+        if ($now-(int)($_SESSION['last_seen'] ?? $now)>1800 || $now-(int)($_SESSION['authenticated_at'] ?? $now)>43200) {
+            $_SESSION=[];
+            session_regenerate_id(true);
+        } else {
+            $_SESSION['last_seen']=$now;
+            $_SESSION['authenticated_at'] ??= $now;
+        }
     }
 }
 header('Cache-Control: private, no-store');
-$path=trim(parse_url($_SERVER['REQUEST_URI'],PHP_URL_PATH) ?: '/','/');
 unset($_SESSION['verify_password_hash']);
 header('X-Content-Type-Options: nosniff');
 header('Referrer-Policy: strict-origin-when-cross-origin');
@@ -34,7 +44,7 @@ require_once dirname(__DIR__).'/src/router.php';
 ob_start();
 try {
     db();
-    if (empty($_SESSION['uid']) && isset($_COOKIE[REMEMBER_COOKIE])) {
+    if (!$adminRequest && empty($_SESSION['uid']) && isset($_COOKIE[REMEMBER_COOKIE])) {
         $remembered=remember_restore();
         if ($remembered!==null) {
             session_regenerate_id(true);
@@ -44,7 +54,7 @@ try {
         }
     }
     $me=user();
-    if ($_SERVER['REQUEST_METHOD']==='GET' && !$me && (array_key_exists('source',$_GET) || array_key_exists('campaign',$_GET))) {
+    if (!$adminRequest && $_SERVER['REQUEST_METHOD']==='GET' && !$me && (array_key_exists('source',$_GET) || array_key_exists('campaign',$_GET))) {
         $_SESSION['registration_source']=acquisition_source($_GET['source'] ?? null);
         $_SESSION['registration_campaign']=acquisition_campaign($_GET['campaign'] ?? null);
     }

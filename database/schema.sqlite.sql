@@ -71,3 +71,33 @@ CREATE INDEX IF NOT EXISTS idx_dataset_project ON workspace_dataset_imports(proj
 CREATE INDEX IF NOT EXISTS idx_dataset_owner ON workspace_dataset_imports(owner,state,created);
 CREATE TABLE IF NOT EXISTS workspace_hub_rates (owner INTEGER PRIMARY KEY, window_start INTEGER NOT NULL, requests INTEGER NOT NULL, FOREIGN KEY(owner) REFERENCES users(id));
 CREATE TABLE IF NOT EXISTS payment_orders (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, plan VARCHAR(20) NOT NULL, amount_rial BIGINT NOT NULL CHECK(amount_rial>0), amount_toman BIGINT, request_key VARCHAR(32) NOT NULL, authority VARCHAR(36) UNIQUE, status VARCHAR(20) NOT NULL, ref_id VARCHAR(64) UNIQUE, subscription_id INTEGER UNIQUE, verify_code INTEGER, cart_json TEXT, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, paid_at TEXT, UNIQUE(user_id,request_key), FOREIGN KEY(user_id) REFERENCES users(id), FOREIGN KEY(subscription_id) REFERENCES subscriptions(id));
+
+-- ---------------------------------------------------------------------------
+-- Admin panel, task 01: the owner identity, its one-time bootstrap guard, the
+-- admin's own server-side sessions, login throttling and the audit trail.
+--
+-- These tables live in the same database as the rest of Noventix; they are a
+-- separate identity, not a second user table. A student account is never an
+-- administrator and an owner is never a student: nothing here references
+-- users(id), and src/admin_auth.php never reads the student session.
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS admin_accounts (id INTEGER PRIMARY KEY AUTOINCREMENT, username TEXT NOT NULL UNIQUE, phone TEXT NOT NULL UNIQUE, password_hash TEXT NOT NULL, role TEXT NOT NULL DEFAULT 'owner' CHECK(role IN ('owner')), status TEXT NOT NULL DEFAULT 'active' CHECK(status IN ('active','disabled')), password_changed_at INTEGER NOT NULL, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, CHECK(length(username) BETWEEN 4 AND 32), CHECK(length(phone)=11));
+-- One row, id=1, is the bootstrap guard. Setup can only create an owner while
+-- it reads 'armed'; the guarded UPDATE in admin_bootstrap_create() is what lets
+-- exactly one of several simultaneous requests win.
+CREATE TABLE IF NOT EXISTS admin_bootstrap (id INTEGER PRIMARY KEY CHECK(id=1), state TEXT NOT NULL DEFAULT 'armed' CHECK(state IN ('armed','consumed')), owner_id INTEGER, consumed_at INTEGER, updated_at INTEGER NOT NULL, FOREIGN KEY(owner_id) REFERENCES admin_accounts(id) ON DELETE SET NULL);
+INSERT OR IGNORE INTO admin_bootstrap(id,state,updated_at) VALUES (1,'armed',CAST(strftime('%s','now') AS INTEGER));
+-- The cookie carries a public selector plus a secret validator; only the
+-- validator's hash is stored, so a database leak cannot be replayed as a login.
+CREATE TABLE IF NOT EXISTS admin_sessions (id INTEGER PRIMARY KEY AUTOINCREMENT, account_id INTEGER NOT NULL, selector TEXT NOT NULL UNIQUE, validator_hash TEXT NOT NULL, csrf_secret TEXT NOT NULL, created_at INTEGER NOT NULL, last_seen_at INTEGER NOT NULL, expires_at INTEGER NOT NULL, absolute_expires_at INTEGER NOT NULL, ip_hash TEXT NOT NULL DEFAULT '', user_agent_hash TEXT NOT NULL DEFAULT '', FOREIGN KEY(account_id) REFERENCES admin_accounts(id) ON DELETE CASCADE);
+CREATE INDEX IF NOT EXISTS idx_admin_sessions_account ON admin_sessions(account_id);
+CREATE INDEX IF NOT EXISTS idx_admin_sessions_expiry ON admin_sessions(expires_at);
+-- Attempt counters per (username, client) and per client. A lock is temporary
+-- and only ever delays the next attempt; it never disables the owner account.
+CREATE TABLE IF NOT EXISTS admin_login_throttle (tkey TEXT PRIMARY KEY, failures INTEGER NOT NULL DEFAULT 0, window_start INTEGER NOT NULL, locked_until INTEGER NOT NULL DEFAULT 0, updated_at INTEGER NOT NULL);
+-- Security-relevant admin events. Passwords, bootstrap keys and full phone
+-- numbers never reach this table; failures carry a truncated username hash.
+CREATE TABLE IF NOT EXISTS admin_audit_log (id INTEGER PRIMARY KEY AUTOINCREMENT, account_id INTEGER, event TEXT NOT NULL, outcome TEXT NOT NULL CHECK(outcome IN ('success','failure','denied')), ip_hash TEXT NOT NULL DEFAULT '', user_agent_hash TEXT NOT NULL DEFAULT '', detail TEXT, created_at INTEGER NOT NULL, FOREIGN KEY(account_id) REFERENCES admin_accounts(id) ON DELETE SET NULL);
+CREATE INDEX IF NOT EXISTS idx_admin_audit_created ON admin_audit_log(created_at);
+CREATE INDEX IF NOT EXISTS idx_admin_audit_event ON admin_audit_log(event,created_at);
+CREATE INDEX IF NOT EXISTS idx_admin_audit_account ON admin_audit_log(account_id,created_at);

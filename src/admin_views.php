@@ -1,0 +1,209 @@
+<?php
+declare(strict_types=1);
+
+/*
+ * Admin panel pages and their routes.
+ *
+ * Every page here is rendered by the admin shell, not by the student panel:
+ * the shell has no site navigation, no "register" entry and no links into the
+ * learner area, and it is only reached through the routes at the bottom of this
+ * file. Rendering never decides access on its own — admin_route() and
+ * admin_handle_post() resolve the owner first and only then choose a page.
+ */
+
+function admin_asset_version(string $file): string {
+    $stamp=@filemtime(__DIR__.'/../public/assets/'.$file);
+    return $stamp===false ? '1' : (string)$stamp;
+}
+
+function admin_page_head(string $title,string $description=''): void {
+    // Cache-Control, nosniff and the referrer policy are already set by
+    // public/index.php for every request; only the admin-specific header is
+    // added here so the response never carries duplicates.
+    header('X-Robots-Tag: noindex, nofollow');
+    echo '<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#201a35">'
+        .'<title>'.h($title).' | Noventix</title>'
+        .'<meta name="description" content="'.h($description ?: 'پنل مدیریت Noventix').'">'
+        .'<meta name="robots" content="noindex,nofollow">'
+        .'<link rel="icon" href="/assets/favicon.webp?v=2" type="image/webp">'
+        .'<link rel="stylesheet" href="/assets/style.css?v=42">'
+        .'<link rel="stylesheet" href="/assets/admin-auth.css?v='.admin_asset_version('admin-auth.css').'">'
+        .'</head><body class="nv-admin">';
+}
+
+function admin_page_foot(): void {
+    echo '<script src="/assets/admin-auth.js?v='.admin_asset_version('admin-auth.js').'" defer></script></body></html>';
+}
+
+function admin_brand(): void {
+    echo '<header class="nv-admin__brand"><a href="/" class="nv-admin__logo" aria-label="Noventix، صفحه اصلی"><img src="/assets/noventix-logo.webp?v=2" alt="" width="44" height="44"><span lang="en" dir="ltr">Noventix</span></a><span class="nv-admin__brand-tag">پنل مدیریت</span></header>';
+}
+
+function admin_gate_open(string $eyebrow,string $heading,string $lead,string $cardClass=''): void {
+    echo '<main class="auth-page nv-admin__page"><div class="auth-shell nv-admin__shell">';
+    admin_brand();
+    echo '<section class="auth-card nv-admin__card '.h($cardClass).'"><span class="nv-admin__eyebrow">'.h($eyebrow).'</span><h1 class="nv-admin__title">'.h($heading).'</h1><p class="nv-admin__lead">'.h($lead).'</p>';
+}
+
+function admin_gate_close(string $foot='دسترسی ویژهٔ مالک پلتفرم'): void {
+    echo '</section><p class="nv-admin__foot">'.h($foot).'</p></div></main>';
+    admin_page_foot();
+}
+
+function admin_error_box(array $errors): void {
+    $errors=array_values(array_filter(array_map(static fn($e): string => trim((string)$e),$errors)));
+    if (!$errors) return;
+    echo '<div class="nv-admin__alert" role="alert" tabindex="-1" data-admin-alert>';
+    if (count($errors)===1) {
+        echo '<p>'.h($errors[0]).'</p>';
+    } else {
+        echo '<p>فرم کامل نشد؛ موارد زیر را بررسی کنید:</p><ul>';
+        foreach ($errors as $error) echo '<li>'.h($error).'</li>';
+        echo '</ul>';
+    }
+    echo '</div>';
+}
+
+function admin_notice_box(string $message): void {
+    echo '<div class="nv-admin__notice" role="status">'.h($message).'</div>';
+}
+
+function admin_password_field(string $id,string $name,string $label,string $autocomplete,string $help='',int $minlength=0): void {
+    echo '<label for="'.h($id).'">'.h($label).'<span class="password-field"><input id="'.h($id).'" type="password" name="'.h($name).'" required'.($minlength>0?' minlength="'.$minlength.'"':'').' maxlength="72" autocomplete="'.h($autocomplete).'"'.($help!==''?' aria-describedby="'.h($id).'-help"':'').'><button type="button" class="password-toggle" data-password-toggle="'.h($id).'" aria-controls="'.h($id).'" aria-pressed="false" aria-label="نمایش رمز" title="نمایش رمز"><svg class="password-icon password-icon-show" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12Z"/><circle cx="12" cy="12" r="2.5"/></svg><svg class="password-icon password-icon-hide" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 3 18 18M10.6 6.2A10.6 10.6 0 0 1 12 6c6.5 0 10 6 10 6a17.5 17.5 0 0 1-3.2 3.7M6.1 6.1C3.4 8 2 12 2 12s3.5 6 10 6a10.6 10.6 0 0 0 3.4-.5"/></svg></button></span></label>';
+    if ($help!=='') echo '<p class="fine-print" id="'.h($id).'-help">'.h($help).'</p>';
+}
+
+function admin_login_page(array $errors=[],array $old=[],int $status=200): void {
+    http_response_code($status);
+    // The token (and its cookie) is resolved before anything is echoed, so the
+    // form always carries the value the browser was given.
+    $csrf=admin_preauth_csrf();
+    admin_page_head('ورود به پنل مدیریت','ورود مالک پلتفرم Noventix به پنل مدیریت.');
+    admin_gate_open('پنل مدیریت','ورود به پنل مدیریت','برای ادامه، نام کاربری، شماره موبایل و رمز عبور حساب مالک را وارد کنید.');
+    if (($_GET['out'] ?? '')==='1') admin_notice_box('از پنل مدیریت خارج شدید.');
+    admin_error_box($errors);
+    echo '<form action="'.h(url('admin/login')).'" method="post" class="stack-form nv-admin__form" data-admin-form>';
+    echo '<input type="hidden" name="csrf" value="'.h($csrf).'">';
+    echo '<label for="admin-username">نام کاربری<input id="admin-username" name="username" type="text" dir="ltr" required minlength="4" maxlength="32" pattern="[A-Za-z0-9][A-Za-z0-9._-]{3,31}" autocomplete="username" autocapitalize="none" spellcheck="false" value="'.h((string)($old['username'] ?? '')).'"></label>';
+    echo '<label for="admin-phone">شماره موبایل<input id="admin-phone" name="phone" type="tel" dir="ltr" required maxlength="15" inputmode="tel" autocomplete="tel" placeholder="09123456789" value="'.h((string)($old['phone'] ?? '')).'"></label>';
+    admin_password_field('admin-password','password','رمز عبور','current-password');
+    echo '<button class="btn btn-primary nv-admin__submit" type="submit" data-admin-submit><span data-admin-submit-label>ورود به پنل</span></button>';
+    echo '</form>';
+    echo '<p class="nv-admin__help">دسترسی به این بخش فقط برای مالک پلتفرم است.</p>';
+    admin_gate_close();
+}
+
+function admin_setup_page(array $errors=[],array $old=[],int $status=200): void {
+    http_response_code($status);
+    $csrf=admin_preauth_csrf();
+    admin_page_head('راه‌اندازی اولیهٔ پنل مدیریت','ساخت حساب مالک Noventix برای نخستین بار.');
+    admin_gate_open('راه‌اندازی اولیه','ساخت حساب مالک','این فرم فقط یک بار در دسترس است. نام کاربری، شماره موبایل و رمز عبور خود را انتخاب کنید؛ بعد از ساخت حساب، با همین سه مورد وارد می‌شوید.');
+    admin_error_box($errors);
+    echo '<form action="'.h(url('admin/setup')).'" method="post" class="stack-form nv-admin__form" data-admin-form>';
+    echo '<input type="hidden" name="csrf" value="'.h($csrf).'">';
+    echo '<label for="setup-username">نام کاربری<input id="setup-username" name="username" type="text" dir="ltr" required minlength="4" maxlength="32" pattern="[A-Za-z0-9][A-Za-z0-9._-]{3,31}" autocomplete="username" autocapitalize="none" spellcheck="false" aria-describedby="setup-username-help" value="'.h((string)($old['username'] ?? '')).'"></label>';
+    echo '<p class="fine-print" id="setup-username-help">۴ تا ۳۲ نویسهٔ انگلیسی؛ حروف، رقم، نقطه، خط تیره یا زیرخط. حروف کوچک و بزرگ یکسان در نظر گرفته می‌شوند.</p>';
+    echo '<label for="setup-phone">شماره موبایل<input id="setup-phone" name="phone" type="tel" dir="ltr" required maxlength="15" inputmode="tel" autocomplete="tel" placeholder="09123456789" value="'.h((string)($old['phone'] ?? '')).'"></label>';
+    admin_password_field('setup-password','password','رمز عبور','new-password','۱۲ تا ۷۲ نویسه، شامل دست‌کم یک حرف انگلیسی و یک عدد.',12);
+    admin_password_field('setup-password-confirmation','password_confirmation','تکرار رمز عبور','new-password');
+    admin_password_field('setup-bootstrap-key','bootstrap_key','کلید راه‌اندازی','off','کلید یک‌بارمصرفی که مدیر سرور برای این مرحله تنظیم کرده است.');
+    echo '<button class="btn btn-primary nv-admin__submit" type="submit" data-admin-submit><span data-admin-submit-label>ساخت حساب مالک</span></button>';
+    echo '</form>';
+    echo '<p class="nv-admin__help">این صفحه پس از ساخت حساب مالک به‌طور کامل غیرفعال می‌شود.</p>';
+    admin_gate_close();
+}
+
+function admin_owner_page(array $owner): void {
+    $csrf=admin_csrf_token();
+    admin_page_head('پنل مدیریت','پنل مدیریت Noventix.');
+    admin_gate_open('پنل مدیریت','پنل مدیریت Noventix','شما با حساب مالک وارد شده‌اید.','nv-admin__card--wide');
+    echo '<dl class="nv-admin__facts">';
+    echo '<div><dt>وضعیت ورود</dt><dd><span class="nv-admin__badge nv-admin__badge--ok">مالک وارد شده است</span></dd></div>';
+    echo '<div><dt>نقش</dt><dd dir="ltr">OWNER / SUPER_ADMIN</dd></div>';
+    echo '<div><dt>نام کاربری</dt><dd dir="ltr" class="nv-admin__value">'.h($owner['username']).'</dd></div>';
+    echo '</dl>';
+    echo '<form action="'.h(url('admin/logout')).'" method="post" class="nv-admin__logout" data-admin-form><input type="hidden" name="csrf" value="'.h($csrf).'"><button class="btn btn-outline nv-admin__submit" type="submit" data-admin-submit><span data-admin-submit-label>خروج از پنل</span></button></form>';
+    admin_gate_close();
+}
+
+function admin_not_found(): void {
+    http_response_code(404);
+    admin_page_head('صفحه پیدا نشد','این نشانی در دسترس نیست.');
+    admin_gate_open('پنل مدیریت','این صفحه در دسترس نیست','نشانی واردشده معتبر نیست یا دسترسی به آن برای شما باز نیست.');
+    echo '<p class="nv-admin__help"><a href="'.h(url('admin')).'">بازگشت به صفحهٔ ورود پنل</a></p>';
+    admin_gate_close();
+}
+
+// GET dispatch. Nothing here changes state: logout and setup only act on POST.
+function admin_route(string $path): void {
+    $owner=admin_current();
+    if ($path==='admin/logout') { admin_redirect('admin'); }
+    if ($path==='admin') {
+        if ($owner!==null) { admin_owner_page($owner); return; }
+        if (admin_bootstrap_available()) { admin_setup_page(); return; }
+        if (admin_owner_exists()) { admin_login_page(); return; }
+        admin_not_found();
+        return;
+    }
+    if ($path==='admin/setup') {
+        if ($owner!==null) admin_redirect('admin');
+        if (!admin_bootstrap_available()) { admin_not_found(); return; }
+        admin_setup_page();
+        return;
+    }
+    // Every other admin path is an internal page. Task 02 adds them; until then
+    // they exist only behind the same guard, and an anonymous request is sent
+    // to the one entry point instead of being told which paths exist.
+    if ($owner===null) admin_require();   // audits the refusal and redirects
+    admin_audit('admin.route.unknown','denied',$owner['id'],['path'=>$path]);
+    admin_not_found();
+}
+
+// POST dispatch, called from handle_post() before the student CSRF check. It
+// claims only its own three paths and returns false for everything else, so the
+// existing admin/* form endpoints keep their current handler.
+function admin_handle_post(string $path): bool {
+    if (!in_array($path,['admin/login','admin/setup','admin/logout'],true)) return false;
+
+    if ($path==='admin/logout') {
+        if (admin_current(false)===null) admin_redirect('admin');
+        if (!admin_csrf_valid()) admin_csrf_refuse();
+        admin_logout();
+        admin_redirect('admin?out=1');
+    }
+
+    if ($path==='admin/login') {
+        if (admin_current(false)!==null) admin_redirect('admin');
+        if (!admin_owner_exists()) { admin_redirect(admin_bootstrap_available() ? 'admin/setup' : 'admin'); }
+        if (!admin_preauth_csrf_valid()) admin_csrf_refuse();
+        $username=(string)($_POST['username'] ?? '');
+        $phone=(string)($_POST['phone'] ?? '');
+        $password=(string)($_POST['password'] ?? '');
+        $result=admin_login($username,$phone,$password);
+        if ($result['ok']) { admin_rotate_preauth_csrf(); admin_redirect('admin'); }
+        $status=((int)$result['throttled'])>0 ? 429 : 200;
+        // The page is the whole response: without the exit, the router would
+        // run afterwards and redirect away from the message just rendered.
+        admin_login_page([(string)$result['error']],['username'=>$username,'phone'=>$phone],$status);
+        exit;
+    }
+
+    // admin/setup
+    if (admin_current(false)!==null) admin_redirect('admin');
+    if (!admin_bootstrap_available()) { admin_not_found(); return true; }
+    if (!admin_preauth_csrf_valid()) admin_csrf_refuse();
+    $result=admin_bootstrap_create(
+        (string)($_POST['username'] ?? ''),
+        (string)($_POST['phone'] ?? ''),
+        (string)($_POST['password'] ?? ''),
+        (string)($_POST['password_confirmation'] ?? ''),
+        (string)($_POST['bootstrap_key'] ?? '')
+    );
+    if ($result['ok']) { admin_rotate_preauth_csrf(); admin_redirect('admin'); }
+    // A request that lost the race finds setup closed; the endpoint is gone for
+    // everyone from that moment, so it answers exactly like an unknown path.
+    if ($result['code']==='denied' && !admin_bootstrap_available()) { admin_not_found(); exit; }
+    $status=$result['code']==='busy' ? 429 : 200;
+    admin_setup_page([(string)$result['error']],['username'=>(string)($_POST['username'] ?? ''),'phone'=>(string)($_POST['phone'] ?? '')],$status);
+    exit;
+}

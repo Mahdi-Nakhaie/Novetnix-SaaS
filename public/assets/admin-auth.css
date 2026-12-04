@@ -1,0 +1,172 @@
+/*
+ * Admin panel shell (task 01): the owner's login, one-time setup and the
+ * post-login confirmation page.
+ *
+ * The form controls, buttons and password field come from style.css; this file
+ * only lays out the gate around them, so setup and login share one visual
+ * language and the panel never grows a second design system.
+ */
+
+body.nv-admin{
+  min-height:100dvh;
+  background:
+    radial-gradient(1100px 520px at 88% -12%,rgba(184,134,11,.16),transparent 62%),
+    radial-gradient(900px 480px at 8% 108%,rgba(106,13,173,.38),transparent 60%),
+    linear-gradient(168deg,#1B0F2A 0%,#2A1242 52%,#1B0F2A 100%);
+  color:var(--ink);
+}
+
+.nv-admin__page{
+  min-height:100dvh;
+  padding:clamp(1.6rem,5vw,3.6rem) clamp(.9rem,3vw,1.6rem);
+  align-content:center;
+}
+
+.nv-admin__shell{max-width:600px;gap:1.4rem}
+
+/* Brand lockup above the card: the site logo, the name and a quiet label that
+   tells a visitor this is the admin area without naming any mechanism. */
+.nv-admin__brand{
+  display:flex;align-items:center;justify-content:center;gap:.75rem;
+  flex-wrap:wrap;width:100%;text-align:center;
+}
+.nv-admin__logo{
+  display:inline-flex;align-items:center;gap:.65rem;
+  color:#fff;text-decoration:none;font-weight:800;font-size:1.22rem;letter-spacing:.01em;
+  min-height:44px;
+}
+.nv-admin__logo img{
+  width:44px;height:44px;border-radius:12px;object-fit:cover;
+  box-shadow:0 0 0 1px rgba(255,255,255,.16),0 10px 24px -12px rgba(0,0,0,.7);
+}
+.nv-admin__logo:focus-visible{outline:3px solid rgba(255,255,255,.6);outline-offset:4px;border-radius:10px}
+.nv-admin__brand-tag{
+  font-size:.75rem;font-weight:700;color:#E9DDF5;
+  border:1px solid rgba(255,255,255,.22);border-radius:999px;
+  padding:.18rem .7rem;background:rgba(255,255,255,.07);
+}
+
+/* The card itself. A thin brand-to-gold rule on top is the only decoration:
+   enough to feel like Noventix, not enough to compete with the form. */
+.nv-admin__card{
+  position:relative;overflow:hidden;text-align:start;
+  padding:clamp(1.6rem,4.6vw,2.5rem);
+  border-radius:var(--r-xl);
+  border:1px solid rgba(106,13,173,.14);
+  box-shadow:0 36px 80px -34px rgba(12,4,24,.75),0 2px 0 rgba(255,255,255,.6) inset;
+}
+.nv-admin__card::before{
+  content:"";position:absolute;inset-block-start:0;inset-inline:0;height:4px;
+  background:linear-gradient(90deg,var(--brand),var(--brand-2) 55%,var(--gold));
+}
+.nv-admin__card--wide{max-width:640px}
+
+.nv-admin__eyebrow{
+  display:inline-block;margin-block-end:.55rem;
+  font-size:.75rem;font-weight:800;letter-spacing:.06em;
+  color:var(--brand);
+  background:var(--brand-soft);
+  border:1px solid var(--brand-line);
+  border-radius:999px;padding:.16rem .7rem;
+}
+.nv-admin__title{
+  margin:0 0 .45rem;
+  font-size:clamp(1.42rem,3.4vw,1.8rem);
+  line-height:1.4;color:var(--ink);
+}
+.nv-admin__lead{
+  margin:0 0 1.35rem;
+  color:var(--ink-2);font-size:.95rem;line-height:1.95;
+}
+
+.nv-admin__form{gap:1.05rem;margin-top:.2rem}
+.nv-admin__form .fine-print{margin:.15rem 0 0}
+.nv-admin__submit{
+  justify-self:stretch;width:100%;min-height:50px;
+  margin-block-start:.35rem;font-size:1rem;
+}
+.nv-admin__submit[aria-busy="true"]{cursor:progress;opacity:.85}
+.nv-admin__submit[aria-busy="true"]::after{
+  content:"";width:16px;height:16px;border-radius:50%;
+  border:2px solid rgba(255,255,255,.45);border-top-color:#fff;
+  animation:nv-admin-spin .7s linear infinite;
+}
+@keyframes nv-admin-spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){
+  .nv-admin__submit[aria-busy="true"]::after{animation-duration:2s}
+}
+
+/* Messages. Errors are read first by assistive tech, so the box takes focus
+   when it appears; the notice is only used for the post-logout confirmation. */
+.nv-admin__alert{
+  margin:0 0 1.1rem;padding:.85rem 1rem;
+  border:1px solid #F0C7CE;border-inline-start:4px solid var(--err);
+  border-radius:var(--r-md);background:#FFF5F7;color:#8E1730;
+  font-size:.9rem;line-height:1.9;
+}
+.nv-admin__alert p{margin:0}
+.nv-admin__alert ul{margin:.35rem 0 0;padding-inline-start:1.15rem}
+.nv-admin__alert li+li{margin-block-start:.15rem}
+.nv-admin__alert:focus{outline:none}
+.nv-admin__alert:focus-visible{outline:3px solid var(--brand);outline-offset:2px}
+
+.nv-admin__notice{
+  margin:0 0 1.1rem;padding:.7rem .95rem;
+  border:1px solid #BFE3CE;border-inline-start:4px solid var(--ok);
+  border-radius:var(--r-md);background:#F2FBF6;color:#155C39;
+  font-size:.9rem;line-height:1.9;
+}
+
+.nv-admin__help{
+  margin:1.25rem 0 0;padding-block-start:1rem;
+  border-block-start:1px solid var(--line);
+  color:var(--muted);font-size:.86rem;line-height:1.95;
+}
+.nv-admin__help a{color:var(--brand);font-weight:700}
+
+.nv-admin__foot{
+  margin:0;color:rgba(255,255,255,.72);font-size:.8rem;text-align:center;
+}
+
+/* Post-login confirmation. A description list, because that is exactly what it
+   is: four labelled facts about the current session. */
+.nv-admin__facts{
+  display:grid;gap:.15rem;margin:0;
+  border:1px solid var(--line);border-radius:var(--r-lg);
+  background:#FCFBFE;padding:.35rem 1.1rem;
+}
+.nv-admin__facts>div{
+  display:flex;align-items:center;justify-content:space-between;gap:1rem;
+  padding:.8rem 0;border-block-end:1px solid var(--line);
+}
+.nv-admin__facts>div:last-child{border-block-end:0}
+.nv-admin__facts dt{color:var(--muted);font-size:.85rem;font-weight:700}
+.nv-admin__facts dd{margin:0;font-weight:700;color:var(--ink);text-align:end;overflow-wrap:anywhere}
+.nv-admin__value{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.95rem}
+.nv-admin__badge{
+  display:inline-flex;align-items:center;gap:.4rem;
+  border-radius:999px;padding:.2rem .75rem;font-size:.8rem;font-weight:800;
+}
+.nv-admin__badge::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.nv-admin__badge--ok{color:#155C39;background:#E7F7EE;border:1px solid #BFE3CE}
+
+.nv-admin__logout{margin-block-start:1.3rem}
+.nv-admin__logout .nv-admin__submit{
+  background:#fff;color:var(--brand-2);border-color:var(--brand-line);
+}
+.nv-admin__logout .nv-admin__submit:hover{background:var(--brand-soft);border-color:var(--brand)}
+
+/* Tablet and phone: the card fills the width, the page keeps a comfortable
+   top margin, and the brand lockup stacks instead of squeezing. */
+@media(max-width:640px){
+  .nv-admin__page{padding-block:clamp(1.2rem,6vw,2rem)}
+  .nv-admin__shell{gap:1.1rem}
+  .nv-admin__card{border-radius:var(--r-lg)}
+  .nv-admin__facts{padding-inline:.9rem}
+  .nv-admin__facts>div{flex-direction:column;align-items:flex-start;gap:.2rem}
+  .nv-admin__facts dd{text-align:start}
+}
+@media(max-width:380px){
+  .nv-admin__brand{gap:.5rem}
+  .nv-admin__brand-tag{font-size:.7rem}
+}

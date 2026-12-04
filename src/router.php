@@ -10,6 +10,11 @@ require_once __DIR__.'/design_system_views.php';
 
 function route(): void {
     global $path,$me,$plan;
+    // /admin is the owner's entry point and has nothing in common with the
+    // learner routes below, so it is resolved first and never falls through to
+    // a site page. A path under /admin that is not one of the three known ones
+    // is answered by the admin guard, not by the 404 of the public site.
+    if ($path==='admin' || str_starts_with($path,'admin/')) { admin_route($path); return; }
     if ($path==='payment/continue') payment_resume();
     if (seo_route($path)) return;
     // The support JSON contract used by the student and admin panels. POSTs are

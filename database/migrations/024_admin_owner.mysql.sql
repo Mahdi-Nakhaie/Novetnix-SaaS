@@ -1,0 +1,16 @@
+-- Admin panel, task 01. See the SQLite twin for the reasoning.
+--
+-- Additive only, idempotent, and safe to run against a live database. Apply
+-- before deploying the code that uses these tables; database/connection.php
+-- also creates them from the schema file on connect.
+
+CREATE TABLE IF NOT EXISTS admin_accounts (id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY, username VARCHAR(32) NOT NULL UNIQUE, phone VARCHAR(11) NOT NULL UNIQUE, password_hash VARCHAR(255) NOT NULL, role VARCHAR(16) NOT NULL DEFAULT 'owner', status VARCHAR(16) NOT NULL DEFAULT 'active', password_changed_at BIGINT NOT NULL, created_at BIGINT NOT NULL, updated_at BIGINT NOT NULL, CONSTRAINT chk_admin_account_role CHECK(role IN ('owner')), CONSTRAINT chk_admin_account_status CHECK(status IN ('active','disabled')), CONSTRAINT chk_admin_account_username CHECK(CHAR_LENGTH(username) BETWEEN 4 AND 32), CONSTRAINT chk_admin_account_phone CHECK(CHAR_LENGTH(phone)=11)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS admin_bootstrap (id TINYINT UNSIGNED PRIMARY KEY, state VARCHAR(16) NOT NULL DEFAULT 'armed', owner_id BIGINT UNSIGNED NULL, consumed_at BIGINT NULL, updated_at BIGINT NOT NULL, CONSTRAINT chk_admin_bootstrap_single CHECK(id=1), CONSTRAINT chk_admin_bootstrap_state CHECK(state IN ('armed','consumed')), CONSTRAINT fk_admin_bootstrap_owner FOREIGN KEY (owner_id) REFERENCES admin_accounts(id) ON DELETE SET NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+INSERT IGNORE INTO admin_bootstrap(id,state,updated_at) VALUES (1,'armed',UNIX_TIMESTAMP());
+
+CREATE TABLE IF NOT EXISTS admin_sessions (id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY, account_id BIGINT UNSIGNED NOT NULL, selector VARCHAR(32) NOT NULL UNIQUE, validator_hash VARCHAR(64) NOT NULL, csrf_secret VARCHAR(64) NOT NULL, created_at BIGINT NOT NULL, last_seen_at BIGINT NOT NULL, expires_at BIGINT NOT NULL, absolute_expires_at BIGINT NOT NULL, ip_hash VARCHAR(64) NOT NULL DEFAULT '', user_agent_hash VARCHAR(64) NOT NULL DEFAULT '', INDEX idx_admin_sessions_account (account_id), INDEX idx_admin_sessions_expiry (expires_at), CONSTRAINT fk_admin_sessions_account FOREIGN KEY (account_id) REFERENCES admin_accounts(id) ON DELETE CASCADE) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS admin_login_throttle (tkey VARCHAR(160) PRIMARY KEY, failures INT NOT NULL DEFAULT 0, window_start BIGINT NOT NULL, locked_until BIGINT NOT NULL DEFAULT 0, updated_at BIGINT NOT NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS admin_audit_log (id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY, account_id BIGINT UNSIGNED NULL, event VARCHAR(64) NOT NULL, outcome VARCHAR(16) NOT NULL, ip_hash VARCHAR(64) NOT NULL DEFAULT '', user_agent_hash VARCHAR(64) NOT NULL DEFAULT '', detail TEXT NULL, created_at BIGINT NOT NULL, INDEX idx_admin_audit_created (created_at), INDEX idx_admin_audit_event (event,created_at), INDEX idx_admin_audit_account (account_id,created_at), CONSTRAINT chk_admin_audit_outcome CHECK(outcome IN ('success','failure','denied')), CONSTRAINT fk_admin_audit_account FOREIGN KEY (account_id) REFERENCES admin_accounts(id) ON DELETE SET NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

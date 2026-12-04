@@ -111,6 +111,7 @@ db_suites=(
     "workspace-ide|tests-workspace-ide.php|IDE_DB"
     "support|tests-support-tickets.php|SUPPORT_DB"
     "support-ui|tests-support-ui.php|SUPPORT_UI_DB"
+    "admin-auth|tests-admin-auth.php|ADMIN_DB"
 )
 for entry in "${db_suites[@]}"; do
     IFS='|' read -r name file var <<<"$entry"
@@ -123,6 +124,13 @@ done
 # database and sessions, and requests that go through public/index.php.
 if wanted support-http; then
     run_suite support-http "$TESTS/tests-support-http.php" ""
+fi
+
+# The admin panel end to end: bootstrap, login with all three credentials, the
+# independent admin session, route protection, logout, CSRF, throttling and the
+# student-side regression, all through public/index.php on a loopback port.
+if wanted admin-http; then
+    run_suite admin-http "$TESTS/tests-admin-http.php" ""
 fi
 
 # The support pages' script is driven against the markup the server renders,

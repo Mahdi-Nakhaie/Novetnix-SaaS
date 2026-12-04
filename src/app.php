@@ -30,6 +30,11 @@ require_once __DIR__.'/profile_views.php';
 require_once __DIR__.'/message_views.php';
 require_once __DIR__.'/glossary.php';
 require_once __DIR__.'/glossary_admin.php';
+// Admin panel identity and session. Separate from auth.php on purpose: the
+// owner account, its cookie and its CSRF token have nothing to do with the
+// student session, and the student login must keep working untouched.
+require_once __DIR__.'/admin_auth.php';
+require_once __DIR__.'/admin_views.php';
 function h(mixed $value): string { return htmlspecialchars((string)$value, ENT_QUOTES|ENT_SUBSTITUTE, 'UTF-8'); }
 // Array form is required: three-argument strtr() maps bytes, which corrupts multibyte Persian digits.
 // The digit map itself lives in data.php (plan_number), so the plan figures and
@@ -573,6 +578,10 @@ function save_lesson_progress(array $u): void {
     header('Content-Type: application/json; charset=utf-8'); echo json_encode(['saved'=>true],JSON_THROW_ON_ERROR); exit;
 }
 function handle_post(string $path): void {
+    // The admin panel has its own CSRF token and its own POST paths; it claims
+    // only admin/login, admin/setup and admin/logout and lets every other
+    // admin/* form (course-save, lesson-save, quiz-save) fall through unchanged.
+    if (admin_handle_post($path)) return;
     if (handle_auth_post($path)) return;
     validate_csrf();
     if (str_starts_with($path,'api/support/')) support_api_post($path);
