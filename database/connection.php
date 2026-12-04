@@ -501,6 +501,33 @@ function db(): PDO {
             try { $db->exec(file_get_contents(dirname(__DIR__).$workspaceKernelsMigration)); } catch (Throwable $e) { }
         }
         db_upgrade_support_tickets($db,$driver);
+        // Task 06: a support reply may be written by the panel owner, who is an
+        // admin_accounts row rather than a users row. The column is the mark that
+        // the rebuild already ran, so a database that has it is never rebuilt.
+        $replyAdminReady=false;
+        try {
+            if ($driver==='sqlite') {
+                foreach ($db->query('PRAGMA table_info(ticket_replies)') as $column) {
+                    if (($column['name'] ?? '')==='admin_account_id') { $replyAdminReady=true; break; }
+                }
+            } else {
+                $replyAdminReady=(bool)$db->query("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='ticket_replies' AND COLUMN_NAME='admin_account_id'")->fetchColumn();
+            }
+        } catch (Throwable $e) { }
+        if (!$replyAdminReady) {
+            $replyAdminMigration=$driver==='mysql' ? '/database/migrations/027_support_admin_author.mysql.sql' : '/database/migrations/027_support_admin_author.sqlite.sql';
+            try { $db->exec(file_get_contents(dirname(__DIR__).$replyAdminMigration)); } catch (Throwable $e) { error_log('Support reply author migration failed: '.get_class($e)); }
+        }
+        // The indexes are created after the column exists, never from the schema
+        // file: on an existing database the table is not re-created, so an index
+        // there would run against a column that is not there yet.
+        if ($driver==='sqlite') {
+            try { $db->exec('CREATE INDEX IF NOT EXISTS idx_ticket_replies_admin ON ticket_replies(admin_account_id,created_at)'); } catch (Throwable $e) { }
+            try { $db->exec('CREATE UNIQUE INDEX IF NOT EXISTS uniq_ticket_replies_admin_request ON ticket_replies(admin_account_id,request_key) WHERE request_key IS NOT NULL'); } catch (Throwable $e) { }
+        } else {
+            try { $db->exec('ALTER TABLE ticket_replies ADD INDEX idx_ticket_replies_admin (admin_account_id,created_at)'); } catch (Throwable $e) { }
+            try { $db->exec('ALTER TABLE ticket_replies ADD UNIQUE INDEX uniq_ticket_replies_admin_request (admin_account_id,request_key)'); } catch (Throwable $e) { }
+        }
         db_widen_version_sources($db,$driver);
         glossary_backfill_legacy($db);
         glossary_seed_initial_drafts($db);

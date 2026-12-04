@@ -200,10 +200,9 @@ try {
         ok(is_file($file) && filesize($file)>1000,'the asset '.$asset.' has content',(string)(is_file($file) ? filesize($file) : 0));
     }
 
-    foreach (['admin/support'] as $path) {
-        ok(!str_contains($home['body'],'href="/'.$path.'"'),'the reserved route '.$path.' is not a link');
-    }
-    ok(substr_count($home['body'],'adm-nav__soon')===1,'only the support module is still reserved',(string)substr_count($home['body'],'adm-nav__soon'));
+    ok(!str_contains($home['body'],'adm-nav__soon'),'no route is left as a placeholder');
+    ok(str_contains($home['body'],'href="/admin/support"'),'the support module is a link');
+
     ok(str_contains($home['body'],'href="/admin/subscriptions"'),'the subscriptions module is a link');
     ok(str_contains($home['body'],'href="/admin/revenue"'),'the revenue module is a link');
     ok(str_contains($home['body'],'href="/admin/users"'),'the users module is a link');
@@ -243,10 +242,9 @@ try {
     ok($unknown['status']===404,'an unknown path answers 404',(string)$unknown['status']);
     ok(str_contains($unknown['body'],'this page'.'') || str_contains($unknown['body'],'این صفحه در دسترس نیست'),'the 404 says the page is missing');
     ok(str_contains($unknown['body'],'adm-sidebar'),'the 404 is inside the shell, so the menu still works');
-    $reserved=http_request('GET','/admin/support',$jar);
-    ok($reserved['status']===404,'a reserved route answers 404 until its page exists',(string)$reserved['status']);
-    ok(!str_contains($reserved['body'],'adm-table'),'the reserved route renders no fake table');
-    ok((int)q("SELECT COUNT(*) FROM admin_audit_log WHERE event='admin.route.unknown'")->fetchColumn()>=2,'the refused routes are audited');
+    $support=http_request('GET','/admin/support',$jar);
+    ok($support['status']===200,'the support module answers 200 now that its page exists',(string)$support['status']);
+    ok((int)q("SELECT COUNT(*) FROM admin_audit_log WHERE event='admin.route.unknown'")->fetchColumn()>=1,'the refused routes are audited');
 
     /* ---------------------------------------------------------------------
      * Account page and logout from inside

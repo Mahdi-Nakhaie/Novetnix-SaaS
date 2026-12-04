@@ -720,3 +720,56 @@
  * informational line above the charts instead of the error card. */
 .adm-alert--info{border-color:var(--brand-line);background:var(--brand-soft);color:var(--brand-2)}
 .adm-alert[hidden]{display:none}
+
+/* ---------------------------------------------------------------------------
+ * Support (task 06)
+ *
+ * The conversation is a two-column page: the thread on the reading side and the
+ * reply box, attachments and the user card beside it. On a phone the side
+ * column moves under the thread, so nothing scrolls sideways.
+ * ------------------------------------------------------------------------ */
+.adm-support-layout{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(280px,1fr);gap:16px;align-items:start}
+.adm-conv{min-width:0;border:1px solid var(--adm-panel-line);border-radius:var(--r-lg);background:var(--card);overflow:hidden}
+.adm-conv__head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 16px;border-bottom:1px solid var(--line)}
+.adm-conv__head h2{margin:0;font-size:1rem;font-weight:800;color:var(--ink)}
+.adm-conv__list{list-style:none;margin:0;padding:16px;display:grid;gap:14px;max-height:min(64vh,720px);overflow-y:auto}
+.adm-conv__side{display:grid;gap:16px;min-width:0}
+
+.adm-msg{max-width:88%;display:grid;gap:6px}
+.adm-msg--user{justify-self:start}
+.adm-msg--support{justify-self:end;text-align:end}
+.adm-msg__who{display:flex;align-items:center;gap:7px;font-size:.78rem;color:var(--muted)}
+.adm-msg--support .adm-msg__who{flex-direction:row-reverse}
+.adm-msg__avatar{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:8px;background:var(--brand-soft);color:var(--brand-2);font-weight:800;font-size:.75rem;flex:none}
+.adm-msg--support .adm-msg__avatar{background:var(--brand);color:#fff}
+.adm-msg__name{font-weight:700;color:var(--ink-2)}
+.adm-msg__body{padding:10px 13px;border-radius:13px;border:1px solid var(--line);background:#fff;color:var(--ink);font-size:.875rem;line-height:1.9;overflow-wrap:anywhere;text-align:start}
+.adm-msg--support .adm-msg__body{background:var(--brand-soft);border-color:var(--brand-line)}
+.adm-msg__meta{font-size:.72rem;color:var(--muted)}
+.adm-msg__read.is-read{color:var(--ok)}
+.adm-msg__read{font-weight:700}
+
+.adm-attach{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.adm-attach a{display:flex;align-items:center;gap:8px;padding:9px 11px;border:1px solid var(--line);border-radius:10px;color:var(--ink-2);text-decoration:none;font-size:.8125rem;min-width:0}
+.adm-attach a:hover,.adm-attach a:focus-visible{border-color:var(--brand-line);background:var(--brand-soft);color:var(--brand-2)}
+.adm-attach a span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.adm-attach a small{color:var(--muted);font-size:.72rem;white-space:nowrap}
+
+.adm-sort-links{display:inline-flex;gap:4px;flex-wrap:wrap}
+.adm-sort-links__link{padding:4px 9px;border-radius:8px;font-size:.75rem;font-weight:700;color:var(--muted);text-decoration:none}
+.adm-sort-links__link:hover,.adm-sort-links__link:focus-visible{background:var(--brand-soft);color:var(--brand-2)}
+.adm-sort-links__link.is-active{background:var(--brand-soft);color:var(--brand-2)}
+.adm-btn--block{width:100%;justify-content:center;margin-top:10px}
+
+@media(max-width:1024px){
+  .adm-support-layout{grid-template-columns:minmax(0,1fr)}
+  .adm-conv__list{max-height:none}
+}
+@media(max-width:640px){
+  .adm-msg{max-width:100%}
+  .adm-conv__list{padding:12px}
+  .adm-conv__head{padding:12px}
+  .adm-card__actions .adm-sort-links{width:100%}
+  .adm-sort-links{width:100%}
+  .adm-sort-links__link{flex:1;text-align:center}
+}

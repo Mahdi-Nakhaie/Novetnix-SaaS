@@ -172,6 +172,16 @@ function admin_route(string $path): void {
         admin_page_subscription_detail($owner,(int)$matches[1],$_GET);
         return;
     }
+    // Support: a ticket by its public number, and an attachment by its row id.
+    // Both resolve the owner's identity before anything is read or sent.
+    if (preg_match('~^admin/support/attachment/([1-9][0-9]{0,18})$~D',$path,$matches)) {
+        admin_support_send_attachment($owner,(int)$matches[1]);
+        return;
+    }
+    if (preg_match('~^admin/support/(NV-[A-F0-9]{12})$~D',$path,$matches)) {
+        admin_page_support_ticket($owner,$matches[1],$_GET);
+        return;
+    }
     $route=admin_route_definition($path);
     if ($route!==null && $route['enabled']===true && is_string($route['handler'])) {
         ($route['handler'])($owner,$_GET);
@@ -189,6 +199,7 @@ function admin_handle_post(string $path): bool {
     // path keeps the behaviour it had.
     if (admin_users_handle_post($path)) return true;
     if (admin_finance_handle_post($path)) return true;
+    if (admin_support_handle_post($path)) return true;
     if (!in_array($path,['admin/login','admin/setup','admin/logout'],true)) return false;
 
     if ($path==='admin/logout') {

@@ -81,8 +81,8 @@ function admin_routes(): array {
             'icon'=>'lifebuoy',
             'group'=>'business',
             'description'=>'تیکت‌های دانشجویان',
-            'enabled'=>false,
-            'handler'=>null,
+            'enabled'=>true,
+            'handler'=>'admin_page_support',
         ],
         'admin/account'=>[
             'title'=>'حساب و تنظیمات',

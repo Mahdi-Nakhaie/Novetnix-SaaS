@@ -248,6 +248,7 @@ function ticket_message_payload(array $row): array {
         'sender_type'=>(string)($row['sender_type'] ?? 'student'),
         'sender_id'=>(int)$row['user_id'],
         'sender_name'=>trim((string)($row['sender_name'] ?? ''))!=='' ? trim((string)$row['sender_name']) : 'کاربر Noventix',
+        'is_support'=>(string)($row['sender_type'] ?? 'student')==='admin',
         'message'=>(string)$row['body'],
         'created_at'=>(string)$row['created_at'],
         'updated_at'=>(string)($row['updated_at'] ?? $row['created_at']),
@@ -353,24 +354,44 @@ function ticket_list(array $user,array $filters,int $page,int $perPage): array {
     if ($category!=='' && isset(SUPPORT_CATEGORIES[$category])) { $where[]='t.category=?'; $whereParams[]=$category; }
     $priority=(string)($filters['priority'] ?? '');
     if ($priority!=='' && isset(SUPPORT_PRIORITIES[$priority])) { $where[]='t.priority=?'; $whereParams[]=support_priority_label($priority); }
+    // The panel's own search and date window. The student list never sends these
+    // keys, so its query and its results are unchanged.
+    $search=trim((string)($filters['q'] ?? ''));
+    if ($search!=='') {
+        $like='%'.str_replace(['\\','%','_'],['\\\\','\\%','\\_'],mb_substr($search,0,60)).'%';
+        $where[]="(t.public_id LIKE ? ESCAPE '\\' OR t.subject LIKE ? ESCAPE '\\' OR u.name LIKE ? ESCAPE '\\' OR u.phone LIKE ? ESCAPE '\\')";
+        array_push($whereParams,$like,$like,$like,$like);
+    }
+    $from=(string)($filters['from'] ?? '');
+    if ($from!=='') { $where[]='t.created_at>=?'; $whereParams[]=$from; }
+    $to=(string)($filters['to'] ?? '');
+    if ($to!=='') { $where[]='t.created_at<?'; $whereParams[]=$to; }
     if (!empty($filters['unread'])) {
         $where[]='EXISTS (SELECT 1 FROM ticket_replies r WHERE r.ticket_id=t.id AND r.sender_type=? AND r.read_at IS NULL)';
         $whereParams[]=$unreadType;
     }
     $whereSql=$where ? ' WHERE '.implode(' AND ',$where) : '';
-    $total=(int)q('SELECT COUNT(*) FROM tickets t'.$whereSql,$whereParams)->fetchColumn();
+    // The join is shared by the count and the page, so a filter that reads a
+    // user column is applied identically to both.
+    $fromSql=' FROM tickets t INNER JOIN users u ON u.id=t.user_id';
+    $total=(int)q('SELECT COUNT(*)'.$fromSql.$whereSql,$whereParams)->fetchColumn();
+    // A page past the end is clamped to the last page, so a stale link shows the
+    // final page instead of an empty table.
+    $pages=$total>0 ? (int)ceil($total/$perPage) : 0;
+    if ($pages>0) $page=min($page,$pages);
     $offset=($page-1)*$perPage;
     // Ordering runs on the server so a page is consistent: only these clauses
     // are ever concatenated, and each ends with id DESC so the sort is stable.
     $orders=[
         'activity'=>'COALESCE(t.last_message_at,t.created_at) DESC, t.id DESC',
         'created'=>'t.created_at DESC, t.id DESC',
+        'oldest'=>'t.created_at ASC, t.id ASC',
         'status'=>"CASE t.status WHEN 'open' THEN 1 WHEN 'awaiting_support' THEN 2 WHEN 'awaiting_user' THEN 3 WHEN 'answered' THEN 4 ELSE 5 END ASC, t.id DESC",
     ];
     $order=$orders[(string)($filters['sort'] ?? '')] ?? $orders['activity'];
     $sql='SELECT t.*,u.name AS owner_name,u.phone AS owner_phone,'
         .'(SELECT COUNT(*) FROM ticket_replies r WHERE r.ticket_id=t.id AND r.sender_type=? AND r.read_at IS NULL) AS unread_count '
-        .'FROM tickets t INNER JOIN users u ON u.id=t.user_id'.$whereSql
+        .$fromSql.$whereSql
         .' ORDER BY '.$order.' LIMIT '.$perPage.' OFFSET '.$offset;
     $rows=q($sql,array_merge([$unreadType],$whereParams))->fetchAll();
     $items=[];
@@ -380,7 +401,7 @@ function ticket_list(array $user,array $filters,int $page,int $perPage): array {
         'page'=>$page,
         'per_page'=>$perPage,
         'total'=>$total,
-        'pages'=>$total>0 ? (int)ceil($total/$perPage) : 0,
+        'pages'=>$pages,
     ];
 }
 
@@ -490,12 +511,24 @@ function ticket_set_status(array $admin,string $publicId,string $target): array 
 
 // ----------------------------------------------------- TicketMessageService
 
-function ticket_message_find_request(int $senderId,string $requestKey): ?array {
-    $row=q('SELECT r.*,u.name AS sender_name,t.public_id FROM ticket_replies r INNER JOIN users u ON u.id=r.user_id INNER JOIN tickets t ON t.id=r.ticket_id WHERE r.user_id=? AND r.request_key=?',[$senderId,$requestKey])->fetch();
+// A reply's author is either a learner (user_id) or the panel owner
+// (admin_account_id). The idempotency key is scoped to that author, so two
+// different people can never collide on the same key.
+function ticket_message_find_request(int $senderId,string $requestKey,?int $adminAccountId=null): ?array {
+    $sql='SELECT r.*,CASE WHEN r.sender_type=\'admin\' THEN COALESCE(NULLIF(a.username,\'\'),\'پشتیبانی Noventix\') ELSE COALESCE(NULLIF(u.name,\'\'),\'کاربر Noventix\') END AS sender_name,t.public_id '
+        .'FROM ticket_replies r LEFT JOIN users u ON u.id=r.user_id LEFT JOIN admin_accounts a ON a.id=r.admin_account_id '
+        .'INNER JOIN tickets t ON t.id=r.ticket_id WHERE r.request_key=?';
+    $params=[$requestKey];
+    if ($adminAccountId!==null) { $sql.=' AND r.admin_account_id=?'; $params[]=$adminAccountId; }
+    else { $sql.=' AND r.user_id=?'; $params[]=$senderId; }
+    $row=q($sql,$params)->fetch();
     return $row ?: null;
 }
 
-function ticket_message_add(array $user,string $publicId,string $message,?string $requestKey): array {
+// $adminAccountId is set only when the panel owner is writing; it records the
+// owner's own identity instead of borrowing a learner's row. Every other caller
+// passes nothing and keeps the learner behaviour exactly as it was.
+function ticket_message_add(array $user,string $publicId,string $message,?string $requestKey,?int $adminAccountId=null): array {
     $ticket=ticket_find_for_user($user,$publicId);
     $admin=ticket_is_admin($user);
     $senderType=$admin ? 'admin' : 'student';
@@ -506,7 +539,7 @@ function ticket_message_add(array $user,string $publicId,string $message,?string
     $requestKey=support_request_key($requestKey);
 
     if ($requestKey!==null) {
-        $existing=ticket_message_find_request((int)$user['id'],$requestKey);
+        $existing=ticket_message_find_request((int)$user['id'],$requestKey,$adminAccountId);
         if ($existing) {
             if ((int)$existing['ticket_id']!==(int)$ticket['id']) throw new TicketError(409,'duplicate_request','این کلید درخواست به تیکت دیگری تعلق دارد.');
             return ['message'=>ticket_message_payload($existing),'ticket'=>ticket_get($user,$publicId),'deduplicated'=>true];
@@ -531,8 +564,8 @@ function ticket_message_add(array $user,string $publicId,string $message,?string
                 throw new TicketError(409,'closed','این تیکت بسته است؛ ابتدا آن را باز کنید.');
             }
         }
-        q('INSERT INTO ticket_replies(ticket_id,user_id,sender_type,body,request_key,created_at,updated_at) VALUES (?,?,?,?,?,?,?)',[
-            (int)$ticket['id'],(int)$user['id'],$senderType,$message,$requestKey,$now,$now,
+        q('INSERT INTO ticket_replies(ticket_id,user_id,admin_account_id,sender_type,body,request_key,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?)',[
+            (int)$ticket['id'],$adminAccountId===null ? (int)$user['id'] : null,$adminAccountId,$senderType,$message,$requestKey,$now,$now,
         ]);
         $messageId=(int)$pdo->lastInsertId();
         $target=$admin ? 'answered' : 'awaiting_support';
@@ -541,7 +574,7 @@ function ticket_message_add(array $user,string $publicId,string $message,?string
     } catch (PDOException $e) {
         if ($pdo->inTransaction()) $pdo->rollBack();
         if ($e->getCode()==='23000' && $requestKey!==null) {
-            $existing=ticket_message_find_request((int)$user['id'],$requestKey);
+            $existing=ticket_message_find_request((int)$user['id'],$requestKey,$adminAccountId);
             if ($existing && (int)$existing['ticket_id']===(int)$ticket['id']) {
                 return ['message'=>ticket_message_payload($existing),'ticket'=>ticket_get($user,$publicId),'deduplicated'=>true];
             }
@@ -555,14 +588,14 @@ function ticket_message_add(array $user,string $publicId,string $message,?string
     $fresh=ticket_find_for_user($user,$publicId);
     if ($reopened) ticket_notify((int)$fresh['user_id'],'ticket_reopened',$fresh,['by'=>'owner']);
     if ($admin) ticket_notify((int)$fresh['user_id'],'ticket_answered',$fresh,['message_id'=>$messageId]);
-    $row=q('SELECT r.*,u.name AS sender_name,t.public_id FROM ticket_replies r INNER JOIN users u ON u.id=r.user_id INNER JOIN tickets t ON t.id=r.ticket_id WHERE r.id=?',[$messageId])->fetch();
+    $row=q('SELECT r.*,CASE WHEN r.sender_type=\'admin\' THEN COALESCE(NULLIF(a.username,\'\'),\'پشتیبانی Noventix\') ELSE COALESCE(NULLIF(u.name,\'\'),\'کاربر Noventix\') END AS sender_name,t.public_id FROM ticket_replies r LEFT JOIN users u ON u.id=r.user_id LEFT JOIN admin_accounts a ON a.id=r.admin_account_id INNER JOIN tickets t ON t.id=r.ticket_id WHERE r.id=?',[$messageId])->fetch();
     return ['message'=>ticket_message_payload($row),'ticket'=>ticket_get($user,$publicId),'deduplicated'=>false];
 }
 
 function ticket_message_list(array $user,string $publicId,?int $beforeId,int $limit): array {
     $ticket=ticket_find_for_user($user,$publicId);
     $limit=min(SUPPORT_MESSAGE_PAGE_MAX,max(1,$limit));
-    $sql='SELECT r.*,u.name AS sender_name,t.public_id FROM ticket_replies r INNER JOIN users u ON u.id=r.user_id INNER JOIN tickets t ON t.id=r.ticket_id WHERE r.ticket_id=?';
+    $sql='SELECT r.*,CASE WHEN r.sender_type=\'admin\' THEN COALESCE(NULLIF(a.username,\'\'),\'پشتیبانی Noventix\') ELSE COALESCE(NULLIF(u.name,\'\'),\'کاربر Noventix\') END AS sender_name,t.public_id FROM ticket_replies r LEFT JOIN users u ON u.id=r.user_id LEFT JOIN admin_accounts a ON a.id=r.admin_account_id INNER JOIN tickets t ON t.id=r.ticket_id WHERE r.ticket_id=?';
     $params=[(int)$ticket['id']];
     if ($beforeId!==null && $beforeId>0) { $sql.=' AND r.id<?'; $params[]=$beforeId; }
     $sql.=' ORDER BY r.id DESC LIMIT '.($limit+1);

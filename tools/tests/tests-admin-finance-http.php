@@ -407,13 +407,13 @@ try {
     ok($home['status']===200 && str_contains($home['body'],'adm-sidebar'),'the dashboard still renders',(string)$home['status']);
     ok(str_contains($home['body'],'href="/admin/subscriptions"'),'the subscriptions module is a link');
     ok(str_contains($home['body'],'href="/admin/revenue"'),'the revenue module is a link');
-    ok(substr_count($home['body'],'adm-nav__soon')===1,'only the support module is still reserved',(string)substr_count($home['body'],'adm-nav__soon'));
+    ok(!str_contains($home['body'],'adm-nav__soon'),'no module is left reserved');
     $users=http_request('GET','/admin/users',$jar);
     ok($users['status']===200,'the users module still renders',(string)$users['status']);
     $analytics=http_request('GET','/admin/analytics',$jar);
     ok($analytics['status']===200,'the analytics page still renders',(string)$analytics['status']);
     $support=http_request('GET','/admin/support',$jar);
-    ok($support['status']===404,'the still-unbuilt support module answers 404',(string)$support['status']);
+    ok($support['status']===200,'the support module answers 200',(string)$support['status']);
     $site=http_request('GET','/',[]);
     ok($site['status']===200,'the public home page still answers 200',(string)$site['status']);
     $login=http_request('GET','/login',[]);

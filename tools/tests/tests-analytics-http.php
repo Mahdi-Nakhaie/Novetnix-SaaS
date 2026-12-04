@@ -294,8 +294,8 @@ try {
     ok($home['status']===200 && str_contains($home['body'],'adm-sidebar'),'the dashboard still renders for the owner',(string)$home['status']);
     $account=http_request('GET','/admin/account',$jar);
     ok($account['status']===200,'the account page still renders',(string)$account['status']);
-    $reserved=http_request('GET','/admin/support',$jar);
-    ok($reserved['status']===404,'the still-unbuilt support module answers 404',(string)$reserved['status']);
+    $supportPage=http_request('GET','/admin/support',$jar);
+    ok($supportPage['status']===200,'the support module now answers 200',(string)$supportPage['status']);
     $site=http_request('GET','/',[]);
     ok($site['status']===200,'the public home page still answers 200',(string)$site['status']);
     $login=http_request('GET','/login',[]);

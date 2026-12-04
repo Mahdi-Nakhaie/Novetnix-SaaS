@@ -50,6 +50,9 @@ require_once __DIR__.'/admin_users_pages.php';
 // Task 05: the finance module's services and pages.
 require_once __DIR__.'/admin_finance.php';
 require_once __DIR__.'/admin_finance_pages.php';
+// Task 06: the support queue over the product's existing ticket service.
+require_once __DIR__.'/admin_support.php';
+require_once __DIR__.'/admin_support_pages.php';
 function h(mixed $value): string { return htmlspecialchars((string)$value, ENT_QUOTES|ENT_SUBSTITUTE, 'UTF-8'); }
 // Array form is required: three-argument strtr() maps bytes, which corrupts multibyte Persian digits.
 // The digit map itself lives in data.php (plan_number), so the plan figures and

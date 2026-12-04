@@ -117,6 +117,7 @@ db_suites=(
     "admin-users|tests-admin-users.php|USERS_DB"
     "admin-finance|tests-admin-finance.php|FINANCE_DB"
     "finance-ranges|tests-finance-ranges.php|FINANCE_RANGE_DB"
+    "admin-support|tests-admin-support.php|SUPPORT_ADMIN_DB"
 )
 for entry in "${db_suites[@]}"; do
     IFS='|' read -r name file var <<<"$entry"
@@ -164,6 +165,13 @@ fi
 # the payment-integrity rules that keep the panel read-only over money.
 if wanted admin-finance-http; then
     run_suite admin-finance-http "$TESTS/tests-admin-finance-http.php" ""
+fi
+
+# The support module end to end: the owner-only queue and ticket, the reply and
+# the status change read back through the learner's own API, attachment access,
+# and the rest of the panel.
+if wanted admin-support-http; then
+    run_suite admin-support-http "$TESTS/tests-admin-support-http.php" ""
 fi
 
 # The support pages' script is driven against the markup the server renders,
