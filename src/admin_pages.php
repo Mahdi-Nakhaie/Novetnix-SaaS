@@ -30,7 +30,7 @@ function admin_page_dashboard(array $owner,array $query): void {
     echo '<div class="adm-welcome__text"><p class="adm-welcome__date">'.h(admin_datetime_fa(time())).'</p>'
         .'<h2 class="adm-welcome__title">خوش آمدید، <span dir="ltr">'.h((string)$owner['username']).'</span></h2>'
         .'<p class="adm-welcome__lead">این نمای کلی از داده‌های ثبت‌شدهٔ پلتفرم در بازهٔ انتخابی است. با تغییر بازه، شاخص‌ها و نمودارها هم‌زمان به‌روز می‌شوند.</p></div>';
-    echo '<div class="adm-welcome__range">'.adm_range_picker($range,'admin').'</div>';
+    echo '<div class="adm-welcome__range">'.adm_range_picker($range,'admin',[],url('admin/api/dashboard')).'</div>';
     echo '</section>';
 
     if ($loadError!==null) {
@@ -46,7 +46,7 @@ function admin_page_dashboard(array $owner,array $query): void {
     $series=$payload['series'];
     echo '<div class="adm-charts">';
     echo adm_chart_card([
-        'id'=>'chart-users',
+        'id'=>'chart-users','key'=>'users',
         'title'=>'ثبت‌نام روزانه',
         'description'=>'کاربران جدید در هر روز از بازهٔ «'.(string)$range['label'].'»',
         'kind'=>'line',
@@ -56,7 +56,7 @@ function admin_page_dashboard(array $owner,array $query): void {
         'fallback'=>adm_series_table($series['labels'],$series['users'],'ثبت‌نام'),
     ]);
     echo adm_chart_card([
-        'id'=>'chart-revenue',
+        'id'=>'chart-revenue','key'=>'revenue',
         'title'=>'درآمد روزانه',
         'description'=>'مجموع پرداخت‌های موفق در هر روز، به تومان',
         'kind'=>'bar',

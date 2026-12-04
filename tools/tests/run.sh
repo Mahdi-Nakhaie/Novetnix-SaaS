@@ -116,6 +116,7 @@ db_suites=(
     "analytics|tests-analytics.php|ANALYTICS_DB"
     "admin-users|tests-admin-users.php|USERS_DB"
     "admin-finance|tests-admin-finance.php|FINANCE_DB"
+    "finance-ranges|tests-finance-ranges.php|FINANCE_RANGE_DB"
 )
 for entry in "${db_suites[@]}"; do
     IFS='|' read -r name file var <<<"$entry"

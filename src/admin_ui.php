@@ -164,7 +164,8 @@ function adm_chart_card(array $o): string {
         .'<p class="adm-card__subtitle">'.h((string)($o['description'] ?? '')).'</p></div>'
         .(isset($o['actions']) ? '<div class="adm-card__actions">'.$o['actions'].'</div>' : '')
         .'</header>';
-    $html.='<div class="adm-chart" data-adm-chart="'.h((string)json_encode($series,JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES)).'" data-adm-chart-kind="'.h($kind).'" data-adm-chart-unit="'.h($unit).'" data-adm-chart-title="'.h((string)($o['title'] ?? '')).'" data-state="ready">';
+    $key=(string)($o['key'] ?? $id);
+    $html.='<div class="adm-chart" data-adm-chart="'.h((string)json_encode($series,JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES)).'" data-adm-chart-key="'.h($key).'" data-adm-chart-kind="'.h($kind).'" data-adm-chart-unit="'.h($unit).'" data-adm-chart-title="'.h((string)($o['title'] ?? '')).'" data-state="ready">';
     $html.='<div class="adm-chart__loading" data-adm-chart-loading hidden>'.adm_skeleton('chart').'</div>';
     $html.='<div class="adm-chart__error" data-adm-chart-error hidden><p>نمودار بارگذاری نشد.</p>'.adm_btn('تلاش دوباره',['variant'=>'ghost','size'=>'sm','type'=>'button','icon'=>'refresh','attrs'=>['data-adm-chart-retry'=>'1']]).'</div>';
     $html.='<div class="adm-chart__empty" data-adm-chart-empty hidden>'.adm_empty_state('داده‌ای برای نمایش نیست',(string)($empty ?? 'در این بازه هیچ رکوردی ثبت نشده است.'),'chart').'</div>';
@@ -360,9 +361,13 @@ function adm_url(string $path,array $params=[]): string {
 // real links, so they work with no script at all; the custom dates live in a
 // normal GET form that posts back to the same page. The active preset is marked
 // with aria-current, not with colour alone.
-function adm_range_picker(array $range,string $action,array $extra=[]): string {
+// $endpoint is the JSON route this page can refresh from without a reload. The
+// script only hijacks a preset when the picker names one, so a page that has no
+// endpoint (or whose tab is a server-rendered list) navigates normally.
+function adm_range_picker(array $range,string $action,array $extra=[],?string $endpoint=null): string {
     $presets=admin_range_presets();
-    $html='<div class="adm-range" role="group" aria-label="بازهٔ زمانی">';
+    $html='<div class="adm-range" role="group" aria-label="بازهٔ زمانی"'
+        .($endpoint!==null ? ' data-adm-range-endpoint="'.h($endpoint).'"' : '').'>';
     $html.='<div class="adm-range__presets">';
     foreach ($presets as $key=>$label) {
         $isActive=(string)$range['key']===$key;

@@ -18,7 +18,11 @@ function admin_page_revenue(array $owner,array $query): void {
     echo '<div class="adm-welcome__text"><p class="adm-welcome__date">'.h(admin_datetime_fa(time())).'</p>'
         .'<h2 class="adm-welcome__title">درآمد و گزارش مالی</h2>'
         .'<p class="adm-welcome__lead">درآمد فقط از پرداخت‌های تأییدشده ساخته می‌شود و به سهم اشتراک و دوره تفکیک می‌شود. سفارش‌های در انتظار و ناموفق در هیچ عدد درآمدی حساب نمی‌شوند. این صفحه فقط می‌خواند و وضعیت هیچ پرداختی را تغییر نمی‌دهد.</p></div>';
-    echo '<div class="adm-welcome__range">'.adm_range_picker($range,'admin/revenue',['tab'=>$tab==='transactions'?'transactions':'']).'</div>';
+    // The overview refreshes from its own JSON route; the transactions tab is a
+    // server-rendered list, so its range control navigates normally and the
+    // list, its filters and the page count all come back from the server.
+    $endpoint=$tab==='transactions' ? null : url('admin/api/revenue');
+    echo '<div class="adm-welcome__range">'.adm_range_picker($range,'admin/revenue',['tab'=>$tab==='transactions'?'transactions':''],$endpoint).'</div>';
     echo '</section>';
 
     admin_finance_tabs($tab,$range);
@@ -61,48 +65,51 @@ function admin_finance_overview(array $range,array $query): void {
 
     echo '<div class="adm-charts">';
     echo adm_chart_card([
-        'id'=>'chart-revenue','title'=>'روند درآمد','description'=>'مجموع پرداخت‌های تأییدشده در هر روز، به تومان',
+        'id'=>'chart-revenue','key'=>'revenue','title'=>'روند درآمد','description'=>'مجموع پرداخت‌های تأییدشده در هر روز، به تومان',
         'kind'=>'area','unit'=>'toman',
         'series'=>['labels'=>$series['labels'],'full'=>$series['full'],'values'=>$series['total']],
         'empty'=>'در این بازه پرداخت تأییدشده‌ای ثبت نشده است.',
         'fallback'=>adm_series_table($series['labels'],$series['total'],'درآمد',true),
     ]);
     echo adm_chart_card([
-        'id'=>'chart-subscription-revenue','title'=>'درآمد اشتراک','description'=>'سهم پلن‌ها از پرداخت‌های تأییدشده، به تومان',
+        'id'=>'chart-subscription-revenue','key'=>'subscription_revenue','title'=>'درآمد اشتراک','description'=>'سهم پلن‌ها از پرداخت‌های تأییدشده، به تومان',
         'kind'=>'bar','unit'=>'toman',
         'series'=>['labels'=>$series['labels'],'full'=>$series['full'],'values'=>$series['subscription']],
         'empty'=>'در این بازه فروش اشتراکی ثبت نشده است.',
         'fallback'=>adm_series_table($series['labels'],$series['subscription'],'درآمد اشتراک',true),
     ]);
     echo adm_chart_card([
-        'id'=>'chart-course-revenue','title'=>'درآمد دوره','description'=>'سهم دوره‌ها از پرداخت‌های تأییدشده، به تومان',
+        'id'=>'chart-course-revenue','key'=>'course_revenue','title'=>'درآمد دوره','description'=>'سهم دوره‌ها از پرداخت‌های تأییدشده، به تومان',
         'kind'=>'bar','unit'=>'toman',
         'series'=>['labels'=>$series['labels'],'full'=>$series['full'],'values'=>$series['course']],
         'empty'=>'در این بازه فروش دوره‌ای ثبت نشده است.',
         'fallback'=>adm_series_table($series['labels'],$series['course'],'درآمد دوره',true),
     ]);
     echo adm_chart_card([
-        'id'=>'chart-paid-count','title'=>'پرداخت‌های موفق','description'=>'تعداد سفارش پرداخت‌شده در هر روز',
+        'id'=>'chart-paid-count','key'=>'paid_count','title'=>'پرداخت‌های موفق','description'=>'تعداد سفارش پرداخت‌شده در هر روز',
         'kind'=>'line','unit'=>'count',
         'series'=>['labels'=>$series['labels'],'full'=>$series['full'],'values'=>$series['success']],
         'empty'=>'در این بازه پرداخت موفقی ثبت نشده است.',
         'fallback'=>adm_series_table($series['labels'],$series['success'],'پرداخت موفق'),
     ]);
     echo adm_chart_card([
-        'id'=>'chart-failed-count','title'=>'پرداخت‌های ناموفق','description'=>'سفارش‌هایی که درگاه آن‌ها را تأیید نکرد',
+        'id'=>'chart-failed-count','key'=>'failed_count','title'=>'پرداخت‌های ناموفق','description'=>'سفارش‌هایی که درگاه آن‌ها را تأیید نکرد',
         'kind'=>'bar','unit'=>'count',
         'series'=>['labels'=>$series['labels'],'full'=>$series['full'],'values'=>$series['failed']],
         'empty'=>'در این بازه پرداخت ناموفقی ثبت نشده است.',
         'fallback'=>adm_series_table($series['labels'],$series['failed'],'پرداخت ناموفق'),
     ]);
     echo adm_chart_card([
-        'id'=>'chart-new-subscriptions','title'=>'اشتراک‌های جدید','description'=>'اشتراک‌هایی که در هر روز شروع شده‌اند',
+        'id'=>'chart-new-subscriptions','key'=>'new_subscriptions','title'=>'اشتراک‌های جدید','description'=>'اشتراک‌هایی که در هر روز شروع شده‌اند',
         'kind'=>'bar','unit'=>'count',
         'series'=>['labels'=>$series['labels'],'full'=>$series['full'],'values'=>$series['new_subscriptions']],
         'empty'=>'در این بازه اشتراک جدیدی شروع نشده است.',
         'fallback'=>adm_series_table($series['labels'],$series['new_subscriptions'],'اشتراک جدید'),
     ]);
     echo '</div>';
+
+    echo '<div class="adm-alert adm-alert--info" role="status" data-adm-finance-empty'.($summary['count']>0?' hidden':'').'>'
+        .adm_icon('inbox',18).'<span>در این بازه تراکنشی ثبت نشده است. بازهٔ دیگری را انتخاب کنید یا بازهٔ سفارشی را بزرگ‌تر بگیرید.</span></div>';
 
     admin_finance_reconciliation($range,$summary);
     admin_finance_notes();
@@ -164,7 +171,7 @@ function admin_finance_notes(): void {
  * ---------------------------------------------------------------------- */
 
 function admin_finance_transactions(array $range,array $query): void {
-    $filters=finance_order_filters($query);
+    $filters=finance_order_filters_for_range($query,$range);
     $list=finance_orders_list($filters);
 
     $rows=[];
@@ -556,6 +563,22 @@ function admin_finance_renew_dialog(array $subscription,array $state): void {
         'actions'=>'<button class="adm-btn adm-btn--ghost" type="button" data-adm-dialog-cancel>انصراف</button>'
             .'<button class="adm-btn adm-btn--primary" type="submit" form="adm-subscription-renew-form">تمدید</button>',
     ]);
+}
+
+/* -------------------------------------------------------------------------
+ * JSON endpoint
+ * ---------------------------------------------------------------------- */
+
+function admin_api_revenue(): void {
+    if (admin_current()===null) { admin_api_json(401,['error'=>'unauthorized']); return; }
+    $range=admin_range_parse($_GET);
+    if ($range['error']!==null) { admin_api_json(400,['error'=>'invalid_range','message'=>$range['error']]); return; }
+    try {
+        admin_api_json(200,finance_payload($range));
+    } catch (Throwable $e) {
+        error_log('Admin revenue API failed: '.get_class($e));
+        admin_api_json(503,['error'=>'unavailable']);
+    }
 }
 
 /* -------------------------------------------------------------------------

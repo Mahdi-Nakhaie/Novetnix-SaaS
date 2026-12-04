@@ -149,6 +149,14 @@ function absorb(array &$jar,array $response): void {
 function has_header(array $response,string $needle): bool {
     return stripos($response['headers'],$needle)!==false;
 }
+function json_of(string $body): array {
+    $decoded=json_decode($body,true);
+    return is_array($decoded) ? $decoded : [];
+}
+function day(int $offset): string {
+    global $today;
+    return $today->modify(($offset>=0?'+':'').$offset.' days')->format('Y-m-d');
+}
 function csrf_from(string $body): string {
     return preg_match('~name="csrf" value="([a-f0-9]{64})"~',$body,$m) ? $m[1] : '';
 }
@@ -217,6 +225,46 @@ try {
     same($metrics['failed_payments']['value'],1,'the failed order is counted as a failure');
     same($metrics['active_pro']['value'],1,'one subscription is valid right now');
     ok(str_contains($revenue['body'],'۱۳٬۸۹۰٬۰۰۰ تومان'),'the total is printed in Persian Toman');
+
+    echo "range — every preset is a working page and a working payload\n";
+    // The regression this guards: each of these used to end in "data not
+    // loaded". The page must render, and the JSON the range control fetches
+    // must carry the same numbers for the same range.
+    $presetQueries=['today','yesterday','7d','30d','90d','this_month','last_month'];
+    foreach ($presetQueries as $preset) {
+        $page=http_request('GET','/admin/revenue?range='.$preset,$jar);
+        ok($page['status']===200,'the '.$preset.' page answers 200',(string)$page['status']);
+        ok(str_contains($page['body'],'data-adm-metric="total_revenue"'),'the '.$preset.' page renders its cards');
+        ok(!str_contains($page['body'],'گزارش مالی بارگذاری نشد'),'the '.$preset.' page is not a load failure');
+        $api=http_request('GET','/admin/api/revenue?range='.$preset,$jar);
+        ok($api['status']===200,'the '.$preset.' payload answers 200',(string)$api['status']);
+        $json=json_of($api['body']);
+        same($json['range']['key'] ?? '',$preset,'the '.$preset.' payload names its range');
+        ok(isset($json['series']['charts']['revenue']),'the '.$preset.' payload carries the revenue chart');
+        $range=admin_range_parse(['range'=>$preset]);
+        same($json['metrics']['total_revenue']['value'] ?? null,finance_revenue_summary($range)['total'],'the '.$preset.' payload total equals the page total');
+        $expectedBuckets=(int)(new DateTimeImmutable($range['from_date']))->diff(new DateTimeImmutable($range['to_date']))->days+1;
+        same(count($json['series']['labels'] ?? []),$expectedBuckets,'the '.$preset.' payload has one bucket per day');
+        same(array_sum($json['series']['charts']['revenue']),$json['metrics']['total_revenue']['value'],'the '.$preset.' chart sums to its card');
+    }
+
+    $custom=http_request('GET','/admin/revenue?range=custom&from='.day(-45).'&to='.day(-15),$jar);
+    ok($custom['status']===200,'a long custom range renders',(string)$custom['status']);
+    ok(str_contains($custom['body'],'value="'.day(-45).'"'),'the custom start is kept');
+    ok(str_contains($custom['body'],'value="'.day(-15).'"'),'the custom end is kept');
+    $customApi=http_request('GET','/admin/api/revenue?range=custom&from='.day(-45).'&to='.day(-15),$jar);
+    ok($customApi['status']===200,'the custom payload answers 200',(string)$customApi['status']);
+    same(count(json_of($customApi['body'])['series']['labels'] ?? []),31,'a thirty-one day custom window has thirty-one buckets');
+
+    $badApi=http_request('GET','/admin/api/revenue?range=custom&from=2026-13-40&to='.day(0),$jar);
+    ok($badApi['status']===400,'an invalid custom range is refused with 400',(string)$badApi['status']);
+    same(json_of($badApi['body'])['error'] ?? '','invalid_range','the refusal names the invalid range');
+    $anonApi=http_request('GET','/admin/api/revenue?range=30d',$anonymous);
+    ok($anonApi['status']===401,'the payload refuses an anonymous caller',(string)$anonApi['status']);
+
+    $emptyRange=http_request('GET','/admin/revenue?range=custom&from='.day(-200).'&to='.day(-190),$jar);
+    ok(str_contains($emptyRange['body'],'در این بازه تراکنشی ثبت نشده است'),'an empty range says so instead of failing');
+    ok(!str_contains($emptyRange['body'],'گزارش مالی بارگذاری نشد'),'an empty range is not a load failure');
 
     $todayPage=http_request('GET','/admin/revenue?range=today',$jar);
     ok($todayPage['status']===200 && str_contains($todayPage['body'],'aria-current="true"'),'the today preset renders and is marked');

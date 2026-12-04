@@ -133,6 +133,7 @@ function admin_route(string $path): void {
     if ($path==='admin/logout') { admin_redirect('admin'); }
     if ($path==='admin/api/dashboard') { admin_api_dashboard(); return; }
     if ($path==='admin/api/analytics') { admin_api_analytics(); return; }
+    if ($path==='admin/api/revenue') { admin_api_revenue(); return; }
     if ($path==='admin/api/cohort') { admin_api_cohort(); return; }
     if ($path==='admin') {
         if ($owner!==null) { admin_page_dashboard($owner,$_GET); return; }

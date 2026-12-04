@@ -18,7 +18,7 @@ function admin_page_analytics(array $owner,array $query): void {
     echo '<div class="adm-welcome__text"><p class="adm-welcome__date">'.h(admin_datetime_fa(time())).'</p>'
         .'<h2 class="adm-welcome__title">تحلیل و آمار</h2>'
         .'<p class="adm-welcome__lead">رشد کاربران، فعالیت روزانه و شاخص‌های آموزشی در بازهٔ «'.h((string)$range['label']).'». هر عدد از رویدادهای ثبت‌شدهٔ پلتفرم محاسبه می‌شود و شاخص بدون منبع، عدد نمایش نمی‌دهد.</p></div>';
-    echo '<div class="adm-welcome__range">'.adm_range_picker($range,'admin/analytics').'</div>';
+    echo '<div class="adm-welcome__range">'.adm_range_picker($range,'admin/analytics',[],url('admin/api/analytics')).'</div>';
     echo '</section>';
 
     try {
@@ -37,7 +37,7 @@ function admin_page_analytics(array $owner,array $query): void {
     $series=$payload['series'];
     echo '<div class="adm-charts">';
     echo adm_chart_card([
-        'id'=>'chart-growth','title'=>'رشد کل کاربران',
+        'id'=>'chart-growth','key'=>'growth','title'=>'رشد کل کاربران',
         'description'=>'تعداد تجمعی حساب‌های ثبت‌شده تا پایان هر روز',
         'kind'=>'area','unit'=>'count',
         'series'=>['labels'=>$series['labels'],'full'=>$series['full'],'values'=>$series['cumulative']],
@@ -45,7 +45,7 @@ function admin_page_analytics(array $owner,array $query): void {
         'fallback'=>adm_series_table($series['labels'],$series['cumulative'],'کل کاربران'),
     ]);
     echo adm_chart_card([
-        'id'=>'chart-registrations','title'=>'ثبت‌نام جدید',
+        'id'=>'chart-registrations','key'=>'registrations','title'=>'ثبت‌نام جدید',
         'description'=>'کاربران جدید در هر روز از بازهٔ «'.(string)$range['label'].'»',
         'kind'=>'bar','unit'=>'count',
         'series'=>['labels'=>$series['labels'],'full'=>$series['full'],'values'=>$series['registrations']],
@@ -53,7 +53,7 @@ function admin_page_analytics(array $owner,array $query): void {
         'fallback'=>adm_series_table($series['labels'],$series['registrations'],'ثبت‌نام'),
     ]);
     echo adm_chart_card([
-        'id'=>'chart-dau','title'=>'روند DAU',
+        'id'=>'chart-dau','key'=>'dau','title'=>'روند DAU',
         'description'=>'کاربران یکتای فعال در هر روز',
         'kind'=>'line','unit'=>'count',
         'series'=>['labels'=>$series['labels'],'full'=>$series['full'],'values'=>$series['dau']],
@@ -61,7 +61,7 @@ function admin_page_analytics(array $owner,array $query): void {
         'fallback'=>adm_series_table($series['labels'],$series['dau'],'DAU'),
     ]);
     echo adm_chart_card([
-        'id'=>'chart-wau','title'=>'روند WAU',
+        'id'=>'chart-wau','key'=>'wau','title'=>'روند WAU',
         'description'=>'کاربران یکتای فعال در ۷ روز منتهی به هر روز',
         'kind'=>'line','unit'=>'count',
         'series'=>['labels'=>$series['labels'],'full'=>$series['full'],'values'=>$series['wau']],
@@ -69,7 +69,7 @@ function admin_page_analytics(array $owner,array $query): void {
         'fallback'=>adm_series_table($series['labels'],$series['wau'],'WAU'),
     ]);
     echo adm_chart_card([
-        'id'=>'chart-mau','title'=>'روند MAU',
+        'id'=>'chart-mau','key'=>'mau','title'=>'روند MAU',
         'description'=>'کاربران یکتای فعال در ۳۰ روز منتهی به هر روز',
         'kind'=>'line','unit'=>'count',
         'series'=>['labels'=>$series['labels'],'full'=>$series['full'],'values'=>$series['mau']],
@@ -77,7 +77,7 @@ function admin_page_analytics(array $owner,array $query): void {
         'fallback'=>adm_series_table($series['labels'],$series['mau'],'MAU'),
     ]);
     echo adm_chart_card([
-        'id'=>'chart-events','title'=>'فعالیت کاربران',
+        'id'=>'chart-events','key'=>'events','title'=>'فعالیت کاربران',
         'description'=>'تعداد رویدادهای فعالیت معتبر در هر روز',
         'kind'=>'bar','unit'=>'count',
         'series'=>['labels'=>$series['labels'],'full'=>$series['full'],'values'=>$series['events']],

@@ -314,9 +314,14 @@ same(finance_csv_cell('@cmd'),'"\'@cmd"','an at formula is defused');
 same(finance_csv_cell('a"b'),'"a""b"','a quote is doubled');
 same(finance_csv_cell(42),'"42"','a number is written as text');
 
-$export=finance_export_data('transactions',['status'=>'paid']);
+$export=finance_export_data('transactions',['status'=>'paid','range'=>'90d']);
 same($export['filename'],'noventix-transactions.csv','the transactions export has its own name');
-same(count($export['rows']),4,'the export applies the same status filter');
+same(count($export['rows']),4,'the export applies the same status filter and range');
+$exportDefault=finance_export_data('transactions',['status'=>'paid']);
+same(count($exportDefault['rows']),2,'without a range the export follows the default window');
+$windowFrom=$today->modify('-12 days')->format('Y-m-d');
+$exportWindow=finance_export_data('transactions',['status'=>'paid','from'=>$windowFrom,'to'=>$today->format('Y-m-d')]);
+same(count($exportWindow['rows']),3,'an explicit window narrows the export');
 $csv=finance_csv_line($export['header']).implode('',array_map('finance_csv_line',$export['rows']));
 ok(str_contains(finance_csv_line(['=SUM(A1:A9)']),"'=SUM(A1:A9)"),'a cell that looks like a formula is defused in the file');
 ok(str_contains($csv,'27780000') || str_contains($csv,'8990000'),'the export carries the real amounts');

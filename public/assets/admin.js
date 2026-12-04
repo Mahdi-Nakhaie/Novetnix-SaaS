@@ -429,6 +429,8 @@
       if (busy) {
         if (error) error.hidden = true;
         root.setAttribute('data-state', 'loading');
+      } else if (root.getAttribute('data-state') !== 'error') {
+        root.setAttribute('data-state', 'ready');
       }
     });
   }
@@ -445,46 +447,72 @@
   }
 
   var lastUrl = window.location.pathname + window.location.search;
+  // A page opts in by naming its JSON route on the range picker. Without one,
+  // a preset is a plain link and the browser loads the page the server built
+  // for that range — which is what a server-rendered list needs.
+  var rangeBox = doc.querySelector('[data-adm-range-endpoint]');
+  var rangeEndpoint = rangeBox ? rangeBox.getAttribute('data-adm-range-endpoint') : null;
+  var financeEmpty = doc.querySelector('[data-adm-finance-empty]');
+
+  function setRangeActive(activeKey) {
+    Array.prototype.forEach.call(doc.querySelectorAll('.adm-range__preset'), function (link) {
+      var key = null;
+      try { key = new URL(link.href, window.location.origin).searchParams.get('range'); } catch (e) { key = null; }
+      var isActive = key !== null && key === activeKey;
+      link.classList.toggle('is-active', isActive);
+      if (isActive) link.setAttribute('aria-current', 'true'); else link.removeAttribute('aria-current');
+    });
+  }
+
+  // Every chart names the key its series lives under, so a page can carry any
+  // number of charts and this function never has to know their ids.
+  function applyCharts(payload) {
+    var labels = (payload.series && payload.series.labels) || [];
+    var chartsMap = (payload.series && payload.series.charts) || {};
+    charts.forEach(function (root) {
+      var key = root.getAttribute('data-adm-chart-key');
+      var values = key && Object.prototype.hasOwnProperty.call(chartsMap, key) ? chartsMap[key] : null;
+      if (!Array.isArray(values)) return;
+      setChartData(root, {
+        labels: labels.map(function (l) { return l.label; }),
+        full: labels.map(function (l) { return l.full; }),
+        values: values
+      });
+    });
+  }
 
   function refreshRange(url) {
-    if (!window.fetch) { window.location.href = url; return; }
+    if (!window.fetch || !rangeEndpoint) { window.location.href = url; return; }
+    var target;
+    try { target = new URL(url, window.location.origin); } catch (e) { window.location.href = url; return; }
+    var requestUrl = rangeEndpoint + '?' + target.searchParams.toString();
     setBusy(true);
-    charts.forEach(function (root) {
-      var empty = root.querySelector('[data-adm-chart-empty]');
-      if (empty) empty.hidden = true;
-    });
-    window.fetch(url, { credentials: 'same-origin', headers: { 'Accept': 'application/json' } })
+    window.fetch(requestUrl, { credentials: 'same-origin', headers: { 'Accept': 'application/json' } })
       .then(function (response) {
         if (response.status === 401) { window.location.reload(); return null; }
+        if (response.status === 400) {
+          // An invalid custom range is the server's answer, not a broken chart:
+          // the page itself explains it, so a reload shows that explanation.
+          window.location.href = url;
+          return null;
+        }
         if (!response.ok) throw new Error('range');
         return response.json();
       })
       .then(function (payload) {
-        if (!payload || !payload.metrics || !payload.series) return;
+        if (!payload || !payload.metrics) return;
         updateMetrics(payload.metrics);
-        var usersChart = doc.getElementById('chart-users');
-        var revenueChart = doc.getElementById('chart-revenue');
-        if (usersChart) setChartData(usersChart, {
-          labels: payload.series.labels.map(function (l) { return l.label; }),
-          full: payload.series.labels.map(function (l) { return l.full; }),
-          values: payload.series.users
-        });
-        if (revenueChart) setChartData(revenueChart, {
-          labels: payload.series.labels.map(function (l) { return l.label; }),
-          full: payload.series.labels.map(function (l) { return l.full; }),
-          values: payload.series.revenue
-        });
+        applyCharts(payload);
+        if (financeEmpty) {
+          var hasData = payload.has_paid_orders !== false;
+          financeEmpty.hidden = hasData;
+        }
         lastUrl = url;
         if (window.history && window.history.replaceState) window.history.replaceState(null, '', url);
         var activeKey = null;
-        try { activeKey = new URL(url, window.location.origin).searchParams.get('range'); } catch (e) { activeKey = null; }
-        Array.prototype.forEach.call(doc.querySelectorAll('.adm-range__preset'), function (link) {
-          var key = null;
-          try { key = new URL(link.href, window.location.origin).searchParams.get('range'); } catch (e) { key = null; }
-          var isActive = key !== null && key === activeKey;
-          link.classList.toggle('is-active', isActive);
-          if (isActive) link.setAttribute('aria-current', 'true'); else link.removeAttribute('aria-current');
-        });
+        try { activeKey = target.searchParams.get('range'); } catch (e) { activeKey = null; }
+        setRangeActive(activeKey);
+        setBusy(false);
         toast('بازهٔ زمانی به‌روز شد.', 'ok');
       })
       .catch(function () {
@@ -494,6 +522,7 @@
   }
 
   doc.addEventListener('click', function (event) {
+    if (!rangeEndpoint) return;
     var preset = event.target.closest('.adm-range__preset');
     if (!preset || !window.fetch) return;
     var url = new URL(preset.href, window.location.origin);

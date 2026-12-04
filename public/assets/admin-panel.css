@@ -715,3 +715,8 @@
 @media(max-width:640px){
   .adm-card__footnote{padding:10px 12px 12px}
 }
+
+/* A range with no transactions is an answer, not a failure: it gets an
+ * informational line above the charts instead of the error card. */
+.adm-alert--info{border-color:var(--brand-line);background:var(--brand-soft);color:var(--brand-2)}
+.adm-alert[hidden]{display:none}

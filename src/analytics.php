@@ -573,7 +573,16 @@ function analytics_payload(array $range): array {
         'metrics'=>$metrics,
         'comparison'=>analytics_comparison($metrics,$previousDaily!==null ? analytics_user_metrics($previousRange,$previousDaily,null) : null,$range['label'],$previousRange['label']),
         'education'=>analytics_education_metrics($range),
-        'series'=>$daily,
+        'series'=>$daily+[
+            'charts'=>[
+                'growth'=>$daily['cumulative'],
+                'registrations'=>$daily['registrations'],
+                'dau'=>$daily['dau'],
+                'wau'=>$daily['wau'],
+                'mau'=>$daily['mau'],
+                'events'=>$daily['events'],
+            ],
+        ],
     ];
 }
 

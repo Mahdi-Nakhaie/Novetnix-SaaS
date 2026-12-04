@@ -242,7 +242,9 @@ function admin_dashboard_payload(array $range): array {
             'to'=>$range['to_date'],
         ],
         'metrics'=>admin_dashboard_metrics($range),
-        'series'=>admin_dashboard_series($range),
+        'series'=>($series=admin_dashboard_series($range))+[
+            'charts'=>['users'=>$series['users'],'revenue'=>$series['revenue']],
+        ],
     ];
 }
 

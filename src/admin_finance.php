@@ -349,6 +349,17 @@ function finance_order_filters(array $query): array {
     ];
 }
 
+// The order list follows the page's range unless the owner narrowed it with an
+// explicit date in the filter bar. One helper so the page, the page count and
+// the CSV export can never disagree about which orders are in view.
+function finance_order_filters_for_range(array $query,array $range): array {
+    $filters=finance_order_filters($query);
+    if ($filters['from']===null && $filters['to']===null) {
+        [$filters['from'],$filters['to']]=admin_range_bounds($range);
+    }
+    return $filters;
+}
+
 function finance_order_where(array $filters): array {
     $conditions=[];
     $params=[];
@@ -592,7 +603,7 @@ function finance_csv_line(array $cells): string {
 // the file is exactly the list the owner was looking at.
 function finance_export_data(string $what,array $query): array {
     if ($what==='transactions') {
-        $filters=finance_order_filters($query);
+        $filters=finance_order_filters_for_range($query,admin_range_parse($query));
         [$where,$params]=finance_order_where($filters);
         $rows=q('SELECT o.id,o.plan,o.amount_rial,o.amount_toman,o.status,o.authority,o.ref_id,o.created_at,o.paid_at,u.name,u.phone'
             .' FROM payment_orders o LEFT JOIN users u ON u.id=o.user_id'.$where
@@ -670,4 +681,39 @@ function finance_export(string $what,array $query): void {
     echo "\xEF\xBB\xBF";
     echo finance_csv_line($data['header']);
     foreach ($data['rows'] as $row) echo finance_csv_line($row);
+}
+
+/* -------------------------------------------------------------------------
+ * JSON payload for the range control
+ * ---------------------------------------------------------------------- */
+
+// The same numbers the page rendered, in the shape the panel's script updates
+// from. Charts are keyed by the card that draws them, so a page can carry any
+// number of charts without the script knowing their ids.
+function finance_payload(array $range): array {
+    $summary=finance_revenue_summary($range);
+    $series=finance_series($range);
+    return [
+        'range'=>[
+            'key'=>$range['key'],
+            'label'=>$range['label'],
+            'from'=>$range['from_date'],
+            'to'=>$range['to_date'],
+        ],
+        'metrics'=>finance_metrics($range),
+        'series'=>[
+            'labels'=>array_map(static fn(string $label,string $full): array => ['label'=>$label,'full'=>$full],$series['labels'],$series['full']),
+            'charts'=>[
+                'revenue'=>$series['total'],
+                'subscription_revenue'=>$series['subscription'],
+                'course_revenue'=>$series['course'],
+                'paid_count'=>$series['success'],
+                'failed_count'=>$series['failed'],
+                'new_subscriptions'=>$series['new_subscriptions'],
+            ],
+        ],
+        'has_paid_orders'=>$summary['count']>0,
+        'reconciled'=>$summary['reconciled'],
+        'unattributed'=>$summary['unattributed'],
+    ];
 }
