@@ -54,8 +54,8 @@ function admin_routes(): array {
             'icon'=>'users',
             'group'=>'business',
             'description'=>'فهرست و وضعیت حساب‌های دانشجویی',
-            'enabled'=>false,
-            'handler'=>null,
+            'enabled'=>true,
+            'handler'=>'admin_page_users',
         ],
         'admin/subscriptions'=>[
             'title'=>'اشتراک‌ها',
@@ -129,11 +129,12 @@ function admin_nav_group_routes(string $group): array {
 
 // The trail for the page header. The dashboard is the root, so it is the only
 // page whose trail is a single crumb; every other page hangs beneath it.
-function admin_breadcrumb(string $path): array {
+function admin_breadcrumb(string $path,array $extra=[]): array {
     $crumbs=[['label'=>'داشبورد','path'=>$path==='admin' ? null : 'admin']];
     if ($path!=='admin') {
         $route=admin_route_definition($path);
         $crumbs[]=['label'=>$route['nav'] ?? 'صفحه', 'path'=>null];
     }
+    foreach ($extra as $crumb) $crumbs[]=$crumb;
     return $crumbs;
 }

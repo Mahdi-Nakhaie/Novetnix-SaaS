@@ -114,6 +114,7 @@ db_suites=(
     "admin-auth|tests-admin-auth.php|ADMIN_DB"
     "admin-panel|tests-admin-panel.php|ADMIN_DB"
     "analytics|tests-analytics.php|ANALYTICS_DB"
+    "admin-users|tests-admin-users.php|USERS_DB"
 )
 for entry in "${db_suites[@]}"; do
     IFS='|' read -r name file var <<<"$entry"
@@ -147,6 +148,13 @@ fi
 # isolation, all through public/index.php on a loopback port.
 if wanted analytics-http; then
     run_suite analytics-http "$TESTS/tests-analytics-http.php" ""
+fi
+
+# The users module end to end: the owner-only list and detail pages, the
+# filters applied in SQL, suspension and reactivation with their audit rows,
+# the student-side block, and the paths that must stay closed.
+if wanted admin-users-http; then
+    run_suite admin-users-http "$TESTS/tests-admin-users-http.php" ""
 fi
 
 # The support pages' script is driven against the markup the server renders,

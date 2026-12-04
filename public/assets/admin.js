@@ -178,6 +178,32 @@
     });
   }
 
+  /* ---- generic dialogs -------------------------------------------------- */
+
+  // Any button with data-adm-dialog-open="id" opens that <dialog>. The forms
+  // inside post normally, so the confirmation is a convenience, not the guard:
+  // the server checks the CSRF token and the current status either way.
+  Array.prototype.forEach.call(doc.querySelectorAll('[data-adm-dialog-open]'), function (trigger) {
+    var dialog = doc.getElementById(trigger.getAttribute('data-adm-dialog-open'));
+    if (!dialog || typeof dialog.showModal !== 'function') return;
+    trigger.addEventListener('click', function () { if (!dialog.open) dialog.showModal(); });
+    dialog.addEventListener('click', function (event) { if (event.target === dialog) dialog.close(); });
+    Array.prototype.forEach.call(dialog.querySelectorAll('[data-adm-dialog-cancel]'), function (btn) {
+      btn.addEventListener('click', function () { dialog.close(); });
+    });
+  });
+
+  /* ---- progress bars ---------------------------------------------------- */
+
+  // The percentage lives in data-value because the page runs under a CSP that
+  // forbids inline style. Setting the width here keeps the bar meaningful while
+  // the number beside it stays readable without scripting.
+  Array.prototype.forEach.call(doc.querySelectorAll('.adm-progress__fill[data-value]'), function (fill) {
+    var value = Number(fill.getAttribute('data-value'));
+    if (!isFinite(value)) return;
+    fill.style.width = Math.max(0, Math.min(100, value)) + '%';
+  });
+
   /* ---- charts ----------------------------------------------------------- */
 
   function el(name, attrs) {

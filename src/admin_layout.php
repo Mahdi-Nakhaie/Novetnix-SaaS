@@ -16,9 +16,9 @@ declare(strict_types=1);
  * sidebar, moved by a class on the body.
  */
 
-function admin_panel_head(string $path,array $owner,string $description=''): void {
+function admin_panel_head(string $path,array $owner,string $description='',?string $title=null,array $extraCrumbs=[]): void {
     $route=admin_route_definition($path);
-    $title=(string)($route['title'] ?? 'پنل مدیریت');
+    $title=$title ?? (string)($route['title'] ?? 'پنل مدیریت');
     header('X-Robots-Tag: noindex, nofollow');
     echo '<!doctype html><html lang="fa" dir="rtl" class="no-js"><head><meta charset="utf-8">'
         .'<meta name="viewport" content="width=device-width,initial-scale=1">'
@@ -34,7 +34,7 @@ function admin_panel_head(string $path,array $owner,string $description=''): voi
     echo '<div class="adm-shell" data-adm-shell>';
     admin_sidebar($path,$owner);
     echo '<div class="adm-main">';
-    admin_topbar($path,$owner);
+    admin_topbar($path,$owner,$title,$extraCrumbs);
     echo '<main class="adm-content" id="adm-content" tabindex="-1">';
 }
 
@@ -84,12 +84,12 @@ function admin_sidebar(string $path,array $owner): void {
     echo '</aside>';
 }
 
-function admin_topbar(string $path,array $owner): void {
+function admin_topbar(string $path,array $owner,?string $title=null,array $extraCrumbs=[]): void {
     $route=admin_route_definition($path);
-    $title=(string)($route['title'] ?? 'پنل مدیریت');
+    $title=$title ?? (string)($route['title'] ?? 'پنل مدیریت');
     echo '<header class="adm-topbar">';
     echo adm_icon_btn('sidebar','باز کردن منو',['variant'=>'ghost','class'=>'adm-topbar__menu','attrs'=>['data-adm-drawer-toggle'=>'1','aria-controls'=>'adm-sidebar','aria-expanded'=>'false']]);
-    echo '<div class="adm-topbar__titles"><h1 class="adm-topbar__title">'.h($title).'</h1>'.adm_breadcrumb(admin_breadcrumb($path)).'</div>';
+    echo '<div class="adm-topbar__titles"><h1 class="adm-topbar__title">'.h($title).'</h1>'.adm_breadcrumb(admin_breadcrumb($path,$extraCrumbs)).'</div>';
     echo '<div class="adm-topbar__actions">';
     echo '<span class="adm-topbar__status">'.adm_status('نشست فعال','ok').'</span>';
     $menu='<a class="adm-menu__item" role="menuitem" href="'.h(url('admin/account')).'">'.adm_icon('gear',18).'<span>حساب و تنظیمات</span></a>'

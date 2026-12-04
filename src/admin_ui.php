@@ -326,14 +326,20 @@ function adm_field(array $o): string {
     $html='<label class="adm-field" for="'.h($id).'"><span class="adm-field__label">'.h((string)($o['label'] ?? '')).(($o['required'] ?? false)===true?' <span class="adm-field__req" aria-hidden="true">*</span>':'') .'</span>';
     $attrs='';
     foreach (($o['attrs'] ?? []) as $name=>$value) $attrs.=' '.h((string)$name).'="'.h((string)$value).'"';
-    $html.='<input class="adm-field__input'.($error!==''?' is-invalid':'').'" id="'.h($id).'" type="'.h((string)($o['type'] ?? 'text')).'" name="'.h((string)$o['name']).'"'
-        .' value="'.h((string)($o['value'] ?? '')).'"'
+    $commonAttrs=' id="'.h($id).'" name="'.h((string)$o['name']).'"'
         .(isset($o['placeholder']) ? ' placeholder="'.h((string)$o['placeholder']).'"' : '')
         .(isset($o['dir']) ? ' dir="'.h((string)$o['dir']).'"' : '')
-        .(isset($o['autocomplete']) ? ' autocomplete="'.h((string)$o['autocomplete']).'"' : '')
         .(($o['required'] ?? false)===true ? ' required' : '')
         .($error!=='' ? ' aria-invalid="true" aria-describedby="'.h($id).'-error"' : (isset($o['help']) ? ' aria-describedby="'.h($id).'-help"' : ''))
-        .$attrs.'></label>';
+        .$attrs;
+    if (($o['type'] ?? 'text')==='textarea') {
+        // A long free-text answer (a suspension reason, a note) needs a real
+        // textarea; the same label, error and help wiring applies.
+        $html.='<textarea class="adm-field__input adm-field__textarea'.($error!==''?' is-invalid':'').'"'.$commonAttrs.' rows="'.(int)($o['rows'] ?? 4).'">'.h((string)($o['value'] ?? '')).'</textarea>';
+    } else {
+        $html.='<input class="adm-field__input'.($error!==''?' is-invalid':'').'" type="'.h((string)($o['type'] ?? 'text')).'" value="'.h((string)($o['value'] ?? '')).'"'.$commonAttrs.'>';
+    }
+    $html.='</label>';
     if (isset($o['help']) && $error==='') $html.='<p class="adm-field__help" id="'.h($id).'-help">'.h((string)$o['help']).'</p>';
     if ($error!=='') $html.='<p class="adm-field__error" id="'.h($id).'-error">'.h($error).'</p>';
     return $html;

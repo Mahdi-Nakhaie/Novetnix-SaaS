@@ -148,6 +148,13 @@ function admin_route(string $path): void {
         return;
     }
     if ($owner===null) admin_require();   // audits the refusal and redirects
+    // A user's detail page is the users route plus an id. The id is validated
+    // here and the page loads it by primary key, so changing the number in the
+    // URL can only reach another user the owner is already allowed to see.
+    if (preg_match('~^admin/users/([1-9][0-9]{0,18})$~D',$path,$matches)) {
+        admin_page_user_detail($owner,(int)$matches[1],$_GET);
+        return;
+    }
     $route=admin_route_definition($path);
     if ($route!==null && $route['enabled']===true && is_string($route['handler'])) {
         ($route['handler'])($owner,$_GET);
@@ -161,6 +168,9 @@ function admin_route(string $path): void {
 // claims only its own three paths and returns false for everything else, so the
 // existing admin/* form endpoints keep their current handler.
 function admin_handle_post(string $path): bool {
+    // The users module owns its own two write endpoints; every other panel POST
+    // path keeps the behaviour it had.
+    if (admin_users_handle_post($path)) return true;
     if (!in_array($path,['admin/login','admin/setup','admin/logout'],true)) return false;
 
     if ($path==='admin/logout') {

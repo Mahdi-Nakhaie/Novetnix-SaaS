@@ -369,6 +369,18 @@ function db(): PDO {
         }
         try { $db->exec('ALTER TABLE users ADD COLUMN profile_image '.($driver==='mysql' ? "VARCHAR(40) NOT NULL DEFAULT ''" : "TEXT NOT NULL DEFAULT ''")); } catch (Throwable $e) { }
         try { $db->exec('ALTER TABLE users ADD COLUMN bio '.($driver==='mysql' ? "VARCHAR(1000) NOT NULL DEFAULT ''" : "TEXT NOT NULL DEFAULT ''")); } catch (Throwable $e) { }
+        // Task 04: the account status the users module reads and writes. An
+        // existing database gains the columns once; every later attempt is the
+        // expected duplicate-column error.
+        try { $db->exec("ALTER TABLE users ADD COLUMN status ".($driver==='mysql' ? "VARCHAR(16) NOT NULL DEFAULT 'active'" : "TEXT NOT NULL DEFAULT 'active'")); } catch (Throwable $e) { }
+        try { $db->exec('ALTER TABLE users ADD COLUMN suspended_at '.($driver==='mysql' ? 'DATETIME NULL' : 'TEXT')); } catch (Throwable $e) { }
+        try { $db->exec('ALTER TABLE users ADD COLUMN suspended_reason '.($driver==='mysql' ? 'VARCHAR(500) NULL' : 'TEXT')); } catch (Throwable $e) { }
+        try { $db->exec('ALTER TABLE users ADD COLUMN suspended_by '.($driver==='mysql' ? 'BIGINT UNSIGNED NULL' : 'INTEGER')); } catch (Throwable $e) { }
+        // The index is created after the column exists, never from the schema
+        // file: on an existing database the table is not re-created, so an
+        // index there would run against a column that is not there yet.
+        if ($driver==='mysql') { try { $db->exec('ALTER TABLE users ADD INDEX idx_users_status (status,created_at)'); } catch (Throwable $e) { } }
+        else { try { $db->exec('CREATE INDEX IF NOT EXISTS idx_users_status ON users(status,created_at)'); } catch (Throwable $e) { } }
         $migration=$driver==='mysql' ? '/database/migrations/001_glossary.mysql.sql' : '/database/migrations/001_glossary.sqlite.sql';
         $db->exec(file_get_contents(dirname(__DIR__).$migration));
         $darychehMigration=$driver==='mysql' ? '/database/migrations/002_darycheh.mysql.sql' : '/database/migrations/002_darycheh.sqlite.sql';

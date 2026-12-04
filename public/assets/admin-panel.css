@@ -652,3 +652,59 @@
   .adm-range__presets{flex-wrap:wrap;overflow:visible;width:100%}
   .adm-range__preset{flex:1 1 auto;justify-content:center}
 }
+
+/* ---------------------------------------------------------------------------
+ * Users module (task 04)
+ *
+ * The list is a table like every other list in the panel; the detail page adds
+ * a small identity header and a few read-only fact blocks. Nothing here
+ * redefines a shared component: the badges, cards, tables and dialogs all come
+ * from the kit and only get spacing.
+ * ------------------------------------------------------------------------ */
+.adm-alert--ok{border-color:#C8E8D5;background:#F2FAF5;color:#146C41}
+.adm-alert--warn{border-color:#EBC9A0;background:#FDF6EC;color:#7A4A12}
+
+.adm-user-cell{display:flex;align-items:center;gap:10px;min-width:0}
+.adm-user-cell__avatar{flex:none;display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:10px;background:var(--brand-soft);color:var(--brand-2);font-weight:800;font-size:.85rem}
+.adm-user-cell__text{display:flex;flex-direction:column;min-width:0}
+.adm-user-cell__name{font-weight:700;color:var(--ink);text-decoration:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.adm-user-cell__name:hover,.adm-user-cell__name:focus-visible{color:var(--brand);text-decoration:underline}
+.adm-user-cell__meta{font-size:.75rem;color:var(--muted);font-variant-numeric:tabular-nums}
+
+.adm-user-hero{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap;margin:0 0 18px;padding:18px;border:1px solid var(--adm-panel-line);border-radius:var(--r-lg);background:var(--card)}
+.adm-user-hero__identity{display:flex;align-items:flex-start;gap:14px;min-width:0}
+.adm-user-hero__avatar{flex:none;display:inline-flex;align-items:center;justify-content:center;width:56px;height:56px;border-radius:16px;background:var(--brand-soft);color:var(--brand-2);font-weight:800;font-size:1.35rem}
+.adm-user-hero__name{margin:0;font-size:1.2rem;font-weight:800;color:var(--ink);overflow-wrap:anywhere}
+.adm-user-hero__meta{display:flex;align-items:center;gap:8px;margin:4px 0 0;font-size:.8125rem;color:var(--muted);font-variant-numeric:tabular-nums;flex-wrap:wrap}
+.adm-user-hero__badges{display:flex;align-items:center;gap:6px;margin:8px 0 0;flex-wrap:wrap}
+.adm-user-hero__actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.adm-dot{width:4px;height:4px;border-radius:50%;background:var(--line-2)}
+
+.adm-facts{margin:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:2px 22px}
+.adm-facts__row{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid var(--line)}
+.adm-facts__row:last-child{border-bottom:0}
+.adm-facts__row dt{font-size:.8125rem;color:var(--muted);font-weight:600;flex:none}
+.adm-facts__row dd{margin:0;font-size:.875rem;color:var(--ink);font-weight:600;text-align:end;min-width:0;overflow-wrap:anywhere}
+
+.adm-progress{display:inline-flex;align-items:center;gap:8px;min-width:120px}
+.adm-progress__bar{position:relative;flex:1;height:6px;border-radius:999px;background:var(--brand-soft);overflow:hidden;min-width:60px}
+.adm-progress__fill{display:block;height:100%;border-radius:999px;background:var(--brand)}
+.adm-progress__fill[data-value]{width:0}
+.adm-progress__num{font-size:.75rem;font-weight:700;color:var(--ink-2);font-variant-numeric:tabular-nums;white-space:nowrap}
+
+.adm-card__toolbar{display:flex;align-items:center;gap:8px;padding:12px 16px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.adm-tabs--inline{margin:0}
+.adm-form{display:grid;gap:12px}
+.adm-form__note{margin:0;font-size:.8125rem;color:var(--muted);line-height:1.8}
+.adm-field__textarea{min-height:96px;padding:9px 10px;resize:vertical;font-family:inherit;font-size:.875rem;line-height:1.7}
+
+@media(max-width:640px){
+  .adm-user-hero{padding:14px}
+  .adm-user-hero__avatar{width:46px;height:46px;border-radius:13px;font-size:1.1rem}
+  .adm-user-hero__actions{width:100%}
+  .adm-user-hero__actions .adm-btn{flex:1;justify-content:center}
+  .adm-facts{grid-template-columns:1fr}
+  .adm-facts__row{flex-direction:column;align-items:flex-start;gap:2px}
+  .adm-facts__row dd{text-align:start}
+  .adm-progress{width:100%}
+}

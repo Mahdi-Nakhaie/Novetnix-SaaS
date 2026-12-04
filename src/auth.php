@@ -37,8 +37,12 @@ function redirect(string $path): never { header('Location: '.url($path),true,303
 function flash(string $message, string $kind='success'): void { $_SESSION['flash']=['text'=>$message,'kind'=>$kind]; }
 function user(): ?array {
     if (empty($_SESSION['uid'])) return null;
-    $u=q('SELECT id,phone,name,role,phone_verified_at,profile_image,bio FROM users WHERE id=?',[(int)$_SESSION['uid']])->fetch();
+    $u=q('SELECT id,phone,name,role,phone_verified_at,profile_image,bio,status FROM users WHERE id=?',[(int)$_SESSION['uid']])->fetch();
     if (!$u || (SMS_VERIFICATION_ENABLED && $u['phone_verified_at']===null)) return null;
+    // A suspended account is treated as signed out on every request, so an
+    // already-open session cannot keep using the platform after the owner
+    // suspends it. require_user() turns that into the message below.
+    if (($u['status'] ?? 'active')==='suspended') return null;
     if ($u && $u['role']==='admin') {
         $version=(int)(q('SELECT password_version FROM admin_credentials WHERE user_id=?',[$u['id']])->fetchColumn() ?: 0);
         if (!hash_equals((string)config_value('ADMIN_PHONE'),$u['phone']) || ($_SESSION['admin_verified_uid'] ?? null)!==(int)$u['id'] || (int)($_SESSION['admin_password_version'] ?? 0)!==$version) $u['role']='student';
@@ -51,6 +55,11 @@ function member_phone_condition(string $column='phone_verified_at'): string {
 }
 function require_user(): array {
     $u=user();
+    if (!$u && !empty($_SESSION['uid']) && user_is_suspended((int)$_SESSION['uid'])) {
+        unset($_SESSION['uid'],$_SESSION['admin_verified_uid']);
+        flash('دسترسی این حساب توسط مدیریت پلتفرم تعلیق شده است. برای پیگیری با پشتیبانی تماس بگیرید.','error');
+        redirect('login');
+    }
     if (!$u || trim($u['name'])==='') {
         unset($_SESSION['uid'],$_SESSION['admin_verified_uid']);
         // Only a known-safe destination is restored after login; an arbitrary
@@ -60,6 +69,17 @@ function require_user(): array {
         redirect('login?next='.rawurlencode($next));
     }
     return $u;
+}
+// Whether the account behind a session is suspended. Read on its own so the
+// guard can explain why the session stopped working instead of showing the
+// generic login redirect.
+function user_is_suspended(int $userId): bool {
+    try {
+        return q('SELECT status FROM users WHERE id=?',[$userId])->fetchColumn()==='suspended';
+    } catch (Throwable $e) {
+        error_log('User status check failed: '.get_class($e));
+        return false;
+    }
 }
 function require_admin(): array {
     $u=require_user();
@@ -235,8 +255,11 @@ function remember_restore(): ?int {
         return null;
     }
     $userId=(int)$row['user_id'];
-    $role=(string)(q('SELECT role FROM users WHERE id=?',[$userId])->fetchColumn() ?: '');
-    if ($role==='' || $role==='admin') { remember_revoke_all($userId); return null; }
+    $account=q('SELECT role,status FROM users WHERE id=?',[$userId])->fetch();
+    $role=(string)($account['role'] ?? '');
+    // A suspended account keeps its row but loses its remember-me token, so a
+    // browser that was signed in before the suspension cannot slide back in.
+    if ($role==='' || $role==='admin' || ($account['status'] ?? 'active')==='suspended') { remember_revoke_all($userId); return null; }
     $now=time();
     $validator=bin2hex(random_bytes(32));
     q('UPDATE auth_tokens SET validator_hash=?,last_used_at=?,expires_at=? WHERE id=?',[hash('sha256',$validator),$now,$now+remember_ttl_seconds(),(int)$row['id']]);
@@ -334,11 +357,14 @@ function handle_auth_post(string $path): bool {
         $phoneRaw=registration_input('phone');
         $phone=$phoneRaw===null ? null : normalized_phone($phoneRaw);
         $password=registration_input('password') ?? '';
-        $u=$phone ? q('SELECT id,password_hash,phone_verified_at FROM users WHERE phone=?',[$phone])->fetch() : false;
+        $u=$phone ? q('SELECT id,password_hash,phone_verified_at,status FROM users WHERE phone=?',[$phone])->fetch() : false;
         $dummyHash=password_hash('invalid-account',PASSWORD_DEFAULT);
         $hash=$u && $u['password_hash']!=='' ? (string)$u['password_hash'] : $dummyHash;
         $passwordValid=password_verify($password,$hash);
         if (!$u || (SMS_VERIFICATION_ENABLED && $u['phone_verified_at']===null) || !$passwordValid) { flash('شماره موبایل یا رمز عبور صحیح نیست.','error'); redirect('login'); }
+        // The suspension is only revealed after the password checks out, so the
+        // login form cannot be used to discover which numbers are suspended.
+        if (($u['status'] ?? 'active')==='suspended') { flash('دسترسی این حساب توسط مدیریت پلتفرم تعلیق شده است. برای پیگیری با پشتیبانی تماس بگیرید.','error'); redirect('login'); }
         if (!session_regenerate_id(true)) throw new RuntimeException('Session renewal failed.');
         $_SESSION['uid']=(int)$u['id']; unset($_SESSION['admin_verified_uid']);
         record_activity_event((int)$u['id'],'user_logged_in');

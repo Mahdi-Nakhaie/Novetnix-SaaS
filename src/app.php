@@ -44,6 +44,9 @@ require_once __DIR__.'/admin_pages.php';
 // Task 03: the analytics services, pages and JSON endpoints.
 require_once __DIR__.'/analytics.php';
 require_once __DIR__.'/admin_analytics_pages.php';
+// Task 04: the users module's services and pages.
+require_once __DIR__.'/admin_users.php';
+require_once __DIR__.'/admin_users_pages.php';
 function h(mixed $value): string { return htmlspecialchars((string)$value, ENT_QUOTES|ENT_SUBSTITUTE, 'UTF-8'); }
 // Array form is required: three-argument strtr() maps bytes, which corrupts multibyte Persian digits.
 // The digit map itself lives in data.php (plan_number), so the plan figures and
@@ -592,6 +595,17 @@ function handle_post(string $path): void {
     // admin/* form (course-save, lesson-save, quiz-save) fall through unchanged.
     if (admin_handle_post($path)) return;
     if (handle_auth_post($path)) return;
+    // A signed-in owner posting to an admin path no module claims gets the
+    // panel's own 404, not the student CSRF page: the panel has no student
+    // session, and a 419 there would be a misleading answer to a real request.
+    if (str_starts_with($path,'admin/')) {
+        $owner=admin_current();
+        if ($owner!==null) {
+            admin_audit('admin.route.unknown','denied',$owner['id'],['path'=>$path,'method'=>'POST']);
+            admin_page_not_found($owner,$path);
+            exit;
+        }
+    }
     validate_csrf();
     if (str_starts_with($path,'api/support/')) support_api_post($path);
     if (str_starts_with($path,'workspace/category/')) project_category_post($path);
