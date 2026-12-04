@@ -59,7 +59,7 @@ foreach (['admin','admin/analytics','admin/cohort','admin/users','admin/subscrip
 }
 ok(admin_route_enabled('admin'),'the dashboard is enabled');
 ok(admin_route_enabled('admin/account'),'the account page is enabled');
-foreach (['admin/subscriptions','admin/revenue','admin/support'] as $path) {
+foreach (['admin/support'] as $path) {
     ok(!admin_route_enabled($path),$path.' is reserved but not navigable yet');
     ok($routes[$path]['handler']===null,$path.' has no handler until its page exists');
 }
@@ -337,10 +337,12 @@ ok(str_contains($html,'داشبورد مدیریت'),'the dashboard title is sho
 foreach (['داشبورد','تحلیل و آمار','تحلیل Cohort','مدیریت کاربران','اشتراک‌ها','درآمد و گزارش مالی','پشتیبانی','حساب و تنظیمات'] as $item) {
     ok(str_contains($html,$item),'the menu lists '.$item);
 }
-foreach (['admin/subscriptions','admin/revenue','admin/support'] as $path) {
+foreach (['admin/support'] as $path) {
     ok(!str_contains($html,'href="/'.$path.'"'),'the reserved route '.$path.' is not a link');
 }
-ok(substr_count($html,'adm-nav__soon')===3,'the three still-reserved modules are marked as coming later',(string)substr_count($html,'adm-nav__soon'));
+ok(substr_count($html,'adm-nav__soon')===1,'only the support module is still reserved',(string)substr_count($html,'adm-nav__soon'));
+ok(str_contains($html,'href="/admin/subscriptions"'),'the subscriptions module is a real link');
+ok(str_contains($html,'href="/admin/revenue"'),'the revenue module is a real link');
 ok(str_contains($html,'href="/admin/users"'),'the users module is a real link now that its page exists');
 ok(str_contains($html,'href="/admin/analytics"'),'the analytics module is a real link now that its page exists');
 ok(str_contains($html,'href="/admin/cohort"'),'the cohort module is a real link now that its page exists');

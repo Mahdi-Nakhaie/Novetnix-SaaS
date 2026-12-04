@@ -63,8 +63,8 @@ function admin_routes(): array {
             'icon'=>'card',
             'group'=>'business',
             'description'=>'پلن‌ها، تمدید و انقضا',
-            'enabled'=>false,
-            'handler'=>null,
+            'enabled'=>true,
+            'handler'=>'admin_page_subscriptions',
         ],
         'admin/revenue'=>[
             'title'=>'درآمد و گزارش مالی',
@@ -72,8 +72,8 @@ function admin_routes(): array {
             'icon'=>'badge',
             'group'=>'business',
             'description'=>'پرداخت‌ها و درآمد',
-            'enabled'=>false,
-            'handler'=>null,
+            'enabled'=>true,
+            'handler'=>'admin_page_revenue',
         ],
         'admin/support'=>[
             'title'=>'پشتیبانی',

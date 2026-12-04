@@ -708,3 +708,10 @@
   .adm-facts__row dd{text-align:start}
   .adm-progress{width:100%}
 }
+
+/* Finance (task 05). The reconciliation card closes with a one-line statement
+ * of whether the split adds up, so the note needs the card's own padding. */
+.adm-card__footnote{margin:0;padding:10px 16px 14px;border-top:1px solid var(--line);font-size:.8125rem;color:var(--muted);line-height:1.8}
+@media(max-width:640px){
+  .adm-card__footnote{padding:10px 12px 12px}
+}

@@ -447,6 +447,7 @@ function admin_user_notice(array $query): void {
         'state'=>['warn','وضعیت حساب تغییر نکرد؛ عملیات با وضعیت فعلی سازگار نبود.'],
         'forbidden'=>['warn','این عملیات فقط برای حساب دانشجویان مجاز است.'],
         'invalid'=>['warn','دلیل تعلیق معتبر نبود؛ عملیات انجام نشد.'],
+        'renewed'=>['ok','اشتراک تمدید شد و در گزارش پنل ثبت شد.'],
     ];
     if (!isset($messages[$done])) return;
     [$tone,$text]=$messages[$done];

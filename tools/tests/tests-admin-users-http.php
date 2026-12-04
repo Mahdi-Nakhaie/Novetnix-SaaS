@@ -308,8 +308,8 @@ try {
     ok($cohort['status']===200,'the cohort page still renders',(string)$cohort['status']);
     $account=http_request('GET','/admin/account',$jar);
     ok($account['status']===200,'the account page still renders',(string)$account['status']);
-    $reserved=http_request('GET','/admin/subscriptions',$jar);
-    ok($reserved['status']===404,'the still-unbuilt subscriptions module answers 404',(string)$reserved['status']);
+    $reserved=http_request('GET','/admin/support',$jar);
+    ok($reserved['status']===404,'the still-unbuilt support module answers 404',(string)$reserved['status']);
     $site=http_request('GET','/',[]);
     ok($site['status']===200,'the public home page still answers 200',(string)$site['status']);
     $login=http_request('GET','/login',[]);

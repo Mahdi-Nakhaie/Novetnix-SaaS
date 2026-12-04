@@ -115,6 +115,7 @@ db_suites=(
     "admin-panel|tests-admin-panel.php|ADMIN_DB"
     "analytics|tests-analytics.php|ANALYTICS_DB"
     "admin-users|tests-admin-users.php|USERS_DB"
+    "admin-finance|tests-admin-finance.php|FINANCE_DB"
 )
 for entry in "${db_suites[@]}"; do
     IFS='|' read -r name file var <<<"$entry"
@@ -155,6 +156,13 @@ fi
 # the student-side block, and the paths that must stay closed.
 if wanted admin-users-http; then
     run_suite admin-users-http "$TESTS/tests-admin-users-http.php" ""
+fi
+
+# The finance module end to end: the owner-only dashboard, transactions and
+# subscriptions, the CSV exports, the manual renewal with its audit row, and
+# the payment-integrity rules that keep the panel read-only over money.
+if wanted admin-finance-http; then
+    run_suite admin-finance-http "$TESTS/tests-admin-finance-http.php" ""
 fi
 
 # The support pages' script is driven against the markup the server renders,

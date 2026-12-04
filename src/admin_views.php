@@ -155,6 +155,22 @@ function admin_route(string $path): void {
         admin_page_user_detail($owner,(int)$matches[1],$_GET);
         return;
     }
+    // The finance module's detail pages and its CSV export. The export path is
+    // checked before the id pattern so "export" is never read as an order id.
+    if ($path==='admin/revenue/export') {
+        $what=(string)($_GET['what'] ?? '');
+        if (!in_array($what,['transactions','subscriptions','revenue'],true)) { admin_page_not_found($owner,$path); return; }
+        finance_export($what,$_GET);
+        return;
+    }
+    if (preg_match('~^admin/revenue/([1-9][0-9]{0,18})$~D',$path,$matches)) {
+        admin_page_transaction_detail($owner,(int)$matches[1],$_GET);
+        return;
+    }
+    if (preg_match('~^admin/subscriptions/([1-9][0-9]{0,18})$~D',$path,$matches)) {
+        admin_page_subscription_detail($owner,(int)$matches[1],$_GET);
+        return;
+    }
     $route=admin_route_definition($path);
     if ($route!==null && $route['enabled']===true && is_string($route['handler'])) {
         ($route['handler'])($owner,$_GET);
@@ -171,6 +187,7 @@ function admin_handle_post(string $path): bool {
     // The users module owns its own two write endpoints; every other panel POST
     // path keeps the behaviour it had.
     if (admin_users_handle_post($path)) return true;
+    if (admin_finance_handle_post($path)) return true;
     if (!in_array($path,['admin/login','admin/setup','admin/logout'],true)) return false;
 
     if ($path==='admin/logout') {

@@ -201,3 +201,83 @@ tools/tests/run.sh analytics analytics-http admin-panel admin-panel-http admin-h
 ```bash
 tools/tests/run.sh admin-users admin-users-http admin-panel admin-panel-http admin-http
 ```
+
+## ماژول اشتراک و درآمد (Task 05)
+
+### صفحات
+
+- `/admin/revenue` — داشبورد مالی (کارت‌ها، شش نمودار، تفکیک و تطبیق درآمد).
+  با `?tab=transactions` فهرست تراکنش‌ها با فیلترها و صفحه‌بندی.
+- `/admin/revenue/{id}` — جزئیات سفارش: اطلاعات، اقلام، اشتراک مرتبط.
+- `/admin/subscriptions` — فهرست اشتراک‌ها با جست‌وجو، فیلتر پلن/وضعیت/تاریخ و مرتب‌سازی.
+- `/admin/subscriptions/{id}` — جزئیات اشتراک، پرداخت مرتبط، تاریخچه و تمدید دستی.
+- `/admin/revenue/export?what=transactions|subscriptions|revenue` — خروجی CSV با همان فیلترها.
+
+### ساختار
+
+| لایه | فایل | مسئولیت |
+| --- | --- | --- |
+| سرویس | `src/admin_finance.php` | محاسبات، فیلترها، لیست‌ها، تمدید دستی، CSV |
+| صفحه‌ها | `src/admin_finance_pages.php` | داشبورد، تراکنش‌ها، اشتراک‌ها و هندلر POST |
+
+### مدل دادهٔ واقعی
+
+- `payment_orders`: `plan` برابر `pro` (اشتراک) یا `cart` (سبد دوره/پلن)، `amount_rial`
+  همیشه، `amount_toman` برای سفارش‌های سبد، `status` یکی از
+  `requesting|pending|paid|cancelled|failed|request_failed`، `authority`, `ref_id`,
+  `subscription_id`, `cart_json`, `created_at`, `paid_at`, `verify_code`.
+- `subscriptions`: `plan`, `status` (`active|expired`)، `starts_at`, `expires_at`.
+- `course_purchases`: خرید مادام‌العمر دوره، متصل به سفارش.
+- درگاه: زرین‌پال یا درگاه آزمایشی؛ از پیشوند `authority` تشخیص داده می‌شود
+  (`S` = آزمایشی، `A` = زرین‌پال، خالی = بدون درگاه). هیچ توکن یا کلیدی در
+  جدول‌ها ذخیره نمی‌شود و در صفحه‌ها نمایش داده نمی‌شود.
+
+### فرمول‌ها
+
+- **درآمد کل:** مجموع `COALESCE(amount_toman, amount_rial/10)` سفارش‌های
+  `status='paid'` با `COALESCE(paid_at, created_at)` در بازه.
+- **تفکیک:** از اقلام ذخیره‌شدهٔ همان سفارش؛ مبلغ قلم `plan` → درآمد اشتراک،
+  مبلغ قلم `course` → درآمد دوره. اگر جمع اقلام با مبلغ سفارش نخواند، باقی‌مانده
+  به‌عنوان «تخصیص‌نیافته» جدا نمایش داده می‌شود.
+- **پرداخت موفق/ناموفق/در انتظار:** شمارش سفارش‌ها با وضعیت‌های
+  `paid` / `failed, request_failed` / `pending, requesting` در بازه.
+- **Refund:** سیستم پیاده‌سازی نشده؛ کارت آن «—» با توضیح است و هیچ مبلغی
+  به‌عنوان بازپرداخت نمایش داده نمی‌شود.
+- **اشتراک فعال:** `status='active' AND starts_at<=now AND expires_at>now`.
+  **منقضی:** `status='expired' OR (status='active' AND expires_at<=now)`.
+- واحد ذخیره‌سازی ریال است و همهٔ نمایش‌ها تومان.
+
+### یکپارچگی پرداخت
+
+این ماژول فقط می‌خواند. هیچ Endpoint یا دکمه‌ای وضعیت پرداخت را تغییر نمی‌دهد.
+تأیید پرداخت تنها از `payment_verify_order()` و `payment_grant()` در
+`src/payments.php` می‌آید که:
+
+- مبلغ را از ردیف ذخیره‌شدهٔ سفارش به درگاه می‌فرستد، نه از ورودی کاربر؛
+- سبد را هنگام تأیید دوباره از کاتالوگ قیمت‌گذاری می‌کند و اختلاف قیمت را رد می‌کند؛
+- سفارش پرداخت‌شده را دوباره پردازش نمی‌کند (Callback تکراری یک اشتراک می‌سازد)؛
+- با یک نوشتن ابتدای تراکنش، دو Callback هم‌زمان را سریال می‌کند.
+
+### تمدید دستی
+
+`POST /admin/subscriptions/{id}/renew` با دلیل اجباری (۳ تا ۳۰۰ نویسه):
+
+- `expires_at` را دقیقاً یک دورهٔ `BILLING_PERIOD_DAYS` جلو می‌برد؛
+- `UPDATE` با شرط مقدار قبلی `expires_at` اجرا می‌شود تا دو تمدید هم‌زمان
+  یکدیگر را بازنویسی نکنند؛
+- ردیف `admin.subscription.renew` در `admin_audit_log` با شناسهٔ اشتراک،
+  تاریخ قبلی/جدید و دلیل ثبت می‌شود؛
+- هیچ `payment_orders` یا پرداختی نوشته نمی‌شود.
+
+### CSV
+
+`finance_csv_cell()` هر خانه را در گیومه می‌گذارد و اگر با `= + - @` یا tab/CR
+شروع شود یک آپاستروف پیش می‌گذارد تا اکسل آن را فرمول اجرا نکند. خروجی با
+BOM یوتی‌آی‌اف-۸ شروع می‌شود، حداکثر ۵٬۰۰۰ ردیف دارد، فقط برای مالک مجاز است و
+همان فیلترهای صفحه را اعمال می‌کند.
+
+### تست
+
+```bash
+tools/tests/run.sh admin-finance admin-finance-http admin-users admin-users-http
+```
