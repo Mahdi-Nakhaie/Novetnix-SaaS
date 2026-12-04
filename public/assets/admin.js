@@ -5,11 +5,14 @@
  * range presets are real links, the filters are a real GET form and logout is a
  * real POST. With scripting off the panel still navigates, filters and logs out;
  * this file adds the collapse state, the drawer, the dropdown, the logout
- * confirmation, chart drawing and in-place range refresh.
+ * confirmation, chart drawing, in-place range refresh and in-place page
+ * navigation.
  *
  * No value is computed here that the server does not also send: charts are
  * drawn from the data attribute the page rendered, and a range change asks the
- * panel's own JSON endpoint for the same payload.
+ * panel's own JSON endpoint for the same payload. The in-place navigation only
+ * moves the markup the server already rendered for the next page; every write
+ * is still a real form post.
  */
 (function () {
   'use strict';
@@ -47,6 +50,8 @@
     return { value: fa(group(metric.value)) };
   }
 
+  function each(list, fn) { Array.prototype.forEach.call(list, fn); }
+
   /* ---- toast ------------------------------------------------------------ */
 
   var toastRegion = doc.querySelector('[data-adm-toasts]');
@@ -57,6 +62,22 @@
     item.textContent = message;
     toastRegion.appendChild(item);
     window.setTimeout(function () { item.remove(); }, 5200);
+  }
+
+  /* ---- page progress line ----------------------------------------------- */
+
+  // A three-pixel line at the top while the next page is being fetched. It is
+  // created here rather than in the markup so a page without scripting has no
+  // element that can never animate.
+  var progressBar = doc.createElement('div');
+  progressBar.className = 'adm-progressbar';
+  progressBar.setAttribute('aria-hidden', 'true');
+  body.appendChild(progressBar);
+  var progressTimer = null;
+  function busy(on) {
+    window.clearTimeout(progressTimer);
+    if (on) progressBar.classList.add('is-busy');
+    else progressTimer = window.setTimeout(function () { progressBar.classList.remove('is-busy'); }, 180);
   }
 
   /* ---- sidebar collapse (desktop) --------------------------------------- */
@@ -111,7 +132,6 @@
 
   /* ---- dropdown --------------------------------------------------------- */
 
-  var dropdowns = Array.prototype.slice.call(doc.querySelectorAll('[data-adm-dropdown]'));
   function closeDropdown(dropdown) {
     var trigger = dropdown.querySelector('[data-adm-dropdown-trigger]');
     var menu = dropdown.querySelector('[data-adm-dropdown-menu]');
@@ -120,27 +140,32 @@
     menu.hidden = true;
   }
   function closeAllDropdowns(except) {
-    dropdowns.forEach(function (d) { if (d !== except) closeDropdown(d); });
+    each(doc.querySelectorAll('[data-adm-dropdown]'), function (d) { if (d !== except) closeDropdown(d); });
   }
-  dropdowns.forEach(function (dropdown) {
-    var trigger = dropdown.querySelector('[data-adm-dropdown-trigger]');
-    var menu = dropdown.querySelector('[data-adm-dropdown-menu]');
-    if (!trigger || !menu) return;
-    trigger.addEventListener('click', function (event) {
-      event.stopPropagation();
-      var open = trigger.getAttribute('aria-expanded') === 'true';
-      closeAllDropdowns(dropdown);
-      trigger.setAttribute('aria-expanded', open ? 'false' : 'true');
-      menu.hidden = open;
-      if (!open) {
-        var first = menu.querySelector('a, button');
-        if (first) first.focus();
-      }
+  function initDropdowns(scope) {
+    each((scope || doc).querySelectorAll('[data-adm-dropdown]'), function (dropdown) {
+      if (dropdown.getAttribute('data-adm-ready') === '1') return;
+      dropdown.setAttribute('data-adm-ready', '1');
+      var trigger = dropdown.querySelector('[data-adm-dropdown-trigger]');
+      var menu = dropdown.querySelector('[data-adm-dropdown-menu]');
+      if (!trigger || !menu) return;
+      trigger.addEventListener('click', function (event) {
+        event.stopPropagation();
+        var open = trigger.getAttribute('aria-expanded') === 'true';
+        closeAllDropdowns(dropdown);
+        trigger.setAttribute('aria-expanded', open ? 'false' : 'true');
+        menu.hidden = open;
+        if (!open) {
+          var first = menu.querySelector('a, button');
+          if (first) first.focus();
+        }
+      });
+      menu.addEventListener('keydown', function (event) {
+        if (event.key === 'Escape') { closeDropdown(dropdown); trigger.focus(); }
+      });
     });
-    menu.addEventListener('keydown', function (event) {
-      if (event.key === 'Escape') { closeDropdown(dropdown); trigger.focus(); }
-    });
-  });
+  }
+  initDropdowns(doc);
   doc.addEventListener('click', function (event) {
     if (!event.target.closest('[data-adm-dropdown]')) closeAllDropdowns(null);
   });
@@ -157,6 +182,7 @@
 
   var logoutForm = doc.querySelector('[data-adm-logout-form]');
   var logoutDialog = doc.getElementById('adm-logout-dialog');
+  function closeDialog(dialog) { if (dialog && dialog.open) dialog.close(); }
   if (logoutForm && logoutDialog && typeof logoutDialog.showModal === 'function') {
     logoutForm.addEventListener('submit', function (event) {
       event.preventDefault();
@@ -173,36 +199,58 @@
     logoutDialog.addEventListener('click', function (event) {
       if (event.target === logoutDialog) logoutDialog.close();
     });
-    Array.prototype.forEach.call(logoutDialog.querySelectorAll('[data-adm-dialog-cancel]'), function (btn) {
+    each(logoutDialog.querySelectorAll('[data-adm-dialog-cancel]'), function (btn) {
       btn.addEventListener('click', function () { logoutDialog.close(); });
     });
   }
+  // A button that only opens the same confirmation (the account page) does not
+  // need its own dialog: it asks the shell's one.
+  function initLogoutOpeners(scope) {
+    each((scope || doc).querySelectorAll('[data-adm-logout-open]'), function (btn) {
+      if (btn.getAttribute('data-adm-ready') === '1') return;
+      btn.setAttribute('data-adm-ready', '1');
+      btn.addEventListener('click', function (event) {
+        if (!logoutDialog || typeof logoutDialog.showModal !== 'function') return;
+        event.preventDefault();
+        if (!logoutDialog.open) logoutDialog.showModal();
+      });
+    });
+  }
+  initLogoutOpeners(doc);
 
   /* ---- generic dialogs -------------------------------------------------- */
 
   // Any button with data-adm-dialog-open="id" opens that <dialog>. The forms
   // inside post normally, so the confirmation is a convenience, not the guard:
   // the server checks the CSRF token and the current status either way.
-  Array.prototype.forEach.call(doc.querySelectorAll('[data-adm-dialog-open]'), function (trigger) {
-    var dialog = doc.getElementById(trigger.getAttribute('data-adm-dialog-open'));
-    if (!dialog || typeof dialog.showModal !== 'function') return;
-    trigger.addEventListener('click', function () { if (!dialog.open) dialog.showModal(); });
-    dialog.addEventListener('click', function (event) { if (event.target === dialog) dialog.close(); });
-    Array.prototype.forEach.call(dialog.querySelectorAll('[data-adm-dialog-cancel]'), function (btn) {
-      btn.addEventListener('click', function () { dialog.close(); });
+  function initDialogs(scope) {
+    each((scope || doc).querySelectorAll('[data-adm-dialog-open]'), function (trigger) {
+      if (trigger.getAttribute('data-adm-ready') === '1') return;
+      trigger.setAttribute('data-adm-ready', '1');
+      var dialog = doc.getElementById(trigger.getAttribute('data-adm-dialog-open'));
+      if (!dialog || typeof dialog.showModal !== 'function') return;
+      trigger.addEventListener('click', function () { if (!dialog.open) dialog.showModal(); });
+      dialog.addEventListener('click', function (event) { if (event.target === dialog) dialog.close(); });
+      each(dialog.querySelectorAll('[data-adm-dialog-cancel]'), function (btn) {
+        btn.addEventListener('click', function () { dialog.close(); });
+      });
     });
-  });
+  }
+  initDialogs(doc);
 
   /* ---- progress bars ---------------------------------------------------- */
 
   // The percentage lives in data-value because the page runs under a CSP that
   // forbids inline style. Setting the width here keeps the bar meaningful while
   // the number beside it stays readable without scripting.
-  Array.prototype.forEach.call(doc.querySelectorAll('.adm-progress__fill[data-value]'), function (fill) {
-    var value = Number(fill.getAttribute('data-value'));
-    if (!isFinite(value)) return;
-    fill.style.width = Math.max(0, Math.min(100, value)) + '%';
-  });
+  function initProgress(scope) {
+    each((scope || doc).querySelectorAll('.adm-progress__fill[data-value]'), function (fill) {
+      var value = Number(fill.getAttribute('data-value'));
+      if (!isFinite(value)) return;
+      fill.style.width = Math.max(0, Math.min(100, value)) + '%';
+    });
+  }
+  initProgress(doc);
 
   /* ---- charts ----------------------------------------------------------- */
 
@@ -229,6 +277,9 @@
     return Math.ceil(value / step) * step;
   }
 
+  // The numbers on the vertical axis sit on the left edge and are the largest
+  // text inside the plot, so a value can be read without zooming; the time axis
+  // still flows right to left, which is the reading direction of the panel.
   function drawChart(root, onPoint) {
     var canvas = root.querySelector('[data-adm-chart-canvas]');
     if (!canvas) return;
@@ -249,12 +300,12 @@
     canvas.hidden = !hasData;
     if (!hasData) return;
 
-    var width = Math.max(260, canvas.clientWidth || 320);
-    var small = width < 460;
-    var height = small ? 178 : 210;
-    var padTop = 12, padBottom = 26, padRight = 10;
-    var padLeft = unit === 'toman' ? 58 : 40;
-    var plotW = width - padLeft - padRight;
+    var width = Math.max(280, canvas.clientWidth || 360);
+    var small = width < 520;
+    var height = small ? 230 : 300;
+    var padTop = 18, padBottom = 38, padRight = 18;
+    var padLeft = unit === 'toman' ? 92 : 68;
+    var plotW = Math.max(40, width - padLeft - padRight);
     var plotH = height - padTop - padBottom;
     var max = niceMax(Math.max.apply(null, values));
     var n = values.length;
@@ -262,13 +313,13 @@
 
     var svg = el('svg', { viewBox: '0 0 ' + width + ' ' + height, width: width, height: height, role: 'presentation' });
 
-    // y grid and ticks
+    // y grid and ticks, anchored to the left edge
     var ticks = 4;
     for (var t = 0; t <= ticks; t++) {
       var value = (max / ticks) * t;
       var y = padTop + plotH - (plotH * t / ticks);
       svg.appendChild(el('line', { class: 'adm-chart__grid', x1: padLeft, x2: width - padRight, y1: y, y2: y }));
-      var text = el('text', { class: 'adm-chart__axis', x: width - padRight, y: y - 4, 'text-anchor': 'end' });
+      var text = el('text', { class: 'adm-chart__axis adm-chart__axis--y', x: padLeft - 12, y: y + 5, 'text-anchor': 'end' });
       text.textContent = compactTick(value, unit);
       svg.appendChild(text);
     }
@@ -279,7 +330,7 @@
       if (i % labelEvery !== 0 && i !== n - 1) continue;
       var cx = padLeft + plotW - (i * slot);
       if (kind === 'bar') cx = padLeft + plotW - (i + 0.5) * (plotW / n);
-      var label = el('text', { class: 'adm-chart__axis', x: cx, y: height - 8, 'text-anchor': 'middle' });
+      var label = el('text', { class: 'adm-chart__axis', x: cx, y: height - 12, 'text-anchor': 'middle' });
       label.textContent = labels[i] !== undefined ? labels[i] : '';
       svg.appendChild(label);
     }
@@ -287,12 +338,12 @@
     var points = [];
     if (kind === 'bar') {
       var barSlot = plotW / n;
-      var barW = Math.max(3, Math.min(26, barSlot * 0.58));
+      var barW = Math.max(4, Math.min(30, barSlot * 0.6));
       for (var b = 0; b < n; b++) {
         var bh = max > 0 ? (values[b] / max) * plotH : 0;
         var bx = padLeft + plotW - (b + 0.5) * barSlot - barW / 2;
         var rect = el('rect', {
-          class: 'adm-chart__bar', x: bx, y: padTop + plotH - bh, width: barW, height: Math.max(bh, values[b] > 0 ? 2 : 0), rx: 4
+          class: 'adm-chart__bar', x: bx, y: padTop + plotH - bh, width: barW, height: Math.max(bh, values[b] > 0 ? 2 : 0), rx: 5
         });
         svg.appendChild(rect);
         points.push({ x: bx + barW / 2, y: padTop + plotH - bh, index: b, node: rect });
@@ -312,7 +363,7 @@
       svg.appendChild(el('path', { class: 'adm-chart__line', d: linePath }));
       if (coords.length <= 40) {
         coords.forEach(function (p, index) {
-          var dot = el('circle', { class: 'adm-chart__dot', cx: p.x, cy: p.y, r: 3.2 });
+          var dot = el('circle', { class: 'adm-chart__dot', cx: p.x, cy: p.y, r: 3.6 });
           svg.appendChild(dot);
           points.push({ x: p.x, y: p.y, index: index, node: dot });
         });
@@ -375,12 +426,14 @@
     };
   }
 
-  var charts = Array.prototype.slice.call(doc.querySelectorAll('[data-adm-chart]'));
-  function renderChart(root) {
-    drawChart(root, chartTip(root));
-  }
+  // The set is re-collected after an in-place navigation, because the next page
+  // brings its own chart cards.
+  var charts = [];
+  function collectCharts() { charts = Array.prototype.slice.call(doc.querySelectorAll('[data-adm-chart]')); }
+  function renderChart(root) { drawChart(root, chartTip(root)); }
   function renderAllCharts() { charts.forEach(renderChart); }
-  renderAllCharts();
+  function initCharts() { collectCharts(); renderAllCharts(); }
+  initCharts();
 
   var resizeTimer = null;
   window.addEventListener('resize', function () {
@@ -390,8 +443,6 @@
   doc.addEventListener('adm:layout', renderAllCharts);
 
   /* ---- range refresh ---------------------------------------------------- */
-
-  var metricsBox = doc.querySelector('[data-adm-metrics]');
 
   function setChartData(root, series) {
     root.setAttribute('data-adm-chart', JSON.stringify(series));
@@ -405,6 +456,7 @@
   }
 
   function updateMetrics(metrics) {
+    var metricsBox = doc.querySelector('[data-adm-metrics]');
     if (!metricsBox) return;
     Object.keys(metrics).forEach(function (key) {
       var card = metricsBox.querySelector('[data-adm-metric="' + key + '"]');
@@ -420,13 +472,14 @@
     metricsBox.classList.remove('is-busy');
   }
 
-  function setBusy(busy) {
-    if (metricsBox) metricsBox.classList.toggle('is-busy', busy);
+  function setBusy(isBusy) {
+    var metricsBox = doc.querySelector('[data-adm-metrics]');
+    if (metricsBox) metricsBox.classList.toggle('is-busy', isBusy);
     charts.forEach(function (root) {
       var loading = root.querySelector('[data-adm-chart-loading]');
       var error = root.querySelector('[data-adm-chart-error]');
-      if (loading) loading.hidden = !busy;
-      if (busy) {
+      if (loading) loading.hidden = !isBusy;
+      if (isBusy) {
         if (error) error.hidden = true;
         root.setAttribute('data-state', 'loading');
       } else if (root.getAttribute('data-state') !== 'error') {
@@ -443,19 +496,22 @@
       if (error) error.hidden = false;
       root.setAttribute('data-state', 'error');
     });
+    var metricsBox = doc.querySelector('[data-adm-metrics]');
     if (metricsBox) metricsBox.classList.remove('is-busy');
   }
 
   var lastUrl = window.location.pathname + window.location.search;
+
   // A page opts in by naming its JSON route on the range picker. Without one,
   // a preset is a plain link and the browser loads the page the server built
   // for that range — which is what a server-rendered list needs.
-  var rangeBox = doc.querySelector('[data-adm-range-endpoint]');
-  var rangeEndpoint = rangeBox ? rangeBox.getAttribute('data-adm-range-endpoint') : null;
-  var financeEmpty = doc.querySelector('[data-adm-finance-empty]');
+  function currentRangeEndpoint() {
+    var box = doc.querySelector('[data-adm-range-endpoint]');
+    return box ? box.getAttribute('data-adm-range-endpoint') : null;
+  }
 
   function setRangeActive(activeKey) {
-    Array.prototype.forEach.call(doc.querySelectorAll('.adm-range__preset'), function (link) {
+    each(doc.querySelectorAll('.adm-range__preset'), function (link) {
       var key = null;
       try { key = new URL(link.href, window.location.origin).searchParams.get('range'); } catch (e) { key = null; }
       var isActive = key !== null && key === activeKey;
@@ -482,6 +538,7 @@
   }
 
   function refreshRange(url) {
+    var rangeEndpoint = currentRangeEndpoint();
     if (!window.fetch || !rangeEndpoint) { window.location.href = url; return; }
     var target;
     try { target = new URL(url, window.location.origin); } catch (e) { window.location.href = url; return; }
@@ -503,6 +560,7 @@
         if (!payload || !payload.metrics) return;
         updateMetrics(payload.metrics);
         applyCharts(payload);
+        var financeEmpty = doc.querySelector('[data-adm-finance-empty]');
         if (financeEmpty) {
           var hasData = payload.has_paid_orders !== false;
           financeEmpty.hidden = hasData;
@@ -522,7 +580,7 @@
   }
 
   doc.addEventListener('click', function (event) {
-    if (!rangeEndpoint) return;
+    if (!currentRangeEndpoint()) return;
     var preset = event.target.closest('.adm-range__preset');
     if (!preset || !window.fetch) return;
     var url = new URL(preset.href, window.location.origin);
@@ -531,7 +589,120 @@
     refreshRange(url.pathname + url.search);
   });
 
-  Array.prototype.forEach.call(doc.querySelectorAll('[data-adm-chart-retry]'), function (btn) {
-    btn.addEventListener('click', function () { refreshRange(lastUrl); });
+  function initChartRetry(scope) {
+    each((scope || doc).querySelectorAll('[data-adm-chart-retry]'), function (btn) {
+      if (btn.getAttribute('data-adm-ready') === '1') return;
+      btn.setAttribute('data-adm-ready', '1');
+      btn.addEventListener('click', function () { refreshRange(lastUrl); });
+    });
+  }
+  initChartRetry(doc);
+
+  /* ---- in-place page navigation ----------------------------------------- */
+
+  // A link to another panel page is fetched and only the content, the title and
+  // the breadcrumb are replaced. The shell (sidebar, header, toasts) stays put,
+  // so moving between pages does not reload the document, redraw the whole
+  // layout or lose the sidebar state. Every write remains a normal form post.
+  var content = doc.getElementById('adm-content');
+  var canSpa = !!(window.fetch && window.history && window.history.pushState && content);
+  var navigation = null;
+
+  function isPanelLink(link) {
+    if (!link || link.target || link.hasAttribute('download')) return false;
+    if (link.hasAttribute('data-adm-no-spa')) return false;
+    if (link.origin !== window.location.origin) return false;
+    var path = link.pathname;
+    if (path.indexOf('/admin') !== 0) return false;
+    if (path === '/admin/logout') return false;
+    if (path.indexOf('/admin/export') === 0) return false;
+    if (path.indexOf('/admin/revenue/export') === 0) return false;
+    if (path.indexOf('/admin/support/attachment/') === 0) return false;
+    if (path.indexOf('/admin/api/') === 0) return false;
+    if (link.getAttribute('href') === '#') return false;
+    return true;
+  }
+
+  function markActiveNav(url) {
+    var path = '';
+    try { path = new URL(url, window.location.origin).pathname.replace(/^\/admin\/?/, ''); } catch (e) { path = ''; }
+    var exact = 'admin' + (path === '' ? '' : '/' + path);
+    each(doc.querySelectorAll('.adm-nav__link'), function (link) {
+      var target = '';
+      try { target = new URL(link.href, window.location.origin).pathname.replace(/^\//, ''); } catch (e) { target = ''; }
+      // A detail page belongs to its section: /admin/users/12 keeps «کاربران» lit.
+      var isActive = target === exact || (target !== '' && target !== 'admin' && exact.indexOf(target + '/') === 0);
+      link.classList.toggle('is-active', isActive);
+      if (isActive) link.setAttribute('aria-current', 'page'); else link.removeAttribute('aria-current');
+    });
+  }
+
+  function swapPage(html, url) {
+    var parsed;
+    try { parsed = new DOMParser().parseFromString(html, 'text/html'); } catch (e) { window.location.href = url; return; }
+    var next = parsed.getElementById('adm-content');
+    if (!next) { window.location.href = url; return; }
+    content.innerHTML = next.innerHTML;
+    var nextTitles = parsed.querySelector('.adm-topbar__titles');
+    var titles = doc.querySelector('.adm-topbar__titles');
+    if (nextTitles && titles) titles.innerHTML = nextTitles.innerHTML;
+    if (parsed.title) doc.title = parsed.title;
+    lastUrl = url;
+    markActiveNav(url);
+    // The reveal is replayed so the change of page is visible without a reload.
+    content.classList.remove('adm-enter');
+    void content.offsetWidth;
+    content.classList.add('adm-enter');
+    window.scrollTo(0, 0);
+    setDrawer(false);
+    closeAllDropdowns(null);
+    initDropdowns(content);
+    initDialogs(content);
+    initProgress(content);
+    initCharts();
+    initChartRetry(content);
+    initLogoutOpeners(content);
+  }
+
+  function navigate(url, push) {
+    if (!canSpa) { window.location.href = url; return; }
+    if (navigation) navigation.abort();
+    var controller = window.AbortController ? new AbortController() : null;
+    navigation = controller;
+    busy(true);
+    var options = { credentials: 'same-origin', headers: { 'Accept': 'text/html', 'X-Requested-With': 'fetch' } };
+    if (controller) options.signal = controller.signal;
+    window.fetch(url, options)
+      .then(function (response) {
+        if (response.status === 401 || response.redirected) { window.location.href = url; return null; }
+        var type = response.headers.get('content-type') || '';
+        if (!response.ok || type.indexOf('text/html') === -1) { window.location.href = url; return null; }
+        return response.text();
+      })
+      .then(function (html) {
+        if (html === null) return;
+        swapPage(html, url);
+        if (push !== false) window.history.pushState({ adm: 1 }, '', url);
+        busy(false);
+      })
+      .catch(function (error) {
+        busy(false);
+        if (error && error.name === 'AbortError') return;
+        window.location.href = url;
+      });
+  }
+
+  doc.addEventListener('click', function (event) {
+    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    var link = event.target.closest('a');
+    if (!isPanelLink(link)) return;
+    if (event.target.closest('[data-adm-no-spa]')) return;
+    event.preventDefault();
+    navigate(link.href, true);
+  });
+
+  window.addEventListener('popstate', function () {
+    if (!canSpa) return;
+    navigate(window.location.href, false);
   });
 })();

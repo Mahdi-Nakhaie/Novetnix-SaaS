@@ -103,9 +103,12 @@ function admin_analytics_comparison(array $payload): void {
             'change'=>adm_status(analytics_change_label($row['change']),analytics_change_tone($row['change'])),
         ];
     }
+    $exportParams=['what'=>'analytics','range'=>$payload['range']['key']];
+    if ($payload['range']['key']==='custom') $exportParams+=['from'=>$payload['range']['from'],'to'=>$payload['range']['to']];
     adm_card_open([
         'title'=>'مقایسه با دورهٔ قبل',
         'subtitle'=>'بازهٔ «'.$payload['range']['label'].'» در برابر «'.$payload['previous_range']['label'].'» ('.$payload['previous_range']['from'].' تا '.$payload['previous_range']['to'].')',
+        'actions'=>adm_csv_button(adm_url('admin/export',$exportParams)),
         'body_class'=>'adm-card__body adm-card__body--flush',
     ]);
     echo adm_table([
@@ -229,7 +232,8 @@ function admin_cohort_heatmap(array $payload): void {
     adm_card_open([
         'title'=>'نقشهٔ حرارتی ماندگاری',
         'subtitle'=>'هر خانه: درصد کاربران Cohort که در آن دوره دست‌کم یک فعالیت معتبر داشته‌اند.',
-        'actions'=>'<span class="adm-card__count">'.fa(count($payload['rows'])).' Cohort</span>',
+        'actions'=>'<span class="adm-card__count">'.fa(count($payload['rows'])).' Cohort</span>'
+            .adm_csv_button(adm_url('admin/export',['what'=>'cohort','granularity'=>$payload['granularity'],'from'=>$payload['from_date'],'to'=>$payload['to_date']])),
         'body_class'=>'adm-card__body adm-card__body--flush',
     ]);
     if ($payload['empty']) {

@@ -71,7 +71,8 @@ function admin_page_support(array $owner,array $query): void {
     adm_card_open([
         'title'=>'تیکت‌ها',
         'subtitle'=>'نمایش '.fa(count($list['items'])).' تیکت از '.fa($list['total']).' نتیجهٔ فیلترشده',
-        'actions'=>$sortLinks.'<span class="adm-card__count">'.fa($counts['total']).' تیکت</span>',
+        'actions'=>$sortLinks.'<span class="adm-card__count">'.fa($counts['total']).' تیکت</span>'
+            .adm_csv_button(adm_url('admin/export',['what'=>'support']+$keep)),
         'body_class'=>'adm-card__body adm-card__body--flush',
     ]);
     echo adm_table([
@@ -229,19 +230,21 @@ function admin_page_support_ticket(array $owner,string $publicId,array $query): 
 
 function admin_support_ticket_facts(array $ticket,array $detail): void {
     $facts=[
-        ['شناسه تیکت','<span dir="ltr">'.h((string)$ticket['public_id']).'</span>'],
-        ['وضعیت',adm_status((string)$ticket['status_label'],admin_support_status_tone((string)$ticket['status']))],
-        ['اولویت',adm_status((string)$ticket['priority_label'],admin_support_priority_tone((string)$ticket['priority']))],
-        ['دسته',h((string)$ticket['category_label'])],
-        ['تاریخ ایجاد',admin_user_date((string)$ticket['created_at'])],
-        ['آخرین فعالیت',admin_user_date((string)($ticket['last_message_at'] ?? '')!=='' ? (string)$ticket['last_message_at'] : (string)$ticket['created_at'])],
+        'شناسه تیکت'=>'<span dir="ltr">'.h((string)$ticket['public_id']).'</span>',
+        'وضعیت'=>adm_status((string)$ticket['status_label'],admin_support_status_tone((string)$ticket['status'])),
+        'اولویت'=>adm_status((string)$ticket['priority_label'],admin_support_priority_tone((string)$ticket['priority'])),
+        'دسته'=>h((string)$ticket['category_label']),
+        'تاریخ ایجاد'=>h(admin_user_date((string)$ticket['created_at'])),
+        'آخرین فعالیت'=>h(admin_user_date((string)($ticket['last_message_at'] ?? '')!=='' ? (string)$ticket['last_message_at'] : (string)$ticket['created_at'])),
     ];
-    $html='<dl class="adm-facts">';
-    foreach ($facts as [$label,$value]) $html.='<div class="adm-facts__row"><dt>'.h($label).'</dt><dd>'.$value.'</dd></div>';
-    $html.='</dl>';
-    adm_card_open(['title'=>'اطلاعات تیکت','subtitle'=>'وضعیت و دسته‌بندی این درخواست','body_class'=>'adm-card__body']);
-    echo $html;
-    adm_card_close();
+    adm_card_open([
+        'title'=>'اطلاعات تیکت',
+        'subtitle'=>'وضعیت و دسته‌بندی این درخواست',
+        'actions'=>adm_csv_button(adm_url('admin/export',['what'=>'ticket','id'=>(string)$ticket['public_id']])),
+        'body_class'=>'adm-card__body adm-card__body--flush',
+    ]);
+    echo adm_facts_table($facts);
+    adm_card_close(['body_class'=>'adm-card__body adm-card__body--flush']);
 }
 
 function admin_support_user_card(array $detail): void {

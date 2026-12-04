@@ -42,8 +42,10 @@ function admin_page_users(array $owner,array $query): void {
         $rows[]=[
             'user'=>'<div class="adm-user-cell"><span class="adm-user-cell__avatar" aria-hidden="true">'.h(admin_user_initial((string)$row['name'],(string)$row['phone'])).'</span>'
                 .'<span class="adm-user-cell__text"><a class="adm-user-cell__name" href="'.h(adm_url('admin/users/'.(int)$row['id'])).'">'.h(admin_user_display_name((string)$row['name'],(string)$row['phone'])).'</a>'
-                .'<span class="adm-user-cell__meta" dir="ltr">'.h((string)$row['phone']).'</span></span></div>',
-            'id'=>'<span class="adm-table__code" dir="ltr">#'.(int)$row['id'].'</span>',
+                .'<span class="adm-user-cell__meta" dir="ltr">#'.(int)$row['id'].'</span></span></div>',
+            // The mobile number is its own column: the owner scans it, copies it
+            // and searches by it far more often than any other field.
+            'phone'=>'<span class="adm-table__strong adm-facts__mono" dir="ltr">'.h((string)$row['phone']).'</span>',
             'status'=>adm_status(...array_values(admin_user_status_label((string)$row['status']))),
             'verified'=>admin_user_verified_badge((string)$row['phone_verified_at']),
             'created'=>'<span class="adm-table__muted">'.h(admin_user_date((string)$row['created_at'])).'</span>',
@@ -63,13 +65,14 @@ function admin_page_users(array $owner,array $query): void {
     adm_card_open([
         'title'=>'کاربران',
         'subtitle'=>'نمایش '.fa(count($list['rows'])).' کاربر از '.fa($list['filtered']).' نتیجهٔ فیلترشده',
-        'actions'=>'<span class="adm-card__count">'.fa($list['total']).' حساب</span>',
+        'actions'=>'<span class="adm-card__count">'.fa($list['total']).' حساب</span>'
+            .adm_csv_button(adm_url('admin/export',['what'=>'users']+$keep)),
         'body_class'=>'adm-card__body adm-card__body--flush',
     ]);
     echo adm_table([
         'columns'=>[
             'user'=>['label'=>'کاربر'],
-            'id'=>['label'=>'شناسه'],
+            'phone'=>['label'=>'شماره موبایل'],
             'status'=>['label'=>'وضعیت'],
             'verified'=>['label'=>'تأیید موبایل'],
             'created'=>['label'=>'ثبت‌نام','sort'=>'created'],
@@ -181,23 +184,23 @@ function admin_page_user_detail(array $owner,int $userId,array $query): void {
 function admin_user_account_card(array $detail): void {
     $user=$detail['user'];
     $facts=[
-        ['نام و نام خانوادگی',admin_user_display_name((string)$user['name'],(string)$user['phone'])],
-        ['شماره موبایل','<span dir="ltr">'.h((string)$user['phone']).'</span>'],
-        ['شناسه کاربری','<span dir="ltr">#'.(int)$user['id'].'</span>'],
-        ['تاریخ ثبت‌نام',admin_user_date((string)$user['created_at'])],
-        ['وضعیت حساب',adm_status(...array_values(admin_user_status_label((string)$user['status'])))],
-        ['تأیید شماره موبایل',admin_user_verified_badge((string)$user['phone_verified_at'])],
-        ['آخرین ورود',$detail['last_login']!==null ? admin_user_date($detail['last_login']) : '<span class="adm-table__muted">بدون ورود ثبت‌شده</span>'],
-        ['آخرین فعالیت',$detail['last_activity']!==null ? admin_user_date($detail['last_activity']) : '<span class="adm-table__muted">بدون فعالیت ثبت‌شده</span>'],
+        'نام و نام خانوادگی'=>h(admin_user_display_name((string)$user['name'],(string)$user['phone'])),
+        'شماره موبایل'=>'<span dir="ltr" class="adm-facts__mono">'.h((string)$user['phone']).'</span>',
+        'شناسه کاربری'=>'<span dir="ltr">#'.(int)$user['id'].'</span>',
+        'تاریخ ثبت‌نام'=>h(admin_user_date((string)$user['created_at'])),
+        'وضعیت حساب'=>adm_status(...array_values(admin_user_status_label((string)$user['status']))),
+        'تأیید شماره موبایل'=>admin_user_verified_badge((string)$user['phone_verified_at']),
+        'آخرین ورود'=>$detail['last_login']!==null ? h(admin_user_date($detail['last_login'])) : '<span class="adm-table__muted">بدون ورود ثبت‌شده</span>',
+        'آخرین فعالیت'=>$detail['last_activity']!==null ? h(admin_user_date($detail['last_activity'])) : '<span class="adm-table__muted">بدون فعالیت ثبت‌شده</span>',
     ];
-    $html='<dl class="adm-facts">';
-    foreach ($facts as [$label,$value]) {
-        $html.='<div class="adm-facts__row"><dt>'.h($label).'</dt><dd>'.$value.'</dd></div>';
-    }
-    $html.='</dl>';
-    adm_card_open(['title'=>'اطلاعات حساب','subtitle'=>'شناسه و وضعیت این حساب','body_class'=>'adm-card__body']);
-    echo $html;
-    adm_card_close();
+    adm_card_open([
+        'title'=>'اطلاعات حساب',
+        'subtitle'=>'شناسه و وضعیت این حساب',
+        'actions'=>adm_csv_button(adm_url('admin/export',['what'=>'user-account','id'=>(int)$user['id']])),
+        'body_class'=>'adm-card__body adm-card__body--flush',
+    ]);
+    echo adm_facts_table($facts);
+    adm_card_close(['body_class'=>'adm-card__body adm-card__body--flush']);
 }
 
 function admin_user_education_section(array $detail): void {
@@ -231,7 +234,12 @@ function admin_user_education_section(array $detail): void {
             'seen'=>'<span class="adm-table__muted">'.h(admin_user_date($course['last_seen'])).'</span>',
         ];
     }
-    adm_card_open(['title'=>'پیشرفت دوره‌ها','subtitle'=>'درصد تکمیل بر اساس درس‌های تکمیل‌شدهٔ هر دوره','body_class'=>'adm-card__body adm-card__body--flush']);
+    adm_card_open([
+        'title'=>'پیشرفت دوره‌ها',
+        'subtitle'=>'درصد تکمیل بر اساس درس‌های تکمیل‌شدهٔ هر دوره',
+        'actions'=>adm_csv_button(adm_url('admin/export',['what'=>'user-courses','id'=>(int)$detail['user']['id']])),
+        'body_class'=>'adm-card__body adm-card__body--flush',
+    ]);
     echo adm_table([
         'columns'=>[
             'course'=>['label'=>'دوره'],
@@ -246,18 +254,25 @@ function admin_user_education_section(array $detail): void {
 
 function admin_user_subscription_section(array $detail): void {
     $subscription=$detail['subscription'];
-    adm_card_open(['title'=>'وضعیت اشتراک','subtitle'=>'خلاصهٔ خواندنی؛ مدیریت اشتراک در ماژول خودش انجام می‌شود','body_class'=>'adm-card__body']);
+    adm_card_open([
+        'title'=>'وضعیت اشتراک',
+        'subtitle'=>'خلاصهٔ خواندنی؛ مدیریت اشتراک در ماژول خودش انجام می‌شود',
+        'actions'=>$subscription!==null
+            ? adm_csv_button(adm_url('admin/export',['what'=>'user-subscription','id'=>(int)$detail['user']['id']]))
+            : '',
+        'body_class'=>'adm-card__body adm-card__body--flush',
+    ]);
     if ($subscription===null) {
         echo adm_empty_state('اشتراکی ثبت نشده','برای این حساب هیچ ردیف اشتراکی در سیستم نیست.','card');
     } else {
-        echo '<dl class="adm-facts">'
-            .'<div class="adm-facts__row"><dt>پلن</dt><dd dir="ltr">'.h($subscription['plan']).'</dd></div>'
-            .'<div class="adm-facts__row"><dt>وضعیت</dt><dd>'.adm_status($subscription['active'] ? 'فعال' : 'غیرفعال',$subscription['active'] ? 'ok' : 'neutral').'</dd></div>'
-            .'<div class="adm-facts__row"><dt>شروع</dt><dd>'.admin_user_date($subscription['starts_at']).'</dd></div>'
-            .'<div class="adm-facts__row"><dt>پایان</dt><dd>'.admin_user_date($subscription['expires_at']).'</dd></div>'
-            .'</dl>';
+        echo adm_facts_table([
+            'پلن'=>'<span dir="ltr">'.h($subscription['plan']).'</span>',
+            'وضعیت'=>adm_status($subscription['active'] ? 'فعال' : 'غیرفعال',$subscription['active'] ? 'ok' : 'neutral'),
+            'شروع'=>h(admin_user_date($subscription['starts_at'])),
+            'پایان'=>h(admin_user_date($subscription['expires_at'])),
+        ]);
     }
-    adm_card_close();
+    adm_card_close(['body_class'=>'adm-card__body adm-card__body--flush']);
 }
 
 function admin_user_activity_section(int $userId,array $query): void {
@@ -287,7 +302,8 @@ function admin_user_activity_section(int $userId,array $query): void {
     adm_card_open([
         'title'=>'فعالیت کاربر',
         'subtitle'=>'رویدادهای ثبت‌شدهٔ این حساب، از جدید به قدیم',
-        'actions'=>'<span class="adm-card__count">'.fa($activity['total']).' رویداد</span>',
+        'actions'=>'<span class="adm-card__count">'.fa($activity['total']).' رویداد</span>'
+            .adm_csv_button(adm_url('admin/export',['what'=>'user-activity','id'=>$userId]+$keep)),
         'body_class'=>'adm-card__body adm-card__body--flush',
     ]);
     echo '<div class="adm-card__toolbar">'.$tabs.'</div>';
@@ -324,31 +340,45 @@ function admin_user_action_controls(array $user,array $owner): string {
 function admin_user_suspend_dialog(array $user,array $owner): void {
     if ((string)$user['role']!=='student' || (string)$user['status']==='suspended') return;
     $csrf=admin_csrf_token();
-    $body='<form id="adm-user-suspend-form" class="adm-form" action="'.h(url('admin/users/'.(int)$user['id'].'/suspend')).'" method="post">'
+    $name=admin_user_display_name((string)$user['name'],(string)$user['phone']);
+    $subject='<div class="adm-dialog__subject">'
+        .'<span class="adm-dialog__subject-avatar" aria-hidden="true">'.h(admin_user_initial((string)$user['name'],(string)$user['phone'])).'</span>'
+        .'<span class="adm-dialog__subject-text"><span class="adm-dialog__subject-name">'.h($name).'</span>'
+        .'<span class="adm-dialog__subject-meta" dir="ltr">'.h((string)$user['phone']).' · #'.(int)$user['id'].'</span></span></div>';
+    $body='<div class="adm-dialog__warning">'.adm_icon('lock',18)
+        .'<span>با ثبت تعلیق، همهٔ نشست‌های باز این کاربر بسته می‌شود و ورود بعدی مسدود می‌ماند. اطلاعات او حذف نمی‌شود و هر زمان می‌توانید حساب را فعال کنید.</span></div>'
+        .$subject
+        .'<form id="adm-user-suspend-form" class="adm-form" action="'.h(url('admin/users/'.(int)$user['id'].'/suspend')).'" method="post">'
         .'<input type="hidden" name="csrf" value="'.h($csrf).'">'
         .adm_field([
-            'name'=>'reason','label'=>'دلیل تعلیق','type'=>'textarea','required'=>true,
+            'name'=>'reason','label'=>'دلیل تعلیق','type'=>'textarea','required'=>true,'rows'=>4,
             'placeholder'=>'مثلاً: نقض شرایط استفاده یا درخواست پشتیبانی',
-            'help'=>'این دلیل در پروندهٔ کاربر و گزارش داخلی پنل ثبت می‌شود.',
+            'help'=>'این متن ذخیره می‌شود و همان‌جا که کاربر تلاش می‌کند وارد شود به او نشان داده می‌شود؛ روشن و محترمانه بنویسید.',
         ])
-        .'<p class="adm-form__note">با تعلیق، نشست‌های باز کاربر بسته می‌شود و ورود بعدی مسدود می‌ماند. اطلاعات او حذف نمی‌شود.</p>'
         .'</form>';
     echo adm_dialog([
         'id'=>'adm-user-suspend',
+        'class'=>'adm-dialog--wide',
         'title'=>'تعلیق حساب',
-        'description'=>'دسترسی این کاربر به پلتفرم متوقف می‌شود.',
+        'description'=>'دسترسی این کاربر به پلتفرم متوقف می‌شود و دلیل آن برای خودش نمایش داده خواهد شد.',
         'body'=>$body,
         'actions'=>'<button class="adm-btn adm-btn--ghost" type="button" data-adm-dialog-cancel>انصراف</button>'
-            .'<button class="adm-btn adm-btn--danger" type="submit" form="adm-user-suspend-form">تعلیق حساب</button>',
+            .'<button class="adm-btn adm-btn--danger" type="submit" form="adm-user-suspend-form">'.adm_icon('lock',16).'<span>تعلیق حساب</span></button>',
     ]);
 }
 
 function admin_user_reactivate_dialog(array $user,array $owner): void {
     if ((string)$user['role']!=='student' || (string)$user['status']!=='suspended') return;
+    $name=admin_user_display_name((string)$user['name'],(string)$user['phone']);
+    $body='<div class="adm-dialog__subject">'
+        .'<span class="adm-dialog__subject-avatar" aria-hidden="true">'.h(admin_user_initial((string)$user['name'],(string)$user['phone'])).'</span>'
+        .'<span class="adm-dialog__subject-text"><span class="adm-dialog__subject-name">'.h($name).'</span>'
+        .'<span class="adm-dialog__subject-meta" dir="ltr">'.h((string)$user['phone']).' · #'.(int)$user['id'].'</span></span></div>';
     echo adm_dialog([
         'id'=>'adm-user-reactivate',
         'title'=>'فعال‌سازی مجدد حساب',
-        'description'=>'کاربر می‌تواند دوباره وارد شود. این عملیات در گزارش پنل ثبت می‌شود.',
+        'description'=>'کاربر می‌تواند دوباره وارد شود و دلیل تعلیق از حساب او پاک می‌شود. این عملیات در گزارش پنل ثبت می‌شود.',
+        'body'=>$body,
         'form_action'=>url('admin/users/'.(int)$user['id'].'/reactivate'),
         'csrf'=>admin_csrf_token(),
         'confirm_label'=>'فعال‌سازی',

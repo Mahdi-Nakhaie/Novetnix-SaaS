@@ -57,7 +57,7 @@ function require_user(): array {
     $u=user();
     if (!$u && !empty($_SESSION['uid']) && user_is_suspended((int)$_SESSION['uid'])) {
         unset($_SESSION['uid'],$_SESSION['admin_verified_uid']);
-        flash('دسترسی این حساب توسط مدیریت پلتفرم تعلیق شده است. برای پیگیری با پشتیبانی تماس بگیرید.','error');
+        flash(user_suspension_message((int)$_SESSION['uid']),'error');
         redirect('login');
     }
     if (!$u || trim($u['name'])==='') {
@@ -80,6 +80,27 @@ function user_is_suspended(int $userId): bool {
         error_log('User status check failed: '.get_class($e));
         return false;
     }
+}
+// The reason the owner recorded when suspending the account, so the learner is
+// told why instead of meeting a generic refusal. It is only read after the
+// account is already known to the caller (a verified password or a live
+// session), never as a way to probe another phone number.
+function user_suspension_reason(int $userId): ?string {
+    try {
+        $reason=(string)q('SELECT suspended_reason FROM users WHERE id=?',[$userId])->fetchColumn();
+        $reason=trim($reason);
+        return $reason!=='' ? $reason : null;
+    } catch (Throwable $e) {
+        error_log('User suspension reason failed: '.get_class($e));
+        return null;
+    }
+}
+// One sentence, used by both the login refusal and the ended-session guard.
+function user_suspension_message(int $userId): string {
+    $reason=user_suspension_reason($userId);
+    $base='دسترسی این حساب توسط مدیریت پلتفرم تعلیق شده است.';
+    if ($reason!==null) return $base.' دلیل تعلیق: «'.$reason.'». برای پیگیری با پشتیبانی تماس بگیرید.';
+    return $base.' برای پیگیری با پشتیبانی تماس بگیرید.';
 }
 function require_admin(): array {
     $u=require_user();
@@ -364,7 +385,7 @@ function handle_auth_post(string $path): bool {
         if (!$u || (SMS_VERIFICATION_ENABLED && $u['phone_verified_at']===null) || !$passwordValid) { flash('شماره موبایل یا رمز عبور صحیح نیست.','error'); redirect('login'); }
         // The suspension is only revealed after the password checks out, so the
         // login form cannot be used to discover which numbers are suspended.
-        if (($u['status'] ?? 'active')==='suspended') { flash('دسترسی این حساب توسط مدیریت پلتفرم تعلیق شده است. برای پیگیری با پشتیبانی تماس بگیرید.','error'); redirect('login'); }
+        if (($u['status'] ?? 'active')==='suspended') { flash(user_suspension_message((int)$u['id']),'error'); redirect('login'); }
         if (!session_regenerate_id(true)) throw new RuntimeException('Session renewal failed.');
         $_SESSION['uid']=(int)$u['id']; unset($_SESSION['admin_verified_uid']);
         record_activity_event((int)$u['id'],'user_logged_in');

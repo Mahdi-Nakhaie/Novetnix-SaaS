@@ -340,14 +340,13 @@ function ticket_create(array $user,array $input): array {
     return ['ticket'=>ticket_payload($ticket,ticket_is_admin($user)),'deduplicated'=>false];
 }
 
-function ticket_list(array $user,array $filters,int $page,int $perPage): array {
-    $admin=ticket_is_admin($user);
-    $page=max(1,$page);
-    $perPage=min(SUPPORT_PAGE_MAX,max(1,$perPage));
-    $unreadType=$admin ? 'student' : 'admin';
+// The WHERE clause the list and the CSV export share. Keeping it in one place
+// means a filter the owner applied to the queue is applied identically to the
+// file, including the LIKE escaping and the date window.
+function ticket_filter_sql(array $filters,bool $admin,int $userId,string $unreadType): array {
     $where=[];
     $whereParams=[];
-    if (!$admin) { $where[]='t.user_id=?'; $whereParams[]=(int)$user['id']; }
+    if (!$admin) { $where[]='t.user_id=?'; $whereParams[]=$userId; }
     $status=(string)($filters['status'] ?? '');
     if ($status!=='' && support_status_valid($status)) { $where[]='t.status=?'; $whereParams[]=$status; }
     $category=(string)($filters['category'] ?? '');
@@ -370,7 +369,15 @@ function ticket_list(array $user,array $filters,int $page,int $perPage): array {
         $where[]='EXISTS (SELECT 1 FROM ticket_replies r WHERE r.ticket_id=t.id AND r.sender_type=? AND r.read_at IS NULL)';
         $whereParams[]=$unreadType;
     }
-    $whereSql=$where ? ' WHERE '.implode(' AND ',$where) : '';
+    return [$where ? ' WHERE '.implode(' AND ',$where) : '',$whereParams];
+}
+
+function ticket_list(array $user,array $filters,int $page,int $perPage): array {
+    $admin=ticket_is_admin($user);
+    $page=max(1,$page);
+    $perPage=min(SUPPORT_PAGE_MAX,max(1,$perPage));
+    $unreadType=$admin ? 'student' : 'admin';
+    [$whereSql,$whereParams]=ticket_filter_sql($filters,$admin,(int)$user['id'],$unreadType);
     // The join is shared by the count and the page, so a filter that reads a
     // user column is applied identically to both.
     $fromSql=' FROM tickets t INNER JOIN users u ON u.id=t.user_id';

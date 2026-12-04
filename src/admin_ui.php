@@ -208,7 +208,8 @@ function adm_table(array $o): string {
             (string)($empty['icon'] ?? 'inbox')
         ).'</div>';
     } else {
-        $html.='<table class="adm-table">';
+        $tableClass='adm-table'.(($o['class'] ?? '')!==''?' '.h((string)$o['class']):'');
+        $html.='<table class="'.$tableClass.'">';
         if (($o['caption'] ?? '')!=='') $html.='<caption>'.h((string)$o['caption']).'</caption>';
         $html.='<thead><tr>';
         foreach ($columns as $key=>$column) {
@@ -246,6 +247,38 @@ function adm_table(array $o): string {
     $html.='</div>';
     if (($o['pagination'] ?? '')!=='') $html.=(string)$o['pagination'];
     return $html;
+}
+
+// A two-column fact table. Account, transaction and ticket details are all
+// label/value pairs, so they render as a real table: aligned columns, a header
+// that names both sides, and the same scrolling and phone behaviour as every
+// other list in the panel.
+// rows: label => html value.
+function adm_facts_table(array $rows,array $o=[]): string {
+    $body=[];
+    foreach ($rows as $label=>$value) {
+        $body[]=[
+            'fact'=>'<span class="adm-table__muted">'.h((string)$label).'</span>',
+            'value'=>(string)$value,
+        ];
+    }
+    return adm_table([
+        'columns'=>[
+            'fact'=>['label'=>(string)($o['label_header'] ?? 'ویژگی')],
+            'value'=>['label'=>(string)($o['value_header'] ?? 'مقدار')],
+        ],
+        'rows'=>$body,
+        'class'=>'adm-table--facts'.(($o['class'] ?? '')!==''?' '.h((string)$o['class']):''),
+        'empty'=>(array)($o['empty'] ?? ['title'=>'اطلاعاتی ثبت نشده','message'=>'برای این بخش داده‌ای وجود ندارد.','icon'=>'note']),
+    ]);
+}
+
+// The one download control in the panel, so every table exports the same way.
+// It is a normal link to a real CSV route and is excluded from the in-place
+// navigation, because a download must reach the browser, not the script.
+function adm_csv_button(string $url,string $label='CSV'): string {
+    return '<a class="adm-btn adm-btn--ghost adm-btn--sm" href="'.h($url).'" data-adm-no-spa download>'
+        .adm_icon('download',16).'<span>'.h($label).'</span></a>';
 }
 
 // Pagination as real links, so it works before any script runs and can be
@@ -451,7 +484,8 @@ function adm_dropdown(string $id,string $triggerHtml,string $menuHtml,array $o=[
 //    csrf, tone, confirm_name
 function adm_dialog(array $o): string {
     $id=(string)($o['id'] ?? 'dialog');
-    $html='<dialog class="adm-dialog" id="'.h($id).'" aria-labelledby="'.h($id).'-title"'.(isset($o['description'])?' aria-describedby="'.h($id).'-desc"':'').'>';
+    $classes='adm-dialog'.(($o['class'] ?? '')!==''?' '.h((string)$o['class']):'');
+    $html='<dialog class="'.$classes.'" id="'.h($id).'" aria-labelledby="'.h($id).'-title"'.(isset($o['description'])?' aria-describedby="'.h($id).'-desc"':'').'>';
     $html.='<form method="dialog" class="adm-dialog__close"><button type="submit" aria-label="بستن">'.adm_icon('close',18).'</button></form>';
     $html.='<div class="adm-dialog__body"><h2 class="adm-dialog__title" id="'.h($id).'-title">'.h((string)($o['title'] ?? '')).'</h2>';
     if (isset($o['description'])) $html.='<p class="adm-dialog__desc" id="'.h($id).'-desc">'.h((string)$o['description']).'</p>';

@@ -164,6 +164,21 @@ function admin_route(string $path): void {
         finance_export($what,$_GET);
         return;
     }
+    // Every other table's CSV download. The kind is a closed list, so an unknown
+    // value is a panel 404 rather than an error page.
+    if ($path==='admin/export') {
+        $what=(string)($_GET['what'] ?? '');
+        if (!array_key_exists($what,admin_export_kinds())) { admin_page_not_found($owner,$path); return; }
+        try {
+            admin_export_dispatch($what,$_GET,$owner);
+        } catch (Throwable $e) {
+            error_log('Admin export failed: '.get_class($e));
+            http_response_code(503);
+            header('Content-Type: text/plain; charset=utf-8');
+            echo 'خروجی در این لحظه ساخته نشد. چند لحظه بعد دوباره تلاش کنید.';
+        }
+        return;
+    }
     if (preg_match('~^admin/revenue/([1-9][0-9]{0,18})$~D',$path,$matches)) {
         admin_page_transaction_detail($owner,(int)$matches[1],$_GET);
         return;

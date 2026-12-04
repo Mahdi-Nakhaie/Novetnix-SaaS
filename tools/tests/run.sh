@@ -118,6 +118,8 @@ db_suites=(
     "admin-finance|tests-admin-finance.php|FINANCE_DB"
     "finance-ranges|tests-finance-ranges.php|FINANCE_RANGE_DB"
     "admin-support|tests-admin-support.php|SUPPORT_ADMIN_DB"
+    "admin-export|tests-admin-export.php|ADMIN_EXPORT_DB"
+    "admin-ui-polish|tests-admin-ui-polish.php|ADMIN_UI_DB"
 )
 for entry in "${db_suites[@]}"; do
     IFS='|' read -r name file var <<<"$entry"
@@ -172,6 +174,12 @@ fi
 # and the rest of the panel.
 if wanted admin-support-http; then
     run_suite admin-support-http "$TESTS/tests-admin-support-http.php" ""
+fi
+
+# The CSV downloads end to end: owner-only access, the filtered rows, the UTF-8
+# file, formula neutralisation, and the suspension reason shown to the learner.
+if wanted admin-export-http; then
+    run_suite admin-export-http "$TESTS/tests-admin-export-http.php" ""
 fi
 
 # The support pages' script is driven against the markup the server renders,

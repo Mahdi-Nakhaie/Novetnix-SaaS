@@ -75,6 +75,31 @@ function admin_support_list(array $owner,array $filters): array {
     return ticket_list(admin_support_actor($owner),$serviceFilters,$filters['page'],SUPPORT_PAGE_DEFAULT);
 }
 
+// Every ticket the current filters match, for the CSV download. It uses the
+// service's own filter builder, so the file and the queue can never disagree.
+function admin_support_export_rows(array $filters,int $limit=5000): array {
+    [$whereSql,$whereParams]=ticket_filter_sql([
+        'status'=>$filters['status'],
+        'priority'=>$filters['priority'],
+        'category'=>$filters['category'],
+        'q'=>$filters['q'],
+        'from'=>$filters['from'] ?? '',
+        'to'=>$filters['to'] ?? '',
+    ],true,0,'student');
+    $orders=[
+        'activity'=>'COALESCE(t.last_message_at,t.created_at) DESC, t.id DESC',
+        'created'=>'t.created_at DESC, t.id DESC',
+        'oldest'=>'t.created_at ASC, t.id ASC',
+    ];
+    $order=$orders[(string)($filters['sort'] ?? '')] ?? $orders['activity'];
+    $rows=q('SELECT t.*,u.name AS owner_name,u.phone AS owner_phone,'
+        .'(SELECT COUNT(*) FROM ticket_replies r WHERE r.ticket_id=t.id AND r.sender_type=? AND r.read_at IS NULL) AS unread_count'
+        .' FROM tickets t INNER JOIN users u ON u.id=t.user_id'.$whereSql
+        .' ORDER BY '.$order.' LIMIT '.max(1,min(5000,$limit)),
+        array_merge(['student'],$whereParams))->fetchAll();
+    return array_map(static fn(array $row): array => ticket_payload($row,true),$rows);
+}
+
 // The numbers at the top of the page. Every one is a COUNT over the tickets
 // table at this moment; nothing is derived from a cached or seeded value. A
 // status the product never produces simply stays at zero.

@@ -274,24 +274,26 @@ function admin_page_transaction_detail(array $owner,int $orderId,array $query): 
         .'<div class="adm-user-hero__actions"><a class="adm-btn adm-btn--ghost adm-btn--sm" href="'.h(adm_url('admin/revenue',['tab'=>'transactions'])).'">'.adm_icon('chevron-right',16).'<span>بازگشت به تراکنش‌ها</span></a></div></section>';
 
     $facts=[
-        ['شناسه سفارش','<span dir="ltr">#'.(int)$order['id'].'</span>'],
-        ['کاربر','<a href="'.h(adm_url('admin/users/'.(int)$order['user_id'])).'">'.h(admin_user_display_name((string)($order['name'] ?? ''),(string)($order['phone'] ?? ''))).'</a>'],
-        ['شماره موبایل','<span dir="ltr">'.h((string)($order['phone'] ?? '')).'</span>'],
-        ['نوع خرید',$detail['kind']['label']],
-        ['مبلغ',plan_toman($detail['split']['total'])],
-        ['واحد پول','تومان (ذخیره‌سازی ریال)'],
-        ['درگاه',$detail['gateway']['label']],
-        ['وضعیت',adm_status($detail['status'][0],$detail['status'][1])],
-        ['تاریخ ایجاد',admin_user_date((string)$order['created_at'])],
-        ['تاریخ پرداخت',$order['paid_at']!==null ? admin_user_date((string)$order['paid_at']) : '<span class="adm-table__muted">پرداخت نشده</span>'],
-        ['شماره پیگیری',$order['ref_id']!==null && $order['ref_id']!=='' ? '<span dir="ltr">'.h((string)$order['ref_id']).'</span>' : '<span class="adm-table__muted">—</span>'],
+        'شناسه سفارش'=>'<span dir="ltr">#'.(int)$order['id'].'</span>',
+        'کاربر'=>'<a href="'.h(adm_url('admin/users/'.(int)$order['user_id'])).'">'.h(admin_user_display_name((string)($order['name'] ?? ''),(string)($order['phone'] ?? ''))).'</a>',
+        'شماره موبایل'=>'<span dir="ltr">'.h((string)($order['phone'] ?? '')).'</span>',
+        'نوع خرید'=>h($detail['kind']['label']),
+        'مبلغ'=>plan_toman($detail['split']['total']),
+        'واحد پول'=>'تومان (ذخیره‌سازی ریال)',
+        'درگاه'=>h($detail['gateway']['label']),
+        'وضعیت'=>adm_status($detail['status'][0],$detail['status'][1]),
+        'تاریخ ایجاد'=>h(admin_user_date((string)$order['created_at'])),
+        'تاریخ پرداخت'=>$order['paid_at']!==null ? h(admin_user_date((string)$order['paid_at'])) : '<span class="adm-table__muted">پرداخت نشده</span>',
+        'شماره پیگیری'=>$order['ref_id']!==null && $order['ref_id']!=='' ? '<span dir="ltr">'.h((string)$order['ref_id']).'</span>' : '<span class="adm-table__muted">—</span>',
     ];
-    $html='<dl class="adm-facts">';
-    foreach ($facts as [$label,$value]) $html.='<div class="adm-facts__row"><dt>'.h($label).'</dt><dd>'.$value.'</dd></div>';
-    $html.='</dl>';
-    adm_card_open(['title'=>'اطلاعات تراکنش','subtitle'=>'فقط داده‌های ثبت‌شدهٔ سیستم؛ توکن یا کلید درگاه جایی ذخیره و نمایش داده نمی‌شود','body_class'=>'adm-card__body']);
-    echo $html;
-    adm_card_close();
+    adm_card_open([
+        'title'=>'اطلاعات تراکنش',
+        'subtitle'=>'فقط داده‌های ثبت‌شدهٔ سیستم؛ توکن یا کلید درگاه جایی ذخیره و نمایش داده نمی‌شود',
+        'actions'=>adm_csv_button(adm_url('admin/export',['what'=>'order','id'=>(int)$order['id']])),
+        'body_class'=>'adm-card__body adm-card__body--flush',
+    ]);
+    echo adm_facts_table($facts);
+    adm_card_close(['body_class'=>'adm-card__body adm-card__body--flush']);
 
     $itemRows=[];
     foreach ($detail['items'] as $item) {
@@ -301,7 +303,12 @@ function admin_page_transaction_detail(array $owner,int $orderId,array $query): 
             'price'=>plan_toman((int)$item['price']),
         ];
     }
-    adm_card_open(['title'=>'اقلام سفارش','subtitle'=>'همان اقلامی که هنگام پرداخت ذخیره و هنگام تأیید دوباره قیمت‌گذاری شده‌اند','body_class'=>'adm-card__body adm-card__body--flush']);
+    adm_card_open([
+        'title'=>'اقلام سفارش',
+        'subtitle'=>'همان اقلامی که هنگام پرداخت ذخیره و هنگام تأیید دوباره قیمت‌گذاری شده‌اند',
+        'actions'=>$itemRows ? adm_csv_button(adm_url('admin/export',['what'=>'order-items','id'=>(int)$order['id']])) : '',
+        'body_class'=>'adm-card__body adm-card__body--flush',
+    ]);
     if (!$itemRows) {
         echo adm_empty_state('قلمی ثبت نشده','این سفارش اقلام ذخیره‌شده ندارد.','inbox');
     } else {
@@ -318,14 +325,19 @@ function admin_page_transaction_detail(array $owner,int $orderId,array $query): 
 
     if ($detail['subscription']!==null) {
         $sub=$detail['subscription'];
-        adm_card_open(['title'=>'اشتراک مرتبط','subtitle'=>'این سفارش این اشتراک را ساخته است','body_class'=>'adm-card__body']);
-        echo '<dl class="adm-facts">'
-            .'<div class="adm-facts__row"><dt>شناسه اشتراک</dt><dd><a href="'.h(adm_url('admin/subscriptions/'.(int)$sub['id'])).'" dir="ltr">#'.(int)$sub['id'].'</a></dd></div>'
-            .'<div class="adm-facts__row"><dt>پلن</dt><dd>'.h(PLANS[$sub['plan']]['name'] ?? (string)$sub['plan']).'</dd></div>'
-            .'<div class="adm-facts__row"><dt>شروع</dt><dd>'.admin_user_date((string)$sub['starts_at']).'</dd></div>'
-            .'<div class="adm-facts__row"><dt>پایان</dt><dd>'.admin_user_date((string)$sub['expires_at']).'</dd></div>'
-            .'</dl>';
-        adm_card_close();
+        adm_card_open([
+            'title'=>'اشتراک مرتبط',
+            'subtitle'=>'این سفارش این اشتراک را ساخته است',
+            'actions'=>adm_csv_button(adm_url('admin/export',['what'=>'subscription','id'=>(int)$sub['id']])),
+            'body_class'=>'adm-card__body adm-card__body--flush',
+        ]);
+        echo adm_facts_table([
+            'شناسه اشتراک'=>'<a href="'.h(adm_url('admin/subscriptions/'.(int)$sub['id'])).'" dir="ltr">#'.(int)$sub['id'].'</a>',
+            'پلن'=>h(PLANS[$sub['plan']]['name'] ?? (string)$sub['plan']),
+            'شروع'=>h(admin_user_date((string)$sub['starts_at'])),
+            'پایان'=>h(admin_user_date((string)$sub['expires_at'])),
+        ]);
+        adm_card_close(['body_class'=>'adm-card__body adm-card__body--flush']);
     }
 
     echo adm_section('دسترسی این صفحه',
@@ -480,37 +492,44 @@ function admin_page_subscription_detail(array $owner,int $subscriptionId,array $
         .admin_finance_renew_control($subscription,$detail['state']).'</div></section>';
 
     $facts=[
-        ['پلن',PLANS[$subscription['plan']]['name'] ?? (string)$subscription['plan']],
-        ['وضعیت',adm_status($detail['state']['label'],$detail['state']['tone'])],
-        ['تاریخ شروع',admin_user_date((string)$subscription['starts_at'])],
-        ['تاریخ پایان',admin_user_date((string)$subscription['expires_at'])],
-        ['مبلغ پرداخت‌شده',$detail['paid']!==null ? plan_toman($detail['paid']) : '<span class="adm-table__muted">بدون پرداخت ثبت‌شده</span>'],
-        ['آخرین تمدید',$detail['last_renewal']!==null
-            ? admin_user_date($detail['last_renewal']['at']).($detail['last_renewal']['source']==='manual'?' (دستی)':'')
-            : '<span class="adm-table__muted">—</span>'],
+        'پلن'=>h(PLANS[$subscription['plan']]['name'] ?? (string)$subscription['plan']),
+        'وضعیت'=>adm_status($detail['state']['label'],$detail['state']['tone']),
+        'تاریخ شروع'=>h(admin_user_date((string)$subscription['starts_at'])),
+        'تاریخ پایان'=>h(admin_user_date((string)$subscription['expires_at'])),
+        'مبلغ پرداخت‌شده'=>$detail['paid']!==null ? plan_toman($detail['paid']) : '<span class="adm-table__muted">بدون پرداخت ثبت‌شده</span>',
+        'آخرین تمدید'=>$detail['last_renewal']!==null
+            ? h(admin_user_date($detail['last_renewal']['at'])).($detail['last_renewal']['source']==='manual'?' (دستی)':'')
+            : '<span class="adm-table__muted">—</span>',
     ];
-    $html='<dl class="adm-facts">';
-    foreach ($facts as [$label,$value]) $html.='<div class="adm-facts__row"><dt>'.h($label).'</dt><dd>'.$value.'</dd></div>';
-    $html.='</dl>';
-    adm_card_open(['title'=>'اطلاعات اشتراک','subtitle'=>'این دورهٔ اشتراک و منبع آن','body_class'=>'adm-card__body']);
-    echo $html;
-    adm_card_close();
+    adm_card_open([
+        'title'=>'اطلاعات اشتراک',
+        'subtitle'=>'این دورهٔ اشتراک و منبع آن',
+        'actions'=>adm_csv_button(adm_url('admin/export',['what'=>'subscription','id'=>(int)$subscription['id']])),
+        'body_class'=>'adm-card__body adm-card__body--flush',
+    ]);
+    echo adm_facts_table($facts);
+    adm_card_close(['body_class'=>'adm-card__body adm-card__body--flush']);
 
-    adm_card_open(['title'=>'پرداخت مرتبط','subtitle'=>'سفارشی که این اشتراک را ساخته است','body_class'=>'adm-card__body']);
+    adm_card_open([
+        'title'=>'پرداخت مرتبط',
+        'subtitle'=>'سفارشی که این اشتراک را ساخته است',
+        'actions'=>$detail['order']!==null ? adm_csv_button(adm_url('admin/export',['what'=>'order','id'=>(int)$detail['order']['id']])) : '',
+        'body_class'=>'adm-card__body adm-card__body--flush',
+    ]);
     if ($detail['order']===null) {
         echo adm_empty_state('پرداختی به این اشتراک وصل نیست','این اشتراک بدون سفارش پرداخت ثبت شده است؛ مثلاً تمدید دستی. هیچ پرداختی برای آن جعل نشده است.','card');
     } else {
         $order=$detail['order'];
         $status=finance_order_status_label((string)$order['status']);
-        echo '<dl class="adm-facts">'
-            .'<div class="adm-facts__row"><dt>سفارش</dt><dd><a href="'.h(adm_url('admin/revenue/'.(int)$order['id'])).'" dir="ltr">#'.(int)$order['id'].'</a></dd></div>'
-            .'<div class="adm-facts__row"><dt>مبلغ</dt><dd>'.plan_toman(finance_order_toman($order)).'</dd></div>'
-            .'<div class="adm-facts__row"><dt>وضعیت</dt><dd>'.adm_status($status[0],$status[1]).'</dd></div>'
-            .'<div class="adm-facts__row"><dt>تاریخ پرداخت</dt><dd>'.($order['paid_at']!==null ? admin_user_date((string)$order['paid_at']) : '—').'</dd></div>'
-            .'<div class="adm-facts__row"><dt>پیگیری</dt><dd dir="ltr">'.h((string)($order['ref_id'] ?? '—')).'</dd></div>'
-            .'</dl>';
+        echo adm_facts_table([
+            'سفارش'=>'<a href="'.h(adm_url('admin/revenue/'.(int)$order['id'])).'" dir="ltr">#'.(int)$order['id'].'</a>',
+            'مبلغ'=>plan_toman(finance_order_toman($order)),
+            'وضعیت'=>adm_status($status[0],$status[1]),
+            'تاریخ پرداخت'=>$order['paid_at']!==null ? h(admin_user_date((string)$order['paid_at'])) : '—',
+            'پیگیری'=>'<span dir="ltr">'.h((string)($order['ref_id'] ?? '—')).'</span>',
+        ]);
     }
-    adm_card_close();
+    adm_card_close(['body_class'=>'adm-card__body adm-card__body--flush']);
 
     if ($detail['history']) {
         $rows=[];
@@ -524,7 +543,12 @@ function admin_page_subscription_detail(array $owner,int $subscriptionId,array $
                 'expires'=>'<span class="adm-table__muted">'.h(admin_user_date((string)$row['expires_at'])).'</span>',
             ];
         }
-        adm_card_open(['title'=>'سایر اشتراک‌های این کاربر','subtitle'=>'تاریخچه باقی می‌ماند؛ ردیف‌ها هرگز حذف نمی‌شوند','body_class'=>'adm-card__body adm-card__body--flush']);
+        adm_card_open([
+            'title'=>'سایر اشتراک‌های این کاربر',
+            'subtitle'=>'تاریخچه باقی می‌ماند؛ ردیف‌ها هرگز حذف نمی‌شوند',
+            'actions'=>adm_csv_button(adm_url('admin/export',['what'=>'subscription-history','id'=>(int)$subscription['id']])),
+            'body_class'=>'adm-card__body adm-card__body--flush',
+        ]);
         echo adm_table([
             'columns'=>['id'=>['label'=>'شناسه'],'plan'=>['label'=>'پلن'],'state'=>['label'=>'وضعیت'],'starts'=>['label'=>'شروع'],'expires'=>['label'=>'پایان']],
             'rows'=>$rows,

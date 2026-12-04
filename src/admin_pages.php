@@ -107,7 +107,8 @@ function admin_dashboard_activity(array $range,array $query): void {
     adm_card_open([
         'title'=>'رویدادهای پنل',
         'subtitle'=>'آخرین رخدادهای امنیتی و عملیاتی این پنل، از گزارش داخلی خود پنل',
-        'actions'=>'<span class="adm-card__count">'.fa($events['total']).' رویداد</span>',
+        'actions'=>'<span class="adm-card__count">'.fa($events['total']).' رویداد</span>'
+            .adm_csv_button(adm_url('admin/export',['what'=>'audit','aq'=>$search,'aoutcome'=>$outcome,'asort'=>$sort])),
         'body_class'=>'adm-card__body adm-card__body--flush',
     ]);
     echo $filters;
@@ -146,17 +147,22 @@ function admin_page_account(array $owner,array $query): void {
     echo adm_tabs(['account'=>'اطلاعات حساب','sessions'=>'نشست‌های فعال'],$tab,url('admin/account'));
 
     if ($tab==='account') {
-        adm_card_open(['title'=>'مشخصات حساب','subtitle'=>'این مقادیر از حساب مالک در دیتابیس خوانده می‌شوند.']);
-        echo '<dl class="adm-facts">';
-        echo '<div><dt>نام کاربری</dt><dd dir="ltr" class="adm-facts__mono">'.h((string)$owner['username']).'</dd></div>';
-        echo '<div><dt>نقش</dt><dd>'.adm_badge('مالک پلتفرم','brand').'</dd></div>';
-        echo '<div><dt>تاریخ ساخت حساب</dt><dd>'.h(admin_datetime_fa((int)$owner['created_at'])).'</dd></div>';
-        echo '<div><dt>وضعیت حساب</dt><dd>'.adm_status('فعال','ok').'</dd></div>';
-        echo '<div><dt>شماره موبایل</dt><dd dir="ltr" class="adm-facts__mono">'.h(admin_phone_masked((string)$owner['phone'])).'</dd></div>';
-        echo '<div><dt>نشست این مرورگر</dt><dd>'.($currentSession!==null
-            ? adm_status('فعال تا '.admin_datetime_fa((int)$currentSession['expires_at']),'ok')
-            : adm_status('نامشخص','warn')).'</dd></div>';
-        echo '</dl>';
+        adm_card_open([
+            'title'=>'مشخصات حساب',
+            'subtitle'=>'این مقادیر از حساب مالک در دیتابیس خوانده می‌شوند.',
+            'actions'=>adm_csv_button(adm_url('admin/export',['what'=>'account'])),
+            'body_class'=>'adm-card__body adm-card__body--flush',
+        ]);
+        echo adm_facts_table([
+            'نام کاربری'=>'<span dir="ltr" class="adm-facts__mono">'.h((string)$owner['username']).'</span>',
+            'نقش'=>adm_badge('مالک پلتفرم','brand'),
+            'تاریخ ساخت حساب'=>h(admin_datetime_fa((int)$owner['created_at'])),
+            'وضعیت حساب'=>adm_status('فعال','ok'),
+            'شماره موبایل'=>'<span dir="ltr" class="adm-facts__mono">'.h(admin_phone_masked((string)$owner['phone'])).'</span>',
+            'نشست این مرورگر'=>$currentSession!==null
+                ? adm_status('فعال تا '.admin_datetime_fa((int)$currentSession['expires_at']),'ok')
+                : adm_status('نامشخص','warn'),
+        ]);
         adm_card_close();
     } else {
         $rows=[];
@@ -170,7 +176,12 @@ function admin_page_account(array $owner,array $query): void {
                 'expires'=>h(admin_datetime_fa((int)$session['expires_at'])),
             ];
         }
-        adm_card_open(['title'=>'نشست‌های فعال','subtitle'=>'هر ورود موفق یک نشست جدا می‌سازد؛ بستن مرورگر نشست را فوراً پایان نمی‌دهد.']);
+        adm_card_open([
+            'title'=>'نشست‌های فعال',
+            'subtitle'=>'هر ورود موفق یک نشست جدا می‌سازد؛ بستن مرورگر نشست را فوراً پایان نمی‌دهد.',
+            'actions'=>adm_csv_button(adm_url('admin/export',['what'=>'sessions'])),
+            'body_class'=>'adm-card__body adm-card__body--flush',
+        ]);
         echo adm_table([
             'columns'=>[
                 'session'=>['label'=>'نشست'],
@@ -181,7 +192,7 @@ function admin_page_account(array $owner,array $query): void {
             'rows'=>$rows,
             'empty'=>['title'=>'نشست فعالی نیست','message'=>'نشست این مرورگر همین حالا فعال است؛ این پیام نباید دیده شود.','icon'=>'lock'],
         ]);
-        adm_card_close();
+        adm_card_close(['body_class'=>'adm-card__body adm-card__body--flush']);
     }
 
     adm_card_open(['title'=>'خروج از حساب','subtitle'=>'نشست این مرورگر بسته می‌شود. نشست‌های دیگر تا انقضای خودشان معتبر می‌مانند.','tone'=>'quiet']);

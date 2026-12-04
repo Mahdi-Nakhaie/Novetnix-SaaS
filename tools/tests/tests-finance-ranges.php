@@ -327,7 +327,7 @@ ok(str_contains($txHtml,'tab=transactions'),'the transactions tab keeps its tab 
 echo "script — the range control is page-driven\n";
 $js=(string)file_get_contents(ROOT.'/public/assets/admin.js');
 ok(str_contains($js,'data-adm-range-endpoint'),'the script reads the endpoint from the page');
-ok(str_contains($js,'if (!rangeEndpoint) return;'),'a page without an endpoint navigates normally');
+ok(str_contains($js,'if (!window.fetch || !rangeEndpoint)'),'a page without an endpoint navigates normally');
 ok(str_contains($js,'data-adm-chart-key'),'the script updates charts by their declared key');
 ok(str_contains($js,'response.status === 400'),'an invalid custom range reloads so the page can explain it');
 ok(str_contains($js,'has_paid_orders'),'the script drives the empty notice');
