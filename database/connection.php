@@ -528,6 +528,22 @@ function db(): PDO {
             try { $db->exec('ALTER TABLE ticket_replies ADD INDEX idx_ticket_replies_admin (admin_account_id,created_at)'); } catch (Throwable $e) { }
             try { $db->exec('ALTER TABLE ticket_replies ADD UNIQUE INDEX uniq_ticket_replies_admin_request (admin_account_id,request_key)'); } catch (Throwable $e) { }
         }
+        // The dataset library keeps the compatibility verdict of each dataset it
+        // has shown, so a search does not re-list the same repository on the Hub
+        // for every reader. The table is additive; an existing database only
+        // creates it once.
+        $datasetIndexReady=false;
+        try {
+            if ($driver==='sqlite') {
+                $datasetIndexReady=(bool)$db->query("SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='workspace_dataset_index'")->fetchColumn();
+            } else {
+                $datasetIndexReady=(bool)$db->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='workspace_dataset_index'")->fetchColumn();
+            }
+        } catch (Throwable $e) { }
+        if (!$datasetIndexReady) {
+            $datasetIndexMigration=$driver==='mysql' ? '/database/migrations/028_dataset_index.mysql.sql' : '/database/migrations/028_dataset_index.sqlite.sql';
+            try { $db->exec(file_get_contents(dirname(__DIR__).$datasetIndexMigration)); } catch (Throwable $e) { error_log('Dataset index migration failed: '.get_class($e)); }
+        }
         db_widen_version_sources($db,$driver);
         glossary_backfill_legacy($db);
         glossary_seed_initial_drafts($db);

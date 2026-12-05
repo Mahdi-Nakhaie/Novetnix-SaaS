@@ -2355,7 +2355,14 @@
     const formats = Array.isArray(dataset.formats) ? dataset.formats : [];
     if (formats.length) formats.forEach(format => metadata.append(chip(format)));
     else metadata.append(chip('قالب نامشخص', 'muted'));
-    if (dataset.approximate_bytes !== null && dataset.approximate_bytes !== undefined) metadata.append(chip('حجم ' + bytesLabel(dataset.approximate_bytes)));
+    // The server lists a dataset only after reading its real files, so this
+    // chip states a checked fact, not a promise. The size is the bytes that can
+    // actually be added, not the whole repository, which can be far larger.
+    if (dataset.importable_files !== undefined && dataset.importable_files !== null) {
+      metadata.append(chip('سازگار با محیط اجرا', 'ok'));
+      metadata.append(chip(Number(dataset.importable_files).toLocaleString('fa-IR') + ' فایل قابل‌افزودن'));
+      metadata.append(chip('حجم قابل‌افزودن ' + bytesLabel(dataset.importable_bytes ?? 0)));
+    } else if (dataset.approximate_bytes !== null && dataset.approximate_bytes !== undefined) metadata.append(chip('حجم ' + bytesLabel(dataset.approximate_bytes)));
     const license = Array.isArray(dataset.license) ? dataset.license.join('، ') : dataset.license;
     metadata.append(chip('مجوز: ' + (license || 'نامشخص'), license ? '' : 'muted'));
     metadata.append(dataset.access === 'public' ? chip('دسترسی آزاد', 'ok') : chip('دسترسی محدود', 'warn'));
@@ -2392,7 +2399,7 @@
       } catch (error) { hfText(error.message + ' وضعیت دریافت‌ها را بررسی کنید؛ ارسال تکراری فایل جدید نمی‌سازد.'); }
       finally { busy = false; add.disabled = false; refreshButtons(); await hfRefresh().catch(error => hfText(error.message)); }
     });
-    hfDetail.append(add); hfText(data.files.length ? 'فایل‌ها را انتخاب کنید؛ دریافت فقط برای قالب و حجم مجاز فعال است.' : 'این دیتاست فایل کوچک و سازگار با MVP ندارد.');
+    hfDetail.append(add); hfText(data.files.length ? 'فایل‌ها را انتخاب کنید؛ دریافت فقط برای قالب و حجم مجاز فعال است.' : 'این دیتاست از زمان جست‌وجو تغییر کرده و فایل قابل‌افزودنی ندارد؛ دوباره جست‌وجو کن تا فهرست به‌روز شود.');
     // The details open below the list inside one scroll container, so bring them
     // to the reader instead of leaving the new panel under the fold.
     hfDetail.scrollIntoView({block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'});

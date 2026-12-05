@@ -93,6 +93,7 @@ db_suites=(
     "courses-catalog|tests-courses-catalog.php|COURSES_CATALOG_DB"
     "course-page|tests-course-page.php|COURSE_PAGE_DB"
     "integration-fixes|tests-integration-fixes.php|FIXES_DB"
+    "datasets|tests-datasets.php|DATASETS_DB"
     "usage|tests-usage.php|USAGE_DB"
     "state-sync|tests-state-sync.php|STATE_DB"
     "workspace-payload|tests-workspace-payload.php|PAYLOAD_DB"
@@ -128,6 +129,13 @@ for entry in "${db_suites[@]}"; do
     if ! fresh_db "$WORK/$name"; then say "  FAILED: cannot create database for $name"; FAILED=$((FAILED+1)); continue; fi
     run_suite "$name" "$TESTS/$file" "" "$var=$WORK/$name/db.sqlite"
 done
+
+# The live dataset check talks to the real Hub, so it is opt-in: it needs the
+# internet and spends the anonymous Hub quota. Its database and dataset store
+# are throwaway, and it removes both when it finishes.
+if [ "${NV_LIVE_HUB:-0}" = "1" ] && wanted datasets-live; then
+    run_suite datasets-live "$TESTS/live-datasets.php" "" "LIVE_DATASETS_DB=$WORK/datasets-live/db.sqlite"
+fi
 
 # The Support Center end to end: a real server on a loopback port, its own
 # database and sessions, and requests that go through public/index.php.

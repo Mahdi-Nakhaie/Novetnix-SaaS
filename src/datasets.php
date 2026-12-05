@@ -6,6 +6,12 @@ const HF_IMPORT_FILES = 10;
 const HF_IMPORT_SECONDS = 120;
 const HF_GLOBAL_BYTES = 536870912;
 const HF_GLOBAL_ACTIVE_IMPORTS = 8;
+// A compatibility verdict is cached per dataset, so a search costs one Hub
+// listing per dataset per window instead of one per reader. Six hours keeps the
+// answer close to the immutable revision it was checked at.
+const HF_INDEX_TTL = 21600;
+const HF_INDEX_BATCH = 6;
+const HF_INDEX_JSON_BYTES = 524288;
 
 class HfError extends RuntimeException {}
 
@@ -66,6 +72,97 @@ function hf_summary(array $info): array {
     if (!$license) $license=null;
     return ['id'=>$id,'description'=>mb_substr((string)($info['description'] ?? ''),0,2000),'source'=>'https://huggingface.co/datasets/'.$id,'formats'=>$formats,'license'=>$license,'access'=>hf_public($info)?'public':'unavailable','approximate_bytes'=>null];
 }
+// The single definition of what this runtime can take from a dataset. A file is
+// importable when it is a small text table the workspace can store and read
+// with the installed libraries: CSV, JSON or TXT, at most WS_FILE_BYTES, with a
+// content hash from the immutable revision. Everything else — parquet, images,
+// archives, LFS blobs over the ceiling — is left out here instead of being
+// offered by the library and then refused by the importer.
+function hf_importable(array $info): array {
+    $siblings=$info['siblings'] ?? [];
+    if (!is_array($siblings) || count($siblings)>1000) return ['files'=>[],'bytes'=>0,'total'=>null];
+    $files=[]; $bytes=0; $total=0; $known=true;
+    foreach ($siblings as $entry) {
+        if (!is_array($entry)) continue;
+        $path=(string)($entry['rfilename'] ?? ''); $size=$entry['size'] ?? null;
+        if (!is_int($size) || $size<0) { $known=false; continue; }
+        $total+=$size;
+        $hash=$entry['lfs']['sha256'] ?? ($entry['blobId'] ?? '');
+        $algorithm=isset($entry['lfs'])?'sha256':'git-sha1';
+        if (!ws_path($path) || strlen($path)>95 || !in_array(strtolower(pathinfo($path,PATHINFO_EXTENSION)),['csv','json','txt'],true) || $size<1 || $size>WS_FILE_BYTES || !is_string($hash) || !preg_match($algorithm==='sha256'?'/^[a-f0-9]{64}$/D':'/^[a-f0-9]{40}$/D',$hash)) continue;
+        $files[]=['path'=>$path,'size'=>$size,'hash'=>$hash,'algorithm'=>$algorithm]; $bytes+=$size;
+    }
+    return ['files'=>$files,'bytes'=>$bytes,'total'=>$known?$total:null];
+}
+// A verdict is kept per dataset for a short window so repeated searches do not
+// spend the Hub allowance on the same listing. Only the importable file list is
+// stored: access and revision are re-checked by hf_detail() before an import.
+function hf_index_read(string $id): ?array {
+    try { $row=q('SELECT revision,files_json,bytes,checked_at FROM workspace_dataset_index WHERE dataset_id=?',[$id])->fetch(); }
+    catch (Throwable $e) { return null; }
+    if (!$row || (int)$row['checked_at']<time()-HF_INDEX_TTL) return null;
+    $files=json_decode($row['files_json'],true,32);
+    if (!is_array($files)) return null;
+    return ['revision'=>(string)$row['revision'],'files'=>$files,'bytes'=>(int)$row['bytes']];
+}
+function hf_index_write(string $id,string $revision,array $listing): void {
+    $files=json_encode($listing['files'],JSON_THROW_ON_ERROR); $now=time();
+    if (db()->getAttribute(PDO::ATTR_DRIVER_NAME)==='mysql') q('INSERT INTO workspace_dataset_index(dataset_id,revision,files_json,bytes,checked_at) VALUES (?,?,?,?,?) ON DUPLICATE KEY UPDATE revision=VALUES(revision),files_json=VALUES(files_json),bytes=VALUES(bytes),checked_at=VALUES(checked_at)',[$id,$revision,$files,$listing['bytes'],$now]);
+    else q('INSERT INTO workspace_dataset_index(dataset_id,revision,files_json,bytes,checked_at) VALUES (?,?,?,?,?) ON CONFLICT(dataset_id) DO UPDATE SET revision=excluded.revision,files_json=excluded.files_json,bytes=excluded.bytes,checked_at=excluded.checked_at',[$id,$revision,$files,$listing['bytes'],$now]);
+}
+// One round of concurrent listings for the datasets a page has not checked
+// yet. A failed entry is simply absent from the answer; the caller decides
+// whether that is a transport error or one unusable dataset.
+function hf_infos(array $ids): array {
+    $ids=array_values($ids);
+    if (!$ids) return [];
+    if (!extension_loaded('curl')) throw new HfError('افزونه cURL برای اتصال Hub نصب نیست.');
+    $addresses=gethostbynamel('huggingface.co') ?: [];
+    $ip=null;
+    foreach ($addresses as $address) if (filter_var($address,FILTER_VALIDATE_IP,FILTER_FLAG_IPV4|FILTER_FLAG_GLOBAL_RANGE)) { $ip=$address; break; }
+    if ($ip===null) throw new HfError('نام منبع به نشانی عمومی معتبر تبدیل نشد.');
+    $multi=curl_multi_init(); $handles=[]; $buffers=[]; $oversize=[];
+    foreach (array_slice($ids,0,16) as $i=>$id) {
+        $url=hf_url('https://huggingface.co/api/datasets/'.$id.'?blobs=true');
+        $buffers[$i]=''; $oversize[$i]=false;
+        $ch=curl_init($url);
+        curl_setopt_array($ch,[CURLOPT_FOLLOWLOCATION=>false,CURLOPT_PROTOCOLS=>CURLPROTO_HTTPS,CURLOPT_PROXY=>'',CURLOPT_RESOLVE=>['huggingface.co:443:'.$ip],CURLOPT_CONNECTTIMEOUT=>3,CURLOPT_TIMEOUT=>10,CURLOPT_SSL_VERIFYPEER=>true,CURLOPT_SSL_VERIFYHOST=>2,CURLOPT_HTTPHEADER=>['Accept: application/json','Accept-Encoding: identity','User-Agent: Noventix-Datasets/1.0'],CURLOPT_WRITEFUNCTION=>static function($c,string $chunk) use (&$buffers,&$oversize,$i): int { if (strlen($buffers[$i])+strlen($chunk)>HF_INDEX_JSON_BYTES) { $oversize[$i]=true; return 0; } $buffers[$i].=$chunk; return strlen($chunk); }]);
+        curl_multi_add_handle($multi,$ch); $handles[$i]=$ch;
+    }
+    do {
+        $status=curl_multi_exec($multi,$active);
+        if ($active && curl_multi_select($multi,0.5)===-1) usleep(10000);
+    } while ($active && $status===CURLM_OK);
+    $out=[];
+    foreach ($handles as $i=>$ch) {
+        $ok=curl_errno($ch)===0; $code=(int)curl_getinfo($ch,CURLINFO_RESPONSE_CODE);
+        curl_multi_remove_handle($multi,$ch); curl_close($ch);
+        if (!$ok || $code!==200 || $oversize[$i]) continue;
+        $info=json_decode($buffers[$i],true,32);
+        if (is_array($info)) $out[$ids[$i]]=$info;
+    }
+    curl_multi_close($multi);
+    return $out;
+}
+function hf_compat(array $ids): array {
+    $out=[]; $miss=[];
+    foreach ($ids as $id) {
+        $cached=hf_index_read($id);
+        if ($cached!==null) { $out[$id]=['files'=>count($cached['files']),'bytes'=>$cached['bytes']]; continue; }
+        $miss[]=$id;
+    }
+    foreach (array_chunk($miss,HF_INDEX_BATCH) as $chunk) {
+        try { $infos=hf_infos($chunk); } catch (HfError $e) { continue; }
+        foreach ($chunk as $id) {
+            $info=$infos[$id] ?? null;
+            if ($info===null || ($info['id'] ?? '')!==$id || !hf_public($info)) continue;
+            $listing=hf_importable($info);
+            try { hf_index_write($id,(string)($info['sha'] ?? ''),$listing); } catch (Throwable $e) {}
+            $out[$id]=['files'=>count($listing['files']),'bytes'=>$listing['bytes']];
+        }
+    }
+    return $out;
+}
 function hf_search(string $query,int $offset=0): array {
     $query=trim($query);
     if (mb_strlen($query)<2 || mb_strlen($query)>80 || preg_match('/[\x00-\x1f]/',$query)) throw new InvalidArgumentException('جست‌وجو باید ۲ تا ۸۰ نویسه باشد.');
@@ -75,19 +172,31 @@ function hf_search(string $query,int $offset=0): array {
     // only offered when the Hub returned a full page.
     $offset=max(0,min(80,$offset));
     $want=$offset+16;
-    $rows=hf_api('?'.http_build_query(['search'=>$query,'limit'=>$want,'full'=>'true'])); $result=[];
-    foreach (array_slice($rows,$offset,16) as $row) if (is_array($row) && hf_public($row)) {
+    $rows=hf_api('?'.http_build_query(['search'=>$query,'limit'=>$want,'full'=>'true']));
+    $candidates=[];
+    foreach (array_slice($rows,$offset,16) as $row) {
+        if (!is_array($row) || !hf_public($row)) continue;
         try {
+            // The file listing decides, not the advertised tags: a dataset
+            // tagged `format:csv` can still consist of 200 GB archives, and one
+            // with no format tag can hold exactly the small CSV a reader needs.
             $summary=hf_summary($row);
-            // Only datasets that advertise a format this runtime can actually
-            // read are listed. A dataset whose files are all parquet, images or
-            // archives would be offered here and then refused by the importer,
-            // which is the dead end the library must not lead a reader into.
-            $formats=array_map('strtolower',array_map('strval',$summary['formats']));
-            if (!array_intersect($formats,['csv','json','txt'])) continue;
-            $result[]=$summary;
+            $candidates[$summary['id']]=$summary;
         } catch (InvalidArgumentException $e) { continue; }
     }
+    $compat=hf_compat(array_keys($candidates)); $result=[]; $checked=0;
+    foreach ($candidates as $id=>$summary) {
+        if (!isset($compat[$id])) continue;
+        $checked++;
+        if ($compat[$id]['files']<1) continue;
+        $summary['compatible']=true;
+        $summary['importable_files']=$compat[$id]['files'];
+        $summary['importable_bytes']=$compat[$id]['bytes'];
+        $result[]=$summary;
+    }
+    // Every candidate failing the listing check is a transport problem, not an
+    // empty answer; the reader must not be told there is nothing to find.
+    if ($candidates && $checked===0) throw new HfError('بررسی سازگاری دیتاست‌ها ممکن نشد؛ اتصال به Hub یا محدودیت درخواست را بررسی کنید.');
     return ['datasets'=>$result,'next'=>count($rows)>=$want?$offset+16:null];
 }
 function hf_detail(string $id,?string $revision=null): array {
@@ -97,19 +206,13 @@ function hf_detail(string $id,?string $revision=null): array {
     if (!hf_public($info) || ($info['id'] ?? '')!==$id) throw new InvalidArgumentException('فقط دیتاست عمومی، بدون gate و بدون نیاز به توکن مجاز است.');
     $sha=(string)($info['sha'] ?? '');
     if (!preg_match('/^[a-f0-9]{40}$/D',$sha) || ($revision!==null && $sha!==$revision)) throw new HfError('نسخه ثابت منبع مشخص نیست یا با نسخه درخواست‌شده یکسان نیست.');
-    $summary=hf_summary($info); $files=[]; $total=0; $known=true;
     $siblings=$info['siblings'] ?? [];
-    if (!is_array($siblings) || count($siblings)>1000) throw new InvalidArgumentException('فهرست این دیتاست برای MVP بیش از حد بزرگ است.');
-    foreach ($siblings as $entry) {
-        $path=(string)($entry['rfilename'] ?? ''); $size=$entry['size'] ?? null;
-        if (!is_int($size) || $size<0) $known=false; else $total+=$size;
-        $hash=$entry['lfs']['sha256'] ?? ($entry['blobId'] ?? '');
-        $algorithm=isset($entry['lfs'])?'sha256':'git-sha1';
-        if (!ws_path($path) || strlen($path)>95 || !in_array(strtolower(pathinfo($path,PATHINFO_EXTENSION)),['csv','json','txt'],true) || !is_int($size) || $size<1 || $size>WS_FILE_BYTES || !is_string($hash) || !preg_match($algorithm==='sha256'?'/^[a-f0-9]{64}$/D':'/^[a-f0-9]{40}$/D',$hash)) continue;
-        $files[]=['path'=>$path,'size'=>$size,'hash'=>$hash,'algorithm'=>$algorithm];
-    }
-    $summary['approximate_bytes']=$known?$total:null;
-    return $summary+['revision'=>$sha,'files'=>$files,'limits'=>['file_bytes'=>WS_FILE_BYTES,'import_bytes'=>HF_IMPORT_BYTES,'files'=>HF_IMPORT_FILES,'seconds'=>HF_IMPORT_SECONDS],'notice'=>'فقط فایل‌های CSV/JSON/TXT کوچک؛ تغییر مسیر به CDN خارجی پشتیبانی نمی‌شود. مجوز نمایش‌داده‌شده به معنی تضمین حقوق استفاده نیست.'];
+    if (!is_array($siblings) || count($siblings)>1000) throw new InvalidArgumentException('فهرست فایل‌های این دیتاست برای این محیط بیش از حد بزرگ است.');
+    $summary=hf_summary($info); $listing=hf_importable($info);
+    $summary['approximate_bytes']=$listing['total'];
+    $summary['importable_files']=count($listing['files']);
+    $summary['importable_bytes']=$listing['bytes'];
+    return $summary+['revision'=>$sha,'files'=>$listing['files'],'limits'=>['file_bytes'=>WS_FILE_BYTES,'import_bytes'=>HF_IMPORT_BYTES,'files'=>HF_IMPORT_FILES,'seconds'=>HF_IMPORT_SECONDS],'notice'=>'فقط فایل‌های CSV/JSON/TXT کوچک؛ تغییر مسیر به CDN خارجی پشتیبانی نمی‌شود. مجوز نمایش‌داده‌شده به معنی تضمین حقوق استفاده نیست.'];
 }
 function hf_validate_bytes(string $raw,array $file): void {
     if (strlen($raw)!==$file['size'] || strlen($raw)>WS_FILE_BYTES || !mb_check_encoding($raw,'UTF-8') || str_contains($raw,"\0")) throw new InvalidArgumentException('حجم یا محتوای UTF-8 فایل داده معتبر نیست.');
@@ -159,6 +262,9 @@ function hf_erase(array $job): void {
 }
 function hf_expire(int $owner): void {
     q("UPDATE workspace_dataset_imports SET state='failed',error='مهلت دریافت پایان یافت.' WHERE owner=? AND state='downloading' AND created<?",[$owner,time()-HF_IMPORT_SECONDS]);
+    // Verdicts that have been stale for weeks are no longer useful to anyone;
+    // the index is rebuilt on demand when such a dataset is searched again.
+    try { q('DELETE FROM workspace_dataset_index WHERE checked_at<?',[time()-HF_INDEX_TTL*28]); } catch (Throwable $e) { }
 
     foreach (q("SELECT * FROM workspace_dataset_imports WHERE owner=? AND state IN ('failed','cancelled')",[$owner])->fetchAll() as $job) {
         $dir=hf_directory($job['id']);
