@@ -240,7 +240,12 @@
   if (typeof window.addEventListener === 'function') {
     const dismiss = () => closePopup(false);
     window.addEventListener('resize', dismiss);
-    window.addEventListener('scroll', dismiss, true);
+    // A menu long enough to scroll is scrolled inside the popup itself; that
+    // scroll must not be mistaken for the page moving and close the menu.
+    window.addEventListener('scroll', event => {
+      if (openPopup && openPopup.node && openPopup.node.contains(event.target)) return;
+      dismiss();
+    }, true);
   }
 
   const CHEVRON = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14.5 6 8.5 12l6 6"/></svg>';

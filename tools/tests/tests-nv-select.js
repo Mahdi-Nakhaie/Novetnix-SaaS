@@ -46,6 +46,7 @@ function boot(markup, options = {}) {
   });
   const created = [];
   const listeners = {};
+  const windowListeners = {};
   const document = {
     body,
     documentElement: { getAttribute: () => (options.dir || 'rtl') },
@@ -66,13 +67,17 @@ function boot(markup, options = {}) {
     innerWidth: options.width || 1200,
     innerHeight: 900,
     addEventListener: () => {},
-    window: { addEventListener: () => {}, innerWidth: options.width || 1200, innerHeight: 900 },
+    window: {
+      addEventListener: (type, handler) => { (windowListeners[type] = windowListeners[type] || []).push(handler); },
+      innerWidth: options.width || 1200,
+      innerHeight: 900,
+    },
   };
   context.globalThis = context;
   context.self = context;
   vm.createContext(context);
   vm.runInContext(source, context, { filename: 'nv-select.js' });
-  return { dom, document, created, listeners, body };
+  return { dom, document, created, listeners, windowListeners, body };
 }
 
 const COMMAND_BAR = `<body class="is-panel">
@@ -160,6 +165,21 @@ console.log('\na page that is not the panel is left alone');
   const { dom, body } = boot(`<body><select id="public"><option>one</option></select></body>`);
   ok(dom.querySelectorAll('.nv-select').length === 0, 'no wrapper is added on a public page');
   ok(!body.classList.contains('nv-js'), 'and the class that hides native controls is never set');
+}
+
+console.log('\na long list scrolls inside the menu');
+{
+  const { dom, windowListeners } = boot(COMMAND_BAR);
+  const trigger = dom.querySelector('[data-nv-select-trigger]');
+  trigger.click();
+  const menu = dom.querySelector('.nv-select__menu');
+  ok(!!menu, 'the menu is open');
+  const onScroll = (windowListeners.scroll || [])[0];
+  ok(typeof onScroll === 'function', 'the page watches scroll while a menu is open');
+  onScroll({ target: menu });
+  ok(dom.querySelector('.nv-select__menu') === menu, 'scrolling the menu itself leaves it open');
+  onScroll({ target: dom.querySelector('body') });
+  ok(dom.querySelector('.nv-select__menu') === null, 'scrolling the page closes it');
 }
 
 console.log('\n----------------------------------------');

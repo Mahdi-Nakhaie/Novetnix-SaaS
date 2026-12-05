@@ -116,7 +116,12 @@
   if (window.addEventListener) {
     const dismiss = () => closePopup(false);
     window.addEventListener('resize', dismiss);
-    window.addEventListener('scroll', dismiss, true);
+    // A long list scrolls inside the menu, so a scroll that starts there must
+    // not be read as the page moving under it and close the menu.
+    window.addEventListener('scroll', event => {
+      if (openPopup && openPopup.node && openPopup.node.contains(event.target)) return;
+      dismiss();
+    }, true);
   }
 
   /* ---------- The trigger and the menu ---------- */
