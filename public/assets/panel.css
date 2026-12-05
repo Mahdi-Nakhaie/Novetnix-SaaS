@@ -4895,7 +4895,6 @@ body.nv-js.is-panel:not(.is-admin) .nv-select { position: relative; }
    field's border, padding and background wrap the trigger too, drawing a second
    square box around every dropdown. */
 body.nv-js.is-panel:not(.is-admin) .nv-select {
-  width: auto;
   min-width: 0;
   min-height: 0;
   padding: 0;
