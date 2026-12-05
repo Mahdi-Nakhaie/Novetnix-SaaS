@@ -92,12 +92,25 @@ is also printed as text.
 - `tools/test_core_schema.py` — the table count was stale (39); it now matches
   the 50 tables both engines declare, and asserts the three new tables.
 - Real behaviour on a copy of the production database (`outputs/gm_harness.php`,
-  27 checks): backfill parity, card states from real data, claim once/refuse
-  twice/refuse locked/refuse unknown, feed and read ownership, rendered page and
-  shell header.
+  35 checks): project-award and achievement-award parity, card states from real
+  data, claim once / refuse twice / refuse locked / refuse unknown, feed and read
+  ownership, rendered page and shell header, and a brand-new account's empty
+  states.
 - Concurrency (`outputs/gm_race.php`): two processes claiming the same card at
   the same instant — six runs, each with exactly one award, one `already`
   answer and one row.
+
+## Production
+
+Deployed 2026-12-05 15:55 UTC; backup `pre-gamification-20261205-155452.tar.gz`
+and `noventix-20261205-155452.sqlite`. The schema created the three tables and
+the comment index on the first request; the ledger was empty because production
+has no project completions yet. A real signed-in session then collected five
+achievements (15:56–15:57), each `POST /achievements/claim` answering 200 and
+writing exactly one ledger row; the database holds five `user_achievements`
+rows and 430 XP. A token-less POST answers 419 and writes nothing. `/`,
+`/courses`, `/projects`, `/login`, `/glossary` return 200 and
+`/dashboard/gamification` redirects to login as expected; no 5xx in the log.
 
 ## Not verified
 
