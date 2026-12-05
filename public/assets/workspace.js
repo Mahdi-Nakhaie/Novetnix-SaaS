@@ -379,7 +379,7 @@
      opens the surface that holds it and lights the matching activity item. The
      two navigations can therefore never disagree about what is on screen. */
   const sidePanes = new Set(['resources']);
-  const sideTitles = {explorer: 'فایل‌های پروژه', search: 'جست‌وجو در پروژه', resources: 'مصرف منابع'};
+  const sideTitles = {explorer: 'فایل‌های پروژه', search: 'جست‌وجو در فایل‌های پروژه', resources: 'مصرف منابع'};
   const dockTitles = {versions: 'تاریخچهٔ نسخه‌ها', datasets: 'کتابخانهٔ دیتاست'};
   const activity = Array.from(root.querySelectorAll('[data-ws-view]'));
   const sideViews = Array.from(root.querySelectorAll('[data-ws-side]'));
@@ -4906,7 +4906,7 @@
     if (!projectSearchDialog) return;
     const picked = code.value.slice(code.selectionStart, code.selectionEnd);
     if (picked && !picked.includes('\n') && picked.length <= 80) projectSearchInput.value = picked;
-    projectSearchStatus.textContent = 'فقط فایل‌های پایتون همین پروژه بررسی می‌شوند.';
+    projectSearchStatus.textContent = 'فایل‌های پایتون، نوتبوک و CSV همین پروژه بررسی می‌شوند.';
     projectSearchStatus.dataset.state = '';
     projectSearchResults.replaceChildren();
     openDialog(projectSearchDialog);
@@ -4917,7 +4917,7 @@
     const hits = Array.isArray(data.results) ? data.results : [];
     projectSearchStatus.textContent = hits.length
       ? fa(hits.length) + ' نتیجه' + (data.truncated ? ' · فهرست کوتاه شد؛ عبارت دقیق‌تری بزن' : '')
-      : 'نتیجه‌ای در فایل‌های پایتون و نوتبوک‌های پروژه یافت نشد.';
+      : 'نتیجه‌ای در کد پایتون، نوتبوک‌ها و فایل‌های CSV پروژه یافت نشد.';
     projectSearchStatus.dataset.state = hits.length ? '' : 'error';
     hits.forEach(hit => {
       const item = document.createElement('li');
@@ -4925,8 +4925,9 @@
       button.type = 'button';
       const file = document.createElement('span'); file.className = 'ws-hit-file'; file.textContent = hit.file;
       const line = document.createElement('span'); line.className = 'ws-hit-line';
-      // A notebook hit names its cell as well as the line inside it.
-      line.textContent = (hit.cell !== undefined ? 'سلول ' + fa(Number(hit.cell) + 1) + ' · ' : '') + 'خط ' + fa(hit.line);
+      // A notebook hit names its cell as well as the line inside it; a CSV is
+      // read by rows, so its hits are numbered as rows rather than code lines.
+      line.textContent = (hit.cell !== undefined ? 'سلول ' + fa(Number(hit.cell) + 1) + ' · ' : '') + (hit.kind === 'csv' ? 'سطر ' : 'خط ') + fa(hit.line);
       const text = document.createElement('span'); text.className = 'ws-hit-text'; text.textContent = hit.text;
       button.append(file, line, text);
       button.addEventListener('click', () => { closeDialog(projectSearchDialog); jumpToHit(hit); });
@@ -5540,8 +5541,9 @@
         const button = document.createElement('button'); button.type = 'button';
         const file = document.createElement('span'); file.className = 'ws-hit-file'; file.textContent = hit.file;
         const line = document.createElement('span'); line.className = 'ws-hit-line';
-      // A notebook hit names its cell as well as the line inside it.
-      line.textContent = (hit.cell !== undefined ? 'سلول ' + fa(Number(hit.cell) + 1) + ' · ' : '') + 'خط ' + fa(hit.line);
+      // A notebook hit names its cell as well as the line inside it; a CSV is
+      // read by rows, so its hits are numbered as rows rather than code lines.
+      line.textContent = (hit.cell !== undefined ? 'سلول ' + fa(Number(hit.cell) + 1) + ' · ' : '') + (hit.kind === 'csv' ? 'سطر ' : 'خط ') + fa(hit.line);
         const text = document.createElement('span'); text.className = 'ws-hit-text'; text.textContent = hit.text;
         button.append(file, line, text);
         button.addEventListener('click', () => jumpToHit(hit));

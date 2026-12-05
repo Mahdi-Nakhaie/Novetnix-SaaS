@@ -15,7 +15,8 @@ declare(strict_types=1);
  *     its editor_capability answer — DOM edits and direct calls included;
  *   · the refusal comes before the project row is read, so a Free caller
  *     cannot probe which project ids exist;
- *   · a Pro caller only ever reads their own project, and only its .py files;
+ *   · a Pro caller only ever reads their own project, and only its .py/.ipynb/.csv
+ *     files — Markdown and plain text are never searched;
  *   · saved Professional settings survive a downgrade and are read back;
  *   · the formatter is a real formatter: valid code changes, invalid code is
  *     refused with a short reason, and no project row is written;
@@ -211,7 +212,7 @@ ok(is_array($hits), 'the Pro search request completes');
 same(count($hits ?? []), 2, 'the Pro search finds every .py hit and nothing else');
 $filesHit = array_values(array_unique(array_map(static fn(array $hit): string => (string)$hit['file'], $hits ?? [])));
 sort($filesHit);
-same($filesHit, ['lib/run.py', 'main.py'], 'only the project\'s .py files are searched; the .md file is never matched');
+same($filesHit, ['lib/run.py', 'main.py'], 'only code files are searched; the .md file is never matched');
 same($hits[0]['line'] ?? null, 1, 'a hit carries its line number');
 ok(isset($hits[1]['text']) && str_contains((string)$hits[1]['text'], 'print'), 'a hit carries the matching line text');
 same($result['json']['truncated'] ?? null, false, 'a small project is not reported as truncated');
@@ -224,6 +225,36 @@ $result = request(['method' => 'GET', 'path' => 'workspace/search', 'uid' => $pr
 same($result['json']['results'] ?? [], [], 'a case-sensitive search does not match lower-case text');
 $result = request(['method' => 'GET', 'path' => 'workspace/search', 'uid' => $pro, 'get' => ['id' => (string)$proProject, 'q' => 'PRINT', 'case' => '0']]);
 same(count($result['json']['results'] ?? []), 2, 'a case-insensitive search matches regardless of case');
+// The data a project is built on is searched as well: a CSV row answers like a
+// line of code, and notes that are neither code nor data stay out of the answer.
+echo "\nCSV data is searched beside Python and notebooks\n";
+$dataProject = project($pro, [
+    'main.py' => "print('code')\n",
+    'data/sales.csv' => "city,revenue\nTehran,120\nShiraz,90\n",
+    'analysis.ipynb' => json_encode(['nbformat' => 4, 'metadata' => [], 'cells' => [
+        ['cell_type' => 'code', 'metadata' => [], 'source' => ["revenue_by_city = data\n"]],
+    ]], JSON_UNESCAPED_UNICODE),
+    'notes.md' => "revenue in markdown\n",
+    'notes.txt' => "revenue in plain text\n",
+]);
+$result = request(['method' => 'GET', 'path' => 'workspace/search', 'uid' => $pro, 'get' => ['id' => (string)$dataProject, 'q' => 'revenue']]);
+$dataHits = $result['json']['results'] ?? [];
+$dataFiles = array_values(array_unique(array_map(static fn(array $hit): string => (string)$hit['file'], $dataHits)));
+sort($dataFiles);
+same($dataFiles, ['analysis.ipynb', 'data/sales.csv'], 'a CSV row in a project with a notebook is found, and Markdown or TXT never is');
+$csvHit = null;
+foreach ($dataHits as $hit) if ($hit['file'] === 'data/sales.csv') { $csvHit = $hit; break; }
+same($csvHit['kind'] ?? null, 'csv', 'the hit says it came from a CSV, so the panel needs no guessing');
+same($csvHit['line'] ?? null, 1, 'a CSV hit carries the row it was found on');
+ok(str_contains((string)($csvHit['text'] ?? ''), 'city,revenue'), 'a CSV hit carries the matching row');
+$notebookHit = null;
+foreach ($dataHits as $hit) if ($hit['file'] === 'analysis.ipynb') { $notebookHit = $hit; break; }
+same($notebookHit['cell'] ?? null, 0, 'a notebook hit keeps naming the cell it is in');
+$result = request(['method' => 'GET', 'path' => 'workspace/search', 'uid' => $pro, 'get' => ['id' => (string)$dataProject, 'q' => 'tehran', 'case' => '0']]);
+same(count($result['json']['results'] ?? []), 1, 'a case-insensitive search finds a CSV value');
+$result = request(['method' => 'GET', 'path' => 'workspace/search', 'uid' => $pro, 'get' => ['id' => (string)$dataProject, 'q' => 'tehran', 'case' => '1']]);
+same($result['json']['results'] ?? [], [], 'a case-sensitive search respects the CSV text as written');
+
 // The scan budget is a real ceiling: a project that cannot fit it is reported as
 // truncated, and the file that would not fit is never expanded into memory. The
 // small file is named so it is reached first, which makes the assertion hold

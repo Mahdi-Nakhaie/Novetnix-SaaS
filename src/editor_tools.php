@@ -13,10 +13,13 @@ const EDITOR_SEARCH_MAX_SCAN_KB = 1024;
 const EDITOR_FORMAT_MAX_BYTES = 204800;
 const EDITOR_FORMAT_TIMEOUT = 10;
 
-// --- Search across the project's Python files -----------------------------
+// --- Search across the project's source and data files ---------------------
 // The search reads the project's own manifest through the same materializer the
 // editor uses, so the files searched are exactly the files the account can open.
 // Nothing outside the manifest is reachable: there is no path parameter at all.
+// Python modules and notebooks are searched as code; a CSV is searched by its
+// rows, so a column header or a value is found like a line of code. Text that
+// is neither of those (Markdown notes, plain TXT) is left out on purpose.
 function ws_editor_search(int $userId, array $user): never {
     // The plan is checked before the project is read, so a Free account learns
     // nothing about which project ids exist from this endpoint.
@@ -41,8 +44,12 @@ function ws_editor_search(int $userId, array $user): never {
     };
     foreach ($files as $name=>$file) {
         if (count($results)>=EDITOR_SEARCH_MAX_RESULTS) { $truncated=true; break; }
-        $notebook=str_ends_with($name,'.ipynb');
-        if (($file['kind'] ?? '')!=='file' || (!$notebook && !str_ends_with($name,'.py'))) continue;
+        // The files a reader actually works on: Python modules, notebooks and
+        // the CSV data a plot or a model is built from. Everything else in the
+        // project stays out, so a hit always points at something to edit.
+        $extension=strtolower(pathinfo($name,PATHINFO_EXTENSION));
+        $notebook=$extension==='ipynb';
+        if (($file['kind'] ?? '')!=='file' || !in_array($extension,['py','ipynb','csv'],true)) continue;
         // The encoded length is known before decoding, so a file that cannot fit
         // in what is left of the scan budget is skipped without being expanded
         // into memory first.
@@ -63,15 +70,17 @@ function ws_editor_search(int $userId, array $user): never {
                 if (!is_string($source)) continue;
                 foreach (explode("\n",$source) as $index=>$line) {
                     if (!$hit($line)) continue;
-                    $results[]=['file'=>$name,'line'=>$index+1,'cell'=>(int)$cellIndex,'text'=>$snippet($line)];
+                    $results[]=['file'=>$name,'kind'=>'ipynb','line'=>$index+1,'cell'=>(int)$cellIndex,'text'=>$snippet($line)];
                     if (count($results)>=EDITOR_SEARCH_MAX_RESULTS) { $truncated=true; break 3; }
                 }
             }
             continue;
         }
+        // A CSV is read the same way a module is: one row per line, so the
+        // header that names a column and the row that fills it are both found.
         foreach (explode("\n",$text) as $index=>$line) {
             if (!$hit($line)) continue;
-            $results[]=['file'=>$name,'line'=>$index+1,'text'=>$snippet($line)];
+            $results[]=['file'=>$name,'kind'=>$extension,'line'=>$index+1,'text'=>$snippet($line)];
             if (count($results)>=EDITOR_SEARCH_MAX_RESULTS) { $truncated=true; break; }
         }
     }

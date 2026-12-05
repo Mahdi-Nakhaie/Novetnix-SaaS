@@ -597,6 +597,22 @@ ok((px(effective($rules, '.ws-dataset-guide', 'font-size', 1440)) ?? 0) >= 16.0,
     'the terms-and-quota button is set at a readable size, not a caption');
 ok(effective($rules, '.ws-side-search label.ws-check', 'display', 1440) === 'inline-flex',
     'the case-sensitive square sits beside its text instead of above it');
+// The search field explains itself: the words that used to sit above it are its
+// placeholder, the input takes the whole width of the view, and the case switch
+// with its activation square reads underneath it.
+ok(str_contains($html, 'placeholder="جست‌وجو در کد پایتون، نوتبوک و فایل CSV"'),
+    'the search description is the placeholder inside the field');
+ok(effective($rules, '.ws-side-search__input', 'width', 1440) === '100%',
+    'the sidebar search input spans the full width of the view');
+ok(effective($rules, '.ws-editor-search__input', 'width', 1440) === '100%',
+    'the dialog search input spans the full width too');
+ok(effective($rules, '.ws-editor-search__row', 'display', 1440) === 'grid',
+    'the dialog stacks the case switch under its input instead of beside it');
+ok(!str_contains($html, '<span>متن جست‌وجو</span>'),
+    'no caption repeats the placeholder above the dialog field');
+ok(str_contains($html, 'data-ws-editor-search-case') && str_contains($html, 'data-ws-side-search-case'),
+    'both search views keep their case-sensitivity switch');
+ok(str_contains($html, 'حساس به حروف بزرگ و کوچک'), 'and the switch is named in full');
 
 // ── 7j. version history has both of its routes ────────────────────────────
 echo "\nversion history opens from the dock and from the rail, onto one pane\n";

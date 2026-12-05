@@ -1265,6 +1265,10 @@ body.nv-js.is-panel .ws-toolbar .nv-select__caret svg{width:14px;height:14px}
 .ws-editor-dialog__form{display:grid;gap:.6rem;padding:1rem 1.1rem 1.1rem}
 .ws-editor-dialog__form h2{margin:0;font-size:1.1875rem}
 .ws-editor-dialog__row{display:flex;gap:.8rem;flex-wrap:wrap;align-items:flex-end}
+.ws-editor-search__row{display:grid;gap:.55rem;min-width:0}
+.ws-editor-search__input{width:100%;min-width:0;box-sizing:border-box;min-height:44px;padding:.45rem .65rem;border:1px solid var(--ws-line-strong);border-radius:var(--ws-radius-sm);background:var(--ws-surface);color:var(--ws-text);font-family:Estedad,Vazirmatn,var(--ws-font-ui);font-size:1rem;text-align:right}
+.ws-editor-search__input::placeholder{font-family:Estedad,Vazirmatn,var(--ws-font-ui);color:var(--ws-muted);opacity:1;text-align:right}
+.ws-editor-search__case{justify-self:start;color:var(--ws-text-2);font-size:0.9375rem}
 .ws-editor-dialog__field{display:grid;gap:.25rem;font-size:0.9375rem;color:var(--ws-text-2)}
 .ws-editor-dialog__field input,.ws-editor-dialog__field select{padding:.35rem .5rem;border:1px solid var(--ws-line);border-radius:6px;background:var(--ws-surface);color:var(--ws-text);font:inherit}
 .ws-editor-dialog__field input[dir=ltr]{font-family:ui-monospace,monospace}
