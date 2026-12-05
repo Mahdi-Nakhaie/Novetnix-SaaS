@@ -6478,15 +6478,15 @@ body.is-panel:not(.is-admin) .pn-top-meta {
   position: absolute;
   top: 2px;
   inset-inline-end: 2px;
-  min-width: 18px;
-  height: 18px;
-  padding-inline: 4px;
+  min-width: 20px;
+  height: 20px;
+  padding-inline: 5px;
   display: inline-grid;
   place-items: center;
   border-radius: 999px;
   background: var(--nv-danger);
   color: #fff;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 800;
   line-height: 1;
   box-shadow: 0 0 0 2px var(--pn-surface);
@@ -6906,7 +6906,7 @@ body.is-panel:not(.is-admin) .panel-heading--display p { font-size: 1.125rem; }
   padding: 0.05rem 0.5rem;
   border-radius: 6px;
   background: var(--pn-line-soft);
-  color: var(--pn-muted);
+  color: var(--pn-ink-2);
   font-size: 0.875rem;
   font-weight: 800;
   line-height: 1.8;

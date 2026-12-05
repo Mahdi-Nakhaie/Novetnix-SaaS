@@ -83,22 +83,48 @@ fewer than two points of data shows an explanatory empty state instead of a row
 of zeroes. Bars are painted from `data-value` by `panel.js`, so the percentage
 is also printed as text.
 
+### Refinement pass (copy, type, hover)
+
+- The card field is labelled «معیار تکمیل» everywhere (card, disabled-button
+  tooltip, section lead, claim error, achievement notification). Each card now
+  carries two different facts: the description motivates, the criterion states
+  a number or a time window (`tools/test_gamification.py` asserts they are never
+  equal or nested and that every criterion contains a digit).
+- The progress page sets its own type steps under `.gm` — figures at 40–50px,
+  labels at 17px, hints and axes at 16px, chart titles at 26px — and its page
+  title uses the new optional `panel_head(..., $variant)` with
+  `.panel-heading--display`; no other panel page changes size. Mobile drops the
+  figure step to 36px and keeps the chart labels at 13px.
+- Hover is a surface change: a faded tint layer (`::after`, because gradients
+  are not animatable), a soft shadow, a 4px lift and a scaled icon. Locked cards
+  get a neutral raised surface and no accent; in-progress cards brighten the
+  meter; claimable cards scale the XP figure and deepen the button shadow;
+  claimed cards ring the gold icon. All of it is inside
+  `@media (hover: hover) and (pointer: fine)`, with `:focus-within` giving
+  keyboard users the same surface, and `prefers-reduced-motion` removing every
+  transform. The card keeps its box size, so nothing around it moves.
+
 ## Tests
 
-- `tools/test_gamification.py` — 37 checks: catalogue shape, ledger-only totals,
-  claim ordering and locking, request shape, CSRF placement, schema constraints,
-  migration idempotency, header order, accessible names, page copy, empty
-  states, scripted claim, CSS and icons.
+- `tools/test_gamification.py` — 46 checks: catalogue shape and copy, ledger-only
+  totals, claim ordering and locking, request shape, CSRF placement, schema
+  constraints, migration idempotency, header order, accessible names, page copy,
+  empty states, scripted claim, the `.gm` type scale, the per-state hover rules
+  and the reduced-motion block.
 - `tools/test_core_schema.py` — the table count was stale (39); it now matches
   the 50 tables both engines declare, and asserts the three new tables.
 - Real behaviour on a copy of the production database (`outputs/gm_harness.php`,
-  35 checks): project-award and achievement-award parity, card states from real
+  39 checks): project-award and achievement-award parity, card states from real
   data, claim once / refuse twice / refuse locked / refuse unknown, feed and read
-  ownership, rendered page and shell header, and a brand-new account's empty
-  states.
+  ownership, rendered page and shell header, the «معیار تکمیل» label on every
+  card, the copy split and a brand-new account's empty states.
 - Concurrency (`outputs/gm_race.php`): two processes claiming the same card at
   the same instant — six runs, each with exactly one award, one `already`
   answer and one row.
+- `tools/tests/tests-responsive-audit.php` — 617 cascade checks at
+  320/375/430/768/1024/1366/1440, all passing, including the 13px literal floor
+  (the bell badge moved from 12px to 13px).
+- `tools/tests/test_design_system.py` — 32 checks, all passing.
 
 ## Production
 
@@ -112,9 +138,17 @@ rows and 430 XP. A token-less POST answers 419 and writes nothing. `/`,
 `/courses`, `/projects`, `/login`, `/glossary` return 200 and
 `/dashboard/gamification` redirects to login as expected; no 5xx in the log.
 
+The refinement pass was deployed 2026-12-05 16:24 UTC (backup
+`/var/backups/noventix/refine-20261205-162357.tar.gz`): `php -l` clean on all
+four files, the 39-check harness green on a copy of the production database,
+`/assets/panel.css` serving the new rules at 200, and the responsive audit at
+617/617 against the deployed stylesheet. No schema or data change was involved.
+
 ## Not verified
 
 Browser automation is prohibited here, so layout, hover states and the bell's
 animation were not observed in a browser. The strongest substitute used was the
-server-rendered markup (structure, order, ARIA attributes, data hooks) and the
-script's syntax check; visual acceptance is **not** claimed.
+server-rendered markup (structure, order, ARIA attributes, data hooks), the
+cascade audit at seven widths, and the script's syntax check; visual acceptance
+is **not** claimed.
+
