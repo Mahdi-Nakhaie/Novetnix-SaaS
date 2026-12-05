@@ -95,7 +95,7 @@ function ws_manifest(mixed $files,?int $fileLimit=null,?int $projectLimit=null):
     return ['files'=>$clean,'json'=>json_encode((object)$clean,JSON_THROW_ON_ERROR),'bytes'=>$bytes];
 }
 function ws_owned(int $userId,int $projectId,bool $includeDeleted=false): array {
-    $row=q('SELECT w.*,p.user_id,p.catalog_index FROM project_workspaces w JOIN projects p ON p.id=w.project_id WHERE p.id=? AND p.user_id=?',[$projectId,$userId])->fetch();
+    $row=q('SELECT w.*,p.user_id,p.catalog_index,p.created_at AS project_created_at FROM project_workspaces w JOIN projects p ON p.id=w.project_id WHERE p.id=? AND p.user_id=?',[$projectId,$userId])->fetch();
     if (!$row || (!$includeDeleted && $row['deleted_at']!==null)) ws_fail('پروژه پیدا نشد.',404);
     return $row;
 }
@@ -609,7 +609,11 @@ function ws_get(string $path): never {
         // would refuse or hide what it would allow.
         $liveProjects=(int)q('SELECT COUNT(*) FROM project_workspaces w JOIN projects p ON p.id=w.project_id WHERE p.user_id=? AND w.deleted_at IS NULL',[$userId])->fetchColumn();
         $usage=ws_usage_snapshot($u,$userId);
-        ws_reply(200,['id'=>(int)$row['project_id'],'pending_run'=>$pending?:null,'revision'=>(int)$row['revision'],'title'=>$row['title'],'files'=>(object)$material,'dataset_paths'=>array_keys(hf_refs((int)$row['project_id'])),'entrypoint'=>$row['entrypoint'] ?? 'main.py','challenge'=>lp_challenge(lp_definition((int)$row['catalog_index']),$userId),'multi_file'=>entitlement_multi_file_detail($u,$sources),'runner_ready'=>ws_runner_ready(),'plan'=>entitlement_current($u),'capabilities'=>entitlement_workspace_capabilities($u),'editor'=>editor_bundle($u)+['formatter_ready'=>editor_formatter_ready()],'budget'=>entitlement_run_budget($u,$userId),'plan_status'=>ws_plan_status($u,$userId),'versions'=>entitlement_versions_detail($u),'terminal'=>entitlement_terminal_detail($u),'usage'=>$usage,'projects'=>['open'=>$liveProjects,'limit'=>ws_limits($u)['projects']]]);
+        // The settings panel reads the project's own identity from here rather
+        // than from the URL: the type is the catalogue's, the entry is the file
+        // the project really opens on, and the dates are the rows' own.
+        $notebookPath=$row['catalog_index']!==null && isset(PROJECTS[(int)$row['catalog_index']-100]) ? lp_notebook_path(PROJECTS[(int)$row['catalog_index']-100]) : '';
+        ws_reply(200,['id'=>(int)$row['project_id'],'pending_run'=>$pending?:null,'revision'=>(int)$row['revision'],'title'=>$row['title'],'files'=>(object)$material,'dataset_paths'=>array_keys(hf_refs((int)$row['project_id'])),'entrypoint'=>$row['entrypoint'] ?? 'main.py','project_type'=>$notebookPath!==''?'notebook':'python','notebook_path'=>$notebookPath,'created_at'=>$row['project_created_at'],'updated_at'=>$row['updated_at'],'challenge'=>lp_challenge(lp_definition((int)$row['catalog_index']),$userId),'multi_file'=>entitlement_multi_file_detail($u,$sources),'runner_ready'=>ws_runner_ready(),'plan'=>entitlement_current($u),'capabilities'=>entitlement_workspace_capabilities($u),'editor'=>editor_bundle($u)+['formatter_ready'=>editor_formatter_ready()],'budget'=>entitlement_run_budget($u,$userId),'plan_status'=>ws_plan_status($u,$userId),'versions'=>entitlement_versions_detail($u),'terminal'=>entitlement_terminal_detail($u),'usage'=>$usage,'projects'=>['open'=>$liveProjects,'limit'=>ws_limits($u)['projects']]]);
     } catch (WsRestoreRefused $e) { ws_reply($e->status,['error'=>$e->getMessage(),'code'=>$e->reason]); }
     catch (EditorCapabilityRefused $e) { ws_reply(403,['error'=>$e->getMessage(),'code'=>'editor_capability']); }
     catch (WsHistoryRefused $e) { ws_fail($e->getMessage(),$e->status); }

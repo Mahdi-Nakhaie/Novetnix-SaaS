@@ -445,7 +445,7 @@ body.is-panel .panel-body:has(> .ws-shell)>.ws-shell{flex:1 1 auto;min-height:0}
 .ws-entry-note{flex:1 1 16rem;min-width:0;margin:0;font-size:0.875rem;line-height:1.7;color:var(--ws-muted)}
 .ws-entry-note[data-state=ready]{color:var(--ws-ok)}
 .ws-entry-note[data-state=limited]{color:#6B4C00}
-.ws-guide{padding:.55rem .9rem;border-top:1px solid var(--ws-line);background:var(--ws-accent-soft);font-size:0.875rem;color:var(--ws-text-2);max-height:11rem;overflow:auto}
+.ws-guide{padding:.6rem .95rem;border-top:1px solid var(--ws-line);background:var(--ws-accent-soft);font-size:0.875rem;line-height:1.9;color:var(--ws-text-2);max-height:13.5rem;overflow:auto}
 .ws-shell .ws-guide summary{cursor:pointer;font-weight:700;color:#5A3F00;min-height:24px}
 .ws-guide ul{margin:.4rem 0;padding-inline-start:1.2rem}
 .ws-guide p{margin:.3rem 0}
@@ -1502,6 +1502,16 @@ body.nv-js.is-panel .ws-toolbar .nv-select__caret svg{width:14px;height:14px}
 .ws-project-dialog__facts dt{font-size:0.875rem;color:var(--ws-muted)}
 .ws-project-dialog__facts dd{margin:0;font-weight:600;font-size:0.875rem;overflow-wrap:anywhere}
 .ws-project-dialog__note{margin:0;font-size:0.875rem;line-height:1.9;color:var(--ws-muted)}
+.ws-settings-block{display:grid;gap:var(--ws-space-2)}
+.ws-settings-block h3{margin:0;font-size:1rem;color:var(--ws-text)}
+.ws-fact-copy{display:flex;align-items:center;gap:.45rem;flex-wrap:wrap}
+.ws-fact-copy code{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:0.875rem;color:var(--ws-text)}
+.ws-copy-btn{min-height:28px;padding:.15rem .55rem;border:1px solid var(--ws-line-strong);border-radius:6px;background:var(--ws-surface);color:var(--ws-text-2);font:inherit;font-size:0.875rem;cursor:pointer}
+.ws-copy-btn:hover{border-color:var(--ws-primary-line);background:var(--ws-primary-soft);color:var(--ws-primary-strong)}
+.ws-copy-btn[data-state=done]{border-color:var(--ws-ok-line,#1E7A45);color:#1E7A45}
+.ws-settings-libs{border:1px solid var(--ws-line);border-radius:var(--ws-radius-sm);background:var(--ws-sunken);padding:.45rem .7rem}
+.ws-settings-libs summary{cursor:pointer;font-size:0.875rem;color:var(--ws-text-2)}
+.ws-settings-libs p{margin:.4rem 0 0;font:0.875rem/1.8 ui-monospace,monospace;color:var(--ws-text-2);overflow-wrap:anywhere;max-height:9rem;overflow:auto}
 .ws-project-dialog__danger{display:grid;gap:var(--ws-space-2);padding:var(--ws-space-3);border:1px solid var(--ws-danger-line);border-radius:var(--ws-radius);background:var(--ws-danger-soft)}
 .ws-project-dialog__danger h3{margin:0;font-size:1.0625rem;color:var(--ws-danger)}
 .ws-project-dialog__danger p{margin:0;font-size:0.875rem;line-height:1.9;color:#7A1D14}

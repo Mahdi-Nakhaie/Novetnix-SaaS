@@ -48,6 +48,13 @@ foreach (['free','pro'] as $index=>$plan) {
     same((int)$data['id'],$pid,'the payload is for the requested project');
     truthy(isset($data['files']['main.py']),'the file manifest is included');
     foreach (['plan','capabilities','budget','versions','terminal','usage','projects','plan_status'] as $key) truthy(array_key_exists($key,$data),"the payload carries $key");
+    // The settings panel reads the project's identity from the payload: its
+    // type, its entry file and the two dates its rows really hold.
+    foreach (['project_type','entrypoint','created_at','updated_at'] as $key) truthy(array_key_exists($key,$data),"the payload carries $key");
+    same($data['project_type'],'python','a plain project is a Python project');
+    same($data['entrypoint'],'main.py','the entry file is the one the project opens on');
+    truthy((string)$data['created_at']!=='','the creation date is read from the project row');
+    truthy((string)$data['updated_at']!=='','the last edit date is read from the workspace row');
     // Limits are the entitlement values, not invented ones.
     $caps=entitlement_workspace_capabilities($user);
     same($data['capabilities'],$caps,'capabilities match the entitlement function');

@@ -614,6 +614,26 @@ ok(str_contains($html, 'data-ws-editor-search-case') && str_contains($html, 'dat
     'both search views keep their case-sensitivity switch');
 ok(str_contains($html, 'حساس به حروف بزرگ و کوچک'), 'and the switch is named in full');
 
+// ── 7i-2. project settings are real, read-only facts ──────────────────────
+echo "\nproject settings show the project's own identity and ceilings\n";
+$settingsPane = '';
+if (preg_match('~<dialog[^>]*data-ws-project-dialog.*?</dialog>~s', $html, $m)) $settingsPane = $m[0];
+ok($settingsPane !== '', 'the settings dialog is rendered');
+ok(str_contains($settingsPane, 'data-ws-project-id'), 'the project id is shown');
+ok(str_contains($settingsPane, 'data-ws-copy-project-id'), 'and can be copied');
+ok(str_contains($settingsPane, 'data-ws-project-storage'), 'the used storage is shown');
+ok(str_contains($settingsPane, 'data-ws-project-projects'), 'the active project count is shown');
+ok(str_contains($settingsPane, 'data-ws-project-filelimit'), 'the per-file ceiling is shown');
+ok(str_contains($settingsPane, 'data-ws-project-runner') && str_contains($settingsPane, 'data-ws-project-python'),
+    'the runtime and Python version are shown');
+ok(str_contains($settingsPane, 'data-ws-project-packages'), 'the installed libraries are reachable');
+ok(str_contains($settingsPane, 'تاریخ ایجاد') && str_contains($settingsPane, 'آخرین ویرایش'),
+    'the creation and last-edit dates are shown');
+ok(!preg_match('~data-ws-project-dialog.*?<(?:a|button)[^>]*(?:courses#plans|upgrade|ارتقا)~s', $settingsPane),
+    'the settings panel offers no plan upgrade control of its own');
+ok(effective($rules, '.ws-project-dialog__facts', 'display', 1440) === 'grid',
+    'the facts lay out in a grid, so a narrow dialog wraps instead of overflowing');
+
 // ── 7j. version history has both of its routes ────────────────────────────
 echo "\nversion history opens from the dock and from the rail, onto one pane\n";
 $dockTabVersions = str_contains($dockTabs, 'data-ws-bt="versions"');

@@ -743,6 +743,9 @@
   let openCommitDialog = null;
   let multiFileState = null, runBudget = null, planInfo = null, capabilities = null, planStatus = null;
   let usageSnapshot = null, usageAt = 0, versionPolicy = null, terminalPolicy = null, projectCounts = null;
+  // What the settings panel reports about the runtime: the probe's own answer
+  // and the last kernel state the notebook module announced.
+  let runtimeInfo = null, lastKernelState = '';
   let challengeInfo = null;
   // The file the server says this project is graded on. The assessment button
   // always uses it, never the file open in the pane: a notebook challenge is
@@ -1443,6 +1446,10 @@
   };
   root.addEventListener('ws:kernel-warm', event => {
     const kernel = event.detail && event.detail.kernel;
+    if (kernel && kernel.state) {
+      lastKernelState = String(kernel.state);
+      if (projectDialog && projectDialog.open) renderProjectSettings();
+    }
     const chip = root.querySelector('[data-ws-kernel]');
     if (!chip || !kernel) return;
     const value = String(kernel.state || 'stopped');
@@ -1464,6 +1471,8 @@
     if (!runner) { renderRuntimeState('', 'offline'); return; }
     renderRuntimeState('', 'checking');
     request('/workspace/runtime').then(runtime => {
+      runtimeInfo = runtime;
+      if (projectDialog && projectDialog.open) renderProjectSettings();
       renderRuntimeState('Python ' + runtime.python + ' | ' + Object.entries(runtime.packages).map(([name, version]) => name + '==' + version).join(' | '), 'ready');
     }).catch(error => {
       runner = false; renderRuntimeState('', 'offline'); refreshButtons();
@@ -5321,9 +5330,45 @@
   const projectDialog = root.querySelector('[data-ws-project-dialog]');
   function openProjectDialog() {
     if (!projectDialog) return;
+    renderProjectSettings();
     showDialogNode(projectDialog);
     projectDialog.querySelector('[data-ws-project-dialog-close]')?.focus();
   }
+  // The settings panel repeats the server's figures instead of keeping its own:
+  // the plan, the storage and the ceilings come from the payload the workspace
+  // already loaded, and the runtime facts from the probe. A value that has not
+  // arrived yet reads as a dash, never as a guess.
+  function renderProjectSettings() {
+    if (!projectDialog) return;
+    const set = (selector, text) => { const node = projectDialog.querySelector(selector); if (node) node.textContent = text; };
+    const usage = usageSnapshot || {};
+    const plan = (planInfo && planInfo.plan) || usage.plan || '';
+    set('[data-ws-project-plan]', plan === 'pro' ? 'پرو (Pro)' : plan === 'free' ? 'رایگان (Free)' : '—');
+    const readOnly = Boolean((planStatus || {}).read_only);
+    set('[data-ws-project-state]', readOnly ? 'محدود — مصرف بیش از سقف پلن' : 'فعال');
+    const storage = usage.storage || {};
+    set('[data-ws-project-storage]', Number.isFinite(storage.used) && Number.isFinite(storage.limit) ? bytesLabel(storage.used) + ' از ' + bytesLabel(storage.limit) : '—');
+    const projects = usage.projects || {};
+    set('[data-ws-project-projects]', Number.isFinite(projects.active) && Number.isFinite(projects.limit) ? fa(projects.active) + ' از ' + fa(projects.limit) : '—');
+    const file = usage.file || {};
+    set('[data-ws-project-filelimit]', Number.isFinite(file.limit) ? bytesLabel(file.limit) : '—');
+    set('[data-ws-project-runner]', runner ? 'در دسترس' : 'در دسترس نیست');
+    set('[data-ws-project-python]', runtimeInfo && runtimeInfo.python ? String(runtimeInfo.python) : '—');
+    set('[data-ws-project-packages]', runtimeInfo && runtimeInfo.packages ? Object.entries(runtimeInfo.packages).map(([name, version]) => name + '==' + version).join(' · ') : 'در دسترس نیست');
+    const kernelNode = projectDialog.querySelector('[data-ws-project-kernel]');
+    if (kernelNode) kernelNode.textContent = lastKernelState ? (KERNEL_LABELS[lastKernelState] || lastKernelState).replace('هسته: ', '') : '—';
+  }
+  // The identifier is a fact a reader may need to paste elsewhere, so the copy
+  // is a real clipboard write with a visible acknowledgement; a browser without
+  // the API says so instead of pretending.
+  projectDialog?.querySelector('[data-ws-copy-project-id]')?.addEventListener('click', event => {
+    const button = event.currentTarget;
+    const id = (projectDialog.querySelector('[data-ws-project-id]')?.textContent || '').trim().replace(/^#/, '');
+    const done = () => { button.textContent = 'کپی شد'; button.dataset.state = 'done'; setTimeout(() => { button.textContent = 'کپی'; delete button.dataset.state; }, 1600); };
+    const failed = () => message('کپی شناسه در این مرورگر ممکن نشد؛ شناسه را دستی انتخاب کنید.');
+    if (navigator.clipboard?.writeText) navigator.clipboard.writeText(id).then(done, failed);
+    else failed();
+  });
   root.querySelectorAll('[data-ws-project-dialog-close]').forEach(button => button.addEventListener('click', () => hideDialogNode(projectDialog)));
   projectDialog?.addEventListener('click', event => { if (event.target === projectDialog) hideDialogNode(projectDialog); });
 

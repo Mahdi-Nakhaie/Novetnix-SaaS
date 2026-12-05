@@ -12,7 +12,7 @@ require_once __DIR__.'/project_productivity_views.php';
 require_once __DIR__.'/icons.php';
 
 function ws_assets(): void {
-    echo '<link rel="stylesheet" href="/assets/workspace.css?v=63"><script src="/assets/workspace.js?v=72" defer></script><script src="/assets/notebook.js?v=6" defer></script>';
+    echo '<link rel="stylesheet" href="/assets/workspace.css?v=64"><script src="/assets/workspace.js?v=73" defer></script><script src="/assets/notebook.js?v=6" defer></script>';
 }
 
 // The notebook is a way of editing a .ipynb file, not a second workspace: it
@@ -741,9 +741,44 @@ function ws_editor(array $u,int $id): void {
     echo '<div class="ws-pane ws-pane--gallery" id="ws-pane-charts" role="tabpanel" aria-labelledby="ws-tab-charts" data-ws-pane="charts" hidden><div class="ws-gallery" data-ws-gallery="charts"><header class="ws-gallery__head"><div class="ws-gallery__title"><span class="ws-micro-label">CHARTS</span><h2>نمودارهای پروژه</h2><p>هر فایلی که در <code dir="ltr">outputs/charts/</code> ذخیره شود اینجا فهرست می‌شود. نمودار بازمانده از هر اجرا خودکار در همین پوشه ذخیره می‌شود.</p></div><div class="ws-gallery__tools"><p class="ws-gallery__status" role="status" aria-live="polite" data-ws-gallery-status="charts"></p><button type="button" class="ws-tool" data-ws-gallery-refresh="charts">به‌روزرسانی</button></div></header><div class="ws-gallery__grid" data-ws-gallery-grid="charts"></div><div class="ws-gallery__empty" data-ws-gallery-empty="charts" hidden><span class="ws-gallery__empty-icon" aria-hidden="true">'.panel_icon('chart',26).'</span><h3>هنوز نموداری ذخیره نشده است</h3><p>با <code dir="ltr">plt.savefig("outputs/charts/chart.png")</code> نمودار را ذخیره کن، یا یک نمودار باز را در اجرا نگه دار تا خودکار همان‌جا ذخیره شود.</p></div></div></div>';
     echo '</div></section>';
 
-    // Project settings. The destructive action keeps its own section and a real
-    // confirmation dialog naming the project; deleting is not a UI simulation.
-    echo '<dialog class="ws-project-dialog" data-ws-project-dialog aria-labelledby="ws-project-dialog-title"><div class="ws-project-dialog__form"><header class="ws-project-dialog__head"><div><span class="ws-micro-label">PROJECT SETTINGS</span><h2 id="ws-project-dialog-title">'.h($name).'</h2></div><button type="button" class="ws-icon-btn" data-ws-project-dialog-close aria-label="بستن تنظیمات پروژه">✕</button></header><dl class="ws-project-dialog__facts"><div><dt>پروژه</dt><dd>'.h($name).'</dd></div><div><dt>شناسه</dt><dd dir="ltr">#'.(int)$id.'</dd></div><div><dt>پلن</dt><dd>'.h(entitlement_effective_plan($u)).'</dd></div></dl><p class="ws-project-dialog__note">ذخیره، اجرا و تاریخچه از همین محیط انجام می‌شود؛ این بخش فقط تنظیمات و مدیریت پروژه است.</p><section class="ws-project-dialog__danger" data-ws-danger aria-labelledby="ws-danger-title"><h3 id="ws-danger-title">حذف پروژه</h3><p>حذف به سطل بازیافت منتقل می‌کند؛ بازیابی از فهرست پروژه‌ها ممکن است. حذف دائمی هم از همان فهرست، روی پروژه‌های سطل بازیافت انجام می‌شود.</p><button type="button" class="ws-tool ws-tool--danger" data-ws-action="delete" disabled>انتقال پروژه به سطل بازیافت</button></section></div></dialog>';
+    // Project settings. Everything shown here is read from the project's own
+    // rows and the account's entitlements: the identity, the plan's real
+    // ceilings, the storage the account actually uses, and the runtime the
+    // server really has. The only action is the destructive one, which keeps
+    // its own section and a real confirmation dialog naming the project.
+    $settingsNotebook=$definition ? lp_notebook_path($definition) : '';
+    $settingsEntry=trim((string)($row['entrypoint'] ?? 'main.py')) ?: 'main.py';
+    $settingsDate=static function(string $utc): string {
+        if ($utc==='') return '—';
+        return function_exists('jdate') ? jdate($utc) : gmdate('Y-m-d',strtotime($utc.' UTC') ?: time());
+    };
+    $settingsCreated=$settingsDate((string)($row['project_created_at'] ?? ''));
+    $settingsUpdated=$settingsDate((string)($row['updated_at'] ?? ''));
+    echo '<dialog class="ws-project-dialog" data-ws-project-dialog aria-labelledby="ws-project-dialog-title"><div class="ws-project-dialog__form">'
+        .'<header class="ws-project-dialog__head"><div><span class="ws-micro-label">PROJECT SETTINGS</span><h2 id="ws-project-dialog-title">'.h($name).'</h2></div><button type="button" class="ws-icon-btn" data-ws-project-dialog-close aria-label="بستن تنظیمات پروژه">✕</button></header>'
+        .'<section class="ws-settings-block" aria-labelledby="ws-settings-general"><h3 id="ws-settings-general">اطلاعات پروژه</h3><dl class="ws-project-dialog__facts">'
+        .'<div><dt>نام پروژه</dt><dd>'.h($name).'</dd></div>'
+        .'<div><dt>شناسهٔ پروژه</dt><dd class="ws-fact-copy"><code dir="ltr" data-ws-project-id>#'.(int)$id.'</code><button type="button" class="ws-copy-btn" data-ws-copy-project-id aria-label="کپی شناسهٔ پروژه" title="کپی شناسهٔ پروژه">کپی</button></dd></div>'
+        .'<div><dt>نوع پروژه</dt><dd>'.($settingsNotebook!=='' ? 'نوتبوک پایتون' : 'پروژهٔ پایتون').'</dd></div>'
+        .'<div><dt>فایل اجرا</dt><dd dir="ltr">'.h($settingsEntry).'</dd></div>'
+        .'<div><dt>تاریخ ایجاد</dt><dd>'.h($settingsCreated).'</dd></div>'
+        .'<div><dt>آخرین ویرایش</dt><dd>'.h($settingsUpdated).'</dd></div>'
+        .'</dl></section>'
+        .'<section class="ws-settings-block" aria-labelledby="ws-settings-plan"><h3 id="ws-settings-plan">پلن و سهمیه</h3><dl class="ws-project-dialog__facts">'
+        .'<div><dt>پلن</dt><dd data-ws-project-plan>'.h(entitlement_effective_plan($u)).'</dd></div>'
+        .'<div><dt>وضعیت اشتراک</dt><dd data-ws-project-state>—</dd></div>'
+        .'<div><dt>فضای مصرف‌شده</dt><dd data-ws-project-storage>—</dd></div>'
+        .'<div><dt>پروژه‌های فعال</dt><dd data-ws-project-projects>—</dd></div>'
+        .'<div><dt>سقف هر فایل</dt><dd data-ws-project-filelimit>—</dd></div>'
+        .'</dl><p class="ws-project-dialog__note">این اعداد فقط خواندنی‌اند و از سرور خوانده می‌شوند؛ تغییر پلن از صفحهٔ پلن‌ها انجام می‌شود.</p></section>'
+        .'<section class="ws-settings-block" aria-labelledby="ws-settings-env"><h3 id="ws-settings-env">محیط اجرا</h3><dl class="ws-project-dialog__facts">'
+        .'<div><dt>سرویس اجرا</dt><dd data-ws-project-runner>—</dd></div>'
+        .'<div><dt>نسخهٔ پایتون</dt><dd dir="ltr" data-ws-project-python>—</dd></div>'
+        .($settingsNotebook!=='' ? '<div><dt>وضعیت کرنل</dt><dd data-ws-project-kernel>—</dd></div>' : '')
+        .'</dl><details class="ws-settings-libs"><summary>کتابخانه‌های نصب‌شده</summary><p dir="ltr" data-ws-project-packages>—</p></details></section>'
+        .'<p class="ws-project-dialog__note">ذخیره، اجرا و تاریخچه از همین محیط انجام می‌شود؛ این بخش فقط اطلاعات و مدیریت پروژه است.</p>'
+        .'<section class="ws-project-dialog__danger" data-ws-danger aria-labelledby="ws-danger-title"><h3 id="ws-danger-title">حذف پروژه</h3><p>حذف به سطل بازیافت منتقل می‌کند؛ بازیابی از فهرست پروژه‌ها ممکن است. حذف دائمی هم از همان فهرست، روی پروژه‌های سطل بازیافت انجام می‌شود.</p><button type="button" class="ws-tool ws-tool--danger" data-ws-action="delete" disabled>انتقال پروژه به سطل بازیافت</button></section>'
+        .'</div></dialog>';
     echo '<dialog class="ws-project-dialog ws-project-dialog--confirm" data-ws-delete-dialog aria-labelledby="ws-delete-title"><form method="dialog" class="ws-project-dialog__form"><h2 id="ws-delete-title">انتقال «'.h($name).'» به سطل بازیافت؟</h2><p class="ws-project-dialog__note">این پروژه از میزکار خارج می‌شود. بازیابی از فهرست پروژه‌ها ممکن است و نسخه‌ها و کامیت‌های ثبت‌شده پاک نمی‌شوند.</p><p class="ws-delete-result" data-ws-delete-result role="status" aria-live="assertive" hidden></p><div class="ws-project-dialog__actions"><button type="submit" value="cancel" class="ws-tool" data-ws-delete-cancel>انصراف</button><button type="button" class="ws-tool ws-tool--danger" data-ws-delete-confirm>انتقال به سطل بازیافت</button></div></form></dialog>';
 
     // Challenge evaluation. The dialog is the readable form of the server's own
