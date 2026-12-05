@@ -25,26 +25,26 @@ const GAMIFICATION_COMEBACK_DAYS = 7;
 // here at all rather than being shown as a permanently locked card.
 // A goal greater than one is a multi-step card with its own progress bar.
 const ACHIEVEMENTS = [
-    ['key'=>'first-spark','title'=>'اولین جرقه','description'=>'اولین درس را با عبور از آزمون کامل کن.','criteria'=>'تکمیل یک درس','icon'=>'spark','xp'=>30,'metric'=>'lessons','goal'=>1,'tone'=>'purple'],
-    ['key'=>'knowledge-hunter','title'=>'شکارچی دانش','description'=>'پنج درس آموزشی را کامل کن.','criteria'=>'تکمیل ۵ درس','icon'=>'route','xp'=>60,'metric'=>'lessons','goal'=>5,'tone'=>'purple'],
-    ['key'=>'night-coder','title'=>'شب‌زنده‌دار کدها','description'=>'بین نیمه‌شب و شش صبح یک فعالیت آموزشی واقعی ثبت کن.','criteria'=>'فعالیت آموزشی معتبر در بازهٔ ۰۰:۰۰ تا ۰۶:۰۰','icon'=>'moon','xp'=>30,'metric'=>'night_owl','goal'=>1,'tone'=>'purple'],
-    ['key'=>'little-architect','title'=>'معمار کوچک','description'=>'اولین پروژهٔ خودت را در میزکار بساز.','criteria'=>'ساخت اولین پروژه','icon'=>'folder','xp'=>70,'metric'=>'projects_created','goal'=>1,'tone'=>'purple'],
-    ['key'=>'real-builder','title'=>'سازندهٔ واقعی','description'=>'اولین پروژه‌ات را با اجرای موفق کامل کن.','criteria'=>'اجرای موفق اولین پروژه','icon'=>'terminal','xp'=>100,'metric'=>'projects_ran','goal'=>1,'tone'=>'gold'],
-    ['key'=>'pro-builder','title'=>'پروژه‌ساز حرفه‌ای','description'=>'پنج پروژه را در میزکار با اجرای موفق کامل کن.','criteria'=>'اجرای موفق ۵ پروژه','icon'=>'layers','xp'=>200,'metric'=>'projects_ran','goal'=>5,'tone'=>'gold'],
-    ['key'=>'challenge-hunter','title'=>'شکارچی چالش','description'=>'اولین چالش را در ارزیابی خودکار بگذران.','criteria'=>'تکمیل اولین چالش','icon'=>'flag','xp'=>50,'metric'=>'challenges','goal'=>1,'tone'=>'purple'],
-    ['key'=>'unbreakable-mind','title'=>'ذهن شکست‌ناپذیر','description'=>'ده چالش را در ارزیابی خودکار بگذران.','criteria'=>'تکمیل ۱۰ چالش','icon'=>'shield','xp'=>180,'metric'=>'challenges','goal'=>10,'tone'=>'gold'],
-    ['key'=>'diligent-coder','title'=>'کدنویس پرتلاش','description'=>'پنجاه اجرای موفق کد ثبت کن.','criteria'=>'۵۰ اجرای موفق کد','icon'=>'play','xp'=>100,'metric'=>'successful_runs','goal'=>50,'tone'=>'purple'],
-    ['key'=>'seven-streak','title'=>'هفت روز متوالی','description'=>'هفت روز پشت سر هم فعالیت آموزشی واقعی ثبت کن.','criteria'=>'۷ روز متوالی فعالیت آموزشی','icon'=>'flame','xp'=>120,'metric'=>'streak_max','goal'=>7,'tone'=>'gold'],
-    ['key'=>'strong-return','title'=>'بازگشت قدرتمند','description'=>'پس از حداقل هفت روز وقفه، یادگیری را ادامه بده.','criteria'=>'بازگشت پس از حداقل ۷ روز وقفه','icon'=>'refresh','xp'=>50,'metric'=>'comeback','goal'=>1,'tone'=>'purple'],
-    ['key'=>'curious-mind','title'=>'ذهن کنجکاو','description'=>'اولین دورهٔ آموزشی را کامل کن.','criteria'=>'تکمیل اولین دوره','icon'=>'book','xp'=>100,'metric'=>'courses_completed','goal'=>1,'tone'=>'purple'],
-    ['key'=>'learning-master','title'=>'استاد یادگیری','description'=>'سه دورهٔ آموزشی را کامل کن.','criteria'=>'تکمیل ۳ دوره','icon'=>'award','xp'=>250,'metric'=>'courses_completed','goal'=>3,'tone'=>'gold'],
-    ['key'=>'line-breaker','title'=>'خط‌شکن','description'=>'یک چالش را در همان اولین ارزیابی موفق بگذران.','criteria'=>'تکمیل چالش در اولین تلاش','icon'=>'target','xp'=>70,'metric'=>'first_try','goal'=>1,'tone'=>'purple'],
-    ['key'=>'ai-path','title'=>'مسیر هوش مصنوعی','description'=>'یک پروژهٔ یادگیری ماشین را با ارزیابی موفق تمام کن.','criteria'=>'تکمیل یک پروژهٔ یادگیری ماشین','icon'=>'spark','xp'=>120,'metric'=>'ai_projects','goal'=>1,'tone'=>'purple'],
-    ['key'=>'data-engineer','title'=>'مهندس داده','description'=>'یک پروژهٔ تحلیل داده را با ارزیابی موفق تمام کن.','criteria'=>'تکمیل یک پروژهٔ تحلیل داده','icon'=>'database','xp'=>120,'metric'=>'data_projects','goal'=>1,'tone'=>'purple'],
-    ['key'=>'data-explorer','title'=>'کاوشگر داده','description'=>'یک دیتاست را به پروژه‌ات وارد کن و موفق اجرا شو.','criteria'=>'ورود یک دیتاست و اجرای موفق','icon'=>'chart','xp'=>80,'metric'=>'datasets_imported','goal'=>1,'tone'=>'purple'],
-    ['key'=>'community-voice','title'=>'هم‌صدای انجمن','description'=>'اولین پاسخ را برای پرسش یک عضو دیگر بنویس.','criteria'=>'اولین پاسخ در انجمن','icon'=>'users','xp'=>40,'metric'=>'community_replies','goal'=>1,'tone'=>'purple'],
-    ['key'=>'first-story','title'=>'اولین روایت','description'=>'اولین پستت را در انجمن منتشر کن.','criteria'=>'اولین پست در انجمن','icon'=>'note','xp'=>40,'metric'=>'community_posts','goal'=>1,'tone'=>'purple'],
-    ['key'=>'noventix-legend','title'=>'افسانهٔ Noventix','description'=>'مجموع XP خود را به ۵۰۰۰ برسان.','criteria'=>'رسیدن به ۵۰۰۰ XP','icon'=>'badge','xp'=>300,'metric'=>'xp','goal'=>5000,'tone'=>'gold'],
+    ['key'=>'first-spark','title'=>'اولین جرقه','description'=>'هر مسیر بزرگ با یک قدم شروع می‌شود؛ اولین قدمت را همین حالا بردار.','criteria'=>'تکمیل موفق ۱ درس','icon'=>'spark','xp'=>30,'metric'=>'lessons','goal'=>1,'tone'=>'purple'],
+    ['key'=>'knowledge-hunter','title'=>'شکارچی دانش','description'=>'پنج درس آموزشی را پشت سر بگذار و مهارتت را ارتقا بده.','criteria'=>'تکمیل موفق ۵ درس','icon'=>'route','xp'=>60,'metric'=>'lessons','goal'=>5,'tone'=>'purple'],
+    ['key'=>'night-coder','title'=>'شب‌زنده‌دار کدها','description'=>'وقتی شهر خواب است، تو در حال ساختن آینده‌ات هستی.','criteria'=>'یک فعالیت آموزشی معتبر بین ۰۰:۰۰ تا ۰۶:۰۰','icon'=>'moon','xp'=>30,'metric'=>'night_owl','goal'=>1,'tone'=>'purple'],
+    ['key'=>'little-architect','title'=>'معمار کوچک','description'=>'ایده‌هایت را از ذهنت بیرون بیاور و اولین سازهٔ کدیت را بساز.','criteria'=>'ساخت ۱ پروژه در میزکار','icon'=>'folder','xp'=>70,'metric'=>'projects_created','goal'=>1,'tone'=>'purple'],
+    ['key'=>'real-builder','title'=>'سازندهٔ واقعی','description'=>'نوشتن کد یک چیز است؛ به کار انداختنش چیز دیگری.','criteria'=>'۱ پروژه با اجرای موفق در سرور','icon'=>'terminal','xp'=>100,'metric'=>'projects_ran','goal'=>1,'tone'=>'gold'],
+    ['key'=>'pro-builder','title'=>'پروژه‌ساز حرفه‌ای','description'=>'از ساختن یک پروژه به ساختن یک نمونه‌کار برس.','criteria'=>'۵ پروژه با اجرای موفق در سرور','icon'=>'layers','xp'=>200,'metric'=>'projects_ran','goal'=>5,'tone'=>'gold'],
+    ['key'=>'challenge-hunter','title'=>'شکارچی چالش','description'=>'اولین چالش را پشت سر بگذار و طعم پیروزی را بچش.','criteria'=>'پاس‌کردن ۱ چالش در ارزیابی خودکار','icon'=>'flag','xp'=>50,'metric'=>'challenges','goal'=>1,'tone'=>'purple'],
+    ['key'=>'unbreakable-mind','title'=>'ذهن شکست‌ناپذیر','description'=>'هر چالش سخت یک پله بالاتر است؛ ده پله را بالا برو.','criteria'=>'پاس‌کردن ۱۰ چالش در ارزیابی خودکار','icon'=>'shield','xp'=>180,'metric'=>'challenges','goal'=>10,'tone'=>'gold'],
+    ['key'=>'diligent-coder','title'=>'کدنویس پرتلاش','description'=>'مهارت از تکرار ساخته می‌شود، نه از استعداد.','criteria'=>'۵۰ اجرای موفق کد در میزکار','icon'=>'play','xp'=>100,'metric'=>'successful_runs','goal'=>50,'tone'=>'purple'],
+    ['key'=>'seven-streak','title'=>'هفت روز متوالی','description'=>'ثبات، کوتاه‌ترین راه رسیدن به مهارت است.','criteria'=>'فعالیت آموزشی در ۷ روز پشت سر هم','icon'=>'flame','xp'=>120,'metric'=>'streak_max','goal'=>7,'tone'=>'gold'],
+    ['key'=>'strong-return','title'=>'بازگشت قدرتمند','description'=>'فاصله مهم نیست؛ برگشتن مهم است.','criteria'=>'بازگشت به یادگیری پس از ۷ روز وقفه یا بیشتر','icon'=>'refresh','xp'=>50,'metric'=>'comeback','goal'=>1,'tone'=>'purple'],
+    ['key'=>'curious-mind','title'=>'ذهن کنجکاو','description'=>'یک دورهٔ کامل، تصویر بزرگ‌تری از مهارت به تو می‌دهد.','criteria'=>'تکمیل ۱ دورهٔ آموزشی','icon'=>'book','xp'=>100,'metric'=>'courses_completed','goal'=>1,'tone'=>'purple'],
+    ['key'=>'learning-master','title'=>'استاد یادگیری','description'=>'سه دوره، سه دنیای تازه از دانش.','criteria'=>'تکمیل ۳ دورهٔ آموزشی','icon'=>'award','xp'=>250,'metric'=>'courses_completed','goal'=>3,'tone'=>'gold'],
+    ['key'=>'line-breaker','title'=>'خط‌شکن','description'=>'بار اول درست انجامش بده؛ این نشان برای همین ساخته شده.','criteria'=>'پاس‌کردن ۱ چالش در اولین ارزیابی','icon'=>'target','xp'=>70,'metric'=>'first_try','goal'=>1,'tone'=>'purple'],
+    ['key'=>'ai-path','title'=>'مسیر هوش مصنوعی','description'=>'اولین قدم را در دنیای هوش مصنوعی بردار.','criteria'=>'تکمیل ۱ پروژهٔ یادگیری ماشین با ارزیابی موفق','icon'=>'spark','xp'=>120,'metric'=>'ai_projects','goal'=>1,'tone'=>'purple'],
+    ['key'=>'data-engineer','title'=>'مهندس داده','description'=>'دادهٔ خام را به بینش تبدیل کن.','criteria'=>'تکمیل ۱ پروژهٔ تحلیل داده با ارزیابی موفق','icon'=>'database','xp'=>120,'metric'=>'data_projects','goal'=>1,'tone'=>'purple'],
+    ['key'=>'data-explorer','title'=>'کاوشگر داده','description'=>'داده‌ها وقتی حرف می‌زنند که کسی به آن‌ها گوش بدهد.','criteria'=>'ورود ۱ دیتاست به پروژه و اجرای موفق','icon'=>'chart','xp'=>80,'metric'=>'datasets_imported','goal'=>1,'tone'=>'purple'],
+    ['key'=>'community-voice','title'=>'هم‌صدای انجمن','description'=>'دانش وقتی بخشیده شود، بیشتر می‌شود.','criteria'=>'نوشتن ۱ پاسخ برای پرسش یک عضو دیگر','icon'=>'users','xp'=>40,'metric'=>'community_replies','goal'=>1,'tone'=>'purple'],
+    ['key'=>'first-story','title'=>'اولین روایت','description'=>'تجربه‌ات ارزش نوشتن دارد؛ اولین پستت را منتشر کن.','criteria'=>'انتشار ۱ پست در انجمن','icon'=>'note','xp'=>40,'metric'=>'community_posts','goal'=>1,'tone'=>'purple'],
+    ['key'=>'noventix-legend','title'=>'افسانهٔ Noventix','description'=>'مسیری که با اولین جرقه شروع شد، حالا به افسانه می‌رسد.','criteria'=>'رسیدن مجموع XP به ۵٬۰۰۰','icon'=>'badge','xp'=>300,'metric'=>'xp','goal'=>5000,'tone'=>'gold'],
 ];
 
 function achievement_by_key(string $key): ?array {
@@ -293,7 +293,7 @@ function achievement_claim(int $userId,string $key): array {
         }
         $metrics=learner_achievement_metrics($userId,true);
         $state=achievement_state($definition,(int)($metrics[(string)$definition['metric']] ?? 0));
-        if (!$state['complete']) throw new InvalidArgumentException('شرط این دستاورد هنوز کامل نشده است؛ پس از تکمیل، دوباره تلاش کنید.');
+        if (!$state['complete']) throw new InvalidArgumentException('معیار تکمیل این دستاورد هنوز کامل نشده است؛ پس از تکمیل، دوباره تلاش کنید.');
         $amount=(int)$definition['xp'];
         $levelBefore=skill_level((int)$metrics['xp']);
         $inserted=q('INSERT INTO user_achievements(user_id,achievement_key,xp_awarded) VALUES (?,?,?)',[$userId,$key,$amount])->rowCount()===1;

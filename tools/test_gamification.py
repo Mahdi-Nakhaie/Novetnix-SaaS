@@ -37,6 +37,16 @@ def catalogue():
     return [{"key": k, "xp": int(xp), "metric": m, "goal": int(goal)} for k, xp, m, goal in rows]
 
 
+def catalogue_copy():
+    """Key, description and criterion, read from the PHP catalogue."""
+    block = GAMIFICATION[GAMIFICATION.index("const ACHIEVEMENTS = ["):]
+    block = block[: block.index("\n];") + 3]
+    return re.findall(
+        r"'key'=>'([^']+)','title'=>'([^']*)','description'=>'([^']*)','criteria'=>'([^']*)'",
+        block,
+    )
+
+
 class AchievementCatalogueTest(unittest.TestCase):
     def test_catalogue_has_at_least_eighteen_real_achievements(self):
         rows = catalogue()
@@ -63,6 +73,24 @@ class AchievementCatalogueTest(unittest.TestCase):
     def test_achievement_keys_are_stable_slugs(self):
         for row in catalogue():
             self.assertRegex(row["key"], r"^[a-z0-9]+(-[a-z0-9]+)*$")
+
+    def test_every_card_names_its_condition_as_a_completion_criterion(self):
+        card = body(VIEWS, "gamification_card")
+        self.assertIn('class="gm-card__criteria-label">معیار تکمیل<', card)
+        # The old label is gone from the card and from the page's own copy.
+        self.assertNotIn(">شرط<", VIEWS)
+        self.assertNotIn("تکمیل شرط", VIEWS)
+
+    def test_description_motivates_and_criterion_measures(self):
+        rows = catalogue_copy()
+        self.assertGreaterEqual(len(rows), 18)
+        for key, _title, description, criteria in rows:
+            # Each card must carry two different pieces of information, so a
+            # reader does not get the same sentence twice.
+            self.assertNotEqual(description.strip(), criteria.strip(), key)
+            self.assertNotIn(criteria.strip(" ."), description, key)
+            # A measurable criterion always states a number or a window.
+            self.assertRegex(criteria, r"[۰-۹0-9]", key)
 
 
 class ExperienceComesFromStoredRowsTest(unittest.TestCase):
@@ -267,6 +295,59 @@ class PageTest(unittest.TestCase):
     def test_the_new_icons_exist(self):
         for icon in ("bell", "moon", "flame", "book", "shield", "target", "trophy", "layers"):
             self.assertIn(f"'{icon}'=>'", ICONS)
+
+
+class TypographyAndHoverTest(unittest.TestCase):
+    """The refinement pass: bigger, hierarchical type and a hover that is a
+    change of surface rather than a hairline border."""
+
+    def test_the_progress_page_has_its_own_type_scale(self):
+        for token in ("--gm-label", "--gm-note", "--gm-body", "--gm-value", "--gm-value-sm"):
+            self.assertIn(token, PANEL_CSS, token)
+        self.assertIn("font-size: var(--gm-value)", PANEL_CSS)
+        self.assertIn(".gm-figure__label { font-size: var(--gm-label)", PANEL_CSS)
+        self.assertIn(".gm-figure small { font-size: var(--gm-note)", PANEL_CSS)
+
+    def test_the_page_title_steps_above_the_panel_heading(self):
+        self.assertIn("panel-heading--display", VIEWS)
+        self.assertIn("function panel_head(string $title,string $sub,string $variant='')", PANEL_VIEWS)
+        self.assertIn(".panel-heading--display h1", PANEL_CSS)
+
+    def test_hover_is_a_surface_change_not_a_hairline_border(self):
+        hover = PANEL_CSS[PANEL_CSS.index(".gm-card:hover {"):]
+        hover = hover[: hover.index("}")]
+        self.assertIn("transform: translateY(-4px)", hover)
+        self.assertIn("box-shadow: var(--gm-shadow-hover)", hover)
+        self.assertNotIn("--pn-line-strong", hover)
+        # The tint arrives as a faded layer, so the change is animated.
+        self.assertIn("background: var(--gm-hover-bg)", PANEL_CSS)
+        self.assertIn(".gm-card:hover::after { opacity: 1; }", PANEL_CSS)
+        self.assertIn("--gm-hover-bg:", PANEL_CSS)
+        self.assertIn("--gm-shadow-hover:", PANEL_CSS)
+
+    def test_hover_only_applies_where_a_pointer_can_hover(self):
+        self.assertIn("@media (hover: hover) and (pointer: fine)", PANEL_CSS)
+        # Keyboard focus gets the same surface without the lift.
+        self.assertIn(".gm-card:focus-within", PANEL_CSS)
+
+    def test_hover_answers_each_achievement_state(self):
+        self.assertIn(".gm-card.is-locked { --gm-accent: var(--pn-muted); --gm-hover-line: var(--pn-line); --gm-hover-bg: var(--pn-line-soft); }", PANEL_CSS)
+        self.assertIn(".gm-card.is-in_progress:hover .pn-bar > span", PANEL_CSS)
+        self.assertIn(".gm-card.is-claimable:hover .gm-card__xp", PANEL_CSS)
+        self.assertIn(".gm-card.is-claimed:hover .gm-card__icon", PANEL_CSS)
+
+    def test_stat_cards_gain_depth_without_changing_the_layout(self):
+        figure = PANEL_CSS[PANEL_CSS.index(".gm-figure {"):]
+        figure = figure[: figure.index("}")]
+        self.assertIn("min-width: 0", figure)
+        self.assertIn(".gm-figure:hover", PANEL_CSS)
+        self.assertIn(".gm-figure:hover .gm-figure__icon", PANEL_CSS)
+
+    def test_reduced_motion_removes_the_movement_but_keeps_the_state(self):
+        block = PANEL_CSS[PANEL_CSS.index("@media (prefers-reduced-motion: reduce)"):]
+        for selector in (".gm-card:hover", ".gm-figure:hover", ".gm-figure:hover .gm-figure__icon"):
+            self.assertIn(selector, block, selector)
+        self.assertIn("transform: none", block)
 
 
 if __name__ == "__main__":

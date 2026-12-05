@@ -124,7 +124,7 @@ function gamification_page(int $userId): void {
     $stats=$report['stats'];
     $completion=$report['completion'];
 
-    panel_head('پیشرفت و دستاوردهای من','هر قدمی که برای یادگیری برمی‌داری، تو را به مهارت‌های بزرگ‌تری نزدیک می‌کند.');
+    panel_head('پیشرفت و دستاوردهای من','هر قدمی که برای یادگیری برمی‌داری، تو را به مهارت‌های بزرگ‌تری نزدیک می‌کند.','panel-heading--display');
     echo '<div class="gm" data-gm-page data-gm-endpoint="'.h(url('achievements/claim')).'" data-gm-csrf="'.h(csrf()).'">';
 
     // The page's own jump navigation: two sections, one click apart.
@@ -134,7 +134,7 @@ function gamification_page(int $userId): void {
     $counts=['all'=>count($cards),'claimable'=>0,'claimed'=>0,'in_progress'=>0,'locked'=>0];
     foreach ($cards as $card) $counts[(string)$card['status']]++;
     echo '<section class="gm-section" id="gm-achievements" aria-labelledby="gm-achievements-title">';
-    echo '<header class="gm-section__head"><div><span class="pn-eyebrow">دستاوردهای من</span><h2 id="gm-achievements-title">هر نشان، نتیجهٔ یک کار واقعی است</h2><p>شرط هر دستاورد در سرور بررسی می‌شود؛ فقط دستاوردی که واقعاً کامل شده باشد پاداش دارد.</p></div><div class="gm-section__figure"><strong>'.fa($counts['claimed']).'</strong><span>از '.fa($counts['all']).' دستاورد دریافت شده</span></div></header>';
+    echo '<header class="gm-section__head"><div><span class="pn-eyebrow">دستاوردهای من</span><h2 id="gm-achievements-title">هر نشان، نتیجهٔ یک کار واقعی است</h2><p>معیار تکمیل هر دستاورد در سرور بررسی می‌شود؛ فقط دستاوردی که واقعاً کامل شده باشد پاداش دارد.</p></div><div class="gm-section__figure"><strong>'.fa($counts['claimed']).'</strong><span>از '.fa($counts['all']).' دستاورد دریافت شده</span></div></header>';
     if ($counts['claimable']>0) {
         echo '<p class="gm-ready" role="status">'.panel_icon('spark',16).' <strong>'.fa($counts['claimable']).' دستاورد آمادهٔ دریافت است.</strong> پاداششان را از همین کارت‌ها بگیر.</p>';
     }
@@ -190,7 +190,7 @@ function gamification_page(int $userId): void {
     echo '</div><dl class="gm-panel__facts"><div><dt>درس‌های تأییدشده</dt><dd>'.fa($stats['lessons']).'</dd></div><div><dt>دیتاست‌های واردشده</dt><dd>'.fa($stats['datasets']).'</dd></div><div><dt>اجرای موفق</dt><dd>'.fa($stats['runs']).'</dd></div></dl></article>';
     echo '</div>';
 
-    echo '<p class="gm-note">دستاوردها یک‌بار پاداش می‌دهند. «کدنویس مستقل» در این فهرست نیست، چون این پلتفرم معیار معتبری برای تشخیص نوشتن پروژه بدون راه‌حل آماده ندارد و شرط ساختگی ساخته نمی‌شود.</p>';
+    echo '<p class="gm-note">دستاوردها یک‌بار پاداش می‌دهند. «کدنویس مستقل» در این فهرست نیست، چون این پلتفرم معیار معتبری برای تشخیص نوشتن پروژه بدون راه‌حل آماده ندارد و معیار ساختگی ساخته نمی‌شود.</p>';
     echo '</section></div>';
 }
 
@@ -203,7 +203,7 @@ function gamification_card(array $card): void {
     echo '<div class="gm-card__top"><span class="gm-card__icon" aria-hidden="true">'.panel_icon($icon,22).'</span><span class="gm-card__status">'.($status==='claimed'?panel_icon('tick',14):'').h(gamification_status_label($status)).'</span></div>';
     echo '<h3 class="gm-card__title" id="gm-card-'.h((string)$card['key']).'">'.h((string)$card['title']).'</h3>';
     echo '<p class="gm-card__desc">'.h((string)$card['description']).'</p>';
-    echo '<p class="gm-card__criteria"><span>شرط</span>'.h((string)$card['criteria']).'</p>';
+    echo '<p class="gm-card__criteria"><span class="gm-card__criteria-label">معیار تکمیل</span><span class="gm-card__criteria-text">'.h((string)$card['criteria']).'</span></p>';
     if ($goal>1 || $status==='in_progress') {
         echo '<div class="gm-card__progress"><div class="pn-bar" role="progressbar" aria-label="پیشرفت دستاورد" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'.(int)$card['percent'].'"><span data-gm-bar data-value="'.(int)$card['percent'].'"></span></div><small>'.fa((int)$card['value']).' از '.fa($goal).' · '.fa((int)$card['percent']).'٪</small></div>';
     }
@@ -213,7 +213,7 @@ function gamification_card(array $card): void {
     } else {
         // The label is the same in every state, as the brief asks; a disabled
         // button says why in its title and the badge above it names the state.
-        echo '<button type="button" class="gm-claim" data-gm-claim="'.h((string)$card['key']).'"'.($claimable?'':' disabled title="پس از تکمیل شرط این دستاورد فعال می‌شود"').'>دریافت XP</button>';
+        echo '<button type="button" class="gm-claim" data-gm-claim="'.h((string)$card['key']).'"'.($claimable?'':' disabled title="پس از تکمیل معیار این دستاورد فعال می‌شود"').'>دریافت XP</button>';
     }
     echo '</div></article>';
 }
