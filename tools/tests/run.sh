@@ -318,7 +318,7 @@ load_runner_env() {
     [ -n "${PYTHON_RUNNER_URL:-}" ] && [ -n "${PYTHON_RUNNER_TOKEN:-}" ]
 }
 
-if wanted terminal || wanted terminal-ui || wanted terminal-security || wanted help || wanted notebook || wanted concurrency; then
+if wanted terminal || wanted terminal-ui || wanted terminal-security || wanted help || wanted notebook || wanted concurrency || wanted charts; then
     load_runner_env || true
     if [ -z "${PYTHON_RUNNER_URL:-}" ] || [ -z "${PYTHON_RUNNER_TOKEN:-}" ]; then
         say "  SKIP terminal suites — the runtime endpoint is not configured."
@@ -360,6 +360,13 @@ if wanted terminal || wanted terminal-ui || wanted terminal-security || wanted h
         # accounts, but it needs no runtime credentials of its own.
         if wanted help; then
             run_suite help "$TESTS/tests-help.php" "" "TEST_PORT=$PORT"
+        fi
+        # Charts are proved against the real runner: real matplotlib and
+        # seaborn code, real PNGs read back, and the negative cases.
+        if wanted charts; then
+            if fresh_db "$WORK/charts"; then
+                run_suite charts "$TESTS/tests-charts.php" "" "CHARTS_DB=$WORK/charts/db.sqlite"
+            else say "  FAILED: cannot create database for charts"; FAILED=$((FAILED+1)); fi
         fi
         # The notebook suite: its document rules run against a fresh database
         # and its kernel cases run real cells through the same runner, so

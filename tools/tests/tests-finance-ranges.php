@@ -217,8 +217,11 @@ ok(array_sum($emptyPayload['series']['charts']['revenue'])===0,'every chart buck
 
 echo "revenue — old data is reachable\n";
 $oldDay=$anchor->format('Y-m-d');
-$old=admin_range_parse(['range'=>'custom','from'=>$anchor->modify('-1 day')->format('Y-m-d'),'to'=>$anchor->modify('+1 day')->format('Y-m-d')]);
-same(finance_revenue_summary($old)['total'],1000000,'a three-day window around an eight-month-old payment finds it');
+// Exactly the anchor's own day: a wider window can also contain a payment
+// seeded on the anchor month's boundary, which made this case depend on the
+// day the suite ran. Only one payment is seeded on this date.
+$old=admin_range_parse(['range'=>'custom','from'=>$oldDay,'to'=>$oldDay]);
+same(finance_revenue_summary($old)['total'],1000000,'the day of an eight-month-old payment finds it');
 $year=admin_range_parse(['range'=>'custom','from'=>day(-364),'to'=>day(0)]);
 $yearSummary=finance_revenue_summary($year);
 same($yearSummary['total'],$expected($year)['total'],'a year-long range totals every seeded payment inside it');
