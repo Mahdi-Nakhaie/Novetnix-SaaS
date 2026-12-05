@@ -341,6 +341,27 @@ if (!runner_configured()) {
     same(run_cell($alice, $pid, $doc['cells'][0]['id'], 'x')['output']['result'] ?? null, '100',
          'the namespace is intact after the error');
 
+    echo "\n-- charts in a notebook\n";
+    // A notebook chart is not a saved file: the kernel hands back the figure
+    // the cell left open, and the panel shows it in the same answer.
+    $chart = run_cell($alice, $pid, $doc['cells'][0]['id'],
+        "import matplotlib\nmatplotlib.use('Agg')\nimport matplotlib.pyplot as plt\n"
+        ."plt.plot([1, 2, 3], [1, 4, 9])\nplt.title('line')\n"
+        ."plt.figure()\nplt.bar(['a', 'b'], [2, 3])\nplt.title('bar')\n", 60);
+    same($chart['output']['status'] ?? null, 'ok', 'a cell that draws two figures succeeds');
+    $images = is_array($chart['output']['images'] ?? null) ? $chart['output']['images'] : [];
+    same(count($images), 2, 'both open figures come back with the cell answer');
+    foreach ($images as $image) {
+        $raw = base64_decode((string)($image['data'] ?? ''), true);
+        ok(is_string($raw) && substr($raw, 0, 8) === "\x89PNG\r\n\x1a\n", 'the cell image is a PNG, not a path');
+        ok(strlen((string)$raw) > 1000, 'the image has real content');
+    }
+    same(run_cell($alice, $pid, $doc['cells'][0]['id'], 'plt.get_fignums()')['output']['result'] ?? null, '[]',
+         'the figures are closed after the cell, so a later cell does not repeat them');
+    $one = run_cell($alice, $pid, $doc['cells'][0]['id'], "plt.plot([2, 1])\nplt.title('second cell')\n", 60);
+    same(count($one['output']['images'] ?? []), 1, 'the next chart cell returns its own single figure');
+    same(notebook($alice, $pid)['kernel']['state'] ?? null, 'idle', 'the kernel is idle after drawing charts');
+
     echo "\n-- test 4: notebooks are isolated\n";
     $second = project($bob);
     $doc2 = notebook($bob, $second);
