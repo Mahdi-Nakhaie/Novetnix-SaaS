@@ -237,12 +237,12 @@ function dr_scenario_grid(array $scenarios,array $overview): void {
 }
 
 function dr_landing(array $u): void {
-    $history=q('SELECT id,attempt_no,status,current_step_key,updated_at FROM darycheh_attempts WHERE user_id=? ORDER BY id DESC LIMIT 50',[(int)$u['id']])->fetchAll();
+    $history=q('SELECT id,attempt_no,scenario_key,status,current_step_key,updated_at FROM darycheh_attempts WHERE user_id=? ORDER BY id DESC LIMIT 50',[(int)$u['id']])->fetchAll();
     $overview=dr_learner_overview((int)$u['id']);
     $active=null;
     foreach ($history as $row) if ($row['status']==='in_progress') { $active=$row; break; }
-    $scenarios=[]; $availabilityError=null;
-    try { $scenarios=dr_available_scenarios(); }
+    $scenarios=[]; $availabilityError=null; $titles=[];
+    try { $scenarios=dr_available_scenarios(); foreach ($scenarios as $card) $titles[$card['scenario_key']]=$card['title']; }
     catch (DarychehError $e) { $availabilityError=$e->getMessage(); }
     $done=0; $started=0;
     foreach ($overview as $item) { if ($item['completed']>0) $done++; if ($item['attempts']>0) $started++; }
@@ -260,7 +260,7 @@ function dr_landing(array $u): void {
     }
     echo '</section><aside class="dr-card dr-principles"><span class="dr-kicker">در این سوی دریچه</span><h2>جواب آماده کافی نیست.</h2><ol><li><strong>ببین</strong><span>نشانه را از فرضیه جدا کن.</span></li><li><strong>بساز</strong><span>تصمیمت را به یک برنامه تبدیل کن.</span></li><li><strong>بیازما</strong><span>پیامد را ببین و راهت را اصلاح کن.</span></li></ol><p class="dr-footnote">پیشرفت از عملکرد تو می‌آید؛ نه از تعداد کلیک یا زمان حضور.</p></aside></div>';
 
-    echo '<section class="dr-card dr-catalogue" id="dr-catalogue" aria-labelledby="dr-catalogue-title"><div class="dr-section-heading"><div><span class="dr-kicker">فهرست سناریوها</span><h2 id="dr-catalogue-title">'.($scenarios?'۱۵ موقعیت برای تمرین تصمیم‌گیری':'فهرست در دسترس نیست').'</h2></div><p class="dr-catalogue-note">'.($scenarios?'ترتیب فهرست، مسیر پیشنهادی یادگیری است. هر سناریو مستقل است و معیارهای ارزیابی خودش را دارد.':'').'</p></div>';
+    echo '<section class="dr-card dr-catalogue" id="dr-catalogue" aria-labelledby="dr-catalogue-title"><div class="dr-section-heading"><div><span class="dr-kicker">فهرست سناریوها</span><h2 id="dr-catalogue-title">'.($scenarios?fa(count($scenarios)).' موقعیت برای تمرین تصمیم‌گیری':'فهرست در دسترس نیست').'</h2></div><p class="dr-catalogue-note">'.($scenarios?'ترتیب فهرست، مسیر پیشنهادی یادگیری است. هر سناریو مستقل است و معیارهای ارزیابی خودش را دارد.':'').'</p></div>';
     if ($availabilityError) echo '<p class="dr-message dr-message-error" role="alert">'.h($availabilityError).'</p>';
     elseif ($scenarios) dr_scenario_grid($scenarios,$overview);
     else echo '<div class="dr-empty"><h3>هنوز سناریویی منتشر نشده است.</h3><p>تجربه‌های قبلی، در صورت وجود، از تاریخچهٔ پایین صفحه در دسترس‌اند.</p></div>';
@@ -272,7 +272,8 @@ function dr_landing(array $u): void {
         $labels=dr_stage_labels(); $statuses=['in_progress'=>'در حال انجام','completed'=>'گزارش آماده','abandoned'=>'کنارگذاشته‌شده'];
         echo '<ul class="dr-history">';
         foreach ($history as $row) {
-            echo '<li><div><span class="dr-history-number">'.fa($row['attempt_no']).'</span><div><strong>تلاش '.fa($row['attempt_no']).'</strong><span>'.h($statuses[$row['status']]).' · '.h($labels[$row['current_step_key']] ?? 'وضعیت ذخیره‌شده').'</span></div></div>';
+            $title=$titles[$row['scenario_key']] ?? 'سناریوی دریچه';
+            echo '<li><div><span class="dr-history-number">'.fa($row['attempt_no']).'</span><div><strong>'.h($title).'</strong><span>'.h($statuses[$row['status']]).' · '.h($labels[$row['current_step_key']] ?? 'وضعیت ذخیره‌شده').'</span></div></div>';
             linkto('dashboard/darycheh/'.$row['id'],$row['status']==='in_progress'?'ادامهٔ تجربه':($row['status']==='completed'?'مشاهدهٔ گزارش':'مرور تلاش'),'dr-history-link');
             echo '</li>';
         }
