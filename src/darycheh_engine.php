@@ -21,6 +21,14 @@ function dr_identifier(mixed $value): bool {
     return is_string($value) && preg_match('/^[a-zA-Z0-9][a-zA-Z0-9_.:-]{0,63}$/D',$value)===1;
 }
 function dr_validate_definition(array $d): void {
+    // Engine 2 definitions are declarative and carry their own contract; the
+    // pipeline contract below belongs to engine 1 and must not be applied to
+    // them. Dispatch happens before a single engine-1 rule runs.
+    if (($d['engine_version'] ?? '1')==='2' || ($d['definition_schema_version'] ?? null)===2) {
+        if (!function_exists('dr2_validate_definition')) require_once __DIR__.'/darycheh_engine2.php';
+        dr2_validate_definition($d);
+        return;
+    }
     foreach (['scenario_key','content_version','engine_version','assessment_version','entry_step_key'] as $key) dr_require(dr_identifier($d[$key] ?? null),'تعریف سناریو ناقص است.',409);
     dr_require(($d['definition_schema_version'] ?? null)===1 && $d['engine_version']==='1' && $d['assessment_version']==='1','نسخهٔ موتور یا ارزیابی پشتیبانی نمی‌شود.',409);
     dr_require(is_string($d['title'] ?? null) && trim($d['title'])!=='' && is_array($d['steps'] ?? null) && count($d['steps'])<=32,'تعریف مراحل ناقص است.',409);
@@ -196,6 +204,7 @@ function dr_bundle(array $d,array $seen): string {
     return array_key_first($d['transfer_bundles']);
 }
 function dr_reduce(array $d,string $stepKey,array $s,string $action,array $payload,array $seen): array {
+    if (($d['engine_version'] ?? '1')==='2') return dr2_reduce($d,$stepKey,$s,$action,$payload,$seen);
     dr_require(isset($d['steps'][$stepKey]),'مرحلهٔ ذخیره‌شده معتبر نیست.',409);
     $step=$d['steps'][$stepKey]; $kind=$step['kind']; $evaluation=null; $exposed=[];
     if ($action==='hint') {

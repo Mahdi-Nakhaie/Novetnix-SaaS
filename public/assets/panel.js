@@ -172,6 +172,7 @@
     setTitle(title);
     paintRingsSoon(next);
     paintBarsSoon(next);
+    initToasts(next);
     return true;
   }
 
@@ -441,25 +442,81 @@
     }
   }
 
-  function toast(message, gold) {
-    var box = document.querySelector("[data-pn-toast]");
-    if (!box) {
-      box = document.createElement("div");
-      box.className = "pn-toast";
-      box.setAttribute("data-pn-toast", "");
-      box.setAttribute("role", "status");
-      box.setAttribute("aria-live", "polite");
-      document.body.appendChild(box);
+  /* ------------------------------------------------------------------ *
+   * Toasts — one stack for the whole panel
+   * ------------------------------------------------------------------ */
+  var TOAST_MS = 4500;
+
+  function dismissToast(item) {
+    if (!item || item.dataset.leaving === "1") return;
+    item.dataset.leaving = "1";
+    item.classList.add("is-leaving");
+    window.setTimeout(function () { item.remove(); }, reduceMotion.matches ? 0 : 190);
+  }
+
+  function armToast(item) {
+    if (item.dataset.toastReady === "1") return;
+    item.dataset.toastReady = "1";
+    var timer = window.setTimeout(function () { dismissToast(item); }, TOAST_MS);
+    function pause() { window.clearTimeout(timer); }
+    function resume() {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(function () { dismissToast(item); }, TOAST_MS);
     }
-    box.textContent = message;
-    box.classList.toggle("is-gold", !!gold);
-    box.classList.add("is-visible");
-    window.clearTimeout(box.dataset.timer);
-    box.dataset.timer = String(
-      window.setTimeout(function () {
-        box.classList.remove("is-visible");
-      }, 3600)
-    );
+    item.addEventListener("mouseenter", pause);
+    item.addEventListener("focusin", pause);
+    item.addEventListener("mouseleave", resume);
+    item.addEventListener("focusout", resume);
+    var close = item.querySelector("[data-pn-toast-close]");
+    if (close) {
+      close.addEventListener("click", function () {
+        window.clearTimeout(timer);
+        dismissToast(item);
+      });
+    }
+  }
+
+  function initToasts(root) {
+    (root || document).querySelectorAll("[data-pn-toast-item]").forEach(armToast);
+  }
+
+  function toastRegion() {
+    var region = document.querySelector("[data-pn-toast-region]");
+    if (region) return region;
+    region = document.createElement("div");
+    region.className = "pn-toast-region";
+    region.setAttribute("data-pn-toast-region", "");
+    region.setAttribute("aria-live", "polite");
+    var anchor = document.querySelector(".panel-content");
+    if (anchor && anchor.parentNode) anchor.parentNode.insertBefore(region, anchor);
+    else document.body.appendChild(region);
+    return region;
+  }
+
+  /* Used by the server flash and by client-side events (a failed request, an
+     expired session). The message is always written as text, never as markup. */
+  function showToast(message, kind) {
+    kind = kind === "error" || kind === "info" ? kind : "success";
+    var icons = { success: "✓", error: "!", info: "i" };
+    var labels = { success: "انجام شد", error: "انجام نشد", info: "اطلاع" };
+    var item = document.createElement("div");
+    item.className = "pn-toast-item pn-toast-" + kind;
+    item.setAttribute("role", "status");
+    item.setAttribute("data-pn-toast-item", "");
+    item.innerHTML =
+      '<span class="pn-toast-icon" aria-hidden="true"></span><div class="pn-toast-body"><strong></strong><p></p></div><button class="pn-toast-close" type="button" data-pn-toast-close aria-label="بستن اعلان">×</button>';
+    item.querySelector(".pn-toast-icon").textContent = icons[kind];
+    item.querySelector("strong").textContent = labels[kind];
+    item.querySelector("p").textContent = message;
+    toastRegion().appendChild(item);
+    armToast(item);
+    return item;
+  }
+
+  window.pnToast = showToast;
+
+  function toast(message, gold) {
+    showToast(message, gold ? "success" : "error");
   }
 
   function levelUp(level) {
@@ -781,6 +838,7 @@
   });
 
   paintBarsSoon(document);
+  initToasts(document);
   initGamificationPage();
 
   /* The freshly swapped region carries new bars and figures; paint them. */

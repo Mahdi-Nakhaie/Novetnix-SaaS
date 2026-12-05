@@ -18,7 +18,10 @@ function dr_admin_post(string $path): never {
         dr_require($id!==false,'شناسه معتبر نیست.');
         $revision=filter_var($_POST['revision'] ?? 0,FILTER_VALIDATE_INT,['options'=>['min_range'=>0]]);
         dr_require($revision!==false,'نسخهٔ پیش‌نویس معتبر نیست.');
-        if ($path==='darycheh/admin/save') {
+        if ($path==='darycheh/admin/publish-builtin') {
+            $published=dr2_publish_builtin();
+            flash($published ? 'نسخهٔ تازهٔ '.fa(count($published)).' سناریو منتشر شد؛ بقیه از قبل منتشر شده بودند.' : 'همهٔ سناریوهای داخلی از قبل منتشر شده‌اند.');
+        } elseif ($path==='darycheh/admin/save') {
             $d=dr_admin_definition($_POST['definition'] ?? null);
             if (!$id) {
                 q('INSERT INTO darycheh_drafts(definition_json,updated_by) VALUES (?,?)',[dr_json($d),$admin['id']]);
@@ -56,31 +59,40 @@ function dr_admin_post(string $path): never {
 }
 function dr_admin_preview(array $d): void {
     dr_admin_validate($d);
-    echo '<section class="panel-card"><h2>پیش‌نمایش ساختاری معتبر: '.h($d['title']).'</h2><p>نمایش فقط‌خواندنی؛ هیچ تلاش، نمره یا انتشاری ایجاد نمی‌شود. این موتور از قرارداد ده مرحله‌ای سفارش و آزمون‌های ترتیبی پشتیبانی می‌کند، نه اجرای کد دلخواه.</p><p>شناسه: <bdi>'.h($d['scenario_key']).'</bdi> · نسخه: '.h($d['content_version']).'</p><h3>اهداف یادگیری</h3><ul>';
+    echo '<section class="panel-card"><h2>پیش‌نمایش ساختاری معتبر: '.h($d['title']).'</h2><p>نمایش فقط‌خواندنی؛ هیچ تلاش، نمره یا انتشاری ایجاد نمی‌شود. این پیش‌نمایش فقط ساختار تعریف را نشان می‌دهد؛ هیچ تلاش، نمره یا انتشاری ایجاد نمی‌کند.</p><p>شناسه: <bdi>'.h($d['scenario_key']).'</bdi> · نسخه: '.h($d['content_version']).'</p><h3>اهداف یادگیری</h3><ul>';
     foreach ($d['objectives'] as $label) echo '<li>'.h($label).'</li>';
     echo '</ul><h3>مراحل، انتخاب‌ها و مسیر پیامد</h3>';
     foreach ($d['steps'] as $key=>$step) {
         echo '<details><summary>'.h($key).' — '.h($step['title']).'</summary><p>'.h($step['text']).'</p>';
         foreach ($step['fields'] as $field) {
             echo '<h4>'.h($field['label']).'</h4><ul>';
-            foreach ($field['options'] as $value=>$label) echo '<li><bdi>'.h($value).'</bdi> — '.h($label).'</li>';
+            foreach ($field['options'] as $value=>$label) {
+                $text=is_string($label) ? $label : (string)($label['label'] ?? '');
+                $score=is_array($label) && isset($label['score']) ? ' · امتیاز '.fa((int)$label['score']) : '';
+                echo '<li><bdi>'.h((string)$value).'</bdi> — '.h($text).h($score).'</li>';
+            }
             echo '</ul>';
         }
         echo '<p>مرحلهٔ بعد: '.h($step['next'] ?? 'بر اساس مسیر یا پایان').'</p>';
         foreach ($step['routes'] ?? [] as $choice=>$target) echo '<p>'.h($choice).' ← '.h($target).'</p>';
         echo '</details>';
     }
-    echo '<h3>معیارهای پذیرش و پیامد مرجع</h3><ul>';
-    foreach ($d['tests'] as $test) echo '<li>'.h($test['label']).' — <bdi>'.h($test['expected']).'</bdi></li>';
-    echo '</ul><h3>معیارهای ارزیابی</h3><pre dir="ltr">'.h(json_encode(['rubric'=>$d['rubric'],'skills'=>$d['skill_assessment'] ?? []],JSON_PRETTY_PRINT|JSON_UNESCAPED_UNICODE)).'</pre></section>';
+    if (isset($d['tests'])) {
+        echo '<h3>معیارهای پذیرش و پیامد مرجع</h3><ul>';
+        foreach ($d['tests'] as $test) echo '<li>'.h($test['label']).' — <bdi>'.h($test['expected']).'</bdi></li>';
+        echo '</ul>';
+    }
+    echo '<h3>معیارهای ارزیابی</h3><pre dir="ltr">'.h(json_encode(['rubric'=>$d['rubric'],'skills'=>$d['skill_assessment'] ?? []],JSON_PRETTY_PRINT|JSON_UNESCAPED_UNICODE)).'</pre></section>';
 }
 function dr_admin_page(): void {
     require_admin();
     $id=filter_var($_GET['id'] ?? 0,FILTER_VALIDATE_INT,['options'=>['min_range'=>0]]);
     $draft=$id?q('SELECT * FROM darycheh_drafts WHERE id=?',[$id])->fetch():false;
-    echo '<main class="panel-content"><section class="panel-card"><h1>مدیریت سناریوهای دریچه</h1><p>تعریف مراحل، گزینه‌ها، پیامد، اهداف و معیارها در ویرایشگر JSON انجام می‌شود. فقط قرارداد موتور فعلی پشتیبانی می‌شود. پیش‌نویس می‌تواند ناقص باشد؛ انتشار فقط پس از اعتبارسنجی مسیرها، گزینه‌ها و معیارها مجاز است. نسخهٔ منتشرشده قابل بازنویسی نیست.</p>';
+    echo '<main class="panel-content"><section class="panel-card"><h1>مدیریت سناریوهای دریچه</h1><p>سناریوها در دو موتور اجرا می‌شوند: موتور ۱ برای شبیه‌سازی سفارش و موتور ۲ برای تصمیم‌گیری عمومی. تعریف موتور ۲ مراحل، گزینه‌ها، امتیاز و بازخورد هر گزینه، اهداف و معیارها را در JSON نگه می‌دارد. پیش‌نویس می‌تواند ناقص باشد؛ انتشار فقط پس از اعتبارسنجی مسیرها، گزینه‌ها و معیارها مجاز است. نسخهٔ منتشرشده قابل بازنویسی نیست.</p>';
     linkto('dashboard/darycheh-manage','ایجاد پیش‌نویس تازه','btn btn-outline');
     linkto('dashboard/darycheh','مشاهدهٔ فهرست کاربر','btn btn-outline');
+    form_start('darycheh/admin/publish-builtin','inline-form');
+    echo '<button class="btn btn-outline" type="submit">انتشار سناریوهای داخلی</button></form>';
     echo '<h2>پیش‌نویس‌های ذخیره‌شده</h2><ul>';
     foreach (q('SELECT id,revision,updated_at FROM darycheh_drafts ORDER BY id DESC')->fetchAll() as $item) {
         echo '<li>'; linkto('dashboard/darycheh-manage?id='.$item['id'],'پیش‌نویس '.$item['id'].' · بازبینی '.$item['revision']); echo '</li>';

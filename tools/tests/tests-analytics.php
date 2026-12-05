@@ -287,6 +287,9 @@ $projectId=(int)db()->lastInsertId();
 q('INSERT INTO workspace_runs(project_id,request_key,revision,entrypoint,snapshot_json,state,created_at) VALUES (?,?,?,?,?,?,?)',[$projectId,'run-1',1,'main.py','{}','recorded',local_utc(day_shift($today,-2))]);
 $runId=(int)db()->lastInsertId();
 q('INSERT INTO project_completions(user_id,learning_key,project_id,run_id,revision,snapshot_hash,assessment_version,xp,completed_at) VALUES (?,?,?,?,?,?,?,?,?)',[$u1,'demo', $projectId,$runId,1,str_repeat('a',64),'v1',50,local_utc(day_shift($today,-2))]);
+// The product writes the completion and its XP ledger row together; the
+// analytics figure reads the ledger, so the fixture must seed both.
+q('INSERT INTO xp_transactions(user_id,source,source_key,amount,label,created_at) VALUES (?,?,?,?,?,?)',[$u1,'project','demo',50,'تکمیل پروژه',local_utc(day_shift($today,-2))]);
 $education=analytics_education_metrics($eduRange);
 same($education['lesson_completions']['value'],1,'a completed lesson in the range is counted');
 same($education['project_starts']['value'],1,'a project created in the range is counted');

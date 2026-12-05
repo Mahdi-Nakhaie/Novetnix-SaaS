@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 require_once __DIR__.'/darycheh_engine.php';
+require_once __DIR__.'/darycheh_engine2.php';
+require_once __DIR__.'/darycheh_content.php';
 
 function dr_decode(string $json): array {
     try { $value=json_decode($json,true,64,JSON_THROW_ON_ERROR); }
@@ -30,6 +32,7 @@ function dr_state(array $attempt,array $d): array {
     $s=dr_decode($attempt['state_json']);
     $last=q('SELECT result_state_hash FROM darycheh_actions WHERE attempt_id=? AND seq=?',[$attempt['id'],$attempt['last_action_seq']])->fetchColumn();
     dr_require(is_string($last) && hash_equals($last,dr_hash($s)),'یکپارچگی وضعیت ذخیره‌شده تأیید نشد.',409);
+    if (($d['engine_version'] ?? '1')==='2') { dr2_state_check($attempt,$d,$s); return $s; }
     foreach (array_keys(dr_initial_state()) as $key) dr_require(array_key_exists($key,$s),'وضعیت ذخیره‌شده ناقص است.',409);
     dr_require(is_array($s['answers']) && is_int($s['round']) && $s['round']>=0 && is_int($s['help']) && $s['help']>=0 && $s['help']<=3 && is_array($s['exposed_keys']),'وضعیت ذخیره‌شده نامعتبر است.',409);
     $kind=$d['steps'][$attempt['current_step_key']]['kind'];
@@ -94,11 +97,14 @@ function dr_start(int $userId,string $scenario,string $requestKey,?int $restartI
         if ($release) $d=dr_release(['release_id'=>$release['id'],'scenario_key'=>$scenario]);
         else {
             dr_require(!q('SELECT 1 FROM darycheh_releases WHERE scenario_key=?',[$scenario])->fetchColumn(),'این سناریو برای شروع تازه غیرفعال است.',409);
-            $path=dirname(__DIR__).'/content/darycheh.php';
-            dr_require(is_file($path),'تعریف سناریو در دسترس نیست.',404);
-            $d=require $path;
-            dr_require(is_array($d),'تعریف سناریو ناقص است.',409); dr_validate_definition($d);
-            dr_require($d['scenario_key']===$scenario,'سناریو پیدا نشد.',404);
+            $d=dr2_builtin($scenario);
+            if ($d===null) {
+                $path=dirname(__DIR__).'/content/darycheh.php';
+                dr_require(is_file($path),'تعریف سناریو در دسترس نیست.',404);
+                $d=require $path;
+                dr_require(is_array($d),'تعریف سناریو ناقص است.',409); dr_validate_definition($d);
+                dr_require($d['scenario_key']===$scenario,'سناریو پیدا نشد.',404);
+            }
         }
         if (!$release) {
             $insert='INSERT INTO darycheh_releases(scenario_key,content_version,definition_schema_version,engine_version,assessment_version,definition_hash,definition_json,availability) VALUES (?,?,?,?,?,?,?,?)';
@@ -165,23 +171,48 @@ function dr_act(int $userId,int $id,int $revision,string $requestKey,string $act
         $db->commit(); return $receipt;
     } catch (Throwable $e) { if ($db->inTransaction()) $db->rollBack(); throw $e; }
 }
+function dr_scenario_card(array $d): array {
+    $is2=($d['engine_version'] ?? '1')==='2';
+    $intro=$d['steps'][$d['entry_step_key']] ?? [];
+    return [
+        'scenario_key'=>$d['scenario_key'],
+        'title'=>$d['title'],
+        'summary'=>$is2 ? $d['summary'] : mb_substr(trim((string)($intro['text'] ?? '')),0,180),
+        'context'=>$is2 ? $d['context'] : (string)($intro['text'] ?? ''),
+        'difficulty'=>$is2 ? (int)$d['difficulty'] : 1,
+        'duration'=>$is2 ? $d['duration'] : 'حدود ۲۰ تا ۳۰ دقیقه',
+        'content_version'=>$d['content_version'],
+        'engine'=>$is2?'2':'1',
+    ];
+}
 function dr_available_scenarios(): array {
-    $items=[];
+    $items=[]; $order=[];
+    $index=0;
+    foreach (dr2_builtin_all() as $key=>$definition) $order[$key]=++$index;
     foreach (q("SELECT id,scenario_key FROM darycheh_releases WHERE availability='available' ORDER BY id DESC")->fetchAll() as $row) {
         if (isset($items[$row['scenario_key']])) continue;
         $d=dr_release(['release_id'=>$row['id'],'scenario_key'=>$row['scenario_key']]);
-        $items[$row['scenario_key']]=['scenario_key'=>$d['scenario_key'],'title'=>$d['title'],'context'=>$d['steps'][$d['entry_step_key']]['text'],'content_version'=>$d['content_version']];
+        $items[$row['scenario_key']]=dr_scenario_card($d);
+        if (!isset($order[$row['scenario_key']])) $order[$row['scenario_key']]=++$index;
     }
+    // Built-ins with no release yet are still listed; starting one publishes it
+    // on first use. Nothing is written while the catalogue is only read.
+    foreach (dr2_builtin_all() as $key=>$definition) if (!isset($items[$key])) $items[$key]=dr_scenario_card($definition);
     $path=dirname(__DIR__).'/content/darycheh.php';
-    if (is_file($path) && !q('SELECT 1 FROM darycheh_releases WHERE scenario_key=?',['first-real-problem'])->fetchColumn()) {
+    if (is_file($path) && !isset($items['first-real-problem'])) {
         $d=require $path;
         dr_require(is_array($d),'تعریف سناریو ناقص است.',409); dr_validate_definition($d);
-        $items[$d['scenario_key']]=['scenario_key'=>$d['scenario_key'],'title'=>$d['title'],'context'=>$d['steps'][$d['entry_step_key']]['text'],'content_version'=>$d['content_version']];
+        $items[$d['scenario_key']]=dr_scenario_card($d);
+        $order[$d['scenario_key']]=0;
     }
-    return array_values($items);
+    $items=array_values($items);
+    usort($items,static fn($a,$b)=>[$a['difficulty'],$order[$a['scenario_key']] ?? 99,$a['title']]<=>[$b['difficulty'],$order[$b['scenario_key']] ?? 99,$b['title']]);
+    return $items;
 }
 function dr_view(int $userId,int $id): array {
-    $attempt=dr_owned($userId,$id); $d=dr_release($attempt); $s=dr_state($attempt,$d); $step=$d['steps'][$attempt['current_step_key']];
+    $attempt=dr_owned($userId,$id); $d=dr_release($attempt); $s=dr_state($attempt,$d);
+    if (($d['engine_version'] ?? '1')==='2') return dr2_view($userId,$attempt,$d,$s);
+    $step=$d['steps'][$attempt['current_step_key']];
     if ($step['kind']==='retry' && !($s['main']['passed'] ?? false)) unset($step['fields']['route']['options']['continue']);
     $view=dr_receipt($attempt)+['scenario_key'=>$attempt['scenario_key'],'title'=>$d['title'],'context'=>$d['steps'][$d['entry_step_key']]['text'],'attempt_no'=>(int)$attempt['attempt_no'],'content_version'=>$d['content_version'],'stage'=>['kind'=>$step['kind'],'title'=>$step['title'],'text'=>$step['text'],'fields'=>$step['fields']],'answers'=>$s['answers'],'hint'=>$s['hint'],'help_level'=>$s['help'],'round'=>$s['round']];
     if (in_array($step['kind'],['feedback','retry','transfer','transfer_feedback','report'],true)) {
@@ -222,18 +253,15 @@ function dr_progress(int $userId): array {
             }
         }
     }
-    if (!$skillGroups && is_file(dirname(__DIR__).'/content/darycheh.php')) {
-        $definition=require dirname(__DIR__).'/content/darycheh.php';
-        if (is_array($definition)) foreach (dr_skill_evaluation($definition,[]) as $skill=>$item) $skillGroups['unassessed'][$skill]=['first'=>$item,'best'=>$item,'last'=>$item];
-    }
-    return ['groups'=>$groups,'skill_groups'=>$skillGroups,'note'=>'شواهد همین سناریو؛ نه درصد تسلط یا تضمین مهارت.'];
-}
+    return ['groups'=>$groups,'skill_groups'=>$skillGroups,'note'=>'شواهد همین سناریو؛ نه درصد تسلط یا تضمین مهارت.'];}
 function dr_build_product(int $userId,int $id,int $revision,string $requestKey): int {
     dr_request_key($requestKey);
     $db=db(); $db->beginTransaction();
     try {
         ws_lock_user($userId);
         $attempt=dr_owned($userId,$id);
+        $guard=dr_release($attempt);
+        dr_require(($guard['engine_version'] ?? '1')==='1','ساخت نمونهٔ عملی فقط برای سناریوی شبیه‌سازی سفارش تعریف شده است.',409);
         $fingerprint=dr_hash([$id,$revision]);
         $prior=q('SELECT request_fingerprint,project_id FROM darycheh_product_requests WHERE user_id=? AND request_key=?',[$userId,$requestKey])->fetch();
         if ($prior) {
@@ -284,12 +312,18 @@ function dr_api(string $path): never {
             dr_require(is_array($payload)); $action=$_POST['action'] ?? 'submit'; dr_require(is_string($action));
             $result=dr_act($uid,$integer($_POST['id'] ?? null),$integer($_POST['revision'] ?? null),dr_request_key($_POST['request_key'] ?? null),$action,$payload);
         } else throw new DarychehError('مسیر پیدا نشد.',404);
-        if ($post && ($_POST['_html'] ?? '')==='1') { header_remove('Content-Type'); flash('انتخابت ذخیره شد.'); redirect('dashboard/darycheh/'.$result['attempt_id']); }
+        if ($post && ($_POST['_html'] ?? '')==='1') {
+            header_remove('Content-Type');
+            flash(($action ?? '')==='hint' ? 'راهنمایی ثبت شد.' : (($result['status'] ?? '')==='completed' ? 'سناریو با موفقیت تکمیل شد.' : 'انتخاب‌ها با موفقیت ذخیره شد.'));
+            redirect('dashboard/darycheh/'.$result['attempt_id']);
+        }
         echo dr_json($result);
     } catch (DarychehError $e) {
         if ($post ?? false) {
             if (($_POST['_html'] ?? '')==='1') {
-                header_remove('Content-Type'); flash($e->getMessage(),'error');
+                header_remove('Content-Type');
+                if ($e->status===401) { flash('نشست شما منقضی شده است؛ برای ادامه دوباره وارد حساب شو.','info'); redirect('login?next='.rawurlencode('dashboard/darycheh')); }
+                flash($e->getMessage(),'error');
                 $return='dashboard/darycheh';
                 $id=filter_var($_POST['id'] ?? null,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);
                 if (isset($uid) && $id && in_array($e->status,[409,422],true) && q('SELECT 1 FROM darycheh_attempts WHERE id=? AND user_id=?',[$id,$uid])->fetchColumn()) $return.='/'.$id;

@@ -27,7 +27,6 @@ function head_page(string $title,string $description='',bool $panel=false,bool $
     if (str_starts_with($path,'course/')) echo '<link rel="stylesheet" href="/assets/landing.css?v=37"><script src="/assets/course-preview.js?v=5" defer></script>';
     if ($path==='about') echo '<link rel="stylesheet" href="/assets/about.css?v=4"><script src="/assets/about.js?v=3" defer></script>';
     if ($path==='contact') echo '<link rel="stylesheet" href="/assets/landing.css?v=22"><link rel="stylesheet" href="/assets/contact.css?v=3"><script src="/assets/contact.js?v=1" defer></script>';
-    $darychehAssets=($path==='dashboard/darycheh' || str_starts_with($path,'dashboard/darycheh/')) ? '<link rel="stylesheet" href="/assets/darycheh.css?v=1"><script src="/assets/darycheh.js?v=1" defer></script>' : '';
     if (!$panel) echo '<link rel="stylesheet" href="/assets/header.css?v=10">';
     $adminPanel=$panel && ($me['role'] ?? '')==='admin';
     // The panel's stylesheet and script change far more often than a hand-kept
@@ -39,6 +38,7 @@ function head_page(string $title,string $description='',bool $panel=false,bool $
         $stamp=@filemtime($path);
         return $stamp===false ? '1' : (string)$stamp;
     };
+    $darychehAssets=($path==='dashboard/darycheh' || str_starts_with($path,'dashboard/darycheh/')) ? '<link rel="stylesheet" href="/assets/darycheh.css?v='.$assetVer('darycheh.css').'"><script src="/assets/darycheh.js?v='.$assetVer('darycheh.js').'" defer></script>' : '';
     // The Help Center is a full page load (it is not an SPA section), and its
     // own stylesheet and script are versioned the same way.
     $helpAssets=($path==='dashboard/help' || str_starts_with($path,'dashboard/help/'))
@@ -49,9 +49,9 @@ function head_page(string $title,string $description='',bool $panel=false,bool $
     $supportAssets=($path==='dashboard/support' || str_starts_with($path,'dashboard/support/'))
         ? '<link rel="stylesheet" href="/assets/support.css?v='.$assetVer('support.css').'"><script src="/assets/support.js?v='.$assetVer('support.js').'" defer></script>'
         : '';
-    echo '<link rel="stylesheet" href="/assets/style.css?v=42">'.($adminPanel?'<link rel="stylesheet" href="/assets/design-system.css?v=1"><link rel="stylesheet" href="/assets/admin.css?v=1">':($panel?'<link rel="stylesheet" href="/assets/design-system.css?v=1"><link rel="stylesheet" href="/assets/panel.css?v='.$assetVer('panel.css').'"><script src="/assets/nv-select.js?v='.$assetVer('nv-select.js').'" defer></script><script src="/assets/panel.js?v=6" defer></script>':'')).'<script src="/assets/app.js?v=5" defer></script><script src="/assets/playback-events.js" defer></script>'.$darychehAssets.$helpAssets.$supportAssets.'</head><body class="'.($panel?'is-panel':'').($adminPanel?' is-admin':'').'"'.($panel && !$adminPanel?' data-pn-spa="'.h(implode(',',PANEL_SPA_SECTIONS)).'"':'').'>';
+    echo '<link rel="stylesheet" href="/assets/style.css?v=42">'.($adminPanel?'<link rel="stylesheet" href="/assets/design-system.css?v=1"><link rel="stylesheet" href="/assets/admin.css?v=1">':($panel?'<link rel="stylesheet" href="/assets/design-system.css?v=1"><link rel="stylesheet" href="/assets/panel.css?v='.$assetVer('panel.css').'"><script src="/assets/nv-select.js?v='.$assetVer('nv-select.js').'" defer></script><script src="/assets/panel.js?v='.$assetVer('panel.js').'" defer></script>':'')).'<script src="/assets/app.js?v=5" defer></script><script src="/assets/playback-events.js" defer></script>'.$darychehAssets.$helpAssets.$supportAssets.'</head><body class="'.($panel?'is-panel':'').($adminPanel?' is-admin':'').'"'.($panel && !$adminPanel?' data-pn-spa="'.h(implode(',',PANEL_SPA_SECTIONS)).'"':'').'>';
     echo '<div class="noventix-loading" id="noventix-loading" role="status" aria-live="polite" hidden><div class="noventix-loading-card"><span class="noventix-loading-mark" aria-hidden="true">N</span><strong>Noventix</strong><span class="noventix-loading-track" aria-hidden="true"><span></span></span><p>در حال آماده‌سازی فضای یادگیری...</p></div></div>';
-    if ($panel) { panel_nav(); return; }
+    if ($panel) { $GLOBALS['panel_shell']=!$adminPanel; panel_nav(); return; }
     echo '<header class="site-header"><div class="container header-inner"><a href="/" class="brand" aria-label="Noventix، صفحه اصلی"><img src="/assets/noventix-logo.webp?v=2" alt="Noventix" width="72" height="72"><span class="brand-name" lang="en" dir="ltr">Noventix</span></a><nav class="main-nav" aria-label="ناوبری اصلی">';
     // Community and the forum live in the footer only; the header keeps the
     // learning sections and the site pages. Plans stay reachable from the
@@ -276,7 +276,26 @@ function foot_page(bool $panel=false): void {
     linkto('terms','قوانین و مقررات'); linkto('privacy','حریم خصوصی');
     echo '</nav></div></div></footer></body></html>';
 }
-function notice(): void { if (!empty($_SESSION['flash'])) { $f=$_SESSION['flash']; unset($_SESSION['flash']); echo '<div class="container"><div role="status" class="notice '.h($f['kind']).'">'.h($f['text']).'</div></div>'; } }
+function notice(): void {
+    if (empty($_SESSION['flash'])) return;
+    $f=$_SESSION['flash']; unset($_SESSION['flash']);
+    $kind=in_array($f['kind'] ?? '',['success','error','info'],true) ? $f['kind'] : 'success';
+    // Inside the panel the flash is one toast in the shared stack that sits
+    // between the header and the page content. Public pages keep the inline
+    // notice they were designed around.
+    if (!empty($GLOBALS['panel_shell'])) {
+        echo '<div class="pn-toast-region" data-pn-toast-region aria-live="polite" aria-relevant="additions">';
+        echo pn_toast_item((string)$f['text'],$kind);
+        echo '</div>';
+        return;
+    }
+    echo '<div class="container"><div role="status" class="notice '.h($kind).'">'.h($f['text']).'</div></div>';
+}
+function pn_toast_item(string $text,string $kind='success'): string {
+    $icons=['success'=>'✓','error'=>'!','info'=>'i'];
+    $labels=['success'=>'انجام شد','error'=>'انجام نشد','info'=>'اطلاع'];
+    return '<div class="pn-toast-item pn-toast-'.h($kind).'" role="status" data-pn-toast-item><span class="pn-toast-icon" aria-hidden="true">'.($icons[$kind] ?? 'i').'</span><div class="pn-toast-body"><strong>'.h($labels[$kind] ?? 'اطلاع').'</strong><p>'.h($text).'</p></div><button class="pn-toast-close" type="button" data-pn-toast-close aria-label="بستن اعلان">×</button></div>';
+}
 function section_header(string $eyebrow,string $title,string $body=''): void { echo '<div class="section-header"><span class="eyebrow">'.h($eyebrow).'</span><h2>'.h($title).'</h2>'; if ($body) echo '<p>'.h($body).'</p>'; echo '</div>'; }
 function plan_is_available(string $id): bool {
     if ($id==='free') return true;

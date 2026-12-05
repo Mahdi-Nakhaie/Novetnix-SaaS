@@ -61,6 +61,9 @@ function require_user(): array {
         redirect('login');
     }
     if (!$u || trim($u['name'])==='') {
+        // A session that existed but no longer resolves has expired; say so
+        // instead of dropping the learner on the login form without a reason.
+        if (!empty($_SESSION['uid'])) flash('نشست شما منقضی شده است؛ برای ادامه دوباره وارد حساب شو.','info');
         unset($_SESSION['uid'],$_SESSION['admin_verified_uid']);
         // Only a known-safe destination is restored after login; an arbitrary
         // next= value would turn the login page into an open redirect.
