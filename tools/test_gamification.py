@@ -230,7 +230,9 @@ class PageTest(unittest.TestCase):
         self.assertIn("gm-card__criteria", card)
         self.assertIn("gm-card__xp", card)
         self.assertIn("data-gm-claim", card)
-        self.assertIn("($claimable?'':' disabled')", card)
+        self.assertIn("($claimable?'':' disabled title=", card)
+        # The label never changes; the state is the badge's job.
+        self.assertIn(">دریافت XP</button>", card)
 
     def test_the_page_carries_both_sections_and_the_required_copy(self):
         self.assertIn("پیشرفت و دستاوردهای من", VIEWS)

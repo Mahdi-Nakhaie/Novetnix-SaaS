@@ -211,7 +211,9 @@ function gamification_card(array $card): void {
     if ($status==='claimed') {
         echo '<span class="gm-card__done">'.panel_icon('tick',16).' دریافت‌شده</span>';
     } else {
-        echo '<button type="button" class="gm-claim" data-gm-claim="'.h((string)$card['key']).'"'.($claimable?'':' disabled').'>'.($claimable?'دریافت XP':($status==='locked'?'دستاورد قفل است':'در حال پیشرفت')).'</button>';
+        // The label is the same in every state, as the brief asks; a disabled
+        // button says why in its title and the badge above it names the state.
+        echo '<button type="button" class="gm-claim" data-gm-claim="'.h((string)$card['key']).'"'.($claimable?'':' disabled title="پس از تکمیل شرط این دستاورد فعال می‌شود"').'>دریافت XP</button>';
     }
     echo '</div></article>';
 }
