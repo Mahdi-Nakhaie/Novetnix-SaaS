@@ -62,8 +62,7 @@ function skill_profile_for(int $userId): ?array {
     $replies=(int)q('SELECT COUNT(*) FROM community_replies WHERE user_id=?',[$userId])->fetchColumn();
     $followers=(int)q('SELECT COUNT(*) FROM user_follows WHERE followed_id=?',[$userId])->fetchColumn();
     $following=(int)q('SELECT COUNT(*) FROM user_follows WHERE follower_id=?',[$userId])->fetchColumn();
-    $xp=0;
-    foreach ($completions as $completion) $xp+=(int)$completion['xp'];
+    $xp=learner_xp($userId);
     return [
         'id'=>(int)$user['id'],
         'profile_image'=>(string)($user['profile_image'] ?? ''),
@@ -94,7 +93,7 @@ function learner_directory(string $query,int $page): array {
     $condition=implode(' AND ',$where);
     $total=(int)q('SELECT COUNT(*) FROM users u WHERE '.$condition,$params)->fetchColumn();
     // No LIMIT/OFFSET placeholders: neither driver accepts them as bound params in this shape.
-    $rows=q('SELECT u.id,u.name,u.created_at,u.profile_image,(SELECT COALESCE(SUM(c.xp),0) FROM project_completions c WHERE c.user_id=u.id) AS xp,(SELECT COUNT(*) FROM project_completions c WHERE c.user_id=u.id) AS completed FROM users u WHERE '.$condition.' ORDER BY xp DESC,u.id ASC LIMIT '.$perPage.' OFFSET '.min($page-1,10000)*$perPage,$params)->fetchAll();
+    $rows=q('SELECT u.id,u.name,u.created_at,u.profile_image,(SELECT COALESCE(SUM(x.amount),0) FROM xp_transactions x WHERE x.user_id=u.id) AS xp,(SELECT COUNT(*) FROM project_completions c WHERE c.user_id=u.id) AS completed FROM users u WHERE '.$condition.' ORDER BY xp DESC,u.id ASC LIMIT '.$perPage.' OFFSET '.min($page-1,10000)*$perPage,$params)->fetchAll();
     $learners=[];
     foreach ($rows as $row) {
         $xp=(int)$row['xp'];

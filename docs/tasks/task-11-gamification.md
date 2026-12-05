@@ -1,0 +1,107 @@
+# Gamification — XP, levels, achievements and notifications
+
+Date: 2026-12-05. Live host: `noventix.ir` (`/var/www/noventix`, PHP 8.2, SQLite at
+`storage/noventix.sqlite`). Branch: `dev`.
+
+## What existed before
+
+- XP was **derived**, never stored: every total was `SUM(project_completions.xp)`
+  (`lp_xp()`, `skill_profile_for()`, the learner directory, the admin user
+  detail and the analytics card). Only a graded challenge award wrote a row.
+- Levels came from `SKILL_LEVELS` in `src/skill_profile.php` and were already a
+  single source; there was no ledger, no achievement table and no per-user
+  notification read state.
+- The panel's "پیشرفت و امتیازها" page (`lp_progress_view`) listed the
+  completions as plain cards. The header had no level, XP or bell.
+- Messages and support replies already had their own `read_at` columns. The
+  support module's comment said the platform has no per-user notification
+  table; its badge surface was the unread count.
+
+## What was built
+
+### Data (migration `029_gamification` + both base schemas)
+
+| table | purpose |
+| --- | --- |
+| `xp_transactions` | one row per award, `UNIQUE(user_id, source, source_key)`; the only source of a total |
+| `user_achievements` | one row per collected achievement, `PRIMARY KEY(user_id, achievement_key)` |
+| `notification_reads` | read state for **comment** notifications only; messages and support keep their own `read_at` |
+
+The migration backfills the ledger from `project_completions` with
+`INSERT OR IGNORE … SELECT`, keeping `created_at = completed_at`, so no total
+changed when the ledger arrived. `db()` runs the same idempotent backfill only
+while the receipt count is larger than the award count.
+
+### XP and level
+
+`src/gamification.php` owns the ledger (`learner_xp`, `learner_xp_award`) and
+`skill_level()` remains the only level rule. `lp_grant()` writes the ledger row
+in the same transaction as the `project_completions` receipt; `lp_xp()` now
+delegates to `learner_xp()`, and the profile, directory, admin and analytics
+figures read the ledger. A challenge that was already awarded cannot be awarded
+again even if its receipt row is removed.
+
+### Achievements (20, all measurable from stored rows)
+
+`ACHIEVEMENTS` in `src/gamification.php`. Metrics: verified lessons (same quiz
+hash rule as the course path), graded challenges, workspace projects created and
+run successfully, successful runs, datasets imported, completed courses,
+first-try challenges (first assessment run per project), catalogue topics
+(`Machine Learning` → AI, `Data Analysis` → data), community posts and replies,
+streak, comeback, night activity (00:00–06:00 site time, UTC) and total XP.
+
+`کدنویس مستقل` is **not** shipped: the platform has no valid criterion for
+"built without a ready-made solution", and the page says so.
+
+Claiming re-evaluates the condition inside one transaction under the learner's
+lock, reads the reward from the catalogue, and is guarded by the primary key.
+The endpoint (`POST /achievements/claim`) is CSRF-checked by `handle_post()`,
+accepts only `key`, and is throttled per session (12/minute).
+
+### Header
+
+`panel_nav()` now renders, between the site link and the account block: a level
+badge with a hover/focus popover (level, XP, bar to the next level, remaining
+XP), the XP figure, and the bell with its unread count. The site link, the
+divider and the account block are unchanged; no height was added.
+
+### Notifications
+
+`src/notifications.php` builds one feed from the sources that exist: unread
+direct messages (grouped per sender), unread support replies, replies under the
+learner's own posts, and completed achievements waiting to be collected. Read
+state is written to the row that owns it. A source with no real event is absent,
+not faked. The bell panel shows title, excerpt, relative time and read state,
+marks one or all read through the server, and links to the page that owns the
+event.
+
+### Page
+
+`dashboard/gamification` renders «پیشرفت و دستاوردهای من» with both sections,
+five filters, the level summary, eight figures and three charts. A chart with
+fewer than two points of data shows an explanatory empty state instead of a row
+of zeroes. Bars are painted from `data-value` by `panel.js`, so the percentage
+is also printed as text.
+
+## Tests
+
+- `tools/test_gamification.py` — 37 checks: catalogue shape, ledger-only totals,
+  claim ordering and locking, request shape, CSRF placement, schema constraints,
+  migration idempotency, header order, accessible names, page copy, empty
+  states, scripted claim, CSS and icons.
+- `tools/test_core_schema.py` — the table count was stale (39); it now matches
+  the 50 tables both engines declare, and asserts the three new tables.
+- Real behaviour on a copy of the production database (`outputs/gm_harness.php`,
+  27 checks): backfill parity, card states from real data, claim once/refuse
+  twice/refuse locked/refuse unknown, feed and read ownership, rendered page and
+  shell header.
+- Concurrency (`outputs/gm_race.php`): two processes claiming the same card at
+  the same instant — six runs, each with exactly one award, one `already`
+  answer and one row.
+
+## Not verified
+
+Browser automation is prohibited here, so layout, hover states and the bell's
+animation were not observed in a browser. The strongest substitute used was the
+server-rendered markup (structure, order, ARIA attributes, data hooks) and the
+script's syntax check; visual acceptance is **not** claimed.

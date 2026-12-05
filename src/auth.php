@@ -224,6 +224,9 @@ function delete_account(int $userId): bool {
         q('DELETE FROM post_reactions WHERE user_id=? OR post_id IN (SELECT id FROM community_posts WHERE user_id=?)',[$userId,$userId]);
         q('DELETE FROM community_replies WHERE user_id=? OR post_id IN (SELECT id FROM community_posts WHERE user_id=?)',[$userId,$userId]);
         q('DELETE FROM community_posts WHERE user_id=?',[$userId]);
+        // Gamification rows belong to the account alone: its XP ledger, its
+        // collected achievements and the read marks it left on comments.
+        foreach (['xp_transactions','user_achievements','notification_reads'] as $table) q('DELETE FROM '.$table.' WHERE user_id=?',[$userId]);
         q('DELETE FROM user_follows WHERE follower_id=? OR followed_id=?',[$userId,$userId]);
         foreach (['direct_messages','message_requests'] as $table) q('DELETE FROM '.$table.' WHERE sender_id=? OR recipient_id=?',[$userId,$userId]);
         foreach (['payment_orders','subscriptions','enrollments','lesson_progress','activities','nova_messages','nova_usage','challenge_progress','course_purchases','quiz_attempts'] as $table) q('DELETE FROM '.$table.' WHERE user_id=?',[$userId]);

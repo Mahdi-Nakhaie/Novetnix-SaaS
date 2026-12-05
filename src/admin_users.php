@@ -190,7 +190,7 @@ function admin_user_detail(int $userId): ?array {
         'suspended_by'=>$suspendedBy!==false && $suspendedBy!==null ? (string)$suspendedBy : null,
         'progress'=>admin_user_progress($userId),
         'subscription'=>admin_user_subscription($userId),
-        'xp'=>(int)q('SELECT COALESCE(SUM(xp),0) FROM project_completions WHERE user_id=?',[$userId])->fetchColumn(),
+        'xp'=>learner_xp($userId),
         'projects'=>(int)q('SELECT COUNT(*) FROM projects WHERE user_id=?',[$userId])->fetchColumn(),
     ];
 }

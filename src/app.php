@@ -19,6 +19,11 @@ require_once __DIR__.'/seo.php';
 require_once __DIR__.'/course_admin.php';
 require_once __DIR__.'/lesson_video.php';
 require_once __DIR__.'/skill_profile.php';
+// XP, its ledger, the achievement catalogue and the notification feed. Loaded
+// here because the header, the profile page and the progress page all read it.
+require_once __DIR__.'/gamification.php';
+require_once __DIR__.'/notifications.php';
+require_once __DIR__.'/gamification_views.php';
 require_once __DIR__.'/subscription_views.php';
 require_once __DIR__.'/courses_views.php';
 require_once __DIR__.'/courses_catalog_views.php';
@@ -867,6 +872,47 @@ function handle_post(string $path): void {
         elseif (db()->getAttribute(PDO::ATTR_DRIVER_NAME)==='mysql') q('INSERT IGNORE INTO post_reactions(post_id,user_id,kind) VALUES (?,?,?)',[$id,$u['id'],$kind]);
         else q('INSERT OR IGNORE INTO post_reactions(post_id,user_id,kind) VALUES (?,?,?)',[$id,$u['id'],$kind]);
         redirect(($_POST['return_to'] ?? '')==='community' ? 'community' : 'dashboard/community');
+    }
+    // Gamification. The claim request names an achievement and nothing else:
+    // the condition is re-evaluated from stored rows and the reward is read from
+    // the catalogue, so a crafted request cannot buy XP. A short per-session
+    // throttle keeps a script from hammering the write path.
+    if ($path==='achievements/claim') {
+        $now=time();
+        $recent=[];
+        foreach ((array)($_SESSION['achievement_rate'] ?? []) as $stamp) if (is_int($stamp) && $stamp>$now-60) $recent[]=$stamp;
+        if (count($recent)>=12) {
+            http_response_code(429);
+            header('Content-Type: application/json; charset=utf-8');
+            echo json_encode(['ok'=>false,'error'=>'درخواست‌های زیادی ثبت شده است؛ کمی بعد دوباره تلاش کنید.'],JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+        $recent[]=$now;
+        $_SESSION['achievement_rate']=$recent;
+        try {
+            $result=achievement_claim((int)$u['id'],trim((string)($_POST['key'] ?? '')));
+        } catch (InvalidArgumentException $e) {
+            http_response_code(422);
+            header('Content-Type: application/json; charset=utf-8');
+            echo json_encode(['ok'=>false,'error'=>$e->getMessage()],JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+        header('Content-Type: application/json; charset=utf-8');
+        header('Cache-Control: no-store');
+        echo json_encode(['ok'=>true]+$result,JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+    // Marking a notification read is resolved against the viewer's own rows in
+    // notifications.php; a foreign id changes nothing and is not reported.
+    if ($path==='notifications/read' || $path==='notifications/read-all') {
+        $userId=(int)$u['id'];
+        $marked=$path==='notifications/read-all'
+            ? notifications_mark_all_read($userId)
+            : (notification_mark_read($userId,trim((string)($_POST['kind'] ?? '')),(int)($_POST['id'] ?? 0)) ? 1 : 0);
+        header('Content-Type: application/json; charset=utf-8');
+        header('Cache-Control: no-store');
+        echo json_encode(['ok'=>true,'marked'=>$marked,'unread'=>notifications_feed($userId)['unread']],JSON_UNESCAPED_UNICODE);
+        exit;
     }
     if ($path==='tickets/create') {
         $subject=trim((string)($_POST['subject'] ?? '')); $body=trim((string)($_POST['message'] ?? $_POST['body'] ?? ''));

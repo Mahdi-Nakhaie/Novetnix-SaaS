@@ -80,7 +80,10 @@ function lp_entry(array $definition,array $files): string {
     if (isset($files[$preferred])) return $preferred;
     return isset($files['main.py']) ? 'main.py' : '';
 }
-function lp_xp(int $userId): int { return (int)q('SELECT COALESCE(SUM(xp),0) FROM project_completions WHERE user_id=?',[$userId])->fetchColumn(); }// A project made before its subject moved to a notebook is brought up to the
+// The learner's total comes from the XP ledger, which holds one row per award
+// (project completions included). project_completions stays the assessment
+// receipt; it is no longer a second place a total is summed from.
+function lp_xp(int $userId): int { return learner_xp($userId); }// A project made before its subject moved to a notebook is brought up to the
 // current shape the first time it is opened: the notebook file appears, becomes
 // the entry and the graded file, and the code the learner already wrote in
 // main.py moves into a cell of that notebook instead of disappearing behind it.
@@ -184,6 +187,9 @@ function lp_grant(array $run,array $result,int $userId): bool {
         $stored=ws_run_owned($userId,(int)$run['id']);
         if ((int)$workspace['revision']!==(int)$stored['revision'] || $stored['state']!=='succeeded' || !$stored['remote_id'] || !hash_equals((string)$stored['result_json'],json_encode($result,JSON_THROW_ON_ERROR)) || !hash_equals(hash('sha256',$workspace['files_json']),hash('sha256',$stored['snapshot_json'])) || lp_completion($userId,$definition['key'])) { $pdo->commit(); return false; }
         q('INSERT INTO project_completions(user_id,learning_key,project_id,run_id,revision,snapshot_hash,assessment_version,xp) VALUES (?,?,?,?,?,?,?,?)',[$userId,$definition['key'],$stored['project_id'],$stored['id'],$stored['revision'],hash('sha256',$stored['snapshot_json']),lp_version(),$definition['xp']]);
+        // The ledger row is written in the same transaction as the receipt, so a
+        // total and the history behind it can never disagree.
+        learner_xp_award($userId,'project',(string)$definition['key'],(int)$definition['xp']);
         record_activity_event($userId,'project_completed',['key'=>$definition['key'],'run_id'=>(int)$stored['id'],'xp'=>$definition['xp']]);
         $pdo->commit(); return true;
     } catch (Throwable $e) { if ($pdo->inTransaction()) $pdo->rollBack(); throw $e; }

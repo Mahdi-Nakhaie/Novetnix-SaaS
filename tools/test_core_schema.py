@@ -25,10 +25,12 @@ class CoreSchemaTest(unittest.TestCase):
         self.assertTrue({"users", "courses", "lessons", "lesson_quizzes"} <= tables(SQLITE_SCHEMA))
         self.assertTrue({'workspace_templates', 'project_workspaces', 'workspace_runs', 'workspace_dataset_imports', 'workspace_hub_rates'} <= tables(SQLITE_SCHEMA))
         self.assertIn('project_completions', tables(SQLITE_SCHEMA))
+        self.assertTrue({'xp_transactions', 'user_achievements', 'notification_reads'} <= tables(SQLITE_SCHEMA))
         self.assertTrue({'direct_messages', 'message_requests'} <= tables(SQLITE_SCHEMA))
         self.assertIn('auth_tokens', tables(SQLITE_SCHEMA))
         self.assertTrue({'course_purchases', 'project_access', 'entitlement_settings'} <= tables(SQLITE_SCHEMA))
-        self.assertEqual(len(tables(SQLITE_SCHEMA)), 39)
+        # Every table the schema declares, counted in both engines above.
+        self.assertEqual(len(tables(SQLITE_SCHEMA)), 50)
 
     def test_quiz_schema_links_each_lesson_to_one_valid_threshold(self):
         self.db.execute("INSERT INTO courses(slug,title,description) VALUES ('main','Main','')")

@@ -81,6 +81,16 @@ function panel_icon(string $name,int $size=20): string {
         // with axes. Both stand alone in a tab or an empty state.
         'image'=>'<rect x="3.4" y="4.4" width="17.2" height="15.2" rx="2.6"/><circle cx="8.6" cy="9.4" r="1.6"/><path d="M4.4 17.2l4.6-4.4 3.2 3 2.6-2.4 4.8 4.2"/>',
         'chart'=>'<path d="M4 4v16h16"/><path d="M7.4 15.4l3.4-4.2 3 2.4 3.8-5.2"/>',
+        // Gamification. Each of these names one card's subject, so the shape has
+        // to be readable on its own at 20px.
+        'bell'=>'<path d="M12 3.4v1.8"/><path d="M12 5.2a5.6 5.6 0 0 0-5.6 5.6v3.1l-1.7 2.4a1 1 0 0 1 .8 1.6h13a1 1 0 0 1 .8-1.6l-1.7-2.4V10.8a5.6 5.6 0 0 0-5.6-5.6"/><path d="M9.7 19.4a2.6 2.6 0 0 1 4.6 0"/>',
+        'moon'=>'<path d="M19.4 14.6A8 8 0 1 0 9.4 4.6 6.4 6.4 0 0 0 19.4 14.6z"/>',
+        'flame'=>'<path d="M12 20.8c3.5 0 5.9-2.6 5.9-5.9 0-3.3-2.4-5.1-3.3-7.3-.9-2.2-.4-3.9-2.6-4.5-1.4 2.3-.6 3.8-1.6 5.3-1.4 2.2-4.3 3.1-4.3 6.5 0 3.3 2.4 5.9 5.9 5.9z"/><path d="M12 17.4c1.4 0 2.3-1 2.3-2.3 0-1.3-1-1.9-1.4-2.9"/>',
+        'book'=>'<path d="M4.6 4.8a1.8 1.8 0 0 1 1.8-1.8h12.8a1 1 0 0 1 1 1v15a1 1 0 0 1-1 1H6.4a1.8 1.8 0 0 0-1.8-1.8z"/><path d="M8.2 3v18M4.6 7.6h3.6"/>',
+        'shield'=>'<path d="M12 3.4 4.9 6.2v5.4c0 4.2 3 7.2 7.1 9 4.1-1.8 7.1-4.8 7.1-9V6.2z"/><path d="M9 11.6l2.1 2.2 3.9-4.2"/>',
+        'target'=>'<circle cx="12" cy="12" r="8.4"/><circle cx="12" cy="12" r="4.2"/><circle cx="12" cy="12" r="1.1" fill="currentColor" stroke="none"/>',
+        'trophy'=>'<path d="M8.2 3.8h7.6v3.4a3.8 3.8 0 0 1-7.6 0z"/><path d="M7.4 4.6a2.4 2.4 0 0 0 0 4.4M16.6 4.6a2.4 2.4 0 0 1 0 4.4"/><path d="M12 10.8v3.4"/><path d="M8 14.2h8l-.6 3.4a1 1 0 0 1-1 1.2H9.6a1 1 0 0 1-1-1.2z"/>',
+        'layers'=>'<path d="M12 3.6 3.8 8 12 12.4 20.2 8z"/><path d="M3.8 12.2 12 16.6 20.2 12.2"/><path d="M3.8 16.4 12 20.8 20.2 16.4"/>',
     ];
     $body=$paths[$name] ?? $paths['grid'];
     return '<svg viewBox="0 0 24 24" width="'.$size.'" height="'.$size.'" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'.$body.'</svg>';

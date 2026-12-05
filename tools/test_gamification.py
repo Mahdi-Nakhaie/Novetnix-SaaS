@@ -1,0 +1,271 @@
+import pathlib
+import re
+import sqlite3
+import unittest
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+GAMIFICATION = (ROOT / "src/gamification.php").read_text(encoding="utf-8")
+VIEWS = (ROOT / "src/gamification_views.php").read_text(encoding="utf-8")
+NOTIFICATIONS = (ROOT / "src/notifications.php").read_text(encoding="utf-8")
+PANEL_VIEWS = (ROOT / "src/views.php").read_text(encoding="utf-8")
+APP = (ROOT / "src/app.php").read_text(encoding="utf-8")
+SKILL = (ROOT / "src/skill_profile.php").read_text(encoding="utf-8")
+LEARNING = (ROOT / "src/learning_projects.php").read_text(encoding="utf-8")
+AUTH = (ROOT / "src/auth.php").read_text(encoding="utf-8")
+PANEL_JS = (ROOT / "public/assets/panel.js").read_text(encoding="utf-8")
+PANEL_CSS = (ROOT / "public/assets/panel.css").read_text(encoding="utf-8")
+ICONS = (ROOT / "src/icons.php").read_text(encoding="utf-8")
+SQLITE_SCHEMA = (ROOT / "database/schema.sqlite.sql").read_text(encoding="utf-8")
+MYSQL_SCHEMA = (ROOT / "database/schema.mysql.sql").read_text(encoding="utf-8")
+SQLITE_MIGRATION = (ROOT / "database/migrations/029_gamification.sqlite.sql").read_text(encoding="utf-8")
+MYSQL_MIGRATION = (ROOT / "database/migrations/029_gamification.mysql.sql").read_text(encoding="utf-8")
+CONNECTION = (ROOT / "database/connection.php").read_text(encoding="utf-8")
+ROUTER = (ROOT / "src/router.php").read_text(encoding="utf-8")
+
+
+def body(source, name):
+    start = source.index(f"function {name}(")
+    end = source.find("\nfunction ", start + 1)
+    return source[start:end if end != -1 else None]
+
+
+def catalogue():
+    """The PHP catalogue, read as text: the tests do not re-declare it."""
+    block = GAMIFICATION[GAMIFICATION.index("const ACHIEVEMENTS = ["):]
+    block = block[: block.index("\n];") + 3]
+    rows = re.findall(r"\[\s*'key'=>'([^']+)'.*?'xp'=>(\d+).*?'metric'=>'([^']+)'.*?'goal'=>(\d+)", block)
+    return [{"key": k, "xp": int(xp), "metric": m, "goal": int(goal)} for k, xp, m, goal in rows]
+
+
+class AchievementCatalogueTest(unittest.TestCase):
+    def test_catalogue_has_at_least_eighteen_real_achievements(self):
+        rows = catalogue()
+        self.assertGreaterEqual(len(rows), 18)
+        self.assertEqual(len({row["key"] for row in rows}), len(rows))
+
+    def test_every_reward_is_positive_and_every_goal_reachable(self):
+        for row in catalogue():
+            self.assertGreater(row["xp"], 0, row["key"])
+            self.assertGreaterEqual(row["goal"], 1, row["key"])
+
+    def test_every_metric_is_reported_by_the_metrics_function(self):
+        metrics = body(GAMIFICATION, "learner_achievement_metrics")
+        reported = set(re.findall(r"'([a-z_]+)'\s*=>", metrics))
+        for row in catalogue():
+            self.assertIn(row["metric"], reported, row["metric"])
+
+    def test_the_unmeasurable_achievement_is_not_listed(self):
+        # The brief allows "independent coder" only when a valid criterion
+        # exists; this platform has none, so it must not be shipped as a card.
+        self.assertNotIn("independent", GAMIFICATION)
+        self.assertIn("کدنویس مستقل", VIEWS)
+
+    def test_achievement_keys_are_stable_slugs(self):
+        for row in catalogue():
+            self.assertRegex(row["key"], r"^[a-z0-9]+(-[a-z0-9]+)*$")
+
+
+class ExperienceComesFromStoredRowsTest(unittest.TestCase):
+    def test_total_xp_is_the_ledger_sum(self):
+        self.assertIn("FROM xp_transactions", body(GAMIFICATION, "learner_xp"))
+        self.assertIn("SUM(amount)", body(GAMIFICATION, "learner_xp"))
+
+    def test_learning_project_total_delegates_to_the_ledger(self):
+        self.assertIn("return learner_xp($userId);", body(LEARNING, "lp_xp"))
+
+    def test_skill_profile_level_reads_the_ledger(self):
+        function = body(SKILL, "skill_profile_for")
+        self.assertIn("learner_xp($userId)", function)
+
+    def test_project_completion_writes_the_ledger_in_its_transaction(self):
+        function = body(LEARNING, "lp_grant")
+        self.assertIn("INSERT INTO project_completions", function)
+        self.assertIn("learner_xp_award($userId,'project'", function)
+
+    def test_ledger_award_is_idempotent_in_both_drivers(self):
+        function = body(GAMIFICATION, "learner_xp_award")
+        self.assertIn("INSERT IGNORE", function)
+        self.assertIn("INSERT OR IGNORE", function)
+
+    def test_no_view_computes_a_level(self):
+        for source in (VIEWS, NOTIFICATIONS):
+            self.assertNotIn("SKILL_LEVELS", source)
+            self.assertNotIn("skill_level(", source)
+
+
+class ClaimSecurityTest(unittest.TestCase):
+    def test_claim_rechecks_the_condition_inside_the_transaction(self):
+        function = body(GAMIFICATION, "achievement_claim")
+        self.assertLess(function.index("beginTransaction"), function.index("learner_achievement_metrics"))
+        self.assertLess(function.index("learner_achievement_metrics"), function.index("INSERT INTO user_achievements"))
+        # The final commit is the one after the insert: the early "already
+        # claimed" answer closes its own transaction and never writes.
+        self.assertGreater(function.rindex("$pdo->commit();"), function.index("INSERT INTO user_achievements"))
+        self.assertIn("$state['complete']", function)
+
+    def test_claim_is_serialised_per_learner(self):
+        function = body(GAMIFICATION, "achievement_claim")
+        self.assertIn("FOR UPDATE", function)
+        self.assertIn("UPDATE users SET id=id", function)
+
+    def test_reward_comes_from_the_catalogue_not_the_request(self):
+        function = body(GAMIFICATION, "achievement_claim")
+        self.assertIn("$amount=(int)$definition['xp'];", function)
+        self.assertNotIn("$_POST", GAMIFICATION)
+
+    def test_the_endpoint_is_post_only_and_csrf_guarded(self):
+        # handle_post() validates the session token before any handler runs.
+        handler = APP[APP.index("function handle_post("):]
+        claim = handler.index("if ($path==='achievements/claim')")
+        self.assertLess(handler.index("validate_csrf();"), claim)
+        # A GET must never reach the claim; only the POST dispatcher names it.
+        self.assertNotIn("achievements/claim", ROUTER)
+
+    def test_the_endpoint_names_only_the_achievement_key(self):
+        handler = APP[APP.index("if ($path==='achievements/claim')"):]
+        handler = handler[: handler.index("notifications/read")]
+        self.assertNotIn("_POST['xp']", handler)
+        self.assertIn("$_POST['key']", handler)
+
+    def test_claim_is_rate_limited(self):
+        self.assertIn("achievement_rate", APP)
+        self.assertIn("429", APP[APP.index("if ($path==='achievements/claim')"):])
+
+    def test_account_deletion_removes_gamification_rows(self):
+        self.assertIn("'xp_transactions','user_achievements','notification_reads'", AUTH)
+
+
+class SchemaTest(unittest.TestCase):
+    def setUp(self):
+        self.db = sqlite3.connect(":memory:")
+        self.db.execute("PRAGMA foreign_keys=ON")
+        self.db.executescript(SQLITE_SCHEMA)
+        self.db.execute("INSERT INTO users(phone,name) VALUES('09120000001','الف')")
+
+    def tearDown(self):
+        self.db.close()
+
+    def test_both_engines_declare_the_same_tables(self):
+        tables = lambda schema: set(re.findall(r"CREATE TABLE IF NOT EXISTS (\w+)", schema))
+        self.assertEqual(tables(SQLITE_SCHEMA), tables(MYSQL_SCHEMA))
+        self.assertTrue({"xp_transactions", "user_achievements", "notification_reads"} <= tables(SQLITE_SCHEMA))
+
+    def test_one_achievement_and_one_award_per_learner(self):
+        self.db.execute("INSERT INTO user_achievements(user_id,achievement_key,xp_awarded) VALUES (1,'first-spark',30)")
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.db.execute("INSERT INTO user_achievements(user_id,achievement_key,xp_awarded) VALUES (1,'first-spark',30)")
+        self.db.execute("INSERT INTO xp_transactions(user_id,source,source_key,amount) VALUES (1,'achievement','first-spark',30)")
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.db.execute("INSERT INTO xp_transactions(user_id,source,source_key,amount) VALUES (1,'achievement','first-spark',30)")
+
+    def test_ledger_rejects_a_nonpositive_award(self):
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.db.execute("INSERT INTO xp_transactions(user_id,source,source_key,amount) VALUES (1,'project','k',0)")
+
+    def test_migration_backfills_the_ledger_once(self):
+        self.db.execute("INSERT INTO projects(user_id,catalog_index) VALUES (1,100)")
+        self.db.execute("INSERT INTO workspace_runs(project_id,request_key,revision,entrypoint,snapshot_json) VALUES (1,'r',1,'main.py','{}')")
+        self.db.execute("INSERT INTO project_completions(user_id,learning_key,project_id,run_id,revision,snapshot_hash,assessment_version,xp) VALUES (1,'grades',1,1,1,'h','v',80)")
+        self.db.executescript(SQLITE_MIGRATION)
+        self.db.executescript(SQLITE_MIGRATION)
+        rows = self.db.execute("SELECT source,source_key,amount,created_at FROM xp_transactions").fetchall()
+        self.assertEqual(rows, [("project", "grades", 80, self.db.execute("SELECT completed_at FROM project_completions").fetchone()[0])])
+
+    def test_the_runtime_backfill_matches_the_migration(self):
+        self.assertIn("INSERT OR IGNORE INTO xp_transactions", CONNECTION)
+        self.assertIn("INSERT IGNORE INTO xp_transactions", MYSQL_MIGRATION)
+        self.assertIn("from project_completions", CONNECTION.lower())
+
+    def test_notification_reads_only_cover_comments(self):
+        # Messages and support replies already own a read_at column; duplicating
+        # their read state here would be a second source of truth.
+        self.assertIn("kind TEXT NOT NULL CHECK(kind='comment')", SQLITE_SCHEMA)
+        self.assertIn("kind VARCHAR(16) NOT NULL", MYSQL_SCHEMA)
+        self.assertIn("kind='comment'", MYSQL_MIGRATION)
+
+
+class HeaderTest(unittest.TestCase):
+    def test_header_shows_level_xp_and_bell_without_dropping_anything(self):
+        header = PANEL_VIEWS[PANEL_VIEWS.index("function panel_nav("):]
+        header = header[: header.index("function panel_partial_request")]
+        for needle in (
+            "'pn-top-link'",
+            "gamification_header_controls($me)",
+            'class="pn-account"',
+            "مشاهدهٔ سایت",
+        ):
+            self.assertIn(needle, header)
+        # The new controls sit between the site link and the account block.
+        self.assertLess(header.index("gamification_header_controls($me)"), header.index('class="pn-account"'))
+        self.assertLess(header.index("'pn-top-link'"), header.index("gamification_header_controls($me)"))
+
+    def test_the_nav_entry_names_the_page(self):
+        self.assertIn("'dashboard/gamification'=>'پیشرفت و دستاوردها'", PANEL_VIEWS)
+        self.assertIn("gamification_page((int)$me['id']);", PANEL_VIEWS)
+
+    def test_every_control_has_an_accessible_name(self):
+        controls = body(VIEWS, "gamification_header_controls")
+        self.assertIn('aria-label="اعلان‌ها', controls)
+        self.assertIn('aria-describedby="pn-level-pop"', controls)
+        self.assertIn('role="tooltip"', controls)
+        self.assertIn("data-pn-level-badge", controls)
+        self.assertIn("data-pn-xp-value", controls)
+
+    def test_the_bell_marks_read_through_the_server(self):
+        self.assertIn("data-pn-endpoint", body(VIEWS, "gamification_header_controls"))
+        self.assertIn("notifications/read", APP)
+        self.assertIn("notification_mark_read", NOTIFICATIONS)
+        self.assertIn("notification_mark_read($userId", APP)
+
+    def test_every_notification_source_names_the_viewer(self):
+        for name in ("notifications_messages", "notifications_support", "notifications_comments"):
+            function = body(NOTIFICATIONS, name)
+            self.assertIn("$userId", function)
+            self.assertRegex(function, r"WHERE[^;]*\$userId|WHERE[^;]*?")
+
+
+class PageTest(unittest.TestCase):
+    def test_every_achievement_renders_condition_xp_and_a_disabled_claim(self):
+        card = body(VIEWS, "gamification_card")
+        self.assertIn("gm-card__criteria", card)
+        self.assertIn("gm-card__xp", card)
+        self.assertIn("data-gm-claim", card)
+        self.assertIn("($claimable?'':' disabled')", card)
+
+    def test_the_page_carries_both_sections_and_the_required_copy(self):
+        self.assertIn("پیشرفت و دستاوردهای من", VIEWS)
+        self.assertIn("هر قدمی که برای یادگیری برمی‌داری، تو را به مهارت‌های بزرگ‌تری نزدیک می‌کند.", VIEWS)
+        self.assertIn('id="gm-achievements"', VIEWS)
+        self.assertIn('id="gm-progress"', VIEWS)
+
+    def test_a_chart_without_data_says_so_instead_of_drawing_zeroes(self):
+        function = body(VIEWS, "gamification_trend")
+        self.assertIn("if ($withData<2)", function)
+        self.assertIn("gm-empty", function)
+
+    def test_the_cards_filter_by_status(self):
+        for status in ("claimable", "in_progress", "claimed", "locked"):
+            self.assertIn(status, VIEWS)
+        self.assertIn("applyAchievementFilter", PANEL_JS)
+
+    def test_claim_is_scripted_against_the_response(self):
+        self.assertIn("payload.level_up", PANEL_JS)
+        self.assertIn("levelUp(", PANEL_JS)
+        self.assertIn("toast(", PANEL_JS)
+
+    def test_bars_are_painted_from_data_attributes(self):
+        self.assertIn("function paintBars(", PANEL_JS)
+        self.assertIn('style.width = value + "%"', PANEL_JS)
+        self.assertIn('style.height = value + "%"', PANEL_JS)
+
+    def test_styles_exist_for_both_surfaces(self):
+        for selector in (".pn-level__badge", ".pn-xp", ".pn-bell__count", ".pn-notif", ".gm-card", ".gm-figure", ".gm-chart", ".gm-summary", ".pn-toast", ".pn-levelup"):
+            self.assertIn(selector, PANEL_CSS, selector)
+
+    def test_the_new_icons_exist(self):
+        for icon in ("bell", "moon", "flame", "book", "shield", "target", "trophy", "layers"):
+            self.assertIn(f"'{icon}'=>'", ICONS)
+
+
+if __name__ == "__main__":
+    unittest.main()

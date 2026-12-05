@@ -171,6 +171,7 @@
     setCrumb(title);
     setTitle(title);
     paintRingsSoon(next);
+    paintBarsSoon(next);
     return true;
   }
 
@@ -381,6 +382,413 @@
     }
   }
   initProjects();
+
+  /* ------------------------------------------------------------------ *
+   * Gamification
+   * Four optional behaviours, each backed by plain server markup:
+   *   - the bars and charts take their width/height from their data-value;
+   *   - the bell opens the notification panel rendered by the server;
+   *   - a notification is marked read through the same endpoint that writes
+   *     the read state, and the badge follows the server's answer;
+   *   - a completed achievement is collected by posting its key, and the card,
+   *     the header figures and the notification list follow the response.
+   * Without this file every achievement and every notification is still on
+   * the page; only the shortcuts are missing.
+   * ------------------------------------------------------------------ */
+  function faNumbers(value) {
+    return String(value).replace(/[0-9]/g, function (digit) {
+      return "۰۱۲۳۴۵۶۷۸۹"[Number(digit)];
+    });
+  }
+
+  function faInt(value) {
+    var text;
+    try {
+      text = Number(value).toLocaleString("en-US");
+    } catch (error) {
+      text = String(value);
+    }
+    return faNumbers(text).replace(/,/g, "٬");
+  }
+
+  /* A chart column and a progress bar both describe a percentage, but one
+     paints it as height and the other as width. The class decides which. */
+  function paintBars(root) {
+    var bars = (root || document).querySelectorAll("[data-gm-bar]");
+    for (var i = 0; i < bars.length; i++) {
+      var value = parseFloat(bars[i].getAttribute("data-value"));
+      if (isNaN(value)) value = 0;
+      value = Math.max(0, Math.min(100, value));
+      if (bars[i].classList.contains("gm-chart__bar")) {
+        bars[i].style.height = value + "%";
+      } else {
+        bars[i].style.width = value + "%";
+      }
+      var track = bars[i].parentNode;
+      if (track && track.getAttribute) track.setAttribute("aria-valuenow", String(Math.round(value)));
+    }
+  }
+
+  function paintBarsSoon(root) {
+    if (window.requestAnimationFrame) {
+      window.requestAnimationFrame(function () {
+        window.requestAnimationFrame(function () {
+          paintBars(root);
+        });
+      });
+    } else {
+      paintBars(root);
+    }
+  }
+
+  function toast(message, gold) {
+    var box = document.querySelector("[data-pn-toast]");
+    if (!box) {
+      box = document.createElement("div");
+      box.className = "pn-toast";
+      box.setAttribute("data-pn-toast", "");
+      box.setAttribute("role", "status");
+      box.setAttribute("aria-live", "polite");
+      document.body.appendChild(box);
+    }
+    box.textContent = message;
+    box.classList.toggle("is-gold", !!gold);
+    box.classList.add("is-visible");
+    window.clearTimeout(box.dataset.timer);
+    box.dataset.timer = String(
+      window.setTimeout(function () {
+        box.classList.remove("is-visible");
+      }, 3600)
+    );
+  }
+
+  function levelUp(level) {
+    var layer = document.createElement("div");
+    layer.className = "pn-levelup";
+    layer.setAttribute("role", "status");
+    layer.innerHTML =
+      '<div class="pn-levelup__card"><span>Noventix</span><strong></strong><small>به سطح تازه‌ای رسیدی؛ مسیر را همین‌طور ادامه بده.</small></div>';
+    layer.querySelector("strong").textContent = "سطح " + faNumbers(level);
+    document.body.appendChild(layer);
+    window.setTimeout(function () {
+      layer.remove();
+    }, 2600);
+    layer.addEventListener("click", function () {
+      layer.remove();
+    });
+  }
+
+  /* The bell: one open panel at a time, closed by Escape, by a click outside
+     it, and by choosing a destination. */
+  var bell = document.querySelector("[data-pn-bell]");
+  var bellToggle = bell ? bell.querySelector("[data-pn-bell-toggle]") : null;
+  var bellPanel = bell ? bell.querySelector(".pn-notif") : null;
+
+  function setBell(open) {
+    if (!bellToggle || !bellPanel) return;
+    bellToggle.setAttribute("aria-expanded", String(open));
+    if (open) bellPanel.removeAttribute("hidden");
+    else bellPanel.setAttribute("hidden", "");
+    if (open) paintBarsSoon(bellPanel);
+  }
+
+  if (bellToggle && bellPanel) {
+    bellToggle.addEventListener("click", function (event) {
+      event.stopPropagation();
+      setBell(bellToggle.getAttribute("aria-expanded") !== "true");
+    });
+    document.addEventListener("click", function (event) {
+      if (!bell || bellToggle.getAttribute("aria-expanded") !== "true") return;
+      if (bell.contains(event.target)) return;
+      setBell(false);
+    });
+    document.addEventListener("keydown", function (event) {
+      if (event.key !== "Escape") return;
+      if (bellToggle.getAttribute("aria-expanded") !== "true") return;
+      setBell(false);
+      bellToggle.focus();
+    });
+  }
+
+  function currentUnread() {
+    var holder = document.querySelector("[data-pn-bell]");
+    var value = holder ? parseInt(holder.getAttribute("data-pn-unread"), 10) : 0;
+    return isFinite(value) && value > 0 ? value : 0;
+  }
+
+  function paintUnread(count) {
+    var holder = document.querySelector("[data-pn-bell]");
+    if (holder) holder.setAttribute("data-pn-unread", String(Math.max(0, count)));
+    var badge = document.querySelector("[data-pn-bell-count]");
+    if (badge) {
+      badge.textContent = count > 0 ? faNumbers(count) : "";
+      if (count > 0) badge.removeAttribute("hidden");
+      else badge.setAttribute("hidden", "");
+    }
+    var summary = document.querySelector("[data-pn-bell-summary]");
+    if (summary) summary.textContent = count > 0 ? faNumbers(count) + " خوانده‌نشده" : "همه خوانده شده";
+    var toggle = document.querySelector("[data-pn-bell-toggle]");
+    if (toggle) toggle.setAttribute("aria-label", "اعلان‌ها" + (count > 0 ? " · " + faNumbers(count) + " خوانده‌نشده" : ""));
+  }
+
+  function postForm(endpoint, fields) {
+    var body = new URLSearchParams();
+    Object.keys(fields).forEach(function (key) {
+      body.append(key, fields[key]);
+    });
+    return fetch(endpoint, {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8" },
+      body: body.toString(),
+    }).then(function (response) {
+      return response.json().then(function (payload) {
+        return { status: response.status, payload: payload };
+      });
+    });
+  }
+
+  function notifEndpoint() {
+    var holder = document.querySelector("[data-pn-bell]");
+    return holder ? holder.getAttribute("data-pn-endpoint") : "";
+  }
+
+  function markNotificationRead(node) {
+    var endpoint = notifEndpoint();
+    var parts = String(node.getAttribute("data-pn-notif") || "").split(":");
+    if (!endpoint || parts.length !== 2) return Promise.resolve(null);
+    return postForm(endpoint, { kind: parts[0], id: parts[1] }).then(function (result) {
+      if (!result || !result.payload || !result.payload.ok) return null;
+      node.classList.add("is-read");
+      node.setAttribute("data-pn-read", "1");
+      var button = node.querySelector("[data-pn-notif-read]");
+      if (button) button.remove();
+      paintUnread(Number(result.payload.unread) || 0);
+      return result.payload;
+    });
+  }
+
+  document.addEventListener("click", function (event) {
+    var filterButton = event.target.closest("[data-gm-filter]");
+    if (filterButton) {
+      event.preventDefault();
+      applyAchievementFilter(filterButton.getAttribute("data-gm-filter"));
+      return;
+    }
+    if (event.target.closest("[data-gm-filter-reset]")) {
+      event.preventDefault();
+      applyAchievementFilter("all");
+      return;
+    }
+
+    var readButton = event.target.closest("[data-pn-notif-read]");
+    if (readButton) {
+      event.preventDefault();
+      event.stopPropagation();
+      var item = readButton.closest("[data-pn-notif]");
+      if (item) markNotificationRead(item);
+      return;
+    }
+
+    var readAll = event.target.closest("[data-pn-bell-read-all]");
+    if (readAll) {
+      event.preventDefault();
+      var endpoint = notifEndpoint();
+      if (!endpoint) return;
+      readAll.disabled = true;
+      postForm(endpoint.replace(/read$/, "read-all"), {}).then(function (result) {
+        readAll.disabled = false;
+        if (!result || !result.payload || !result.payload.ok) return;
+        var items = document.querySelectorAll("[data-pn-notif]");
+        for (var i = 0; i < items.length; i++) {
+          items[i].classList.add("is-read");
+          var button = items[i].querySelector("[data-pn-notif-read]");
+          if (button) button.remove();
+        }
+        readAll.remove();
+        paintUnread(Number(result.payload.unread) || 0);
+      });
+      return;
+    }
+
+    /* Following a notification is what reads the message or the reply; the
+       write is sent alongside the navigation, never instead of it. */
+    var notifLink = event.target.closest(".pn-notif__link");
+    if (notifLink) {
+      var holder = notifLink.closest("[data-pn-notif]");
+      if (holder && holder.getAttribute("data-pn-read") !== "1") markNotificationRead(holder);
+    }
+  });
+
+  /* Achievement filters. The counts are the server's; the filter only hides
+     cards, so nothing is recounted in the browser. The listener lives on the
+     document because the panel swaps the whole region in place. */
+  /* After a reward is collected the cards on screen are the truth: the filter
+     counts and the ready banner are recounted from them, never from a guess. */
+  function recountAchievements() {
+    var cards = document.querySelectorAll("[data-gm-card]");
+    var counts = { all: 0, claimable: 0, in_progress: 0, claimed: 0, locked: 0 };
+    for (var i = 0; i < cards.length; i++) {
+      counts.all++;
+      var status = cards[i].getAttribute("data-status");
+      if (counts[status] !== undefined) counts[status]++;
+    }
+    var buttons = document.querySelectorAll("[data-gm-filters] [data-gm-filter]");
+    for (var b = 0; b < buttons.length; b++) {
+      var span = buttons[b].querySelector("span");
+      if (!span) continue;
+      var key = buttons[b].getAttribute("data-gm-filter");
+      span.textContent = faNumbers(counts[key] || 0);
+    }
+    var ready = document.querySelector(".gm-ready strong");
+    if (ready && counts.claimable > 0) {
+      ready.textContent = faNumbers(counts.claimable) + " دستاورد آمادهٔ دریافت است.";
+    }
+    return counts;
+  }
+
+  function applyAchievementFilter(status) {
+    var grid = document.querySelector("[data-gm-grid]");
+    var cards = grid ? grid.querySelectorAll("[data-gm-card]") : [];
+    var shown = 0;
+    for (var i = 0; i < cards.length; i++) {
+      var match = status === "all" || cards[i].getAttribute("data-status") === status;
+      cards[i].hidden = !match;
+      if (match) shown++;
+    }
+    var buttons = document.querySelectorAll("[data-gm-filters] [data-gm-filter]");
+    for (var b = 0; b < buttons.length; b++) {
+      var active = buttons[b].getAttribute("data-gm-filter") === status;
+      buttons[b].classList.toggle("is-active", active);
+      buttons[b].setAttribute("aria-pressed", String(active));
+    }
+    var empty = document.querySelector("[data-gm-empty]");
+    if (empty) empty.hidden = shown > 0;
+  }
+
+  /* Collecting a reward. The card is only updated from the server's answer,
+     so a refused claim leaves the page exactly as the database describes it. */
+  function applyProgress(payload) {
+    if (!payload.level) return;
+    var level = Number(payload.level.level) || 1;
+    var total = Number(payload.total) || 0;
+    var next = payload.level.next === null || payload.level.next === undefined ? null : Number(payload.level.next);
+    var remaining = next === null ? 0 : Math.max(0, next - total);
+    var percent = Number(payload.level.progress) || 0;
+
+    var badge = document.querySelector("[data-pn-level-badge]");
+    if (badge) badge.textContent = "سطح " + faNumbers(level);
+    var xpFigure = document.querySelector("[data-pn-xp-value]");
+    if (xpFigure) xpFigure.textContent = faInt(total);
+    var levelFigure = document.querySelector("[data-gm-level-figure]");
+    if (levelFigure) levelFigure.textContent = faNumbers(level);
+    var summaryXp = document.querySelector("[data-gm-summary-xp]");
+    if (summaryXp) summaryXp.textContent = faInt(total) + " XP";
+    var summaryRemaining = document.querySelector("[data-gm-summary-remaining]");
+    if (summaryRemaining) {
+      summaryRemaining.textContent =
+        next === null ? "" : faInt(remaining) + " XP تا سطح " + faNumbers(level + 1);
+    }
+    var summaryBar = document.querySelector(".gm-summary__meter [data-gm-bar]");
+    if (summaryBar) {
+      summaryBar.setAttribute("data-value", String(percent));
+      paintBarsSoon(summaryBar.parentNode ? summaryBar.parentNode.parentNode : null);
+    }
+    var xpFigure = document.querySelector("[data-gm-xp-figure]");
+    if (xpFigure) xpFigure.textContent = faInt(total);
+    var achievementsFigure = document.querySelector("[data-gm-achievements-figure]");
+    if (achievementsFigure && payload.achievements !== undefined && payload.achievements_total !== undefined) {
+      achievementsFigure.textContent = faNumbers(payload.achievements) + " از " + faNumbers(payload.achievements_total);
+    }
+    var popLevel = document.querySelector("[data-gm-pop-level]");
+    if (popLevel) popLevel.textContent = "سطح " + faNumbers(level);
+    var popXp = document.querySelector("[data-gm-pop-xp]");
+    if (popXp) popXp.textContent = faInt(total) + " XP";
+    var popNext = document.querySelector("[data-gm-pop-next]");
+    if (popNext) {
+      popNext.textContent = next === null ? "بالاترین سطح" : "تا سطح " + faNumbers(level + 1) + " · " + faInt(remaining) + " XP باقی مانده";
+    }
+    var headerBar = document.querySelector(".pn-level__pop [data-gm-bar]");
+    if (headerBar) {
+      headerBar.setAttribute("data-value", String(percent));
+      paintBarsSoon(document.querySelector(".pn-level__pop"));
+    }
+    var track = document.querySelector(".pn-level__pop .pn-bar");
+    if (track) track.setAttribute("aria-valuenow", String(Math.round(percent)));
+  }
+
+  document.addEventListener("click", function (event) {
+    var button = event.target.closest("[data-gm-claim]");
+    if (!button || button.disabled) return;
+    event.preventDefault();
+    var page = button.closest("[data-gm-page]");
+    if (!page) return;
+    var endpoint = page.getAttribute("data-gm-endpoint");
+    var token = page.getAttribute("data-gm-csrf");
+    if (!endpoint || !token) return;
+    var key = button.getAttribute("data-gm-claim");
+    var label = button.textContent;
+    button.classList.add("is-busy");
+    button.disabled = true;
+    button.textContent = "در حال دریافت…";
+    postForm(endpoint, { key: key, csrf: token }).then(function (result) {
+      var payload = result.payload || {};
+      if (!result.payload || !result.payload.ok) {
+        button.classList.remove("is-busy");
+        button.disabled = false;
+        button.textContent = label;
+        toast(payload.error || "دریافت پاداش ممکن نشد؛ صفحه را دوباره بارگذاری کنید.", false);
+        return;
+      }
+      var card = button.closest("[data-gm-card]");
+      if (payload.already) {
+        toast("این پاداش قبلاً دریافت شده است.", false);
+        button.classList.remove("is-busy");
+        button.textContent = label;
+        button.disabled = false;
+        return;
+      }
+      applyProgress(payload);
+      var achievements = Number(payload.achievements) || 0;
+      var figure = document.querySelector(".gm-section__figure strong");
+      if (figure) figure.textContent = faNumbers(achievements);
+
+      if (card) {
+        card.classList.remove("is-claimable", "is-in_progress", "is-locked");
+        card.classList.add("is-claimed", "is-just-claimed");
+        card.setAttribute("data-status", "claimed");
+        var status = card.querySelector(".gm-card__status");
+        if (status) status.textContent = "دریافت‌شده";
+        button.outerHTML = '<span class="gm-card__done">دریافت‌شده</span>';
+        var hint = card.querySelector(".gm-card__xp");
+        if (hint) hint.classList.add("is-claimed");
+      }
+      var counts = recountAchievements();
+      var ready = document.querySelector(".gm-ready");
+      if (ready && counts.claimable === 0) ready.remove();
+      var notif = document.querySelector('[data-pn-notif="achievement:' + key + '"]');
+      if (notif) notif.remove();
+      if (notif) paintUnread(currentUnread() - 1);
+
+      toast("پاداش " + faInt(payload.xp) + " XP دریافت شد.", true);
+      if (payload.level_up) levelUp(payload.level.level);
+    }).catch(function () {
+      button.classList.remove("is-busy");
+      button.disabled = false;
+      button.textContent = label;
+      toast("ارتباط برقرار نشد؛ دوباره تلاش کنید.", false);
+    });
+  });
+
+  paintBarsSoon(document);
+  initGamificationPage();
+
+  /* The freshly swapped region carries new bars and figures; paint them. */
+  function initGamificationPage() {
+    var page = document.querySelector("[data-gm-page]");
+    if (!page) return;
+    paintBarsSoon(page);
+  }
 
   /* Mark the current entry so Back knows it can restore a position. */
   if (!window.history.state || !window.history.state.pn) {

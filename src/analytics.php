@@ -284,14 +284,16 @@ function analytics_education_metrics(array $range): array {
     $lessonCompletions=(int)q('SELECT COUNT(*) FROM lesson_progress WHERE status=? AND completed_at>=? AND completed_at<?',['completed',$from,$to])->fetchColumn();
     $projectStarts=(int)q('SELECT COUNT(*) FROM projects WHERE created_at>=? AND created_at<?',[$from,$to])->fetchColumn();
     $projectCompletions=(int)q('SELECT COUNT(*) FROM project_completions WHERE completed_at>=? AND completed_at<?',[$from,$to])->fetchColumn();
-    $xp=(int)q('SELECT COALESCE(SUM(xp),0) FROM project_completions WHERE completed_at>=? AND completed_at<?',[$from,$to])->fetchColumn();
+    // The ledger holds one row per award and carries the moment it happened, so
+    // this figure includes achievement rewards without inventing a second sum.
+    $xp=(int)q('SELECT COALESCE(SUM(amount),0) FROM xp_transactions WHERE created_at>=? AND created_at<?',[$from,$to])->fetchColumn();
 
     return [
         'course_starts'=>['label'=>'شروع دوره','value'=>$courseStarts,'format'=>'number','available'=>true,'hint'=>'رویداد شروع دوره در بازه','icon'=>'play','tone'=>'brand'],
         'lesson_completions'=>['label'=>'تکمیل درس','value'=>$lessonCompletions,'format'=>'number','available'=>true,'hint'=>'درس‌های تکمیل‌شده در بازه','icon'=>'check','tone'=>'ok'],
         'project_starts'=>['label'=>'شروع پروژه','value'=>$projectStarts,'format'=>'number','available'=>true,'hint'=>'پروژه‌های ساخته‌شده در بازه','icon'=>'folder','tone'=>'slate'],
         'project_completions'=>['label'=>'تکمیل پروژه','value'=>$projectCompletions,'format'=>'number','available'=>true,'hint'=>'ارزیابی موفق پروژه در بازه','icon'=>'badge','tone'=>'gold'],
-        'xp_earned'=>['label'=>'XP دریافت‌شده','value'=>$xp,'format'=>'number','available'=>true,'hint'=>'فقط از پروژه‌های ارزیابی‌شده','icon'=>'spark','tone'=>'gold'],
+        'xp_earned'=>['label'=>'XP دریافت‌شده','value'=>$xp,'format'=>'number','available'=>true,'hint'=>'از دفتر تراکنش XP در بازه','icon'=>'spark','tone'=>'gold'],
         'course_completions'=>['label'=>'تکمیل دوره','value'=>null,'format'=>'number','available'=>false,'hint'=>'این رویداد در سیستم ثبت نمی‌شود','icon'=>'check','tone'=>'slate'],
         'challenge_completions'=>['label'=>'تکمیل چالش','value'=>null,'format'=>'number','available'=>false,'hint'=>'وضعیت چالش فقط «شروع‌شده» ثبت می‌شود','icon'=>'flag','tone'=>'slate'],
     ];

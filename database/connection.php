@@ -544,6 +544,43 @@ function db(): PDO {
             $datasetIndexMigration=$driver==='mysql' ? '/database/migrations/028_dataset_index.mysql.sql' : '/database/migrations/028_dataset_index.sqlite.sql';
             try { $db->exec(file_get_contents(dirname(__DIR__).$datasetIndexMigration)); } catch (Throwable $e) { error_log('Dataset index migration failed: '.get_class($e)); }
         }
+        // Gamification: the XP ledger, the collected achievements and the read
+        // state of comment notifications. The schema file above already creates
+        // them, so the migration only runs for a database whose table is
+        // missing; the backfill below is what an existing database needs.
+        $gamificationReady=false;
+        try {
+            if ($driver==='sqlite') {
+                $gamificationReady=(bool)$db->query("SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='xp_transactions'")->fetchColumn();
+            } else {
+                $gamificationReady=(bool)$db->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='xp_transactions'")->fetchColumn();
+            }
+        } catch (Throwable $e) { }
+        if (!$gamificationReady) {
+            $gamificationMigration=$driver==='mysql' ? '/database/migrations/029_gamification.mysql.sql' : '/database/migrations/029_gamification.sqlite.sql';
+            try { $db->exec(file_get_contents(dirname(__DIR__).$gamificationMigration)); } catch (Throwable $e) { error_log('Gamification migration failed: '.get_class($e)); }
+        }
+        // Comment notifications read the replies of the viewer's own posts, so
+        // the lookup by post is an index rather than a scan. MySQL has no
+        // IF NOT EXISTS for keys, so an existing database ignores the duplicate.
+        if ($driver==='mysql') {
+            try { $db->exec('ALTER TABLE community_replies ADD INDEX idx_community_replies_post (post_id,id)'); } catch (Throwable $e) { }
+        } else {
+            try { $db->exec('CREATE INDEX IF NOT EXISTS idx_community_replies_post ON community_replies(post_id,id)'); } catch (Throwable $e) { }
+        }
+        // A learner's total is the sum of the ledger, and the ledger arrived
+        // after project completions did. The unique (user, source, source_key)
+        // key makes the backfill idempotent; the two counts are what keep it
+        // from running on every connect once the ledger has caught up.
+        try {
+            $receipts=(int)$db->query('SELECT COUNT(*) FROM project_completions')->fetchColumn();
+            $awards=(int)$db->query("SELECT COUNT(*) FROM xp_transactions WHERE source='project'")->fetchColumn();
+            if ($receipts>$awards) {
+                $db->exec($driver==='mysql'
+                    ? "INSERT IGNORE INTO xp_transactions(user_id,source,source_key,amount,label,created_at) SELECT user_id,'project',learning_key,xp,'project_completion',completed_at FROM project_completions"
+                    : "INSERT OR IGNORE INTO xp_transactions(user_id,source,source_key,amount,label,created_at) SELECT user_id,'project',learning_key,xp,'project_completion',completed_at FROM project_completions");
+            }
+        } catch (Throwable $e) { error_log('XP ledger backfill failed: '.get_class($e)); }
         db_widen_version_sources($db,$driver);
         glossary_backfill_legacy($db);
         glossary_seed_initial_drafts($db);
