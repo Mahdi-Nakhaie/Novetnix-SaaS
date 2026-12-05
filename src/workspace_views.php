@@ -56,11 +56,9 @@ function ws_notebook_view(int $id,?array $definition=null): void {
         .$action('remove','حذف سلول','حذف سلول انتخاب‌شده',' ws-tool--danger')
         .$action('clear','پاک‌کردن خروجی','پاک‌کردن خروجی سلول انتخاب‌شده')
         .'</div>'
-        // The notebook fills the pane, so the editor's runbar and its assessment
-        // button are not on screen at all. A challenge whose graded file is this
-        // notebook carries its own assessment control here, wired to the same
-        // action: the button sits beside the file it grades.
-        .($definition && lp_notebook_path($definition)!=='' ? '<div class="ws-nb-toolbar__group ws-nb-toolbar__group--assess"><button type="button" class="ws-tool ws-assess-button" data-ws-action="assess" disabled>ارزیابی چالش · '.fa((int)$definition['xp']).' XP</button></div>' : '')
+        // The assessment button has exactly one home: the runbar, beside «بازخوانی
+        // از سرور», for both plain Python projects and notebooks. Repeating it in
+        // the notebook toolbar gave a notebook challenge two buttons.
         .'</div>';
     echo '<p class="ws-nb-empty" data-ws-nb-empty hidden>این نوتبوک هنوز سلولی ندارد؛ با «+ سلول کد» شروع کنید.</p>';
     echo '<div class="ws-nb-cells" data-ws-nb-cells></div>';

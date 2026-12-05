@@ -1303,7 +1303,11 @@ body.nv-js.is-panel .ws-toolbar .nv-select__caret svg{width:14px;height:14px}
    --------------------------------------------------------------------------- */
 /* A notebook file replaces the code surface inside the same editor, so the
    pane's toolbar keeps meaning: Save writes the .ipynb, Run runs the cell. */
-.ws-main[data-ws-mode=notebook] .ws-editor-scroll,.ws-main[data-ws-mode=notebook] .ws-split,.ws-main[data-ws-mode=notebook] .ws-image-preview,.ws-main[data-ws-mode=notebook] .ws-crumbs,.ws-main[data-ws-mode=notebook] .ws-sticky,.ws-main[data-ws-mode=notebook] .ws-editor-status,.ws-main[data-ws-mode=notebook] .ws-runbar,.ws-main[data-ws-mode=notebook] .ws-findbar{display:none}
+.ws-main[data-ws-mode=notebook] .ws-editor-scroll,.ws-main[data-ws-mode=notebook] .ws-split,.ws-main[data-ws-mode=notebook] .ws-image-preview,.ws-main[data-ws-mode=notebook] .ws-crumbs,.ws-main[data-ws-mode=notebook] .ws-sticky,.ws-main[data-ws-mode=notebook] .ws-editor-status,.ws-main[data-ws-mode=notebook] .ws-findbar{display:none}
+/* The runbar stays: «ارزیابی چالش» and «بازخوانی از سرور» live there for both
+   surfaces, side by side. Hiding it for notebooks left that pair reachable only
+   by a second copy in the notebook toolbar, which is the duplicate the brief
+   reports. */
 /* The editor host is a flex child like the notebook. Left as it is, the empty
    host would take half the column and the notebook would scroll inside the
    other half. Dissolving it hands its remaining children — the dialogs — back
