@@ -2,7 +2,8 @@
 declare(strict_types=1);
 
 /* The gamification surface: the level/XP controls in the panel header, the
-   notification panel behind the bell, and the "پیشرفت و دستاوردهای من" page.
+   notification panel behind the bell, and the two destinations they lead to —
+   "دستاوردهای من" (the achievement cards) and "پیشرفت من" (the report).
 
    Every figure on this file's pages comes from gamification.php, which reads
    stored rows. No view here decides whether an achievement is complete, and no
@@ -81,7 +82,7 @@ function gamification_header_controls(array $me): void {
         .panel_icon('trophy',18).'<span data-pn-level-badge>سطح '.fa($level['level']).'</span></a>'
         .'<div class="pn-level__pop" id="pn-level-pop" role="tooltip"><div class="pn-level__pop-head"><strong data-gm-pop-level>سطح '.fa($level['level']).'</strong><span data-gm-pop-xp>'.gamification_number($summary['xp']).' XP</span></div>'
         .'<div class="pn-bar" role="progressbar" aria-label="پیشرفت تا سطح بعدی" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'.(int)$level['progress'].'"><span data-gm-bar data-value="'.(int)$level['progress'].'"></span></div>'
-        .'<p data-gm-pop-next>'.h($popLabel).'</p><a class="pn-level__pop-link" href="'.h(url('dashboard/gamification')).'">دیدن پیشرفت و دستاوردها ←</a></div></div>';
+        .'<p data-gm-pop-next>'.h($popLabel).'</p><a class="pn-level__pop-link" href="'.h(url('dashboard/gamification/progress')).'">دیدن پیشرفت من ←</a></div></div>';
     echo '<a class="pn-xp" href="'.h(url('dashboard/gamification')).'" aria-label="'.gamification_number($summary['xp']).' XP · دیدن پیشرفت">'.panel_icon('spark',18).'<span class="pn-xp__num" data-pn-xp-value>'.gamification_number($summary['xp']).'</span><small class="pn-xp__unit">XP</small></a>';
     echo '<div class="pn-bell" data-pn-bell data-pn-unread="'.(int)$feed['unread'].'" data-pn-endpoint="'.h(url('notifications/read')).'">';
     echo '<button type="button" class="pn-bell__btn" data-pn-bell-toggle aria-expanded="false" aria-controls="pn-notifications" aria-label="اعلان‌ها'.($feed['unread']>0 ? ' · '.fa($feed['unread']).' خوانده‌نشده' : '').'">'.panel_icon('bell',20).($feed['unread']>0 ? '<span class="pn-bell__count" data-pn-bell-count>'.fa($feed['unread']).'</span>' : '<span class="pn-bell__count" data-pn-bell-count hidden></span>').'</button>';
@@ -116,25 +117,27 @@ function gamification_notification_icon(string $kind): string {
 
 // ------------------------------------------------------------- the page
 
+/* The two destinations share one header: a compact title and the switch between
+   the achievement list and the progress report. Each page renders only its own
+   content underneath. */
+function gamification_switch(string $active,array $summary): void {
+    echo '<nav class="gm-jump" aria-label="بخش‌های صفحه">'
+        .'<a href="'.h(url('dashboard/gamification')).'"'.($active==='achievements'?' aria-current="page"':'').'>'.panel_icon('award',16).' دستاوردهای من <span data-gm-switch-achievements>'.fa($summary['achievements']).' از '.fa($summary['achievements_total']).'</span></a>'
+        .'<a href="'.h(url('dashboard/gamification/progress')).'"'.($active==='progress'?' aria-current="page"':'').'>'.panel_icon('chart',16).' پیشرفت من <span data-gm-switch-xp>'.gamification_number($summary['xp']).' XP</span></a>'
+        .'</nav>';
+}
+
 function gamification_page(int $userId): void {
     $summary=learner_progress_summary($userId);
     $cards=learner_achievements($userId);
-    $report=learner_progress_report($userId);
-    $level=$summary['level'];
-    $stats=$report['stats'];
-    $completion=$report['completion'];
 
-    panel_head('پیشرفت و دستاوردهای من','هر قدمی که برای یادگیری برمی‌داری، تو را به مهارت‌های بزرگ‌تری نزدیک می‌کند.','panel-heading--display');
+    panel_head('دستاوردهای من','معیار تکمیل هر دستاورد در سرور بررسی می‌شود؛ فقط دستاوردی که واقعاً کامل شده باشد پاداش می‌گیرد.');
     echo '<div class="gm" data-gm-page data-gm-endpoint="'.h(url('achievements/claim')).'" data-gm-csrf="'.h(csrf()).'">';
+    gamification_switch('achievements',$summary);
 
-    // The page's own jump navigation: two sections, one click apart.
-    echo '<nav class="gm-jump" aria-label="بخش‌های صفحه"><a href="#gm-achievements">'.panel_icon('award',16).' دستاوردهای من <span>'.fa($summary['achievements']).' از '.fa($summary['achievements_total']).'</span></a><a href="#gm-progress">'.panel_icon('chart',16).' پیشرفت من <span>'.gamification_number($summary['xp']).' XP</span></a></nav>';
-
-    // ------------------------------------------------------ achievements
     $counts=['all'=>count($cards),'claimable'=>0,'claimed'=>0,'in_progress'=>0,'locked'=>0];
     foreach ($cards as $card) $counts[(string)$card['status']]++;
-    echo '<section class="gm-section" id="gm-achievements" aria-labelledby="gm-achievements-title">';
-    echo '<header class="gm-section__head"><div><span class="pn-eyebrow">دستاوردهای من</span><h2 id="gm-achievements-title">هر نشان، نتیجهٔ یک کار واقعی است</h2><p>معیار تکمیل هر دستاورد در سرور بررسی می‌شود؛ فقط دستاوردی که واقعاً کامل شده باشد پاداش دارد.</p></div><div class="gm-section__figure"><strong>'.fa($counts['claimed']).'</strong><span>از '.fa($counts['all']).' دستاورد دریافت شده</span></div></header>';
+    echo '<section class="gm-section" aria-label="دستاوردها">';
     if ($counts['claimable']>0) {
         echo '<p class="gm-ready" role="status">'.panel_icon('spark',16).' <strong>'.fa($counts['claimable']).' دستاورد آمادهٔ دریافت است.</strong> پاداششان را از همین کارت‌ها بگیر.</p>';
     }
@@ -147,11 +150,22 @@ function gamification_page(int $userId): void {
     foreach ($cards as $card) gamification_card($card);
     echo '</div>';
     echo '<div class="gm-empty" data-gm-empty hidden>'.panel_icon('award',22).'<strong>دستاوردی با این فیلتر نیست</strong><p>فیلتر را پاک کن تا همهٔ دستاوردها را ببینی.</p><button type="button" class="pn-btn pn-btn--ghost" data-gm-filter-reset>نمایش همه</button></div>';
-    echo '</section>';
+    echo '<p class="gm-note">دستاوردها یک‌بار پاداش می‌دهند.</p>';
+    echo '</section></div>';
+}
 
-    // ---------------------------------------------------------- progress
-    echo '<section class="gm-section" id="gm-progress" aria-labelledby="gm-progress-title">';
-    echo '<header class="gm-section__head"><div><span class="pn-eyebrow">پیشرفت من</span><h2 id="gm-progress-title">وضعیت واقعی مسیر یادگیری</h2><p>همهٔ اعداد از فعالیت‌های ثبت‌شده در حساب تو خوانده می‌شوند؛ هیچ عدد نمایشی در این صفحه ساخته نمی‌شود.</p></div></header>';
+function gamification_progress_page(int $userId): void {
+    $summary=learner_progress_summary($userId);
+    $report=learner_progress_report($userId);
+    $level=$summary['level'];
+    $stats=$report['stats'];
+    $completion=$report['completion'];
+
+    panel_head('پیشرفت من','همهٔ اعداد از فعالیت‌های ثبت‌شده در حساب تو خوانده می‌شوند؛ هیچ عدد نمایشی در این صفحه ساخته نمی‌شود.');
+    echo '<div class="gm">';
+    gamification_switch('progress',$summary);
+
+    echo '<section class="gm-section" aria-label="پیشرفت من">';
 
     // Summary: level, XP, distance to the next level, collected achievements.
     echo '<article class="gm-summary"><div class="gm-summary__level"><span class="gm-summary__medal" aria-hidden="true">'.panel_icon('trophy',26).'</span><div><span class="gm-summary__caption">سطح فعلی</span><strong class="gm-summary__figure" data-gm-level-figure>'.fa($level['level']).'</strong></div></div>';
@@ -189,8 +203,6 @@ function gamification_page(int $userId): void {
     gamification_meter($completion['projects_percent'],'پروژه‌های اجراشده: '.fa($completion['projects_ran']).' از '.fa($completion['projects_created']),true);
     echo '</div><dl class="gm-panel__facts"><div><dt>درس‌های تأییدشده</dt><dd>'.fa($stats['lessons']).'</dd></div><div><dt>دیتاست‌های واردشده</dt><dd>'.fa($stats['datasets']).'</dd></div><div><dt>اجرای موفق</dt><dd>'.fa($stats['runs']).'</dd></div></dl></article>';
     echo '</div>';
-
-    echo '<p class="gm-note">دستاوردها یک‌بار پاداش می‌دهند. «کدنویس مستقل» در این فهرست نیست، چون این پلتفرم معیار معتبری برای تشخیص نوشتن پروژه بدون راه‌حل آماده ندارد و معیار ساختگی ساخته نمی‌شود.</p>';
     echo '</section></div>';
 }
 

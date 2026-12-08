@@ -806,9 +806,10 @@
         return;
       }
       applyProgress(payload);
-      var achievements = Number(payload.achievements) || 0;
-      var figure = document.querySelector(".gm-section__figure strong");
-      if (figure) figure.textContent = faNumbers(achievements);
+      var switchCount = document.querySelector("[data-gm-switch-achievements]");
+      if (switchCount && payload.achievements !== undefined && payload.achievements_total !== undefined) {
+        switchCount.textContent = faNumbers(payload.achievements) + " از " + faNumbers(payload.achievements_total);
+      }
 
       if (card) {
         card.classList.remove("is-claimable", "is-in_progress", "is-locked");

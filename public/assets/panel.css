@@ -6654,10 +6654,6 @@ body.is-panel:not(.is-admin) .pn-top-meta {
   gap: 1.75rem;
 }
 
-/* The page title steps above the panel's own heading, which stays as it is. */
-body.is-panel:not(.is-admin) .panel-heading--display h1 { font-size: clamp(1.9rem, 3vw, 2.35rem); }
-body.is-panel:not(.is-admin) .panel-heading--display p { font-size: 1.125rem; }
-
 .gm-jump {
   display: flex;
   flex-wrap: wrap;
@@ -6684,32 +6680,16 @@ body.is-panel:not(.is-admin) .panel-heading--display p { font-size: 1.125rem; }
 .gm-jump a:hover,
 .gm-jump a:focus-visible { border-color: var(--pn-brand); color: var(--pn-brand); background: var(--pn-brand-soft); }
 
+/* The switch doubles as the page's navigation, so the current destination is
+   always visible, not just on hover. */
+.gm-jump a[aria-current="page"] {
+  border-color: var(--pn-brand);
+  color: var(--pn-brand);
+  background: var(--pn-brand-soft);
+  font-weight: 800;
+}
+
 .gm-section { display: flex; flex-direction: column; gap: 1.1rem; }
-
-.gm-section__head {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 1rem;
-  flex-wrap: wrap;
-}
-
-.gm-section__head > div { display: grid; gap: 0.35rem; min-width: 0; }
-.gm-section__head h2 { margin: 0; font-size: clamp(1.6875rem, 2.2vw, 1.9375rem); font-weight: 800; line-height: var(--pn-lh-title); color: var(--pn-ink); }
-.gm-section__head p { margin: 0; font-size: var(--gm-body); line-height: var(--pn-lh-body); color: var(--pn-ink-2); max-width: 62ch; }
-
-.gm-section__figure {
-  display: grid;
-  gap: 0.1rem;
-  padding: 0.55rem 1rem;
-  border: 1px solid var(--pn-line);
-  border-radius: var(--pn-radius-sm);
-  background: var(--pn-surface);
-  text-align: center;
-}
-
-.gm-section__figure strong { font-size: 2.25rem; font-weight: 800; color: var(--pn-brand); line-height: 1.1; }
-.gm-section__figure span { font-size: var(--pn-text-micro); font-weight: 600; color: var(--pn-ink-2); }
 
 .gm-ready {
   display: flex;
@@ -7353,8 +7333,6 @@ body.is-panel:not(.is-admin) .panel-heading--display p { font-size: 1.125rem; }
 @media (max-width: 640px) {
   .pn-level__badge span { max-width: 9ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .pn-top-meta .pn-level__pop { inset-inline-start: 0; inset-inline-end: auto; }
-  .gm-section__head { align-items: start; }
-  .gm-section__figure { justify-self: start; }
   .gm-grid { grid-template-columns: minmax(0, 1fr); }
   .gm-figures { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .gm { --gm-value: 2.25rem; --gm-value-sm: 1.25rem; }

@@ -101,7 +101,7 @@ function page_gone(): void {
    stylesheet or script tag, and no inline script. Sections that pull their own
    assets (workspace, darycheh, challenges, projects) stay out and are always
    loaded as a full page, so nothing silently loses its behaviour. */
-const PANEL_SPA_SECTIONS = ['','profile','learning','community','nova','subscription','gamification','activity','settings'];
+const PANEL_SPA_SECTIONS = ['','profile','learning','community','nova','subscription','gamification','gamification/progress','activity','settings'];
 
 function panel_nav_groups(array $me): array {
     $role=$me['role'];
@@ -109,7 +109,7 @@ function panel_nav_groups(array $me): array {
         'فضای یادگیری'=>['dashboard'=>'نمای کلی','dashboard/learning'=>'مسیر یادگیری','dashboard/projects'=>'پروژه‌ها','dashboard/challenges'=>'چالش‌ها'],
         'ابزارها'=>['dashboard/workspace'=>'میزکار پایتون','dashboard/darycheh'=>'دریچه','dashboard/nova'=>'Nova AI'],
         'جامعه و پشتیبانی'=>['dashboard/community'=>'انجمن','messages'=>'پیام‌ها','dashboard/help'=>'مرکز راهنما','dashboard/support'=>'پشتیبانی'],
-        'حساب من'=>['dashboard/profile'=>'پروفایل','member/'.$me['id']=>'پروفایل مهارتی','dashboard/gamification'=>'پیشرفت و دستاوردها','dashboard/activity'=>'فعالیت و Streak','dashboard/subscription'=>'اشتراک','dashboard/settings'=>'تنظیمات'],
+        'حساب من'=>['dashboard/profile'=>'پروفایل','member/'.$me['id']=>'پروفایل مهارتی','dashboard/gamification'=>'دستاوردهای من','dashboard/gamification/progress'=>'پیشرفت من','dashboard/activity'=>'فعالیت و Streak','dashboard/subscription'=>'اشتراک','dashboard/settings'=>'تنظیمات'],
     ];
     if (!COMMERCE_ENABLED) {
         foreach ($groups as $title=>$group) {
@@ -138,7 +138,7 @@ function panel_nav(): void {
     if ($role==='admin') { admin_nav(); return; }
     $items=$role==='admin'
         ? ['dashboard'=>'Overview','dashboard/users'=>'کاربران','dashboard/users-new'=>'کاربران جدید','dashboard/courses'=>'Courses & Lessons','dashboard/catalog'=>'پروژه‌ها','dashboard/challenges'=>'چالش‌ها','dashboard/subscriptions'=>'اشتراک‌ها','dashboard/payments'=>'پرداخت‌ها','dashboard/community'=>'Community','dashboard/support'=>'پشتیبانی','dashboard/announcements'=>'اعلان‌ها','dashboard/gamification'=>'Gamification','dashboard/analytics'=>'Analytics','dashboard/content'=>'Content','dashboard/glossary'=>'واژه‌نامه','dashboard/profile'=>'پروفایل','dashboard/settings'=>'System Settings']
-        : ['dashboard'=>'نمای کلی','dashboard/learning'=>'مسیر یادگیری','dashboard/projects'=>'پروژه‌ها','dashboard/challenges'=>'چالش‌ها','dashboard/community'=>'انجمن','messages'=>'پیام‌ها','dashboard/nova'=>'Nova AI','dashboard/subscription'=>'اشتراک','dashboard/support'=>'پشتیبانی','dashboard/gamification'=>'پیشرفت و دستاوردها','dashboard/activity'=>'فعالیت و Streak','dashboard/profile'=>'پروفایل','dashboard/settings'=>'تنظیمات'];
+        : ['dashboard'=>'نمای کلی','dashboard/learning'=>'مسیر یادگیری','dashboard/projects'=>'پروژه‌ها','dashboard/challenges'=>'چالش‌ها','dashboard/community'=>'انجمن','messages'=>'پیام‌ها','dashboard/nova'=>'Nova AI','dashboard/subscription'=>'اشتراک','dashboard/support'=>'پشتیبانی','dashboard/gamification'=>'دستاوردهای من','dashboard/gamification/progress'=>'پیشرفت من','dashboard/activity'=>'فعالیت و Streak','dashboard/profile'=>'پروفایل','dashboard/settings'=>'تنظیمات'];
     $items['dashboard/workspace']='میزکار پایتون';
     $items['dashboard/darycheh']='دریچه';
     if ($role!=='admin') $items['dashboard/help']='مرکز راهنما';
@@ -155,7 +155,7 @@ function panel_nav(): void {
         'dashboard'=>'grid','dashboard/learning'=>'route','dashboard/projects'=>'folder','dashboard/challenges'=>'flag',
         'dashboard/workspace'=>'terminal','dashboard/darycheh'=>'window','dashboard/nova'=>'spark',
         'dashboard/community'=>'users','messages'=>'mail','dashboard/support'=>'lifebuoy','dashboard/help'=>'note',
-        'dashboard/profile'=>'user','dashboard/gamification'=>'award','dashboard/activity'=>'calendar',
+        'dashboard/profile'=>'user','dashboard/gamification'=>'award','dashboard/gamification/progress'=>'chart','dashboard/activity'=>'calendar',
         'dashboard/subscription'=>'card','dashboard/settings'=>'gear','member/'.$me['id']=>'badge',
     ];
     $current=panel_section_label($path);
@@ -225,7 +225,7 @@ function admin_nav(): void {
         'مدیریت'=>['dashboard'=>'نمای کلی','dashboard/users'=>'کاربران','dashboard/users-new'=>'ثبت‌نام‌های جدید','dashboard/analytics'=>'آمار و گزارش‌ها'],
         'آموزش و محتوا'=>['dashboard/courses'=>'دوره‌ها و درس‌ها','dashboard/catalog'=>'پروژه‌ها','dashboard/challenges'=>'چالش‌ها','dashboard/workspace-templates'=>'تمرین‌های پایتون','dashboard/darycheh-manage'=>'سناریوهای دریچه','dashboard/content'=>'محتوا','dashboard/glossary'=>'واژه‌نامه'],
         'ارتباط با کاربران'=>['dashboard/community'=>'انجمن','dashboard/support'=>'پشتیبانی','dashboard/messages'=>'پیام‌های تماس','dashboard/announcements'=>'اعلان‌ها'],
-        'حساب و ابزارها'=>['dashboard/workspace'=>'میزکار پایتون','dashboard/darycheh'=>'دریچه','dashboard/gamification'=>'پیشرفت و دستاوردها','dashboard/profile'=>'پروفایل من','dashboard/settings'=>'تنظیمات سامانه'],
+        'حساب و ابزارها'=>['dashboard/workspace'=>'میزکار پایتون','dashboard/darycheh'=>'دریچه','dashboard/gamification'=>'دستاوردها و پیشرفت','dashboard/profile'=>'پروفایل من','dashboard/settings'=>'تنظیمات سامانه'],
     ];
     if (COMMERCE_ENABLED) $groups['امور مالی']=['dashboard/subscriptions'=>'اشتراک‌ها','dashboard/payments'=>'پرداخت‌ها'];
     $current='مدیریت';
@@ -738,6 +738,8 @@ function panel(string $sub): void {
         payment_history($me,$role==='admin');
     } elseif ($sub==='gamification') {
         gamification_page((int)$me['id']);
+    } elseif ($sub==='gamification/progress') {
+        gamification_progress_page((int)$me['id']);
     } elseif ($sub==='activity' && $role!=='admin') {
         panel_head('فعالیت و Streak','هر روزی که واقعاً کار کرده باشی، در این تقویم ثبت می‌شود.');
         $kinds=[['projects','پروژه فعال','پروژه‌هایی که به فهرست خود اضافه کرده‌ای'],['challenge_progress','چالش شروع‌شده','چالش‌هایی که به فهرست خود اضافه کرده‌ای'],['enrollments','مقاله ذخیره‌شده','مقاله‌هایی که در مسیر یادگیری ذخیره کرده‌ای'],['community_posts','گفت‌وگوی انجمن','پست‌هایی که در انجمن منتشر کرده‌ای']];
@@ -928,7 +930,7 @@ function admin_panel(string $sub): void {
         if (!$rows) { echo '<div class="empty-state">هنوز اعلانی ثبت نشده است.</div>'; foreach (ANNOUNCEMENTS as $a) echo '<div class="announce-card"><div><h2>'.h($a['title']).'</h2><p>'.h($a['body']).'</p></div><small>'.h($a['ago']).'</small></div>'; }
         else foreach ($rows as $a) echo '<div class="announce-card"><div><h2>'.h($a['title']).'</h2><p>'.h($a['body']).'</p></div><small>'.h(jdate($a['created_at'])).'</small></div>';
         echo '</div>';
-    } elseif ($sub==='gamification') {
+    } elseif ($sub==='gamification' || $sub==='gamification/progress') {
         lp_progress_view((int)$me['id']);
     } elseif ($sub==='content') {
         panel_head('محتوا','مدیریت محتوای آموزشی و صفحات عمومی.');

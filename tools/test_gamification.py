@@ -66,9 +66,10 @@ class AchievementCatalogueTest(unittest.TestCase):
 
     def test_the_unmeasurable_achievement_is_not_listed(self):
         # The brief allows "independent coder" only when a valid criterion
-        # exists; this platform has none, so it must not be shipped as a card.
+        # exists; this platform has none, so it is not shipped as a card and is
+        # not explained away in the page copy either.
         self.assertNotIn("independent", GAMIFICATION)
-        self.assertIn("کدنویس مستقل", VIEWS)
+        self.assertNotIn("کدنویس مستقل", VIEWS)
 
     def test_achievement_keys_are_stable_slugs(self):
         for row in catalogue():
@@ -227,9 +228,11 @@ class HeaderTest(unittest.TestCase):
         self.assertLess(header.index("gamification_header_controls($me)"), header.index('class="pn-account"'))
         self.assertLess(header.index("'pn-top-link'"), header.index("gamification_header_controls($me)"))
 
-    def test_the_nav_entry_names_the_page(self):
-        self.assertIn("'dashboard/gamification'=>'پیشرفت و دستاوردها'", PANEL_VIEWS)
+    def test_the_nav_entry_names_the_pages(self):
+        self.assertIn("'dashboard/gamification'=>'دستاوردهای من'", PANEL_VIEWS)
+        self.assertIn("'dashboard/gamification/progress'=>'پیشرفت من'", PANEL_VIEWS)
         self.assertIn("gamification_page((int)$me['id']);", PANEL_VIEWS)
+        self.assertIn("gamification_progress_page((int)$me['id']);", PANEL_VIEWS)
 
     def test_every_control_has_an_accessible_name(self):
         controls = body(VIEWS, "gamification_header_controls")
@@ -262,11 +265,35 @@ class PageTest(unittest.TestCase):
         # The label never changes; the state is the badge's job.
         self.assertIn(">دریافت XP</button>", card)
 
-    def test_the_page_carries_both_sections_and_the_required_copy(self):
-        self.assertIn("پیشرفت و دستاوردهای من", VIEWS)
-        self.assertIn("هر قدمی که برای یادگیری برمی‌داری، تو را به مهارت‌های بزرگ‌تری نزدیک می‌کند.", VIEWS)
-        self.assertIn('id="gm-achievements"', VIEWS)
-        self.assertIn('id="gm-progress"', VIEWS)
+    def test_the_two_destinations_are_separate_pages(self):
+        # Achievements and progress no longer share one page; each function
+        # renders only its own content and the switch links between them.
+        achievements = body(VIEWS, "gamification_page")
+        progress = body(VIEWS, "gamification_progress_page")
+        self.assertIn("gamification_switch('achievements',$summary)", achievements)
+        self.assertIn("gamification_switch('progress',$summary)", progress)
+        self.assertIn("data-gm-grid", achievements)
+        self.assertNotIn("data-gm-grid", progress)
+        self.assertIn("gm-figures", progress)
+        self.assertNotIn("gm-figures", achievements)
+        switch = body(VIEWS, "gamification_switch")
+        self.assertIn("url('dashboard/gamification')", switch)
+        self.assertIn("url('dashboard/gamification/progress')", switch)
+        self.assertIn('aria-current="page"', switch)
+
+    def test_the_page_copy_drops_the_old_heading_block(self):
+        # The oversized page title and the per-section headline block are gone;
+        # the panel's own heading carries the title now.
+        self.assertNotIn("پیشرفت و دستاوردهای من", VIEWS)
+        self.assertNotIn("هر قدمی که برای یادگیری برمی‌داری", VIEWS)
+        self.assertNotIn("هر نشان، نتیجهٔ یک کار واقعی است", VIEWS)
+        self.assertNotIn("gm-section__head", VIEWS)
+        self.assertNotIn("panel-heading--display", VIEWS)
+        self.assertIn("panel_head('دستاوردهای من'", VIEWS)
+        self.assertIn("panel_head('پیشرفت من'", VIEWS)
+
+    def test_each_reward_is_claimed_once(self):
+        self.assertIn("دستاوردها یک‌بار پاداش می‌دهند.", VIEWS)
 
     def test_a_chart_without_data_says_so_instead_of_drawing_zeroes(self):
         function = body(VIEWS, "gamification_trend")
@@ -308,10 +335,13 @@ class TypographyAndHoverTest(unittest.TestCase):
         self.assertIn(".gm-figure__label { font-size: var(--gm-label)", PANEL_CSS)
         self.assertIn(".gm-figure small { font-size: var(--gm-note)", PANEL_CSS)
 
-    def test_the_page_title_steps_above_the_panel_heading(self):
-        self.assertIn("panel-heading--display", VIEWS)
+    def test_the_page_title_stays_at_the_panel_heading_size(self):
+        # The oversized display title was dropped on request: both pages use the
+        # panel's own heading, one step below the old display scale.
+        self.assertNotIn("panel-heading--display", VIEWS)
         self.assertIn("function panel_head(string $title,string $sub,string $variant='')", PANEL_VIEWS)
-        self.assertIn(".panel-heading--display h1", PANEL_CSS)
+        self.assertIn("font-size: clamp(1.4rem, 2.4vw, 1.9rem)", PANEL_CSS)
+        self.assertNotIn(".panel-heading--display h1", PANEL_CSS)
 
     def test_hover_is_a_surface_change_not_a_hairline_border(self):
         hover = PANEL_CSS[PANEL_CSS.index(".gm-card:hover {"):]

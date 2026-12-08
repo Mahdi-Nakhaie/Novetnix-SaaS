@@ -77,11 +77,12 @@ event.
 
 ### Page
 
-`dashboard/gamification` renders «پیشرفت و دستاوردهای من» with both sections,
-five filters, the level summary, eight figures and three charts. A chart with
-fewer than two points of data shows an explanatory empty state instead of a row
-of zeroes. Bars are painted from `data-value` by `panel.js`, so the percentage
-is also printed as text.
+`dashboard/gamification` renders «دستاوردهای من» — the achievement grid with
+five filters — and `dashboard/gamification/progress` renders «پیشرفت من»: the
+level summary, eight figures and three charts. A compact switch at the top of
+both pages links the two. A chart with fewer than two points of data shows an
+explanatory empty state instead of a row of zeroes. Bars are painted from
+`data-value` by `panel.js`, so the percentage is also printed as text.
 
 ### Refinement pass (copy, type, hover)
 
