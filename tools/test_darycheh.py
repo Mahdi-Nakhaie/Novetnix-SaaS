@@ -799,7 +799,9 @@ class DarychehHttpTests(unittest.TestCase):
         steps = re.search(r'<ol class="dr-steps">(.*?)</ol>', page)[1]
         self.assertEqual(steps.count('<li'), 8)
         self.assertIn('id="dr-save-status"', page)
-        self.assertIn('id="dr-form-error"', page)
+        # An invalid answer is a timed alert over the page, never a block of
+        # text written into the form.
+        self.assertNotIn('id="dr-form-error"', page)
         self.assertIn('id="dr-content" tabindex="-1"', page)
         attempt = self.main_path(client)
         page = client.request(location)[2]

@@ -330,10 +330,14 @@ ok(str_contains($suspendedHtml,'data-adm-dialog-open="adm-user-reactivate"'),'th
 ok(!str_contains($suspendedHtml,'adm-user-suspend-form'),'no suspend form is offered for a suspended account');
 ok(str_contains($suspendedHtml,'action="/admin/users/'.$suspendedUser.'/reactivate"'),'the reactivate form posts to its endpoint');
 
-ob_start(); admin_page_user_detail($ownerAccount,$ali,['done'=>'suspended']); $noticeHtml=ob_get_clean();
-ok(str_contains($noticeHtml,'حساب کاربر تعلیق شد'),'the success notice is rendered after a suspension');
-ob_start(); admin_page_user_detail($ownerAccount,$ali,['done'=>'state']); $stateHtml=ob_get_clean();
-ok(str_contains($stateHtml,'وضعیت حساب تغییر نکرد'),'a state refusal is explained');
+$GLOBALS['adm_toasts']=[];
+ob_start(); admin_user_notice(['done'=>'suspended']); $noticeInline=ob_get_clean();
+ok($noticeInline==='','the confirmation writes nothing into the page body');
+ok(str_contains(adm_toast_region(),'حساب کاربر تعلیق شد'),'it is delivered as a timed alert instead');
+$GLOBALS['adm_toasts']=[];
+ob_start(); admin_user_notice(['done'=>'state']); $stateInline=ob_get_clean();
+ok($stateInline==='','a state refusal writes nothing into the page body either');
+ok(str_contains(adm_toast_region(),'وضعیت حساب تغییر نکرد'),'and it is delivered as a timed alert');
 
 echo "css — the module reuses the kit and adapts on phones\n";
 $css=(string)file_get_contents(ROOT.'/public/assets/admin-panel.css');

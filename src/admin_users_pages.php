@@ -477,8 +477,9 @@ function adm_daterange_labeled(string $fromName,mixed $from,string $toName,mixed
     );
 }
 
-// The outcome banner after a management action. It is driven by the redirect's
-// own query string, so it survives a page reload and needs no session storage.
+// The outcome of a management action. It is driven by the redirect's own query
+// string, so it survives a page reload and needs no session storage, and it is
+// delivered as a timed alert over the page rather than as a strip of copy in it.
 function admin_user_notice(array $query): void {
     $done=(string)($query['done'] ?? '');
     if ($done==='') return;
@@ -492,6 +493,5 @@ function admin_user_notice(array $query): void {
     ];
     if (!isset($messages[$done])) return;
     [$tone,$text]=$messages[$done];
-    $icon=$tone==='ok' ? 'check' : 'alert';
-    echo '<div class="adm-alert'.($tone==='ok'?' adm-alert--ok':' adm-alert--warn').'" role="status">'.adm_icon($icon,18).'<span>'.h($text).'</span></div>';
+    adm_notice($text,$tone);
 }

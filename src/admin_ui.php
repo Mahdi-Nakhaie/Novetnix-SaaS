@@ -551,10 +551,25 @@ function adm_skeleton(string $variant='card',int $count=1): string {
     return $html.'</div>';
 }
 
-// The single place a page announces a background result. The script appends
-// items; the region itself is always present so a screen reader has a live area.
+// A result of an action in the panel is an alert over the page, not a coloured
+// strip of copy inside it. The page queues the message where it is rendered and
+// the shell's toast stack draws it once, then it leaves on its own.
+function adm_notice(string $text,string $tone='ok'): void {
+    if (trim($text)==='') return;
+    $GLOBALS['adm_toasts'][]=['text'=>$text,'tone'=>$tone==='ok'?'ok':'warn'];
+}
+
+// The single place a page announces a result. Server-queued items are drawn
+// here; the script appends later ones to the same region. The region itself is
+// always present so a screen reader has a live area.
 function adm_toast_region(): string {
-    return '<div class="adm-toasts" data-adm-toasts role="status" aria-live="polite" aria-atomic="false"></div>';
+    $items='';
+    foreach (($GLOBALS['adm_toasts'] ?? []) as $toast) {
+        $tone=($toast['tone'] ?? 'ok')==='ok' ? 'ok' : 'warn';
+        $items.='<p class="adm-toast adm-toast--'.$tone.'" data-adm-toast-auto>'.h((string)$toast['text']).'</p>';
+    }
+    $GLOBALS['adm_toasts']=[];
+    return '<div class="adm-toasts" data-adm-toasts role="status" aria-live="polite" aria-atomic="false">'.$items.'</div>';
 }
 
 // The page-level fallback for a render error inside one card: the rest of the

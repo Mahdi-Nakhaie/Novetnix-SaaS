@@ -1,16 +1,15 @@
 /* NOVENTIX — دریچه form behaviour.
  *
- * Three jobs only: stop a double submission, explain an invalid selection in
- * words instead of a red border, and clear that explanation the moment the
- * learner changes the answer. The server repeats every check; this file exists
- * to give an answer before a round trip, never instead of one.
+ * Three jobs only: stop a double submission, explain an invalid selection as a
+ * timed alert over the page, and drop that alert the moment the learner changes
+ * the answer. The server repeats every check; this file exists to give an
+ * answer before a round trip, never instead of one.
  */
 (function () {
   "use strict";
   var page = document.querySelector(".dr-page");
   if (!page) return;
   var status = document.getElementById("dr-save-status");
-  var error = document.getElementById("dr-form-error");
   var edits = document.getElementById("dr-edit-status");
   var pending = false;
   var buttons = [];
@@ -19,19 +18,16 @@
     return Number(value).toLocaleString("fa-IR");
   }
 
+  /* The reason an answer is not accepted is an alert, not a block of copy in
+     the form: it appears over the page, stays a few seconds and leaves. */
   function announce(message) {
-    if (!error) return;
-    error.textContent = message;
-    error.hidden = false;
-    if (typeof error.focus === "function") error.focus({ preventScroll: true });
-    if (error.scrollIntoView) error.scrollIntoView({ block: "center", behavior: "smooth" });
     if (typeof window.pnToast === "function") window.pnToast(message, "error");
   }
 
   function clearError() {
-    if (!error) return;
-    error.hidden = true;
-    error.textContent = "";
+    page.querySelectorAll("[data-dr-kind][aria-invalid]").forEach(function (group) {
+      group.removeAttribute("aria-invalid");
+    });
   }
 
   function reset() {

@@ -118,6 +118,18 @@
     node.hidden = !text;
   };
 
+  /* The result of a ticket action is a timed alert over the page, not a coloured
+     line inside the form. A field's own error still sits next to that field, so
+     only the section's status slot goes through here. */
+  const notify = (node, text, kind) => {
+    if (text && typeof window.pnToast === 'function') {
+      say(node, '', '');
+      window.pnToast(text, kind === 'success' ? 'success' : 'error');
+      return;
+    }
+    say(node, text, kind);
+  };
+
   /* ------------------------------------------------------------------ *
    * Shared: a live character counter for every bounded field
    * ------------------------------------------------------------------ */
@@ -276,7 +288,7 @@
     newForm.addEventListener('submit', async (event) => {
       event.preventDefault();
       if (inFlight) return;
-      if (!validate()) { say(status, 'چند فیلد نیاز به اصلاح دارد.', 'error'); return; }
+      if (!validate()) { notify(status, 'چند فیلد نیاز به اصلاح دارد.', 'error'); return; }
       inFlight = true;
       say(status, '', '');
       setBusy(submit, true, 'ثبت تیکت', 'در حال ثبت...');
@@ -298,13 +310,13 @@
           try {
             await uploadFiles(ticket.public_id);
           } catch (error) {
-            say(status, error.message || error, 'error');
+            notify(status, error.message || error, 'error');
             setBusy(submit, false, 'ثبت تیکت', '');
             inFlight = false;
             return;
           }
         }
-        say(status, `تیکت ${ticket.public_id} ثبت شد؛ در حال باز کردن مکالمه...`, 'success');
+        notify(status, `تیکت ${ticket.public_id} ثبت شد؛ در حال باز کردن مکالمه...`, 'success');
         setBusy(submit, true, 'ثبت تیکت', 'در حال انتقال...');
         window.location.assign(`/dashboard/support/t/${encodeURIComponent(ticket.public_id)}`);
       } catch (error) {
@@ -314,11 +326,11 @@
         }
         if (error.code === 'rate_limited' && error.body && error.body.error && error.body.error.retry_after) {
           const minutes = Math.max(1, Math.round(error.body.error.retry_after / 60));
-          say(status, `${error.message} (حدود ${minutes.toLocaleString('fa-IR')} دقیقه)`, 'error');
+          notify(status, `${error.message} (حدود ${minutes.toLocaleString('fa-IR')} دقیقه)`, 'error');
         } else if (error.kind === 'network') {
-          say(status, error.message, 'error');
+          notify(status, error.message, 'error');
         } else {
-          say(status, error.message, 'error');
+          notify(status, error.message, 'error');
         }
         // The request key is kept: a retry of the same submission is deduped by
         // the server instead of creating a second ticket.
@@ -461,7 +473,7 @@
         }
       } catch (error) {
         // Reading is a courtesy; a failure here must not disturb the thread.
-        if (!silent) say(threadStatus, error.message, 'error');
+        if (!silent) notify(threadStatus, error.message, 'error');
       }
     };
 
@@ -497,7 +509,7 @@
         pollFailures += 1;
         if (pollFailures >= 3) {
           stopPolling();
-          say(threadStatus, `${error.message} برای دریافت پیام‌های تازه دوباره تلاش کنید.`, 'error');
+          notify(threadStatus, `${error.message} برای دریافت پیام‌های تازه دوباره تلاش کنید.`, 'error');
           if (!conv.querySelector('[data-sup-poll-retry]')) {
             const retry = document.createElement('button');
             retry.type = 'button';
@@ -556,10 +568,10 @@
           const next = data.ticket || {};
           applyStatus(next.status || 'closed', next.status_label || 'بسته شده');
           if (typeof closeDialog.close === 'function') closeDialog.close();
-          say(threadStatus, 'تیکت بسته شد.', 'success');
+          notify(threadStatus, 'تیکت بسته شد.', 'success');
           window.setTimeout(() => say(threadStatus, '', ''), 4000);
         } catch (error) {
-          say(threadStatus, error.message, 'error');
+          notify(threadStatus, error.message, 'error');
           setBusy(confirm, false, 'بله، تیکت بسته شود', '');
         }
       });
@@ -586,7 +598,7 @@
           hasMore = Boolean(page.has_more);
           if (more) more.hidden = !hasMore;
         } catch (error) {
-          say(threadStatus, error.message, 'error');
+          notify(threadStatus, error.message, 'error');
         } finally {
           skeleton.remove();
           loadMore.removeAttribute('aria-busy');
@@ -637,7 +649,7 @@
         autosize();
         keyField.value = newKey();
         scrollToEnd();
-        say(threadStatus, 'پیام شما ارسال شد.', 'success');
+        notify(threadStatus, 'پیام شما ارسال شد.', 'success');
         window.setTimeout(() => say(threadStatus, '', ''), 4000);
       } catch (error) {
         // The text stays, and so does the request key: if the message did reach
@@ -683,10 +695,10 @@
         try {
           const data = await api(`${base}/reopen`, { method: 'POST', csrf });
           if (data.ticket) applyStatus(data.ticket.status, data.ticket.status_label);
-          say(threadStatus, 'تیکت دوباره باز شد؛ می‌توانید پیام بنویسید.', 'success');
+          notify(threadStatus, 'تیکت دوباره باز شد؛ می‌توانید پیام بنویسید.', 'success');
           if (input) input.focus();
         } catch (error) {
-          say(threadStatus, error.message, 'error');
+          notify(threadStatus, error.message, 'error');
           reopenButton.disabled = false;
         } finally {
           composer.removeAttribute('data-sup-reopening');

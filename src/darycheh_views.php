@@ -41,7 +41,10 @@ function dr_hero(bool $compact=false): void {
 }
 
 function dr_status_region(): void {
-    echo '<div id="dr-save-status" class="dr-message dr-message-loading" role="status" aria-live="polite" hidden><span class="dr-loading-mark" aria-hidden="true"></span><span>در حال ثبت انتخاب و آماده‌سازی مرحلهٔ بعد…</span></div><div id="dr-form-error" class="dr-message dr-message-error" role="alert" tabindex="-1" hidden></div>';
+    // The only thing the stage writes into the page is its progress line. A
+    // message about the answer itself is a timed alert over the page, so no
+    // result text is printed inside the form.
+    echo '<div id="dr-save-status" class="dr-message dr-message-loading" role="status" aria-live="polite" hidden><span class="dr-loading-mark" aria-hidden="true"></span><span>در حال ثبت انتخاب و آماده‌سازی مرحلهٔ بعد…</span></div>';
 }
 
 function dr_error_card(string $title,string $message,int $status,?int $id=null): void {

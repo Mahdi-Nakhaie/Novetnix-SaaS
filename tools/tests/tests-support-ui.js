@@ -48,6 +48,7 @@ function boot(markup, options = {}) {
   const calls = [];
   const intervals = [];
   const navigations = [];
+  const toasts = [];
   const documentListeners = {};
   const windowListeners = {};
   let hidden = false;
@@ -79,6 +80,8 @@ function boot(markup, options = {}) {
     },
     window: {
       addEventListener: (type, fn) => { (windowListeners[type] ||= []).push(fn); },
+      // The panel's alert stack, as the real page exposes it.
+      pnToast: (message, kind) => { toasts.push({ message, kind }); },
       setInterval: (fn, ms) => { intervals.push({ fn, ms }); return intervals.length; },
       clearInterval: (id) => { if (id) intervals[id - 1] = null; },
       setTimeout: (fn, ms) => { setTimeout(fn, options.realTimers ? ms : 0); return 0; },
@@ -99,7 +102,7 @@ function boot(markup, options = {}) {
   vm.runInContext(source, context, { filename: SCRIPT });
 
   return {
-    dom, calls, intervals, navigations, documentListeners, windowListeners,
+    dom, calls, intervals, navigations, toasts, documentListeners, windowListeners,
     tick: async (ms) => {
       const due = intervals.filter((entry) => entry && (ms === undefined || entry.ms === ms));
       for (const entry of due) await entry.fn();
@@ -380,7 +383,9 @@ const messagePayload = (id, text, type = 'admin') => ({
     ok(page.calls.length === 0, 'an empty form sends nothing');
     ok(page.dom.querySelector('[data-sup-error="subject"]').hidden === false, 'the subject error is next to the field');
     ok(page.dom.querySelector('[data-sup-error="message"]').hidden === false, 'the message error is next to the field');
-    ok(page.dom.querySelector('[data-sup-form-status]').hidden === false, 'the form says something needs fixing');
+    ok(page.toasts.some((item) => item.kind === 'error' && item.message.includes('نیاز به اصلاح')),
+      'the summary is a timed alert, not a line in the page');
+    ok(page.dom.querySelector('[data-sup-form-status]').hidden === true, 'the form status slot stays empty');
   }
 
   /* ------------------------------------------------------------------ */

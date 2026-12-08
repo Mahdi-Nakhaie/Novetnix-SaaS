@@ -352,7 +352,8 @@ function admin_support_notice(array $query): void {
     ];
     if (!isset($messages[$done])) return;
     [$tone,$text]=$messages[$done];
-    echo '<div class="adm-alert'.($tone==='ok'?' adm-alert--ok':' adm-alert--warn').'" role="status">'.adm_icon($tone==='ok'?'check':'alert',18).'<span>'.h($text).'</span></div>';
+    // The outcome is an alert over the page, not a coloured strip inside it.
+    adm_notice($text,$tone);
 }
 
 /* -------------------------------------------------------------------------

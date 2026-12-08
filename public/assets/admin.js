@@ -55,13 +55,23 @@
   /* ---- toast ------------------------------------------------------------ */
 
   var toastRegion = doc.querySelector('[data-adm-toasts]');
+  function dismissLater(item) {
+    window.setTimeout(function () { item.remove(); }, 5200);
+  }
   function toast(message, tone) {
     if (!toastRegion) return;
     var item = doc.createElement('p');
-    item.className = 'adm-toast adm-toast--' + (tone === 'err' ? 'err' : 'ok');
+    item.className = 'adm-toast adm-toast--' + (tone === 'err' ? 'err' : tone === 'warn' ? 'warn' : 'ok');
     item.textContent = message;
     toastRegion.appendChild(item);
-    window.setTimeout(function () { item.remove(); }, 5200);
+    dismissLater(item);
+  }
+  // The server queues the result of a redirect here; each item is an alert that
+  // leaves after the same few seconds as one raised from the script.
+  if (toastRegion) {
+    each(toastRegion.querySelectorAll('[data-adm-toast-auto]'), function (item) {
+      dismissLater(item);
+    });
   }
 
   /* ---- page progress line ----------------------------------------------- */

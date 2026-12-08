@@ -1,7 +1,9 @@
 """The result messages the site shows are floating cards, and they are shown in
 full: nothing in the markup or the stylesheets shortens the text a person needs
-to read. These are static checks over the sources; the rendered-markup probe
-that exercises notice() lives with the server suites."""
+to read. They are also alerts rather than copy: a result of an action never
+lands as a coloured block inside the page. These are static checks over the
+sources; the rendered-markup probe that exercises notice() lives with the
+server suites."""
 
 import pathlib
 import re
@@ -11,6 +13,14 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 VIEWS = (ROOT / "src/views.php").read_text(encoding="utf-8")
 MESSAGE_VIEWS = (ROOT / "src/message_views.php").read_text(encoding="utf-8")
 ADMIN_VIEWS = (ROOT / "src/admin_views.php").read_text(encoding="utf-8")
+DARYCHEH_VIEWS = (ROOT / "src/darycheh_views.php").read_text(encoding="utf-8")
+DARYCHEH_JS = (ROOT / "public/assets/darycheh.js").read_text(encoding="utf-8")
+SUPPORT_JS = (ROOT / "public/assets/support.js").read_text(encoding="utf-8")
+ADMIN_UI = (ROOT / "src/admin_ui.php").read_text(encoding="utf-8")
+ADMIN_USERS = (ROOT / "src/admin_users_pages.php").read_text(encoding="utf-8")
+ADMIN_SUPPORT = (ROOT / "src/admin_support_pages.php").read_text(encoding="utf-8")
+ADMIN_JS = (ROOT / "public/assets/admin.js").read_text(encoding="utf-8")
+ADMIN_PANEL_CSS = (ROOT / "public/assets/admin-panel.css").read_text(encoding="utf-8")
 PANEL_CSS = (ROOT / "public/assets/panel.css").read_text(encoding="utf-8")
 SITE_CSS = (ROOT / "public/assets/style.css").read_text(encoding="utf-8")
 
@@ -54,6 +64,25 @@ class FlashMessagesAreComplete(unittest.TestCase):
 
     def test_the_page_body_does_not_repeat_the_sign_out_sentence(self):
         self.assertNotIn("admin_notice_box", ADMIN_VIEWS)
+
+    def test_the_stage_explains_an_invalid_answer_as_an_alert(self):
+        self.assertNotIn("dr-form-error", DARYCHEH_VIEWS)
+        self.assertNotIn("dr-form-error", DARYCHEH_JS)
+        self.assertIn('window.pnToast(message, "error")', DARYCHEH_JS)
+
+    def test_the_admin_panel_queues_results_for_its_toast_stack(self):
+        for page in (ADMIN_USERS, ADMIN_SUPPORT):
+            self.assertNotIn("adm-alert--ok", page, "no result is printed into the page")
+            self.assertIn("adm_notice(", page, "the result goes to the toast stack")
+        self.assertIn("data-adm-toast-auto", ADMIN_UI)
+        self.assertIn("data-adm-toast-auto", ADMIN_JS, "the script dismisses it after a few seconds")
+        self.assertIn("adm-toast--'.$tone", ADMIN_UI, "the item carries its tone as a class")
+        self.assertIn(".adm-toast--warn", ADMIN_PANEL_CSS)
+
+    def test_support_results_are_alerts_while_field_errors_stay_put(self):
+        self.assertIn("const notify = (node, text, kind)", SUPPORT_JS)
+        self.assertIn("window.pnToast(text", SUPPORT_JS)
+        self.assertIn("say(sendError, 'پیام خالی را نمی‌توان فرستاد.', 'error')", SUPPORT_JS)
 
 
 if __name__ == "__main__":
