@@ -113,6 +113,18 @@ main{display:block;min-height:60vh}
 .notice{border-radius:var(--r-md);padding:.8rem 1.1rem;margin:1rem 0;font-weight:700;font-size:.9rem;border:1.5px solid}
 .notice.success{background:#eefaf3;border-color:#bfe7d1;color:#146b41}
 .notice.error{background:#fdeef1;border-color:#f5c6d0;color:#9a1f33}
+/* Flash: one small centred card under the sticky header. It floats above the
+   page, so it never pushes the content down or spans the full width. */
+.site-flash{position:fixed;top:84px;inset-inline:0;display:flex;justify-content:center;padding:0 1rem;z-index:70;pointer-events:none}
+.site-flash .notice{pointer-events:auto;display:flex;align-items:center;justify-content:center;gap:.5rem;width:min(26rem,100%);margin:0;padding:.55rem .75rem;border-radius:14px;text-align:center;font-size:.85rem;line-height:1.65;box-shadow:0 16px 34px -26px rgba(20,12,40,.45);animation:site-flash-in .22s ease both}
+.site-flash .notice.is-leaving{animation:site-flash-out .18s ease both}
+.site-flash__close{flex:none;width:26px;height:26px;margin:0;padding:0;border:0;border-radius:8px;background:transparent;color:inherit;font-size:1rem;line-height:1;cursor:pointer}
+.site-flash__close:hover{background:rgba(20,12,40,.06)}
+.site-flash__close:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+@keyframes site-flash-in{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
+@keyframes site-flash-out{from{opacity:1}to{opacity:0;transform:translateY(-4px)}}
+@media (max-width:640px){.site-flash{top:76px;padding:0 .75rem}}
+@media (prefers-reduced-motion:reduce){.site-flash .notice,.site-flash .notice.is-leaving{animation:none}}
 .field-error{display:block;color:#9a1f33;font-size:.8125rem;font-weight:700;margin-top:.35rem}
 input[aria-invalid="true"],textarea[aria-invalid="true"],select[aria-invalid="true"]{border-color:#c92f49;box-shadow:0 0 0 3px rgba(201,47,73,.1)}
 
