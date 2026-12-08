@@ -256,31 +256,33 @@
 
 /* ==========================================================================
    02 — Contact channels
-   The three routes are laid out like the home page's "why Noventix" rows:
-   a numbered kicker, a heading and a line of copy on one side, and a small
-   panel on the other. Rows alternate sides so the eye keeps moving.
+   Three routes side by side. Each is a card whose icon sits in a brand circle
+   that breaks the top corner, then — centred — the name, one line about the
+   route, and the way in. The social band below uses the same card.
    ========================================================================== */
 .ct-channels {
   list-style: none;
   margin: 0;
   padding: 0;
   display: grid;
-  gap: clamp(1rem, 2.4vw, 1.6rem);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(1.1rem, 2.4vw, 1.7rem);
 }
 
-.ct-channel { display: flex; }
+.ct-channel { display: flex; min-width: 0; }
 
 .ct-channel__link {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 0.62fr);
+  position: relative;
+  display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: clamp(1.2rem, 3vw, 2.4rem);
   width: 100%;
-  padding: clamp(1.3rem, 2.8vw, 2rem);
+  padding: clamp(2.9rem, 4.6vw, 3.6rem) clamp(1.2rem, 2.2vw, 1.7rem) clamp(1.5rem, 2.6vw, 1.9rem);
   border: 1px solid var(--line);
   border-radius: var(--r-lg);
   background: #fff;
   box-shadow: var(--shadow-sm);
+  text-align: center;
   text-decoration: none;
   color: inherit;
   transition: transform 0.3s var(--ct-ease), border-color 0.3s var(--ct-ease),
@@ -288,115 +290,87 @@
 }
 
 .ct-channel__link:hover {
-  transform: translateY(-3px);
+  transform: translateY(-4px);
   border-color: var(--brand-line);
   box-shadow: var(--shadow);
 }
 
+/* The icon disc: solid brand, white glyph, on the card's top-right corner so
+   it breaks the outline by a few pixels. */
+.ct-channel__badge {
+  position: absolute;
+  inset-block-start: calc(-1 * clamp(1.5rem, 2.6vw, 1.9rem));
+  inset-inline-start: clamp(1.4rem, 2.6vw, 1.9rem);
+  display: grid;
+  place-items: center;
+  width: clamp(3.2rem, 5vw, 3.8rem);
+  height: clamp(3.2rem, 5vw, 3.8rem);
+  border-radius: 50%;
+  background: var(--brand);
+  color: #fff;
+  box-shadow: 0 14px 26px -14px rgba(106, 13, 173, 0.75), 0 0 0 6px #fff;
+  transition: background-color 0.3s var(--ct-ease), transform 0.3s var(--ct-ease);
+}
+
+.ct-channel__link:hover .ct-channel__badge {
+  background: var(--brand-2);
+  transform: translateY(-2px);
+}
+
 .ct-channel__body {
   display: grid;
-  gap: 0.35rem;
+  gap: 0.55rem;
+  justify-items: center;
   min-width: 0;
 }
 
-.ct-channel__kicker {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  font-size: 0.78rem;
-  font-weight: 800;
-  letter-spacing: 0.02em;
-  color: var(--brand);
-  margin-block-end: 0.35rem;
-}
-
-.ct-channel__body strong {
-  font-size: clamp(1.1rem, 1.9vw, 1.3rem);
+.ct-channel__title {
+  font-size: clamp(1.12rem, 1.9vw, 1.3rem);
   line-height: 1.6;
+  text-wrap: balance;
 }
 
-.ct-channel__handle,
-.ct-social__handle {
+.ct-channel__handle {
   font-family: ui-monospace, "SF Mono", monospace;
-  font-size: 0.8rem;
+  font-size: 0.82rem;
   color: var(--brand);
   overflow-wrap: anywhere;
 }
 
-.ct-channel__desc,
-.ct-social__desc {
+.ct-channel__desc {
   color: var(--ink-2);
-  font-size: 0.94rem;
+  font-size: 0.95rem;
   line-height: 1.95;
-  max-width: 44ch;
-}
-
-/* The small panel on the far side of each row. */
-.ct-channel__panel {
-  display: grid;
-  place-items: center;
-  gap: 0.6rem;
-  min-height: 8.5rem;
-  padding: 1.1rem;
-  border: 1px solid var(--brand-line);
-  border-radius: var(--r-md);
-  background: linear-gradient(180deg, #fff, #fbf8fe);
-  text-align: center;
-}
-
-.ct-channel__panel .ct-channel__icon {
-  width: 3.2rem;
-  height: 3.2rem;
-  border-radius: 50%;
-  background: var(--brand-soft);
-  color: var(--brand);
-  transition: background-color 0.25s var(--ct-ease), color 0.25s var(--ct-ease);
-}
-
-.ct-channel__link:hover .ct-channel__panel .ct-channel__icon {
-  background: var(--brand);
-  color: #fff;
+  max-width: 30ch;
+  text-wrap: pretty;
 }
 
 .ct-channel__go {
   display: inline-flex;
   align-items: center;
-  gap: 0.35rem;
-  color: var(--brand);
-  font-size: 0.88rem;
-  font-weight: 800;
-  line-height: 1;
-  transition: transform 0.25s var(--ct-ease);
-}
-
-.ct-channel__link:hover .ct-channel__go { transform: translateX(-3px); }
-
-/* Alternate the panel side, like the home page's staggered rows. */
-.ct-channel:nth-child(even) .ct-channel__panel { order: -1; }
-
-.ct-channel__icon,
-.ct-social__icon {
-  display: grid;
-  place-items: center;
-  width: 2.9rem;
-  height: 2.9rem;
-  flex: none;
-  border-radius: var(--r-md);
+  gap: 0.4rem;
+  margin-block-start: 0.5rem;
+  padding: 0.5rem 1rem;
   border: 1px solid var(--brand-line);
+  border-radius: 999px;
   background: var(--brand-soft);
-  color: var(--brand);
+  color: var(--brand-2);
+  font-size: 0.86rem;
+  font-weight: 800;
+  line-height: 1.6;
+  transition: background-color 0.25s var(--ct-ease), color 0.25s var(--ct-ease),
+    border-color 0.25s var(--ct-ease);
 }
 
-.ct-social__body {
-  display: grid;
-  gap: 0.25rem;
-  min-width: 0;
+.ct-channel__arrow { font-size: 1.05rem; line-height: 1; transition: transform 0.25s var(--ct-ease); }
+
+.ct-channel__link:hover .ct-channel__go {
+  background: var(--brand);
+  border-color: var(--brand);
+  color: #fff;
 }
 
-.ct-social__body strong {
-  font-size: 1.02rem;
-  line-height: 1.7;
-}
+.ct-channel__link:hover .ct-channel__arrow { transform: translateX(-3px); }
 
 /* ==========================================================================
    03 — Support centre
@@ -569,34 +543,32 @@
 
 /* ==========================================================================
    04 — Social hub
-   Five accounts: the first two take a full row each, the remaining three
-   share the last row so the grid never leaves a lone card hanging.
+   The same card as the channels above, one size down, so the two bands read
+   as one family instead of two unrelated grids.
    ========================================================================== */
 .ct-socials {
   list-style: none;
   margin: 0;
   padding: 0;
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: var(--ct-gap);
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: clamp(0.9rem, 1.8vw, 1.3rem);
 }
 
-.ct-social { display: flex; grid-column: span 2; }
-
-.ct-social:nth-child(1),
-.ct-social:nth-child(2) { grid-column: span 3; }
+.ct-social { display: flex; min-width: 0; }
 
 .ct-social__link {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: start;
-  gap: 0.9rem;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
   width: 100%;
-  padding: clamp(1.2rem, 2.4vw, 1.6rem);
+  padding: clamp(2.5rem, 3.8vw, 3rem) clamp(0.9rem, 1.6vw, 1.25rem) clamp(1.2rem, 2vw, 1.5rem);
   border: 1px solid var(--line);
   border-radius: var(--r-lg);
   background: #fff;
   box-shadow: var(--shadow-sm);
+  text-align: center;
   text-decoration: none;
   color: inherit;
   transition: transform 0.3s var(--ct-ease), border-color 0.3s var(--ct-ease),
@@ -604,29 +576,72 @@
 }
 
 .ct-social__link:hover {
-  transform: translateY(-3px);
+  transform: translateY(-4px);
   border-color: var(--brand-line);
   background: linear-gradient(180deg, #fff, #fbf8fe);
   box-shadow: var(--shadow);
 }
 
-.ct-social__link:hover .ct-social__icon {
+.ct-social__badge {
+  position: absolute;
+  inset-block-start: calc(-1 * clamp(1.3rem, 2.2vw, 1.6rem));
+  inset-inline-start: clamp(1rem, 1.8vw, 1.35rem);
+  display: grid;
+  place-items: center;
+  width: clamp(2.8rem, 4.2vw, 3.3rem);
+  height: clamp(2.8rem, 4.2vw, 3.3rem);
+  border-radius: 50%;
   background: var(--brand);
-  border-color: var(--brand);
   color: #fff;
+  box-shadow: 0 12px 22px -14px rgba(106, 13, 173, 0.75), 0 0 0 6px #fff;
+  transition: background-color 0.3s var(--ct-ease), transform 0.3s var(--ct-ease);
 }
 
-.ct-social__icon { transition: background-color 0.25s var(--ct-ease), color 0.25s var(--ct-ease), border-color 0.25s var(--ct-ease); }
+.ct-social__link:hover .ct-social__badge {
+  background: var(--brand-2);
+  transform: translateY(-2px);
+}
+
+.ct-social__body {
+  display: grid;
+  gap: 0.35rem;
+  justify-items: center;
+  min-width: 0;
+}
+
+.ct-social__name {
+  font-size: 1.02rem;
+  line-height: 1.7;
+}
+
+.ct-social__handle {
+  font-family: ui-monospace, "SF Mono", monospace;
+  font-size: 0.78rem;
+  color: var(--brand);
+  overflow-wrap: anywhere;
+}
+
+.ct-social__desc {
+  color: var(--ink-2);
+  font-size: 0.88rem;
+  line-height: 1.9;
+  max-width: 24ch;
+  text-wrap: pretty;
+}
 
 .ct-social__go {
-  align-self: center;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  margin-block-start: 0.35rem;
   color: var(--brand);
-  font-size: 1.3rem;
-  line-height: 1;
-  transition: transform 0.25s var(--ct-ease);
+  font-size: 0.82rem;
+  font-weight: 800;
+  line-height: 1.6;
+  transition: color 0.25s var(--ct-ease);
 }
 
-.ct-social__link:hover .ct-social__go { transform: translateX(-3px); }
+.ct-social__link:hover .ct-social__go { color: var(--brand-2); }
 
 /* ==========================================================================
    06 — Closing
@@ -689,12 +704,8 @@
   .ct-support { grid-template-columns: minmax(0, 1fr); }
   .ct-hero__visual { order: -1; }
   .ct-figure { max-width: 15rem; }
-  .ct-channel__link { grid-template-columns: minmax(0, 1fr) minmax(0, 0.5fr); }
-  .ct-socials { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .ct-social,
-  .ct-social:nth-child(1),
-  .ct-social:nth-child(2) { grid-column: span 1; }
-  .ct-social:last-child { grid-column: 1 / -1; }
+  .ct-channels { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ct-socials { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 
 @media (max-width: 640px) {
@@ -714,12 +725,140 @@
   .ct-form .ct-btn { grid-column: auto; }
   .ct-support__notes li { text-align: start; }
   .ct-close .ct-btn { width: 100%; }
-  /* The channel rows stack: copy first, then the small panel. */
-  .ct-channel__link { grid-template-columns: minmax(0, 1fr); }
-  .ct-channel__panel,
-  .ct-channel:nth-child(even) .ct-channel__panel { order: 0; min-height: 0; }
-  .ct-channel__panel { grid-auto-flow: column; justify-content: center; }
-  .ct-channel__panel .ct-channel__go { display: none; }
-  .ct-socials { grid-template-columns: minmax(0, 1fr); }
-  .ct-social:last-child { grid-column: auto; }
+  /* One card per row on phones. */
+  .ct-channels { grid-template-columns: minmax(0, 1fr); }
+  .ct-socials { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* ==========================================================================
+   The site's dropdown on this page
+   nv-select.js upgrades the request category to the same menu the panel uses;
+   the trigger keeps this form's own height, type size and radius.
+   ========================================================================== */
+body.nv-js .nv-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  pointer-events: none;
+}
+
+body.nv-js .nv-layer > * { position: fixed; pointer-events: auto; }
+body.nv-js .nv-layer [hidden] { display: none; }
+
+body.nv-js .nv-select { display: block; position: relative; min-width: 0; }
+
+body.nv-js .nv-select select {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  width: 1px;
+  height: 1px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background-image: none;
+  opacity: 0;
+  pointer-events: none;
+}
+
+body.nv-js .nv-select__trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  width: 100%;
+  min-height: 54px;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--lp-border-strong, var(--line-2));
+  border-radius: var(--lp-radius-sm, var(--r-sm));
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  font-size: 1rem;
+  line-height: 1.8;
+  text-align: start;
+  cursor: pointer;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+}
+
+body.nv-js .nv-select__trigger:hover { border-color: var(--brand-line); background: #fdfbff; }
+
+body.nv-js .nv-select__trigger[aria-expanded="true"],
+body.nv-js .nv-select__trigger:focus-visible {
+  outline: none;
+  border-color: var(--brand);
+  box-shadow: 0 0 0 3px rgba(106, 13, 173, 0.16);
+}
+
+body.nv-js .nv-select__value {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+body.nv-js .nv-select.is-placeholder .nv-select__value { color: #9aa4ae; }
+
+body.nv-js .nv-select__caret {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  color: var(--brand);
+  transform: rotate(-90deg);
+  transition: transform 0.2s ease, color 0.2s ease;
+}
+
+body.nv-js .nv-select__trigger[aria-expanded="true"] .nv-select__caret { transform: rotate(90deg); }
+
+body.nv-js .nv-select__menu {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: min(22rem, 60vh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0.4rem;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: #fff;
+  box-shadow: 0 18px 40px -20px rgba(40, 18, 62, 0.35);
+}
+
+body.nv-js .nv-select__option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  min-height: 46px;
+  padding: 0 0.9rem;
+  border-radius: calc(var(--r-md) - 4px);
+  color: var(--ink);
+  font-size: 0.97rem;
+  line-height: 1.8;
+  cursor: pointer;
+}
+
+body.nv-js .nv-select__option:hover,
+body.nv-js .nv-select__option.is-active { background: #f7f2fb; }
+
+body.nv-js .nv-select__option[aria-selected="true"],
+body.nv-js .nv-select__option.is-selected {
+  background: var(--brand-soft);
+  color: var(--brand-2);
+  font-weight: 700;
+}
+
+body.nv-js .nv-select__option[aria-selected="true"]::after {
+  content: "";
+  flex: 0 0 auto;
+  width: 8px;
+  height: 8px;
+  margin-inline-start: 0.4rem;
+  border-radius: 50%;
+  background: var(--brand);
+}
+
+body.nv-js .nv-select__option:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: -2px;
 }

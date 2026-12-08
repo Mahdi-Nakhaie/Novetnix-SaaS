@@ -54,7 +54,7 @@
   if (motion.matches || !("IntersectionObserver" in window)) return;
 
   var targets = root.querySelectorAll(
-    ".ab-hero__copy > *, .ab-head, .ab-belief, .ab-story__pull, .ab-story__body > p, .ab-gap li, .ab-principles li, .ab-flow__step, .ab-values li, .ab-vision__inner > *, .ab-metric, .ab-founder__portrait, .ab-founder__body"
+    ".ab-hero__copy > *, .ab-head, .ab-belief, .ab-story__pull, .ab-story__body > p, .ab-gap li, .ab-principles li, .ab-flow__step, .ab-values li, .ab-vision__inner > *, .ab-founder__portrait, .ab-founder__body"
   );
   if (!targets.length) return;
 

@@ -904,15 +904,6 @@
   font-size: 1.02rem;
 }
 
-.lp-ask__note {
-  margin: 1rem 0 0;
-  color: var(--lp-text-muted);
-  font-size: 0.88rem;
-  line-height: 1.9;
-}
-
-.lp-ask__note a { color: var(--brand); font-weight: 700; }
-
 .lp-ask__side { display: grid; gap: 0.9rem; }
 
 .lp-ask__card {

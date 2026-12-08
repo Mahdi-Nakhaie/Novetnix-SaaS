@@ -653,11 +653,43 @@ function handle_post(string $path): void {
         // refresh cannot fill the inbox.
         $last=(int)($_SESSION['contact_last_at'] ?? 0);
         if ($last>0 && time()-$last<60) { flash('پیام قبلی شما ثبت شده است؛ برای ارسال پیام تازه یک دقیقه صبر کنید.','error'); redirect('contact#contact-support'); }
+        // Everything posted here belongs to the support section. A signed-in
+        // visitor's message becomes a real ticket, so it appears in the panel's
+        // support centre and in the owner's queue; a guest has no account to
+        // own a ticket, so the message is stored where the support desk reads
+        // guest messages instead of being sent to a separate inbox.
+        $sender=user();
+        if ($sender) {
+            $categoryMap=[
+                'مشکلات فنی'=>'technical',
+                'مشکلات حساب کاربری'=>'account',
+                'سؤالات آموزشی'=>'course',
+                'سؤالات مربوط به دوره‌ها'=>'course',
+                'پیشنهاد و انتقاد'=>'other',
+                'همکاری و مشارکت'=>'other',
+                'سایر موارد'=>'other',
+            ];
+            try {
+                $created=ticket_create($sender,[
+                    'subject'=>$subject,
+                    'message'=>$message,
+                    'category'=>$categoryMap[$category] ?? 'other',
+                    'priority'=>'normal',
+                ]);
+                $_SESSION['contact_last_at']=time();
+                $publicId=(string)($created['ticket']['public_id'] ?? '');
+                flash('پیام شما به بخش پشتیبانی فرستاده شد'.($publicId!=='' ? '؛ شمارهٔ پیگیری '.$publicId : '').'.');
+                redirect($publicId!=='' ? 'dashboard/support/t/'.$publicId : 'dashboard/support');
+            } catch (TicketError $e) {
+                flash($e->getMessage(),'error');
+                redirect('contact#contact-support');
+            }
+        }
         q('INSERT INTO contact_messages(name,email,phone,category,subject,message) VALUES (?,?,?,?,?,?)',[$name,$email!==''?$email:'', $phone,$category,$subject,$message]);
         $_SESSION['contact_last_at']=time();
-        // The row id is the only tracking reference this platform actually has,
-        // so the confirmation quotes it instead of inventing a ticket code.
-        flash('پیام شما ثبت شد؛ شمارهٔ پیگیری '.fa((int)db()->lastInsertId()).'.'); redirect('contact#contact-support');
+        // The row id is the only tracking reference a guest message has, so the
+        // confirmation quotes it instead of inventing a ticket code.
+        flash('پیام شما در بخش پشتیبانی ثبت شد؛ شمارهٔ پیگیری '.fa((int)db()->lastInsertId()).'.'); redirect('contact#contact-support');
     }
     if ($path==='cart/add' && !user()) {
         // A signed-out shopper who picks an item is sent to sign in first, then

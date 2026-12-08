@@ -397,17 +397,7 @@ function page_project(string $index): void {
 }
 
 // A small geometric mark for each credibility metric; decorative only.
-function ab_metric_icon(): string {
-    return '<svg class="ab-metric__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3l7 4v10l-7 4-7-4V7z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M12 3v18M5 7l7 4 7-4" fill="none" stroke="currentColor" stroke-width="1.2" stroke-opacity=".55"/></svg>';
-}
 function page_about(): void {
-    // Only numbers the platform can actually prove: published courses, the
-    // project catalogue, published glossary terms and verified members.
-    $courseCount=count(published_courses());
-    $projectCount=count(PROJECTS);
-    $termCount=(int)q("SELECT COUNT(*) FROM glossary_terms WHERE publication_status='published'")->fetchColumn();
-    $memberCount=(int)q('SELECT COUNT(*) FROM users WHERE '.member_phone_condition())->fetchColumn();
-
     echo '<main class="ab">';
 
     // 01 — Hero. The official slogan is the headline, verbatim.
@@ -471,19 +461,6 @@ function page_about(): void {
     // the name is intentionally left to the role until it is confirmed.
     echo '<section class="ab-section"><div class="ab-wrap"><div class="ab-founder"><div class="ab-founder__portrait"><img src="/assets/founder-portrait.webp" alt="پرترهٔ بنیان‌گذار Noventix" width="1080" height="1440" loading="lazy" decoding="async"></div><div class="ab-founder__body"><span class="ab-founder__role">بنیان‌گذار و سرپرست آموزش Noventix</span><h2 class="ab-founder__name">از یک مسئلهٔ شخصی تا یک مسیر آموزشی</h2><p>Noventix از تجربهٔ خود من شکل گرفت: زمان زیادی صرف دیدن آموزش شد، اما وقتی باید چیزی از صفر ساخته می‌شد، مسیر روشن نبود. آن فاصله بین دانستن و ساختن، دلیل اصلی ساخت این پلتفرم است.</p><p>هدف این است که یادگیرنده در پایان هر بخش، چیزی در دست داشته باشد که بتواند نشانش بدهد و روی آن بسازد؛ نه فقط فهرستی از ویدیوهای دیده‌شده.</p><p class="ab-founder__quote">«Noventix را ساختم تا کسی که امروز جای من ایستاده، مسیر روشن‌تری برای رسیدن به توانایی واقعی داشته باشد.»</p></div></div></div></section>';
 
-    // 09 — Progress and credibility, from real platform data only. Each number
-    // is printed by the server and counted up from 1 by about.js, so the value
-    // is correct even before (or without) the animation.
-    $metrics=[
-        [$courseCount,'دورهٔ منتشرشده'],
-        [$projectCount,'پروژهٔ آموزشی'],
-        [$termCount,'اصطلاح در واژه‌نامه'],
-        [$memberCount,'عضو تأییدشده'],
-    ];
-    echo '<section class="ab-section ab-section--tint"><div class="ab-wrap"><div class="ab-head"><h2 class="ab-title">آنچه همین حالا در Noventix هست</h2></div><ul class="ab-metrics">';
-    foreach ($metrics as [$value,$label]) echo '<li class="ab-metric">'.ab_metric_icon().'<b class="ab-metric__value" data-count-to="'.(int)$value.'">'.fa($value).'</b><span>'.h($label).'</span></li>';
-    echo '</ul></div></section>';
-
     // 10 — Closing.
     echo '<section class="ab-close"><div class="ab-wrap"><h2 class="ab-close__title">مسیر پیشرفت، از یک قدم واقعی آغاز می‌شود.</h2><p>یک دوره انتخاب کن و اولین پروژه را بساز؛ پیشرفتت را با خروجی واقعی بسنج، نه با ساعتی که صرف تماشا کرده‌ای.</p><div class="ab-close__actions">';
     linkto('course/'.FREE_COURSE_SLUG,'شروع یادگیری ←','ab-btn ab-btn--primary');
@@ -495,13 +472,16 @@ function page_about(): void {
 function page_contact(): void {
     global $me;
 
-    // Only channels with a real destination are listed. The email card appears
-    // only when an official address is configured, so no link is ever invented.
+    // Three routes, side by side. The support address is configurable; when it
+    // is not set, the site's own address is used so the email card is always a
+    // real destination rather than a missing column.
     $supportEmail=trim((string)config_value('CONTACT_EMAIL',''));
-    $channels=[];
-    if ($supportEmail!=='' && filter_var($supportEmail,FILTER_VALIDATE_EMAIL)) $channels[]=['mail','ایمیل پشتیبانی','mailto:'.$supportEmail,'','پیام خود را با جزئیات بفرستید تا بررسی شود.',false];
-    $channels[]=['screen','مرکز پشتیبانی','dashboard/support','پشتیبانی','ثبت درخواست و پیگیری پاسخ‌ها از پنل حساب.',true];
-    $channels[]=['community','انجمن یادگیرندگان','community','انجمن','پرسش آموزشی و گفت‌وگو با بقیهٔ یادگیرندگان.',true];
+    if (!filter_var($supportEmail,FILTER_VALIDATE_EMAIL)) $supportEmail='support@noventix.ir';
+    $channels=[
+        ['mail','ایمیل پشتیبانی','mailto:'.$supportEmail,$supportEmail,'پیام خود را با جزئیات بفرستید تا بررسی شود.',false],
+        ['screen','مرکز پشتیبانی','dashboard/support','پنل حساب','ثبت درخواست و پیگیری پاسخ‌ها از پنل حساب.',true],
+        ['community','انجمن یادگیرندگان','community','انجمن','پرسش آموزشی و گفت‌وگو با بقیهٔ یادگیرندگان.',true],
+    ];
 
     $socials=[
         ['instagram','Instagram','@noventix.ir','https://instagram.com/noventix.ir','آموزش‌های کوتاه، نکته‌های کاربردی و تازه‌های پلتفرم.'],
@@ -526,9 +506,12 @@ function page_contact(): void {
 
     // 02 — Contact channels
     echo '<section class="ct-section"><div class="ct-wrap"><div class="ct-head ct-head--center"><h2 class="ct-title">از کدام مسیر راحت‌تری؟</h2><p class="ct-lede">هر درخواست مسیر مناسب خودش را دارد؛ کانالی را انتخاب کن که سریع‌تر به جواب می‌رسی.</p></div><ul class="ct-channels">';
-    foreach ($channels as $index=>[$icon,$title,$href,$handle,$desc,$internal]) {
+    foreach ($channels as [$icon,$title,$href,$handle,$desc,$internal]) {
         $attrs=$internal ? '' : ' target="_blank" rel="noopener noreferrer"';
-        echo '<li class="ct-channel"><a class="ct-channel__link" href="'.h($internal?url($href):$href).'"'.$attrs.'><span class="ct-channel__body"><span class="ct-channel__kicker" aria-hidden="true">'.fa($index+1).' / '.h($title).'</span><strong>'.h($title).'</strong>'.($handle!==''?'<span class="ct-channel__handle" dir="ltr">'.h($handle).'</span>':'').'<span class="ct-channel__desc">'.h($desc).'</span></span><span class="ct-channel__panel" aria-hidden="true"><span class="ct-channel__icon">'.ct_icon($icon,26).'</span><span class="ct-channel__go">انتخاب این مسیر ‹</span></span></a></li>';
+        // The icon sits in a brand circle that breaks the card's top corner;
+        // the copy underneath is centred: the name, then the one line that
+        // says what the route is for, then the way in.
+        echo '<li class="ct-channel"><a class="ct-channel__link" href="'.h($internal?url($href):$href).'"'.$attrs.'><span class="ct-channel__badge" aria-hidden="true">'.ct_icon($icon,26).'</span><span class="ct-channel__body"><strong class="ct-channel__title">'.h($title).'</strong>'.($handle!==''?'<span class="ct-channel__handle" dir="ltr">'.h($handle).'</span>':'').'<span class="ct-channel__desc">'.h($desc).'</span><span class="ct-channel__go">انتخاب این مسیر <span class="ct-channel__arrow" aria-hidden="true">‹</span></span></span></a></li>';
     }
     echo '</ul></div></section>';
 
@@ -539,21 +522,20 @@ function page_contact(): void {
     echo '<section class="ct-section ct-section--tint" id="contact-support"><div class="ct-wrap"><div class="lp-ask">';
     echo '<div class="lp-ask__head"><h2 class="lp-ask__title" id="lp-ask-title">چطور می‌توانیم کمکت کنیم؟</h2></div>';
     echo '<div class="lp-ask__grid"><div class="lp-ask__form">';
-    echo '<form action="'.h(url('contact/send')).'" method="post" class="lp-ask__fields" data-lp-ask><input type="hidden" name="csrf" value="'.h(csrf()).'">';
+    echo '<form action="'.h(url('contact/send')).'" method="post" class="lp-ask__fields" data-lp-ask data-nv-selects><input type="hidden" name="csrf" value="'.h(csrf()).'">';
     echo '<div class="lp-ask__field"><label for="lp-ask-name">نام و نام خانوادگی</label><input id="lp-ask-name" name="name" autocomplete="name" required minlength="2" maxlength="100" value="'.h($prefillName).'" placeholder="مثلاً سارا محمدی"></div>';
     echo '<div class="lp-ask__field"><label for="lp-ask-phone">شمارهٔ موبایل</label><input id="lp-ask-phone" name="phone" type="tel" dir="ltr" inputmode="tel" autocomplete="tel" required maxlength="15" value="'.h($prefillPhone).'" placeholder="09123456789"></div>';
-    echo '<div class="lp-ask__field"><label for="lp-ask-category">دستهٔ درخواست</label><select id="lp-ask-category" name="category" required><option value="">یک گزینه انتخاب کن</option>';
+    echo '<div class="lp-ask__field"><label for="lp-ask-category">دستهٔ درخواست</label><select id="lp-ask-category" name="category" required aria-label="دستهٔ درخواست"><option value="">یک گزینه انتخاب کن</option>';
     foreach (CONTACT_CATEGORIES as $category) echo '<option value="'.h($category).'">'.h($category).'</option>';
     echo '</select></div>';
     echo '<div class="lp-ask__field"><label for="lp-ask-subject">موضوع</label><input id="lp-ask-subject" name="subject" required minlength="3" maxlength="180" placeholder="در یک خط بگو موضوع چیست"></div>';
     echo '<div class="lp-ask__field lp-ask__field--full"><label for="lp-ask-message">متن پیام</label><textarea id="lp-ask-message" name="message" required minlength="10" maxlength="3000" rows="6" placeholder="زمینه و سؤال یا مشکل اصلی را بنویس"></textarea></div>';
     echo '<button class="lp__btn lp__btn--primary lp-ask__submit" type="submit">ارسال پیام به پشتیبانی</button></form>';
-    echo '<p class="lp-ask__note">اطلاعات کافی بنویس و رمز عبور یا کد تأیید را هرگز در پیام نفرست.</p>';
     echo '</div><aside class="lp-ask__side"><div class="lp-ask__card"><span class="lp-ask__card-icon" aria-hidden="true">◇</span><h3>پاسخ سریع‌تر می‌خواهی؟</h3><p>پرسش‌های آموزشی را در انجمن بپرس؛ همان‌جا هم‌مسیرهایت و تیم ما پاسخ می‌دهند.</p><a class="lp__btn lp__btn--ghost lp__btn--sm" href="'.h(url('community')).'">رفتن به انجمن</a></div><div class="lp-ask__card lp-ask__card--gold"><span class="lp-ask__card-icon" aria-hidden="true">✦</span><h3>مشکل حساب یا پرداخت داری؟</h3><p>درخواستت را از مرکز پشتیبانی پنل ثبت کن تا با سابقهٔ حسابت بررسی شود.</p><a class="lp__btn lp__btn--ghost lp__btn--sm" href="'.h(url('dashboard/support')).'">مرکز پشتیبانی</a></div></aside></div></div></div></section>';
 
     // 04 — Social hub
     echo '<section class="ct-section"><div class="ct-wrap"><div class="ct-head ct-head--center"><h2 class="ct-title">ما را در شبکه‌های اجتماعی دنبال کن.</h2><p class="ct-lede">از جدیدترین آموزش‌ها، مطالب تخصصی و اخبار نوونتیکس باخبر شو.</p></div><ul class="ct-socials">';
-    foreach ($socials as [$icon,$name,$handle,$href,$desc]) echo '<li class="ct-social"><a class="ct-social__link" href="'.h($href).'" target="_blank" rel="noopener noreferrer"><span class="ct-social__icon" aria-hidden="true">'.ct_icon($icon,26).'</span><span class="ct-social__body"><strong>'.h($name).'</strong><span class="ct-social__handle" dir="ltr">'.h($handle).'</span><span class="ct-social__desc">'.h($desc).'</span></span><span class="ct-social__go" aria-hidden="true">‹</span></a></li>';
+    foreach ($socials as [$icon,$name,$handle,$href,$desc]) echo '<li class="ct-social"><a class="ct-social__link" href="'.h($href).'" target="_blank" rel="noopener noreferrer"><span class="ct-social__badge" aria-hidden="true">'.ct_icon($icon,24).'</span><span class="ct-social__body"><strong class="ct-social__name">'.h($name).'</strong><span class="ct-social__handle" dir="ltr">'.h($handle).'</span><span class="ct-social__desc">'.h($desc).'</span><span class="ct-social__go">دنبال کردن <span aria-hidden="true">‹</span></span></span></a></li>';
     echo '</ul></div></section>';
 
     // 05 — FAQ

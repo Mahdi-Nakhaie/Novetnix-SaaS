@@ -91,6 +91,40 @@ function admin_page_support(array $owner,array $query): void {
     ]);
     adm_card_close();
 
+    // Guests have no account to own a ticket, so the contact form stores their
+    // message in the contact table; the desk reads them here, beside the queue,
+    // so nothing submitted on that form lives outside the support section.
+    $guestMessages=q('SELECT name,phone,category,subject,message,created_at FROM contact_messages ORDER BY id DESC LIMIT 20')->fetchAll();
+    if ($guestMessages) {
+        $guestRows=[];
+        foreach ($guestMessages as $message) {
+            $guestRows[]=[
+                'message'=>'<span class="adm-table__strong">'.h((string)$message['subject']).'</span>'
+                    .'<span class="adm-table__muted">'.h(mb_strimwidth((string)$message['message'],0,120,'…','UTF-8')).'</span>',
+                'who'=>'<span class="adm-table__strong">'.h((string)$message['name']).'</span>'
+                    .'<span class="adm-table__code" dir="ltr">'.h((string)$message['phone']).'</span>',
+                'category'=>adm_badge((string)$message['category'],'neutral'),
+                'created'=>'<span class="adm-table__muted">'.h(admin_user_date((string)$message['created_at'])).'</span>',
+            ];
+        }
+        adm_card_open([
+            'title'=>'پیام‌های فرم تماس',
+            'subtitle'=>'پیام مهمانانی که هنوز حساب ندارند؛ '.fa(count($guestRows)).' پیام آخر',
+            'body_class'=>'adm-card__body adm-card__body--flush',
+        ]);
+        echo adm_table([
+            'columns'=>[
+                'message'=>['label'=>'پیام'],
+                'who'=>['label'=>'فرستنده'],
+                'category'=>['label'=>'دسته'],
+                'created'=>['label'=>'ثبت'],
+            ],
+            'rows'=>$guestRows,
+            'empty'=>['title'=>'پیامی ثبت نشده','message'=>'پیام‌های فرم تماس اینجا نمایش داده می‌شوند.','icon'=>'mail'],
+        ]);
+        adm_card_close();
+    }
+
     admin_panel_foot();
 }
 

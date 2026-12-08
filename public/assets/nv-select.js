@@ -12,8 +12,13 @@
  */
 (() => {
   const body = document.body;
-  if (!body || !body.classList || !body.classList.contains('is-panel')) return;
-  if (body.classList.contains('is-admin')) return;
+  if (!body || !body.classList) return;
+  // The panel always uses this menu. A public page opts in by marking the
+  // block that owns its selects, so no other site form is touched.
+  const optIn = document.querySelector('[data-nv-selects]');
+  const panel = body.classList.contains('is-panel') && !body.classList.contains('is-admin');
+  if (!panel && !optIn) return;
+  const scope = panel ? document : optIn;
 
   const CARET = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 9.5l6 6 6-6"/></svg>';
 
@@ -284,12 +289,12 @@
     return enhanced.length;
   }
 
-  refresh(document);
+  refresh(scope);
 
   // A panel section can be swapped in place, so new selects arrive later.
   // Debounced, because a page that repaints often would otherwise walk its own
   // DOM on every mutation; and an open menu only closes if its trigger left.
-  if (typeof MutationObserver === 'function') {
+  if (panel && typeof MutationObserver === 'function') {
     let queued = 0;
     const observer = new MutationObserver(() => {
       if (queued) return;
