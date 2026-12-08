@@ -26,7 +26,7 @@ function admin_page_head(string $title,string $description=''): void {
         .'<meta name="description" content="'.h($description ?: 'پنل مدیریت Noventix').'">'
         .'<meta name="robots" content="noindex,nofollow">'
         .'<link rel="icon" href="/assets/favicon.webp?v=2" type="image/webp">'
-        .'<link rel="stylesheet" href="/assets/style.css?v=44">'
+        .'<link rel="stylesheet" href="/assets/style.css?v=45">'
         .'<link rel="stylesheet" href="/assets/admin-auth.css?v='.admin_asset_version('admin-auth.css').'">'
         .'</head><body class="nv-admin">';
 }
@@ -62,10 +62,6 @@ function admin_error_box(array $errors): void {
         echo '</ul>';
     }
     echo '</div>';
-}
-
-function admin_notice_box(string $message): void {
-    echo '<div class="nv-admin__notice" role="status">'.h($message).'</div>';
 }
 
 function admin_password_field(string $id,string $name,string $label,string $autocomplete,string $help='',int $minlength=0): void {

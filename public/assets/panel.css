@@ -7211,7 +7211,7 @@ body.is-panel:not(.is-admin) .pn-top-meta {
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
-  max-width: min(34rem, 100%);
+  max-width: min(46rem, 100%);
   padding: 0.45rem 0.7rem;
   border: 1px solid var(--pn-line);
   border-radius: 12px;
@@ -7219,7 +7219,6 @@ body.is-panel:not(.is-admin) .pn-top-meta {
   box-shadow: 0 16px 34px -26px rgba(40, 18, 62, 0.55);
   color: var(--pn-ink);
   text-align: right;
-  white-space: nowrap;
   animation: pn-toast-in 0.22s ease both;
 }
 
@@ -7237,11 +7236,11 @@ body.is-panel:not(.is-admin) .pn-top-meta {
   line-height: 1;
 }
 
-/* The label and the message share one line; a message longer than the card is
-   clipped rather than wrapped, so the card keeps its single-line shape. */
-.pn-toast-body { flex: 0 1 auto; display: flex; align-items: baseline; gap: 0.4rem; min-width: 0; text-align: right; }
+/* The label and the message sit on one line while they fit; a longer message
+   keeps every word and wraps instead of being cut with an ellipsis. */
+.pn-toast-body { flex: 1 1 auto; display: flex; align-items: baseline; gap: 0.4rem; min-width: 0; text-align: right; }
 .pn-toast-body strong { flex: none; font-size: 0.8125rem; font-weight: 800; }
-.pn-toast-body p { margin: 0; font-size: 0.875rem; line-height: 1.6; color: var(--pn-ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pn-toast-body p { margin: 0; font-size: 0.875rem; line-height: 1.6; color: var(--pn-ink-2); overflow-wrap: anywhere; }
 
 .pn-toast-close {
   flex: none;
@@ -7277,7 +7276,7 @@ body.is-panel:not(.is-admin) .pn-top-meta {
 @media (max-width: 640px) {
   /* The header drops to 60px on narrow screens; the stack follows it. */
   .pn-toast-region { inset-block-start: 68px; padding: 0 0.75rem; }
-  .pn-toast-item { width: 100%; padding: 0.5rem 0.65rem; }
+  .pn-toast-item { max-width: 100%; padding: 0.5rem 0.65rem; }
   .pn-toast-body p { font-size: 0.8125rem; }
 }
 
