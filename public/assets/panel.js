@@ -480,6 +480,17 @@
     (root || document).querySelectorAll("[data-pn-toast-item]").forEach(armToast);
   }
 
+  /* The stack hangs below the top bar, whose height changes with the viewport;
+     publishing the measured height keeps a real gap at every width. */
+  function syncTopBarHeight() {
+    var bar = document.querySelector(".panel-top");
+    if (!bar) return;
+    var height = Math.round(bar.getBoundingClientRect().height);
+    if (height > 0) document.documentElement.style.setProperty("--pn-topbar-h", height + "px");
+  }
+  syncTopBarHeight();
+  window.addEventListener("resize", syncTopBarHeight, { passive: true });
+
   function toastRegion() {
     var region = document.querySelector("[data-pn-toast-region]");
     if (region) return region;

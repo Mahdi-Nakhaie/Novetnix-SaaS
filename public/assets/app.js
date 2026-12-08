@@ -241,6 +241,19 @@
     });
   }
 
+  /* The header is one row on a wide screen and two on a medium one, so the
+     flash is placed from the measured height rather than a fixed offset. */
+  (function () {
+    var header = document.querySelector(".site-header");
+    if (!header) return;
+    function place() {
+      var height = Math.round(header.getBoundingClientRect().height);
+      if (height > 0) document.documentElement.style.setProperty("--site-header-h", height + "px");
+    }
+    place();
+    window.addEventListener("resize", place, { passive: true });
+  })();
+
   /* The public-page flash: it leaves on its own after a few seconds and can be
      closed by hand. Hovering or focusing it pauses the countdown, so a reader
      who is looking at the message keeps it. */

@@ -116,8 +116,9 @@ main{display:block;min-height:60vh}
 /* Flash: one small centred card under the sticky header. It floats above the
    page, so it never pushes the content down or spans the full width. The card
    is centred on the page and its text sits on a single, right-aligned line. */
-.site-flash{position:fixed;top:84px;inset-inline:0;display:flex;justify-content:center;padding:0 1rem;z-index:70;pointer-events:none}
-.site-flash .notice{pointer-events:auto;display:inline-flex;align-items:center;gap:.5rem;max-width:min(46rem,100%);margin:0;padding:.45rem .7rem;border-radius:12px;text-align:right;font-size:.875rem;line-height:1.6;box-shadow:0 16px 34px -26px rgba(20,12,40,.45);animation:site-flash-in .22s ease both}
+.site-flash{position:fixed;top:calc(var(--site-header-h, 72px) + 1.15rem);inset-inline:0;display:flex;justify-content:center;padding:0 1rem;z-index:70;pointer-events:none}
+.site-flash .notice{pointer-events:auto;display:inline-flex;align-items:center;gap:.5rem;max-width:min(46rem,100%);margin:0;padding:.45rem .7rem;border-radius:12px;text-align:right;direction:rtl;font-size:.875rem;line-height:1.6;box-shadow:0 16px 34px -26px rgba(20,12,40,.45);animation:site-flash-in .22s ease both}
+.site-flash__icon{flex:none;display:grid;place-items:center;width:22px;height:22px;border-radius:50%;border:1px solid currentColor;font-size:.8125rem;font-weight:800;line-height:1;opacity:.85}
 .site-flash__text{min-width:0;overflow-wrap:anywhere}
 .site-flash .notice.is-leaving{animation:site-flash-out .18s ease both}
 .site-flash__close{flex:none;width:26px;height:26px;margin:0;padding:0;border:0;border-radius:8px;background:transparent;color:inherit;font-size:1rem;line-height:1;cursor:pointer}
@@ -125,7 +126,7 @@ main{display:block;min-height:60vh}
 .site-flash__close:focus-visible{outline:2px solid currentColor;outline-offset:2px}
 @keyframes site-flash-in{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
 @keyframes site-flash-out{from{opacity:1}to{opacity:0;transform:translateY(-4px)}}
-@media (max-width:640px){.site-flash{top:76px;padding:0 .75rem}}
+@media (max-width:640px){.site-flash{top:calc(var(--site-header-h, 68px) + .9rem);padding:0 .75rem}}
 @media (prefers-reduced-motion:reduce){.site-flash .notice,.site-flash .notice.is-leaving{animation:none}}
 .field-error{display:block;color:#9a1f33;font-size:.8125rem;font-weight:700;margin-top:.35rem}
 input[aria-invalid="true"],textarea[aria-invalid="true"],select[aria-invalid="true"]{border-color:#c92f49;box-shadow:0 0 0 3px rgba(201,47,73,.1)}

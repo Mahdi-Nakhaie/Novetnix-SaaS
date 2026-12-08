@@ -7194,7 +7194,9 @@ body.is-panel:not(.is-admin) .pn-top-meta {
    width; each item removes itself after a few seconds. */
 .pn-toast-region {
   position: fixed;
-  inset-block-start: 76px;
+  /* The top bar is not the same height at every breakpoint, so the stack hangs
+     from the height the script measures instead of a fixed guess. */
+  inset-block-start: calc(var(--pn-topbar-h, 68px) + 1.15rem);
   inset-inline: 0;
   display: flex;
   flex-direction: column;
@@ -7219,6 +7221,9 @@ body.is-panel:not(.is-admin) .pn-top-meta {
   box-shadow: 0 16px 34px -26px rgba(40, 18, 62, 0.55);
   color: var(--pn-ink);
   text-align: right;
+  /* The status icon always leads on the right; the close button sits at the far
+     end. Naming the direction keeps that true even if an ancestor is not RTL. */
+  direction: rtl;
   animation: pn-toast-in 0.22s ease both;
 }
 
@@ -7275,7 +7280,7 @@ body.is-panel:not(.is-admin) .pn-top-meta {
 
 @media (max-width: 640px) {
   /* The header drops to 60px on narrow screens; the stack follows it. */
-  .pn-toast-region { inset-block-start: 68px; padding: 0 0.75rem; }
+  .pn-toast-region { inset-block-start: calc(var(--pn-topbar-h, 60px) + 0.9rem); padding: 0 0.75rem; }
   .pn-toast-item { max-width: 100%; padding: 0.5rem 0.65rem; }
   .pn-toast-body p { font-size: 0.8125rem; }
 }

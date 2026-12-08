@@ -1461,7 +1461,7 @@ body.nv-js.is-panel .ws-toolbar .nv-select__caret svg{width:14px;height:14px}
 /* Toasts. They stack from the bottom-left in RTL and never cover the editor's
    toolbar; a thin timer line shows how long is left, and hovering pauses it. */
 .ws-toasts{position:fixed;inset-inline-start:var(--ws-space-4);bottom:var(--ws-space-4);z-index:85;display:flex;flex-direction:column;gap:var(--ws-space-2);max-width:min(380px,calc(100vw - 32px));pointer-events:none}
-.ws-toast{position:relative;pointer-events:auto;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:start;gap:var(--ws-space-2);padding:.65rem .75rem .8rem;border:1px solid var(--ws-line);border-inline-start:3px solid var(--ws-secondary);border-radius:var(--ws-radius);background:var(--ws-surface);box-shadow:0 20px 46px -30px #28123E66;color:var(--ws-text);font-size:0.875rem;line-height:1.8;overflow:hidden;animation:ws-toast-in var(--ws-slow) var(--ws-ease)}
+.ws-toast{position:relative;pointer-events:auto;direction:rtl;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:start;gap:var(--ws-space-2);padding:.65rem .75rem .8rem;border:1px solid var(--ws-line);border-inline-start:3px solid var(--ws-secondary);border-radius:var(--ws-radius);background:var(--ws-surface);box-shadow:0 20px 46px -30px #28123E66;color:var(--ws-text);font-size:0.875rem;line-height:1.8;overflow:hidden;animation:ws-toast-in var(--ws-slow) var(--ws-ease)}
 .ws-toast[data-kind=success]{border-inline-start-color:var(--ws-ok)}
 .ws-toast[data-kind=error]{border-inline-start-color:var(--ws-danger)}
 .ws-toast[data-kind=warning]{border-inline-start-color:var(--ws-accent)}
