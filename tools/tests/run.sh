@@ -124,10 +124,16 @@ db_suites=(
     "admin-help-messages|tests-admin-help-messages.php|ADMIN_HELP_DB"
     "darycheh|tests-darycheh.php|DARYCHEH_DB"
     "darycheh-render|tests-darycheh-render.php|DARYCHEH_RENDER_DB"
+    "darycheh-content|tests-darycheh-content.php|"
 )
 for entry in "${db_suites[@]}"; do
     IFS='|' read -r name file var <<<"$entry"
     wanted "$name" || continue
+    if [ -z "$var" ]; then
+        # A suite that reads definitions only: no database, no seeding.
+        run_suite "$name" "$TESTS/$file" ""
+        continue
+    fi
     if ! fresh_db "$WORK/$name"; then say "  FAILED: cannot create database for $name"; FAILED=$((FAILED+1)); continue; fi
     run_suite "$name" "$TESTS/$file" "" "$var=$WORK/$name/db.sqlite"
 done

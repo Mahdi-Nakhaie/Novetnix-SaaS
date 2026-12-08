@@ -185,25 +185,18 @@ function dr_scenario_card(array $d): array {
         'engine'=>$is2?'2':'1',
     ];
 }
+/* The catalogue is the built-in curriculum, in file order. A release that
+   belongs to a scenario outside this set (an older engine-2 scenario or the
+   engine-1 simulation) stays in the database so the attempts already stored
+   against it keep resolving, but it is no longer offered as a new start. */
 function dr_available_scenarios(): array {
-    $items=[]; $order=[];
-    $index=0;
-    foreach (dr2_builtin_all() as $key=>$definition) $order[$key]=++$index;
-    foreach (q("SELECT id,scenario_key FROM darycheh_releases WHERE availability='available' ORDER BY id DESC")->fetchAll() as $row) {
-        if (isset($items[$row['scenario_key']])) continue;
-        $d=dr_release(['release_id'=>$row['id'],'scenario_key'=>$row['scenario_key']]);
-        $items[$row['scenario_key']]=dr_scenario_card($d);
-        if (!isset($order[$row['scenario_key']])) $order[$row['scenario_key']]=++$index;
-    }
-    // Built-ins with no release yet are still listed; starting one publishes it
-    // on first use. Nothing is written while the catalogue is only read.
-    foreach (dr2_builtin_all() as $key=>$definition) if (!isset($items[$key])) $items[$key]=dr_scenario_card($definition);
-    $path=dirname(__DIR__).'/content/darycheh.php';
-    if (is_file($path) && !isset($items['first-real-problem'])) {
-        $d=require $path;
-        dr_require(is_array($d),'تعریف سناریو ناقص است.',409); dr_validate_definition($d);
-        $items[$d['scenario_key']]=dr_scenario_card($d);
-        $order[$d['scenario_key']]=0;
+    $items=[]; $order=[]; $index=0;
+    foreach (dr2_builtin_all() as $key=>$definition) {
+        $order[$key]=++$index;
+        $release=q("SELECT id FROM darycheh_releases WHERE scenario_key=? AND availability='available' ORDER BY id DESC LIMIT 1",[$key])->fetch();
+        // A built-in with no release yet is still listed; starting one publishes
+        // it on first use. Nothing is written while the catalogue is only read.
+        $items[$key]=dr_scenario_card($release ? dr_release(['release_id'=>$release['id'],'scenario_key'=>$key]) : $definition);
     }
     $items=array_values($items);
     usort($items,static fn($a,$b)=>[$a['difficulty'],$order[$a['scenario_key']] ?? 99,$a['title']]<=>[$b['difficulty'],$order[$b['scenario_key']] ?? 99,$b['title']]);

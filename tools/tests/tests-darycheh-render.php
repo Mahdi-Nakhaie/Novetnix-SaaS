@@ -42,8 +42,8 @@ falsy(str_contains($html,'content_version'),'no internal version field leaks int
 falsy(str_contains($html,'attempt_id'),'no internal attempt field leaks into the UI');
 
 echo "\nstage rendering\n";
-$definition=dr2_builtin('wrong-item-complaint');
-$start=dr_start((int)$user['id'],'wrong-item-complaint',bin2hex(random_bytes(16)));
+$definition=dr2_builtin('sales-csv-cleanup');
+$start=dr_start((int)$user['id'],'sales-csv-cleanup',bin2hex(random_bytes(16)));
 $id=$start['attempt_id'];
 $page=render(fn()=>dr_page($user,$id));
 truthy(str_contains($page,'dr-experience-header'),'the experience header renders');
@@ -62,24 +62,24 @@ truthy(str_contains($evidencePage,'type="checkbox"'),'the evidence step renders 
 truthy(str_contains($evidencePage,'data-dr-min="4"'),'the multi-select carries its minimum for the client check');
 truthy(str_contains($evidencePage,'name="payload[signals][]"'),'the multi-select posts a list');
 
-dr_act((int)$user['id'],$id,$view['revision'],bin2hex(random_bytes(16)),'submit',['signals'=>['order_record','packing_photo','chat_log','public_post']]);
+dr_act((int)$user['id'],$id,$view['revision'],bin2hex(random_bytes(16)),'submit',['signals'=>['data_dictionary','order_id_dupes','missing_report','source_count']]);
 $view=dr_view((int)$user['id'],$id);
 $problemPage=render(fn()=>dr_page($user,$id));
 truthy(str_contains($problemPage,'type="radio"'),'the problem step renders radio controls');
 truthy(str_contains($problemPage,'name="payload[cause]"'),'each decision posts its own field');
 
-dr_act((int)$user['id'],$id,$view['revision'],bin2hex(random_bytes(16)),'submit',['person'=>'customer','cause'=>'pick_error','goal'=>'resolve_and_fix','limits'=>'policy_stock_time']);
+dr_act((int)$user['id'],$id,$view['revision'],bin2hex(random_bytes(16)),'submit',['unit'=>'order','cause'=>'join_dupes','goal'=>'reproducible_report','limits'=>'source_access_deadline']);
 $view=dr_view((int)$user['id'],$id);
 $solutionPage=render(fn()=>dr_page($user,$id));
 truthy(str_contains($solutionPage,'<select name="payload[steps][]"'),'the ordering step renders a select per position');
-truthy(str_contains($solutionPage,'هر کارت فقط یک‌بار'),'the duplicate guidance is visible');
+truthy(str_contains($solutionPage,'ترتیب گام‌های پاک‌سازی'),'the ordering guidance is visible');
 
-dr_act((int)$user['id'],$id,$view['revision'],bin2hex(random_bytes(16)),'submit',['steps'=>['verify','acknowledge','resolve','log']]);
+dr_act((int)$user['id'],$id,$view['revision'],bin2hex(random_bytes(16)),'submit',['steps'=>['define','dedupe','missing','document']]);
 $view=dr_view((int)$user['id'],$id);
 $consequencePage=render(fn()=>dr_page($user,$id));
 truthy(str_contains($consequencePage,'ثبت تصمیم و دیدن پیامد'),'the consequence action is labelled');
 
-dr_act((int)$user['id'],$id,$view['revision'],bin2hex(random_bytes(16)),'submit',['public_effect'=>'escalates','refund_timing'=>'no_record','recurrence'=>'root_cause']);
+dr_act((int)$user['id'],$id,$view['revision'],bin2hex(random_bytes(16)),'submit',['zero_fill'=>'understates','drop_rows'=>'biased','reproducible'=>'documented']);
 $feedbackPage=render(fn()=>dr_page($user,$id));
 truthy(str_contains($feedbackPage,'dr-decision'),'per-decision feedback cards render');
 truthy(str_contains($feedbackPage,'درست'),'a correct decision is labelled');

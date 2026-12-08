@@ -105,10 +105,10 @@ foreach (dr2_builtin_all() as $key=>$definition) {
 
 echo "\nengine 2 — a weak answer is scored as partial or wrong, not passed\n";
 $weak=account('09120000002');
-$start=dr_start($weak,'wrong-item-complaint',request_key());
+$start=dr_start($weak,'sales-csv-cleanup',request_key());
 $id=$start['attempt_id'];
-$definition=dr2_builtin('wrong-item-complaint');
-$badPayload=['signals'=>['weather','discount_history','packing_photo','public_post']];
+$definition=dr2_builtin('sales-csv-cleanup');
+$badPayload=['signals'=>['brand_color','competitor_price','data_dictionary','order_id_dupes']];
 dr_act($weak,$id,$start['revision'],request_key(),'submit',[]);
 $view=dr_view($weak,$id);
 dr_act($weak,$id,$view['revision'],request_key(),'submit',$badPayload);
@@ -120,7 +120,7 @@ foreach ($problem as $key=>$field) $wrong[$key]=array_key_last($field['options']
 dr_act($weak,$id,$view['revision'],request_key(),'submit',$wrong);
 $view=dr_view($weak,$id);
 same($view['stage']['kind'],'solution','problem accepted and moved on');
-dr_act($weak,$id,$view['revision'],request_key(),'submit',['steps'=>['delete','discount','log','resolve']]);
+dr_act($weak,$id,$view['revision'],request_key(),'submit',['steps'=>['zero','drop_cols','missing','define']]);
 $view=dr_view($weak,$id);
 same($view['stage']['kind'],'consequence','solution accepted and moved on');
 $consequence=$definition['steps']['consequence']['fields'];
@@ -138,7 +138,7 @@ truthy(isset($states['failed']),'at least one criterion is reported as not met')
 echo "\nengine 2 — retry is blocked until the main decisions pass\n";
 /* dr_start resumes an active attempt, so each block uses its own account. */
 $blocked=account('09120000006');
-$retryStart=dr_start($blocked,'wrong-item-complaint',request_key());
+$retryStart=dr_start($blocked,'sales-csv-cleanup',request_key());
 $retryId=$retryStart['attempt_id'];
 dr_act($blocked,$retryId,$retryStart['revision'],request_key(),'submit',[]);
 $v=dr_view($blocked,$retryId);
@@ -146,7 +146,7 @@ dr_act($blocked,$retryId,$v['revision'],request_key(),'submit',$badPayload);
 $v=dr_view($blocked,$retryId);
 dr_act($blocked,$retryId,$v['revision'],request_key(),'submit',$wrong);
 $v=dr_view($blocked,$retryId);
-dr_act($blocked,$retryId,$v['revision'],request_key(),'submit',['steps'=>['delete','discount','log','resolve']]);
+dr_act($blocked,$retryId,$v['revision'],request_key(),'submit',['steps'=>['zero','drop_cols','missing','define']]);
 $v=dr_view($blocked,$retryId);
 dr_act($blocked,$retryId,$v['revision'],request_key(),'submit',$wrongPredictions);
 $v=dr_view($blocked,$retryId);
@@ -158,12 +158,12 @@ expect_error(fn()=>dr_act($blocked,$retryId,$v['revision'],request_key(),'submit
 dr_act($blocked,$retryId,$v['revision'],request_key(),'submit',['route'=>'revise']);
 $v=dr_view($blocked,$retryId);
 same($v['stage']['kind'],'solution','revise route returns to the solution step');
-$weakIds=q('SELECT COUNT(*) FROM darycheh_attempts WHERE user_id=? AND scenario_key=?',[$blocked,'wrong-item-complaint'])->fetchColumn();
+$weakIds=q('SELECT COUNT(*) FROM darycheh_attempts WHERE user_id=? AND scenario_key=?',[$blocked,'sales-csv-cleanup'])->fetchColumn();
 same((int)$weakIds,1,'a revise route does not create a second attempt');
 
 echo "\nengine 2 — duplicate and unknown options are rejected by the server\n";
 $dupeUser=account('09120000007');
-$dup=dr_start($dupeUser,'wrong-item-complaint',request_key());
+$dup=dr_start($dupeUser,'sales-csv-cleanup',request_key());
 $dupId=$dup['attempt_id'];
 dr_act($dupeUser,$dupId,$dup['revision'],request_key(),'submit',[]);
 $dupView=dr_view($dupeUser,$dupId);
@@ -176,8 +176,8 @@ echo "\nidempotency, concurrency and ownership\n";
 $owner=account('09120000003');
 $intruder=account('09120000004');
 $idemKey=request_key();
-$first=dr_start($owner,'priority-under-deadline',$idemKey);
-$second=dr_start($owner,'priority-under-deadline',$idemKey);
+$first=dr_start($owner,'chart-misread',$idemKey);
+$second=dr_start($owner,'chart-misread',$idemKey);
 same($first['attempt_id'],$second['attempt_id'],'the same start request key returns the same attempt');
 same($first['revision'],$second['revision'],'the replay returns the same revision');
 $view=dr_view($owner,$first['attempt_id']);

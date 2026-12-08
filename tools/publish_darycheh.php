@@ -43,13 +43,22 @@ if (!$legacyExisting) {
     }
 }
 
-// Retire every older available release of the engine-1 scenario; attempts that
-// reference them are untouched and still resolve through their release_id.
+/* Retire every available release that is no longer the current built-in: an
+   older content version of a scenario, or a scenario the curriculum replaced.
+   Attempts that reference a retired release are untouched and still resolve
+   through their release_id; only a new start is blocked. The engine-1 release
+   is left as it is, because the stored simulation attempts and its regression
+   path depend on it and it is not part of the catalogue. */
 $retired=[];
 if (!$check) {
-    foreach (q("SELECT id,content_version FROM darycheh_releases WHERE scenario_key=? AND availability='available' AND content_version<>?",[$legacyKey,$legacyVersion])->fetchAll() as $row) {
+    $current=[];
+    foreach (dr2_builtin_all() as $key=>$definition) $current[$key]=$definition['content_version'];
+    foreach (q("SELECT id,scenario_key,content_version,engine_version FROM darycheh_releases WHERE availability='available'")->fetchAll() as $row) {
+        if ($row['scenario_key']===$legacyKey) continue;
+        $isCurrent=($row['engine_version']==='2' && isset($current[$row['scenario_key']]) && $current[$row['scenario_key']]===$row['content_version']);
+        if ($isCurrent) continue;
         q("UPDATE darycheh_releases SET availability='retired' WHERE id=?",[$row['id']]);
-        $retired[]=$legacyKey.' '.$row['content_version'];
+        $retired[]=$row['scenario_key'].' '.$row['content_version'];
     }
 }
 
