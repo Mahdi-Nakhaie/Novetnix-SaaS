@@ -26,7 +26,7 @@ function admin_page_head(string $title,string $description=''): void {
         .'<meta name="description" content="'.h($description ?: 'پنل مدیریت Noventix').'">'
         .'<meta name="robots" content="noindex,nofollow">'
         .'<link rel="icon" href="/assets/favicon.webp?v=2" type="image/webp">'
-        .'<link rel="stylesheet" href="/assets/style.css?v=43">'
+        .'<link rel="stylesheet" href="/assets/style.css?v=44">'
         .'<link rel="stylesheet" href="/assets/admin-auth.css?v='.admin_asset_version('admin-auth.css').'">'
         .'</head><body class="nv-admin">';
 }
@@ -80,7 +80,6 @@ function admin_login_page(array $errors=[],array $old=[],int $status=200): void 
     $csrf=admin_preauth_csrf();
     admin_page_head('ورود به پنل مدیریت','ورود مالک پلتفرم Noventix به پنل مدیریت.');
     admin_gate_open('پنل مدیریت','ورود به پنل مدیریت','برای ادامه، نام کاربری، شماره موبایل و رمز عبور حساب مالک را وارد کنید.');
-    if (($_GET['out'] ?? '')==='1') admin_notice_box('از پنل مدیریت خارج شدید.');
     admin_error_box($errors);
     echo '<form action="'.h(url('admin/login')).'" method="post" class="stack-form nv-admin__form" data-admin-form>';
     echo '<input type="hidden" name="csrf" value="'.h($csrf).'">';

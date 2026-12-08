@@ -13,7 +13,9 @@ function message_notice(): void {
         'invalid'=>'متن پیام یا گیرنده معتبر نیست.',
     ];
     if (!isset($texts[$code])) return;
-    echo '<div class="container"><div role="status" class="notice '.(in_array($code,['sent','request','accepted'],true)?'success':'error').'">'.h($texts[$code]).'</div></div>';
+    // Same floating card as the rest of the site: the result of an action is a
+    // message over the page, not a block written into it.
+    echo flash_card($texts[$code],in_array($code,['sent','request','accepted'],true)?'success':'error');
 }
 
 function page_messages(int $userId): void {

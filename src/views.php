@@ -49,7 +49,7 @@ function head_page(string $title,string $description='',bool $panel=false,bool $
     $supportAssets=($path==='dashboard/support' || str_starts_with($path,'dashboard/support/'))
         ? '<link rel="stylesheet" href="/assets/support.css?v='.$assetVer('support.css').'"><script src="/assets/support.js?v='.$assetVer('support.js').'" defer></script>'
         : '';
-    echo '<link rel="stylesheet" href="/assets/style.css?v=43">'.($adminPanel?'<link rel="stylesheet" href="/assets/design-system.css?v=1"><link rel="stylesheet" href="/assets/admin.css?v=1">':($panel?'<link rel="stylesheet" href="/assets/design-system.css?v=1"><link rel="stylesheet" href="/assets/panel.css?v='.$assetVer('panel.css').'"><script src="/assets/nv-select.js?v='.$assetVer('nv-select.js').'" defer></script><script src="/assets/panel.js?v='.$assetVer('panel.js').'" defer></script>':'')).'<script src="/assets/app.js?v=6" defer></script><script src="/assets/playback-events.js" defer></script>'.$darychehAssets.$helpAssets.$supportAssets.'</head><body class="'.($panel?'is-panel':'').($adminPanel?' is-admin':'').'"'.($panel && !$adminPanel?' data-pn-spa="'.h(implode(',',PANEL_SPA_SECTIONS)).'"':'').'>';
+    echo '<link rel="stylesheet" href="/assets/style.css?v=44">'.($adminPanel?'<link rel="stylesheet" href="/assets/design-system.css?v=1"><link rel="stylesheet" href="/assets/admin.css?v=1">':($panel?'<link rel="stylesheet" href="/assets/design-system.css?v=1"><link rel="stylesheet" href="/assets/panel.css?v='.$assetVer('panel.css').'"><script src="/assets/nv-select.js?v='.$assetVer('nv-select.js').'" defer></script><script src="/assets/panel.js?v='.$assetVer('panel.js').'" defer></script>':'')).'<script src="/assets/app.js?v=6" defer></script><script src="/assets/playback-events.js" defer></script>'.$darychehAssets.$helpAssets.$supportAssets.'</head><body class="'.($panel?'is-panel':'').($adminPanel?' is-admin':'').'"'.($panel && !$adminPanel?' data-pn-spa="'.h(implode(',',PANEL_SPA_SECTIONS)).'"':'').'>';
     echo '<div class="noventix-loading" id="noventix-loading" role="status" aria-live="polite" hidden><div class="noventix-loading-card"><span class="noventix-loading-mark" aria-hidden="true">N</span><strong>Noventix</strong><span class="noventix-loading-track" aria-hidden="true"><span></span></span><p>در حال آماده‌سازی فضای یادگیری...</p></div></div>';
     if ($panel) { $GLOBALS['panel_shell']=!$adminPanel; panel_nav(); return; }
     echo '<header class="site-header"><div class="container header-inner"><a href="/" class="brand" aria-label="Noventix، صفحه اصلی"><img src="/assets/noventix-logo.webp?v=2" alt="Noventix" width="72" height="72"><span class="brand-name" lang="en" dir="ltr">Noventix</span></a><nav class="main-nav" aria-label="ناوبری اصلی">';
@@ -276,23 +276,26 @@ function foot_page(bool $panel=false): void {
     linkto('terms','قوانین و مقررات'); linkto('privacy','حریم خصوصی');
     echo '</nav></div></div></footer></body></html>';
 }
+/* One flash card, floating under the header. Public pages and the messages page
+   share it: the message is never written into the page flow, so it cannot push
+   the content down or take the full width. */
+function flash_card(string $text,string $kind='success'): string {
+    $kind=in_array($kind,['success','error','info'],true) ? $kind : 'success';
+    return '<div class="site-flash" data-site-flash><div role="status" class="notice '.h($kind).'"><span class="site-flash__text">'.h($text).'</span><button type="button" class="site-flash__close" data-site-flash-close aria-label="بستن اعلان">×</button></div></div>';
+}
 function notice(): void {
     if (empty($_SESSION['flash'])) return;
     $f=$_SESSION['flash']; unset($_SESSION['flash']);
     $kind=in_array($f['kind'] ?? '',['success','error','info'],true) ? $f['kind'] : 'success';
-    // Inside the panel the flash is one toast in the shared stack that sits
-    // between the header and the page content. Public pages keep the inline
-    // notice they were designed around.
+    // Inside the panel the flash is one toast in the shared stack; everywhere
+    // else it is the same small card, floating in the same place.
     if (!empty($GLOBALS['panel_shell'])) {
         echo '<div class="pn-toast-region" data-pn-toast-region aria-live="polite" aria-relevant="additions">';
         echo pn_toast_item((string)$f['text'],$kind);
         echo '</div>';
         return;
     }
-    // Public pages get the same small floating card under the sticky header:
-    // it sits above the page instead of pushing the content down, and the
-    // script removes it after a few seconds.
-    echo '<div class="site-flash" data-site-flash><div role="status" class="notice '.h($kind).'"><span class="site-flash__text">'.h($f['text']).'</span><button type="button" class="site-flash__close" data-site-flash-close aria-label="بستن اعلان">×</button></div></div>';
+    echo flash_card((string)$f['text'],$kind);
 }
 function pn_toast_item(string $text,string $kind='success'): string {
     $icons=['success'=>'✓','error'=>'!','info'=>'i'];
