@@ -102,6 +102,9 @@ const AI_FOUNDATIONS_LESSONS = [
 const COURSE_PROFILES = [
     'ai-foundations'=>[
         'cover'=>['src'=>'assets/images/courses/intro-to-ai/intro-to-ai-course-cover.webp','width'=>898,'height'=>1122,'alt'=>'کاور دورهٔ ورود به دنیای هوش مصنوعی از صفر'],
+        // The shelf card's one line. It sells the outcome rather than counting
+        // lessons, so the card stays about what the course gives you.
+        'card_blurb'=>'از اولین مفهوم تا اولین پروژه: یاد بگیر داده را بفهمی، مدل بسازی و نتیجه را با معیار واقعی بسنجی.',
         'level'=>'مقدماتی',
         'language'=>'فارسی',
         'format'=>'ویدیو + متن درس + آزمون',

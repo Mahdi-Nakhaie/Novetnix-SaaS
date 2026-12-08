@@ -31,7 +31,7 @@ function head_page(string $title,string $description='',bool $panel=false,bool $
     if ($path==='') echo '<link rel="stylesheet" href="/assets/landing.css?v=27"><script src="/assets/three.min.js?v=1" defer></script><script src="/assets/three-scene.js?v=1" defer></script><script src="/assets/landing.js?v=8" defer></script>';
     // The courses pages reuse the landing's visual language (surfaces, hero
     // rhythm, drifting chips, 3D cover) but not its WebGL scene or rail script.
-    if ($path==='courses' || $path==='courses/all') echo '<link rel="stylesheet" href="/assets/landing.css?v=33"><script src="/assets/courses.js?v=8" defer></script>';
+    if ($path==='courses' || $path==='courses/all') echo '<link rel="stylesheet" href="/assets/landing.css?v=34"><script src="/assets/courses.js?v=8" defer></script>';
     // A single course page shares the landing styles but not the catalog script.
     if (str_starts_with($path,'course/')) echo '<link rel="stylesheet" href="/assets/landing.css?v=41"><script src="/assets/course-preview.js?v=6" defer></script>';
     if ($path==='about') echo '<link rel="stylesheet" href="/assets/about.css?v=7"><script src="/assets/about.js?v=4" defer></script>';

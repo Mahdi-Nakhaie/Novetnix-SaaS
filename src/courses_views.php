@@ -349,9 +349,10 @@ function course_card_html(array $row,?array $me,bool $holds,int $index=0): strin
     $slug=(string)$row['slug'];
     $price=$row['free'] ? '<span class="cc-price__free">رایگان</span>' : '<span class="cc-price__now">'.money((int)$row['price']).'</span>';
     if ($row['price_before']!==null) $price='<span class="cc-price__old">'.money((int)$row['price_before']).'</span>'.$price;
-    $facts=[];
-    if ((int)$row['lesson_count']>0) $facts[]=fa((int)$row['lesson_count']).' جلسه';
-    if ($row['minutes']!==null) $facts[]=fa((int)$row['minutes']).' دقیقه';
+    // The card names the course, says what it gives you, and prices it. Lesson
+    // counts and run times belong on the course page, not on a shelf card.
+    $blurb=trim((string)(COURSE_PROFILES[$slug]['card_blurb'] ?? ''));
+    if ($blurb==='') $blurb=course_tagline($row['description']);
 
     $cover='';
     if (!empty($row['cover'])) {
@@ -364,8 +365,7 @@ function course_card_html(array $row,?array $me,bool $holds,int $index=0): strin
         .$cover
         .'<div class="cc-body">'
         .'<h3><a href="'.h(url('course/'.$slug)).'">'.h($row['title']).'</a></h3>'
-        .'<p class="cc-tagline">'.h(course_tagline($row['description'])).'</p>'
-        .($facts ? '<p class="cc-facts">'.implode('<span aria-hidden="true">·</span>',array_map(static fn(string $f): string=>'<span>'.$f.'</span>',$facts)).'</p>' : '')
+        .'<p class="cc-tagline">'.h($blurb).'</p>'
         .'<div class="cc-foot">'
         .'<p class="cc-price">'.$price.'</p>'
         .course_card_actions($row,$me,$holds)
@@ -599,16 +599,7 @@ function courses_comparison_section(): void {
             echo '</tr>';
         }
     }
-    echo '</tbody></table></div></div>';
-    // The editor's own split, written straight from the catalogue the editor
-    // page and every editor endpoint gate on. A capability added there appears
-    // here without a second edit, and nothing the product cannot do is listed.
-    echo '<div class="plan-editor-split" id="editor-capabilities">'
-        .'<article class="plan-editor-split__card"><h3>ویرایشگر استاندارد پایتون</h3><p>برای هر دو پلن رایگان و پرو</p><ul>';
-    foreach (editor_capability_labels(EDITOR_TIER_STANDARD) as $label) echo '<li>'.h($label).'</li>';
-    echo '</ul></article><article class="plan-editor-split__card plan-editor-split__card--pro"><h3>ویرایشگر حرفه‌ای پایتون</h3><p>فقط با پلن پرو</p><ul>';
-    foreach (editor_capability_labels(EDITOR_TIER_PROFESSIONAL) as $label) echo '<li>'.h($label).'</li>';
-    echo '</ul></article></div></div></section>';
+    echo '</tbody></table></div></div></div></section>';
 }
 
 /* The three steps anyone takes through the catalogue. Every circle is a real

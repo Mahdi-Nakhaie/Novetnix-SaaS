@@ -2078,7 +2078,12 @@
   background: var(--lp-surface);
   box-shadow: 0 30px 70px -62px rgba(40, 18, 62, 0.7);
 }
-.cf--search { display: flex; align-items: stretch; gap: 0.6rem; }
+.cf--search {
+  display: flex;
+  align-items: stretch;
+  gap: 0.6rem;
+  border-radius: 20px;
+}
 
 .cf__search { position: relative; display: flex; align-items: center; }
 .cf__icon {
@@ -2095,7 +2100,7 @@
   padding-inline-start: 3.2rem;
   padding-inline-end: 3.1rem;
   border: 1px solid var(--lp-border-strong);
-  border-radius: 999px;
+  border-radius: 14px;
   background: rgba(255, 255, 255, 0.66);
   backdrop-filter: blur(14px) saturate(140%);
   -webkit-backdrop-filter: blur(14px) saturate(140%);
@@ -2140,9 +2145,9 @@
   position: absolute;
   inset-block-start: calc(100% + 0.5rem);
   inset-inline: 0;
-  z-index: 30;
+  z-index: 60;
   margin: 0;
-  padding: 0.4rem;
+  padding: 0.45rem;
   list-style: none;
   border: 1px solid var(--lp-border);
   border-radius: var(--lp-radius);
@@ -2157,8 +2162,9 @@
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 0.2rem 0.8rem;
   align-items: center;
-  padding: 0.6rem 0.8rem;
-  border-radius: 10px;
+  min-block-size: 54px;
+  padding: 0.8rem 1rem;
+  border-radius: 12px;
   color: inherit;
   text-decoration: none;
   cursor: pointer;
@@ -2166,9 +2172,9 @@
 .cf__suggest-item[aria-selected="true"],
 .cf__suggest-item:hover { background: var(--brand-soft); }
 .cf__suggest-item:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
-.cf__suggest-title { font-size: 0.94rem; font-weight: 700; line-height: 1.6; }
+.cf__suggest-title { font-size: 1rem; font-weight: 700; line-height: 1.7; }
 .cf__suggest-title mark { background: rgba(184, 134, 11, 0.22); color: inherit; border-radius: 3px; padding: 0 2px; }
-.cf__suggest-meta { font-size: 0.78rem; color: var(--lp-text-muted); white-space: nowrap; }
+.cf__suggest-meta { font-size: 0.82rem; color: var(--lp-text-muted); white-space: nowrap; }
 .cf__suggest-state { padding: 0.85rem 0.9rem; font-size: 0.88rem; color: var(--lp-text-muted); }
 
 /* The search field and its submit action share one row. The button is the
@@ -2294,6 +2300,11 @@
    pages shares the same container, so nothing falls out of alignment. */
 .courses-page .lp__container,
 .courses-catalog-page .lp__container { max-width: 1340px; }
+/* The hero and the search row sit in the landing's own column, not the wide
+   catalogue grid, so they keep the same left and right margins as the home
+   page's hero. */
+.courses-page .courses-hero > .lp__container,
+.courses-page .courses-search-section > .lp__container { max-width: var(--lp-container); }
 
 .cc {
   position: relative;
@@ -2361,7 +2372,7 @@
 .cc-tagline {
   margin: 0;
   color: var(--ink-2);
-  font-size: 0.88rem;
+  font-size: 0.98rem;
   line-height: 1.95;
   text-wrap: pretty;
 }
@@ -2480,7 +2491,14 @@
    The cards sit in a horizontal track inside their own section. The track
    scrolls; the page never does. Three cards are visible on a desktop, two on a
    tablet, and one with a peek of the next on a phone. */
-.courses-search-section { padding-block: clamp(1.1rem, 2.4vw, 1.7rem) 0; }
+.courses-search-section {
+  padding-block: clamp(1.1rem, 2.4vw, 1.7rem) 0;
+  /* The suggestion list hangs over the section below; without a raised
+     stacking order that section paints on top of it and its rows cannot be
+     clicked. */
+  position: relative;
+  z-index: 40;
+}
 .courses-featured { padding-block: clamp(1.5rem, 3.2vw, 2.3rem) clamp(2rem, 4vw, 3rem); }
 .courses-featured__actions { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
 .cf-nav { display: inline-flex; align-items: center; gap: 0.4rem; }
@@ -2518,7 +2536,11 @@
 .courses-featured__track > * { scroll-snap-align: start; }
 
 /* ---- All Courses catalogue --------------------------------------------- */
-.cct-section { padding-block: clamp(1rem, 2.2vw, 1.5rem) 0; }
+.cct-section {
+  padding-block: clamp(1rem, 2.2vw, 1.5rem) 0;
+  position: relative;
+  z-index: 40;
+}
 /* The catalogue has no header block above its tools any more, so the tools are
    the first thing on the page and take the top spacing themselves. */
 .courses-catalog-page .cct-section { padding-block: clamp(1.6rem, 3.2vw, 2.5rem) 0; }
@@ -2631,13 +2653,13 @@
   transition: transform 420ms var(--lp-ease);
   transform-origin: 50% 60%;
 }
-.bc h3 { margin: 0; font-size: 1.02rem; line-height: 1.6; }
-.bc p { margin: 0; color: var(--lp-text-muted); font-size: 0.88rem; line-height: 1.9; }
+.bc h3 { margin: 0; font-size: 1.16rem; line-height: 1.6; }
+.bc p { margin: 0; color: var(--lp-text-muted); font-size: 1rem; line-height: 1.9; }
 
 .bc--featured { justify-content: center; gap: 0.7rem; text-align: center; background: linear-gradient(172deg, #ffffff, #f8f2fd); }
 .bc--featured .bc__art img { max-inline-size: clamp(10rem, 22vw, 15rem); }
-.bc--featured h3 { font-size: 1.2rem; }
-.bc--featured p { font-size: 0.94rem; }
+.bc--featured h3 { font-size: 1.38rem; }
+.bc--featured p { font-size: 1.06rem; }
 
 /* Hover: the illustration grows a touch and tilts in place; overflow is clipped
    to the art box so it never reaches a neighbour. */
@@ -2781,13 +2803,13 @@
 .planx__price { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.45rem; margin: 0; font-size: clamp(1.5rem, 3vw, 1.9rem); font-weight: 800; color: #fff; }
 .planx--pro .planx__price { color: #f0d9a2; }
 .planx__price small { font-size: 0.78rem; font-weight: 700; color: rgba(255, 255, 255, 0.68); }
-.planx__desc { margin: 0 0 0.35rem; color: rgba(255, 255, 255, 0.76); font-size: 0.9rem; line-height: 1.9; }
+.planx__desc { margin: 0 0 0.35rem; color: rgba(255, 255, 255, 0.8); font-size: 1rem; line-height: 1.9; }
 .planx__list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.45rem; }
 .planx__list li {
   position: relative;
   padding-inline-start: 1.5rem;
-  font-size: 0.9rem;
-  line-height: 1.85;
+  font-size: 1rem;
+  line-height: 1.9;
   color: rgba(255, 255, 255, 0.88);
 }
 .planx__list li::before {
@@ -3833,3 +3855,7 @@ body:has(.cp-bar) footer.footer { padding-block-end: calc(2.5rem + 96px); }
   .courses-featured__all.lp__btn:hover span[aria-hidden] { transform: none; }
   .cp-bar { transform: none; }
 }
+
+/* The questions follow the learning path directly; two full section pads left
+   a band of empty space between them. */
+.courses-page .courses-faq-band { padding-block-start: clamp(1.6rem, 3vw, 2.4rem); }
