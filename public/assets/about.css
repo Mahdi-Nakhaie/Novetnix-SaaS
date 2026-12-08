@@ -96,29 +96,6 @@
   margin-inline: auto;
 }
 
-.ab-eyebrow {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.45rem;
-  padding: 0.34rem 0.9rem;
-  border: 1px solid var(--brand-line);
-  border-radius: 999px;
-  background: var(--brand-soft);
-  color: var(--brand);
-  font-size: 0.8rem;
-  font-weight: 800;
-  margin-block-end: 1.15rem;
-}
-
-.ab-eyebrow::before {
-  content: "";
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--gold);
-  flex: none;
-}
-
 .ab-title {
   font-size: clamp(1.6rem, 3.3vw, 2.4rem);
   line-height: 1.55;
@@ -647,12 +624,6 @@
   grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.75fr);
   gap: clamp(2rem, 5vw, 4rem);
   align-items: center;
-}
-
-.ab-vision .ab-eyebrow {
-  background: rgba(255, 255, 255, 0.1);
-  border-color: rgba(255, 255, 255, 0.22);
-  color: #fff;
 }
 
 .ab-vision p {

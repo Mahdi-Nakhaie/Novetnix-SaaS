@@ -143,32 +143,6 @@
 
 .lp__head-row .lp__btn { flex: none; }
 
-.lp__eyebrow {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.45rem;
-  color: var(--brand);
-  background: var(--brand-soft);
-  border: 1px solid var(--brand-line);
-  border-radius: 999px;
-  padding: 0.3rem 0.85rem;
-  font-size: 0.78rem;
-  font-weight: 800;
-  letter-spacing: 0.01em;
-  margin-block-end: 1rem;
-}
-
-.lp__eyebrow .dot {
-  background: var(--brand);
-  flex: none;
-}
-
-.lp__section--dark .lp__eyebrow {
-  background: rgba(255, 255, 255, 0.1);
-  border-color: rgba(255, 255, 255, 0.22);
-  color: #fff;
-}
-
 .lp__title {
   margin: 0 0 0.8rem;
   font-weight: 800;
@@ -3305,7 +3279,6 @@
 .courses-final__inner { text-align: center; }
 .courses-final__inner .lp__title { color: #fff; }
 .courses-final__inner .lp__lede { color: rgba(255, 255, 255, 0.82); margin-inline: auto; }
-.courses-final .lp__eyebrow { background: rgba(255, 255, 255, 0.1); border-color: rgba(255, 255, 255, 0.26); color: #fff; }
 .courses-final .lp-hero__actions { justify-content: center; margin-block: 1.6rem 0; }
 .courses-final .lp__btn--gold { color: #231134; }
 .courses-final .lp__btn--gold:hover { background: #d1990f; color: #231134; }

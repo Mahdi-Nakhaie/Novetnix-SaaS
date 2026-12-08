@@ -94,29 +94,6 @@
   margin-inline: auto;
 }
 
-.ct-eyebrow {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.45rem;
-  padding: 0.32rem 0.9rem;
-  border: 1px solid var(--brand-line);
-  border-radius: 999px;
-  background: var(--brand-soft);
-  color: var(--brand);
-  font-size: 0.79rem;
-  font-weight: 800;
-  margin-block-end: 1.1rem;
-}
-
-.ct-eyebrow::before {
-  content: "";
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--gold);
-  flex: none;
-}
-
 .ct-title {
   font-size: clamp(1.5rem, 3.1vw, 2.2rem);
   line-height: 1.55;
