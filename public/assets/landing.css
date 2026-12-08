@@ -1719,6 +1719,45 @@
   color: var(--muted);
 }
 
+/* One card for every course list. The same markup also stacks in a centred
+   single column, so a catalogue reads like the home page card. */
+.lp-course-grid {
+  display: grid;
+  gap: clamp(1.2rem, 2.4vw, 1.8rem);
+  max-width: 900px;
+  margin-inline: auto;
+}
+.lp-course__title a { color: inherit; text-decoration: none; }
+.lp-course__title a:hover { color: var(--brand); }
+.lp-course__art { display: grid; place-items: center; width: 100%; }
+.lp-course__img {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 20rem;
+  border-radius: 0.6rem;
+  box-shadow: 0 24px 34px -26px rgba(20, 6, 40, 0.65);
+}
+.lp-course__monogram {
+  display: grid;
+  place-items: center;
+  width: 8rem;
+  aspect-ratio: 1;
+  border-radius: 1.2rem;
+  background: linear-gradient(160deg, #f5f5f5, #d9dbe0 70%, #c3c7cf);
+  color: #6a0dad;
+  font-size: 3rem;
+  font-weight: 900;
+  box-shadow: inset 0 1px 0 #fff, 0 18px 30px -20px rgba(0, 0, 0, 0.5);
+}
+.lp-course__links .cc-actions { display: flex; align-items: stretch; gap: 0.55rem; }
+.lp-course__links .cc-cta { min-height: 44px; padding: 0.55rem 1.1rem; font-size: 0.92rem; }
+.lp-course__links .cc-buy__btn { min-height: 44px; }
+.lp-course__price .cc-price__old { margin-inline-end: 0.4rem; font-size: 0.85rem; color: var(--lp-text-muted); text-decoration: line-through; }
+.lp-course__price .cc-price__now { color: var(--brand); }
+.lp-course__price .cc-price__free { color: #146b40; }
+
 /* ==========================================================================
    8. Pricing cards
    ========================================================================== */
@@ -1728,9 +1767,11 @@
 
 .lp-pricing__grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 1rem;
   align-items: stretch;
+  max-width: 760px;
+  margin-inline: auto;
 }
 
 .lp-plan {
@@ -1907,97 +1948,6 @@
 .lp-compare__no { color: var(--muted); }
 
 /* ==========================================================================
-   8. FAQ / disclosure
-   ========================================================================== */
-.lp-faq {
-  display: grid;
-  gap: 1.1rem;
-  max-width: 900px;
-  margin-inline: auto;
-}
-
-.lp-faq__item {
-  border: 1px solid var(--lp-border);
-  border-radius: var(--lp-radius);
-  background: var(--lp-surface);
-  box-shadow: var(--shadow-sm);
-  overflow: hidden;
-  transition: border-color var(--lp-duration) var(--lp-ease),
-    box-shadow var(--lp-duration) var(--lp-ease);
-}
-
-.lp-faq__item:hover {
-  border-color: var(--brand-line);
-}
-
-.lp-faq__item[open] {
-  border-color: var(--brand-line);
-  box-shadow: var(--shadow);
-}
-
-.lp-faq__item summary {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  padding: 1.55rem 1.8rem;
-  font-weight: 700;
-  font-size: 1.15rem;
-  line-height: 1.8;
-  cursor: pointer;
-  list-style: none;
-  transition: background-color var(--lp-duration) var(--lp-ease);
-}
-
-.lp-faq__item summary::-webkit-details-marker { display: none; }
-
-/* The +/- icon: an SVG mask inside a perfect circle so the glyph is
-   optically centred regardless of font metrics. */
-.lp-faq__item summary::after {
-  content: "";
-  flex: none;
-  width: 2rem;
-  height: 2rem;
-  border-radius: 50%;
-  background-color: var(--brand-soft);
-  --faq-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M8 3v10M3 8h10' stroke='%236A0DAD' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E");
-  -webkit-mask: var(--faq-mark) center / 1rem 1rem no-repeat;
-  mask: var(--faq-mark) center / 1rem 1rem no-repeat;
-  transition: background-color var(--lp-duration) var(--lp-ease);
-}
-
-.lp-faq__item[open] summary::after {
-  background-color: var(--brand);
-  --faq-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 8h10' stroke='%23ffffff' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E");
-}
-
-.lp-faq__item summary:hover { background: var(--lp-surface-raised); }
-
-.lp-faq__item summary:hover::after {
-  background-color: var(--brand-line);
-}
-
-.lp-faq__item[open] summary:hover::after {
-  background-color: var(--brand-2);
-}
-
-.lp-faq__body {
-  padding: 0.15rem 1.8rem 1.75rem;
-  font-size: 1.05rem;
-  line-height: 2.1;
-  color: var(--ink-2);
-  animation: lp-faq-open 240ms var(--lp-ease);
-}
-
-@keyframes lp-faq-open {
-  from { opacity: 0; transform: translateY(-4px); }
-  to { opacity: 1; transform: none; }
-}
-
-.lp-faq__body p { margin: 0 0 0.8rem; }
-.lp-faq__body p:last-child { margin: 0; }
-
-/* ==========================================================================
    9. Final CTA band
    ========================================================================== */
 .lp-cta {
@@ -2089,7 +2039,7 @@
   .lp-diff__row:nth-child(even) .lp-diff__visual { order: -1; }
   .lp-diff__row:nth-child(odd) .lp-diff__visual { order: 0; }
   .lp-pricing__grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -2877,7 +2827,9 @@
 .courses-featured__track {
   display: grid;
   grid-auto-flow: column;
-  grid-auto-columns: calc((100% - 2 * clamp(1rem, 2.2vw, 1.5rem)) / 3);
+  grid-auto-columns: minmax(0, 100%);
+  max-inline-size: 900px;
+  margin-inline: auto;
   gap: clamp(1rem, 2.2vw, 1.5rem);
   overflow-x: auto;
   overflow-y: hidden;
@@ -2933,7 +2885,7 @@
 /* In-place updates keep the current cards in place and only dim them, so no
    skeleton has to guess the height of the next result set. */
 [data-catalog-results] { position: relative; }
-[data-catalog-results].is-loading .cc-grid { opacity: 0.45; transition: opacity 0.15s linear; }
+[data-catalog-results].is-loading .lp-course-grid { opacity: 0.45; transition: opacity 0.15s linear; }
 [data-catalog-results].is-loading::after {
   content: "";
   position: absolute;
@@ -3208,66 +3160,6 @@
 .cmp--lim { color: #7a5606; }
 .cmp--val { color: var(--lp-text); }
 
-/* ---- FAQ ---------------------------------------------------------------- */
-.courses-faq-band .lp__head { margin-block-end: clamp(1.2rem, 2.6vw, 1.8rem); }
-.faq { display: grid; gap: 0.6rem; max-inline-size: 900px; margin-inline: auto; }
-.faq__item {
-  border: 1px solid var(--lp-border);
-  border-radius: 14px;
-  background: var(--lp-surface);
-  overflow: hidden;
-  transition: border-color var(--lp-duration) var(--lp-ease), box-shadow var(--lp-duration) var(--lp-ease);
-}
-.faq__item:hover { border-color: var(--brand-line); }
-.faq__item[open] { border-color: var(--brand-line); box-shadow: 0 22px 44px -42px rgba(40, 18, 62, 0.7); }
-.faq__item summary {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  min-block-size: 60px;
-  padding: 0.95rem 1.15rem;
-  cursor: pointer;
-  list-style: none;
-  font-weight: 800;
-  font-size: 0.96rem;
-  line-height: 1.7;
-}
-.faq__item summary::-webkit-details-marker { display: none; }
-.faq__item summary:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; border-radius: 14px; }
-.faq__q { min-inline-size: 0; }
-/* Only the plus/minus is drawn — no disc behind it — at a larger, clearer size. */
-.faq__mark {
-  position: relative;
-  flex: 0 0 auto;
-  inline-size: 22px;
-  block-size: 22px;
-}
-.faq__mark::before,
-.faq__mark::after {
-  content: "";
-  position: absolute;
-  inset-block-start: 50%;
-  inset-inline-start: 50%;
-  inline-size: 15px;
-  block-size: 2.4px;
-  border-radius: 2px;
-  background: var(--brand);
-  transform: translate(-50%, -50%);
-  transition: transform var(--lp-duration) var(--lp-ease), opacity var(--lp-duration) var(--lp-ease);
-}
-.faq__item[open] .faq__mark::before,
-.faq__item[open] .faq__mark::after { background: var(--brand-2); }
-.faq__mark::after { transform: translate(-50%, -50%) rotate(90deg); }
-.faq__item[open] .faq__mark::after { transform: translate(-50%, -50%) rotate(0deg); opacity: 0; }
-.faq__body { padding: 0 1.15rem 1.15rem; }
-.faq__body p { margin: 0; color: var(--lp-text-muted); font-size: 0.9rem; line-height: 2; }
-.faq__item[open] .faq__body { animation: faq-in 200ms var(--lp-ease); }
-@keyframes faq-in {
-  from { opacity: 0; transform: translateY(-4px); }
-  to { opacity: 1; transform: none; }
-}
-
 /* ---- Final CTA + footer handover ---------------------------------------- */
 .courses-final {
   background: linear-gradient(180deg, #2a1145 0%, #1e1130 62%, #191022 100%);
@@ -3302,7 +3194,6 @@ body:has(.courses-page) .footer { margin-top: 0; }
 /* ---- Responsive --------------------------------------------------------- */
 @media (max-width: 1023px) {
   .cc-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .courses-featured__track { grid-auto-columns: calc((100% - clamp(1rem, 2.2vw, 1.5rem)) / 2); }
   .courses-hero__grid { grid-template-columns: 1fr; }
   .courses-hero__visual { order: -1; min-block-size: 0; padding-block-start: 0.5rem; }
   .bc-layout { grid-template-columns: 1fr; }
@@ -3313,7 +3204,6 @@ body:has(.courses-page) .footer { margin-top: 0; }
   .cc-grid { grid-template-columns: 1fr; }
   /* One card plus a peek of the next; the track is scrolled by touch, so the
      arrow buttons step aside instead of crowding the heading. */
-  .courses-featured__track { grid-auto-columns: minmax(0, 82%); }
   .cf-nav { display: none; }
   /* The section head keeps its order: the heading, then the enlarged "all
      courses" button under it at its natural width, both on the start edge. */
@@ -3369,13 +3259,10 @@ body:has(.courses-page) .footer { margin-top: 0; }
   .cc,
   .cc-cta,
   .cf__clear,
-  .faq__mark::before,
-  .faq__mark::after,
   .pathway__step::after,
   .pathway__node { transition: none; }
   .bc:hover { transform: none; }
   .bc:hover .bc__art img { transform: none; }
-  .faq__item[open] .faq__body { animation: none; }
   .lp--motion .lp-rise { opacity: 1; transform: none; }
   [data-catalog-results].is-loading::after { animation: none; }
   /* The route is still drawn in full; only the travelling highlight is gone. */
@@ -3986,58 +3873,6 @@ body:has(.courses-page) .footer { margin-top: 0; }
 .cp-social__label { font-weight: 700; }
 .cp-social__handle { color: var(--cp-muted); font-size: 0.76rem; }
 
-/* ---- FAQ ---------------------------------------------------------------- */
-
-.cp-faq { display: grid; gap: 0.55rem; }
-.cp-faq__item {
-  border: 1px solid var(--lp-border);
-  border-radius: var(--lp-radius-sm);
-  background: var(--lp-surface);
-  transition: border-color var(--lp-duration) var(--lp-ease), box-shadow var(--lp-duration) var(--lp-ease);
-}
-.cp-faq__item:hover { border-color: var(--brand-line); }
-.cp-faq__item.is-open { border-color: var(--brand-line); box-shadow: 0 16px 30px -24px rgba(40, 18, 62, 0.5); }
-.cp-faq__heading { margin: 0; font-size: inherit; line-height: inherit; }
-.cp-faq__trigger {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  width: 100%;
-  padding: 0.95rem 1.05rem;
-  border: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
-  font-size: 0.95rem;
-  font-weight: 700;
-  line-height: 1.8;
-  text-align: start;
-  cursor: pointer;
-}
-.cp-faq__trigger:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; border-radius: var(--lp-radius-sm); }
-.cp-faq__question { min-width: 0; }
-/* One chevron, pointing down when closed and up when open. No plus, no minus,
-   no cross: the mark never changes shape, only direction. */
-.cp-faq__mark {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 1.7rem;
-  height: 1.7rem;
-  border-radius: 50%;
-  background: var(--brand-soft);
-  color: var(--brand);
-  transition:
-    transform var(--lp-duration) var(--lp-ease),
-    background-color var(--lp-duration) var(--lp-ease),
-    color var(--lp-duration) var(--lp-ease);
-}
-.cp-faq__mark svg { display: block; }
-.cp-faq__item.is-open .cp-faq__mark { transform: rotate(180deg); background: var(--brand); color: #fff; }
-.cp-faq__body { padding: 0 1.05rem 1rem; }
-.cp-faq__body p { margin: 0; padding-block-start: 0.1rem; font-size: 0.9rem; line-height: 2; color: var(--cp-muted); }
-
 /* ---- Expandable introduction -------------------------------------------- */
 
 .cp-reveal > .cpv-section__body:last-child { margin-block-end: 0.9rem; }
@@ -4265,8 +4100,6 @@ body:has(.cp-bar) footer.footer { padding-block-end: calc(2.5rem + 96px); }
   .cpv-editorial { padding: 1.2rem 1.15rem 1.3rem; }
   .cpv-editorial p { font-size: 0.88rem; line-height: 2; }
   .cpv-editorial .cpv-editorial__lead { font-size: 1.12rem; }
-  .cp-faq__trigger { font-size: 0.92rem; padding: 0.85rem 0.9rem; }
-  .cp-faq__body { padding: 0 0.9rem 0.9rem; }
   .crv-form { padding: 0.9rem 0.95rem 1rem; }
 }
 
@@ -4301,9 +4134,6 @@ body:has(.cp-bar) footer.footer { padding-block-end: calc(2.5rem + 96px); }
   .cpv-lesson,
   .cpv-lesson__action,
   .cpv-editorial__rule,
-  .cp-faq__item,
-  .cp-faq__trigger,
-  .cp-faq__mark,
   .cp-reveal-item,
   .cp-social a,
   .cp-outcomes li,

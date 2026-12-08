@@ -219,8 +219,8 @@ echo "\ncourse cards are the reusable component\n";
     ok(str_contains($card,money(9900000)),'the real price is shown');
     ok(!str_contains($card,'تومان تومان'),'the currency is printed once, not twice');
     ok(str_contains($card,'cc-price__now'),'the price is presented as a price, not a badge');
-    ok(str_contains($card,'cc-foot'),'the price and the action share one footer block');
-    ok(substr_count($card,'<p class="cc-price">')===1,'the price appears once, in one block');
+    ok(str_contains($card,'lp-course__foot'),'the price and the action share one footer block');
+    ok(substr_count($card,'<div class="lp-course__price">')===1,'the price appears once, in one block');
     foreach (['امتیاز','ستاره','دانشجو','نظر','پرفروش','محبوب'] as $fake) {
         ok(!str_contains($card,$fake),"no invented metric on the card: $fake");
     }
@@ -254,14 +254,14 @@ echo "\nthe supplied cover artwork is the card image\n";
     $withCover=$paid;
     $withCover['cover']=$cover;
     $coverCard=course_card_html($withCover,null,false);
-    ok(str_contains($coverCard,'class="cc-cover"'),'the card renders a cover frame');
+    ok(str_contains($coverCard,'class="lp-course__cover"'),'the card renders a cover frame');
     ok(str_contains($coverCard,h(url($cover['src']))),'the card points at the real file');
     ok(str_contains($coverCard,'width="'.(int)$cover['width'].'" height="'.(int)$cover['height'].'"'),'the image carries its real dimensions');
     ok(str_contains($coverCard,'alt=""'),'the decorative copy of the cover has an empty alt, the heading names the course');
     ok(str_contains($coverCard,'aria-hidden="true"'),'and is hidden from assistive technology rather than read twice');
     $css=file_get_contents(ROOT.'/public/assets/landing.css');
-    ok(preg_match('/\.cc-cover img \{[^}]*object-fit: contain/',$css)===1,'the cover is contained, never cropped');
-    ok(preg_match('/\.cc-cover \{[^}]*aspect-ratio: 4 \/ 5/',$css)===1,'the frame keeps the poster proportion');
+    ok(preg_match('/\.lp-course__img \{[^}]*max-width: 100%/',$css)===1,'the cover is contained, never cropped');
+    ok(preg_match('/\.lp-course__img \{[^}]*max-height: 20rem/',$css)===1,'the artwork keeps its own proportion inside the frame');
 }
 
 echo "\nthe five benefit cards use exactly the supplied artwork\n";
@@ -407,7 +407,7 @@ echo "\nthe featured-course advert becomes a three-step learning path\n";
 echo "\nthe FAQ is an exclusive single-open accordion\n";
 {
     $html=with_query([],fn()=>page_courses());
-    $html_ok=preg_match_all('/<details class="faq__item" name="courses-faq"/',$html);
+    $html_ok=preg_match_all('/<details class="lp-faq__item" name="courses-faq"/',$html);
     ok($html_ok>=6,'every FAQ item shares one accordion name');
     ok(substr_count($html,'name="courses-faq"')>=6,'the native exclusive group is applied to all items');
     ok(substr_count($html,'aria-controls="faq-panel-')>=6,'each header points at its own panel');
@@ -418,8 +418,8 @@ echo "\nthe FAQ is an exclusive single-open accordion\n";
     ok(str_contains($js,'openItem.open = false'),'opening a question closes the previous one');
     ok(str_contains($js,'aria-expanded'),'the expanded state is exposed');
     ok(substr_count($js,'addEventListener("toggle"')===1,'there is one shared listener, not per-item state');
-    $css=file_get_contents(ROOT.'/public/assets/landing.css');
-    ok(str_contains($css,'.faq__item summary:focus-visible'),'the FAQ header has a visible focus state');
+    $css=file_get_contents(ROOT.'/public/assets/style.css');
+    ok(str_contains($css,'.lp-faq__item summary:focus-visible'),'the FAQ header has a visible focus state');
     ok(str_contains($css,'@media (prefers-reduced-motion: reduce)'),'the FAQ animation respects reduced motion');
 }
 

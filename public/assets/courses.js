@@ -296,7 +296,7 @@
   // buttons are hidden by CSS.
   const track = root.querySelector("[data-featured-track]");
   if (track) {
-    const cards = Array.from(track.querySelectorAll(".cc"));
+    const cards = Array.from(track.querySelectorAll(".lp-course"));
     const nav = root.querySelector("[data-featured-nav]");
     const prev = root.querySelector("[data-featured-prev]");
     const next = root.querySelector("[data-featured-next]");

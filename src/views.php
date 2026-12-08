@@ -19,14 +19,14 @@ function head_page(string $title,string $description='',bool $panel=false,bool $
         if ($me && trim($me['name'])!=='') echo '<script src="/assets/free-course.js?v=2" defer></script>';
     }
     if ($path==='' || $path==='articles' || str_starts_with($path,'articles/')) echo '<link rel="stylesheet" href="/assets/articles.css?v=5">';
-    if ($path==='') echo '<link rel="stylesheet" href="/assets/landing.css?v=23"><script src="/assets/three.min.js?v=1" defer></script><script src="/assets/three-scene.js?v=1" defer></script><script src="/assets/landing.js?v=7" defer></script>';
+    if ($path==='') echo '<link rel="stylesheet" href="/assets/landing.css?v=24"><script src="/assets/three.min.js?v=1" defer></script><script src="/assets/three-scene.js?v=1" defer></script><script src="/assets/landing.js?v=7" defer></script>';
     // The courses pages reuse the landing's visual language (surfaces, hero
     // rhythm, drifting chips, 3D cover) but not its WebGL scene or rail script.
-    if ($path==='courses' || $path==='courses/all') echo '<link rel="stylesheet" href="/assets/landing.css?v=30"><script src="/assets/courses.js?v=6" defer></script>';
+    if ($path==='courses' || $path==='courses/all') echo '<link rel="stylesheet" href="/assets/landing.css?v=31"><script src="/assets/courses.js?v=7" defer></script>';
     // A single course page shares the landing styles but not the catalog script.
-    if (str_starts_with($path,'course/')) echo '<link rel="stylesheet" href="/assets/landing.css?v=38"><script src="/assets/course-preview.js?v=5" defer></script>';
+    if (str_starts_with($path,'course/')) echo '<link rel="stylesheet" href="/assets/landing.css?v=39"><script src="/assets/course-preview.js?v=6" defer></script>';
     if ($path==='about') echo '<link rel="stylesheet" href="/assets/about.css?v=5"><script src="/assets/about.js?v=3" defer></script>';
-    if ($path==='contact') echo '<link rel="stylesheet" href="/assets/landing.css?v=23"><link rel="stylesheet" href="/assets/contact.css?v=4"><script src="/assets/contact.js?v=1" defer></script>';
+    if ($path==='contact') echo '<link rel="stylesheet" href="/assets/landing.css?v=24"><link rel="stylesheet" href="/assets/contact.css?v=5"><script src="/assets/contact.js?v=1" defer></script>';
     if (!$panel) echo '<link rel="stylesheet" href="/assets/header.css?v=10">';
     $adminPanel=$panel && ($me['role'] ?? '')==='admin';
     // The panel's stylesheet and script change far more often than a hand-kept
@@ -49,7 +49,7 @@ function head_page(string $title,string $description='',bool $panel=false,bool $
     $supportAssets=($path==='dashboard/support' || str_starts_with($path,'dashboard/support/'))
         ? '<link rel="stylesheet" href="/assets/support.css?v='.$assetVer('support.css').'"><script src="/assets/support.js?v='.$assetVer('support.js').'" defer></script>'
         : '';
-    echo '<link rel="stylesheet" href="/assets/style.css?v=46">'.($adminPanel?'<link rel="stylesheet" href="/assets/design-system.css?v=1"><link rel="stylesheet" href="/assets/admin.css?v=1">':($panel?'<link rel="stylesheet" href="/assets/design-system.css?v=1"><link rel="stylesheet" href="/assets/panel.css?v='.$assetVer('panel.css').'"><script src="/assets/nv-select.js?v='.$assetVer('nv-select.js').'" defer></script><script src="/assets/panel.js?v='.$assetVer('panel.js').'" defer></script>':'')).'<script src="/assets/app.js?v=7" defer></script><script src="/assets/playback-events.js" defer></script>'.$darychehAssets.$helpAssets.$supportAssets.'</head><body class="'.($panel?'is-panel':'').($adminPanel?' is-admin':'').'"'.($panel && !$adminPanel?' data-pn-spa="'.h(implode(',',PANEL_SPA_SECTIONS)).'"':'').'>';
+    echo '<link rel="stylesheet" href="/assets/style.css?v=47">'.($adminPanel?'<link rel="stylesheet" href="/assets/design-system.css?v=1"><link rel="stylesheet" href="/assets/admin.css?v=1">':($panel?'<link rel="stylesheet" href="/assets/design-system.css?v=1"><link rel="stylesheet" href="/assets/panel.css?v='.$assetVer('panel.css').'"><script src="/assets/nv-select.js?v='.$assetVer('nv-select.js').'" defer></script><script src="/assets/panel.js?v='.$assetVer('panel.js').'" defer></script>':'')).'<script src="/assets/app.js?v=7" defer></script><script src="/assets/playback-events.js" defer></script>'.$darychehAssets.$helpAssets.$supportAssets.'</head><body class="'.($panel?'is-panel':'').($adminPanel?' is-admin':'').'"'.($panel && !$adminPanel?' data-pn-spa="'.h(implode(',',PANEL_SPA_SECTIONS)).'"':'').'>';
     echo '<div class="noventix-loading" id="noventix-loading" role="status" aria-live="polite" hidden><div class="noventix-loading-card"><span class="noventix-loading-mark" aria-hidden="true">N</span><strong>Noventix</strong><span class="noventix-loading-track" aria-hidden="true"><span></span></span><p>در حال آماده‌سازی فضای یادگیری...</p></div></div>';
     if ($panel) { $GLOBALS['panel_shell']=!$adminPanel; panel_nav(); return; }
     echo '<header class="site-header"><div class="container header-inner"><a href="/" class="brand" aria-label="Noventix، صفحه اصلی"><img src="/assets/noventix-logo.webp?v=2" alt="Noventix" width="72" height="72"><span class="brand-name" lang="en" dir="ltr">Noventix</span></a><nav class="main-nav" aria-label="ناوبری اصلی">';

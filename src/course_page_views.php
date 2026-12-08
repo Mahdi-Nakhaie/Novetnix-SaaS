@@ -648,17 +648,15 @@ function render_course_page(array $course,?array $me): void {
         echo '</div></section>';
     }
 
-    // FAQ: a button-driven accordion with one chevron as its only mark.
-    echo '<section class="cpv-section" aria-labelledby="course-faq-title"><h2 class="cpv-section__title" id="course-faq-title">سؤالات متداول</h2><div class="cp-faq">';
+    // FAQ: the site-wide disclosure, so the course page reads like every other
+    // page that answers questions.
+    echo '<section class="cpv-section" aria-labelledby="course-faq-title"><h2 class="cpv-section__title" id="course-faq-title">سؤالات متداول</h2><div class="lp-faq">';
     foreach (course_page_faq($course,$d) as $i=>[$q,$a]) {
         $panelId='cp-faq-panel-'.$i;
-        echo '<div class="cp-faq__item" style="--lp-i:'.$i.'">'
-            .'<h3 class="cp-faq__heading"><button type="button" class="cp-faq__trigger" aria-expanded="false" aria-controls="'.$panelId.'">'
-            .'<span class="cp-faq__question">'.h($q).'</span>'
-            .'<span class="cp-faq__mark" aria-hidden="true">'.course_chevron().'</span>'
-            .'</button></h3>'
-            .'<div class="cp-faq__body" id="'.$panelId.'" role="region" hidden><p>'.h($a).'</p></div>'
-            .'</div>';
+        echo '<details class="lp-faq__item lp-rise" name="course-faq" style="--lp-i:'.$i.'">'
+            .'<summary aria-controls="'.$panelId.'">'.h($q).'</summary>'
+            .'<div class="lp-faq__body" id="'.$panelId.'" role="region"><p>'.h($a).'</p></div>'
+            .'</details>';
     }
     echo '</div></section>';
 

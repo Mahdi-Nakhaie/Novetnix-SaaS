@@ -1307,7 +1307,7 @@ body.is-panel .panel-content :is(.feature,.course-card,.project-card,.price-card
 .sub-notice{display:grid;gap:.3rem;padding:1rem 1.2rem;margin-bottom:1.3rem;border:1px solid #f0dcae;border-radius:var(--r-md);background:#fdf8ec}
 .sub-notice strong{color:#8a5a06;font-size:.95rem}
 .sub-notice span{color:#7a6a4a;font-size:.88rem;line-height:1.9}
-.sub-plans{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1rem;margin-bottom:2rem}
+.sub-plans{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,340px));justify-content:center;gap:1rem;margin-bottom:2rem}
 .sub-plan{position:relative;display:flex;flex-direction:column;gap:.8rem;padding:1.4rem 1.3rem;border:1px solid var(--line);border-radius:var(--r-lg);background:#fff;box-shadow:var(--shadow-sm);transition:transform .22s ease,box-shadow .22s ease,border-color .22s ease}
 .sub-plan:hover{transform:translateY(-3px);border-color:var(--brand-line);box-shadow:var(--shadow)}
 .sub-plan.is-featured{border-color:var(--brand);box-shadow:0 18px 40px -26px rgba(106,13,173,.5)}
@@ -1344,7 +1344,7 @@ body.is-panel .panel-content :is(.feature,.course-card,.project-card,.price-card
 .sub-term h3{margin:0 0 .35rem;font-size:.95rem;color:var(--brand-2)}
 .sub-term p{margin:0;font-size:.86rem;line-height:1.95;color:var(--ink-2)}
 .sub-terms-actions{display:flex;flex-wrap:wrap;gap:.6rem;margin-top:1.2rem}
-@media(max-width:1100px){.sub-plans{grid-template-columns:repeat(2,minmax(0,1fr))}.sub-terms-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:1100px){.sub-plans{grid-template-columns:repeat(auto-fit,minmax(260px,340px))}.sub-terms-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:700px){.sub-plans,.sub-terms-grid{grid-template-columns:minmax(0,1fr)}.sub-current{width:100%}}
 
 /* Pricing plans */
@@ -1493,4 +1493,98 @@ body.is-panel .panel-content :is(.feature,.course-card,.project-card,.price-card
   .sub-status__head{flex-direction:column}
   .sub-status__badge{align-self:flex-start}
   .sub-status__actions .btn{flex:1 1 100%;justify-content:center}
+}
+
+/* ==========================================================================
+   FAQ — one card for the whole site
+   The home page's disclosure is the reference: every page renders the same
+   classes so padding, size, radius and spacing are identical everywhere. The
+   mark is a purple disc from the first frame — not a grey one that only turns
+   purple once opened — and it becomes the brand-deep minus when open.
+   ========================================================================== */
+.lp-faq {
+  display: grid;
+  gap: 1.1rem;
+  max-width: 900px;
+  margin-inline: auto;
+}
+.lp-faq__item {
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  background: #fff;
+  box-shadow: var(--shadow-sm);
+  overflow: hidden;
+  transition: border-color .25s ease, box-shadow .25s ease;
+}
+.lp-faq__item:hover { border-color: var(--brand-line); }
+.lp-faq__item[open] { border-color: var(--brand-line); box-shadow: var(--shadow); }
+.lp-faq__item summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1.55rem 1.8rem;
+  font-weight: 700;
+  font-size: 1.15rem;
+  line-height: 1.8;
+  cursor: pointer;
+  list-style: none;
+}
+.lp-faq__item summary::-webkit-details-marker { display: none; }
+.lp-faq__item summary::marker { content: ""; }
+.lp-faq__item summary:focus-visible { outline: 2px solid var(--brand); outline-offset: -3px; }
+.lp-faq__item summary::after {
+  content: "";
+  flex: none;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
+  background-color: var(--brand);
+  --faq-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M8 3v10M3 8h10' stroke='%23ffffff' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E");
+  -webkit-mask: var(--faq-mark) center / 1rem 1rem no-repeat;
+  mask: var(--faq-mark) center / 1rem 1rem no-repeat;
+  transition: background-color .25s ease;
+}
+.lp-faq__item[open] summary::after {
+  background-color: var(--brand-2);
+  --faq-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 8h10' stroke='%23ffffff' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E");
+}
+.lp-faq__item summary:hover::after { background-color: var(--brand-2); }
+.lp-faq__body {
+  padding: 0.15rem 1.8rem 1.75rem;
+  font-size: 1.05rem;
+  line-height: 2.1;
+  color: var(--ink-2);
+  animation: lp-faq-open 240ms ease;
+}
+@keyframes lp-faq-open {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: none; }
+}
+.lp-faq__body p { margin: 0 0 .8rem; }
+.lp-faq__body p:last-child { margin: 0; }
+@media (max-width: 640px) {
+  .lp-faq { gap: .85rem; }
+  .lp-faq__item summary { padding: 1.15rem 1.1rem; font-size: 1.02rem; }
+  .lp-faq__body { padding: 0.1rem 1.1rem 1.3rem; font-size: .98rem; line-height: 2; }
+}
+
+/* The last section on the landing/contact pages already carries the footer's
+   colour, so the footer's own top margin would read as a grey strip. */
+body:has(.lp) .footer { margin-top: 0; }
+
+/* Plans sit two-up and centred on the home page, the same way the panel's
+   subscription cards do, so a two-plan grid never hugs one side. */
+.lp-pricing__grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  max-width: 760px;
+  margin-inline: auto;
+}
+@media (max-width: 720px) {
+  .lp-pricing__grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lp-faq__item summary::after { transition: none; }
+  .lp-faq__body { animation: none; }
 }

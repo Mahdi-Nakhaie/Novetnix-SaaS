@@ -85,57 +85,12 @@
     });
   });
 
-  // ---- FAQ accordion ----------------------------------------------------
-  // A <details> element snaps shut and cannot be animated, so the panel is a
-  // plain div whose height is transitioned. Multiple answers may stay open;
-  // closing one never moves the others.
-  function animatePanel(panel, open) {
-    if (reduceMotion) {
-      panel.hidden = !open;
-      return;
-    }
-    var start = panel.getBoundingClientRect().height;
-    if (open) panel.hidden = false;
-    var target = open ? panel.scrollHeight : 0;
-
-    panel.style.overflow = 'hidden';
-    panel.style.height = start + 'px';
-    panel.getBoundingClientRect();
-    panel.style.transition = 'height 240ms cubic-bezier(0.22, 0.61, 0.36, 1), opacity 160ms ease';
-    panel.style.opacity = open ? '1' : '0';
-    panel.style.height = target + 'px';
-
-    var done = function () {
-      panel.style.transition = '';
-      panel.style.height = '';
-      panel.style.overflow = '';
-      panel.style.opacity = '';
-      if (!open) panel.hidden = true;
-      panel.removeEventListener('transitionend', done);
-    };
-    panel.addEventListener('transitionend', done);
-    window.setTimeout(function () { if (panel.style.height !== '') done(); }, 320);
-  }
-
-  var triggers = document.querySelectorAll('.cp-faq__trigger');
-  Array.prototype.forEach.call(triggers, function (trigger) {
-    var panel = document.getElementById(trigger.getAttribute('aria-controls') || '');
-    if (!panel) return;
-    trigger.addEventListener('click', function () {
-      var open = trigger.getAttribute('aria-expanded') !== 'true';
-      trigger.setAttribute('aria-expanded', open ? 'true' : 'false');
-      var item = trigger.closest('.cp-faq__item');
-      if (item) item.classList.toggle('is-open', open);
-      animatePanel(panel, open);
-    });
-  });
-
   // ---- Scroll reveal ----------------------------------------------------
   // Cards and sections rise a few pixels as they enter the viewport, once
   // each. Without IntersectionObserver, or with reduced motion, everything is
   // simply visible — the page never depends on the animation to show content.
   var revealTargets = document.querySelectorAll(
-    '.cpv-lesson, .cpv-facts, .cp-outcomes li, .cp-faq__item, .cp-instructor__card, .crv-item'
+    '.cpv-lesson, .cpv-facts, .cp-outcomes li, .lp-faq__item, .cp-instructor__card, .crv-item'
   );
   if (!reduceMotion && 'IntersectionObserver' in window && revealTargets.length) {
     var revealObserver = new IntersectionObserver(function (entries) {

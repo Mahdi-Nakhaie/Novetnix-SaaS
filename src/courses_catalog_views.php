@@ -78,7 +78,7 @@ function courses_catalog_results(array $all,array $state,?array $me): void {
     echo '</div>';
     echo '<p class="ccp__page" data-catalog-page-indicator'.($page['pages']>1?'':' hidden').'>'.($page['pages']>1?'صفحه '.fa($page['page']).' از '.fa($page['pages']):'').'</p>';
     echo '</div>';
-    echo '<div class="cc-grid" data-course-grid>'.($page['rows'] ? courses_grid($page['rows'],$me,$enrolled) : courses_empty_state($state)).'</div>';
+    echo '<div data-course-grid>'.($page['rows'] ? courses_grid($page['rows'],$me,$enrolled) : courses_empty_state($state)).'</div>';
     echo '<div class="ccp__pager" data-catalog-pagination>'.courses_pager($state,$page['page'],$page['pages']).'</div>';
     echo '</div></section>';
 }

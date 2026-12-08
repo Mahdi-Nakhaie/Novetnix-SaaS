@@ -268,18 +268,15 @@ echo "\nrelated courses appear only when another course exists\n";
 echo "\nthe FAQ uses one chevron and stays accessible\n";
 {
     $html=render(fn()=>render_course_page($paid,null));
-    ok(str_contains($html,'class="cp-faq__trigger"'),'each question is a button');
-    ok(str_contains($html,'aria-expanded="false"'),'each button reports its state');
-    ok(str_contains($html,'aria-controls="cp-faq-panel-'),'each button points at its own panel');
-    ok(str_contains($html,'class="cp-faq__mark"'),'the mark is its own element');
+    ok(str_contains($html,'class="lp-faq__item lp-rise"'),'the course FAQ uses the site-wide disclosure card');
+    ok(str_contains($html,'name="course-faq"'),'only one answer stays open at a time');
+    ok(str_contains($html,'aria-controls="cp-faq-panel-'),'each header points at its own panel');
     ok(str_contains($html,'role="region"'),'each panel is a region');
-    $mark=preg_match('/<span class="cp-faq__mark" aria-hidden="true">(.*?)<\/span>/s',$html,$m)===1 ? $m[1] : '';
-    ok(str_contains($mark,'<svg'),'the mark is a drawn chevron');
-    ok(!str_contains($mark,'+')&&!str_contains($mark,'×')&&!str_contains($mark,'−'),'no plus, minus or cross is used');
-    $css=file_get_contents(ROOT.'/public/assets/landing.css');
-    ok(!preg_match('/\.cp-faq__mark::(?:before|after)/',$css),'the old plus/minus pseudo-elements are gone');
-    ok(preg_match('/\.cp-faq__item\.is-open \.cp-faq__mark \{[^}]*rotate\(180deg\)/',$css)===1,'the open state flips the same chevron');
-    ok(str_contains($css,'.cp-faq__trigger:focus-visible'),'the button has a visible focus state');
+    ok(!preg_match('/<details[^>]*\sopen\b/',$html),'no question starts open');
+    $css=file_get_contents(ROOT.'/public/assets/style.css');
+    ok(preg_match('/\.lp-faq__item summary::after \{[^}]*background-color: var\(--brand\)/',$css)===1,'the plus mark is purple before the card is opened');
+    ok(preg_match('/\.lp-faq__item\[open\] summary::after \{[^}]*background-color: var\(--brand-2\)/',$css)===1,'the open card switches to the minus in the deep brand tone');
+    ok(str_contains($css,'.lp-faq__item summary:focus-visible'),'the header has a visible focus state');
 }
 
 echo "\nreviews: the table exists and the score is computed, never stored\n";
@@ -402,7 +399,7 @@ echo "\nresponsive, RTL and motion\n";
     ok(str_contains($barCss,'border: 1px solid var(--lp-border)'),'with a full border rather than one top rule');
     ok(!str_contains($barCss,'border-block-start'),'the old edge-to-edge top rule is gone');
     $js=file_get_contents(ROOT.'/public/assets/course-preview.js');
-    ok(str_contains($js,"'.cpv-lesson, .cpv-facts, .cp-outcomes li, .cp-faq__item, .cp-instructor__card, .crv-item'"),'the reveal watches the new elements');
+    ok(str_contains($js,"'.cpv-lesson, .cpv-facts, .cp-outcomes li, .lp-faq__item, .cp-instructor__card, .crv-item'"),'the reveal watches the new elements');
     ok(str_contains($js,"document.querySelector('.cpv-facts')"),'the bar watches the facts card');
     ok(!str_contains($js,'.cp-buy'),'and no longer watches the removed panel');
 }
