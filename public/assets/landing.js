@@ -170,7 +170,7 @@
   if (motion.matches || !("IntersectionObserver" in window)) return;
 
   var targets = root.querySelectorAll(
-    ".lp-step, .lp-plan, .lp-faq__item, .lp-diff__row, .lp__head"
+    ".lp-step, .lp-plan, .lp-faq__item, .lp-diff__row, .lp__head, .cc"
   );
   if (!targets.length) return;
 

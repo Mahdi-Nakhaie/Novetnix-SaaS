@@ -47,7 +47,7 @@ function plan_is_purchasable(string $plan): bool {
 }
 function plan_purchase_button(string $plan,string $class='btn btn-primary',string $label=''): void {
     form_start('payment/start');
-    echo '<input type="hidden" name="plan" value="'.h($plan).'"><input type="hidden" name="request_key" value="'.bin2hex(random_bytes(16)).'"><button class="'.h($class).'" type="submit">'.h($label!=='' ? $label : 'انتخاب پلن '.PLANS[$plan]['name'].' · '.money((int)PLANS[$plan]['price'])).'</button></form>';
+    echo '<input type="hidden" name="plan" value="'.h($plan).'"><input type="hidden" name="request_key" value="'.bin2hex(random_bytes(16)).'"><button class="'.h($class).'" type="submit">'.h($label!=='' ? $label : 'خرید پلن · '.money((int)PLANS[$plan]['price'])).'</button></form>';
 }
 function payment_resume(): never {
     $u=require_user();

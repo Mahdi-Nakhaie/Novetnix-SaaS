@@ -144,7 +144,7 @@
   position: relative;
   isolation: isolate;
   overflow: hidden;
-  padding-block: clamp(3.2rem, 7vw, 5.8rem);
+  padding-block: clamp(2.7rem, 6vw, 4.8rem);
   border-bottom: 1px solid var(--brand-line);
   background:
     radial-gradient(ellipse 55% 60% at 88% 6%, rgba(106, 13, 173, 0.08), transparent 62%),

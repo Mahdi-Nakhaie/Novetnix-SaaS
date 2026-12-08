@@ -113,7 +113,7 @@
 
 .lp__head {
   max-width: 640px;
-  margin-block-end: clamp(2rem, 4vw, 3rem);
+  margin-block-end: clamp(1.5rem, 3vw, 2.2rem);
 }
 
 .lp__head--center {
@@ -251,7 +251,7 @@
   position: relative;
   isolation: isolate;
   overflow: hidden;
-  padding-block: clamp(3.5rem, 8vw, 6.5rem);
+  padding-block: clamp(2.9rem, 6.5vw, 5.4rem);
 }
 
 .lp-hero::before {
@@ -767,27 +767,28 @@
 }
 
 .lp-diff__body h3 {
-  font-size: clamp(1.25rem, 2.2vw, 1.6rem);
-  margin: 0 0 0.75rem;
+  font-size: clamp(1.35rem, 2.3vw, 1.75rem);
+  margin: 0 0 0.6rem;
   line-height: 1.45;
 }
 
 .lp-diff__body p {
   margin: 0;
+  font-size: 1.1rem;
   color: var(--ink-2);
   line-height: 1.95;
-  max-width: 44ch;
+  max-width: 46ch;
 }
 
 .lp-diff__kicker {
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
-  font-size: 0.78rem;
+  font-size: 0.9rem;
   font-weight: 800;
   letter-spacing: 0.02em;
   color: var(--brand);
-  margin-block-end: 0.75rem;
+  margin-block-end: 0.6rem;
 }
 
 .lp-diff__visual {
@@ -1460,7 +1461,7 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 1.25rem;
   align-items: stretch;
-  max-width: 880px;
+  max-width: 980px;
   margin-inline: auto;
 }
 
@@ -1468,7 +1469,7 @@
   display: flex;
   flex-direction: column;
   gap: 1.4rem;
-  padding: 2.8rem 1.9rem 2.3rem;
+  padding: 3rem 2.15rem 2.5rem;
   border-radius: 20px;
   border: 1px solid var(--lp-border);
   background: var(--lp-surface);
@@ -2287,15 +2288,14 @@
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: clamp(1rem, 2vw, 1.5rem);
 }
-/* The home page shows the same cards in a centred block, so the cards never
-   stretch wider than the ones on the courses page. */
+/* The home page shows the same cards in a centred block at the width they
+   have on the courses page, so one published course sits in the middle of the
+   row instead of leaving half of it empty. */
 .cc-grid--home {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  max-width: 880px;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 380px));
+  justify-content: center;
+  max-width: 900px;
   margin-inline: auto;
-}
-@media (max-width: 720px) {
-  .cc-grid--home { grid-template-columns: minmax(0, 1fr); }
 }
 
 /* The courses pages carry a wider measure than the rest of the site, so three

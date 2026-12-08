@@ -19,14 +19,14 @@ function head_page(string $title,string $description='',bool $panel=false,bool $
         if ($me && trim($me['name'])!=='') echo '<script src="/assets/free-course.js?v=2" defer></script>';
     }
     if ($path==='' || $path==='articles' || str_starts_with($path,'articles/')) echo '<link rel="stylesheet" href="/assets/articles.css?v=5">';
-    if ($path==='') echo '<link rel="stylesheet" href="/assets/landing.css?v=25"><script src="/assets/three.min.js?v=1" defer></script><script src="/assets/three-scene.js?v=1" defer></script><script src="/assets/landing.js?v=7" defer></script>';
+    if ($path==='') echo '<link rel="stylesheet" href="/assets/landing.css?v=27"><script src="/assets/three.min.js?v=1" defer></script><script src="/assets/three-scene.js?v=1" defer></script><script src="/assets/landing.js?v=8" defer></script>';
     // The courses pages reuse the landing's visual language (surfaces, hero
     // rhythm, drifting chips, 3D cover) but not its WebGL scene or rail script.
-    if ($path==='courses' || $path==='courses/all') echo '<link rel="stylesheet" href="/assets/landing.css?v=32"><script src="/assets/courses.js?v=8" defer></script>';
+    if ($path==='courses' || $path==='courses/all') echo '<link rel="stylesheet" href="/assets/landing.css?v=33"><script src="/assets/courses.js?v=8" defer></script>';
     // A single course page shares the landing styles but not the catalog script.
-    if (str_starts_with($path,'course/')) echo '<link rel="stylesheet" href="/assets/landing.css?v=40"><script src="/assets/course-preview.js?v=6" defer></script>';
-    if ($path==='about') echo '<link rel="stylesheet" href="/assets/about.css?v=5"><script src="/assets/about.js?v=3" defer></script>';
-    if ($path==='contact') echo '<link rel="stylesheet" href="/assets/landing.css?v=25"><link rel="stylesheet" href="/assets/contact.css?v=5"><script src="/assets/contact.js?v=1" defer></script>';
+    if (str_starts_with($path,'course/')) echo '<link rel="stylesheet" href="/assets/landing.css?v=41"><script src="/assets/course-preview.js?v=6" defer></script>';
+    if ($path==='about') echo '<link rel="stylesheet" href="/assets/about.css?v=6"><script src="/assets/about.js?v=3" defer></script>';
+    if ($path==='contact') echo '<link rel="stylesheet" href="/assets/landing.css?v=27"><link rel="stylesheet" href="/assets/contact.css?v=6"><script src="/assets/contact.js?v=1" defer></script>';
     if (!$panel) echo '<link rel="stylesheet" href="/assets/header.css?v=10">';
     $adminPanel=$panel && ($me['role'] ?? '')==='admin';
     // The panel's stylesheet and script change far more often than a hand-kept
@@ -1089,7 +1089,10 @@ function page_landing(): void {
         echo '<article class="lp-plan'.($featured?' lp-plan--featured':'').'" data-plan="'.h($id).'"><span class="lp-plan__tag">'.h($p['tag']).'</span><h3 class="lp-plan__name">پلن '.h($p['name']).'</h3><div class="lp-plan__price">'.($p['price']?money((int)$p['price']).'<small> / '.plan_period_label().'</small>':'رایگان<small> برای همیشه</small>').'</div><p class="lp-plan__desc">'.h($p['summary']).'</p><ul class="lp-plan__list">';
         foreach (array_slice(plan_features($id),0,4) as $feature) echo '<li>'.h($feature).'</li>';
         echo '</ul><div class="lp-plan__cta">';
-        if (plan_is_available($id)) { plan_purchase_button($id,'lp__btn '.($featured?'lp__btn--gold':'lp__btn--primary').' lp__btn--sm lp__btn--block'); }
+        // The free plan is not for sale, so its button starts a free account
+        // instead of opening a purchase; only the paid plan says "خرید پلن".
+        if ($id==='free') { linkto($me?'dashboard':'register','شروع رایگان ←','lp__btn lp__btn--primary lp__btn--sm lp__btn--block'); }
+        elseif (plan_is_available($id)) { plan_purchase_button($id,'lp__btn '.($featured?'lp__btn--gold':'lp__btn--primary').' lp__btn--sm lp__btn--block'); }
         else linkto('courses#plans','دیدن جزئیات پلن','lp__btn lp__btn--ghost lp__btn--sm lp__btn--block');
         echo '</div></article>';
     }
