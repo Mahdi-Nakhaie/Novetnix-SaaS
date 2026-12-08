@@ -476,7 +476,7 @@ function page_contact(): void {
     // is not set, the site's own address is used so the email card is always a
     // real destination rather than a missing column.
     $supportEmail=trim((string)config_value('CONTACT_EMAIL',''));
-    if (!filter_var($supportEmail,FILTER_VALIDATE_EMAIL)) $supportEmail='support@noventix.ir';
+    if (!filter_var($supportEmail,FILTER_VALIDATE_EMAIL)) $supportEmail='mahdi.nakhaie2012@gmail.com';
     $channels=[
         ['mail','ایمیل پشتیبانی','mailto:'.$supportEmail,$supportEmail,'پیام خود را با جزئیات بفرستید تا بررسی شود.',false],
         ['screen','مرکز پشتیبانی','dashboard/support','پنل حساب','ثبت درخواست و پیگیری پاسخ‌ها از پنل حساب.',true],
@@ -511,7 +511,7 @@ function page_contact(): void {
         // The icon sits in a brand circle that breaks the card's top corner;
         // the copy underneath is centred: the name, then the one line that
         // says what the route is for, then the way in.
-        echo '<li class="ct-channel"><a class="ct-channel__link" href="'.h($internal?url($href):$href).'"'.$attrs.'><span class="ct-channel__badge" aria-hidden="true">'.ct_icon($icon,26).'</span><span class="ct-channel__body"><strong class="ct-channel__title">'.h($title).'</strong>'.($handle!==''?'<span class="ct-channel__handle" dir="ltr">'.h($handle).'</span>':'').'<span class="ct-channel__desc">'.h($desc).'</span><span class="ct-channel__go">انتخاب این مسیر <span class="ct-channel__arrow" aria-hidden="true">‹</span></span></span></a></li>';
+        echo '<li class="ct-channel"><a class="ct-channel__link" href="'.h($internal?url($href):$href).'"'.$attrs.'><span class="ct-channel__badge" aria-hidden="true">'.ct_icon($icon,26).'</span><span class="ct-channel__body"><strong class="ct-channel__title">'.h($title).'</strong><span class="ct-channel__desc">'.h($desc).'</span><span class="ct-channel__go">انتخاب این مسیر<span class="ct-channel__arrow" aria-hidden="true">‹</span></span></span></a></li>';
     }
     echo '</ul></div></section>';
 
@@ -535,7 +535,7 @@ function page_contact(): void {
 
     // 04 — Social hub
     echo '<section class="ct-section"><div class="ct-wrap"><div class="ct-head ct-head--center"><h2 class="ct-title">ما را در شبکه‌های اجتماعی دنبال کن.</h2><p class="ct-lede">از جدیدترین آموزش‌ها، مطالب تخصصی و اخبار نوونتیکس باخبر شو.</p></div><ul class="ct-socials">';
-    foreach ($socials as [$icon,$name,$handle,$href,$desc]) echo '<li class="ct-social"><a class="ct-social__link" href="'.h($href).'" target="_blank" rel="noopener noreferrer"><span class="ct-social__badge" aria-hidden="true">'.ct_icon($icon,24).'</span><span class="ct-social__body"><strong class="ct-social__name">'.h($name).'</strong><span class="ct-social__handle" dir="ltr">'.h($handle).'</span><span class="ct-social__desc">'.h($desc).'</span><span class="ct-social__go">دنبال کردن <span aria-hidden="true">‹</span></span></span></a></li>';
+    foreach ($socials as [$icon,$name,$handle,$href,$desc]) echo '<li class="ct-social"><a class="ct-social__link" href="'.h($href).'" target="_blank" rel="noopener noreferrer"><span class="ct-social__badge" aria-hidden="true">'.ct_icon($icon,24).'</span><span class="ct-social__body"><strong class="ct-social__name">'.h($name).'</strong><span class="ct-social__desc">'.h($desc).'</span><span class="ct-social__go">دنبال کردن<span class="ct-social__arrow" aria-hidden="true">‹</span></span></span></a></li>';
     echo '</ul></div></section>';
 
     // 05 — FAQ

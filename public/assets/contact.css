@@ -330,13 +330,6 @@
   text-wrap: balance;
 }
 
-.ct-channel__handle {
-  font-family: ui-monospace, "SF Mono", monospace;
-  font-size: 0.82rem;
-  color: var(--brand);
-  overflow-wrap: anywhere;
-}
-
 .ct-channel__desc {
   color: var(--ink-2);
   font-size: 0.95rem;
@@ -345,32 +338,47 @@
   text-wrap: pretty;
 }
 
-.ct-channel__go {
+/* The way in is a real button: solid brand, generous padding, and the arrow
+   moves on hover while the card itself lifts. */
+.ct-channel__go,
+.ct-social__go {
   display: inline-flex;
   align-items: center;
-  gap: 0.4rem;
-  margin-block-start: 0.5rem;
-  padding: 0.5rem 1rem;
-  border: 1px solid var(--brand-line);
-  border-radius: 999px;
-  background: var(--brand-soft);
-  color: var(--brand-2);
-  font-size: 0.86rem;
-  font-weight: 800;
-  line-height: 1.6;
-  transition: background-color 0.25s var(--ct-ease), color 0.25s var(--ct-ease),
-    border-color 0.25s var(--ct-ease);
-}
-
-.ct-channel__arrow { font-size: 1.05rem; line-height: 1; transition: transform 0.25s var(--ct-ease); }
-
-.ct-channel__link:hover .ct-channel__go {
+  justify-content: center;
+  gap: 0.45rem;
+  width: 100%;
+  max-width: 15rem;
+  min-height: 46px;
+  margin-block-start: 0.9rem;
+  padding: 0.75rem 1.5rem;
+  border: 1px solid var(--brand);
+  border-radius: 12px;
   background: var(--brand);
-  border-color: var(--brand);
   color: #fff;
+  font-size: 0.92rem;
+  font-weight: 800;
+  line-height: 1.4;
+  box-shadow: 0 12px 24px -16px rgba(106, 13, 173, 0.85);
+  transition: background-color 0.25s var(--ct-ease), border-color 0.25s var(--ct-ease),
+    box-shadow 0.25s var(--ct-ease), transform 0.25s var(--ct-ease);
 }
 
-.ct-channel__link:hover .ct-channel__arrow { transform: translateX(-3px); }
+.ct-channel__arrow,
+.ct-social__arrow {
+  font-size: 1.15rem;
+  line-height: 1;
+  transition: transform 0.25s var(--ct-ease);
+}
+
+.ct-channel__link:hover .ct-channel__go,
+.ct-social__link:hover .ct-social__go {
+  background: var(--brand-2);
+  border-color: var(--brand-2);
+  box-shadow: 0 16px 28px -16px rgba(78, 8, 127, 0.9);
+}
+
+.ct-channel__link:hover .ct-channel__arrow,
+.ct-social__link:hover .ct-social__arrow { transform: translateX(-3px); }
 
 /* ==========================================================================
    03 — Support centre
@@ -543,19 +551,24 @@
 
 /* ==========================================================================
    04 — Social hub
-   The same card as the channels above, one size down, so the two bands read
-   as one family instead of two unrelated grids.
+   The same card as the channels above, three across and wide enough to read
+   comfortably; the last two sit centred under the first row.
    ========================================================================== */
 .ct-socials {
   list-style: none;
   margin: 0;
   padding: 0;
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: clamp(0.9rem, 1.8vw, 1.3rem);
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: clamp(1.1rem, 2.4vw, 1.7rem);
+  max-width: 1080px;
+  margin-inline: auto;
 }
 
-.ct-social { display: flex; min-width: 0; }
+.ct-social { display: flex; min-width: 0; grid-column: span 2; }
+
+.ct-social:nth-child(4) { grid-column: 2 / span 2; }
+.ct-social:nth-child(5) { grid-column: 4 / span 2; }
 
 .ct-social__link {
   position: relative;
@@ -563,7 +576,7 @@
   flex-direction: column;
   align-items: center;
   width: 100%;
-  padding: clamp(2.5rem, 3.8vw, 3rem) clamp(0.9rem, 1.6vw, 1.25rem) clamp(1.2rem, 2vw, 1.5rem);
+  padding: clamp(2.9rem, 4.4vw, 3.4rem) clamp(1.2rem, 2.2vw, 1.7rem) clamp(1.5rem, 2.6vw, 1.9rem);
   border: 1px solid var(--line);
   border-radius: var(--r-lg);
   background: #fff;
@@ -610,38 +623,17 @@
 }
 
 .ct-social__name {
-  font-size: 1.02rem;
+  font-size: clamp(1.06rem, 1.6vw, 1.16rem);
   line-height: 1.7;
-}
-
-.ct-social__handle {
-  font-family: ui-monospace, "SF Mono", monospace;
-  font-size: 0.78rem;
-  color: var(--brand);
-  overflow-wrap: anywhere;
 }
 
 .ct-social__desc {
   color: var(--ink-2);
-  font-size: 0.88rem;
-  line-height: 1.9;
-  max-width: 24ch;
+  font-size: 0.93rem;
+  line-height: 1.95;
+  max-width: 28ch;
   text-wrap: pretty;
 }
-
-.ct-social__go {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.3rem;
-  margin-block-start: 0.35rem;
-  color: var(--brand);
-  font-size: 0.82rem;
-  font-weight: 800;
-  line-height: 1.6;
-  transition: color 0.25s var(--ct-ease);
-}
-
-.ct-social__link:hover .ct-social__go { color: var(--brand-2); }
 
 /* ==========================================================================
    06 — Closing
@@ -705,7 +697,16 @@
   .ct-hero__visual { order: -1; }
   .ct-figure { max-width: 15rem; }
   .ct-channels { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .ct-socials { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  /* Two per row on a tablet; the fifth card sits centred on its own row. */
+  .ct-socials { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ct-social,
+  .ct-social:nth-child(4),
+  .ct-social:nth-child(5) { grid-column: auto; }
+  .ct-social:nth-child(5) {
+    grid-column: 1 / -1;
+    justify-self: center;
+    width: calc(50% - clamp(1.1rem, 2.4vw, 1.7rem) / 2);
+  }
 }
 
 @media (max-width: 640px) {
@@ -727,7 +728,10 @@
   .ct-close .ct-btn { width: 100%; }
   /* One card per row on phones. */
   .ct-channels { grid-template-columns: minmax(0, 1fr); }
-  .ct-socials { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ct-socials { grid-template-columns: minmax(0, 1fr); }
+  .ct-social,
+  .ct-social:nth-child(4),
+  .ct-social:nth-child(5) { grid-column: auto; width: auto; justify-self: stretch; }
 }
 
 /* ==========================================================================

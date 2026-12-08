@@ -35,7 +35,7 @@ function head_page(string $title,string $description='',bool $panel=false,bool $
     // A single course page shares the landing styles but not the catalog script.
     if (str_starts_with($path,'course/')) echo '<link rel="stylesheet" href="/assets/landing.css?v=41"><script src="/assets/course-preview.js?v=6" defer></script>';
     if ($path==='about') echo '<link rel="stylesheet" href="/assets/about.css?v=7"><script src="/assets/about.js?v=4" defer></script>';
-    if ($path==='contact') echo '<link rel="stylesheet" href="/assets/landing.css?v=28"><link rel="stylesheet" href="/assets/contact.css?v=7"><script src="/assets/contact.js?v=1" defer></script><script src="/assets/nv-select.js?v='.$assetVer('nv-select.js').'" defer></script>';
+    if ($path==='contact') echo '<link rel="stylesheet" href="/assets/landing.css?v=28"><link rel="stylesheet" href="/assets/contact.css?v=8"><script src="/assets/contact.js?v=1" defer></script><script src="/assets/nv-select.js?v='.$assetVer('nv-select.js').'" defer></script>';
     if (!$panel) echo '<link rel="stylesheet" href="/assets/header.css?v=10">';
     $adminPanel=$panel && ($me['role'] ?? '')==='admin';
     $darychehAssets=($path==='dashboard/darycheh' || str_starts_with($path,'dashboard/darycheh/')) ? '<link rel="stylesheet" href="/assets/darycheh.css?v='.$assetVer('darycheh.css').'"><script src="/assets/darycheh.js?v='.$assetVer('darycheh.js').'" defer></script>' : '';
