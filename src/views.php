@@ -19,14 +19,14 @@ function head_page(string $title,string $description='',bool $panel=false,bool $
         if ($me && trim($me['name'])!=='') echo '<script src="/assets/free-course.js?v=2" defer></script>';
     }
     if ($path==='' || $path==='articles' || str_starts_with($path,'articles/')) echo '<link rel="stylesheet" href="/assets/articles.css?v=5">';
-    if ($path==='') echo '<link rel="stylesheet" href="/assets/landing.css?v=24"><script src="/assets/three.min.js?v=1" defer></script><script src="/assets/three-scene.js?v=1" defer></script><script src="/assets/landing.js?v=7" defer></script>';
+    if ($path==='') echo '<link rel="stylesheet" href="/assets/landing.css?v=25"><script src="/assets/three.min.js?v=1" defer></script><script src="/assets/three-scene.js?v=1" defer></script><script src="/assets/landing.js?v=7" defer></script>';
     // The courses pages reuse the landing's visual language (surfaces, hero
     // rhythm, drifting chips, 3D cover) but not its WebGL scene or rail script.
-    if ($path==='courses' || $path==='courses/all') echo '<link rel="stylesheet" href="/assets/landing.css?v=31"><script src="/assets/courses.js?v=7" defer></script>';
+    if ($path==='courses' || $path==='courses/all') echo '<link rel="stylesheet" href="/assets/landing.css?v=32"><script src="/assets/courses.js?v=8" defer></script>';
     // A single course page shares the landing styles but not the catalog script.
-    if (str_starts_with($path,'course/')) echo '<link rel="stylesheet" href="/assets/landing.css?v=39"><script src="/assets/course-preview.js?v=6" defer></script>';
+    if (str_starts_with($path,'course/')) echo '<link rel="stylesheet" href="/assets/landing.css?v=40"><script src="/assets/course-preview.js?v=6" defer></script>';
     if ($path==='about') echo '<link rel="stylesheet" href="/assets/about.css?v=5"><script src="/assets/about.js?v=3" defer></script>';
-    if ($path==='contact') echo '<link rel="stylesheet" href="/assets/landing.css?v=24"><link rel="stylesheet" href="/assets/contact.css?v=5"><script src="/assets/contact.js?v=1" defer></script>';
+    if ($path==='contact') echo '<link rel="stylesheet" href="/assets/landing.css?v=25"><link rel="stylesheet" href="/assets/contact.css?v=5"><script src="/assets/contact.js?v=1" defer></script>';
     if (!$panel) echo '<link rel="stylesheet" href="/assets/header.css?v=10">';
     $adminPanel=$panel && ($me['role'] ?? '')==='admin';
     // The panel's stylesheet and script change far more often than a hand-kept
@@ -49,7 +49,7 @@ function head_page(string $title,string $description='',bool $panel=false,bool $
     $supportAssets=($path==='dashboard/support' || str_starts_with($path,'dashboard/support/'))
         ? '<link rel="stylesheet" href="/assets/support.css?v='.$assetVer('support.css').'"><script src="/assets/support.js?v='.$assetVer('support.js').'" defer></script>'
         : '';
-    echo '<link rel="stylesheet" href="/assets/style.css?v=47">'.($adminPanel?'<link rel="stylesheet" href="/assets/design-system.css?v=1"><link rel="stylesheet" href="/assets/admin.css?v=1">':($panel?'<link rel="stylesheet" href="/assets/design-system.css?v=1"><link rel="stylesheet" href="/assets/panel.css?v='.$assetVer('panel.css').'"><script src="/assets/nv-select.js?v='.$assetVer('nv-select.js').'" defer></script><script src="/assets/panel.js?v='.$assetVer('panel.js').'" defer></script>':'')).'<script src="/assets/app.js?v=7" defer></script><script src="/assets/playback-events.js" defer></script>'.$darychehAssets.$helpAssets.$supportAssets.'</head><body class="'.($panel?'is-panel':'').($adminPanel?' is-admin':'').'"'.($panel && !$adminPanel?' data-pn-spa="'.h(implode(',',PANEL_SPA_SECTIONS)).'"':'').'>';
+    echo '<link rel="stylesheet" href="/assets/style.css?v=48">'.($adminPanel?'<link rel="stylesheet" href="/assets/design-system.css?v=1"><link rel="stylesheet" href="/assets/admin.css?v=1">':($panel?'<link rel="stylesheet" href="/assets/design-system.css?v=1"><link rel="stylesheet" href="/assets/panel.css?v='.$assetVer('panel.css').'"><script src="/assets/nv-select.js?v='.$assetVer('nv-select.js').'" defer></script><script src="/assets/panel.js?v='.$assetVer('panel.js').'" defer></script>':'')).'<script src="/assets/app.js?v=7" defer></script><script src="/assets/playback-events.js" defer></script>'.$darychehAssets.$helpAssets.$supportAssets.'</head><body class="'.($panel?'is-panel':'').($adminPanel?' is-admin':'').'"'.($panel && !$adminPanel?' data-pn-spa="'.h(implode(',',PANEL_SPA_SECTIONS)).'"':'').'>';
     echo '<div class="noventix-loading" id="noventix-loading" role="status" aria-live="polite" hidden><div class="noventix-loading-card"><span class="noventix-loading-mark" aria-hidden="true">N</span><strong>Noventix</strong><span class="noventix-loading-track" aria-hidden="true"><span></span></span><p>در حال آماده‌سازی فضای یادگیری...</p></div></div>';
     if ($panel) { $GLOBALS['panel_shell']=!$adminPanel; panel_nav(); return; }
     echo '<header class="site-header"><div class="container header-inner"><a href="/" class="brand" aria-label="Noventix، صفحه اصلی"><img src="/assets/noventix-logo.webp?v=2" alt="Noventix" width="72" height="72"><span class="brand-name" lang="en" dir="ltr">Noventix</span></a><nav class="main-nav" aria-label="ناوبری اصلی">';
@@ -966,7 +966,6 @@ function admin_panel(string $sub): void {
 // the shared header/footer so site navigation stays intact.
 function page_landing(): void {
     global $me;
-    $courses=published_courses();
     $paid=array_filter(PLANS,static fn(array $p): bool=>$p['price']>0);
     $planOrder=['free','pro'];
 
@@ -1048,18 +1047,17 @@ function page_landing(): void {
     foreach ($steps as [$num,$title,$desc]) echo '<li class="lp-step"><span class="lp-step__num" aria-hidden="true">'.h($num).'</span><h3>'.h($title).'</h3><p>'.h($desc).'</p></li>';
     echo '</ol></div></section>';
 
-    // 5b — Most popular courses: the flagship course as a real product card
-    $foundation=null;
-    foreach ($courses as $course) if ($course['slug']===FREE_COURSE_SLUG) { $foundation=$course; break; }
-    if ($foundation!==null) {
-        $price=course_product_price($foundation);
-        $lessonCount=count(AI_FOUNDATIONS_LESSONS);
-        $minutes=array_sum(array_map(static fn(array $lesson): int=>(int)$lesson[2],AI_FOUNDATIONS_LESSONS));
-        $cartKey='course:'.$foundation['slug'];
-        echo '<section class="lp__section lp__section--popular" aria-labelledby="lp-popular-title">'.$floatLayer().'<div class="lp__container"><div class="lp__head lp__head--center"><h2 class="lp__title" id="lp-popular-title">پرفروش‌ترین مسیر این ماه</h2></div><div class="lp-popular">';
-        echo '<article class="lp-course"><a class="lp-course__link" href="'.h(url('course/'.$foundation['slug'])).'" aria-label="مشاهدهٔ دورهٔ '.h($foundation['title']).'"></a><div class="lp-course__cover" aria-hidden="true"><span class="lp-course__badge">محبوب‌ترین</span><div class="lp-cover"><div class="lp-cover__spine"></div><div class="lp-cover__face"><span class="lp-cover__edge" aria-hidden="true"></span><span class="lp-cover__panel"><svg class="lp-cover__mark" viewBox="0 0 120 120" role="presentation" focusable="false"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M60 22v18M60 80v18M22 60h18M80 60h18"/><path d="M33 33l13 13M74 74l13 13M87 33L74 46M46 74L33 87"/></g><g fill="currentColor"><circle cx="60" cy="60" r="7"/><circle cx="60" cy="22" r="3.4"/><circle cx="60" cy="98" r="3.4"/><circle cx="22" cy="60" r="3.4"/><circle cx="98" cy="60" r="3.4"/><circle cx="33" cy="33" r="2.6"/><circle cx="87" cy="33" r="2.6"/><circle cx="33" cy="87" r="2.6"/><circle cx="87" cy="87" r="2.6"/></g><path class="lp-cover__spark" d="M60 40l3.4 16.6L80 60l-16.6 3.4L60 80l-3.4-16.6L40 60l16.6-3.4z" fill="currentColor"/></svg></span><span class="lp-cover__brand" dir="ltr">NOVENTIX</span><span class="lp-cover__rule" aria-hidden="true"></span><span class="lp-cover__title">ورود به دنیای هوش مصنوعی</span><span class="lp-cover__sub" dir="ltr">AI · FROM ZERO</span></div></div><span class="lp-course__cover-meta" dir="ltr">AI · PYTHON</span></div><div class="lp-course__body"><div class="lp-course__kicker">دورهٔ ورود به دنیای هوش مصنوعی از صفر</div><h3 class="lp-course__title">'.h($foundation['title']).'</h3><p class="lp-course__desc">'.h($foundation['description']).'</p><ul class="lp-course__facts"><li><strong>'.fa((string)$lessonCount).'</strong><span>جلسه</span></li><li><strong>'.fa((string)$minutes).'</strong><span>دقیقه ویدیو</span></li><li><strong>از صفر</strong><span>سطح</span></li></ul><div class="lp-course__foot"><div class="lp-course__price">'.money($price).'</div><div class="lp-course__links">';
-        linkto('course/'.$foundation['slug'],'مشاهدهٔ دوره ←','lp__btn lp__btn--primary lp__btn--sm');
-        echo '</div></div></div></article></div></div></section>';
+    // 5b — Courses: the same card the courses pages render, so a course looks
+    // the same wherever it appears.
+    $courseRows=array_slice(courses_index_rows(),0,3);
+    if ($courseRows) {
+        echo '<section class="lp__section lp__section--popular" aria-labelledby="lp-popular-title">'.$floatLayer().'<div class="lp__container"><div class="lp__head lp__head--center"><h2 class="lp__title" id="lp-popular-title">مسیرهای پیشنهادی این ماه</h2></div><div class="lp-home-courses">';
+        $enrolled=courses_enrollments($me);
+        echo '<div class="cc-grid cc-grid--home">';
+        foreach ($courseRows as $i=>$row) echo course_card_html($row,$me,course_card_holds($row,$me,$enrolled),$i);
+        echo '</div><div class="center-link" style="margin-top:2rem">';
+        linkto('courses','دیدن همهٔ دوره‌ها ←','btn btn-outline');
+        echo '</div></div></div></section>';
     }
 
     // 6 — Projects: the home page's own cards, same markup and look

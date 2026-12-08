@@ -1449,316 +1449,6 @@
 }
 
 /* ==========================================================================
-   7b. Most popular course — one real product card
-   ========================================================================== */
-.lp-popular {
-  max-width: 900px;
-  margin-inline: auto;
-}
-
-.lp-course {
-  position: relative;
-  display: grid;
-  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
-  border-radius: calc(var(--lp-radius) + 4px);
-  border: 1px solid var(--lp-border);
-  background: var(--lp-surface);
-  box-shadow: 0 30px 60px -46px rgba(40, 18, 62, 0.55);
-  overflow: hidden;
-  transition: transform var(--lp-duration) var(--lp-ease),
-    box-shadow var(--lp-duration) var(--lp-ease),
-    border-color var(--lp-duration) var(--lp-ease);
-}
-
-/* The whole card is the link; the visible button stays on top of it. */
-.lp-course__link {
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  border-radius: inherit;
-}
-
-.lp-course__link:focus-visible {
-  outline: 2px solid var(--brand);
-  outline-offset: -3px;
-}
-
-.lp-course__links { position: relative; z-index: 2; }
-
-.lp-course:hover {
-  transform: translateY(-4px);
-  box-shadow: var(--shadow);
-  border-color: var(--brand-line);
-}
-
-.lp-course__cover {
-  position: relative;
-  display: grid;
-  place-items: center;
-  min-block-size: 15rem;
-  padding: 1.5rem;
-  background:
-    radial-gradient(ellipse at 30% 20%, rgba(255, 255, 255, 0.16), transparent 60%),
-    linear-gradient(150deg, #2b1a4d, #5a12a0 70%, #7a1fc0);
-  color: #fff;
-  overflow: hidden;
-}
-
-.lp-course__cover::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background-image: linear-gradient(90deg, rgba(255, 255, 255, 0.08) 1px, transparent 1px),
-    linear-gradient(180deg, rgba(255, 255, 255, 0.08) 1px, transparent 1px);
-  background-size: 28px 28px;
-  -webkit-mask-image: radial-gradient(ellipse at center, #000, transparent 75%);
-  mask-image: radial-gradient(ellipse at center, #000, transparent 75%);
-}
-
-.lp-course__badge {
-  position: absolute;
-  inset-block-start: 1rem;
-  inset-inline-start: 1rem;
-  z-index: 1;
-  font-size: 0.75rem;
-  font-weight: 800;
-  padding: 0.25rem 0.7rem;
-  border-radius: 999px;
-  background: var(--gold);
-  color: #fff;
-  box-shadow: 0 8px 18px -10px rgba(0, 0, 0, 0.6);
-}
-
-/* The course cover is a real 3D object built from CSS: a purple folder with
-   a bevelled spine, an inset ivory panel and a gold AI mark. It is drawn at
-   a fixed size and scaled to the card, so it stays crisp at any width. */
-.lp-cover {
-  position: relative;
-  width: 11.5rem;
-  aspect-ratio: 4 / 5;
-  transform: perspective(900px) rotateY(-13deg) rotateX(4deg);
-  transform-style: preserve-3d;
-  filter: drop-shadow(0 26px 34px rgba(20, 6, 40, 0.55));
-}
-
-.lp-cover__spine {
-  position: absolute;
-  inset-block: 0;
-  inset-inline-start: 0;
-  width: 0.85rem;
-  border-radius: 0.5rem 0 0 0.5rem;
-  background: linear-gradient(90deg, #3d0a63, #5a0f92 55%, #4a0c78);
-  transform: translateZ(-0.42rem) rotateY(-90deg);
-  transform-origin: left center;
-  box-shadow: inset 0 0 0 1px rgba(184, 134, 11, 0.28);
-}
-
-.lp-cover__face {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 0.55rem;
-  padding: 1.1rem 0.9rem;
-  border-radius: 0.5rem;
-  background:
-    radial-gradient(ellipse at 28% 12%, rgba(255, 255, 255, 0.14), transparent 58%),
-    linear-gradient(158deg, #4a0c78, #6a0dad 58%, #3f0a66);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.18),
-    inset 0 -1px 0 rgba(0, 0, 0, 0.35),
-    0 0 0 1px rgba(184, 134, 11, 0.35);
-  overflow: hidden;
-}
-
-/* Gold hairline running just inside the face edge. */
-.lp-cover__edge {
-  position: absolute;
-  inset: 0.42rem;
-  border-radius: 0.3rem;
-  border: 1px solid rgba(184, 134, 11, 0.45);
-  pointer-events: none;
-}
-
-.lp-cover__panel {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: 4.6rem;
-  height: 4.6rem;
-  border-radius: 0.9rem;
-  background: linear-gradient(160deg, #f5f5f5, #d9dbe0 70%, #c3c7cf);
-  box-shadow:
-    inset 0 1px 0 #fff,
-    inset 0 -2px 4px rgba(112, 128, 144, 0.35),
-    0 6px 14px -6px rgba(0, 0, 0, 0.5);
-}
-
-.lp-cover__mark {
-  width: 3.4rem;
-  height: 3.4rem;
-  color: #6a0dad;
-}
-
-.lp-cover__spark { color: #b8860b; }
-
-.lp-cover__brand {
-  font-family: ui-monospace, "SF Mono", monospace;
-  font-size: 0.62rem;
-  font-weight: 800;
-  letter-spacing: 0.34em;
-  color: #b8860b;
-  margin-block-start: 0.15rem;
-}
-
-.lp-cover__rule {
-  width: 2.2rem;
-  height: 1px;
-  background: linear-gradient(90deg, transparent, rgba(184, 134, 11, 0.8), transparent);
-}
-
-.lp-cover__title {
-  font-size: 0.72rem;
-  font-weight: 800;
-  line-height: 1.6;
-  text-align: center;
-  color: #f5f5f5;
-  max-width: 8.5rem;
-}
-
-.lp-cover__sub {
-  font-family: ui-monospace, "SF Mono", monospace;
-  font-size: 0.55rem;
-  letter-spacing: 0.2em;
-  color: rgba(245, 245, 245, 0.62);
-}
-
-.lp-course__cover-meta {
-  position: absolute;
-  inset-block-end: 1rem;
-  inset-inline-start: 1rem;
-  font-family: ui-monospace, "SF Mono", monospace;
-  font-size: 0.72rem;
-  letter-spacing: 0.14em;
-  color: rgba(255, 255, 255, 0.6);
-}
-
-.lp-course__body {
-  display: flex;
-  flex-direction: column;
-  gap: 0.9rem;
-  padding: clamp(1.6rem, 3.5vw, 2.4rem);
-}
-
-.lp-course__kicker {
-  font-size: 0.82rem;
-  font-weight: 800;
-  color: var(--brand);
-}
-
-.lp-course__title {
-  margin: 0;
-  font-size: clamp(1.3rem, 2.4vw, 1.7rem);
-  line-height: 1.55;
-  color: var(--ink);
-  text-wrap: balance;
-}
-
-.lp-course__desc {
-  margin: 0;
-  font-size: 1rem;
-  line-height: 2;
-  color: var(--ink-2);
-  text-wrap: pretty;
-}
-
-.lp-course__facts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.6rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.lp-course__facts li {
-  display: flex;
-  align-items: baseline;
-  gap: 0.35rem;
-  padding: 0.4rem 0.8rem;
-  border-radius: 999px;
-  border: 1px solid var(--lp-border);
-  background: var(--lp-surface-raised);
-}
-
-.lp-course__facts strong { font-size: 0.95rem; color: var(--ink); }
-.lp-course__facts span { font-size: 0.8rem; color: var(--muted); }
-
-.lp-course__foot {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 1rem;
-  margin-block-start: auto;
-  padding-block-start: 1.1rem;
-  border-block-start: 1px solid var(--lp-border);
-}
-
-.lp-course__price {
-  font-size: 1.3rem;
-  font-weight: 800;
-  color: var(--ink);
-}
-
-.lp-course__price small {
-  font-size: 0.8rem;
-  font-weight: 600;
-  color: var(--muted);
-}
-
-/* One card for every course list. The same markup also stacks in a centred
-   single column, so a catalogue reads like the home page card. */
-.lp-course-grid {
-  display: grid;
-  gap: clamp(1.2rem, 2.4vw, 1.8rem);
-  max-width: 900px;
-  margin-inline: auto;
-}
-.lp-course__title a { color: inherit; text-decoration: none; }
-.lp-course__title a:hover { color: var(--brand); }
-.lp-course__art { display: grid; place-items: center; width: 100%; }
-.lp-course__img {
-  display: block;
-  width: auto;
-  height: auto;
-  max-width: 100%;
-  max-height: 20rem;
-  border-radius: 0.6rem;
-  box-shadow: 0 24px 34px -26px rgba(20, 6, 40, 0.65);
-}
-.lp-course__monogram {
-  display: grid;
-  place-items: center;
-  width: 8rem;
-  aspect-ratio: 1;
-  border-radius: 1.2rem;
-  background: linear-gradient(160deg, #f5f5f5, #d9dbe0 70%, #c3c7cf);
-  color: #6a0dad;
-  font-size: 3rem;
-  font-weight: 900;
-  box-shadow: inset 0 1px 0 #fff, 0 18px 30px -20px rgba(0, 0, 0, 0.5);
-}
-.lp-course__links .cc-actions { display: flex; align-items: stretch; gap: 0.55rem; }
-.lp-course__links .cc-cta { min-height: 44px; padding: 0.55rem 1.1rem; font-size: 0.92rem; }
-.lp-course__links .cc-buy__btn { min-height: 44px; }
-.lp-course__price .cc-price__old { margin-inline-end: 0.4rem; font-size: 0.85rem; color: var(--lp-text-muted); text-decoration: line-through; }
-.lp-course__price .cc-price__now { color: var(--brand); }
-.lp-course__price .cc-price__free { color: #146b40; }
-
-/* ==========================================================================
    8. Pricing cards
    ========================================================================== */
 /* Pricing band is wider than the page column so four cards breathe while
@@ -1768,17 +1458,17 @@
 .lp-pricing__grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 1rem;
+  gap: 1.25rem;
   align-items: stretch;
-  max-width: 760px;
+  max-width: 880px;
   margin-inline: auto;
 }
 
 .lp-plan {
   display: flex;
   flex-direction: column;
-  gap: 1.3rem;
-  padding: 2.4rem 1.55rem 2rem;
+  gap: 1.4rem;
+  padding: 2.8rem 1.9rem 2.3rem;
   border-radius: 20px;
   border: 1px solid var(--lp-border);
   background: var(--lp-surface);
@@ -2044,19 +1734,6 @@
 }
 
 @media (max-width: 640px) {
-  /* Course card stacks: cover on top, copy centred, price and action last. */
-  .lp-course { grid-template-columns: minmax(0, 1fr); }
-  .lp-course__cover { min-block-size: 11rem; }
-  .lp-course__body { text-align: center; align-items: center; gap: 0.8rem; }
-  .lp-course__facts { justify-content: center; }
-  .lp-course__foot {
-    flex-direction: column;
-    align-items: center;
-    gap: 0.9rem;
-    width: 100%;
-  }
-  .lp-course__links { width: 100%; }
-  .lp-course__links .lp__btn { width: 100%; }
   .lp-quote { border-radius: 20px; }
   .lp-quote__text p { font-size: 1.05rem; line-height: 2; }
   .lp-quotes__btn { width: 44px; height: 44px; }
@@ -2610,6 +2287,16 @@
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: clamp(1rem, 2vw, 1.5rem);
 }
+/* The home page shows the same cards in a centred block, so the cards never
+   stretch wider than the ones on the courses page. */
+.cc-grid--home {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  max-width: 880px;
+  margin-inline: auto;
+}
+@media (max-width: 720px) {
+  .cc-grid--home { grid-template-columns: minmax(0, 1fr); }
+}
 
 /* The courses pages carry a wider measure than the rest of the site, so three
    cards read as full cards instead of narrow columns. Every section on those
@@ -2827,9 +2514,7 @@
 .courses-featured__track {
   display: grid;
   grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 100%);
-  max-inline-size: 900px;
-  margin-inline: auto;
+  grid-auto-columns: calc((100% - 2 * clamp(1rem, 2.2vw, 1.5rem)) / 3);
   gap: clamp(1rem, 2.2vw, 1.5rem);
   overflow-x: auto;
   overflow-y: hidden;
@@ -2885,7 +2570,7 @@
 /* In-place updates keep the current cards in place and only dim them, so no
    skeleton has to guess the height of the next result set. */
 [data-catalog-results] { position: relative; }
-[data-catalog-results].is-loading .lp-course-grid { opacity: 0.45; transition: opacity 0.15s linear; }
+[data-catalog-results].is-loading .cc-grid { opacity: 0.45; transition: opacity 0.15s linear; }
 [data-catalog-results].is-loading::after {
   content: "";
   position: absolute;

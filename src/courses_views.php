@@ -340,47 +340,42 @@ function course_card_actions(array $row,?array $me,bool $holds): string {
         .'</div>';
 }
 
-/* The site has one course card: the home page's wide product card. Every list
- * renders this markup, so spacing, padding, artwork frame and foot are the same
- * whether a course is seen on the home page, the catalogue or a collection.
- * The cover is the artwork the project owner supplied, shown whole inside the
- * card's own frame rather than cropped. */
+/* A card is a cover, a title, one honest line about the course, and the way in.
+ * The cover is the artwork the project owner supplied for that course, shown
+ * whole: it is contained in its own frame rather than cropped, so the poster
+ * keeps the composition and the words it was drawn with. This is the card the
+ * whole site uses, the home page included. */
 function course_card_html(array $row,?array $me,bool $holds,int $index=0): string {
     $slug=(string)$row['slug'];
     $price=$row['free'] ? '<span class="cc-price__free">رایگان</span>' : '<span class="cc-price__now">'.money((int)$row['price']).'</span>';
     if ($row['price_before']!==null) $price='<span class="cc-price__old">'.money((int)$row['price_before']).'</span>'.$price;
     $facts=[];
-    if ((int)$row['lesson_count']>0) $facts[]='<li><strong>'.fa((int)$row['lesson_count']).'</strong><span>جلسه</span></li>';
-    if ($row['minutes']!==null) $facts[]='<li><strong>'.fa((int)$row['minutes']).'</strong><span>دقیقه ویدیو</span></li>';
-    $level=trim((string)($row['level'] ?? ''));
-    if ($level!=='') $facts[]='<li><strong>'.h($level).'</strong><span>سطح</span></li>';
+    if ((int)$row['lesson_count']>0) $facts[]=fa((int)$row['lesson_count']).' جلسه';
+    if ($row['minutes']!==null) $facts[]=fa((int)$row['minutes']).' دقیقه';
 
-    $artwork='';
+    $cover='';
     if (!empty($row['cover'])) {
         $image=$row['cover'];
-        $artwork='<img class="lp-course__img" src="'.h(url($image['src'])).'" alt="" width="'.(int)$image['width'].'" height="'.(int)$image['height'].'" loading="lazy" decoding="async">';
-    } else {
-        $artwork='<span class="lp-course__monogram" aria-hidden="true">'.h(mb_substr((string)$row['title'],0,1)).'</span>';
+        $cover='<a class="cc-cover" href="'.h(url('course/'.$slug)).'" tabindex="-1" aria-hidden="true">'
+            .'<img src="'.h(url($image['src'])).'" alt="" width="'.(int)$image['width'].'" height="'.(int)$image['height'].'" loading="lazy" decoding="async">'
+            .'</a>';
     }
-    $kicker=trim((string)($row['topic'] ?? '')) ?: 'مسیر یادگیری پروژه‌محور';
-    return '<article class="lp-course lp-rise" style="--lp-i:'.(int)$index.'">'
-        .'<a class="lp-course__link" href="'.h(url('course/'.$slug)).'" aria-label="'.h('مشاهدهٔ دورهٔ '.$row['title']).'"></a>'
-        .'<div class="lp-course__cover" aria-hidden="true"><div class="lp-course__art">'.$artwork.'</div><span class="lp-course__cover-meta" dir="ltr">NOVENTIX</span></div>'
-        .'<div class="lp-course__body">'
-        .'<div class="lp-course__kicker">'.h($kicker).'</div>'
-        .'<h3 class="lp-course__title"><a href="'.h(url('course/'.$slug)).'">'.h($row['title']).'</a></h3>'
-        .'<p class="lp-course__desc">'.h(course_tagline($row['description'])).'</p>'
-        .($facts ? '<ul class="lp-course__facts">'.implode('',$facts).'</ul>' : '')
-        .'<div class="lp-course__foot">'
-        .'<div class="lp-course__price">'.$price.'</div>'
-        .'<div class="lp-course__links">'.course_card_actions($row,$me,$holds).'</div>'
+    return '<article class="cc lp-rise" style="--lp-i:'.(int)$index.'">'
+        .$cover
+        .'<div class="cc-body">'
+        .'<h3><a href="'.h(url('course/'.$slug)).'">'.h($row['title']).'</a></h3>'
+        .'<p class="cc-tagline">'.h(course_tagline($row['description'])).'</p>'
+        .($facts ? '<p class="cc-facts">'.implode('<span aria-hidden="true">·</span>',array_map(static fn(string $f): string=>'<span>'.$f.'</span>',$facts)).'</p>' : '')
+        .'<div class="cc-foot">'
+        .'<p class="cc-price">'.$price.'</p>'
+        .course_card_actions($row,$me,$holds)
         .'</div>'
         .'</div></article>';
 }
 
 function courses_grid(array $rows,?array $me,array $enrolled): string {
     if (!$rows) return '';
-    $html='<div class="lp-course-grid">';
+    $html='<div class="cc-grid">';
     $i=0;
     foreach ($rows as $row) { $html.=course_card_html($row,$me,course_card_holds($row,$me,$enrolled),$i); $i++; }
     return $html.'</div>';

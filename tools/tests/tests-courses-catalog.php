@@ -76,12 +76,12 @@ echo "the catalogue is its own route and page\n";
 echo "\nthe grid shows nine courses per page\n";
 {
     $html=with_query([],fn()=>page_courses_catalog());
-    ok(substr_count($html,'class="lp-course lp-rise"')===9,'page one renders exactly nine cards');
+    ok(substr_count($html,'class="cc lp-rise"')===9,'page one renders exactly nine cards');
     ok(substr_count($html,'href="/course/course-')>=9,'every card links to a real course page');
     ok(!str_contains($html,'draft-course'),'a draft course never reaches the grid');
 
     $page=with_query(['page'=>2],fn()=>page_courses_catalog());
-    ok(substr_count($page,'class="lp-course lp-rise"')===3,'the last page renders the remaining three cards');
+    ok(substr_count($page,'class="cc lp-rise"')===3,'the last page renders the remaining three cards');
     ok(str_contains($page,'صفحه ۲ از ۲'),'the page indicator names the current and total page');
     ok(str_contains($page,'aria-current="page">۲</span>'),'the current page number is marked');
     ok(str_contains($page,'rel="prev"'),'page two offers a previous control');
@@ -114,11 +114,11 @@ echo "\npagination follows the filtered result set\n";
     $free=with_query(['access'=>'free'],fn()=>page_courses_catalog());
     ok(str_contains($free,'۱ دوره'),'the free filter reduces the count');
     ok(!str_contains($free,'class="cpg"'),'a single page needs no pager');
-    ok(substr_count($free,'class="lp-course lp-rise"')===1,'the free filter leaves one card');
+    ok(substr_count($free,'class="cc lp-rise"')===1,'the free filter leaves one card');
 
     // A page that becomes invalid after filtering is pulled back to page one.
     $shrunk=with_query(['access'=>'free','page'=>2],fn()=>page_courses_catalog());
-    ok(substr_count($shrunk,'class="lp-course lp-rise"')===1,'a stale page number still shows the first page of the filtered set');
+    ok(substr_count($shrunk,'class="cc lp-rise"')===1,'a stale page number still shows the first page of the filtered set');
     ok(!str_contains($shrunk,'صفحه ۲ از ۲'),'a stale page number is not announced');
 }
 
@@ -146,11 +146,11 @@ echo "\nthe price filter and the six options are real controls\n";
     ok(strpos($best,'course-7')<strpos($best,'course-2'),'best-selling orders by the real purchase count');
     $advanced=with_query(['sort'=>'advanced'],fn()=>page_courses_catalog());
     ok(str_contains($advanced,'class="courses-empty"'),'the advanced criterion explains its empty result');
-    ok(!str_contains($advanced,'class="lp-course lp-rise"'),'the advanced criterion does not pad the page with unrelated courses');
+    ok(!str_contains($advanced,'class="cc lp-rise"'),'the advanced criterion does not pad the page with unrelated courses');
     $discount=with_query(['sort'=>'discount'],fn()=>page_courses_catalog());
     ok(str_contains($discount,'class="courses-empty"'),'the discount criterion explains its empty result');
     $noPrereq=with_query(['sort'=>'no-prerequisite'],fn()=>page_courses_catalog());
-    ok(str_contains($noPrereq,'class="lp-course lp-rise"'),'the no-prerequisite criterion keeps courses that declare none');
+    ok(str_contains($noPrereq,'class="cc lp-rise"'),'the no-prerequisite criterion keeps courses that declare none');
 
     $combined=with_query(['q'=>'شماره','access'=>'paid','sort'=>'popular'],fn()=>page_courses_catalog());
     ok(str_contains($combined,'دورهٔ شماره 5'),'search, filter and order work together');
@@ -182,7 +182,7 @@ echo "\nthe discovery page features a curated, real selection\n";
 
     $GLOBALS['path']='courses';
     $html=with_query([],fn()=>page_courses());
-    ok(substr_count($html,'class="lp-course lp-rise"')===6,'the discovery page renders exactly the six featured cards');
+    ok(substr_count($html,'class="cc lp-rise"')===6,'the discovery page renders exactly the six featured cards');
     ok(!str_contains($html,'course-4'),'a course outside the selection is not on the discovery page');
     ok(str_contains($html,'>مسیرت رو انتخاب کن</h2>'),'the section carries the required title');
     ok(str_contains($html,'data-featured-track'),'the cards live in a horizontal track');
@@ -197,7 +197,7 @@ echo "\nthe track and the toolbar are styled and wired\n";
     $css=file_get_contents(ROOT.'/public/assets/landing.css');
     ok(preg_match('/\.courses-featured__track \{[^}]*overflow-x: auto/',$css)===1,'the track scrolls horizontally inside its section');
     ok(preg_match('/\.courses-featured__track \{[^}]*scroll-snap-type: x mandatory/',$css)===1,'the track snaps card by card');
-    ok(preg_match('/\.courses-featured__track \{[^}]*grid-auto-columns: minmax\(0, 100%\)/',$css)===1,'each card is seen whole in the same card style used elsewhere');
+    ok(preg_match('/\.courses-featured__track \{[^}]*grid-auto-columns: calc/',$css)===1,'several cards are visible at once on a wide screen');
     ok(str_contains($css,'.cf-nav__btn:disabled'),'the navigation controls show their disabled state');
     ok(str_contains($css,'.cpg__item.is-active'),'the current page has a visible state');
     ok(str_contains($css,'.cct__chip.is-active'),'the chosen option has a visible state');
@@ -219,7 +219,7 @@ echo "\nempty and error states are honest\n";
 {
     $none=with_query(['q'=>'ناموجود-هیچ'],fn()=>page_courses_catalog());
     ok(str_contains($none,'class="courses-empty"'),'an empty search shows a message');
-    ok(!str_contains($none,'class="lp-course lp-rise"'),'an empty search shows no fabricated cards');
+    ok(!str_contains($none,'class="cc lp-rise"'),'an empty search shows no fabricated cards');
     ok(str_contains($none,'پاک‌کردن همهٔ فیلترها'),'the empty state offers a way back');
     ok(str_contains($none,'href="'.h(url('courses/all')).'"'),'the way back is the clean catalogue');
     $error=render(fn()=>courses_catalog_error());
