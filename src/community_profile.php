@@ -45,10 +45,10 @@ function profile_top_projects(array $completions, int $limit): array {
 function profile_posts(int $userId, int $page=1): array {
     $page=max(1,$page);
     $perPage=PROFILE_ACTIVITY_PAGE_SIZE;
-    $total=(int)q("SELECT COUNT(*) FROM community_posts WHERE user_id=? AND status='published'",[$userId])->fetchColumn();
-    $rows=q("SELECT p.id,p.user_id,p.title,p.body,p.created_at,p.kind,p.category,u.name,u.profile_image
+    $total=(int)q("SELECT COUNT(*) FROM community_posts WHERE user_id=? AND status='published' AND deleted_at IS NULL",[$userId])->fetchColumn();
+    $rows=q("SELECT p.id,p.user_id,p.title,p.body,p.created_at,p.updated_at,p.kind,p.category,p.image,u.name,u.profile_image
         FROM community_posts p INNER JOIN users u ON u.id=p.user_id
-        WHERE p.user_id=? AND p.status='published'
+        WHERE p.user_id=? AND p.status='published' AND p.deleted_at IS NULL
         ORDER BY p.created_at DESC, p.id DESC LIMIT ".$perPage.' OFFSET '.min($page-1,10000)*$perPage,[$userId])->fetchAll();
     $posts=community_feed_hydrate($rows,0);
     return ['posts'=>$posts,'total'=>$total,'page'=>$page,'pages'=>max(1,(int)ceil($total/$perPage))];
@@ -64,7 +64,7 @@ function profile_posts(int $userId, int $page=1): array {
 function profile_replies(int $userId, int $page=1): array {
     $page=max(1,$page);
     $perPage=PROFILE_ACTIVITY_PAGE_SIZE;
-    $where="r.user_id=? AND r.deleted_at IS NULL AND p.status='published'";
+    $where="r.user_id=? AND r.deleted_at IS NULL AND p.status='published' AND p.deleted_at IS NULL";
     $total=(int)q('SELECT COUNT(*) FROM community_replies r INNER JOIN community_posts p ON p.id=r.post_id WHERE '.$where,[$userId])->fetchColumn();
     $rows=q('SELECT r.id,r.post_id,r.parent_id,r.body,r.created_at,r.updated_at,p.title AS post_title,p.kind AS post_kind,
         (SELECT substr(pr.body,1,160) FROM community_replies pr WHERE pr.id=r.parent_id) AS parent_body,
@@ -94,8 +94,8 @@ function profile_replies(int $userId, int $page=1): array {
 /** The three counters a profile header states, from stored rows only. */
 function profile_community_counts(int $userId): array {
     return [
-        'posts'=>(int)q("SELECT COUNT(*) FROM community_posts WHERE user_id=? AND status='published'",[$userId])->fetchColumn(),
-        'replies'=>(int)q('SELECT COUNT(*) FROM community_replies WHERE user_id=? AND deleted_at IS NULL',[$userId])->fetchColumn(),
+        'posts'=>(int)q("SELECT COUNT(*) FROM community_posts WHERE user_id=? AND status='published' AND deleted_at IS NULL",[$userId])->fetchColumn(),
+        'replies'=>(int)q('SELECT COUNT(*) FROM community_replies r INNER JOIN community_posts p ON p.id=r.post_id WHERE r.user_id=? AND r.deleted_at IS NULL AND p.status=? AND p.deleted_at IS NULL',[$userId,'published'])->fetchColumn(),
     ];
 }
 

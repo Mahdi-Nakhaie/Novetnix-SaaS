@@ -666,3 +666,8 @@
   .pf-member,
   .skill-stat--link { transition: none !important; }
 }
+
+/* ---- A post's picture and edit stamp on the profile ---------------------- */
+.pf-post__edited { display: inline-flex; align-items: center; padding: 0.05rem 0.5rem; border-radius: 999px; background: var(--brand-soft); color: var(--brand-2); font-size: 0.72rem; font-weight: 800; }
+.pf-post__figure { display: block; margin-block-start: 0.7rem; border-radius: 12px; overflow: hidden; border: 1px solid var(--pf-border); }
+.pf-post__figure img { display: block; inline-size: 100%; max-block-size: 260px; object-fit: cover; }

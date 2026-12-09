@@ -71,7 +71,7 @@ echo "the latest feed is ordered by publication, not by edit\n";
     q('UPDATE community_posts SET body=? WHERE id=?',['متن ویرایش‌شده و طولانی‌تر',$older]);
     $afterEdit=page_of('latest',0,null,null,time(),2);
     ok(ids($afterEdit['posts'])===[$newer,$middle],'editing an old post does not lift it');
-    ok(str_contains((string)file_get_contents(ROOT.'/src/community_feed.php'),'updated_at')===false,'the feed never orders by updated_at');
+    ok(preg_match('~ORDER\s+BY[^;]*updated_at~i',(string)file_get_contents(ROOT.'/src/community_feed.php'))!==1,'the feed never orders by updated_at');
 }
 
 echo "\na new post above the cursor does not shift the next page\n";
@@ -286,7 +286,7 @@ echo "\nthe page shell offers four real orderings and a real filter\n";
     ok(str_contains($html,'href="/community/feed?tab=popular&amp;category=ai"'),'a topic chip keeps the tab');
     ok(str_contains($html,'cf-chip__count'),'each topic states its real count');
     ok(str_contains($html,'href="/terms#community"'),'the rules link points at the community section');
-    ok(str_contains($signedIn,'href="/dashboard/community#create-post"'),'a signed-in member can reach the real create form');
+    ok(str_contains($signedIn,'href="/community/new"'),'a signed-in member can reach the real create form');
     ok(str_contains($signedIn,'href="/member/'.$viewer.'"'),'a signed-in member can open their own profile');
     ok(str_contains($html,'href="/login"'),'a guest is offered the login instead of a create form');
 }

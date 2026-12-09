@@ -124,7 +124,7 @@ function community_feed_request(array $query, ?array $viewer): array {
 /** Published posts per topic, so a category chip never advertises an empty filter. */
 function community_feed_category_counts(): array {
     $counts=array_fill_keys(array_keys(COMMUNITY_POST_CATEGORIES), 0);
-    foreach (q("SELECT category, COUNT(*) AS n FROM community_posts WHERE status='published' GROUP BY category")->fetchAll() as $row) {
+    foreach (q("SELECT category, COUNT(*) AS n FROM community_posts WHERE status='published' AND deleted_at IS NULL GROUP BY category")->fetchAll() as $row) {
         $key=(string)$row['category'];
         if (isset($counts[$key])) $counts[$key]=(int)$row['n'];
     }
@@ -248,6 +248,8 @@ function community_feed_hydrate(array $rows, int $viewerId, ?array $stats=null):
             'title'=>(string)$row['title'],
             'body'=>(string)$row['body'],
             'created_at'=>(string)$row['created_at'],
+            'updated_at'=>isset($row['updated_at']) && $row['updated_at']!==null ? (string)$row['updated_at'] : null,
+            'image'=>(string)($row['image'] ?? ''),
             'kind'=>isset(COMMUNITY_POST_KINDS[(string)$row['kind']]) ? (string)$row['kind'] : 'discussion',
             'category'=>isset(COMMUNITY_POST_CATEGORIES[(string)$row['category']]) ? (string)$row['category'] : 'general',
             'author_name'=>$name!=='' ? $name : 'عضو Noventix',
@@ -290,7 +292,7 @@ function community_feed_page(string $tab, int $viewerId, ?string $category, ?arr
         return $page;
     }
 
-    $where=["p.status='published'"];
+    $where=[community_post_visible_sql('p')];
     $params=[];
     if ($tab==='questions') $where[]="p.kind='question'";
     if ($category!==null) { $where[]='p.category=?'; $params[]=$category; }
@@ -302,7 +304,7 @@ function community_feed_page(string $tab, int $viewerId, ?string $category, ?arr
     // The feed never carries a phone number: the card shows the display name
     // and the avatar, and the fallback name is written here, not derived from
     // the account identifier.
-    $select='SELECT p.id,p.user_id,p.title,p.body,p.created_at,p.kind,p.category,u.name,u.profile_image FROM community_posts p JOIN users u ON u.id=p.user_id';
+    $select='SELECT p.id,p.user_id,p.title,p.body,p.created_at,p.updated_at,p.kind,p.category,p.image,u.name,u.profile_image FROM community_posts p JOIN users u ON u.id=p.user_id';
 
     if ($tab==='popular') {
         // Rank a bounded, recent window; a post older than the window is still
@@ -369,7 +371,7 @@ function community_feed_page(string $tab, int $viewerId, ?string $category, ?arr
  */
 function community_post_view_record(int $postId, int $viewerId): void {
     if ($postId<=0 || $viewerId<=0) return;
-    $visible=(bool)q("SELECT 1 FROM community_posts WHERE id=? AND status='published'", [$postId])->fetchColumn();
+    $visible=(bool)q("SELECT 1 FROM community_posts WHERE id=? AND status='published' AND deleted_at IS NULL", [$postId])->fetchColumn();
     if (!$visible) return;
     if (db()->getAttribute(PDO::ATTR_DRIVER_NAME)==='mysql') q('INSERT IGNORE INTO community_post_views(post_id,viewer_id) VALUES (?,?)', [$postId, $viewerId]);
     else q('INSERT OR IGNORE INTO community_post_views(post_id,viewer_id) VALUES (?,?)', [$postId, $viewerId]);
@@ -378,7 +380,7 @@ function community_post_view_record(int $postId, int $viewerId): void {
 /** A post the viewer is allowed to open, or null. */
 function community_post_for_view(int $postId): ?array {
     if ($postId<=0) return null;
-    $row=q("SELECT p.id,p.user_id,p.title,p.body,p.created_at,p.kind,p.category,u.name,u.phone,u.profile_image FROM community_posts p JOIN users u ON u.id=p.user_id WHERE p.id=? AND p.status='published'", [$postId])->fetch();
+    $row=q("SELECT p.id,p.user_id,p.title,p.body,p.created_at,p.updated_at,p.kind,p.category,p.image,u.name,u.phone,u.profile_image FROM community_posts p JOIN users u ON u.id=p.user_id WHERE p.id=? AND p.status='published' AND p.deleted_at IS NULL", [$postId])->fetch();
     return $row ?: null;
 }
 

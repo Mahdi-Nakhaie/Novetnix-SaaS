@@ -57,7 +57,7 @@ function notifications_support(int $userId,int $limit): array {
 }
 
 function notifications_comments(int $userId,int $limit): array {
-    $rows=q("SELECT r.id,r.post_id,r.body,r.created_at AS at,p.title,COALESCE(NULLIF(u.name,''),'عضو Noventix') AS name FROM community_replies r INNER JOIN community_posts p ON p.id=r.post_id INNER JOIN users u ON u.id=r.user_id WHERE p.user_id=? AND r.user_id<>? AND NOT EXISTS (SELECT 1 FROM notification_reads nr WHERE nr.user_id=? AND nr.kind='comment' AND nr.object_id=r.id) ORDER BY r.id DESC LIMIT ".max(1,min(50,$limit)),[$userId,$userId,$userId])->fetchAll();
+    $rows=q("SELECT r.id,r.post_id,r.body,r.created_at AS at,p.title,COALESCE(NULLIF(u.name,''),'عضو Noventix') AS name FROM community_replies r INNER JOIN community_posts p ON p.id=r.post_id INNER JOIN users u ON u.id=r.user_id WHERE p.user_id=? AND p.status='published' AND p.deleted_at IS NULL AND r.deleted_at IS NULL AND r.user_id<>? AND NOT EXISTS (SELECT 1 FROM notification_reads nr WHERE nr.user_id=? AND nr.kind='comment' AND nr.object_id=r.id) ORDER BY r.id DESC LIMIT ".max(1,min(50,$limit)),[$userId,$userId,$userId])->fetchAll();
     $items=[];
     foreach ($rows as $row) {
         $items[]=notification_item([
@@ -150,7 +150,7 @@ function notification_mark_read(int $userId,string $kind,int $objectId): bool {
             q('UPDATE ticket_replies SET read_at=? WHERE id=? AND read_at IS NULL',[support_now(),$objectId]);
             return true;
         case 'comment':
-            $owned=(bool)q('SELECT 1 FROM community_replies r INNER JOIN community_posts p ON p.id=r.post_id WHERE r.id=? AND p.user_id=? AND r.user_id<>?',[$objectId,$userId,$userId])->fetchColumn();
+            $owned=(bool)q('SELECT 1 FROM community_replies r INNER JOIN community_posts p ON p.id=r.post_id WHERE r.id=? AND p.user_id=? AND r.user_id<>? AND p.status=? AND p.deleted_at IS NULL',[$objectId,$userId,$userId,'published'])->fetchColumn();
             if (!$owned) return false;
             if (db()->getAttribute(PDO::ATTR_DRIVER_NAME)==='mysql') q("INSERT IGNORE INTO notification_reads(user_id,kind,object_id) VALUES (?,'comment',?)",[$userId,$objectId]);
             else q("INSERT OR IGNORE INTO notification_reads(user_id,kind,object_id) VALUES (?,'comment',?)",[$userId,$objectId]);
@@ -170,7 +170,7 @@ function notifications_mark_all_read(int $userId): int {
         $marked++;
     }
     $marked+=q("UPDATE ticket_replies SET read_at=? WHERE sender_type='admin' AND read_at IS NULL AND ticket_id IN (SELECT id FROM tickets WHERE user_id=?)",[$now,$userId])->rowCount();
-    $replies=q('SELECT r.id FROM community_replies r INNER JOIN community_posts p ON p.id=r.post_id WHERE p.user_id=? AND r.user_id<>? AND NOT EXISTS (SELECT 1 FROM notification_reads nr WHERE nr.user_id=? AND nr.kind=\'comment\' AND nr.object_id=r.id)',[$userId,$userId,$userId])->fetchAll(PDO::FETCH_COLUMN);
+    $replies=q('SELECT r.id FROM community_replies r INNER JOIN community_posts p ON p.id=r.post_id WHERE p.user_id=? AND p.status=? AND p.deleted_at IS NULL AND r.deleted_at IS NULL AND r.user_id<>? AND NOT EXISTS (SELECT 1 FROM notification_reads nr WHERE nr.user_id=? AND nr.kind=\'comment\' AND nr.object_id=r.id)',[$userId,'published',$userId,$userId])->fetchAll(PDO::FETCH_COLUMN);
     foreach ($replies as $replyId) {
         if (db()->getAttribute(PDO::ATTR_DRIVER_NAME)==='mysql') q("INSERT IGNORE INTO notification_reads(user_id,kind,object_id) VALUES (?,'comment',?)",[$userId,(int)$replyId]);
         else q("INSERT OR IGNORE INTO notification_reads(user_id,kind,object_id) VALUES (?,'comment',?)",[$userId,(int)$replyId]);

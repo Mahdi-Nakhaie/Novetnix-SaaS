@@ -183,6 +183,8 @@ function community_post_view(array $post, array $thread, ?array $viewer, int $to
     $categoryLabel=COMMUNITY_POST_CATEGORIES[$post['category']] ?? COMMUNITY_POST_CATEGORIES['general'];
     $ownPost=$viewer!==null && (int)$viewer['id']===(int)$post['user_id'];
     $canDeletePost=$viewer!==null && ($ownPost || ($viewer['role'] ?? '')==='admin');
+    $imageUrl=community_post_image_url((string)($post['image'] ?? ''));
+    $editedAt=trim((string)($post['updated_at'] ?? ''));
     $shown=count($thread['comments']);
     $remaining=max(0,$total-$shown);
 
@@ -204,11 +206,13 @@ function community_post_view(array $post, array $thread, ?array $viewer, int $to
         .'<div class="cp-post__identity"><a class="cp-post__author" href="'.h($profile).'">'.h($post['author_name']).'</a>'
         .'<span class="cp-post__level">سطح '.fa($level['level']).'</span></div>'
         .'<div class="cp-post__facts"><time datetime="'.h(str_replace(' ','T',$post['created_at']).'Z').'">'.h(jdate($post['created_at'])).'</time>'
+        .($editedAt!=='' ? '<span class="cp-post__edited" title="'.h(jdate($editedAt)).'">ویرایش‌شده</span>' : '')
         .'<span class="cp-post__kind'.($post['kind']==='question' ? ' is-question' : '').'">'.h($kindLabel).'</span>'
         .'<span class="cp-post__category">'.h($categoryLabel).'</span></div>'
         .'</header>'
         .'<h1 class="cp-post__title" id="cp-post-title">'.h($post['title']).'</h1>'
         .'<div class="cp-post__body">'.nl2br(h($post['body'])).'</div>'
+        .($imageUrl!==null ? '<figure class="cp-post__figure"><img src="'.h($imageUrl).'" alt="تصویر پست" loading="lazy" decoding="async"></figure>' : '')
         .'<footer class="cp-post__actions">';
 
     if ($viewer!==null) {
@@ -227,17 +231,43 @@ function community_post_view(array $post, array $thread, ?array $viewer, int $to
         .($post['views']>0 ? '<span class="cp-action cp-action--views">'.$eyeIcon.'<span>'.fa($post['views']).'</span></span>' : '')
         .'<a class="cp-action cp-action--jump" href="#cp-comments">رفتن به نظرات ←</a>';
 
+    if ($ownPost) {
+        $html.='<a class="cp-action cp-action--edit" href="'.h(url('community/post/'.$postId.'/edit')).'" data-cp-edit-toggle>ویرایش</a>';
+    }
     if ($canDeletePost) {
-        $html.='<details class="cp-post__delete"><summary class="cp-action cp-action--danger">حذف پست</summary>'
-            .'<form class="cp-delete__form" action="'.h(url('community/delete')).'" method="post">'
+        // The link is the no-script path: it opens a real confirmation page.
+        // The script turns the same click into the dialog below.
+        $html.='<a class="cp-action cp-action--danger" href="'.h(url('community/post/'.$postId.'/delete')).'" data-cp-delete-open>حذف پست</a>';
+    }
+    $html.='</footer></div></article>';
+
+    // The author's edit form, in place: the post page never needs a reload to
+    // save an edit. It posts to the same service as the full edit page.
+    if ($ownPost) {
+        $html.='<form class="cp-post-edit" action="'.h(url('community/post-update')).'" method="post" enctype="multipart/form-data" data-cp-form="post-edit" hidden>'
+            .'<input type="hidden" name="csrf" value="'.h(csrf()).'">'
+            .'<input type="hidden" name="post_id" value="'.$postId.'">'
+            .'<input type="hidden" name="return_to" value="community/post/'.$postId.'">'
+            .'<div class="cp-post-edit__head"><h2>ویرایش پست</h2><a class="cp-post-edit__page" href="'.h(url('community/post/'.$postId.'/edit')).'">باز کردن صفحهٔ کامل ویرایش ←</a></div>'
+            .community_compose_fields($post,[],true,$viewer)
+            .'<div class="cp-post-edit__actions"><button type="submit" class="cp-btn cp-btn--primary" data-cp-submit>ذخیرهٔ تغییرات</button>'
+            .'<button type="button" class="cp-btn cp-btn--ghost" data-cp-edit-cancel>لغو</button></div>'
+            .'<p class="cp-field-error" data-cp-error role="alert"></p></form>';
+    }
+
+    if ($canDeletePost) {
+        $html.='<dialog class="cp-dialog" data-cp-delete-dialog aria-labelledby="cp-delete-title">'
+            .'<div class="cp-dialog__body"><h2 id="cp-delete-title">حذف پست</h2>'
+            .'<p class="cp-dialog__name">«'.h($post['title']).'»</p>'
+            .'<p>پست از فید انجمن، فید دنبال‌شده‌ها و پروفایل خارج می‌شود. نظرات و پاسخ‌ها برای حفظ گفت‌وگو می‌مانند.</p>'
+            .'<div class="cp-dialog__actions"><form action="'.h(url('community/delete')).'" method="post">'
             .'<input type="hidden" name="csrf" value="'.h(csrf()).'">'
             .'<input type="hidden" name="post_id" value="'.$postId.'">'
             .'<input type="hidden" name="return_to" value="community/feed">'
-            .'<p>این پست و همهٔ نظرات آن حذف می‌شوند. این کار برگشت‌پذیر نیست.</p>'
-            .'<label class="cp-confirm"><input type="checkbox" name="confirm" value="delete" required> حذف پست و نظرات را تأیید می‌کنم</label>'
-            .'<button type="submit" class="cp-btn cp-btn--danger cp-btn--sm">حذف نهایی پست</button></form></details>';
+            .'<input type="hidden" name="confirm" value="delete">'
+            .'<button type="submit" class="cp-btn cp-btn--danger">حذف پست</button></form>'
+            .'<button type="button" class="cp-btn cp-btn--ghost" data-cp-delete-cancel>لغو</button></div></div></dialog>';
     }
-    $html.='</footer></div></article>';
 
     // The comment section.
     $html.='<section class="cp-comments" id="cp-comments" aria-labelledby="cp-comments-title">'

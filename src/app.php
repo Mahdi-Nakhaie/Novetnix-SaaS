@@ -34,6 +34,8 @@ require_once __DIR__.'/support_api.php';
 require_once __DIR__.'/community_shared.php';
 require_once __DIR__.'/community_feed.php';
 require_once __DIR__.'/community_post.php';
+require_once __DIR__.'/community_compose.php';
+require_once __DIR__.'/community_compose_views.php';
 require_once __DIR__.'/community_follow.php';
 require_once __DIR__.'/community_profile.php';
 require_once __DIR__.'/profile_views.php';
@@ -781,25 +783,79 @@ function handle_post(string $path): void {
         catch (InvalidArgumentException $e) { flash($e->getMessage(),'error'); redirect('project/'.$index); }
         redirect('dashboard/workspace/'.$workspaceId);
     }
-    if ($path==='community/create' || $path==='community/reply') {
+    // A plain reply on a post, kept for an old form; the post page's own thread
+    // writes through community/comment-add.
+    if ($path==='community/reply') {
         $body=trim((string)($_POST['body'] ?? ''));
         if (mb_strlen($body)<10 || mb_strlen($body)>5000) { flash('متن باید بین ۱۰ تا ۵۰۰۰ نویسه باشد.','error'); redirect('dashboard/community'); }
-        if ($path==='community/create') {
-            $title=trim((string)($_POST['title'] ?? ''));
-            if (mb_strlen($title)<5 || mb_strlen($title)>180) { flash('عنوان باید بین ۵ تا ۱۸۰ نویسه باشد.','error'); redirect('dashboard/community'); }
-            // The kind is chosen here and stored, never guessed from the text
-            // later: the questions feed reads this column and nothing else.
-            $kind=(string)($_POST['kind'] ?? 'discussion');
-            if (!isset(COMMUNITY_POST_KINDS[$kind])) $kind='discussion';
-            $category=(string)($_POST['category'] ?? 'general');
-            if (!isset(COMMUNITY_POST_CATEGORIES[$category])) $category='general';
-            q("INSERT INTO community_posts(user_id,title,body,kind,category,status) VALUES (?,?,?,?,?,'published')",[$u['id'],$title,$body,$kind,$category]);
-        } else {
-            $id=filter_var($_POST['post_id'] ?? '',FILTER_VALIDATE_INT);
-            if (!$id || !q("SELECT id FROM community_posts WHERE id=? AND status='published'",[$id])->fetch()) { http_response_code(404); exit; }
-            q('INSERT INTO community_replies(post_id,user_id,body) VALUES (?,?,?)',[$id,$u['id'],$body]);
+        $id=filter_var($_POST['post_id'] ?? '',FILTER_VALIDATE_INT);
+        if (!$id || !q("SELECT id FROM community_posts WHERE id=? AND status='published' AND deleted_at IS NULL",[$id])->fetch()) { http_response_code(404); exit; }
+        q('INSERT INTO community_replies(post_id,user_id,body) VALUES (?,?,?)',[$id,$u['id'],$body]);
+        flash('پاسخ شما در انجمن ثبت شد.'); redirect('community/post/'.(int)$id);
+    }
+    // Publishing. The service owns every rule — the limits, the rate, the
+    // account state and the duplicate key — so a hand-crafted request meets
+    // exactly what the form meets. A refusal re-renders the form with what the
+    // author typed, so nothing is lost.
+    if ($path==='community/create') {
+        try {
+            $created=community_post_create((int)$u['id'],$_POST,community_post_image_upload($_FILES['image'] ?? null));
+        } catch (CommunityPostError $e) {
+            http_response_code(in_array($e->status,[401,403,429],true) ? $e->status : 422);
+            head_page('ایجاد پست جدید',''); notice();
+            echo community_compose_view(null,$u,$_POST,$e->fields,$e->getMessage(),$e->status);
+            foot_page();
+            exit;
         }
-        flash('پیام شما در انجمن ثبت شد.'); redirect($path==='community/reply' && isset($_POST['post_id']) ? 'community/post/'.(int)$_POST['post_id'] : 'dashboard/community');
+        flash($created['duplicate'] ? 'این پست قبلاً ثبت شده بود؛ همان پست باز شد.' : 'پست شما منتشر شد و در فید انجمن دیده می‌شود.');
+        redirect('community/post/'.$created['id']);
+    }
+    // Saving an edit. The post page's inline form asks for JSON and updates the
+    // page in place; the full edit page posts normally and returns to the post.
+    if ($path==='community/post-update') {
+        $postId=(int)(filter_var($_POST['post_id'] ?? '',FILTER_VALIDATE_INT) ?: 0);
+        $ajax=(($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '')==='community-post-edit');
+        try {
+            $updated=community_post_update((int)$u['id'],$postId,$_POST,community_post_image_upload($_FILES['image'] ?? null),!empty($_POST['remove_image']));
+        } catch (CommunityPostError $e) {
+            if ($ajax) {
+                http_response_code($e->status);
+                header('Content-Type: application/json; charset=utf-8');
+                echo json_encode(['ok'=>false,'error'=>$e->getMessage(),'fields'=>$e->fields],JSON_UNESCAPED_UNICODE);
+                exit;
+            }
+            http_response_code(in_array($e->status,[401,403,410],true) ? $e->status : 422);
+            $row=community_post_row($postId);
+            head_page('ویرایش پست',''); notice();
+            echo $row!==null
+                ? community_compose_view($row,$u,array_merge($row,$_POST),$e->fields,$e->getMessage(),$e->status)
+                : community_compose_error_view('این پست قابل ویرایش نیست',$e->getMessage(),'community/feed','بازگشت به فید');
+            foot_page();
+            exit;
+        }
+        $post=$updated['post'];
+        if ($ajax) {
+            $kindLabel=COMMUNITY_POST_KINDS[$post['kind']] ?? COMMUNITY_POST_KINDS['discussion'];
+            $categoryLabel=COMMUNITY_POST_CATEGORIES[$post['category']] ?? COMMUNITY_POST_CATEGORIES['general'];
+            $imageUrl=community_post_image_url((string)$post['image']);
+            header('Content-Type: application/json; charset=utf-8');
+            echo json_encode([
+                'ok'=>true,
+                'title'=>(string)$post['title'],
+                'body_html'=>nl2br(h((string)$post['body'])),
+                'kind'=>(string)$post['kind'],
+                'kind_label'=>$kindLabel,
+                'is_question'=>$post['kind']==='question',
+                'category'=>(string)$post['category'],
+                'category_label'=>$categoryLabel,
+                'image_html'=>$imageUrl!==null ? '<figure class="cp-post__figure"><img src="'.h($imageUrl).'" alt="تصویر پست" loading="lazy" decoding="async"></figure>' : '',
+                'updated_label'=>$post['updated_at']!==null ? 'ویرایش‌شده' : '',
+                'updated_title'=>$post['updated_at']!==null ? jdate((string)$post['updated_at']) : '',
+            ],JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+        flash('تغییرات پست ذخیره شد.');
+        redirect('community/post/'.$postId);
     }
     if ($path==='admin/activate') {
         require_admin();
@@ -980,18 +1036,17 @@ function handle_post(string $path): void {
     }
     if ($path==='community/delete') {
         $id=filter_var($_POST['post_id'] ?? '',FILTER_VALIDATE_INT);
-        $target=($_POST['return_to'] ?? '')==='community' ? 'community' : 'dashboard/community';
         if (!$id || ($_POST['confirm'] ?? '')!=='delete') { http_response_code(422); exit('حذف پست را تأیید کنید.'); }
-        $pdo=db(); $pdo->beginTransaction();
-        try {
-            $post=q('SELECT user_id FROM community_posts WHERE id=?'.($pdo->getAttribute(PDO::ATTR_DRIVER_NAME)==='mysql'?' FOR UPDATE':''),[$id])->fetch();
-            if (!$post || ((int)$post['user_id']!==(int)$u['id'] && $u['role']!=='admin')) { $pdo->rollBack(); http_response_code(404); exit; }
-            q('DELETE FROM post_reactions WHERE post_id=?',[$id]);
-            q('DELETE FROM community_replies WHERE post_id=?',[$id]);
-            q('DELETE FROM community_posts WHERE id=?',[$id]);
-            $pdo->commit();
-        } catch (Throwable $e) { if ($pdo->inTransaction()) $pdo->rollBack(); throw $e; }
-        flash('پست و پاسخ‌های آن حذف شد.'); redirect($target);
+        // A soft removal: the row and its comments stay, every public read
+        // stops returning it, and the author may not reach it again.
+        try { community_post_soft_delete((int)$u['id'],(int)$id,($u['role'] ?? '')==='admin'); }
+        catch (CommunityPostError $e) { http_response_code($e->status); exit($e->getMessage()); }
+        flash('پست از انجمن حذف شد.');
+        $target=community_return_path($_POST['return_to'] ?? 'community/feed');
+        // A removed post has no page left to return to; the feed is the honest
+        // destination when the form was posted from the post itself.
+        if (str_starts_with($target,'community/post/')) $target='community/feed';
+        redirect($target);
     }
     if ($path==='account/delete') {
         if (($_POST['confirmation'] ?? '')!=='حذف حساب') { flash('برای تأیید، عبارت «حذف حساب» را وارد کنید.','error'); redirect('dashboard/profile'); }

@@ -39,7 +39,7 @@ final class CommunityThreadError extends RuntimeException {
 /** One published post with its author, counters and the viewer's own state. */
 function community_post_detail(int $postId, ?array $viewer): ?array {
     if ($postId<=0) return null;
-    $row=q("SELECT p.id,p.user_id,p.title,p.body,p.created_at,p.kind,p.category,u.name,u.profile_image FROM community_posts p JOIN users u ON u.id=p.user_id WHERE p.id=? AND p.status='published'",[$postId])->fetch();
+    $row=q("SELECT p.id,p.user_id,p.title,p.body,p.created_at,p.updated_at,p.kind,p.category,p.image,u.name,u.profile_image FROM community_posts p JOIN users u ON u.id=p.user_id WHERE p.id=? AND p.status='published' AND p.deleted_at IS NULL",[$postId])->fetch();
     if (!$row) return null;
     $viewerId=$viewer ? (int)$viewer['id'] : 0;
     $posts=community_feed_hydrate([$row],$viewerId);
@@ -189,7 +189,7 @@ function community_comment_body(mixed $raw): string {
 
 /** The post a write targets, or an error the caller can answer with. */
 function community_post_published(int $postId): array {
-    $post=q("SELECT id,user_id,title FROM community_posts WHERE id=? AND status='published'",[$postId])->fetch();
+    $post=q("SELECT id,user_id,title FROM community_posts WHERE id=? AND status='published' AND deleted_at IS NULL",[$postId])->fetch();
     if (!$post) throw new CommunityThreadError('این پست پیدا نشد یا دیگر در دسترس نیست.',404);
     return $post;
 }

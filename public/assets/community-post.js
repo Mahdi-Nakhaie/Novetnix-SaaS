@@ -413,4 +413,130 @@
       })
       .catch(function (error) { say(error.message, true); });
   });
+
+  // ---------------------------------------------------------------------
+  // The author's own post: the edit form in place and the delete dialog.
+  // Both have a no-script path — the edit link opens a real page and the
+  // delete link opens a real confirmation page.
+  // ---------------------------------------------------------------------
+  var editForm = page.querySelector('form[data-cp-form="post-edit"]');
+  var deleteDialog = page.querySelector("[data-cp-delete-dialog]");
+
+  function editCounts() {
+    if (!editForm) return;
+    [["[data-cq-title]", "title"], ["[data-cq-body]", "body"]].forEach(function (pair) {
+      var input = editForm.querySelector(pair[0]);
+      var out = editForm.querySelector('[data-cq-count-for="' + pair[1] + '"]');
+      if (input && out) out.textContent = fa(input.value.length);
+    });
+  }
+
+  if (editForm) {
+    editCounts();
+    editForm.addEventListener("input", editCounts);
+    var imageInput = editForm.querySelector("[data-cq-image]");
+    var imageName = editForm.querySelector("[data-cq-image-name]");
+    if (imageInput && imageName) {
+      imageInput.addEventListener("change", function () {
+        var file = imageInput.files && imageInput.files[0];
+        imageName.textContent = file ? "· " + file.name : "";
+      });
+    }
+    editForm.querySelectorAll(".cq-kind input").forEach(function (radio) {
+      radio.addEventListener("change", function () {
+        editForm.querySelectorAll(".cq-kind").forEach(function (label) {
+          label.classList.toggle("is-active", label.contains(radio) && radio.checked);
+        });
+      });
+    });
+  }
+
+  page.addEventListener("click", function (event) {
+    var editToggle = event.target.closest("[data-cp-edit-toggle]");
+    if (editToggle) {
+      // No form means this page is not the author's view: follow the link.
+      if (!editForm) return;
+      event.preventDefault();
+      editForm.hidden = false;
+      var first = editForm.querySelector("[data-cq-title]");
+      if (first) first.focus();
+      editForm.scrollIntoView({ behavior: "smooth", block: "center" });
+      return;
+    }
+    var cancelEdit = event.target.closest("[data-cp-edit-cancel]");
+    if (cancelEdit) {
+      if (editForm) { editForm.hidden = true; fieldError(editForm, ""); }
+      return;
+    }
+    var openDelete = event.target.closest("[data-cp-delete-open]");
+    if (openDelete && deleteDialog && typeof deleteDialog.showModal === "function") {
+      event.preventDefault();
+      deleteDialog.showModal();
+      return;
+    }
+    var cancelDelete = event.target.closest("[data-cp-delete-cancel]");
+    if (cancelDelete && deleteDialog) deleteDialog.close();
+  });
+
+  if (editForm) {
+    editForm.addEventListener("submit", function (event) {
+      event.preventDefault();
+      if (editForm.getAttribute("data-sent") === "1") return;
+      editForm.setAttribute("data-sent", "1");
+      setBusy(editForm, true);
+      fieldError(editForm, "");
+      fetch(editForm.action, {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "X-Requested-With": "community-post-edit" },
+        body: new FormData(editForm)
+      })
+        .then(function (response) {
+          return response.json().catch(function () { return { ok: false, error: "پاسخ سرور خوانده نشد." }; })
+            .then(function (json) {
+              if (!response.ok || !json.ok) throw new Error(json.error || "ذخیره انجام نشد.");
+              return json;
+            });
+        })
+        .then(function (json) {
+          var title = page.querySelector(".cp-post__title");
+          if (title) title.textContent = json.title;
+          var body = page.querySelector(".cp-post__body");
+          if (body) body.innerHTML = json.body_html;
+          var kind = page.querySelector(".cp-post__kind");
+          if (kind) { kind.textContent = json.kind_label; kind.classList.toggle("is-question", !!json.is_question); }
+          var category = page.querySelector(".cp-post__category");
+          if (category) category.textContent = json.category_label;
+          var facts = page.querySelector(".cp-post__facts");
+          var stamp = facts ? facts.querySelector(".cp-post__edited") : null;
+          if (json.updated_label) {
+            if (!stamp && facts) {
+              stamp = document.createElement("span");
+              stamp.className = "cp-post__edited";
+              facts.insertBefore(stamp, facts.children[1] || null);
+            }
+            if (stamp) { stamp.textContent = json.updated_label; stamp.title = json.updated_title; }
+          }
+          var oldFigure = page.querySelector(".cp-post__figure");
+          if (oldFigure) oldFigure.remove();
+          if (json.image_html) {
+            var holder = document.createElement("div");
+            holder.innerHTML = json.image_html;
+            var figure = holder.firstElementChild;
+            var bodyNode = page.querySelector(".cp-post__body");
+            if (figure && bodyNode && bodyNode.parentNode) bodyNode.parentNode.insertBefore(figure, bodyNode.nextSibling);
+          }
+          editForm.hidden = true;
+          editForm.removeAttribute("data-sent");
+          setBusy(editForm, false);
+          say("تغییرات پست ذخیره شد.");
+        })
+        .catch(function (error) {
+          editForm.removeAttribute("data-sent");
+          setBusy(editForm, false);
+          fieldError(editForm, error.message);
+          say(error.message, true);
+        });
+    });
+  }
 })();

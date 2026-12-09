@@ -1,3 +1,4 @@
+import json
 import pathlib
 import sqlite3
 import unittest
@@ -40,6 +41,65 @@ class CommunityAccountsHttpTests(unittest.TestCase):
             connection.execute('PRAGMA foreign_keys=ON')
             return connection.execute('INSERT INTO ' + table + '(' + ','.join(values) + ') VALUES (' + ','.join('?' for _ in values) + ')', tuple(values.values())).lastrowid
 
+    def test_post_composer_create_edit_and_soft_delete(self):
+        # The composer is a real page behind the session, and its form is the
+        # only way in: a guest is sent to sign in and comes back.
+        guest = test_release.Client(self.base)
+        status, headers, _ = guest.request('/community/new')
+        self.assertEqual(status, 303)
+        self.assertIn('/login', headers['Location'])
+        status, _, page = self.author.request('/community/new')
+        self.assertEqual(status, 200)
+        self.assertIn('class="cq-form"', page)
+        self.assertIn('name="request_key"', page)
+        self.assertIn('name="csrf"', page)
+
+        key = 'a' * 32
+        data = {'title': 'پست تازه از فرم', 'body': 'متن کامل پست تازه برای آزمون مسیر.', 'kind': 'question', 'category': 'ai', 'request_key': key}
+        status, headers, _ = self.author.post('/community/create', data)
+        self.assertEqual(status, 303)
+        self.assertRegex(headers['Location'], r'^/community/post/\d+$')
+        post_id = int(headers['Location'].rsplit('/', 1)[1])
+        self.assertEqual(len(self.rows('SELECT id FROM community_posts WHERE id=?', (post_id,))), 1)
+        self.assertEqual(self.rows('SELECT user_id,status FROM community_posts WHERE id=?', (post_id,))[0], (self.uid, 'published'))
+        # The same request key is a retry, not a second post.
+        self.author.post('/community/create', data)
+        self.assertEqual(len(self.rows('SELECT id FROM community_posts WHERE title=?', ('پست تازه از فرم',))), 1)
+        # A refused post keeps the form on the page with what was typed.
+        status, _, refused = self.author.post('/community/create', {'title': '', 'body': '', 'kind': 'discussion', 'category': 'general', 'request_key': 'b' * 32})
+        self.assertEqual(status, 422)
+        self.assertIn('class="cq-form"', refused)
+
+        status, _, page = self.author.request(f'/community/post/{post_id}/edit')
+        self.assertEqual(status, 200)
+        self.assertIn('value="پست تازه از فرم"', page)
+        self.assertEqual(self.other.request(f'/community/post/{post_id}/edit')[0], 403)
+        self.assertEqual(self.other.request(f'/community/post/{post_id}/delete')[0], 404)
+
+        # The post page's inline form answers JSON and saves the row.
+        payload = {'post_id': post_id, 'title': 'عنوان تازه از فرم', 'body': 'متن ویرایش‌شده کامل است.', 'kind': 'discussion', 'category': 'programming', 'csrf': self.author.csrf}
+        status, _, body = self.author.request('/community/post-update', payload, headers={'X-Requested-With': 'community-post-edit'})
+        self.assertEqual(status, 200)
+        answer = json.loads(body)
+        self.assertTrue(answer['ok'])
+        self.assertEqual(answer['title'], 'عنوان تازه از فرم')
+        self.assertEqual(self.rows('SELECT title,kind,category FROM community_posts WHERE id=?', (post_id,))[0], ('عنوان تازه از فرم', 'discussion', 'programming'))
+        self.assertIsNotNone(self.rows('SELECT updated_at FROM community_posts WHERE id=?', (post_id,))[0][0])
+        # Another member cannot save an edit through the same endpoint.
+        self.other.request('/community/feed')
+        stolen = dict(payload, csrf=self.other.csrf, title='دستکاری عنوان')
+        status, _, body = self.other.request('/community/post-update', stolen, headers={'X-Requested-With': 'community-post-edit'})
+        self.assertEqual(status, 403)
+        self.assertFalse(json.loads(body)['ok'])
+        self.assertEqual(self.rows('SELECT title FROM community_posts WHERE id=?', (post_id,))[0][0], 'عنوان تازه از فرم')
+
+        status, _, confirm = self.author.request(f'/community/post/{post_id}/delete')
+        self.assertEqual(status, 200)
+        self.assertIn('عنوان تازه از فرم', confirm)
+        self.assertEqual(self.author.post('/community/delete', {'post_id': post_id, 'confirm': 'delete', 'return_to': 'community'})[0], 303)
+        self.assertIsNotNone(self.rows('SELECT deleted_at FROM community_posts WHERE id=?', (post_id,))[0][0])
+        self.assertEqual(self.author.request(f'/community/post/{post_id}')[0], 404)
+
     def test_hearts_persist_and_toggle_in_the_forum_feed(self):
         # The feed lives in the panel now: /community is the landing page and
         # renders no post, so the heart only appears where the posts do.
@@ -66,20 +126,28 @@ class CommunityAccountsHttpTests(unittest.TestCase):
 
     def test_post_deletion_authorization_confirmation_and_cleanup(self):
         data = {'post_id': self.post, 'confirm': 'delete', 'return_to': 'community'}
-        self.assertEqual(self.other.post('/community/delete', data)[0], 404)
+        # Another member cannot remove the post; a removal without its explicit
+        # confirmation, without the CSRF token or by GET is refused.
+        self.assertEqual(self.other.post('/community/delete', data)[0], 403)
         self.assertEqual(self.author.post('/community/delete', {'post_id': self.post})[0], 422)
         self.assertEqual(self.author.request('/community/delete', data)[0], 419)
         self.assertNotEqual(self.author.request('/community/delete?post_id=' + str(self.post))[0], 303)
         self.assertTrue(self.rows('SELECT id FROM community_posts WHERE id=?', (self.post,)))
         self.author.post('/community/react', {'post_id': self.post, 'kind': 'like'})
         self.assertEqual(self.author.post('/community/delete', data)[1]['Location'], '/community')
-        for table in ('community_replies', 'post_reactions'):
-            self.assertFalse(self.rows('SELECT * FROM ' + table + ' WHERE post_id=?', (self.post,)))
-        self.assertFalse(self.rows('SELECT id FROM community_posts WHERE id=?', (self.post,)))
+        # A soft removal: the row stays so its comments keep their parent, the
+        # reactions stay for the record, and the post is marked as removed.
+        row = self.rows('SELECT deleted_at,deleted_by FROM community_posts WHERE id=?', (self.post,))
+        self.assertEqual(len(row), 1)
+        self.assertIsNotNone(row[0][0])
+        self.assertEqual(row[0][1], self.uid)
+        self.assertTrue(self.rows('SELECT * FROM post_reactions WHERE post_id=?', (self.post,)))
+        # The removed post is no longer a public page.
+        self.assertEqual(self.author.request('/community/post/' + str(self.post))[0], 404)
         self.assertTrue(self.rows('SELECT id FROM community_posts WHERE id=?', (self.kept,)))
         admin = self.admin()
         self.assertEqual(admin.post('/community/delete', dict(data, post_id=self.kept))[0], 303)
-        self.assertFalse(self.rows('SELECT id FROM community_posts WHERE id=?', (self.kept,)))
+        self.assertIsNotNone(self.rows('SELECT deleted_at FROM community_posts WHERE id=?', (self.kept,))[0][0])
 
     def test_account_requires_password_phrase_csrf_and_disallows_admin(self):
         data = {'password': 'FixturePass123', 'confirmation': 'حذف حساب'}

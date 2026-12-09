@@ -34,6 +34,7 @@ function community_feed_card(array $post, ?array $viewer, string $returnTo): str
     $initial=mb_substr((string)$post['author_name'], 0, 1);
     $level=skill_level((int)$post['author_xp']);
     $ownPost=$viewer!==null && (int)$viewer['id']===$authorId;
+    $imageUrl=community_post_image_url((string)($post['image'] ?? ''));
     $kindLabel=COMMUNITY_POST_KINDS[$post['kind']] ?? COMMUNITY_POST_KINDS['discussion'];
     $categoryLabel=COMMUNITY_POST_CATEGORIES[$post['category']] ?? COMMUNITY_POST_CATEGORIES['general'];
 
@@ -50,9 +51,11 @@ function community_feed_card(array $post, ?array $viewer, string $returnTo): str
         .'<a class="cf-post__author" href="'.h($profile).'">'.h($post['author_name']).'</a>'
         .'<span class="cf-post__level">سطح '.fa($level['level']).'</span>'
         .'<time class="cf-post__date" datetime="'.h(str_replace(' ', 'T', $post['created_at']).'Z').'">'.h(community_feed_relative_time($post['created_at'])).'</time>'
+        .(!empty($post['updated_at']) ? '<span class="cf-post__edited">ویرایش‌شده</span>' : '')
         .'</header>'
         .'<h2 class="cf-post__title"><a href="'.h($full).'" data-no-spa>'.h($post['title']).'</a></h2>'
         .'<p class="cf-post__body">'.h(community_feed_preview($post['body'])).'</p>'
+        .($imageUrl!==null ? '<a class="cf-post__figure" href="'.h($full).'" data-no-spa><img src="'.h($imageUrl).'" alt="تصویر پست" loading="lazy" decoding="async"></a>' : '')
         .'<div class="cf-post__tags">'
         .'<span class="cf-post__kind'.($post['kind']==='question' ? ' is-question' : '').'">'.h($kindLabel).'</span>'
         .'<span class="cf-post__category">'.h($categoryLabel).'</span>'
@@ -82,6 +85,13 @@ function community_feed_card(array $post, ?array $viewer, string $returnTo): str
             'name'=>$post['author_name'],
             'following'=>!empty($post['following']),
         ],$viewer,$returnTo,'sm').'</div>';
+    } elseif ($ownPost) {
+        // The author's own actions, and only the two that exist: an edit page
+        // and the delete confirmation. No report control is shown because the
+        // product has no report system yet.
+        $html.='<span class="cf-owner">'
+            .'<a class="cf-action cf-action--edit" href="'.h(url('community/post/'.$id.'/edit')).'">ویرایش</a>'
+            .'<a class="cf-action cf-action--danger" href="'.h(url('community/post/'.$id.'/delete')).'">حذف</a></span>';
     }
 
     $html.='<a class="cf-post__open" href="'.h($full).'" data-no-spa>مشاهدهٔ کامل پست ←</a>'
@@ -111,7 +121,7 @@ function community_feed_state(array $page, array $request, ?array $viewer): stri
             return '<div class="cf-state"><span class="cf-state__mark" aria-hidden="true">◇</span><h2>هنوز پستی '.$what.' نیست</h2>'
                 .'<p>می‌توانید فیلتر را بردارید یا خودتان اولین گفت‌وگو را در این موضوع شروع کنید.</p>'
                 .'<div class="cf-state__actions"><a class="cf-state__btn" href="'.h(community_feed_url($tab)).'">برداشتن فیلتر</a>'
-                .($viewer!==null ? '<a class="cf-state__link" href="'.h(url('dashboard/community')).'#create-post">نوشتن پست ←</a>' : '').'</div></div>';
+                .($viewer!==null ? '<a class="cf-state__link" href="'.h(url('community/new')).'">نوشتن پست ←</a>' : '').'</div></div>';
         case 'end':
             return '<div class="cf-state cf-state--end"><h2>به انتهای فید رسیدید</h2><p>پست تازه‌ای برای نمایش نیست؛ می‌توانید به ابتدای فید برگردید.</p>'
                 .'<a class="cf-state__btn" href="'.h(community_feed_url($tab, $request['category'])).'">بازگشت به ابتدا ←</a></div>';
@@ -122,12 +132,12 @@ function community_feed_state(array $page, array $request, ?array $viewer): stri
             if ($tab==='questions') {
                 return '<div class="cf-state"><span class="cf-state__mark" aria-hidden="true">◇</span><h2>هنوز پرسشی ثبت نشده است</h2>'
                     .'<p>وقتی پرسشی با نوع «پرسش» منتشر شود، در همین فید نمایش داده می‌شود. می‌توانید اولین پرسش را خودتان بپرسید.</p>'
-                    .($viewer!==null ? '<a class="cf-state__btn" href="'.h(url('dashboard/community')).'#create-post">پرسیدن اولین سؤال ←</a>' : '<a class="cf-state__btn" href="'.h(url('login')).'">ورود و پرسیدن ←</a>')
+                    .($viewer!==null ? '<a class="cf-state__btn" href="'.h(url('community/new')).'">پرسیدن اولین سؤال ←</a>' : '<a class="cf-state__btn" href="'.h(url('login')).'">ورود و پرسیدن ←</a>')
                     .'</div>';
             }
             return '<div class="cf-state"><span class="cf-state__mark" aria-hidden="true">◇</span><h2>هنوز گفت‌وگویی ثبت نشده است</h2>'
                 .'<p>اولین پرسش یا تجربه را شما شروع کنید؛ هر پستی که منتشر می‌شود، مسیر یک نفر دیگر را روشن می‌کند.</p>'
-                .($viewer!==null ? '<a class="cf-state__btn" href="'.h(url('dashboard/community')).'#create-post">نوشتن اولین پست ←</a>' : '<a class="cf-state__btn" href="'.h(url('login')).'">ورود و مشارکت ←</a>')
+                .($viewer!==null ? '<a class="cf-state__btn" href="'.h(url('community/new')).'">نوشتن اولین پست ←</a>' : '<a class="cf-state__btn" href="'.h(url('login')).'">ورود و مشارکت ←</a>')
                 .'</div>';
     }
 }
@@ -154,7 +164,7 @@ function community_feed_view(array $request, array $page, ?array $viewer, array 
         .'<div class="cf-header__copy"><h1>فید انجمن</h1></div>'
         .'<div class="cf-header__actions">'
         .($signedIn
-            ? '<a class="cf-btn cf-btn--primary" href="'.h(url('dashboard/community')).'#create-post">ایجاد پست</a>'
+            ? '<a class="cf-btn cf-btn--primary" href="'.h(url('community/new')).'">ایجاد پست</a>'
             : '<a class="cf-btn cf-btn--primary" href="'.h(url('login')).'">ورود برای مشارکت</a>')
         .'<a class="cf-btn cf-btn--ghost" href="'.h(url('terms').'#community').'">قوانین انجمن</a>'
         .($signedIn

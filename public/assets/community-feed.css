@@ -611,3 +611,12 @@
   .cf-skeleton__avatar,
   .cf-skeleton__bubble { animation: none; }
 }
+
+/* ---- The author's own card: picture and the two real actions -------------- */
+.cf-post__figure { display: block; margin-block-start: 0.8rem; border-radius: 14px; overflow: hidden; border: 1px solid rgba(40, 18, 62, 0.10); }
+.cf-post__figure img { display: block; inline-size: 100%; max-block-size: 340px; object-fit: cover; }
+.cf-owner { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.25rem; margin-inline-start: auto; }
+.cf-action--edit { color: var(--brand-2, #4E087F); }
+.cf-action--edit:hover { background: var(--brand-soft, #F3EAF9); color: var(--brand-2, #4E087F); }
+.cf-action--danger { color: #a3231f; }
+.cf-action--danger:hover { background: rgba(163, 35, 31, 0.08); color: #8d1e1a; }

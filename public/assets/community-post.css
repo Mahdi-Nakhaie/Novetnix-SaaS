@@ -758,3 +758,73 @@
     animation: none !important;
   }
 }
+
+/* ---- The author's own post: picture, edit stamp, in-place edit, dialog ---- */
+.cp-post__edited,
+.cf-post__edited {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.05rem 0.5rem;
+  border-radius: 999px;
+  background: var(--brand-soft, #F3EAF9);
+  color: var(--brand-2, #4E087F);
+  font-size: 0.74rem;
+  font-weight: 800;
+}
+
+.cp-post__figure { margin: 0.9rem 0 0; }
+.cp-post__figure img {
+  display: block;
+  inline-size: 100%;
+  max-block-size: 460px;
+  object-fit: cover;
+  border-radius: 14px;
+  border: 1px solid rgba(40, 18, 62, 0.10);
+}
+
+.cp-action--edit { color: var(--brand-2); }
+.cp-action--edit:hover { background: var(--brand-soft); color: var(--brand-2); }
+
+/* The inline edit form sits under the post it edits, in the same bubble width. */
+.cp-post-edit {
+  display: grid;
+  gap: 0.9rem;
+  margin-block-start: 1rem;
+  padding: clamp(0.9rem, 2.2vw, 1.3rem);
+  border: 1px solid rgba(40, 18, 62, 0.12);
+  border-radius: 16px;
+  background: #ffffff;
+  box-shadow: 0 14px 30px rgba(23, 19, 33, 0.05);
+}
+
+.cp-post-edit[hidden] { display: none; }
+.cp-post-edit__head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.5rem; }
+.cp-post-edit__head h2 { margin: 0; font-size: 1.1rem; color: var(--ink, #171321); }
+.cp-post-edit__page { color: var(--brand-2, #4E087F); font-size: 0.84rem; font-weight: 800; text-decoration: none; }
+.cp-post-edit__page:hover { text-decoration: underline; }
+.cp-post-edit__actions { display: flex; flex-wrap: wrap; gap: 0.6rem; }
+
+/* The delete dialog. Without the script the delete link opens a real page. */
+.cp-dialog {
+  inline-size: min(440px, calc(100vw - 2rem));
+  padding: 0;
+  border: 1px solid rgba(40, 18, 62, 0.14);
+  border-radius: 18px;
+  background: #ffffff;
+  color: var(--ink, #171321);
+  box-shadow: 0 30px 70px rgba(23, 19, 33, 0.24);
+}
+
+.cp-dialog::backdrop { background: rgba(23, 19, 33, 0.45); }
+.cp-dialog__body { display: grid; gap: 0.7rem; padding: 1.4rem; }
+.cp-dialog__body h2 { margin: 0; font-size: 1.2rem; }
+.cp-dialog__name { margin: 0; color: var(--ink-2, #3b2c52); font-weight: 800; }
+.cp-dialog__body p { margin: 0; color: var(--muted, #708090); font-size: 0.94rem; line-height: 1.9; }
+.cp-dialog__actions { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-block-start: 0.3rem; }
+.cp-dialog__actions form { margin: 0; }
+
+@media (max-width: 560px) {
+  .cp-dialog__actions { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .cp-dialog__actions .cp-btn, .cp-dialog__actions form { inline-size: 100%; }
+  .cp-dialog__actions .cp-btn { justify-content: center; }
+}

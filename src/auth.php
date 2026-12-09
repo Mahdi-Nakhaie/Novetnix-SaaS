@@ -226,6 +226,12 @@ function delete_account(int $userId): bool {
         q('DELETE FROM tickets WHERE user_id=?',[$userId]);
         q('DELETE FROM post_reactions WHERE user_id=? OR post_id IN (SELECT id FROM community_posts WHERE user_id=?)',[$userId,$userId]);
         q('DELETE FROM community_replies WHERE user_id=? OR post_id IN (SELECT id FROM community_posts WHERE user_id=?)',[$userId,$userId]);
+        // A post's picture is a file, not a row: collect its name before the
+        // rows go and remove the file with them, so no upload outlives its post.
+        foreach (q('SELECT image FROM community_posts WHERE user_id=? AND image<>\'\'',[$userId])->fetchAll(PDO::FETCH_COLUMN) as $image) {
+            $image=(string)$image;
+            if (preg_match('~^[a-f0-9]{32}\.(?:jpg|png|webp)$~D',$image)===1) @unlink(dirname(__DIR__).'/public/uploads/community/'.$image);
+        }
         q('DELETE FROM community_posts WHERE user_id=?',[$userId]);
         // Gamification rows belong to the account alone: its XP ledger, its
         // collected achievements and the read marks it left on comments.

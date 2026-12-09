@@ -47,6 +47,10 @@ function head_page(string $title,string $description='',bool $panel=false,bool $
     // turns writing, editing and "more" into in-place actions. Without the
     // script every one of those is a normal form post and a normal link.
     if (str_starts_with($path,'community/post/')) echo '<link rel="stylesheet" href="/assets/community-post.css?v='.$assetVer('community-post.css').'"><script src="/assets/community-post.js?v='.$assetVer('community-post.js').'" defer></script>';
+    // The composer's own page, and the post page whose inline edit form is the
+    // same set of fields. The stylesheet and script are small and shared, so a
+    // limit or a counter reads the same wherever the field appears.
+    if ($path==='community/new' || preg_match('~^community/post/[1-9][0-9]*(?:/(?:edit|delete))?$~D',$path)===1) echo '<link rel="stylesheet" href="/assets/community-compose.css?v='.$assetVer('community-compose.css').'"><script src="/assets/community-compose.js?v='.$assetVer('community-compose.js').'" defer></script>';
     // The member profile and its two relationship lists: the follow control,
     // the activity tabs and the member rows. The script only makes the follow
     // control answer in place; without it the form posts and redirects.
@@ -427,9 +431,9 @@ function community_post_controls(array $post,?array $viewer,string $returnTo): v
         echo '<input type="hidden" name="post_id" value="'.$id.'"><input type="hidden" name="kind" value="like"><input type="hidden" name="active" value="'.($liked?'0':'1').'"><input type="hidden" name="return_to" value="'.h($returnTo).'"><button class="heart-button'.($liked?' is-liked':'').'" aria-pressed="'.($liked?'true':'false').'" aria-label="'.($liked?'برداشتن پسند از پست':'پسندیدن پست').'">'.$icon.'<span>'.fa($likes).'</span></button></form>';
     } else echo '<a class="heart-button" href="'.h(url('login')).'" aria-label="برای پسندیدن پست وارد شوید">'.$icon.'<span>'.fa($likes).'</span></a>';
     if ($viewer && ((int)$viewer['id']===(int)$post['user_id'] || $viewer['role']==='admin')) {
-        echo '<details class="post-delete"><summary>حذف پست</summary><p>این پست و همهٔ پاسخ‌ها و پسندهای آن حذف می‌شوند. این کار برگشت‌پذیر نیست.</p>';
+        echo '<details class="post-delete"><summary>حذف پست</summary><p>این پست از فید و پروفایل خارج می‌شود؛ نظرات و پاسخ‌ها برای حفظ گفت‌وگو می‌مانند.</p>';
         form_start('community/delete','stack-form');
-        echo '<input type="hidden" name="post_id" value="'.$id.'"><input type="hidden" name="return_to" value="'.h($returnTo).'"><label class="delete-confirm"><input type="checkbox" name="confirm" value="delete" required> حذف پست و پاسخ‌ها را تأیید می‌کنم</label><button class="btn btn-danger">حذف نهایی پست</button></form></details>';
+        echo '<input type="hidden" name="post_id" value="'.$id.'"><input type="hidden" name="return_to" value="'.h($returnTo).'"><label class="delete-confirm"><input type="checkbox" name="confirm" value="delete" required> حذف پست را تأیید می‌کنم</label><button class="btn btn-danger">حذف پست</button></form></details>';
     }
     echo '</div>';
 }
@@ -806,7 +810,7 @@ function panel(string $sub): void {
         try { $summary=skill_profile_for((int)$me['id']); } catch (Throwable $e) { $summary=null; }
         $xp=(int)($summary['level']['xp'] ?? 0);
         $projectCount=(int)q('SELECT COUNT(*) FROM projects WHERE user_id=?',[$me['id']])->fetchColumn();
-        $postCount=(int)q('SELECT COUNT(*) FROM community_posts WHERE user_id=?',[$me['id']])->fetchColumn();
+        $postCount=(int)q("SELECT COUNT(*) FROM community_posts WHERE user_id=? AND status='published' AND deleted_at IS NULL",[$me['id']])->fetchColumn();
         $completed=(int)($courseProgress['completed'] ?? 0);
         $total=(int)($courseProgress['total'] ?? 0);
         $percentage=$courseProgress ? (float)$courseProgress['percentage'] : 0.0;
@@ -930,17 +934,16 @@ function panel(string $sub): void {
         $pinnedId=(int)(filter_var($_GET['post'] ?? '',FILTER_VALIDATE_INT) ?: 0);
         $pinned=$pinnedId>0 ? community_post_for_view($pinnedId) : null;
         if ($pinned) community_post_view_record($pinnedId,(int)$me['id']);
-        $listWhere=$savedOnly ? " WHERE EXISTS (SELECT 1 FROM post_reactions r WHERE r.post_id=p.id AND r.user_id=? AND r.kind='save')" : ' WHERE 1=1';
+        $listWhere=$savedOnly ? " WHERE EXISTS (SELECT 1 FROM post_reactions r WHERE r.post_id=p.id AND r.user_id=? AND r.kind='save') AND p.deleted_at IS NULL" : ' WHERE p.deleted_at IS NULL';
         $listParams=$savedOnly ? [$me['id']] : [];
         if ($pinned) { $listWhere.=' AND p.id<>?'; $listParams[]=$pinnedId; }
         $posts=q('SELECT p.id,p.user_id,p.title,p.body,p.created_at,u.name,u.phone FROM community_posts p JOIN users u ON u.id=p.user_id'.$listWhere.' ORDER BY p.id DESC LIMIT 50 OFFSET '.$offset,$listParams)->fetchAll();
-        echo '<div class="panel-card narrow-left" id="create-post"><h2>Create Post</h2>'; form_start('community/create','stack-form');
-        echo '<label>عنوان<input name="title" required minlength="5" maxlength="180"></label>'
-            .'<label>نوع پست<select name="kind">';
-        foreach (COMMUNITY_POST_KINDS as $kindKey=>$kindLabel) echo '<option value="'.h($kindKey).'">'.h($kindLabel).'</option>';
-        echo '</select></label><label>موضوع<select name="category">';
-        foreach (COMMUNITY_POST_CATEGORIES as $categoryKey=>$categoryLabel) echo '<option value="'.h($categoryKey).'"'.($categoryKey==='general' ? ' selected' : '').'>'.h($categoryLabel).'</option>';
-        echo '</select></label><label>متن<textarea name="body" required minlength="10" maxlength="5000" rows="4"></textarea></label><button class="btn btn-primary">Create Post</button></form></div>';
+        // The composer is its own page now, with the author strip, the guide and
+        // the same validation the server applies. The panel keeps one button to
+        // it; the anchor stays so every older link still lands on the button.
+        echo '<div class="panel-card narrow-left" id="create-post"><h2>پست تازه در انجمن</h2>'
+            .'<p class="muted">فرم کامل ایجاد پست با انتخاب نوع و موضوع، تصویر اختیاری و راهنمای انتشار در صفحهٔ اختصاصی آن است.</p>'
+            .'<a class="btn btn-primary" href="'.h(url('community/new')).'">ایجاد پست جدید</a></div>';
         // One card renderer for the pinned post and the list, so a post opened
         // from the feed looks exactly like the same post in the list.
         $renderPost=static function(array $p) use ($me): string {
@@ -998,7 +1001,7 @@ function panel(string $sub): void {
             .'SELECT substr(created_at,1,10) AS day,1 AS hits FROM projects WHERE user_id=? '
             .'UNION ALL SELECT substr(created_at,1,10),1 FROM enrollments WHERE user_id=? '
             .'UNION ALL SELECT substr(created_at,1,10),1 FROM challenge_progress WHERE user_id=? '
-            .'UNION ALL SELECT substr(created_at,1,10),1 FROM community_posts WHERE user_id=? '
+            .'UNION ALL SELECT substr(created_at,1,10),1 FROM community_posts WHERE user_id=? AND status=\'published\' AND deleted_at IS NULL '
             .') GROUP BY day ORDER BY day DESC LIMIT 60',[$me['id'],$me['id'],$me['id'],$me['id']])->fetchAll();
         $active=array_column($days,'day');
         $run=0; $cursor=new DateTimeImmutable('today',new DateTimeZone('UTC'));
@@ -1101,7 +1104,7 @@ function admin_panel(string $sub): void {
         payment_history(require_user(),true);
     } elseif ($sub==='analytics') {
         $since=gmdate('Y-m-d H:i:s',time()-30*86400);
-        $rows=[['کاربران ۳۰ روز گذشته',(int)q('SELECT COUNT(*) FROM users WHERE created_at>=?',[$since])->fetchColumn()],['گفت‌وگوهای ۳۰ روز گذشته',(int)q('SELECT COUNT(*) FROM community_posts WHERE created_at>=?',[$since])->fetchColumn()],['پروژه‌های شروع‌شده',(int)q('SELECT COUNT(*) FROM projects')->fetchColumn()],['مقاله‌های ذخیره‌شده',(int)q('SELECT COUNT(*) FROM enrollments')->fetchColumn()]];
+        $rows=[['کاربران ۳۰ روز گذشته',(int)q('SELECT COUNT(*) FROM users WHERE created_at>=?',[$since])->fetchColumn()],['گفت‌وگوهای ۳۰ روز گذشته',(int)q("SELECT COUNT(*) FROM community_posts WHERE created_at>=? AND status='published' AND deleted_at IS NULL",[$since])->fetchColumn()],['پروژه‌های شروع‌شده',(int)q('SELECT COUNT(*) FROM projects')->fetchColumn()],['مقاله‌های ذخیره‌شده',(int)q('SELECT COUNT(*) FROM enrollments')->fetchColumn()]];
         panel_head('آمار و گزارش‌ها','روند فعالیت و درآمد پلتفرم.');
         echo '<div class="stat-grid">'; foreach ($rows as [$label,$value]) echo '<div class="stat-card"><span>'.h($label).'</span><strong>'.fa($value).'</strong></div>'; echo '</div>';
         $users=[]; for ($i=0;$i<8;$i++) $users[]=(int)q('SELECT COUNT(*) FROM users WHERE created_at>=? AND created_at<?',[gmdate('Y-m-d H:i:s',time()-($i+1)*7*86400),gmdate('Y-m-d H:i:s',time()-$i*7*86400)])->fetchColumn();

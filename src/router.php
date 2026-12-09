@@ -13,6 +13,8 @@ require_once __DIR__.'/community_feed.php';
 require_once __DIR__.'/community_feed_views.php';
 require_once __DIR__.'/community_post.php';
 require_once __DIR__.'/community_post_views.php';
+require_once __DIR__.'/community_compose.php';
+require_once __DIR__.'/community_compose_views.php';
 require_once __DIR__.'/community_follow.php';
 require_once __DIR__.'/community_profile.php';
 require_once __DIR__.'/community_profile_views.php';
@@ -201,10 +203,16 @@ function route(): void {
     if ($path==='community/feed') { page_community_feed(); return; }
     // One post and its thread. The page is the only place a comment is read,
     // written, edited or deleted, so the feed never grows a second renderer.
+    if ($path==='community/new') { page_community_compose(); return; }
+    if (preg_match('~^community/post/([1-9][0-9]*)/edit$~D',$path,$composeMatch)) { page_community_edit((int)$composeMatch[1]); return; }
+    if (preg_match('~^community/post/([1-9][0-9]*)/delete$~D',$path,$composeMatch)) { page_community_delete_confirm((int)$composeMatch[1]); return; }
     if (preg_match('~^community/post/([1-9][0-9]*)$~D',$path,$postMatch)) { page_community_post((int)$postMatch[1]); return; }
     // The write endpoints are POST-only. A GET can only arrive from a login
     // redirect that remembered the POST path, so it goes back to the feed.
     if (in_array($path,['community/comment-add','community/comment-edit','community/comment-delete'],true)) { redirect('community/feed'); }
+    // The old composer path is a GET here; a form posted to it is handled by
+    // handle_post() before the router runs.
+    if ($path==='community/create' || $path==='community/post-update') { redirect('community/new'); }
     if (preg_match('~^community/post/([1-9][0-9]*)/(comments|replies)$~D',$path,$threadMatch)) { community_thread_feed((int)$threadMatch[1],$threadMatch[2]); return; }
     if ($path==='community') { page_community(); return; }
     if ($path==='help') { head_page('مرکز راهنما','راهنمای شروع حساب، مسیر یادگیری، میزکار کد، انجمن و پشتیبانی Noventix.'); notice(); page_help(); foot_page(); return; }
@@ -737,6 +745,61 @@ function page_community_post(int $postId): void {
     head_page($post['title'],mb_substr(trim(preg_replace('/\s+/u',' ',(string)$post['body']) ?? ''),0,150));
     notice();
     echo community_post_view($post,$thread,$me,$total);
+    foot_page();
+}
+// The composer. A guest is sent to sign in and comes back to the same page; a
+// suspended account resolves to a guest, so it never reaches the form.
+function page_community_compose(): void {
+    global $me;
+    if ($me===null) { flash('برای نوشتن پست وارد حساب خود شوید.','error'); redirect('login?next='.rawurlencode('community/new')); }
+    head_page('ایجاد پست جدید','انتشار پرسش، تجربه یا ایده در انجمن Noventix با انتخاب نوع و موضوع.');
+    notice();
+    echo community_compose_view(null,$me,[],[]);
+    foot_page();
+}
+// The full edit page: the no-script path and the target of the post page's
+// "open the full edit page" link. It reads the same row the service will save.
+function page_community_edit(int $postId): void {
+    global $me;
+    if ($me===null) { flash('برای ویرایش پست وارد حساب خود شوید.','error'); redirect('login?next='.rawurlencode('community/post/'.$postId.'/edit')); }
+    try { $post=community_post_edit_target($postId,$me); }
+    catch (CommunityPostError $e) {
+        http_response_code($e->status);
+        head_page('ویرایش پست',''); notice();
+        echo community_compose_error_view('این پست قابل ویرایش نیست',$e->getMessage(),'community/post/'.$postId,'بازگشت به پست');
+        foot_page();
+        return;
+    }
+    if ($post===null) {
+        http_response_code(404);
+        head_page('پست پیدا نشد',''); notice();
+        echo community_compose_error_view('این پست پیدا نشد','ممکن است حذف شده باشد یا نشانی درست نباشد.','community/feed','بازگشت به فید');
+        foot_page();
+        return;
+    }
+    head_page('ویرایش پست','ویرایش عنوان، متن، نوع و تصویر پستی که خودتان نوشته‌اید.');
+    notice();
+    echo community_compose_view($post,$me,$post,[]);
+    foot_page();
+}
+// The confirmation a delete link opens without JavaScript. The dialog on the
+// post page asks the same question and posts the same form.
+function page_community_delete_confirm(int $postId): void {
+    global $me;
+    if ($me===null) { flash('برای حذف پست وارد حساب خود شوید.','error'); redirect('login?next='.rawurlencode('community/post/'.$postId.'/delete')); }
+    $post=community_post_row($postId);
+    $allowed=$post!==null && $post['deleted_at']===null
+        && ((int)$post['user_id']===(int)$me['id'] || ($me['role'] ?? '')==='admin');
+    if (!$allowed) {
+        http_response_code(404);
+        head_page('پست پیدا نشد',''); notice();
+        echo community_compose_error_view('این پست پیدا نشد','ممکن است حذف شده باشد یا نشانی درست نباشد.','community/feed','بازگشت به فید');
+        foot_page();
+        return;
+    }
+    head_page('حذف پست','تأیید حذف پستی که نوشته‌اید.');
+    notice();
+    echo community_post_delete_confirm_view($post);
     foot_page();
 }
 // The thread's two paged reads. They answer the same escaped markup the first

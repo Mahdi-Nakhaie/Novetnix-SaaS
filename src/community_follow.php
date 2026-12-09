@@ -198,7 +198,7 @@ function follow_suggestions(?array $viewer, int $limit=6): array {
     $rows=q('SELECT u.id,u.name,u.bio,u.profile_image,u.created_at,
         (SELECT COALESCE(SUM(x.amount),0) FROM xp_transactions x WHERE x.user_id=u.id) AS xp,
         (SELECT COUNT(*) FROM project_completions c WHERE c.user_id=u.id) AS completed,
-        (SELECT COUNT(*) FROM community_posts p WHERE p.user_id=u.id AND p.status=\'published\') AS posts
+        (SELECT COUNT(*) FROM community_posts p WHERE p.user_id=u.id AND p.status=\'published\' AND p.deleted_at IS NULL) AS posts
         FROM users u WHERE '.implode(' AND ',$where).'
         ORDER BY xp DESC, posts DESC, u.created_at DESC, u.id DESC LIMIT '.max(1,min(12,$limit)),$params)->fetchAll();
     $suggestions=[];

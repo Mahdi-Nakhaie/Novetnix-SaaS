@@ -54,14 +54,17 @@ function profile_post_card(array $post): string {
     $id=(int)$post['id'];
     $kindLabel=COMMUNITY_POST_KINDS[$post['kind']] ?? COMMUNITY_POST_KINDS['discussion'];
     $categoryLabel=COMMUNITY_POST_CATEGORIES[$post['category']] ?? COMMUNITY_POST_CATEGORIES['general'];
+    $imageUrl=community_post_image_url((string)($post['image'] ?? ''));
     return '<article class="pf-post">'
         .'<header class="pf-post__meta">'
         .'<time datetime="'.h(str_replace(' ','T',$post['created_at']).'Z').'">'.h(community_feed_relative_time($post['created_at'])).'</time>'
+        .(!empty($post['updated_at']) ? '<span class="pf-post__edited">ویرایش‌شده</span>' : '')
         .'<span class="pf-post__kind'.($post['kind']==='question' ? ' is-question' : '').'">'.h($kindLabel).'</span>'
         .'<span class="pf-post__category">'.h($categoryLabel).'</span>'
         .'</header>'
         .'<h3 class="pf-post__title"><a href="'.h(url('community/post/'.$id)).'">'.h($post['title']).'</a></h3>'
         .'<p class="pf-post__body">'.h(community_feed_preview($post['body'])).'</p>'
+        .($imageUrl!==null ? '<a class="pf-post__figure" href="'.h(url('community/post/'.$id)).'"><img src="'.h($imageUrl).'" alt="تصویر پست" loading="lazy" decoding="async"></a>' : '')
         .'<footer class="pf-post__foot">'
         .'<span class="pf-post__stat">'.fa($post['likes']).' پسند</span>'
         .'<span class="pf-post__stat">'.fa($post['comments']).' نظر</span>'
@@ -140,7 +143,7 @@ function profile_activity_tabs(int $userId, string $tab, int $page, bool $own): 
             $html.='<div class="pf-empty"><span class="pf-empty__mark" aria-hidden="true">◇</span><h3>'
                 .($own ? 'هنوز پستی منتشر نکرده‌اید' : 'این عضو هنوز پستی منتشر نکرده است')
                 .'</h3><p>'.($own ? 'اولین پرسش یا تجربه‌تان را در فید انجمن منتشر کنید.' : 'وقتی اولین پست منتشر شود، همین‌جا نمایش داده می‌شود.').'</p>'
-                .($own ? '<a class="pf-empty__btn" href="'.h(url('dashboard/community')).'#create-post">نوشتن پست ←</a>' : '<a class="pf-empty__btn" href="'.h(url('community/feed')).'">دیدن فید انجمن ←</a>')
+                .($own ? '<a class="pf-empty__btn" href="'.h(url('community/new')).'">نوشتن پست ←</a>' : '<a class="pf-empty__btn" href="'.h(url('community/feed')).'">دیدن فید انجمن ←</a>')
                 .'</div>';
         } else {
             $html.='<div class="pf-list">';

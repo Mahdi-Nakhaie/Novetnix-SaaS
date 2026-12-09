@@ -621,6 +621,30 @@ function db(): PDO {
                 try { $db->exec('CREATE INDEX IF NOT EXISTS idx_replies_thread ON community_replies(post_id,parent_id,id)'); } catch (Throwable $e) { }
             }
         } catch (Throwable $e) { error_log('Community thread schema failed: '.get_class($e)); }
+        // Post management: an author can attach one picture, edit their post
+        // and remove it. A removed post keeps its row so its comments never
+        // lose their parent; every public read filters deleted_at out. Each
+        // column is added once, so a partly applied release ends in one shape.
+        try {
+            $postColumns=$db->query('SELECT * FROM community_posts LIMIT 0');
+            $postNames=[];
+            for ($i=0; $i<$postColumns->columnCount(); $i++) $postNames[]=$postColumns->getColumnMeta($i)['name'];
+            foreach ([
+                'image'=>$driver==='mysql' ? "VARCHAR(40) NOT NULL DEFAULT ''" : "TEXT NOT NULL DEFAULT ''",
+                'updated_at'=>$driver==='mysql' ? 'DATETIME NULL' : 'TEXT',
+                'deleted_at'=>$driver==='mysql' ? 'DATETIME NULL' : 'TEXT',
+                'deleted_by'=>$driver==='mysql' ? 'BIGINT UNSIGNED NULL' : 'INTEGER',
+            ] as $column=>$definition) {
+                if (in_array($column,$postNames,true)) continue;
+                try { $db->exec('ALTER TABLE community_posts ADD COLUMN '.$column.' '.$definition); }
+                catch (Throwable $e) { error_log('Community post column '.$column.' failed: '.get_class($e)); }
+            }
+            if ($driver==='mysql') {
+                try { $db->exec('ALTER TABLE community_posts ADD INDEX idx_posts_author_visible (user_id,status,deleted_at,id)'); } catch (Throwable $e) { }
+            } else {
+                try { $db->exec('CREATE INDEX IF NOT EXISTS idx_posts_author_visible ON community_posts(user_id,status,deleted_at,id)'); } catch (Throwable $e) { }
+            }
+        } catch (Throwable $e) { error_log('Community post schema failed: '.get_class($e)); }
         // Comment notifications read the replies of the viewer's own posts, so
         // the lookup by post is an index rather than a scan. MySQL has no
         // IF NOT EXISTS for keys, so an existing database ignores the duplicate.

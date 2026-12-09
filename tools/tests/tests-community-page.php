@@ -98,7 +98,7 @@ echo "\nthe closing invitation routes to real destinations\n";
     $member=landing(0,0,true);
     ok(str_contains($guest,'>ورود به انجمن ←</a>'),'a guest is invited into the forum');
     ok(str_contains($member,'>شروع یک گفت‌وگو ←</a>'),'a member is invited to start the conversation');
-    ok(str_contains($member,'href="/dashboard/community#create-post"'),'and lands on the real composer');
+    ok(str_contains($member,'href="/community/new"'),'and lands on the real composer');
     ok(str_contains($guest,'href="/community/feed"'),'a guest\'s invitation opens the public feed');
     ok(str_contains($guest,'href="/terms#community"'),'the rules link points at the community section of the terms');
 }

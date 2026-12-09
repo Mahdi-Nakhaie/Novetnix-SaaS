@@ -60,8 +60,8 @@ function skill_profile_for(int $userId): ?array {
     $lessons=(int)q('SELECT COUNT(*) FROM lesson_progress WHERE user_id=? AND status=?',[$userId,'completed'])->fetchColumn();
     // Only what a visitor can actually open is counted: a hidden post and a
     // deleted reply are not part of the member's public activity.
-    $posts=(int)q("SELECT COUNT(*) FROM community_posts WHERE user_id=? AND status='published'",[$userId])->fetchColumn();
-    $replies=(int)q('SELECT COUNT(*) FROM community_replies WHERE user_id=? AND deleted_at IS NULL',[$userId])->fetchColumn();
+    $posts=(int)q("SELECT COUNT(*) FROM community_posts WHERE user_id=? AND status='published' AND deleted_at IS NULL",[$userId])->fetchColumn();
+    $replies=(int)q('SELECT COUNT(*) FROM community_replies r INNER JOIN community_posts p ON p.id=r.post_id WHERE r.user_id=? AND r.deleted_at IS NULL AND p.status=? AND p.deleted_at IS NULL',[$userId,'published'])->fetchColumn();
     $followers=follow_counts($userId)['followers'];
     $following=follow_counts($userId)['following'];
     $xp=learner_xp($userId);

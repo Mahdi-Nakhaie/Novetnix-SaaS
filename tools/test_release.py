@@ -32,10 +32,11 @@ class Client:
         self.opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(self.jar), NoRedirect())
         self.csrf = ''
 
-    def request(self, path, data=None):
+    def request(self, path, data=None, headers=None):
         encoded = urllib.parse.urlencode(data, doseq=True).encode() if data is not None else None
+        request = urllib.request.Request(self.base + path, encoded, headers=headers or {})
         try:
-            response = self.opener.open(self.base + path, encoded, timeout=10)
+            response = self.opener.open(request, timeout=10)
         except urllib.error.HTTPError as error:
             response = error
         text = response.read().decode('utf-8')
