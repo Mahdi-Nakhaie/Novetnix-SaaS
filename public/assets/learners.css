@@ -13,7 +13,51 @@
   --lv-radius: 22px;
   --lv-ease: cubic-bezier(0.22, 0.61, 0.36, 1);
   --lv-duration: 240ms;
+  position: relative;
+  isolation: isolate;
   padding-block: clamp(1.2rem, 3vw, 2.2rem) clamp(3rem, 6vw, 4.5rem);
+  /* The same three layers the home page builds its surface from: a light wash
+     that cools towards the bottom, two soft coloured glows, and the faint
+     code-line texture over both. The page stops being a flat grey slab and
+     reads as one continuous surface behind the hero and the cards. */
+  background:
+    linear-gradient(180deg, #ffffff 0%, #fdfbff 38%, #f7f3fc 72%, #f5f5f5 100%);
+}
+
+/* Glows: brand purple from the top corner the hero already leans towards, a
+   whisper of gold from the opposite bottom edge. */
+.learners-page::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 58% 44% at 88% 2%, rgba(106, 13, 173, 0.11), transparent 66%),
+    radial-gradient(ellipse 46% 38% at 6% 88%, rgba(184, 134, 11, 0.07), transparent 66%),
+    radial-gradient(ellipse 70% 30% at 50% 100%, rgba(106, 13, 173, 0.05), transparent 70%);
+}
+
+/* Code-line texture, faded in and out vertically so it never starts or stops
+   on a hard edge. Decorative only. */
+.learners-page::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='420' height='260' viewBox='0 0 420 260'%3E%3Cg fill='none' stroke='%236A0DAD' stroke-opacity='.10' stroke-width='1.4' stroke-linecap='round'%3E%3Cpath d='M18 34h96M18 58h150'/%3E%3Cpath d='M236 40h120M236 64h72'/%3E%3Cpath d='M40 176h110'/%3E%3Cpath d='M250 180h130'/%3E%3C/g%3E%3Cg fill='%23B8860B' fill-opacity='.10'%3E%3Crect x='18' y='30' width='26' height='4' rx='2'/%3E%3Crect x='250' y='176' width='22' height='4' rx='2'/%3E%3C/g%3E%3C/svg%3E");
+  background-repeat: repeat;
+  background-size: 420px 260px;
+  opacity: 0.34;
+  -webkit-mask-image: linear-gradient(180deg, transparent, #000 14%, #000 88%, transparent);
+  mask-image: linear-gradient(180deg, transparent, #000 14%, #000 88%, transparent);
+}
+
+/* The content sits above both decorative layers. */
+.learners-page > .container {
+  position: relative;
+  z-index: 1;
 }
 
 /* ---- Hero ---------------------------------------------------------------

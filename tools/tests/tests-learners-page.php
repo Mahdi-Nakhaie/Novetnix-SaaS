@@ -132,5 +132,24 @@ echo "\nthe page brings only its own assets\n";
     ok(preg_match('~@media \(max-width: 560px\)~',$css)===1,'and its phone layout');
 }
 
+echo "\nthe page sits on the home page's surface\n";
+{
+    $css=(string)file_get_contents(ROOT.'/public/assets/learners.css');
+    // The page paints its own background instead of inheriting the flat grey
+    // body: a wash, two glows and the code-line texture, each on its own layer.
+    ok(preg_match('~\.learners-page \{[^}]*linear-gradient\(180deg, #ffffff~',$css)===1,'the page has its own light wash');
+    ok(preg_match('~\.learners-page \{[^}]*isolation: isolate~',$css)===1,'it forms its own stacking context for the layers');
+    ok(preg_match('~\.learners-page::before \{[^}]*radial-gradient~',$css)===1,'a glow layer sits behind the content');
+    ok(preg_match('~\.learners-page::after \{[^}]*background-image: url\("data:image/svg\+xml~',$css)===1,'the code-line texture is the same one the home page draws');
+    ok(preg_match('~\.learners-page::after \{[^}]*mask-image: linear-gradient~',$css)===1,'the texture fades out instead of ending on a hard edge');
+    // Both decorative layers must stay out of the way of the pointer and of a
+    // screen reader, and the content must be above them.
+    ok(substr_count($css,'pointer-events: none')>=2,'the decorative layers ignore the pointer');
+    ok(preg_match('~\.learners-page > \.container \{[^}]*z-index: 1~',$css)===1,'the content is painted above the layers');
+    ok(substr_count($css,'<svg')===0,'no markup was added to the page to draw the background');
+    // The glow is brand purple and gold, the two accents the system allows.
+    ok(str_contains($css,'rgba(106, 13, 173, 0.11)') && str_contains($css,'rgba(184, 134, 11, 0.07)'),'the glows use the brand and gold tokens');
+}
+
 printf("\n%d passed, %d failed\n",$pass,$fail);
 exit($fail===0 ? 0 : 1);
