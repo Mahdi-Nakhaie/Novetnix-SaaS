@@ -93,6 +93,7 @@ db_suites=(
     "courses-catalog|tests-courses-catalog.php|COURSES_CATALOG_DB"
     "projects-catalog|tests-projects-catalog.php|PROJECTS_CATALOG_DB"
     "learners-page|tests-learners-page.php|LEARNERS_DB"
+    "community-page|tests-community-page.php|COMMUNITY_DB"
     "course-page|tests-course-page.php|COURSE_PAGE_DB"
     "integration-fixes|tests-integration-fixes.php|FIXES_DB"
     "datasets|tests-datasets.php|DATASETS_DB"

@@ -170,9 +170,12 @@ class ProfileRoutesTest(unittest.TestCase):
         self.assertIn("name=\"q\"", PROFILE_VIEWS)
         self.assertIn("page_learners($directory,$query,(bool)user())", ROUTER)
 
-    def test_community_links_each_author_to_their_profile(self):
-        community = ROUTER[ROUTER.index("function page_community"):ROUTER.index("function page_login")]
-        self.assertIn("url('member/'.$p['user_id'])", community)
+    def test_community_feed_links_each_author_to_their_profile(self):
+        # The public landing page no longer renders posts; the feed lives in
+        # the panel, and that feed must keep linking every author to the
+        # profile. The landing region is checked to stay post-free.
+        landing = ROUTER[ROUTER.index("function page_community"):ROUTER.index("function page_help")]
+        self.assertNotIn('post-card', landing)
         self.assertIn("url('member/'.$p['user_id'])", VIEWS)
 
     def test_panel_links_to_own_skill_profile_and_messages(self):

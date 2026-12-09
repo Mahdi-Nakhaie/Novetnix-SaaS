@@ -39,6 +39,12 @@ function head_page(string $title,string $description='',bool $panel=false,bool $
     // The learners directory is a full page load with its own stylesheet, and it
     // reuses the home page's rotating wireframe in its hero.
     if ($path==='learners') echo '<link rel="stylesheet" href="/assets/learners.css?v='.$assetVer('learners.css').'"><script src="/assets/three.min.js?v=1" defer></script><script src="/assets/three-scene.js?v=1" defer></script>';
+    // The community landing shares the home page's components (container,
+    // sections, buttons, code editor) and adds its own dark hero, purpose list
+    // and feature cards. landing.js drives the code copy button and the typing
+    // effect; both are guarded, so a page without the other landing sections
+    // simply gets those two behaviours.
+    if ($path==='community') echo '<link rel="stylesheet" href="/assets/landing.css?v='.$assetVer('landing.css').'"><link rel="stylesheet" href="/assets/community.css?v='.$assetVer('community.css').'"><script src="/assets/three.min.js?v=1" defer></script><script src="/assets/three-scene.js?v=1" defer></script><script src="/assets/landing.js?v='.$assetVer('landing.js').'" defer></script>';
     if (!$panel) echo '<link rel="stylesheet" href="/assets/header.css?v=10">';
     $adminPanel=$panel && ($me['role'] ?? '')==='admin';
     $darychehAssets=($path==='dashboard/darycheh' || str_starts_with($path,'dashboard/darycheh/')) ? '<link rel="stylesheet" href="/assets/darycheh.css?v='.$assetVer('darycheh.css').'"><script src="/assets/darycheh.js?v='.$assetVer('darycheh.js').'" defer></script>' : '';
@@ -836,7 +842,7 @@ function panel(string $sub): void {
         if ($lessonHref!=='') linkto($lessonHref,'رفتن به جلسهٔ جاری','pn-btn pn-btn--primary');
         else linkto('course/'.FREE_COURSE_SLUG,'انتخاب دوره','pn-btn pn-btn--primary');
         echo '</section><section class="pn-card pn-card--gold"><span class="pn-eyebrow">کنار هم یاد می‌گیریم</span><h2>انجمن Noventix</h2><p>سؤال‌ها، تجربه‌ها و ایده‌ها را با جامعهٔ یادگیری در میان بگذار.</p>';
-        linkto('community','ورود به انجمن','pn-btn pn-btn--ghost');
+        linkto('dashboard/community','ورود به انجمن','pn-btn pn-btn--ghost');
         echo '</section></div>';
 
         echo '<div class="pn-grid-2"><section class="pn-card"><span class="pn-eyebrow">حساب من</span><h2>اطلاعات حساب</h2><dl class="pn-account-list"><div><dt>نام و نام خانوادگی</dt><dd>'.h(trim((string)$me['name'])!==''?$me['name']:'ثبت نشده').'</dd></div><div><dt>شمارهٔ موبایل</dt><dd dir="ltr">'.h(trim((string)$me['phone'])!==''?$me['phone']:'ثبت نشده').'</dd></div></dl>';
@@ -911,7 +917,7 @@ function panel(string $sub): void {
             echo '<article class="post-card"><div class="meta-row"><a class="profile-link" href="'.h(url('member/'.$p['user_id'])).'">'.h($p['name'] ?: mb_substr($p['phone'],0,4).'****').'</a><span>'.h(jdate($p['created_at'])).'</span>'; if ((int)$p['user_id']!==$me['id']) { $following=q('SELECT 1 FROM user_follows WHERE follower_id=? AND followed_id=?',[$me['id'],$p['user_id']])->fetchColumn(); if ($following) echo '<span class="pill">دنبال می‌کنید</span>'; else { form_start('community/follow','react-form'); echo '<input type="hidden" name="user_id" value="'.(int)$p['user_id'].'"><button class="text-button">دنبال کردن</button></form>'; } echo '<a class="text-button" href="'.h(url('member/'.$p['user_id'])).'">پروفایل مهارتی</a>'; } echo '</div><h2>'.h($p['title']).'</h2><p>'.nl2br(h($p['body'])).'</p><div class="react-row">';
             community_post_controls($p,$me,'dashboard/community');
             foreach (['save'=>'ذخیره'] as $kind=>$label) { $reacted=(bool)q('SELECT 1 FROM post_reactions WHERE post_id=? AND user_id=? AND kind=?',[$p['id'],$me['id'],$kind])->fetchColumn(); if ($reacted) $label='ذخیره‌شده'; form_start('community/react','react-form'); echo '<input type="hidden" name="post_id" value="'.(int)$p['id'].'"><input type="hidden" name="kind" value="'.h($kind).'"><button class="text-button"'.($reacted?' disabled':'').'>'.h($label).' '.fa($saves).'</button></form>'; }
-            echo '<a class="text-button" href="'.h(url('community')).'">Comment '.fa($replies).'</a></div>'; echo '<div class="comment-list">'; foreach (q('SELECT r.user_id,r.body,r.created_at,u.name FROM community_replies r JOIN users u ON u.id=r.user_id WHERE r.post_id=? ORDER BY r.id',[$p['id']])->fetchAll() as $reply) echo '<div class="comment"><a class="profile-link" href="'.h(url('member/'.$reply['user_id'])).'">'.h($reply['name'] ?: 'کاربر').'</a><p>'.nl2br(h($reply['body'])).'</p></div>'; echo '</div>'; form_start('community/comment','comment-form'); echo '<input type="hidden" name="post_id" value="'.(int)$p['id'].'"><textarea name="body" required minlength="2" maxlength="2000" rows="2" placeholder="نظر خود را بنویسید…"></textarea><button class="btn btn-small btn-outline">ارسال نظر</button></form></article>';
+            echo '<a class="text-button" href="'.h(url('dashboard/community')).'">Comment '.fa($replies).'</a></div>'; echo '<div class="comment-list">'; foreach (q('SELECT r.user_id,r.body,r.created_at,u.name FROM community_replies r JOIN users u ON u.id=r.user_id WHERE r.post_id=? ORDER BY r.id',[$p['id']])->fetchAll() as $reply) echo '<div class="comment"><a class="profile-link" href="'.h(url('member/'.$reply['user_id'])).'">'.h($reply['name'] ?: 'کاربر').'</a><p>'.nl2br(h($reply['body'])).'</p></div>'; echo '</div>'; form_start('community/comment','comment-form'); echo '<input type="hidden" name="post_id" value="'.(int)$p['id'].'"><textarea name="body" required minlength="2" maxlength="2000" rows="2" placeholder="نظر خود را بنویسید…"></textarea><button class="btn btn-small btn-outline">ارسال نظر</button></form></article>';
         }
         echo '</div><nav>';
         $filter=$savedOnly?'&saved=1':'';

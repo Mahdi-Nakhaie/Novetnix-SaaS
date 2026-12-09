@@ -40,25 +40,29 @@ class CommunityAccountsHttpTests(unittest.TestCase):
             connection.execute('PRAGMA foreign_keys=ON')
             return connection.execute('INSERT INTO ' + table + '(' + ','.join(values) + ') VALUES (' + ','.join('?' for _ in values) + ')', tuple(values.values())).lastrowid
 
-    def test_hearts_persist_and_toggle_in_both_feeds(self):
-        for path in ('/community', '/dashboard/community'):
-            text = self.author.request(path)[2]
-            self.assertIn('class="heart-button" aria-pressed="false"', text)
-            self.assertIn('href="/member/' + str(self.oid) + '"', text)
-            self.assertNotIn('پسندیده‌اید', text)
+    def test_hearts_persist_and_toggle_in_the_forum_feed(self):
+        # The feed lives in the panel now: /community is the landing page and
+        # renders no post, so the heart only appears where the posts do.
+        text = self.author.request('/dashboard/community')[2]
+        self.assertIn('class="heart-button" aria-pressed="false"', text)
+        self.assertIn('href="/member/' + str(self.oid) + '"', text)
+        self.assertNotIn('پسندیده‌اید', text)
         data = {'post_id': self.post, 'kind': 'like', 'active': '1', 'return_to': 'community'}
         for _ in range(2):
             status, headers, _ = self.author.post('/community/react', data)
             self.assertEqual((status, headers['Location']), (303, '/community'))
         self.assertEqual(self.rows("SELECT COUNT(*) FROM post_reactions WHERE post_id=? AND kind='like'", (self.post,))[0][0], 1)
-        for path in ('/community', '/dashboard/community'):
-            self.assertIn('class="heart-button is-liked" aria-pressed="true"', self.author.request(path)[2])
+        self.assertIn('class="heart-button is-liked" aria-pressed="true"', self.author.request('/dashboard/community')[2])
         for _ in range(2):
             self.assertEqual(self.author.post('/community/react', dict(data, active='0'))[0], 303)
         self.assertFalse(self.rows('SELECT * FROM post_reactions WHERE post_id=?', (self.post,)))
         self.assertEqual(self.author.post('/community/react', dict(data, active='bad'))[0], 422)
         self.assertEqual(self.author.post('/community/react', dict(data, return_to='https://invalid.example'))[1]['Location'], '/dashboard/community')
-        self.assertIn('برای پسندیدن پست وارد شوید', test_release.Client(self.base).request('/community')[2])
+        # A guest sees the invitation, never another member's post.
+        landing = test_release.Client(self.base).request('/community')[2]
+        self.assertIn('href="/dashboard/community"', landing)
+        self.assertNotIn('class="post-card"', landing)
+        self.assertNotIn('پرسش نویسنده', landing)
 
     def test_post_deletion_authorization_confirmation_and_cleanup(self):
         data = {'post_id': self.post, 'confirm': 'delete', 'return_to': 'community'}
@@ -209,7 +213,9 @@ class CommunityControlsSourceTests(unittest.TestCase):
         self.assertIn('type="checkbox" name="confirm" value="delete" required', views)
         self.assertIn('autocomplete="current-password" required', views)
         self.assertIn("community_post_controls($p,$me,'dashboard/community')", views)
-        self.assertIn("community_post_controls($p,$me,'community')", (ROOT / 'src/router.php').read_text())
+        # The landing page must never render post controls again: the feed is
+        # the panel's job, and this guard catches a feed creeping back in.
+        self.assertNotIn("community_post_controls($p,$me,'community')", (ROOT / 'src/router.php').read_text())
 
 
 if __name__ == '__main__':

@@ -1,0 +1,443 @@
+/* ==========================================================================
+   Noventix — the community landing page
+   BEM: .cm-*  |  Loaded only on /community, after landing.css and style.css
+   The page is built from the home page's landing components (.lp-*): the same
+   container, section rhythm, buttons, code editor and WebGL scene. This file
+   adds only what the community page needs — a dark hero panel, the purpose
+   list, the feature cards and the five-step timeline — plus the washed
+   surface the home page and the learners directory share.
+   ========================================================================== */
+
+.cm-page {
+  position: relative;
+  isolation: isolate;
+  overflow-x: clip;
+  /* The home page's surface: a light wash that cools towards the bottom. */
+  background: linear-gradient(180deg, #ffffff 0%, #fdfbff 38%, #f7f3fc 72%, #f5f5f5 100%);
+}
+
+/* The same two soft glows the home page leans on: brand purple from the top
+   corner, a whisper of gold from the opposite edge. */
+.cm-page::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 58% 34% at 88% 0%, rgba(106, 13, 173, 0.10), transparent 66%),
+    radial-gradient(ellipse 46% 30% at 6% 92%, rgba(184, 134, 11, 0.06), transparent 66%);
+}
+
+/* ---- Hero ---------------------------------------------------------------
+   One dark panel, the same object the learners directory uses, holding the
+   copy on one side and the code editor on the other. The rotating wireframe
+   sits behind the editor, so the page's only 3D element has a job. */
+.cm-hero {
+  padding-block: clamp(1.1rem, 2.6vw, 2rem) clamp(2.4rem, 5vw, 3.8rem);
+}
+
+.cm-hero::before { content: none; }
+
+.cm-hero > .lp__container {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  padding-inline: clamp(1.4rem, 4vw, 2.6rem);
+  padding-block: clamp(2rem, 4.6vw, 3.6rem);
+  border-radius: clamp(20px, 3vw, 30px);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background:
+    radial-gradient(120% 140% at 88% 0%, rgba(124, 31, 209, 0.40), transparent 58%),
+    radial-gradient(90% 120% at 8% 100%, rgba(184, 134, 11, 0.14), transparent 62%),
+    linear-gradient(140deg, #1a0f2b 0%, #2a1443 52%, #1d1030 100%);
+  box-shadow:
+    0 40px 80px -48px rgba(26, 15, 43, 0.9),
+    0 0 0 1px rgba(255, 255, 255, 0.03) inset;
+  color: #f5effc;
+}
+
+/* A hairline of gold along the bottom edge, the same accent the home page
+   uses to close its dark band. */
+.cm-hero > .lp__container::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(184, 134, 11, 0.75), transparent);
+  pointer-events: none;
+}
+
+.cm-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  margin-block-end: 1rem;
+  padding: 0.42rem 0.95rem;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  color: #e6d6fb;
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.cm-eyebrow__dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--gold);
+  box-shadow: 0 0 0 4px rgba(184, 134, 11, 0.18);
+}
+
+.cm-hero .lp-hero__title {
+  color: #ffffff;
+  font-size: clamp(2.05rem, 4.4vw, 3.45rem);
+  line-height: 1.32;
+}
+
+.cm-hero .lp-hero__title em { color: #cfa9f2; }
+
+.cm-hero .lp-hero__lede {
+  max-inline-size: 42ch;
+  color: rgba(238, 229, 250, 0.84);
+  font-size: clamp(1rem, 1.45vw, 1.12rem);
+}
+
+/* On a dark panel the primary action takes a lighter purple, so it stays
+   readable against the surface instead of sinking into it. */
+.cm-hero .lp__btn--primary {
+  background: linear-gradient(135deg, #8b2fd8, var(--brand));
+  box-shadow: 0 14px 30px -14px rgba(168, 85, 247, 0.7);
+}
+
+.cm-hero .lp__btn--primary:hover {
+  background: linear-gradient(135deg, #9b47e4, #7c1fd1);
+}
+
+.cm-hero .lp__btn--ghost {
+  border-color: rgba(255, 255, 255, 0.32);
+  color: #ffffff;
+}
+
+.cm-hero .lp__btn--ghost:hover {
+  border-color: #ffffff;
+  background: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
+}
+
+.cm-hero .lp-hero__proof { color: rgba(238, 229, 250, 0.8); }
+
+.cm-hero .lp-hero__proof li {
+  border-color: rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.cm-proof b {
+  margin-inline-end: 0.3rem;
+  color: #ffffff;
+  font-weight: 800;
+}
+
+/* The editor on the dark panel needs its own edge: the two surfaces are both
+   dark, so a soft ring and a deeper shadow keep them apart. */
+.cm-hero__visual { align-self: center; }
+
+.cm-code {
+  box-shadow:
+    0 30px 70px -32px rgba(0, 0, 0, 0.8),
+    0 0 0 1px rgba(168, 85, 247, 0.16) inset;
+}
+
+.cm-hero .lp-scene.scene-ready { opacity: 0.5; }
+
+/* ---- Purpose ------------------------------------------------------------
+   The philosophy in five rows: a numbered disc, a claim and one sentence of
+   evidence. Rows are separated by a dashed rule, not boxed, so the section
+   stays calm next to the card grid below it. */
+.cm-purpose { padding-block: clamp(2.6rem, 6vw, 4.6rem); }
+
+.cm-purpose__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  gap: clamp(2rem, 5vw, 4rem);
+  align-items: start;
+}
+
+.cm-purpose__intro { min-inline-size: 0; }
+
+.cm-purpose__intro .lp__title { font-size: clamp(1.7rem, 3.4vw, 2.6rem); }
+
+.cm-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-block-start: 1.2rem;
+  padding-block-end: 0.25rem;
+  border-block-end: 1px solid var(--brand-line);
+  color: var(--brand);
+  font-size: 1rem;
+  font-weight: 800;
+  text-decoration: none;
+  transition: color 200ms ease, border-color 200ms ease;
+}
+
+.cm-link:hover {
+  color: var(--brand-2);
+  border-color: var(--brand);
+}
+
+.cm-purpose__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cm-purpose__item {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  gap: 1rem;
+  align-items: start;
+  padding-block: 1.05rem;
+  border-block-end: 1px dashed rgba(40, 18, 62, 0.14);
+}
+
+.cm-purpose__item:first-child { padding-block-start: 0; }
+
+.cm-purpose__item:last-child { border-block-end: 0; }
+
+.cm-purpose__num {
+  display: grid;
+  place-items: center;
+  inline-size: 40px;
+  block-size: 40px;
+  border-radius: 12px;
+  border: 1px solid var(--brand-line);
+  background: var(--brand-soft);
+  color: var(--brand);
+  font-size: 0.95rem;
+  font-weight: 800;
+  transition: background-color 200ms ease, color 200ms ease, border-color 200ms ease;
+}
+
+.cm-purpose__item:hover .cm-purpose__num {
+  border-color: var(--brand);
+  background: var(--brand);
+  color: #ffffff;
+}
+
+.cm-purpose__item h3 {
+  margin: 0 0 0.3rem;
+  font-size: 1.12rem;
+  line-height: 1.7;
+  color: var(--ink);
+}
+
+.cm-purpose__item p {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: 0.98rem;
+  line-height: 1.95;
+  text-wrap: pretty;
+}
+
+/* ---- Features -----------------------------------------------------------
+   Six cards on a tinted band. Each one is a small object: it lifts and tilts
+   towards the pointer, and its icon steps forward while the text stays put. */
+.cm-features__grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(1rem, 2vw, 1.35rem);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cm-feature {
+  display: grid;
+  align-content: start;
+  gap: 0.55rem;
+  padding: clamp(1.3rem, 2.4vw, 1.7rem);
+  border: 1px solid var(--lp-border);
+  border-radius: 22px;
+  background: linear-gradient(180deg, #ffffff, #fbf8fe);
+  box-shadow:
+    0 1px 2px rgba(26, 15, 43, 0.04),
+    0 18px 36px -30px rgba(26, 15, 43, 0.5);
+  transform-style: preserve-3d;
+  transition:
+    transform 240ms cubic-bezier(0.22, 0.61, 0.36, 1),
+    box-shadow 240ms cubic-bezier(0.22, 0.61, 0.36, 1),
+    border-color 240ms cubic-bezier(0.22, 0.61, 0.36, 1);
+}
+
+.cm-feature:hover,
+.cm-feature:focus-within {
+  transform: perspective(900px) rotateX(-3deg) rotateY(2deg) translateY(-6px);
+  border-color: var(--brand-line);
+  box-shadow:
+    0 2px 4px rgba(26, 15, 43, 0.04),
+    0 34px 60px -34px rgba(40, 18, 62, 0.5);
+}
+
+.cm-feature__icon {
+  display: grid;
+  place-items: center;
+  inline-size: 48px;
+  block-size: 48px;
+  margin-block-end: 0.25rem;
+  border-radius: 14px;
+  border: 1px solid var(--brand-line);
+  background: linear-gradient(145deg, #f6effc, #ffffff);
+  color: var(--brand);
+  box-shadow: 0 10px 20px -16px rgba(106, 13, 173, 0.55);
+  transition: transform 240ms cubic-bezier(0.22, 0.61, 0.36, 1), background-color 240ms ease;
+}
+
+.cm-feature:hover .cm-feature__icon {
+  transform: translateZ(16px);
+  background: var(--brand-soft);
+}
+
+.cm-feature h3 {
+  margin: 0;
+  font-size: 1.16rem;
+  line-height: 1.65;
+  color: var(--ink);
+}
+
+.cm-feature p {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: 0.98rem;
+  line-height: 1.95;
+  text-wrap: pretty;
+}
+
+/* ---- Steps --------------------------------------------------------------
+   Five steps as one vertical rail: the number sits on the line, the text
+   stays at full width, and the sequence reads top to bottom in both RTL and
+   mobile layouts without a horizontal scroll. */
+.cm-steps__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+  gap: clamp(2rem, 5vw, 4rem);
+  align-items: start;
+}
+
+.cm-steps__intro { min-inline-size: 0; }
+
+.cm-steps__grid .lp__head { margin-block-end: 0; }
+
+.cm-timeline {
+  position: relative;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cm-timeline::before {
+  content: "";
+  position: absolute;
+  inset-block: 1.6rem;
+  inset-inline-start: 23px;
+  inline-size: 2px;
+  border-radius: 2px;
+  background: linear-gradient(180deg, var(--brand-line), rgba(184, 134, 11, 0.35));
+  pointer-events: none;
+}
+
+.cm-timeline__item {
+  position: relative;
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr);
+  gap: 1.1rem;
+  align-items: start;
+  padding-block: 1.05rem;
+}
+
+.cm-timeline__item:first-child { padding-block-start: 0.2rem; }
+
+.cm-timeline__num {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  inline-size: 48px;
+  block-size: 48px;
+  border-radius: 50%;
+  border: 2px solid var(--brand-line);
+  background: #ffffff;
+  color: var(--brand);
+  font-size: 1rem;
+  font-weight: 800;
+  box-shadow: 0 10px 22px -16px rgba(40, 18, 62, 0.55);
+  transition: background-color 200ms ease, color 200ms ease, border-color 200ms ease;
+}
+
+.cm-timeline__item:hover .cm-timeline__num {
+  border-color: var(--brand);
+  background: var(--brand);
+  color: #ffffff;
+}
+
+.cm-timeline__item h3 {
+  margin: 0 0 0.3rem;
+  font-size: 1.16rem;
+  line-height: 1.65;
+  color: var(--ink);
+}
+
+.cm-timeline__item p {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: 1rem;
+  line-height: 1.95;
+  text-wrap: pretty;
+}
+
+/* ---- Final invitation --------------------------------------------------- */
+.cm-cta-section { padding-block: clamp(2.6rem, 6vw, 4.6rem) clamp(3rem, 7vw, 5rem); }
+
+/* ---- Responsive --------------------------------------------------------- */
+@media (max-width: 980px) {
+  .cm-hero .lp-hero__grid { grid-template-columns: minmax(0, 1fr); }
+  .cm-hero__visual { margin-block-start: clamp(1.4rem, 3vw, 2.2rem); }
+  .cm-hero .lp-scene {
+    inset-block-start: -18%;
+    inset-inline-end: -18%;
+    inline-size: 78%;
+  }
+  .cm-features__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cm-purpose__grid,
+  .cm-steps__grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 640px) {
+  .cm-hero > .lp__container { padding-inline: 1.25rem; padding-block: 1.6rem 2.2rem; }
+  .cm-hero .lp-hero__title { font-size: 1.78rem; }
+  .cm-hero .lp-hero__lede { font-size: 0.98rem; }
+  .cm-hero .lp-hero__actions .lp__btn { flex: 1 1 100%; }
+  .cm-hero .lp-scene.scene-ready { opacity: 0.22; }
+  .cm-features__grid { grid-template-columns: minmax(0, 1fr); }
+  .cm-purpose__item { grid-template-columns: 36px minmax(0, 1fr); gap: 0.8rem; }
+  .cm-purpose__num { inline-size: 34px; block-size: 34px; border-radius: 10px; font-size: 0.85rem; }
+  .cm-timeline__item { grid-template-columns: 40px minmax(0, 1fr); gap: 0.85rem; }
+  .cm-timeline__num { inline-size: 40px; block-size: 40px; font-size: 0.9rem; }
+  .cm-timeline::before { inset-inline-start: 19px; }
+}
+
+/* Motion is decoration: with it off, nothing moves and nothing is hidden. */
+@media (prefers-reduced-motion: reduce) {
+  .cm-feature,
+  .cm-feature__icon,
+  .cm-purpose__num,
+  .cm-timeline__num,
+  .cm-link {
+    transition: none !important;
+  }
+  .cm-feature:hover,
+  .cm-feature:focus-within { transform: none; }
+  .cm-feature:hover .cm-feature__icon { transform: none; }
+}
