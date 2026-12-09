@@ -719,6 +719,12 @@ function handle_post(string $path): void {
         }
         course_review_submit(require_user());
     }
+    if ($path==='course/review/delete') {
+        // The author removes their own review; an admin may remove any. The
+        // permission is decided in the handler, against the row's real owner.
+        if (!user()) { flash('برای حذف نظر ابتدا وارد حساب خود شو.','error'); redirect('login'); }
+        course_review_delete(require_user());
+    }
     if ($path==='payment/start' && !user()) {
         $selected=(string)($_POST['plan'] ?? ''); $key=(string)($_POST['request_key'] ?? '');
         if (!plan_is_available($selected) || $selected==='free' || !preg_match('/^[a-f0-9]{32}$/D',$key)) { flash('این پلن فعلاً برای خرید در دسترس نیست.','error'); redirect('courses#plans'); }

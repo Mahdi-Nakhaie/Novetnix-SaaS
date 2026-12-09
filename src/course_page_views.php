@@ -75,6 +75,8 @@ function course_page_data(array $course,?array $me): array {
         'review_count'=>$score['total'],
         'review_average'=>$score['average'],
         'review_mine'=>$mine,
+        'viewer_id'=>$signedIn ? (int)$me['id'] : 0,
+        'is_admin'=>$signedIn && ($me['role'] ?? '')==='admin',
     ];
 }
 
@@ -138,16 +140,26 @@ function course_review_summary(int $courseId): array {
 
 function course_review_mine(int $courseId,int $userId): ?array {
     if (!course_reviews_available()) return null;
-    $row=q('SELECT rating,body FROM course_reviews WHERE course_id=? AND user_id=?',[$courseId,$userId])->fetch();
+    $row=q('SELECT id,rating,body FROM course_reviews WHERE course_id=? AND user_id=?',[$courseId,$userId])->fetch();
     return $row ?: null;
 }
 
 // Public reviews, newest first. Only the display name and the initial are
 // selected: a review never carries a phone number or any other private field.
+function course_review_distribution(int $courseId): array {
+    $out=[5=>0,4=>0,3=>0,2=>0,1=>0];
+    if (!course_reviews_available()) return $out;
+    foreach (q('SELECT rating,COUNT(*) AS total FROM course_reviews WHERE course_id=? AND status=? GROUP BY rating',[$courseId,'approved'])->fetchAll() as $row) {
+        $star=(int)$row['rating'];
+        if (isset($out[$star])) $out[$star]=(int)$row['total'];
+    }
+    return $out;
+}
+
 function course_reviews_for(int $courseId,int $limit=12): array {
     if (!course_reviews_available()) return [];
     $limit=max(1,min(50,$limit));
-    return q('SELECT r.id,r.rating,r.body,r.created_at,u.name
+    return q('SELECT r.id,r.user_id,r.rating,r.body,r.created_at,u.name
               FROM course_reviews r JOIN users u ON u.id=r.user_id
               WHERE r.course_id=? AND r.status=?
               ORDER BY r.created_at DESC, r.id DESC LIMIT '.$limit,[$courseId,'approved'])->fetchAll();
@@ -209,6 +221,22 @@ function course_review_submit(array $u): never {
 // The brand pin: a page-level marker used only next to the price, never
 // everywhere. It is its own element so the value beside it stays real,
 // selectable HTML rather than part of an image.
+/* Removing a review. The author may remove their own; an admin may remove any,
+ * which is the moderation path the desk uses. Both go through the same server
+ * check, so a hand-crafted POST cannot remove someone else's words. */
+function course_review_delete(array $u): never {
+    $id=filter_var($_POST['review'] ?? '',FILTER_VALIDATE_INT);
+    $review=($id!==false && $id>0 && course_reviews_available())
+        ? q('SELECT r.id,r.user_id,c.slug FROM course_reviews r JOIN courses c ON c.id=r.course_id WHERE r.id=?',[(int)$id])->fetch()
+        : null;
+    if (!$review) { flash('این نظر پیدا نشد یا پیش‌تر حذف شده است.','error'); redirect('courses'); }
+    $isOwner=(int)$review['user_id']===(int)$u['id'];
+    if (!$isOwner && ($u['role'] ?? '')!=='admin') { http_response_code(403); exit('دسترسی مجاز نیست.'); }
+    q('DELETE FROM course_reviews WHERE id=?',[(int)$review['id']]);
+    flash($isOwner ? 'نظرت حذف شد.' : 'نظر انتخاب‌شده حذف شد.');
+    redirect('course/'.$review['slug'].'#reviews');
+}
+
 function course_pin(string $class=''): string {
     return '<img class="cp-pin'.($class!=='' ? ' '.h($class) : '').'" src="/assets/icons/noventix-pin-marker.svg" alt="" width="14" height="14" aria-hidden="true">';
 }
@@ -453,32 +481,67 @@ function course_reviews_section(array $course,array $d): string {
     $count=$d['review_count'];
     $reviews=course_reviews_for((int)$course['id']);
     $mine=$d['review_mine'];
+    $viewerId=(int)($d['viewer_id'] ?? 0);
+    $isAdmin=(bool)($d['is_admin'] ?? false);
 
     $html='<section class="cpv-section cp-reviews" id="reviews" aria-labelledby="cp-reviews-title">';
-    $html.='<div class="cpv-section__head"><h2 class="cpv-section__title" id="cp-reviews-title">نظرات و امتیازها</h2>';
+    $html.='<div class="cpv-section__head"><h2 class="cpv-section__title" id="cp-reviews-title">نظرات و امتیازها</h2></div>';
+
+    // The score: one large figure, its stars and the count, beside the spread of
+    // the five ratings. Only real rows feed it, so an empty course shows nothing.
     if ($count>0) {
-        $html.='<p class="cpv-section__meta crv-summary">'.course_stars((float)$average).'<span class="crv-summary__value">'.fa(number_format((float)$average,1,'.','')).'</span><span class="crv-summary__of">از ۵</span><span class="crv-summary__count">'.fa($count).' نظر</span></p>';
+        $dist=course_review_distribution((int)$course['id']);
+        $html.='<div class="crv-score">'
+            .'<div class="crv-score__lead"><span class="crv-score__value">'.fa(number_format((float)$average,1,'.','')).'</span>'
+            .'<span class="crv-score__of">از ۵</span>'
+            .'<span class="crv-score__stars">'.course_stars((float)$average).'</span>'
+            .'<span class="crv-score__count">'.fa($count).' نظر ثبت‌شده</span></div>'
+            .'<ul class="crv-score__bars" aria-label="پراکندگی امتیازها">';
+        foreach ([5,4,3,2,1] as $star) {
+            $number=$dist[$star] ?? 0;
+            $percent=$count>0 ? (int)round($number*100/$count) : 0;
+            $html.='<li><span class="crv-score__star">'.fa($star).' ستاره</span>'
+                .'<span class="crv-score__track"><span class="crv-score__fill" style="width:'.$percent.'%"></span></span>'
+                .'<span class="crv-score__num">'.fa($number).'</span></li>';
+        }
+        $html.='</ul></div>';
     }
-    $html.='</div>';
 
     if ($d['signed_in'] && $d['can_open'] && course_reviews_available()) {
         $rating=(int)($mine['rating'] ?? 0);
         $body=(string)($mine['body'] ?? '');
-        $html.='<form class="crv-form" method="post" action="'.h(url('course/review')).'">'
+        $form='<form class="crv-form" method="post" action="'.h(url('course/review')).'">'
             .'<input type="hidden" name="csrf" value="'.h(csrf()).'">'
             .'<input type="hidden" name="course" value="'.h($slug).'">'
             .'<fieldset class="crv-form__stars"><legend>امتیاز تو به این دوره</legend><div class="crv-stars" dir="ltr">';
         for ($i=1;$i<=5;$i++) {
-            $html.='<label class="crv-star"><input type="radio" name="rating" value="'.$i.'"'.($rating===$i ? ' checked' : '').($i===1 ? ' required' : '').'>'
+            $form.='<label class="crv-star"><input type="radio" name="rating" value="'.$i.'"'.($rating===$i ? ' checked' : '').($i===1 ? ' required' : '').'>'
                 .'<span class="crv-star__graphic">'.course_star_svg(true).'</span>'
                 .'<span class="sr-only">'.fa($i).' ستاره</span></label>';
         }
-        $html.='</div></fieldset>'
+        $form.='</div></fieldset>'
             .'<label class="crv-form__label" for="crv-body">نظرت دربارهٔ این دوره</label>'
             .'<textarea class="crv-form__input" id="crv-body" name="body" rows="4" maxlength="'.COURSE_REVIEW_MAX_BODY.'" placeholder="چه چیزی یاد گرفتی و چه چیزی می‌توانست بهتر باشد؟">'.h($body).'</textarea>'
             .'<div class="crv-form__foot"><button class="lp__btn lp__btn--primary" type="submit">'.($mine ? 'به‌روزرسانی نظر' : 'ثبت نظر').'</button>'
             .'<span class="crv-form__hint">نظرت بلافاصله زیر همین بخش منتشر می‌شود.</span></div>'
             .'</form>';
+
+        if ($mine) {
+            // Once a review exists the input stays closed. The button below is
+            // the way back in: it opens the same form, prefilled, for a new
+            // review or an edit.
+            $html.='<details class="crv-compose"><summary class="crv-compose__toggle">'
+                .'<span class="crv-compose__label">ثبت نظر جدید</span>'
+                .'<span class="crv-compose__meta">نظر فعلی تو: '.fa((int)$mine['rating']).' ستاره</span>'
+                .'</summary>'.$form
+                .'<form class="crv-compose__delete" method="post" action="'.h(url('course/review/delete')).'">'
+                .'<input type="hidden" name="csrf" value="'.h(csrf()).'">'
+                .'<input type="hidden" name="review" value="'.(int)$mine['id'].'">'
+                .'<button type="submit" class="crv-del">حذف نظر من</button></form>'
+                .'</details>';
+        } else {
+            $html.=$form;
+        }
     } elseif (!$d['signed_in']) {
         $html.='<div class="crv-gate"><p class="crv-gate__text">برای ثبت نظر و امتیاز وارد حساب خود شو. ثبت‌نام رایگان است.</p>'
             .'<a class="lp__btn lp__btn--primary" href="'.h(url('login?next='.rawurlencode('course/'.$slug))).'">ورود و ثبت نظر ←</a></div>';
@@ -494,13 +557,22 @@ function course_reviews_section(array $course,array $d): string {
             $name=trim((string)$review['name']);
             $initial=$name!=='' ? mb_substr($name,0,1) : 'ک';
             $rating=(int)$review['rating'];
+            $isOwn=$viewerId>0 && (int)$review['user_id']===$viewerId;
             $html.='<li class="crv-item"><div class="crv-item__head">'
                 .'<span class="crv-item__avatar" aria-hidden="true">'.h($initial).'</span>'
-                .'<span class="crv-item__who"><span class="crv-item__name">'.h($name!=='' ? $name : 'کاربر Noventix').'</span>'
+                .'<span class="crv-item__who"><span class="crv-item__name">'.h($name!=='' ? $name : 'کاربر Noventix').($isOwn ? ' <span class="crv-item__badge">نظر تو</span>' : '').'</span>'
                 .'<span class="crv-item__date">'.h(jdate((string)$review['created_at'])).'</span></span>'
                 .course_stars((float)$rating,'crv-item__stars')
-                .'<span class="sr-only">'.fa($rating).' از ۵</span>'
-                .'</div>';
+                .'<span class="sr-only">'.fa($rating).' از ۵</span>';
+            if ($isOwn || $isAdmin) {
+                $html.='<form class="crv-item__delete" method="post" action="'.h(url('course/review/delete')).'">'
+                    .'<input type="hidden" name="csrf" value="'.h(csrf()).'">'
+                    .'<input type="hidden" name="review" value="'.(int)$review['id'].'">'
+                    .'<button type="submit" class="crv-del crv-del--icon" aria-label="'.h('حذف نظر '.($name!=='' ? $name : 'کاربر')).'" title="حذف نظر">'
+                    .'<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 7h16M9 7V4.5h6V7M6.5 7l.8 12.2A1.8 1.8 0 0 0 9.1 21h5.8a1.8 1.8 0 0 0 1.8-1.8L17.5 7M10 11v6M14 11v6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+                    .'</button></form>';
+            }
+            $html.='</div>';
             if (trim((string)$review['body'])!=='') $html.='<p class="crv-item__body">'.nl2br(h((string)$review['body'])).'</p>';
             $html.='</li>';
         }

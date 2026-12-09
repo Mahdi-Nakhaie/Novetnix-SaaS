@@ -2283,7 +2283,7 @@
 .cc-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: clamp(1rem, 2vw, 1.5rem);
+  gap: clamp(1.25rem, 2.4vw, 1.85rem);
 }
 /* The home page shows the same cards in a centred block at the width they
    have on the courses page, so one published course sits in the middle of the
@@ -2314,19 +2314,25 @@
   border: 1px solid var(--lp-border);
   border-radius: calc(var(--lp-radius) + 2px);
   background: var(--lp-surface);
+  /* A soft contact shadow under a wide, faint ambient one. No dark halo, so
+     the card reads as sitting on the page rather than floating over it. */
   box-shadow:
-    0 1px 2px rgba(40, 18, 62, 0.04),
-    0 20px 36px -32px rgba(40, 18, 62, 0.5);
+    0 1px 2px rgba(40, 18, 62, 0.045),
+    0 8px 18px -14px rgba(40, 18, 62, 0.22),
+    0 28px 52px -44px rgba(40, 18, 62, 0.3);
   overflow: hidden;
   transition:
+    transform var(--lp-duration) var(--lp-ease),
     border-color var(--lp-duration) var(--lp-ease),
     box-shadow var(--lp-duration) var(--lp-ease);
 }
 .cc:hover {
+  transform: translateY(-3px);
   border-color: var(--brand-line);
   box-shadow:
     0 1px 2px rgba(40, 18, 62, 0.05),
-    0 30px 54px -34px rgba(40, 18, 62, 0.55);
+    0 12px 26px -18px rgba(40, 18, 62, 0.26),
+    0 36px 64px -46px rgba(40, 18, 62, 0.34);
 }
 .cc:focus-within { border-color: var(--brand); }
 
@@ -2352,14 +2358,14 @@
 .cc-body {
   display: flex;
   flex-direction: column;
-  gap: 0.45rem;
+  gap: 0.62rem;
   min-width: 0;
-  padding: 1.15rem 1.2rem 1.2rem;
+  padding: 1.35rem 1.4rem 1.4rem;
 }
 
 .cc h3 {
   margin: 0;
-  font-size: 1.1rem;
+  font-size: 1.17rem;
   font-weight: 800;
   line-height: 1.6;
   letter-spacing: -0.008em;
@@ -2372,8 +2378,8 @@
 .cc-tagline {
   margin: 0;
   color: var(--ink-2);
-  font-size: 0.98rem;
-  line-height: 1.95;
+  font-size: 1.02rem;
+  line-height: 2;
   text-wrap: pretty;
 }
 
@@ -2391,9 +2397,9 @@
 
 .cc-foot {
   display: grid;
-  gap: 0.8rem;
+  gap: 0.95rem;
   margin-block-start: auto;
-  padding-block-start: 1rem;
+  padding-block-start: 1.15rem;
   border-block-start: 1px solid var(--lp-border);
 }
 
@@ -2443,14 +2449,15 @@
   block-size: 46px;
   padding: 0;
   border: 1.5px solid var(--brand-line);
-  border-radius: var(--lp-radius-sm);
+  border-radius: 13px;
   background: var(--brand-soft);
   color: var(--brand);
   cursor: pointer;
-  transition: border-color var(--lp-duration) var(--lp-ease), background var(--lp-duration) var(--lp-ease);
+  transition: border-color var(--lp-duration) var(--lp-ease), background var(--lp-duration) var(--lp-ease),
+    transform var(--lp-duration) var(--lp-ease);
 }
 .cc-buy__btn svg { inline-size: 20px; block-size: 20px; }
-.cc-buy__btn:hover { border-color: var(--brand); background: #ece0f6; }
+.cc-buy__btn:hover { border-color: var(--brand); background: #ece0f6; transform: translateY(-1px); }
 .cc-buy__btn:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 .cc-buy__plus {
   position: absolute;
@@ -3020,23 +3027,16 @@ body:has(.courses-page) .footer { margin-top: 0; }
   align-content: start;
   /* The reading column is much taller than this column, so the sidebar follows
      the scroll instead of ending and leaving empty space beside the content.
-     The offset clears the site header, whose height the page measures. */
+     The offset clears the site header, whose height the page measures. It has
+     no scrollbar of its own: the column moves with the page, never inside it. */
   position: sticky;
   inset-block-start: calc(var(--site-header-h, 72px) + 1rem);
-  max-block-size: calc(100dvh - var(--site-header-h, 72px) - 2rem);
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  scrollbar-width: thin;
 }
 
 /* One column (the same breakpoint that collapses the grid): nothing to stick
    to, and the cards belong in the reading flow. */
 @media (max-width: 1119px) {
-  .cpv__side {
-    position: static;
-    max-block-size: none;
-    overflow: visible;
-  }
+  .cpv__side { position: static; }
 }
 .cpv__body { grid-area: body; min-width: 0; }
 
@@ -3092,18 +3092,18 @@ body:has(.courses-page) .footer { margin-top: 0; }
   position: absolute;
   inset: 0;
   margin: auto;
-  width: 68px;
-  height: 68px;
+  width: 76px;
+  height: 76px;
   z-index: 1;
   display: grid;
   place-items: center;
-  border-radius: 50%;
+  border-radius: 16px;
   background: #fff;
   color: var(--brand);
   box-shadow: 0 14px 30px -14px rgba(18, 10, 28, 0.65), 0 0 0 8px rgba(255, 255, 255, 0.16);
   transition: transform 220ms var(--lp-ease), box-shadow 220ms var(--lp-ease);
 }
-.course-preview__play svg { width: 22px; height: 22px; fill: currentColor; margin-inline-start: 3px; }
+.course-preview__play svg { width: 25px; height: 25px; fill: currentColor; margin-inline-start: 3px; }
 .course-preview__poster:hover img { transform: scale(1.015); }
 .course-preview__poster:hover .course-preview__play { transform: scale(1.06); }
 .course-preview__poster:active .course-preview__play { transform: scale(0.97); }
@@ -3277,7 +3277,7 @@ body:has(.courses-page) .footer { margin-top: 0; }
 /* ---- Facts card ---------------------------------------------------------- */
 
 .cpv-facts {
-  padding: 1.05rem 1.1rem 1.15rem;
+  padding: 1.25rem 1.3rem 1.35rem;
   border: 1px solid var(--lp-border);
   border-radius: calc(var(--lp-radius) + 2px);
   background: linear-gradient(180deg, #ffffff 0%, var(--lp-surface-raised) 100%);
@@ -3643,6 +3643,91 @@ body:has(.courses-page) .footer { margin-top: 0; }
 
 /* ---- Reviews ------------------------------------------------------------ */
 
+/* The score: the average in one large figure, its stars under it, and the
+   spread of the five ratings beside it. Real rows only. */
+.crv-score {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(1.2rem, 3vw, 2.2rem);
+  margin-block-end: 1.35rem;
+  padding: clamp(1.1rem, 2.4vw, 1.5rem) clamp(1.2rem, 2.6vw, 1.7rem);
+  border: 1px solid var(--lp-border);
+  border-radius: calc(var(--lp-radius) + 2px);
+  background: linear-gradient(180deg, #fff, var(--lp-surface-raised));
+  box-shadow: 0 10px 24px -22px rgba(40, 18, 62, 0.35);
+}
+
+.crv-score__lead {
+  display: grid;
+  justify-items: center;
+  gap: 0.15rem;
+  min-inline-size: 7.5rem;
+  padding-inline-end: clamp(1.2rem, 3vw, 2.2rem);
+  border-inline-end: 1px solid var(--lp-border);
+  text-align: center;
+}
+
+.crv-score__value {
+  font-size: clamp(2.4rem, 4.4vw, 3.1rem);
+  font-weight: 800;
+  line-height: 1.1;
+  color: var(--brand);
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.crv-score__of { font-size: 0.8rem; color: var(--cp-muted); }
+.crv-score__stars { margin-block-start: 0.15rem; }
+.crv-score__count { font-size: 0.82rem; color: var(--cp-muted); }
+
+.crv-score__bars {
+  display: grid;
+  gap: 0.42rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  min-inline-size: 0;
+}
+
+.crv-score__bars li {
+  display: grid;
+  grid-template-columns: 4.2rem minmax(0, 1fr) 2rem;
+  align-items: center;
+  gap: 0.7rem;
+  font-size: 0.82rem;
+  color: var(--cp-muted);
+}
+
+.crv-score__star { white-space: nowrap; }
+
+.crv-score__track {
+  display: block;
+  block-size: 8px;
+  border-radius: 999px;
+  background: rgba(40, 18, 62, 0.08);
+  overflow: hidden;
+}
+
+.crv-score__fill {
+  display: block;
+  block-size: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--gold), #d9b357);
+}
+
+.crv-score__num { font-weight: 700; color: var(--lp-text); font-variant-numeric: tabular-nums; }
+
+@media (max-width: 640px) {
+  .crv-score { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+  .crv-score__lead {
+    padding-inline-end: 0;
+    border-inline-end: 0;
+    border-block-end: 1px solid var(--lp-border);
+    padding-block-end: 0.9rem;
+  }
+}
+
 .crv-summary { display: inline-flex; align-items: center; gap: 0.4rem; }
 .crv-stars-icon { display: inline-flex; gap: 1px; color: var(--gold); }
 .crv-stars-icon svg { display: block; }
@@ -3653,13 +3738,100 @@ body:has(.courses-page) .footer { margin-top: 0; }
 
 .crv-form {
   display: grid;
-  gap: 0.55rem;
-  margin-block-end: 1.1rem;
-  padding: 1rem 1.05rem 1.1rem;
+  gap: 0.7rem;
+  margin-block-end: 1.35rem;
+  padding: 1.2rem 1.25rem 1.3rem;
   border: 1px solid var(--lp-border);
   border-radius: var(--lp-radius);
   background: var(--lp-surface-raised);
 }
+
+/* A review already exists, so the input stays closed; this button is the way
+   back in. The native disclosure keeps it working without script. */
+.crv-compose {
+  margin-block-end: 1.35rem;
+  border: 1px solid var(--lp-border);
+  border-radius: var(--lp-radius);
+  background: var(--lp-surface-raised);
+  overflow: hidden;
+}
+
+.crv-compose__toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.8rem;
+  padding: 0.95rem 1.25rem;
+  cursor: pointer;
+  list-style: none;
+  font-weight: 800;
+  color: var(--brand-2);
+}
+
+.crv-compose__toggle::-webkit-details-marker { display: none; }
+.crv-compose__toggle::marker { content: ""; }
+.crv-compose__toggle:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
+
+.crv-compose__label { display: inline-flex; align-items: center; gap: 0.45rem; }
+.crv-compose__label::before {
+  content: "+";
+  display: grid;
+  place-items: center;
+  inline-size: 1.6rem;
+  block-size: 1.6rem;
+  border-radius: 50%;
+  background: var(--brand);
+  color: #fff;
+  font-size: 1rem;
+  font-weight: 800;
+  line-height: 1;
+  transition: transform 200ms var(--lp-ease);
+}
+.crv-compose[open] .crv-compose__label::before { transform: rotate(45deg); }
+.crv-compose__meta { font-size: 0.8rem; font-weight: 600; color: var(--cp-muted); }
+
+.crv-compose[open] .crv-compose__toggle { border-block-end: 1px solid var(--lp-border); }
+.crv-compose .crv-form {
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  padding: 1.1rem 1.25rem 0.4rem;
+}
+
+.crv-compose__delete { margin: 0; padding: 0 1.25rem 1.15rem; }
+.crv-compose[open] .crv-compose__delete { padding-block-start: 0.2rem; }
+
+/* Delete: a quiet outline control, so it never competes with the review. */
+.crv-del {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  min-block-size: 38px;
+  padding: 0.35rem 0.9rem;
+  border: 1px solid rgba(192, 47, 69, 0.28);
+  border-radius: 10px;
+  background: #fff;
+  color: #a8324a;
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 160ms var(--lp-ease), border-color 160ms var(--lp-ease), color 160ms var(--lp-ease);
+}
+.crv-del:hover { background: rgba(192, 47, 69, 0.07); border-color: rgba(192, 47, 69, 0.5); }
+.crv-del:focus-visible { outline: 2px solid #c02f45; outline-offset: 2px; }
+
+.crv-del--icon {
+  inline-size: 36px;
+  block-size: 36px;
+  min-block-size: 36px;
+  padding: 0;
+  margin-inline-start: auto;
+  border-radius: 10px;
+}
+.crv-del--icon svg { inline-size: 18px; block-size: 18px; }
 .crv-form__stars { margin: 0; padding: 0; border: 0; }
 .crv-form__stars legend { padding: 0; margin-block-end: 0.35rem; font-size: 0.83rem; font-weight: 700; }
 .crv-stars { display: flex; gap: 0.1rem; }
@@ -3715,40 +3887,40 @@ body:has(.courses-page) .footer { margin-top: 0; }
 }
 .crv-gate__text { margin: 0; max-width: 52ch; font-size: 0.87rem; line-height: 1.9; color: var(--cp-muted); }
 
-.crv-list { display: grid; gap: 0.6rem; margin: 0; padding: 0; list-style: none; }
+.crv-list { display: grid; gap: 0.85rem; margin: 0; padding: 0; list-style: none; }
 .crv-item {
-  padding: 0.9rem 1rem 1rem;
+  padding: 1.1rem 1.2rem 1.2rem;
   border: 1px solid var(--lp-border);
   border-radius: var(--lp-radius-sm);
   background: var(--lp-surface);
   transition: border-color var(--lp-duration) var(--lp-ease);
 }
 .crv-item:hover { border-color: var(--brand-line); }
-.crv-item__head { display: flex; align-items: center; flex-wrap: wrap; gap: 0.55rem; }
+.crv-item__head { display: flex; align-items: center; flex-wrap: wrap; gap: 0.6rem; }
 .crv-item__avatar {
   display: grid;
   place-items: center;
-  width: 34px;
-  height: 34px;
+  width: 38px;
+  height: 38px;
   flex: none;
   border-radius: 50%;
   background: var(--brand-soft);
   color: var(--brand);
-  font-size: 0.85rem;
+  font-size: 0.9rem;
   font-weight: 800;
 }
 .crv-item__who { display: grid; gap: 0.1rem; min-width: 0; }
-.crv-item__name { font-size: 0.86rem; font-weight: 700; }
-.crv-item__date { font-size: 0.74rem; color: var(--cp-muted); }
+.crv-item__name { font-size: 0.92rem; font-weight: 700; }
+.crv-item__date { font-size: 0.78rem; color: var(--cp-muted); }
 .crv-item__stars { margin-inline-start: auto; }
-.crv-item__body { margin: 0.55rem 0 0; font-size: 0.9rem; line-height: 2; color: var(--cp-muted); overflow-wrap: anywhere; }
+.crv-item__body { margin: 0.7rem 0 0; font-size: 0.96rem; line-height: 2; color: var(--ink-2); overflow-wrap: anywhere; }
 .crv-empty {
   margin: 0;
-  padding: 1.1rem;
+  padding: 1.3rem;
   border: 1px dashed var(--lp-border-strong);
   border-radius: var(--lp-radius-sm);
   text-align: center;
-  font-size: 0.88rem;
+  font-size: 0.94rem;
   color: var(--cp-muted);
 }
 
@@ -3765,19 +3937,18 @@ body:has(.courses-page) .footer { margin-top: 0; }
 
 .cp-bar {
   position: fixed;
-  inset-inline: clamp(0.7rem, 3vw, 1.5rem);
-  inset-block-end: max(0.7rem, env(safe-area-inset-bottom, 0px));
+  inset-inline: 0;
+  inset-block-end: 0;
   z-index: 40;
-  max-width: calc(var(--lp-container) + 3rem);
-  margin-inline: auto;
-  padding: 0.6rem clamp(0.7rem, 2vw, 1.05rem);
-  border: 1px solid var(--lp-border);
-  border-radius: calc(var(--lp-radius) + 2px);
-  background: rgba(255, 255, 255, 0.96);
+  padding: 0.7rem clamp(0.9rem, 4vw, 2rem);
+  border: 0;
+  border-block-start: 1px solid var(--lp-border);
+  border-radius: 0;
+  background: rgba(255, 255, 255, 0.97);
   -webkit-backdrop-filter: saturate(140%) blur(10px);
   backdrop-filter: saturate(140%) blur(10px);
-  box-shadow: 0 18px 40px -28px rgba(40, 18, 62, 0.6);
-  transform: translateY(calc(100% + 1.2rem));
+  box-shadow: 0 -18px 40px -32px rgba(40, 18, 62, 0.45);
+  transform: translateY(100%);
   transition: transform 220ms var(--lp-ease);
 }
 .cp-bar[hidden] { display: none; }
@@ -3787,8 +3958,8 @@ body:has(.courses-page) .footer { margin-top: 0; }
   align-items: center;
   justify-content: space-between;
   gap: 0.9rem;
-  max-width: none;
-  margin-inline: 0;
+  max-width: calc(var(--lp-container) + 3rem);
+  margin-inline: auto;
 }
 .cp-bar__lead { display: flex; align-items: center; gap: 0.7rem; min-width: 0; }
 .cp-bar__icon {

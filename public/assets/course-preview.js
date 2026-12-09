@@ -108,17 +108,17 @@
   }
 
   // ---- Sticky bottom bar ------------------------------------------------
-  // The facts card is the panel that carries the price, so it is what the bar
-  // watches: once the card has scrolled past the top edge, the bar takes over.
+  // The sidebar stays in view while the page scrolls, so the facts card is no
+  // longer a usable trigger. The bar follows the opening block instead: once
+  // the player has scrolled away, the price and the way in stay within reach.
   var bar = document.querySelector('.cp-bar');
-  var buy = document.querySelector('.cpv-facts');
+  var buy = document.querySelector('.cpv__lead');
   if (!bar || !buy || !('IntersectionObserver' in window)) return;
 
   var visible = false;
   var observer = new IntersectionObserver(function (entries) {
     var entry = entries[0];
-    // Only after the sidebar has scrolled up out of view; never while the panel
-    // is still on screen, so there are never two price blocks at once.
+    // Only after the opening block has scrolled up out of view.
     var shouldShow = !entry.isIntersecting && entry.boundingClientRect.top < 0;
     if (shouldShow === visible) return;
     visible = shouldShow;
