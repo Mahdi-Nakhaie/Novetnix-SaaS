@@ -237,10 +237,6 @@ function course_review_delete(array $u): never {
     redirect('course/'.$review['slug'].'#reviews');
 }
 
-function course_pin(string $class=''): string {
-    return '<img class="cp-pin'.($class!=='' ? ' '.h($class) : '').'" src="/assets/icons/noventix-pin-marker.svg" alt="" width="14" height="14" aria-hidden="true">';
-}
-
 // The access state as one sentence, from the same flags the CTA uses.
 function course_page_access_note(array $course,array $d): string {
     if ($d['in_cart'] && !$d['owned']) return 'این دوره در سبد خرید شماست؛ برای تکمیل خرید به سبد بروید.';
@@ -415,22 +411,24 @@ function course_facts_card(array $course,array $d,string $minutesLabel,int $less
     $ctaClass='lp__btn lp__btn--primary lp__btn--block';
 
     $html='<section class="cpv-facts" id="cpv-access" aria-labelledby="cpv-facts-title">';
+    // The artwork leads the card, full width, with the name and the price under
+    // it. The title is one line: a long one is trimmed with an ellipsis and the
+    // full text stays in the title attribute.
     $html.='<div class="cpv-facts__head">';
     if (!empty($profile['cover'])) {
         $cover=$profile['cover'];
         $html.='<div class="cpv-facts__cover"><img src="'.h(url($cover['src'])).'" alt="'.h($cover['alt']).'" width="'.(int)$cover['width'].'" height="'.(int)$cover['height'].'" loading="eager" decoding="async"></div>';
     }
-    $html.='<div class="cpv-facts__intro"><h1 class="cpv-facts__title" id="cpv-facts-title" tabindex="-1">'.h($course['title']).'</h1>';
+    $html.='<div class="cpv-facts__intro"><h1 class="cpv-facts__title" id="cpv-facts-title" tabindex="-1" title="'.h($course['title']).'">'.h($course['title']).'</h1>';
     if ($d['owned']) {
-        $html.='<div class="cpv-facts__price cpv-facts__price--owned">'.course_pin().'<span class="cpv-facts__price-label">وضعیت</span><span class="cpv-facts__price-value">دسترسی فعال</span></div>';
+        $html.='<p class="cpv-facts__price cpv-facts__price--owned"><span class="cpv-facts__amount">دسترسی فعال</span></p>';
     } elseif ($d['free']) {
-        $html.='<div class="cpv-facts__price cpv-facts__price--free">'.course_pin().'<span class="cpv-facts__price-label">قیمت دوره</span><span class="cpv-facts__price-value">رایگان</span></div>';
+        $html.='<p class="cpv-facts__price cpv-facts__price--free"><span class="cpv-facts__amount">رایگان</span></p>';
     } else {
-        // The amount stands alone at full size; the unit is a quiet suffix, so
-        // the number is what the eye lands on rather than a run-on sentence.
-        $html.='<div class="cpv-facts__price">'.course_pin().'<span class="cpv-facts__price-label">قیمت دوره</span>'
-            .'<span class="cpv-facts__price-value"><span class="cpv-facts__amount">'.fa(number_format((int)$d['price'],0,'.','٬')).'</span>'
-            .'<small class="cpv-facts__unit">تومان</small></span></div>';
+        // The amount is written as it is spoken — no digit grouping — with the
+        // unit beside it on the same line.
+        $html.='<p class="cpv-facts__price"><span class="cpv-facts__amount">'.fa((int)$d['price']).'</span>'
+            .'<span class="cpv-facts__unit">تومان</span></p>';
     }
     $html.='</div></div>';
     $html.='<p class="cpv-facts__note">'.h(course_page_access_note($course,$d)).'</p>';
@@ -762,7 +760,7 @@ function render_course_page(array $course,?array $me): void {
         .'<span class="cp-bar__text"><span class="cp-bar__title">'.h($course['title']).'</span><span class="cp-bar__sub">یادگیری پروژه‌محور</span></span>'
         .'</div>'
         .'<div class="cp-bar__action">'
-        .'<span class="cp-bar__price">'.($d['owned'] ? 'دسترسی فعال' : ($d['free'] ? 'رایگان' : money((int)$d['price']))).'</span>'
+        .'<span class="cp-bar__price">'.($d['owned'] ? 'دسترسی فعال' : ($d['free'] ? 'رایگان' : fa((int)$d['price']).' تومان')).'</span>'
         .course_page_cta_main($course,$d,'lp__btn lp__btn--primary cp-bar__cta',false)
         .'</div></div></div>';
 

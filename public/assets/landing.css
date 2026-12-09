@@ -3316,74 +3316,69 @@ body:has(.courses-page) .footer { margin-top: 0; }
 }
 .cpv-facts__head {
   display: grid;
-  grid-template-columns: 72px minmax(0, 1fr);
-  align-items: center;
-  gap: 0.95rem;
-  margin-block-end: 0.95rem;
+  gap: 1rem;
+  margin-block-end: 1rem;
 }
 .cpv-facts__intro { min-width: 0; }
+
+/* The artwork leads the card: full width, its own proportion, on the brand
+   wash so a letterboxed edge reads as part of the frame. */
 .cpv-facts__cover {
   display: grid;
   place-items: center;
-  aspect-ratio: 898 / 1122;
   overflow: hidden;
   border: 1px solid var(--lp-border);
-  border-radius: 10px;
+  border-radius: 14px;
   background: radial-gradient(120% 100% at 50% 0%, #f1e7f9, #fbf8fd 70%);
 }
-.cpv-facts__cover img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.cpv-facts__cover img {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 22rem;
+  object-fit: contain;
+}
+
+/* One line, always: a long name is trimmed and the full text stays in the
+   title attribute, so the card keeps its rhythm. */
 .cpv-facts__title {
-  margin: 0 0 0.3rem;
-  font-size: 1.02rem;
+  margin: 0 0 0.55rem;
+  font-size: 1.12rem;
   font-weight: 800;
-  line-height: 1.65;
+  line-height: 1.6;
   letter-spacing: -0.008em;
-  text-wrap: balance;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .cpv-facts__title:focus { outline: none; }
+/* The price reads as one line: the amount large, the unit right beside it. */
 .cpv-facts__price {
-  display: grid;
-  gap: 0.15rem;
-  margin-block-start: 0.55rem;
-  padding-block-start: 0.6rem;
-  border-block-start: 1px solid var(--lp-border);
-}
-
-.cpv-facts__price-label {
-  font-size: 0.76rem;
-  font-weight: 600;
-  line-height: 1.6;
-  color: var(--cp-muted);
-}
-
-.cpv-facts__price-value {
   display: flex;
   align-items: baseline;
-  flex-wrap: wrap;
-  gap: 0.35rem;
-  min-width: 0;
+  gap: 0.4rem;
+  margin: 0;
+  line-height: 1.2;
 }
 
 .cpv-facts__amount {
-  font-size: clamp(1.45rem, 2.6vw, 1.72rem);
+  font-size: clamp(1.6rem, 2.8vw, 1.9rem);
   font-weight: 800;
-  line-height: 1.25;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.025em;
   color: var(--brand);
   font-variant-numeric: tabular-nums;
 }
 
 .cpv-facts__unit {
-  font-size: 0.82rem;
+  font-size: 0.88rem;
   font-weight: 700;
   color: var(--cp-muted);
 }
 
-.cpv-facts__price--owned .cpv-facts__price-value,
-.cpv-facts__price--free .cpv-facts__price-value {
-  font-size: 1.05rem;
-  font-weight: 800;
-  color: var(--brand);
+.cpv-facts__price--owned .cpv-facts__amount,
+.cpv-facts__price--free .cpv-facts__amount {
+  font-size: 1.12rem;
+  letter-spacing: -0.01em;
 }
 .cpv-facts__note { margin: 0 0 0.8rem; font-size: 0.8rem; line-height: 1.85; color: var(--cp-muted); }
 .cpv-facts__cta form { margin: 0; }
@@ -3414,15 +3409,6 @@ body:has(.courses-page) .footer { margin-top: 0; }
   font-weight: 700;
   text-align: end;
   overflow-wrap: anywhere;
-}
-
-/* The pin marker: one small mark wherever a value deserves it. */
-.cp-pin {
-  display: inline-block;
-  width: 13px;
-  height: 13px;
-  flex: none;
-  vertical-align: -1px;
 }
 
 /* ---- Reading column sections -------------------------------------------- */
@@ -4080,7 +4066,6 @@ body:has(.cp-bar) footer.footer { padding-block-end: calc(2.5rem + 96px); }
     row-gap: 1.1rem;
   }
   .cpv__side { gap: 0.85rem; }
-  .cpv-facts__head { grid-template-columns: 58px minmax(0, 1fr); }
 }
 
 @media (max-width: 767px) {
@@ -4112,7 +4097,6 @@ body:has(.cp-bar) footer.footer { padding-block-end: calc(2.5rem + 96px); }
   .cpv-lesson { flex-wrap: wrap; gap: 0.5rem; padding: 0.8rem 0.85rem; }
   .cpv-lesson__action { margin-inline-start: auto; }
   .cpv-video__lock-title { font-size: 0.92rem; }
-  .cpv-facts__head { grid-template-columns: 52px minmax(0, 1fr); }
   .cpv-facts__title { font-size: 0.96rem; }
   .cp-bar__icon { display: none; }
   .cp-bar__cta.lp__btn { padding-inline: 0.9rem; font-size: 0.84rem; }
