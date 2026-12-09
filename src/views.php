@@ -516,6 +516,9 @@ function project_covers(): array {
         'da-business-kpis'=>['business_performance_analysis',['webp']],
         'da-analysis-report'=>['analytical_report_creation',['webp']],
         'da-end-to-end'=>['comprehensive_data_analysis',['webp']],
+        'py-log-parser'=>['report_level_counter',['webp']],
+        'ml-doc-clusters'=>['text_document_clustering',['webp']],
+        'ml-basket-rules'=>['market-basket-analysis',['webp']],
     ];
 }
 function project_cover(int $index): ?array {

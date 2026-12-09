@@ -122,6 +122,9 @@ $added=[
     'da-business-kpis'=>'business_performance_analysis',
     'da-analysis-report'=>'analytical_report_creation',
     'da-end-to-end'=>'comprehensive_data_analysis',
+    'py-log-parser'=>'report_level_counter',
+    'ml-doc-clusters'=>'text_document_clustering',
+    'ml-basket-rules'=>'market-basket-analysis',
 ];
 
 echo "the catalogue is nine cards a page\n";
