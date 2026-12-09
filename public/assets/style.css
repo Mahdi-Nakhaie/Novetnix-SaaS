@@ -286,24 +286,40 @@ input[aria-invalid="true"],textarea[aria-invalid="true"],select[aria-invalid="tr
 
 /* projects */
 .projects-hero{max-width:var(--max)}
-.projects-hero>p{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-@media(max-width:760px){.projects-hero>p{white-space:normal;overflow:visible}}
 .project-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1.4rem}
 .project-card{background:#fff;border:1px solid var(--line);border-radius:var(--r-lg);overflow:hidden;box-shadow:var(--shadow-sm);display:flex;flex-direction:column;transition:transform .18s,box-shadow .18s}
 .project-card:hover{transform:translateY(-4px);box-shadow:var(--shadow)}
-.project-visual.has-project-image.project-nine{aspect-ratio:4/3}.project-visual.has-project-image{display:block;overflow:hidden;background:#101321;aspect-ratio:3/2}.project-visual.has-project-image picture{display:block;width:100%;height:100%}.project-visual.has-project-image img{display:block;width:100%;height:100%;object-fit:cover}.project-visual.has-project-image::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 48%,rgba(8,8,18,.72) 100%);pointer-events:none}.project-visual.has-project-image .visual-number,.project-visual.has-project-image .visual-label{z-index:1}.project-visual.has-project-image .visual-label{position:absolute;inset-block-end:.9rem;inset-inline:1rem;text-align:center;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.7)}
+/* One frame for every cover: the artwork is cropped, never stretched, and a
+   card without artwork keeps the same height. */
+.project-visual.has-project-image{display:block;overflow:hidden;background:#101321;aspect-ratio:16/9}.project-visual.has-project-image picture{display:block;width:100%;height:100%}.project-visual.has-project-image img{display:block;width:100%;height:100%;object-fit:cover}.project-visual.has-project-image::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 48%,rgba(8,8,18,.72) 100%);pointer-events:none}.project-visual.has-project-image .visual-number,.project-visual.has-project-image .visual-label{z-index:1}.project-visual.has-project-image .visual-label{position:absolute;inset-block-end:.9rem;inset-inline:1rem;text-align:center;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.7)}
 .project-visual{position:relative;aspect-ratio:16/9;display:grid;place-items:center;gap:.2rem;grid-auto-flow:row}
 .visual-0{background:linear-gradient(135deg,#2b1a4d,#5a12a0)}
 .visual-1{background:linear-gradient(135deg,#0d3b3a,#0f766e)}
 .visual-2{background:linear-gradient(135deg,#4a2a06,#b45309)}
 .visual-3{background:linear-gradient(135deg,#101d4a,#1d4ed8)}
 .visual-number{position:absolute;inset-block-start:.7rem;inset-inline-start:.9rem;font-size:.8125rem;color:rgba(255,255,255,.55);font-weight:800;letter-spacing:.1em}
-.project-info{padding:1.3rem;display:flex;flex-direction:column;gap:.55rem;flex:1}
-.project-info h3{margin:.2rem 0 0}
-.project-info p{margin:0;color:var(--ink-2);font-size:.89rem}
-.project-bottom{display:flex;align-items:center;justify-content:space-between;gap:.6rem;margin-top:auto;padding-top:.8rem;border-top:1px solid var(--line);flex-wrap:wrap}
-.project-bottom span{font-size:.8125rem;color:var(--muted)}
-.project-bottom a{color:var(--brand);font-weight:800;font-size:.85rem}
+/* The card's own type scale: the title leads, the description supports it, and
+   the topic, level and skills stay legible without competing with either. */
+.project-info{padding:1.4rem;display:flex;flex-direction:column;gap:.6rem;flex:1}
+.project-info .meta-row{font-size:.9rem}
+.project-info .meta-row .pill{font-size:.875rem;padding:.28rem .75rem}
+.project-info h3{margin:.15rem 0 0;font-size:1.28rem;line-height:1.6}
+.project-info p{margin:0;color:var(--ink-2);font-size:.98rem;line-height:1.9}
+.project-bottom{display:flex;align-items:center;justify-content:space-between;gap:.6rem;margin-top:auto;padding-top:.9rem;border-top:1px solid var(--line);flex-wrap:wrap}
+.project-bottom span{font-size:.875rem;color:var(--muted)}
+.project-bottom a{color:var(--brand);font-weight:800;font-size:.9375rem}
+/* Pagination: a plain GET link per page, with the current page marked and the
+   first and last steps shown as inert controls rather than dead links. */
+.project-pager{display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap;margin-top:2.2rem;padding-top:1.4rem;border-top:1px solid var(--line)}
+.project-pager__summary{margin:0;font-size:.9375rem;font-weight:700;color:var(--muted)}
+.project-pager__links{display:flex;align-items:center;gap:.4rem;flex-wrap:wrap}
+.project-pager__num,.project-pager__step{display:inline-flex;align-items:center;justify-content:center;gap:.35rem;min-width:44px;min-height:44px;padding:0 .7rem;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--card);color:var(--ink-2);font-size:.9375rem;font-weight:700;transition:background .15s,color .15s,border-color .15s}
+.project-pager__step{font-size:.875rem}
+.project-pager__num:hover,.project-pager__step:hover{border-color:var(--brand-line);background:var(--brand-soft);color:var(--brand-2)}
+.project-pager__num.is-current{background:var(--brand);border-color:var(--brand);color:#fff}
+.project-pager__step.is-disabled{opacity:.45;pointer-events:none}
+.project-pager__gap{min-width:1.5rem;text-align:center;color:var(--line-2);font-weight:800}
+@media(max-width:560px){.project-pager{flex-direction:column;align-items:stretch}.project-pager__summary{text-align:center}.project-pager__links{justify-content:center}}
 
 /* dark band */
 .dark-band{background:var(--dark);color:#efeaf9}

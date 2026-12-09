@@ -91,6 +91,7 @@ db_suites=(
     "subscription-ui|tests-subscription-ui.php|SUB_UI_DB"
     "courses-page|tests-courses-page.php|COURSES_DB"
     "courses-catalog|tests-courses-catalog.php|COURSES_CATALOG_DB"
+    "projects-catalog|tests-projects-catalog.php|PROJECTS_CATALOG_DB"
     "course-page|tests-course-page.php|COURSE_PAGE_DB"
     "integration-fixes|tests-integration-fixes.php|FIXES_DB"
     "datasets|tests-datasets.php|DATASETS_DB"

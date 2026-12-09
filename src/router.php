@@ -382,13 +382,20 @@ function page_course(string $slug): void {
     render_course_page($course,$me);
 }
 function page_projects(): void {
-    // The count and the range are read from the catalogue, so the sentence
-    // cannot describe a catalogue that no longer exists.
-    $topics=[]; foreach (PROJECTS as $project) $topics[$project['topic']]=($topics[$project['topic']] ?? 0)+1;
-    $parts=[]; foreach ($topics as $topic=>$count) $parts[]=fa($count).' پروژهٔ '.ws_topic_label($topic);
-    echo '<main><section class="page-hero container projects-hero"><span class="eyebrow">پروژه‌ها</span><h1>یادگیری با ساختن، نه فقط خواندن</h1><p>'.fa(count(PROJECTS)).' پروژه؛ '.h(implode('، ',$parts)).'، با پیش‌نیاز، ورودی، خروجی و ارزیابی واقعی.</p>';
+    // Nine cards a page, paginated here on the server so a visitor downloads
+    // only the page they asked for. An out-of-range number is clamped to the
+    // pages that exist instead of 404ing a shared or stale link.
+    $total=count(PROJECTS);
+    $pages=max(1,(int)ceil($total/PROJECTS_PER_PAGE));
+    $page=min(project_page_number(),$pages);
+    // The count is read from the catalogue, so the sentence cannot describe a
+    // catalogue that no longer exists.
+    echo '<main><section class="page-hero container projects-hero"><span class="eyebrow">کاتالوگ پروژه‌ها</span><h1>پروژه‌ها</h1><p>'.fa($total).' پروژهٔ عملی پایتون، علم داده و هوش مصنوعی؛ هر کدام با پیش‌نیاز، ورودی، خروجی و ارزیابی واقعی.</p>';
     linkto('project/12','اولین بار است پایتون می‌نویسید؟ از اینجا شروع کنید','btn btn-primary');
-    echo '</section><section class="section container">'; project_cards(); echo '</section></main>';
+    echo '</section><section class="section container">';
+    project_cards(PROJECTS_PER_PAGE,($page-1)*PROJECTS_PER_PAGE);
+    echo project_pager($page,$pages);
+    echo '</section></main>';
 }
 function page_project(string $index): void {
     $i=filter_var($index,FILTER_VALIDATE_INT);

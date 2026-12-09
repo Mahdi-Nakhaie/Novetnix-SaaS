@@ -49,7 +49,7 @@ function head_page(string $title,string $description='',bool $panel=false,bool $
     $supportAssets=($path==='dashboard/support' || str_starts_with($path,'dashboard/support/'))
         ? '<link rel="stylesheet" href="/assets/support.css?v='.$assetVer('support.css').'"><script src="/assets/support.js?v='.$assetVer('support.js').'" defer></script>'
         : '';
-    echo '<link rel="stylesheet" href="/assets/style.css?v=48">'.($adminPanel?'<link rel="stylesheet" href="/assets/design-system.css?v=1"><link rel="stylesheet" href="/assets/admin.css?v=1">':($panel?'<link rel="stylesheet" href="/assets/design-system.css?v=1"><link rel="stylesheet" href="/assets/panel.css?v='.$assetVer('panel.css').'"><script src="/assets/nv-select.js?v='.$assetVer('nv-select.js').'" defer></script><script src="/assets/panel.js?v='.$assetVer('panel.js').'" defer></script>':'')).'<script src="/assets/app.js?v=7" defer></script><script src="/assets/playback-events.js" defer></script>'.$darychehAssets.$helpAssets.$supportAssets.'</head><body class="'.($panel?'is-panel':'').($adminPanel?' is-admin':'').'"'.($panel && !$adminPanel?' data-pn-spa="'.h(implode(',',PANEL_SPA_SECTIONS)).'"':'').'>';
+    echo '<link rel="stylesheet" href="/assets/style.css?v=49">'.($adminPanel?'<link rel="stylesheet" href="/assets/design-system.css?v=1"><link rel="stylesheet" href="/assets/admin.css?v=1">':($panel?'<link rel="stylesheet" href="/assets/design-system.css?v=1"><link rel="stylesheet" href="/assets/panel.css?v='.$assetVer('panel.css').'"><script src="/assets/nv-select.js?v='.$assetVer('nv-select.js').'" defer></script><script src="/assets/panel.js?v='.$assetVer('panel.js').'" defer></script>':'')).'<script src="/assets/app.js?v=7" defer></script><script src="/assets/playback-events.js" defer></script>'.$darychehAssets.$helpAssets.$supportAssets.'</head><body class="'.($panel?'is-panel':'').($adminPanel?' is-admin':'').'"'.($panel && !$adminPanel?' data-pn-spa="'.h(implode(',',PANEL_SPA_SECTIONS)).'"':'').'>';
     echo '<div class="noventix-loading" id="noventix-loading" role="status" aria-live="polite" hidden><div class="noventix-loading-card"><span class="noventix-loading-mark" aria-hidden="true">N</span><strong>Noventix</strong><span class="noventix-loading-track" aria-hidden="true"><span></span></span><p>در حال آماده‌سازی فضای یادگیری...</p></div></div>';
     if ($panel) { $GLOBALS['panel_shell']=!$adminPanel; panel_nav(); return; }
     echo '<header class="site-header"><div class="container header-inner"><a href="/" class="brand" aria-label="Noventix، صفحه اصلی"><img src="/assets/noventix-logo.webp?v=2" alt="Noventix" width="72" height="72"><span class="brand-name" lang="en" dir="ltr">Noventix</span></a><nav class="main-nav" aria-label="ناوبری اصلی">';
@@ -409,15 +409,154 @@ function community_post_controls(array $post,?array $viewer,string $returnTo): v
     echo '</div>';
 }
 
-// Cover images per project index, shared by the full project grid and any
-// compact card list that reuses the same card look (e.g. the landing page).
-function project_card_markup(int $i,array $p,?array $image,string $extraClass=''): string {
-    $figure='<div class="project-visual visual-'.($i%4).($i===8?' project-nine':'').($image ? ' has-project-image' : '').'">'.($image ? '<picture>'.($i<12 ? '<source srcset="/assets/'.h($image[0]).'.webp" type="image/webp">' : '').'<img src="/assets/'.h($image[0]).'.jpg" alt="'.h($image[1]).'" width="1536" height="1024" loading="lazy" decoding="async"></picture>' : '').'<span class="visual-number">'.fa(str_pad((string)($i+1),2,'0',STR_PAD_LEFT)).'</span>'.($image ? '' : '<span class="visual-glyph">'.(['{ }','◈','◇','⌘'][$i%4]).'</span>').'<span class="visual-label">'.h(strtoupper($p['topic'])).'</span></div>';
+/* Cover artwork per catalogue key, shared by every place that renders a project
+ * card. The catalogue's own `key` is the join, not the array index, so inserting
+ * or reordering a project can never hand it another project's image. The second
+ * value lists the formats stored in public/assets for that slug, best first; the
+ * last one is the <img> source every browser can decode. A key with no entry
+ * keeps the generated visual instead. */
+function project_covers(): array {
+    static $covers=null;
+    return $covers ??= [
+        'calculator'=>['house-price-regression',['webp','jpg']],
+        'grades'=>['multiclass-flower-classification',['webp','jpg']],
+        'sales'=>['diabetes-risk-classification',['webp','jpg']],
+        'cleaning'=>['sentiment-analysis',['webp','jpg']],
+        'advanced-sales'=>['flight-delay-prediction',['webp','jpg']],
+        'weather'=>['weather-temperature-forecast',['webp','jpg']],
+        'housing'=>['housing-price-prediction',['webp','jpg']],
+        'iris'=>['iris-flower-classification',['webp','jpg']],
+        'diabetes'=>['project-nine-neural-network',['webp','jpg']],
+        'flights'=>['flight-delay-analysis',['webp','jpg']],
+        'sentiment'=>['sentiment-classification',['webp','jpg']],
+        'pipeline'=>['machine-learning-pipeline',['webp','jpg']],
+        'py-hello'=>['python-welcome-card',['jpg']],
+        'py-receipt'=>['python-shopping-receipt',['jpg']],
+        'py-temperature'=>['python-temperature-converter',['jpg']],
+        'py-conditions'=>['python-grade-conditions',['jpg']],
+        'py-loops'=>['python-even-numbers',['jpg']],
+        'py-lists'=>['python-measurement-summary',['jpg']],
+        'py-strings'=>['python-word-count',['jpg']],
+        'py-search'=>['python-book-search',['jpg']],
+        'py-dictionary'=>['python-inventory',['jpg']],
+        'py-functions'=>['python-cart-discount',['jpg']],
+        'py-boolean'=>['python-boolean-rules',['jpg']],
+        'py-sets'=>['python-unique-participants',['jpg']],
+        'py-reports'=>['python-class-report',['jpg']],
+        'py-unicode'=>['python-unicode-id',['jpg']],
+        'py-csv'=>['python-csv-sales',['jpg']],
+        'py-json'=>['python-json-settings',['jpg']],
+        'py-paths'=>['python-file-extensions',['jpg']],
+        'py-exceptions'=>['python-safe-number',['jpg']],
+        'py-dates'=>['python-deadline-days',['jpg']],
+        'py-statistics'=>['python-study-statistics',['jpg']],
+        'py-decimal'=>['python-decimal-invoice',['jpg']],
+        'py-testing'=>['python-prime-testing',['jpg']],
+        'py-numpy'=>['python-numpy-report',['jpg']],
+        'py-pandas'=>['python-pandas-expenses',['jpg']],
+        'py-password-audit'=>['password-strenght-checker',['webp']],
+        'py-sales-tax'=>['shopping-cart-tax-calculater',['webp']],
+        'py-text-cleaner'=>['name-list-cleaner',['webp']],
+        'py-scoreboard'=>['score-ranking',['webp']],
+        'py-frequency-table'=>['tag_frequency_table',['webp']],
+        'py-api-payload'=>['signup_payload_validator',['webp']],
+        'py-report-builder'=>['performance_report_generator',['webp']],
+        'py-task-report'=>['task_status_report',['webp']],
+        'py-text-insights'=>['text_statistics_analyzer',['webp']],
+        'py-gradebook'=>['weighted_class_grade_report',['webp']],
+        'py-csv-pivot'=>['pure_python_pivot_table',['webp']],
+        'py-text-adventure'=>['text_based_state_machine_game',['webp']],
+        'py-modular-toolkit'=>['multi_module_utility',['webp']],
+        'ml-score-regression'=>['student_final_grade_prediction',['webp']],
+        'ml-spam-detection'=>['spam_message_detection',['webp']],
+        'ml-product-quality'=>['product_quality_classification',['webp']],
+        'ml-product-clusters'=>['product_clustering',['webp']],
+        'ml-pca-housing'=>['pca_dimensionality_reduction',['webp']],
+        'ml-anomaly-machines'=>['sensor_anomaly_detection',['webp']],
+        'ml-unlabeled-structure'=>['unsupervised_data_discovery',['webp']],
+        'ml-semi-supervised'=>['semi_supervised_classification',['webp']],
+        'da-sales-report'=>['store_sales_analysis',['webp']],
+        'da-budget-review'=>['revenue_expense_analysis',['webp']],
+        'da-product-performance'=>['product_performance_analysis',['webp']],
+        'da-time-trends'=>['time_series_trend_analysis',['webp']],
+        'da-outlier-audit'=>['outlier_detection',['webp']],
+        'da-correlation-map'=>['variable_correlation_analysis',['webp']],
+        'da-joined-revenue'=>['multi_table_data_analysis',['webp']],
+        'da-transport-ops'=>['transportation_data_analysis',['webp']],
+        'da-public-health'=>['public_health_data_analysis',['webp']],
+        'da-demographics'=>['population_data_analysis',['webp']],
+        'da-finance-risk'=>['small_financial_data_analysis',['webp']],
+    ];
+}
+function project_cover(int $index): ?array {
+    return project_covers()[(string)(PROJECTS[$index]['key'] ?? '')] ?? null;
+}
+
+// Nine cards a page: three rows of three, the grid's own shape.
+const PROJECTS_PER_PAGE=9;
+
+function project_card_markup(int $i,array $p,?array $cover,string $extraClass=''): string {
+    $picture='';
+    if ($cover) {
+        [$slug,$formats]=$cover;
+        $fallback=$formats[array_key_last($formats)];
+        $sources='';
+        foreach (array_slice($formats,0,-1) as $format) $sources.='<source srcset="/assets/'.h($slug).'.'.h($format).'" type="image/'.h($format).'">';
+        // The card names the project in its own heading, so the cover is
+        // decorative artwork and carries no alt text of its own.
+        $picture='<picture>'.$sources.'<img src="/assets/'.h($slug).'.'.h($fallback).'" alt="" loading="lazy" decoding="async"></picture>';
+    }
+    $figure='<div class="project-visual visual-'.($i%4).($cover?' has-project-image':'').'">'.$picture.'<span class="visual-number">'.fa(str_pad((string)($i+1),2,'0',STR_PAD_LEFT)).'</span>'.($cover?'':'<span class="visual-glyph">'.(['{ }','◈','◇','⌘'][$i%4]).'</span>').'<span class="visual-label">'.h(strtoupper($p['topic'])).'</span></div>';
     return '<article class="project-card'.($extraClass?' '.$extraClass:'').'">'.$figure.'<div class="project-info"><div class="meta-row"><span class="pill">'.h($p['topic']).'</span><span>'.h($p['level']).'</span></div><h3>'.h($p['title']).'</h3><p>'.h($p['description']).'</p><div class="project-bottom"><span dir="ltr">'.h($p['skills']).'</span><a href="'.h(url('project/'.$i)).'" aria-label="مشاهده پروژه '.h($p['title']).'">مشاهده پروژه ←</a></div></div></article>';
 }
-function project_cards(?int $limit=null): void {
-    $covers=[0=>['house-price-regression','House price regression prediction project'],1=>['multiclass-flower-classification','Multiclass flower classification project'],2=>['diabetes-risk-classification','Diabetes risk classification project'],3=>['sentiment-analysis','Sentiment analysis project'],4=>['flight-delay-prediction','Flight delay prediction project'],5=>['weather-temperature-forecast','Weather temperature forecasting project'],6=>['housing-price-prediction','Housing price prediction project'],7=>['iris-flower-classification','Iris flower classification project'],8=>['project-nine-neural-network','Flight delay analysis project'],9=>['flight-delay-analysis','Flight delay analysis project'],10=>['sentiment-classification','Sentiment classification project'],11=>['machine-learning-pipeline','Machine learning pipeline project'],12=>['python-welcome-card','کارت خوشامدگویی شخصی در پایتون'],13=>['python-shopping-receipt','محاسبهٔ مبلغ خرید در پایتون'],14=>['python-temperature-converter','تبدیل دمای سانتی‌گراد و فارنهایت'],15=>['python-grade-conditions','بررسی شرط قبولی نمره'],16=>['python-even-numbers','جداسازی و جمع اعداد زوج'],17=>['python-measurement-summary','خلاصه‌سازی فهرست اندازه‌گیری‌ها'],18=>['python-word-count','شمارش فراوانی واژه‌های متن'],19=>['python-book-search','جست‌وجو در عنوان کتاب‌ها'],20=>['python-inventory','تجمیع موجودی کالاها در پایتون'],21=>['python-cart-discount','سبد خرید با تخفیف'],22=>['python-boolean-rules','بررسی قواعد رشتهٔ آزمایشی'],23=>['python-unique-participants','فهرست یکتای شرکت‌کنندگان'],24=>['python-class-report','کارنامهٔ خلاصهٔ کلاس'],25=>['python-unicode-id','پاک‌ساز شناسهٔ عددی ساختگی'],26=>['python-csv-sales','گزارش فروش از متن CSV'],27=>['python-json-settings','بارگذاری تنظیمات برنامه'],28=>['python-file-extensions','فهرست‌ساز پسوند فایل‌ها'],29=>['python-safe-number','مبدل امن متن به عدد صحیح'],30=>['python-deadline-days','شمارندهٔ روز تا موعد'],31=>['python-study-statistics','گزارش مقاوم زمان مطالعه'],32=>['python-decimal-invoice','فاکتور دقیق با اعشار ده‌دهی'],33=>['python-prime-testing','تشخیص عدد اول با آزمون مرزی'],34=>['python-numpy-report','گزارش عددی با آرایهٔ NumPy'],35=>['python-pandas-expenses','گزارش دسته‌های هزینه با Pandas']];
-    echo '<div class="project-grid">'; foreach (array_slice(PROJECTS,0,$limit ?? count(PROJECTS),true) as $i=>$p) { echo project_card_markup($i,$p,$covers[$i] ?? null); } echo '</div>';
+function project_cards(?int $limit=null,int $offset=0): void {
+    echo '<div class="project-grid">';
+    foreach (array_slice(PROJECTS,$offset,$limit,true) as $i=>$p) echo project_card_markup($i,$p,project_cover($i));
+    echo '</div>';
+}
+
+/* The catalogue paginates on the server: only the current page's nine cards are
+ * rendered, and every control is a plain GET link the browser can cache, share
+ * and follow without a second request. */
+function project_page_number(): int {
+    $raw=$_GET['page'] ?? null;
+    $page=is_string($raw) ? filter_var($raw,FILTER_VALIDATE_INT) : false;
+    return $page===false || $page<1 ? 1 : $page;
+}
+// Page one is the bare catalogue URL, so no query string is built for it.
+function project_page_url(int $page): string {
+    $params=$_GET;
+    unset($params['page']);
+    if ($page>1) $params['page']=$page;
+    return url('projects'.($params?'?'.http_build_query($params):''));
+}
+function project_pager(int $page,int $pages): string {
+    if ($pages<2) return '';
+    // With few pages every number is shown; with many, the first, the last and
+    // the current page's neighbours are, with a gap in between.
+    $numbers=[];
+    if ($pages<=7) $numbers=range(1,$pages);
+    else {
+        $numbers=[1];
+        if ($page>3) $numbers[]=0;
+        for ($n=max(2,$page-1);$n<=min($pages-1,$page+1);$n++) $numbers[]=$n;
+        if ($page<$pages-2) $numbers[]=0;
+        $numbers[]=$pages;
+    }
+    $html='<nav class="project-pager" aria-label="صفحه‌بندی پروژه‌ها"><p class="project-pager__summary">صفحهٔ '.fa($page).' از '.fa($pages).'</p><div class="project-pager__links">';
+    $html.=$page>1
+        ? '<a class="project-pager__step" href="'.h(project_page_url($page-1)).'" rel="prev"><span aria-hidden="true">→</span><span>صفحهٔ قبل</span></a>'
+        : '<span class="project-pager__step is-disabled" aria-disabled="true"><span aria-hidden="true">→</span><span>صفحهٔ قبل</span></span>';
+    foreach ($numbers as $number) {
+        if ($number===0) { $html.='<span class="project-pager__gap" aria-hidden="true">…</span>'; continue; }
+        $html.=$number===$page
+            ? '<span class="project-pager__num is-current" aria-current="page">'.fa($number).'</span>'
+            : '<a class="project-pager__num" href="'.h(project_page_url($number)).'" aria-label="صفحهٔ '.fa($number).'">'.fa($number).'</a>';
+    }
+    $html.=$page<$pages
+        ? '<a class="project-pager__step" href="'.h(project_page_url($page+1)).'" rel="next"><span>صفحهٔ بعد</span><span aria-hidden="true">←</span></a>'
+        : '<span class="project-pager__step is-disabled" aria-disabled="true"><span>صفحهٔ بعد</span><span aria-hidden="true">←</span></span>';
+    return $html.'</div></nav>';
 }
 function course_cards(array $courses): void {
     if (!$courses) { echo '<div class="empty-state"><h2>هنوز دوره‌ای منتشر نشده است.</h2><p>به‌زودی مسیرهای یادگیری جدید در این بخش قرار می‌گیرند.</p></div>'; return; }
@@ -1063,8 +1202,7 @@ function page_landing(): void {
     // 6 — Projects: the home page's own cards, same markup and look
     echo '<section class="lp__section lp__section--tinted lp__section--home-cards" aria-labelledby="lp-projects-title">'.$floatLayer().'<div class="lp__container"><div class="lp__head lp__head--split"><div class="lp__head-copy"><div class="lp__head-row"><h2 class="lp__title" id="lp-projects-title">پروژه‌هایی برای دنیای واقعی</h2>';
     linkto('projects','همهٔ پروژه‌ها ←','lp__btn lp__btn--ghost lp__btn--sm');
-    $covers=[0=>['house-price-regression','House price regression prediction project'],1=>['multiclass-flower-classification','Multiclass flower classification project'],2=>['diabetes-risk-classification','Diabetes risk classification project']];
-    echo '</div></div></div><div class="lp-home-cards"><div class="project-grid">'.implode('',array_map(static fn(int $i): string=>project_card_markup($i,PROJECTS[$i],$covers[$i]??null),array_slice(array_keys(PROJECTS),0,3))).'</div></div></div></section>';
+    echo '</div></div></div><div class="lp-home-cards"><div class="project-grid">'.implode('',array_map(static fn(int $i): string=>project_card_markup($i,PROJECTS[$i],project_cover($i)),array_slice(array_keys(PROJECTS),0,3))).'</div></div></div></section>';
 
     // 8 — Testimonials: one large card at a time, quote above the words,
     // arrows on both sides stepping through the voices.
