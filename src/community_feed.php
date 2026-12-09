@@ -305,7 +305,9 @@ function community_feed_page(string $tab, int $viewerId, ?string $category, ?arr
         // Rank a bounded, recent window; a post older than the window is still
         // reachable from the latest tab, and the request never scans the table.
         $rules=COMMUNITY_RANKING;
-        $since=gmdate('Y-m-d H:i:s', time()-$rules['window_days']*86400);
+        // The window is measured from the request's own clock, so a link that
+        // carries an older "as of" ranks exactly the posts that existed then.
+        $since=gmdate('Y-m-d H:i:s', $asOf-$rules['window_days']*86400);
         $candidates=q($select.' WHERE '.implode(' AND ', $where).' AND p.created_at>=? ORDER BY p.created_at DESC, p.id DESC LIMIT '.(int)$rules['candidate_cap'], array_merge($params, [$since]))->fetchAll();
         $authorOf=[];
         foreach ($candidates as $row) $authorOf[(int)$row['id']]=(int)$row['user_id'];
