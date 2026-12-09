@@ -299,7 +299,10 @@ function community_feed_page(string $tab, int $viewerId, ?string $category, ?arr
         $params[]=$viewerId;
     }
 
-    $select='SELECT p.id,p.user_id,p.title,p.body,p.created_at,p.kind,p.category,u.name,u.phone,u.profile_image FROM community_posts p JOIN users u ON u.id=p.user_id';
+    // The feed never carries a phone number: the card shows the display name
+    // and the avatar, and the fallback name is written here, not derived from
+    // the account identifier.
+    $select='SELECT p.id,p.user_id,p.title,p.body,p.created_at,p.kind,p.category,u.name,u.profile_image FROM community_posts p JOIN users u ON u.id=p.user_id';
 
     if ($tab==='popular') {
         // Rank a bounded, recent window; a post older than the window is still
