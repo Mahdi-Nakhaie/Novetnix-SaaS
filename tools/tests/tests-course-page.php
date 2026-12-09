@@ -53,7 +53,7 @@ echo "\nthe template renders one course from its own rows\n";
     $html=render(fn()=>render_course_page($paid,null));
     ok(str_contains($html,$paid['title']),'the title comes from the row');
     ok(str_contains($html,$paid['description']),'the description comes from the row');
-    ok(str_contains($html,'۱۲۰ دقیقه'),'the duration comes from the row');
+    ok(str_contains($html,'۲ ساعت'),'the duration comes from the row, written in hours');
     ok(str_contains($html,'۲ جلسه'),'the lesson count is counted from lessons');
     ok(str_contains($html,'مقدمهٔ تحلیل داده')&&str_contains($html,'نمودار و گزارش'),'every published lesson appears in the syllabus');
     ok(substr_count($html,'class="cpv-lesson"')===2,'exactly two syllabus rows render');

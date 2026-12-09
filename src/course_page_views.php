@@ -396,6 +396,17 @@ function course_editorial_card(): string {
         .'</article>';
 }
 
+/* A run time the way a learner reads it: hours first, and the leftover minutes
+ * only when there are some. 120 minutes is «۲ ساعت», 145 is «۲ ساعت و ۲۵ دقیقه»,
+ * and anything under an hour stays in minutes rather than becoming «۰ ساعت». */
+function course_duration_hours(?int $minutes): string {
+    if ($minutes===null || $minutes<=0) return 'مدت ثبت نشده';
+    if ($minutes<60) return fa($minutes).' دقیقه';
+    $hours=intdiv($minutes,60);
+    $rest=$minutes%60;
+    return $rest===0 ? fa($hours).' ساعت' : fa($hours).' ساعت و '.fa($rest).' دقیقه';
+}
+
 /* The facts card: what the course is, what it costs, and how to get in. Rows
  * keep one shape — the label on the right, the value on the left — and only
  * rows backed by real data are built. */
@@ -411,11 +422,15 @@ function course_facts_card(array $course,array $d,string $minutesLabel,int $less
     }
     $html.='<div class="cpv-facts__intro"><h1 class="cpv-facts__title" id="cpv-facts-title" tabindex="-1">'.h($course['title']).'</h1>';
     if ($d['owned']) {
-        $html.='<p class="cpv-facts__price cpv-facts__price--owned">'.course_pin().'دسترسی فعال</p>';
+        $html.='<div class="cpv-facts__price cpv-facts__price--owned">'.course_pin().'<span class="cpv-facts__price-label">وضعیت</span><span class="cpv-facts__price-value">دسترسی فعال</span></div>';
     } elseif ($d['free']) {
-        $html.='<p class="cpv-facts__price">'.course_pin().'رایگان</p>';
+        $html.='<div class="cpv-facts__price cpv-facts__price--free">'.course_pin().'<span class="cpv-facts__price-label">قیمت دوره</span><span class="cpv-facts__price-value">رایگان</span></div>';
     } else {
-        $html.='<p class="cpv-facts__price">'.course_pin().'<span class="cpv-facts__amount">'.money((int)$d['price']).'</span></p>';
+        // The amount stands alone at full size; the unit is a quiet suffix, so
+        // the number is what the eye lands on rather than a run-on sentence.
+        $html.='<div class="cpv-facts__price">'.course_pin().'<span class="cpv-facts__price-label">قیمت دوره</span>'
+            .'<span class="cpv-facts__price-value"><span class="cpv-facts__amount">'.fa(number_format((int)$d['price'],0,'.','٬')).'</span>'
+            .'<small class="cpv-facts__unit">تومان</small></span></div>';
     }
     $html.='</div></div>';
     $html.='<p class="cpv-facts__note">'.h(course_page_access_note($course,$d)).'</p>';
@@ -423,7 +438,6 @@ function course_facts_card(array $course,array $d,string $minutesLabel,int $less
 
     $rows=[];
     if (!empty($profile['level'])) $rows[]=['سطح',$profile['level']];
-    if (!empty($profile['language'])) $rows[]=['زبان',$profile['language']];
     if (!empty($profile['format'])) $rows[]=['نوع آموزش',$profile['format']];
     $rows[]=['جلسه‌ها',$lessonCount>0 ? fa($lessonCount).' جلسه' : 'در حال انتشار'];
     if ($d['minutes']!==null) $rows[]=['مدت دوره',$minutesLabel];
@@ -589,7 +603,7 @@ function render_course_page(array $course,?array $me): void {
     $d=course_page_data($course,$me);
     $slug=(string)$course['slug'];
     $profile=COURSE_PROFILES[$slug] ?? [];
-    $minutesLabel=$d['minutes']!==null ? fa($d['minutes']).' دقیقه' : 'مدت ثبت نشده';
+    $minutesLabel=course_duration_hours($d['minutes']);
     $lessonCount=count($d['lessons']);
 
     head_page($course['title'],$course['description'],false,true);
