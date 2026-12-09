@@ -31,6 +31,7 @@ require_once __DIR__.'/course_page_views.php';
 require_once __DIR__.'/messaging.php';
 require_once __DIR__.'/support.php';
 require_once __DIR__.'/support_api.php';
+require_once __DIR__.'/community_feed.php';
 require_once __DIR__.'/profile_views.php';
 require_once __DIR__.'/message_views.php';
 require_once __DIR__.'/glossary.php';
@@ -778,17 +779,23 @@ function handle_post(string $path): void {
     }
     if ($path==='community/create' || $path==='community/reply') {
         $body=trim((string)($_POST['body'] ?? ''));
-        if (mb_strlen($body)<10 || mb_strlen($body)>5000) { flash('متن باید بین ۱۰ تا ۵۰۰۰ نویسه باشد.','error'); redirect('community'); }
+        if (mb_strlen($body)<10 || mb_strlen($body)>5000) { flash('متن باید بین ۱۰ تا ۵۰۰۰ نویسه باشد.','error'); redirect('dashboard/community'); }
         if ($path==='community/create') {
             $title=trim((string)($_POST['title'] ?? ''));
-            if (mb_strlen($title)<5 || mb_strlen($title)>180) { flash('عنوان باید بین ۵ تا ۱۸۰ نویسه باشد.','error'); redirect('community'); }
-            q('INSERT INTO community_posts(user_id,title,body) VALUES (?,?,?)',[$u['id'],$title,$body]);
+            if (mb_strlen($title)<5 || mb_strlen($title)>180) { flash('عنوان باید بین ۵ تا ۱۸۰ نویسه باشد.','error'); redirect('dashboard/community'); }
+            // The kind is chosen here and stored, never guessed from the text
+            // later: the questions feed reads this column and nothing else.
+            $kind=(string)($_POST['kind'] ?? 'discussion');
+            if (!isset(COMMUNITY_POST_KINDS[$kind])) $kind='discussion';
+            $category=(string)($_POST['category'] ?? 'general');
+            if (!isset(COMMUNITY_POST_CATEGORIES[$category])) $category='general';
+            q("INSERT INTO community_posts(user_id,title,body,kind,category,status) VALUES (?,?,?,?,?,'published')",[$u['id'],$title,$body,$kind,$category]);
         } else {
             $id=filter_var($_POST['post_id'] ?? '',FILTER_VALIDATE_INT);
-            if (!$id || !q('SELECT id FROM community_posts WHERE id=?',[$id])->fetch()) { http_response_code(404); exit; }
+            if (!$id || !q("SELECT id FROM community_posts WHERE id=? AND status='published'",[$id])->fetch()) { http_response_code(404); exit; }
             q('INSERT INTO community_replies(post_id,user_id,body) VALUES (?,?,?)',[$id,$u['id'],$body]);
         }
-        flash('پیام شما در انجمن ثبت شد.'); redirect('community');
+        flash('پیام شما در انجمن ثبت شد.'); redirect('dashboard/community');
     }
     if ($path==='admin/activate') {
         require_admin();
@@ -818,7 +825,7 @@ function handle_post(string $path): void {
         if (!$target || $target===$u['id'] || !q('SELECT id FROM users WHERE id=?',[$target])->fetch()) { http_response_code(404); exit; }
         if (db()->getAttribute(PDO::ATTR_DRIVER_NAME)==='mysql') q('INSERT IGNORE INTO user_follows(follower_id,followed_id) VALUES (?,?)',[$u['id'],$target]);
         else q('INSERT OR IGNORE INTO user_follows(follower_id,followed_id) VALUES (?,?)',[$u['id'],$target]);
-        flash('این کاربر به فهرست دنبال‌شده‌ها اضافه شد.'); redirect('dashboard/community');
+        flash('این کاربر به فهرست دنبال‌شده‌ها اضافه شد.'); redirect(community_return_path($_POST['return_to'] ?? 'dashboard/community'));
     }
     if ($path==='messages/send') {
         $recipient=filter_var($_POST['recipient'] ?? '',FILTER_VALIDATE_INT);
@@ -906,13 +913,15 @@ function handle_post(string $path): void {
     }
     if ($path==='community/react') {
         $id=filter_var($_POST['post_id'] ?? '',FILTER_VALIDATE_INT); $kind=(string)($_POST['kind'] ?? '');
-        if (!$id || !in_array($kind,['like','save'],true) || !q('SELECT id FROM community_posts WHERE id=?',[$id])->fetch()) { http_response_code(404); exit; }
+        if (!$id || !in_array($kind,['like','save'],true) || !q("SELECT id FROM community_posts WHERE id=? AND status='published'",[$id])->fetch()) { http_response_code(404); exit; }
         $active=(string)($_POST['active'] ?? '1');
         if (!in_array($active,['0','1'],true)) { http_response_code(422); exit; }
         if ($active==='0') q('DELETE FROM post_reactions WHERE post_id=? AND user_id=? AND kind=?',[$id,$u['id'],$kind]);
         elseif (db()->getAttribute(PDO::ATTR_DRIVER_NAME)==='mysql') q('INSERT IGNORE INTO post_reactions(post_id,user_id,kind) VALUES (?,?,?)',[$id,$u['id'],$kind]);
         else q('INSERT OR IGNORE INTO post_reactions(post_id,user_id,kind) VALUES (?,?,?)',[$id,$u['id'],$kind]);
-        redirect(($_POST['return_to'] ?? '')==='community' ? 'community' : 'dashboard/community');
+        // A like is one row per member per post: the primary key refuses a
+        // second one, and pressing it again is the same request in reverse.
+        redirect(community_return_path($_POST['return_to'] ?? ''));
     }
     // Gamification. The claim request names an achievement and nothing else:
     // the condition is re-evaluated from stored rows and the reward is read from

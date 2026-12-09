@@ -35,7 +35,7 @@ echo "the hero introduces the community and offers two ways in\n";
     ok(str_contains($html,'aria-hidden="true"><canvas'),'the scene is decorative and hidden from assistive tech');
     ok(str_contains($html,'class="lp-code cm-code"'),'the hero carries the code editor');
     ok(str_contains($html,'data-copy-code'),'the editor copy button has a real handler');
-    ok(str_contains($html,'href="/dashboard/community">ورود به انجمن'),'the primary action opens the forum');
+    ok(str_contains($html,'href="/community/feed">ورود به انجمن'),'the primary action opens the public feed');
     ok(str_contains($html,'href="#community-purpose">آشنایی با انجمن'),'the secondary action leads to the purpose section');
     ok(str_contains($html,'id="community-purpose"'),'the anchor target exists');
 }
@@ -97,7 +97,8 @@ echo "\nthe closing invitation routes to real destinations\n";
     $member=landing(0,0,true);
     ok(str_contains($guest,'>ورود به انجمن ←</a>'),'a guest is invited into the forum');
     ok(str_contains($member,'>شروع یک گفت‌وگو ←</a>'),'a member is invited to start the conversation');
-    ok(str_contains($guest,'href="/dashboard/community"'),'the invitation opens the forum');
+    ok(str_contains($member,'href="/dashboard/community#create-post"'),'and lands on the real composer');
+    ok(str_contains($guest,'href="/community/feed"'),'a guest\'s invitation opens the public feed');
     ok(str_contains($guest,'href="/terms#community"'),'the rules link points at the community section of the terms');
 }
 

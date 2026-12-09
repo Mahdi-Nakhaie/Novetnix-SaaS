@@ -16,7 +16,10 @@ declare(strict_types=1);
  * cards and the five-step rail — live in community.css under .cm-*.
  */
 function community_landing_view(int $memberCount, int $projectCount, bool $signedIn): string {
-    $forumUrl = h(url('dashboard/community'));
+    // The feed is public, so the landing sends everyone there; a signed-in
+    // member who wants to write is sent straight to the composer in the panel.
+    $forumUrl = h(url('community/feed'));
+    $composeUrl = h(url('dashboard/community').'#create-post');
     $termsUrl = h(url('terms').'#community');
     $learnersUrl = h(url('learners'));
 
@@ -149,7 +152,7 @@ function community_landing_view(int $memberCount, int $projectCount, bool $signe
         .'<h2>جای تو در این گفت‌وگو خالی است</h2>'
         .'<p>اولین سؤال یا تجربه‌ات را با جامعه به اشتراک بگذار؛ هر پرسشی که می‌پرسی، مسیر یک نفر دیگر را هم روشن می‌کند.</p>'
         .'<div class="lp-cta__actions">'
-        .'<a class="lp__btn lp__btn--gold" href="'.$forumUrl.'">'.($signedIn ? 'شروع یک گفت‌وگو' : 'ورود به انجمن').' ←</a>'
+        .'<a class="lp__btn lp__btn--gold" href="'.($signedIn ? $composeUrl : $forumUrl).'">'.($signedIn ? 'شروع یک گفت‌وگو' : 'ورود به انجمن').' ←</a>'
         .'<a class="lp__btn lp__btn--ghost" href="'.$termsUrl.'">قوانین انجمن</a>'
         .'</div></div></div></section>';
 

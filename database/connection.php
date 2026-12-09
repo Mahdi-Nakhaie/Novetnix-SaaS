@@ -560,6 +560,44 @@ function db(): PDO {
             $gamificationMigration=$driver==='mysql' ? '/database/migrations/029_gamification.mysql.sql' : '/database/migrations/029_gamification.sqlite.sql';
             try { $db->exec(file_get_contents(dirname(__DIR__).$gamificationMigration)); } catch (Throwable $e) { error_log('Gamification migration failed: '.get_class($e)); }
         }
+        // Community feed: a post now carries its own kind (question or
+        // discussion), its topic and its visibility, and the popular ranking
+        // reads a deduplicated view ledger. An existing database gains each
+        // column once; a database that already has one skips it, so a partly
+        // applied release still ends in the same shape.
+        try {
+            $postColumns=$db->query('SELECT * FROM community_posts LIMIT 0');
+            $postNames=[];
+            for ($i=0; $i<$postColumns->columnCount(); $i++) $postNames[]=$postColumns->getColumnMeta($i)['name'];
+            foreach ([
+                'kind'=>$driver==='mysql' ? "VARCHAR(16) NOT NULL DEFAULT 'discussion'" : "TEXT NOT NULL DEFAULT 'discussion'",
+                'category'=>$driver==='mysql' ? "VARCHAR(24) NOT NULL DEFAULT 'general'" : "TEXT NOT NULL DEFAULT 'general'",
+                'status'=>$driver==='mysql' ? "VARCHAR(16) NOT NULL DEFAULT 'published'" : "TEXT NOT NULL DEFAULT 'published'",
+            ] as $column=>$definition) {
+                if (in_array($column,$postNames,true)) continue;
+                try { $db->exec('ALTER TABLE community_posts ADD COLUMN '.$column.' '.$definition); }
+                catch (Throwable $e) { error_log('Community feed column '.$column.' failed: '.get_class($e)); }
+            }
+            $db->exec($driver==='mysql'
+                ? 'CREATE TABLE IF NOT EXISTS community_post_views (post_id BIGINT UNSIGNED NOT NULL, viewer_id BIGINT UNSIGNED NOT NULL, first_viewed_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY (post_id,viewer_id), INDEX idx_post_views_post (post_id), CONSTRAINT fk_post_views_post FOREIGN KEY (post_id) REFERENCES community_posts(id), CONSTRAINT fk_post_views_viewer FOREIGN KEY (viewer_id) REFERENCES users(id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci'
+                : 'CREATE TABLE IF NOT EXISTS community_post_views (post_id INTEGER NOT NULL, viewer_id INTEGER NOT NULL, first_viewed_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(post_id,viewer_id), FOREIGN KEY(post_id) REFERENCES community_posts(id), FOREIGN KEY(viewer_id) REFERENCES users(id))');
+            if ($driver==='mysql') {
+                foreach ([
+                    'ALTER TABLE community_posts ADD INDEX idx_posts_feed (status,created_at,id)',
+                    'ALTER TABLE community_posts ADD INDEX idx_posts_kind (kind,status,created_at,id)',
+                    'ALTER TABLE community_posts ADD INDEX idx_posts_category (category,status,created_at,id)',
+                    'ALTER TABLE post_reactions ADD INDEX idx_reactions_kind (kind,post_id)',
+                ] as $communityIndex) { try { $db->exec($communityIndex); } catch (Throwable $e) { } }
+            } else {
+                foreach ([
+                    'CREATE INDEX IF NOT EXISTS idx_posts_feed ON community_posts(status,created_at,id)',
+                    'CREATE INDEX IF NOT EXISTS idx_posts_kind ON community_posts(kind,status,created_at,id)',
+                    'CREATE INDEX IF NOT EXISTS idx_posts_category ON community_posts(category,status,created_at,id)',
+                    'CREATE INDEX IF NOT EXISTS idx_reactions_kind ON post_reactions(kind,post_id)',
+                    'CREATE INDEX IF NOT EXISTS idx_post_views_post ON community_post_views(post_id)',
+                ] as $communityIndex) { try { $db->exec($communityIndex); } catch (Throwable $e) { } }
+            }
+        } catch (Throwable $e) { error_log('Community feed schema failed: '.get_class($e)); }
         // Comment notifications read the replies of the viewer's own posts, so
         // the lookup by post is an index rather than a scan. MySQL has no
         // IF NOT EXISTS for keys, so an existing database ignores the duplicate.

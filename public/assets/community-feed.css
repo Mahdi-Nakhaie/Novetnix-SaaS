@@ -1,0 +1,670 @@
+/* ==========================================================================
+   Noventix — the community feed
+   BEM: .cf-*  |  Loaded only on /community/feed, after style.css
+   The card is a speech bubble with a tail that points at its author's avatar,
+   the shape the community page promised. Everything else stays quiet so the
+   feed is scannable: one column of bubbles, a fixed rhythm, no decoration
+   competing with the text.
+   ========================================================================== */
+
+.cf-page {
+  --cf-surface: #ffffff;
+  --cf-border: rgba(40, 18, 62, 0.10);
+  --cf-border-strong: rgba(40, 18, 62, 0.18);
+  --cf-radius: 20px;
+  --cf-ease: cubic-bezier(0.22, 0.61, 0.36, 1);
+  --cf-duration: 220ms;
+  position: relative;
+  isolation: isolate;
+  overflow-x: clip;
+  padding-block-end: clamp(2.5rem, 6vw, 4rem);
+  /* The same wash the home page and the community landing use, so the feed is
+     the next room of the same building. */
+  background: linear-gradient(180deg, #ffffff 0%, #fdfbff 40%, #f7f3fc 74%, #f5f5f5 100%);
+}
+
+.cf-page::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 55% 30% at 88% 0%, rgba(106, 13, 173, 0.08), transparent 66%),
+    radial-gradient(ellipse 45% 26% at 6% 96%, rgba(184, 134, 11, 0.05), transparent 66%);
+}
+
+/* ---- Header -------------------------------------------------------------
+   One compact dark band: the same surface as the community landing's hero,
+   short enough that the first post is visible without scrolling. */
+.cf-header {
+  position: relative;
+  overflow: hidden;
+  border-block-end: 1px solid rgba(255, 255, 255, 0.08);
+  background:
+    radial-gradient(110% 160% at 92% 0%, rgba(124, 31, 209, 0.42), transparent 60%),
+    linear-gradient(140deg, #1a0f2b 0%, #2a1443 54%, #1d1030 100%);
+  color: #f5effc;
+}
+
+.cf-header::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(184, 134, 11, 0.7), transparent);
+  pointer-events: none;
+}
+
+.cf-header__inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1.25rem 2rem;
+  padding-block: clamp(1.6rem, 4vw, 2.6rem);
+}
+
+.cf-header__copy { min-inline-size: 0; max-inline-size: 46rem; }
+
+.cf-header__eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-block-end: 0.7rem;
+  padding: 0.35rem 0.85rem;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  color: #e6d6fb;
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.cf-header__dot {
+  inline-size: 7px;
+  block-size: 7px;
+  border-radius: 50%;
+  background: var(--gold);
+  box-shadow: 0 0 0 4px rgba(184, 134, 11, 0.18);
+}
+
+.cf-header h1 {
+  margin: 0 0 0.5rem;
+  color: #ffffff;
+  font-size: clamp(1.85rem, 3.6vw, 2.7rem);
+  line-height: 1.35;
+  letter-spacing: -0.015em;
+}
+
+.cf-header p {
+  margin: 0;
+  max-inline-size: 42rem;
+  color: rgba(238, 229, 250, 0.82);
+  font-size: clamp(0.98rem, 1.3vw, 1.06rem);
+  line-height: 1.95;
+}
+
+.cf-header__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+.cf-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-block-size: 46px;
+  padding: 0.6rem 1.15rem;
+  border: 1.5px solid transparent;
+  border-radius: 12px;
+  font: inherit;
+  font-size: 0.95rem;
+  font-weight: 800;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: transform var(--cf-duration) var(--cf-ease), background-color var(--cf-duration) var(--cf-ease), border-color var(--cf-duration) var(--cf-ease), box-shadow var(--cf-duration) var(--cf-ease);
+}
+
+.cf-btn--primary {
+  background: linear-gradient(135deg, #8b2fd8, var(--brand));
+  color: #ffffff;
+  box-shadow: 0 12px 26px -14px rgba(168, 85, 247, 0.8);
+}
+
+.cf-btn--primary:hover { background: linear-gradient(135deg, #9b47e4, #7c1fd1); transform: translateY(-2px); }
+
+.cf-btn--ghost {
+  border-color: rgba(255, 255, 255, 0.3);
+  background: rgba(255, 255, 255, 0.04);
+  color: #ffffff;
+}
+
+.cf-btn--ghost:hover { border-color: #ffffff; background: rgba(255, 255, 255, 0.1); }
+
+/* ---- Tabs ---------------------------------------------------------------
+   Four real destinations. The active one is filled, the rest sit on the
+   surface, so the current ordering is obvious at a glance. */
+.cf-tabs {
+  position: relative;
+  z-index: 1;
+  margin-block-start: clamp(-1.5rem, -2.5vw, -1.1rem);
+}
+
+.cf-tabs__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  padding: 0.4rem;
+  border: 1px solid var(--cf-border);
+  border-radius: 16px;
+  background: var(--cf-surface);
+  box-shadow: 0 24px 50px -34px rgba(26, 15, 43, 0.5), 0 1px 2px rgba(26, 15, 43, 0.04);
+}
+
+.cf-tab {
+  flex: 1 1 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-block-size: 48px;
+  padding: 0.55rem 1.1rem;
+  border-radius: 12px;
+  color: var(--ink-2);
+  font-size: 1rem;
+  font-weight: 800;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background-color var(--cf-duration) var(--cf-ease), color var(--cf-duration) var(--cf-ease);
+}
+
+.cf-tab:hover { background: var(--brand-soft); color: var(--brand-2); }
+
+.cf-tab.is-active {
+  background: var(--brand);
+  color: #ffffff;
+  box-shadow: 0 10px 22px -14px rgba(106, 13, 173, 0.85);
+}
+
+/* ---- Topic filter ------------------------------------------------------- */
+.cf-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-block: clamp(1.1rem, 2.4vw, 1.6rem) clamp(1rem, 2vw, 1.4rem);
+}
+
+.cf-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-block-size: 40px;
+  padding: 0.35rem 0.85rem;
+  border: 1px solid var(--cf-border);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.85);
+  color: var(--ink-2);
+  font-size: 0.9rem;
+  font-weight: 700;
+  text-decoration: none;
+  transition: border-color var(--cf-duration) var(--cf-ease), color var(--cf-duration) var(--cf-ease), background-color var(--cf-duration) var(--cf-ease);
+}
+
+.cf-chip:hover { border-color: var(--brand-line); background: var(--brand-soft); color: var(--brand-2); }
+
+.cf-chip.is-active {
+  border-color: var(--brand);
+  background: var(--brand-soft);
+  color: var(--brand-2);
+}
+
+.cf-chip__count {
+  padding-inline: 0.4rem;
+  border-radius: 999px;
+  background: rgba(40, 18, 62, 0.06);
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.cf-chip.is-active .cf-chip__count { background: #ffffff; color: var(--brand); }
+
+/* ---- The list ----------------------------------------------------------- */
+.cf-body { padding-block-start: 0.2rem; }
+
+.cf-feed { display: block; }
+
+.cf-feed__list { display: grid; gap: clamp(0.9rem, 2vw, 1.25rem); }
+
+/* ---- Post card ----------------------------------------------------------
+   Avatar, then the bubble. On desktop every second bubble sits on the other
+   side so the feed has a rhythm; the reading direction and the text size
+   never change, so scanning stays fast. */
+.cf-post {
+  display: flex;
+  align-items: flex-start;
+  gap: clamp(0.7rem, 1.6vw, 1rem);
+  min-inline-size: 0;
+}
+
+.cf-post:nth-child(even) { flex-direction: row-reverse; }
+
+.cf-post__avatar {
+  flex: none;
+  display: grid;
+  place-items: center;
+  inline-size: 56px;
+  block-size: 56px;
+  margin-block-start: 0.35rem;
+  border-radius: 50%;
+  overflow: hidden;
+  background: linear-gradient(145deg, #8b2fd8, var(--brand) 60%, #4e087f);
+  color: #ffffff;
+  font-size: 1.3rem;
+  font-weight: 800;
+  text-decoration: none;
+  box-shadow: 0 0 0 3px #ffffff, 0 0 0 4px rgba(106, 13, 173, 0.16), 0 12px 24px -16px rgba(106, 13, 173, 0.7);
+  transition: transform var(--cf-duration) var(--cf-ease), box-shadow var(--cf-duration) var(--cf-ease);
+}
+
+.cf-post__avatar img { inline-size: 100%; block-size: 100%; object-fit: cover; display: block; }
+
+.cf-post__avatar:hover,
+.cf-post__avatar:focus-visible {
+  transform: translateY(-2px) scale(1.03);
+  box-shadow: 0 0 0 3px #ffffff, 0 0 0 5px rgba(106, 13, 173, 0.32), 0 16px 28px -14px rgba(106, 13, 173, 0.65);
+}
+
+/* The bubble. Its tail is part of the same surface: a small rotated square
+   with the same background and the same border, so the seam disappears. */
+.cf-post__bubble {
+  position: relative;
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  padding: clamp(0.95rem, 2vw, 1.25rem) clamp(1rem, 2.2vw, 1.4rem);
+  border: 1px solid var(--cf-border);
+  border-radius: var(--cf-radius);
+  background: linear-gradient(180deg, #ffffff, #fdfbff);
+  box-shadow:
+    0 1px 2px rgba(26, 15, 43, 0.04),
+    0 20px 40px -34px rgba(26, 15, 43, 0.55);
+  overflow-wrap: anywhere;
+  transition: transform var(--cf-duration) var(--cf-ease), box-shadow var(--cf-duration) var(--cf-ease), border-color var(--cf-duration) var(--cf-ease);
+}
+
+.cf-post__bubble::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: -7px;
+  inset-block-start: 22px;
+  inline-size: 13px;
+  block-size: 13px;
+  border-radius: 2px;
+  border-inline-start: 1px solid var(--cf-border);
+  border-block-end: 1px solid var(--cf-border);
+  background: #ffffff;
+  transform: rotate(45deg);
+}
+
+.cf-post:nth-child(even) .cf-post__bubble::before {
+  inset-inline-start: auto;
+  inset-inline-end: -7px;
+  border-inline-start: 0;
+  border-inline-end: 1px solid var(--cf-border);
+}
+
+.cf-post__bubble:hover,
+.cf-post__bubble:focus-within {
+  transform: translateY(-2px);
+  border-color: var(--brand-line);
+  box-shadow:
+    0 2px 4px rgba(26, 15, 43, 0.04),
+    0 28px 54px -34px rgba(40, 18, 62, 0.5);
+}
+
+.cf-post__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.6rem;
+  margin-block-end: 0.5rem;
+  font-size: 0.9rem;
+}
+
+.cf-post__author {
+  color: var(--ink);
+  font-weight: 800;
+  font-size: 1.02rem;
+  text-decoration: none;
+}
+
+.cf-post__author:hover { color: var(--brand); }
+
+.cf-post__level {
+  padding: 0.12rem 0.55rem;
+  border: 1px solid var(--brand-line);
+  border-radius: 999px;
+  background: var(--brand-soft);
+  color: var(--brand-2);
+  font-size: 0.76rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.cf-post__date {
+  margin-inline-start: auto;
+  color: var(--muted);
+  font-size: 0.86rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.cf-post__title {
+  margin: 0 0 0.45rem;
+  font-size: clamp(1.12rem, 1.9vw, 1.3rem);
+  line-height: 1.65;
+  letter-spacing: -0.01em;
+}
+
+.cf-post__title a {
+  color: var(--ink);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.cf-post__title a:hover,
+.cf-post__title a:focus-visible { color: var(--brand); }
+
+.cf-post__body {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: 1rem;
+  line-height: 2;
+  white-space: pre-line;
+  text-wrap: pretty;
+}
+
+.cf-post__tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  margin-block-start: 0.85rem;
+}
+
+.cf-post__kind,
+.cf-post__category,
+.cf-post__answered {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 28px;
+  padding: 0.1rem 0.65rem;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.cf-post__kind { background: var(--brand-soft); color: var(--brand-2); }
+.cf-post__kind.is-question { background: rgba(184, 134, 11, 0.12); color: #8a6408; }
+.cf-post__category { border: 1px solid var(--cf-border); background: #ffffff; color: var(--muted); }
+.cf-post__answered { border: 1px dashed rgba(40, 18, 62, 0.2); color: var(--ink-2); }
+
+/* ---- Actions ------------------------------------------------------------ */
+.cf-post__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.55rem;
+  margin-block-start: 0.95rem;
+  padding-block-start: 0.85rem;
+  border-block-start: 1px dashed rgba(40, 18, 62, 0.12);
+}
+
+.cf-like,
+.cf-follow { margin: 0; }
+
+.cf-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-block-size: 44px;
+  padding: 0.35rem 0.75rem;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--ink-2);
+  font: inherit;
+  font-size: 0.92rem;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color var(--cf-duration) var(--cf-ease), color var(--cf-duration) var(--cf-ease), border-color var(--cf-duration) var(--cf-ease);
+}
+
+.cf-action:hover,
+.cf-action:focus-visible { background: var(--brand-soft); color: var(--brand-2); }
+
+.cf-action--like.is-liked { color: #c52242; }
+.cf-action--like.is-liked svg { fill: currentColor; }
+
+.cf-action--views { cursor: default; color: var(--muted); }
+.cf-action--views:hover { background: transparent; color: var(--muted); }
+
+.cf-action--follow {
+  border-color: var(--brand-line);
+  background: #ffffff;
+  color: var(--brand);
+}
+
+.cf-action--follow:hover { border-color: var(--brand); background: var(--brand-soft); }
+
+.cf-post__open {
+  margin-inline-start: auto;
+  color: var(--brand);
+  font-size: 0.9rem;
+  font-weight: 800;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.cf-post__open:hover,
+.cf-post__open:focus-visible { color: var(--brand-2); text-decoration: underline; }
+
+/* ---- States -------------------------------------------------------------
+   Empty, filter-empty, following-empty, login and end all get the same calm
+   card, so a missing result never looks like a broken page. */
+.cf-state {
+  margin-block-start: 0.4rem;
+  padding: clamp(1.8rem, 4vw, 2.8rem) clamp(1.2rem, 3vw, 2rem);
+  border: 1px dashed var(--cf-border-strong);
+  border-radius: var(--cf-radius);
+  background: rgba(255, 255, 255, 0.72);
+  text-align: center;
+}
+
+.cf-state__mark {
+  display: grid;
+  place-items: center;
+  inline-size: 48px;
+  block-size: 48px;
+  margin: 0 auto 0.9rem;
+  border-radius: 14px;
+  border: 1px solid var(--brand-line);
+  background: var(--brand-soft);
+  color: var(--brand);
+  font-size: 1.3rem;
+}
+
+.cf-state h2 {
+  margin: 0 0 0.5rem;
+  font-size: clamp(1.1rem, 2vw, 1.3rem);
+  line-height: 1.6;
+}
+
+.cf-state p {
+  margin: 0 auto 1.1rem;
+  max-inline-size: 46ch;
+  color: var(--ink-2);
+  font-size: 1rem;
+  line-height: 1.95;
+}
+
+.cf-state__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.cf-state__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-block-size: 46px;
+  padding: 0.55rem 1.2rem;
+  border-radius: 12px;
+  background: var(--brand);
+  color: #ffffff;
+  font-weight: 800;
+  text-decoration: none;
+  transition: background-color var(--cf-duration) var(--cf-ease);
+}
+
+.cf-state__btn:hover { background: var(--brand-2); }
+
+.cf-state__link { color: var(--brand); font-weight: 800; text-decoration: none; }
+.cf-state__link:hover { text-decoration: underline; }
+
+.cf-state--end { padding-block: 1.4rem; border-style: solid; }
+.cf-state--end h2 { font-size: 1.02rem; }
+.cf-state--end p { margin-block-end: 0.9rem; font-size: 0.94rem; }
+
+/* ---- Load more ---------------------------------------------------------- */
+.cf-more {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.6rem;
+  margin-block-start: clamp(1.4rem, 3vw, 2rem);
+}
+
+.cf-more .cf-btn--ghost {
+  border-color: var(--brand-line);
+  background: #ffffff;
+  color: var(--brand-2);
+}
+
+.cf-more .cf-btn--ghost:hover { border-color: var(--brand); background: var(--brand-soft); }
+
+.cf-more__link.is-loading { opacity: 0.6; pointer-events: none; }
+
+.cf-more__status {
+  margin: 0;
+  min-block-size: 1.5rem;
+  color: var(--muted);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.cf-more__status.is-error { color: #a3231f; }
+
+.cf-more__retry {
+  min-block-size: 40px;
+  padding: 0.3rem 0.9rem;
+  border: 1px solid var(--brand-line);
+  border-radius: 10px;
+  background: #ffffff;
+  color: var(--brand-2);
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+/* ---- Skeleton -----------------------------------------------------------
+   Only the script inserts these, while the next page is on its way. The
+   first page is server-rendered, so there is never a blank wait. */
+.cf-skeleton {
+  display: flex;
+  align-items: flex-start;
+  gap: 1rem;
+  padding-block: 0.2rem;
+}
+
+.cf-skeleton__avatar {
+  flex: none;
+  inline-size: 56px;
+  block-size: 56px;
+  border-radius: 50%;
+  background: rgba(106, 13, 173, 0.1);
+  animation: cf-pulse 1.4s ease-in-out infinite;
+}
+
+.cf-skeleton__bubble {
+  flex: 1;
+  min-block-size: 148px;
+  border-radius: var(--cf-radius);
+  border: 1px solid var(--cf-border);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.9), rgba(247, 243, 252, 0.9));
+  animation: cf-pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes cf-pulse {
+  0%, 100% { opacity: 0.55; }
+  50% { opacity: 0.95; }
+}
+
+/* ---- Responsive --------------------------------------------------------- */
+@media (max-width: 900px) {
+  /* One column, one side: alternating bubbles cost reading speed on a narrow
+     screen, and the avatar belongs at the start of the line. */
+  .cf-post:nth-child(even) { flex-direction: row; }
+  .cf-post:nth-child(even) .cf-post__bubble::before {
+    inset-inline-start: -7px;
+    inset-inline-end: auto;
+    border-inline-start: 1px solid var(--cf-border);
+    border-inline-end: 0;
+  }
+  .cf-header__inner { align-items: flex-start; }
+}
+
+@media (max-width: 640px) {
+  .cf-header__actions { inline-size: 100%; }
+  .cf-header__actions .cf-btn { flex: 1 1 100%; }
+  .cf-tabs__row { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .cf-tabs__row::-webkit-scrollbar { display: none; }
+  .cf-tab { flex: 0 0 auto; min-block-size: 44px; font-size: 0.95rem; }
+  .cf-post { gap: 0.55rem; }
+  .cf-post__avatar { inline-size: 46px; block-size: 46px; font-size: 1.1rem; }
+  .cf-post__bubble::before { inset-block-start: 16px; }
+  .cf-post__date { margin-inline-start: 0; inline-size: 100%; }
+  .cf-post__actions { gap: 0.25rem 0.35rem; }
+  .cf-action { padding: 0.3rem 0.55rem; font-size: 0.88rem; }
+  .cf-post__open { inline-size: 100%; margin-inline-start: 0; margin-block-start: 0.2rem; }
+}
+
+/* Motion is decoration; with it off nothing moves and nothing is hidden. */
+@media (prefers-reduced-motion: reduce) {
+  .cf-btn,
+  .cf-tab,
+  .cf-chip,
+  .cf-post__avatar,
+  .cf-post__bubble,
+  .cf-action,
+  .cf-state__btn {
+    transition: none !important;
+  }
+  .cf-post__bubble:hover,
+  .cf-post__bubble:focus-within,
+  .cf-post__avatar:hover,
+  .cf-btn--primary:hover { transform: none; }
+  .cf-skeleton__avatar,
+  .cf-skeleton__bubble { animation: none; }
+}

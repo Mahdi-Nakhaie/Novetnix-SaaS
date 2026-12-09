@@ -39,6 +39,10 @@ function head_page(string $title,string $description='',bool $panel=false,bool $
     // The learners directory is a full page load with its own stylesheet, and it
     // reuses the home page's rotating wireframe in its hero.
     if ($path==='learners') echo '<link rel="stylesheet" href="/assets/learners.css?v='.$assetVer('learners.css').'"><script src="/assets/three.min.js?v=1" defer></script><script src="/assets/three-scene.js?v=1" defer></script>';
+    // The community feed is a full page with its own card stylesheet and the
+    // small script that turns "more posts" into an in-place append. Without
+    // that script the same link still loads the next page.
+    if ($path==='community/feed') echo '<link rel="stylesheet" href="/assets/community-feed.css?v='.$assetVer('community-feed.css').'"><script src="/assets/community-feed.js?v='.$assetVer('community-feed.js').'" defer></script>';
     // The community landing shares the home page's components (container,
     // sections, buttons, code editor) and adds its own dark hero, purpose list
     // and feature cards. landing.js drives the code copy button and the typing
@@ -904,21 +908,63 @@ function panel(string $sub): void {
         ws_index($me);
     } elseif ($sub==='community') {
         panel_head('Community','از سؤال کوچک تا نمایش بزرگ‌ترین پروژه‌ها.');
-        echo '<nav><a href="/dashboard/community">همهٔ پست‌ها</a> · <a href="/dashboard/community?saved=1">ذخیره‌های من</a></nav>';
+        echo '<nav><a href="/dashboard/community">همهٔ پست‌ها</a> · <a href="/dashboard/community?saved=1">ذخیره‌های من</a> · <a href="/community/feed">فید انجمن</a></nav>';
         $savedOnly=($_GET['saved'] ?? '')==='1';
         $page=max(1,(int)($_GET['page'] ?? 1));
         $offset=min($page-1,1000000)*50;
-        $posts=q('SELECT p.id,p.user_id,p.title,p.body,p.created_at,u.name,u.phone FROM community_posts p JOIN users u ON u.id=p.user_id'.($savedOnly ? " WHERE EXISTS (SELECT 1 FROM post_reactions r WHERE r.post_id=p.id AND r.user_id=? AND r.kind='save')" : '').' ORDER BY p.id DESC LIMIT 50 OFFSET '.$offset,$savedOnly?[$me['id']]:[])->fetchAll();
-        echo '<div class="panel-card narrow-left"><h2>Create Post</h2>'; form_start('community/create','stack-form'); echo '<label>عنوان<input name="title" required minlength="5" maxlength="180"></label><label>متن<textarea name="body" required minlength="10" maxlength="5000" rows="4"></textarea></label><button class="btn btn-primary">Create Post</button></form></div>';
-        echo '<div class="panel-list">'; if (!$posts) echo '<div class="empty-state">هنوز پستی ثبت نشده است.</div>';
-        foreach ($posts as $p) {
-            $saves=(int)q("SELECT COUNT(*) FROM post_reactions WHERE post_id=? AND kind='save'",[$p['id']])->fetchColumn();
-            $replies=(int)q('SELECT COUNT(*) FROM community_replies WHERE post_id=?',[$p['id']])->fetchColumn();
-            echo '<article class="post-card"><div class="meta-row"><a class="profile-link" href="'.h(url('member/'.$p['user_id'])).'">'.h($p['name'] ?: mb_substr($p['phone'],0,4).'****').'</a><span>'.h(jdate($p['created_at'])).'</span>'; if ((int)$p['user_id']!==$me['id']) { $following=q('SELECT 1 FROM user_follows WHERE follower_id=? AND followed_id=?',[$me['id'],$p['user_id']])->fetchColumn(); if ($following) echo '<span class="pill">دنبال می‌کنید</span>'; else { form_start('community/follow','react-form'); echo '<input type="hidden" name="user_id" value="'.(int)$p['user_id'].'"><button class="text-button">دنبال کردن</button></form>'; } echo '<a class="text-button" href="'.h(url('member/'.$p['user_id'])).'">پروفایل مهارتی</a>'; } echo '</div><h2>'.h($p['title']).'</h2><p>'.nl2br(h($p['body'])).'</p><div class="react-row">';
-            community_post_controls($p,$me,'dashboard/community');
-            foreach (['save'=>'ذخیره'] as $kind=>$label) { $reacted=(bool)q('SELECT 1 FROM post_reactions WHERE post_id=? AND user_id=? AND kind=?',[$p['id'],$me['id'],$kind])->fetchColumn(); if ($reacted) $label='ذخیره‌شده'; form_start('community/react','react-form'); echo '<input type="hidden" name="post_id" value="'.(int)$p['id'].'"><input type="hidden" name="kind" value="'.h($kind).'"><button class="text-button"'.($reacted?' disabled':'').'>'.h($label).' '.fa($saves).'</button></form>'; }
-            echo '<a class="text-button" href="'.h(url('dashboard/community')).'">Comment '.fa($replies).'</a></div>'; echo '<div class="comment-list">'; foreach (q('SELECT r.user_id,r.body,r.created_at,u.name FROM community_replies r JOIN users u ON u.id=r.user_id WHERE r.post_id=? ORDER BY r.id',[$p['id']])->fetchAll() as $reply) echo '<div class="comment"><a class="profile-link" href="'.h(url('member/'.$reply['user_id'])).'">'.h($reply['name'] ?: 'کاربر').'</a><p>'.nl2br(h($reply['body'])).'</p></div>'; echo '</div>'; form_start('community/comment','comment-form'); echo '<input type="hidden" name="post_id" value="'.(int)$p['id'].'"><textarea name="body" required minlength="2" maxlength="2000" rows="2" placeholder="نظر خود را بنویسید…"></textarea><button class="btn btn-small btn-outline">ارسال نظر</button></form></article>';
-        }
+        // Opening one post is a real view: the feed's card links here with
+        // ?post=<id>, the post is pinned above the list, and the ledger records
+        // one row per member. Listing fifty posts is not fifty views.
+        $pinnedId=(int)(filter_var($_GET['post'] ?? '',FILTER_VALIDATE_INT) ?: 0);
+        $pinned=$pinnedId>0 ? community_post_for_view($pinnedId) : null;
+        if ($pinned) community_post_view_record($pinnedId,(int)$me['id']);
+        $listWhere=$savedOnly ? " WHERE EXISTS (SELECT 1 FROM post_reactions r WHERE r.post_id=p.id AND r.user_id=? AND r.kind='save')" : ' WHERE 1=1';
+        $listParams=$savedOnly ? [$me['id']] : [];
+        if ($pinned) { $listWhere.=' AND p.id<>?'; $listParams[]=$pinnedId; }
+        $posts=q('SELECT p.id,p.user_id,p.title,p.body,p.created_at,u.name,u.phone FROM community_posts p JOIN users u ON u.id=p.user_id'.$listWhere.' ORDER BY p.id DESC LIMIT 50 OFFSET '.$offset,$listParams)->fetchAll();
+        echo '<div class="panel-card narrow-left" id="create-post"><h2>Create Post</h2>'; form_start('community/create','stack-form');
+        echo '<label>عنوان<input name="title" required minlength="5" maxlength="180"></label>'
+            .'<label>نوع پست<select name="kind">';
+        foreach (COMMUNITY_POST_KINDS as $kindKey=>$kindLabel) echo '<option value="'.h($kindKey).'">'.h($kindLabel).'</option>';
+        echo '</select></label><label>موضوع<select name="category">';
+        foreach (COMMUNITY_POST_CATEGORIES as $categoryKey=>$categoryLabel) echo '<option value="'.h($categoryKey).'"'.($categoryKey==='general' ? ' selected' : '').'>'.h($categoryLabel).'</option>';
+        echo '</select></label><label>متن<textarea name="body" required minlength="10" maxlength="5000" rows="4"></textarea></label><button class="btn btn-primary">Create Post</button></form></div>';
+        // One card renderer for the pinned post and the list, so a post opened
+        // from the feed looks exactly like the same post in the list.
+        $renderPost=static function(array $p) use ($me): string {
+            $id=(int)$p['id'];
+            $saves=(int)q("SELECT COUNT(*) FROM post_reactions WHERE post_id=? AND kind='save'",[$id])->fetchColumn();
+            $replies=(int)q('SELECT COUNT(*) FROM community_replies WHERE post_id=?',[$id])->fetchColumn();
+            $out='<article class="post-card" id="post-'.$id.'"><div class="meta-row"><a class="profile-link" href="'.h(url('member/'.$p['user_id'])).'">'.h($p['name'] ?: mb_substr($p['phone'],0,4).'****').'</a><span>'.h(jdate($p['created_at'])).'</span>';
+            if ((int)$p['user_id']!==$me['id']) {
+                $following=q('SELECT 1 FROM user_follows WHERE follower_id=? AND followed_id=?',[$me['id'],$p['user_id']])->fetchColumn();
+                if ($following) $out.='<span class="pill">دنبال می‌کنید</span>';
+                else { ob_start(); form_start('community/follow','react-form'); echo '<input type="hidden" name="user_id" value="'.(int)$p['user_id'].'"><input type="hidden" name="return_to" value="dashboard/community"><button class="text-button">دنبال کردن</button></form>'; $out.=ob_get_clean(); }
+                $out.='<a class="text-button" href="'.h(url('member/'.$p['user_id'])).'">پروفایل مهارتی</a>';
+            }
+            $out.='</div><h2>'.h($p['title']).'</h2><p>'.nl2br(h($p['body'])).'</p><div class="react-row">';
+            ob_start(); community_post_controls($p,$me,'dashboard/community'); $out.=ob_get_clean();
+            foreach (['save'=>'ذخیره'] as $kind=>$label) {
+                $reacted=(bool)q('SELECT 1 FROM post_reactions WHERE post_id=? AND user_id=? AND kind=?',[$id,$me['id'],$kind])->fetchColumn();
+                if ($reacted) $label='ذخیره‌شده';
+                ob_start(); form_start('community/react','react-form');
+                echo '<input type="hidden" name="post_id" value="'.$id.'"><input type="hidden" name="kind" value="'.h($kind).'"><input type="hidden" name="return_to" value="dashboard/community"><button class="text-button"'.($reacted?' disabled':'').'>'.h($label).' '.fa($saves).'</button></form>';
+                $out.=ob_get_clean();
+            }
+            $out.='<a class="text-button" href="'.h(url('dashboard/community?post='.$id)).'#post-'.$id.'" data-no-spa>نظر '.fa($replies).'</a></div>';
+            $out.='<div class="comment-list">';
+            foreach (q('SELECT r.user_id,r.body,r.created_at,u.name FROM community_replies r JOIN users u ON u.id=r.user_id WHERE r.post_id=? ORDER BY r.id',[$id])->fetchAll() as $reply) {
+                $out.='<div class="comment"><a class="profile-link" href="'.h(url('member/'.$reply['user_id'])).'">'.h($reply['name'] ?: 'کاربر').'</a><p>'.nl2br(h($reply['body'])).'</p></div>';
+            }
+            $out.='</div>';
+            ob_start(); form_start('community/comment','comment-form');
+            echo '<input type="hidden" name="post_id" value="'.$id.'"><textarea name="body" required minlength="2" maxlength="2000" rows="2" placeholder="نظر خود را بنویسید…"></textarea><button class="btn btn-small btn-outline">ارسال نظر</button></form>';
+            return $out.ob_get_clean().'</article>';
+        };
+        echo '<div class="panel-list">';
+        if ($pinned) echo $renderPost($pinned);
+        if (!$posts && !$pinned) echo '<div class="empty-state">هنوز پستی ثبت نشده است.</div>';
+        foreach ($posts as $p) echo $renderPost($p);
         echo '</div><nav>';
         $filter=$savedOnly?'&saved=1':'';
         if ($page>1) linkto('dashboard/community?page='.($page-1).$filter,'صفحهٔ قبل','btn btn-outline');

@@ -8,6 +8,8 @@ require_once __DIR__.'/workspace_views.php';
 require_once __DIR__.'/darycheh_views.php';
 require_once __DIR__.'/design_system_views.php';
 require_once __DIR__.'/community_views.php';
+require_once __DIR__.'/community_feed.php';
+require_once __DIR__.'/community_feed_views.php';
 
 function route(): void {
     global $path,$me,$plan;
@@ -187,6 +189,10 @@ function route(): void {
     if ($path==='pricing') { header('Location: '.url('courses#plans'),true,301); return; }
     if ($path==='about') { head_page('درباره ما','فلسفهٔ آموزشی Noventix: تبدیل تلاش یادگیری به پیشرفت واقعی؛ داستان، مأموریت، روش یادگیری و ارزش‌های ما.',false,true); notice(); page_about(); foot_page(); return; }
     if ($path==='contact') { head_page('تماس با ما','فرم ارسال پیام به تیم پشتیبانی Noventix.',false,true); notice(); page_contact(); foot_page(); return; }
+    // The feed's "load more" endpoint answers with the same cards the page
+    // renders; it is registered before the feed itself so the longer path wins.
+    if ($path==='community/feed/more') { community_feed_more(); return; }
+    if ($path==='community/feed') { page_community_feed(); return; }
     if ($path==='community') { page_community(); return; }
     if ($path==='help') { head_page('مرکز راهنما','راهنمای شروع حساب، مسیر یادگیری، میزکار کد، انجمن و پشتیبانی Noventix.'); notice(); page_help(); foot_page(); return; }
     if ($path==='terms') { head_page('قوانین و مقررات','شرایط استفاده از سایت، پنل، میزکار کد و انجمن Noventix به زبان ساده.',false,true); notice(); page_terms(); foot_page(); return; }
@@ -654,6 +660,52 @@ function page_community(): void {
     head_page('انجمن','پرسش، تجربه و گفت‌وگو میان یادگیرندگان و متخصصان Noventix.'); notice();
     echo community_landing_view($memberCount,$projectCount,$me!==null);
     foot_page();
+}
+// The feed page. Everything it shows comes from community_feed_page(); this
+// function only resolves the request, renders, and hands the viewer over.
+function page_community_feed(): void {
+    global $me;
+    $request=community_feed_request($_GET,$me);
+    $page=community_feed_page($request['tab'],$request['viewer_id'],$request['category'],$request['cursor'],$request['as_of']);
+    head_page('فید انجمن','جدیدترین گفت‌وگوها، محبوب‌ترین پست‌ها، پرسش‌ها و پست‌های اعضایی که دنبال می‌کنید در فید انجمن Noventix.');
+    notice();
+    echo community_feed_view($request,$page,$me,community_feed_category_counts());
+    foot_page();
+}
+// The "load more" contract: the next page's cards, already escaped by the same
+// renderer the first page used, plus the cursor for the page after it. A failed
+// request answers JSON with a message, so the script keeps what it already has.
+function community_feed_more(): void {
+    global $me;
+    header('Content-Type: application/json; charset=utf-8');
+    header('Cache-Control: private, no-store');
+    $now=time();
+    $recent=[];
+    foreach ((array)($_SESSION['cf_more_rate'] ?? []) as $stamp) if (is_int($stamp) && $stamp>$now-60) $recent[]=$stamp;
+    if (count($recent)>=40) {
+        http_response_code(429);
+        echo json_encode(['ok'=>false,'error'=>'درخواست‌های زیادی برای بارگذاری ثبت شده است؛ یک دقیقه بعد دوباره تلاش کنید.'],JSON_UNESCAPED_UNICODE);
+        return;
+    }
+    $recent[]=$now;
+    $_SESSION['cf_more_rate']=$recent;
+    $request=community_feed_request($_GET,$me);
+    if ($request['cursor']===null) {
+        http_response_code(422);
+        echo json_encode(['ok'=>false,'error'=>'نشانی صفحهٔ بعد معتبر نیست؛ فید را از ابتدا باز کنید.'],JSON_UNESCAPED_UNICODE);
+        return;
+    }
+    $page=community_feed_page($request['tab'],$request['viewer_id'],$request['category'],$request['cursor'],$request['as_of']);
+    $returnTo=ltrim(community_feed_url($request['tab'],$request['category']),'/');
+    $html='';
+    foreach ($page['posts'] as $post) $html.=community_feed_card($post,$me,$returnTo);
+    echo json_encode([
+        'ok'=>true,
+        'html'=>$html,
+        'count'=>count($page['posts']),
+        'state'=>$page['state'],
+        'next'=>$page['next']!==null ? community_feed_url($request['tab'],$request['category'],$page['next'],$page['as_of']) : null,
+    ],JSON_UNESCAPED_UNICODE);
 }
 function page_help(): void {
     $topics = [
