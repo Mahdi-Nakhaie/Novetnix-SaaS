@@ -13,6 +13,9 @@ require_once __DIR__.'/community_feed.php';
 require_once __DIR__.'/community_feed_views.php';
 require_once __DIR__.'/community_post.php';
 require_once __DIR__.'/community_post_views.php';
+require_once __DIR__.'/community_follow.php';
+require_once __DIR__.'/community_profile.php';
+require_once __DIR__.'/community_profile_views.php';
 
 function route(): void {
     global $path,$me,$plan;
@@ -309,7 +312,15 @@ function route(): void {
         }
         foot_page(true); return;
     }
+    // The member profile keeps the path the product already used. The two
+    // relationship lists hang off it, and the community-prefixed path the task
+    // suggested redirects here so an old or shared link still lands.
     if (preg_match('~^member/([1-9][0-9]*)$~D',$path,$match)) { page_member((int)$match[1]); return; }
+    if (preg_match('~^member/([1-9][0-9]*)/(followers|following)$~D',$path,$match)) { page_member_follow_list((int)$match[1],$match[2]); return; }
+    if (preg_match('~^community/user/([1-9][0-9]*)(?:/(followers|following))?$~D',$path,$match)) {
+        header('Location: '.url('member/'.$match[1].(($match[2] ?? '')!=='' ? '/'.$match[2] : '')),true,301);
+        return;
+    }
     if ($path==='login' || $path==='register') {
         $next=$_GET['next'] ?? null;
         if ($next==='course/'.FREE_COURSE_SLUG || (is_string($next) && preg_match('~^(?:course(?:/[a-z0-9-]+)?(?:#reviews)?|dashboard/darycheh(?:/[1-9][0-9]*)?)$~D',$next)) || in_array($next,['cart','cart/checkout'],true)) $_SESSION['auth_return_to']=$next;
@@ -651,13 +662,45 @@ function page_privacy(): void {
     echo '<div class="terms-contact"><div><h2>دربارهٔ اطلاعات حسابتان پرسشی دارید؟</h2><p>درخواست توضیح، اصلاح یا حذف اطلاعات را از مسیر امن پشتیبانی ارسال کنید.</p></div>'; linkto('contact','تماس با ما ←','btn btn-primary'); echo '</div></div></div></main>';
 }
 function page_member(int $id): void {
-    $profile=skill_profile_for($id);
-    if (!$profile) { page_not_found(); return; }
+    $profile=member_public_profile($id);
+    if (!$profile) { page_member_missing(); return; }
     $viewer=user();
     $own=$viewer && (int)$viewer['id']===$id;
     $description='پروفایل مهارتی '.$profile['name'].' در Noventix؛ '.fa($profile['level']['xp']).' XP و '.fa(count($profile['completions'])).' پروژه تکمیل‌شده.';
     head_page('پروفایل مهارتی '.$profile['name'],$description,false,!$own); notice();
     page_skill_profile($profile,$own,(bool)$viewer); foot_page();
+}
+// One of the two relationship lists for a member.
+function page_member_follow_list(int $id, string $direction): void {
+    $profile=member_public_profile($id);
+    if (!$profile) { page_member_missing(); return; }
+    $viewer=user();
+    $own=$viewer && (int)$viewer['id']===$id;
+    $query=trim((string)($_GET['q'] ?? ''));
+    if (mb_strlen($query)>60) $query=mb_substr($query,0,60);
+    $page=filter_var($_GET['page'] ?? 1,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]) ?: 1;
+    $list=follow_members($id,$direction,$viewer,$page,$query);
+    $isFollowers=$list['direction']==='followers';
+    head_page(($isFollowers ? 'دنبال‌کنندگان ' : 'دنبال‌شده‌های ').$profile['name'],
+        ($isFollowers ? 'اعضایی که ' : 'اعضایی که ').$profile['name'].($isFollowers ? ' را در انجمن Noventix دنبال می‌کنند.' : ' در انجمن Noventix دنبال می‌کند.'),
+        false,!$own && $query==='' && $page===1);
+    notice();
+    echo profile_follow_list_view($profile,$list,$viewer,$query);
+    foot_page();
+}
+// A profile that does not exist, or whose owner is suspended: the same honest
+// screen, because a suspended account is not a public profile.
+function page_member_missing(): void {
+    http_response_code(404);
+    head_page('پروفایل پیدا نشد','');
+    notice();
+    echo '<main class="pf-page"><div class="container"><div class="pf-missing">'
+        .'<span class="pf-missing__mark" aria-hidden="true">◇</span>'
+        .'<h1>این پروفایل در دسترس نیست</h1>'
+        .'<p>ممکن است حساب حذف شده باشد یا این نشانی درست نباشد.</p>'
+        .'<a class="pf-missing__btn" href="'.h(url('learners')).'">دیدن اعضای جامعه ←</a>'
+        .'</div></div></main>';
+    foot_page();
 }
 function page_community(): void {
     global $me;

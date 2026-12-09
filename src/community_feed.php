@@ -395,5 +395,6 @@ function community_return_path(mixed $raw): string {
     if ($raw==='community' || $raw==='dashboard/community') return $raw;
     if (preg_match('~^community/feed(?:\?tab=(?:latest|popular|following|questions)(?:&category=(?:programming|ai|data|projects|questions|general))?)?$~D', $raw)===1) return $raw;
     if (preg_match('~^community/post/[1-9][0-9]*$~D', $raw)===1) return $raw;
+    if (preg_match('~^member/[1-9][0-9]*(?:/(?:followers|following))?(?:\?q=[^&\s]{1,60})?$~D', $raw)===1) return $raw;
     return 'dashboard/community';
 }

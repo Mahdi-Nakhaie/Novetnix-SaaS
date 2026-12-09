@@ -34,6 +34,8 @@ require_once __DIR__.'/support_api.php';
 require_once __DIR__.'/community_shared.php';
 require_once __DIR__.'/community_feed.php';
 require_once __DIR__.'/community_post.php';
+require_once __DIR__.'/community_follow.php';
+require_once __DIR__.'/community_profile.php';
 require_once __DIR__.'/profile_views.php';
 require_once __DIR__.'/message_views.php';
 require_once __DIR__.'/glossary.php';
@@ -887,12 +889,37 @@ function handle_post(string $path): void {
         if (!$id || mb_strlen($body)<2 || mb_strlen($body)>2000 || !q("SELECT id FROM community_posts WHERE id=? AND status='published'",[$id])->fetch()) { flash('نظر معتبر وارد کنید.','error'); redirect('dashboard/community'); }
         q('INSERT INTO community_replies(post_id,user_id,body) VALUES (?,?,?)',[$id,$u['id'],$body]); flash('نظر شما ثبت شد.'); redirect('community/post/'.$id);
     }
+    // Follow and unfollow are one control: `active` says which state the
+    // button is asking for, and the service decides whether the relationship
+    // may exist at all. A page script gets JSON; a plain form gets a redirect.
     if ($path==='community/follow') {
-        $target=filter_var($_POST['user_id'] ?? '',FILTER_VALIDATE_INT);
-        if (!$target || $target===$u['id'] || !q('SELECT id FROM users WHERE id=?',[$target])->fetch()) { http_response_code(404); exit; }
-        if (db()->getAttribute(PDO::ATTR_DRIVER_NAME)==='mysql') q('INSERT IGNORE INTO user_follows(follower_id,followed_id) VALUES (?,?)',[$u['id'],$target]);
-        else q('INSERT OR IGNORE INTO user_follows(follower_id,followed_id) VALUES (?,?)',[$u['id'],$target]);
-        flash('این کاربر به فهرست دنبال‌شده‌ها اضافه شد.'); redirect(community_return_path($_POST['return_to'] ?? 'dashboard/community'));
+        $target=(int)(filter_var($_POST['user_id'] ?? '',FILTER_VALIDATE_INT) ?: 0);
+        $active=(string)($_POST['active'] ?? '1');
+        $ajax=(($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '')==='community-follow');
+        if (!in_array($active,['0','1'],true)) {
+            if ($ajax) { http_response_code(422); header('Content-Type: application/json; charset=utf-8'); echo json_encode(['ok'=>false,'error'=>'درخواست معتبر نیست.'],JSON_UNESCAPED_UNICODE); exit; }
+            http_response_code(422); exit('درخواست معتبر نیست.');
+        }
+        try {
+            $state=follow_set((int)$u['id'],$target,$active==='1');
+        } catch (FollowError $e) {
+            if ($ajax) {
+                http_response_code($e->status);
+                header('Content-Type: application/json; charset=utf-8');
+                echo json_encode(['ok'=>false,'error'=>$e->getMessage()],JSON_UNESCAPED_UNICODE);
+                exit;
+            }
+            flash($e->getMessage(),'error');
+            redirect(community_return_path($_POST['return_to'] ?? 'dashboard/community'));
+        }
+        if ($ajax) {
+            header('Content-Type: application/json; charset=utf-8');
+            header('Cache-Control: private, no-store');
+            echo json_encode(['ok'=>true,'following'=>$state['following'],'followers'=>$state['followers']],JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+        flash($state['following'] ? 'این کاربر به فهرست دنبال‌شده‌ها اضافه شد.' : 'این کاربر از فهرست دنبال‌شده‌ها حذف شد.');
+        redirect(community_return_path($_POST['return_to'] ?? 'dashboard/community'));
     }
     if ($path==='messages/send') {
         $recipient=filter_var($_POST['recipient'] ?? '',FILTER_VALIDATE_INT);

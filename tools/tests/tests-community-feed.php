@@ -17,6 +17,9 @@ require_once ROOT.'/src/views.php';
 require_once ROOT.'/src/community_shared.php';
 require_once ROOT.'/src/community_feed.php';
 require_once ROOT.'/src/community_feed_views.php';
+require_once ROOT.'/src/community_follow.php';
+require_once ROOT.'/src/community_profile.php';
+require_once ROOT.'/src/community_profile_views.php';
 
 $pass=0; $fail=0;
 function ok(bool $c,string $l): void { global $pass,$fail; if ($c) { $pass++; echo "  ok  $l\n"; } else { $fail++; echo "  FAIL $l\n"; } }
@@ -226,11 +229,11 @@ echo "\nthe card carries the author, the date and the real counters\n";
     $strangerPost=make_post($strangerAuthor,'پست نویسندهٔ تازه','متن',hours_ago(1));
     $strangerRow=q('SELECT p.id,p.user_id,p.title,p.body,p.created_at,p.kind,p.category,u.name,u.phone,u.profile_image FROM community_posts p JOIN users u ON u.id=p.user_id WHERE p.id=?',[$strangerPost])->fetch();
     $strangerHtml=community_feed_card(community_feed_hydrate([$strangerRow],(int)$viewer)[0],$viewerRow,'community/feed');
-    ok(str_contains($strangerHtml,'cf-action--follow'),'a member can follow an author they do not follow yet');
+    ok(str_contains($strangerHtml,'data-follow-form'),'a member can follow an author they do not follow yet');
     $ownPost=make_post($viewer,'پست خودم','متن',hours_ago(1));
     $ownRow=q('SELECT p.id,p.user_id,p.title,p.body,p.created_at,p.kind,p.category,u.name,u.phone,u.profile_image FROM community_posts p JOIN users u ON u.id=p.user_id WHERE p.id=?',[$ownPost])->fetch();
-    ok(!str_contains(community_feed_card(community_feed_hydrate([$ownRow],(int)$viewer)[0],$viewerRow,'community/feed'),'cf-action--follow'),'a member is never offered to follow themselves');
-    ok(!str_contains($likedHtml,'cf-action--follow'),'an already followed author shows no follow button');
+    ok(!str_contains(community_feed_card(community_feed_hydrate([$ownRow],(int)$viewer)[0],$viewerRow,'community/feed'),'data-follow-form'),'a member is never offered to follow themselves');
+    ok(str_contains($likedHtml,'follow-btn is-following'),'an already followed author shows the settled state');
 }
 
 echo "\nthe card escapes what members write\n";

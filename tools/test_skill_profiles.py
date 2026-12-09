@@ -159,10 +159,13 @@ class MessagingSourceTest(unittest.TestCase):
 class ProfileRoutesTest(unittest.TestCase):
     def test_member_profile_route_is_public_and_indexable_for_guests(self):
         member = body(ROUTER, "page_member")
-        self.assertIn("skill_profile_for($id)", member)
+        # A profile is resolved through the public guard, so a missing or
+        # suspended account never renders as a page.
+        self.assertIn("member_public_profile($id)", member)
         self.assertIn("page_skill_profile($profile,$own,(bool)$viewer)", member)
         self.assertIn("head_page('پروفایل مهارتی '", member)
-        self.assertIn("if (!$profile) { page_not_found(); return; }", member)
+        self.assertIn("page_member_missing(); return;", member)
+        self.assertIn("http_response_code(404)", body(ROUTER, "page_member_missing"))
 
     def test_learners_directory_is_reachable_and_searchable(self):
         self.assertIn("if ($path==='learners')", ROUTER)

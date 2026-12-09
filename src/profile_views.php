@@ -39,63 +39,69 @@ function profile_skills_section(array $profile): void {
     echo '</ul></section>';
 }
 
-function profile_activity_section(array $profile,bool $own): void {
-    echo '<section class="profile-card"><span class="eyebrow">'.($own?'تاریخچه من':'فعالیت‌های تأییدشده').'</span><h2>پروژه‌های تکمیل‌شده</h2>';
-    if (!$profile['completions']) {
-        echo '<div class="empty-state"><p>'.($own?'هنوز پروژه‌ای با موفقیت ارزیابی نشده است.':'این عضو هنوز پروژه‌ای را کامل نکرده است.').'</p>';
-        if ($own) linkto('projects','دیدن پروژه‌ها ←','btn btn-small btn-outline');
-        echo '</div></section>';
-        return;
-    }
-    echo '<ul class="completion-list">';
-    foreach ($profile['completions'] as $completion) {
-        $project=skill_completion_title((string)$completion['learning_key']);
-        echo '<li><span class="pill">'.h($project['topic']).'</span><span class="completion-title">';
-        if ($project['index']!==null) echo '<a href="'.h(url('project/'.$project['index'])).'">'.h($project['title']).'</a>'; else echo h($project['title']);
-        echo '</span><span class="completion-meta">'.fa((int)$completion['xp']).' XP · '.h(jdate((string)$completion['completed_at'])).'</span></li>';
-    }
-    echo '</ul></section>';
-}
-
 function profile_follow_section(array $profile,bool $own): void {
-    if ($own) return;
     $viewer=user();
-    if (!$viewer) return;
-    $following=(bool)q('SELECT 1 FROM user_follows WHERE follower_id=? AND followed_id=?',[(int)$viewer['id'],$profile['id']])->fetchColumn();
-    echo '<section class="profile-card"><span class="eyebrow">دنبال کردن</span><h2>مسیر این عضو</h2>';
-    if ($following) echo '<p class="muted">این عضو را دنبال می‌کنید؛ پیام‌های شما مستقیم به صندوق او می‌رسند.</p>';
-    else {
-        echo '<p class="muted">با دنبال کردن، پست‌های این عضو را در انجمن راحت‌تر پیدا می‌کنید و پیام شما بدون درخواست پذیرش ارسال می‌شود.</p>';
-        form_start('community/follow','react-form');
-        echo '<input type="hidden" name="user_id" value="'.$profile['id'].'"><button class="btn btn-small btn-outline">دنبال کردن</button></form>';
+    $following=$viewer!==null && (int)$viewer['id']!==(int)$profile['id'] && follow_is((int)$viewer['id'],(int)$profile['id']);
+    $counts=follow_counts((int)$profile['id']);
+    echo '<section class="profile-card"><span class="eyebrow">'.($own?'ارتباط من':'دنبال کردن').'</span><h2>'.($own?'شبکهٔ من':'مسیر این عضو').'</h2>';
+    echo '<div class="skill-stats">';
+    foreach ([['دنبال‌کننده',fa($counts['followers']),'member/'.$profile['id'].'/followers'],['دنبال‌شده',fa($counts['following']),'member/'.$profile['id'].'/following']] as [$label,$value,$href]) {
+        echo '<a class="skill-stat skill-stat--link" href="'.h(url($href)).'"><span>'.h($label).'</span><strong>'.h($value).'</strong></a>';
+    }
+    echo '</div>';
+    if (!$own) {
+        echo '<p class="muted">با دنبال کردن، پست‌های این عضو در تب «دنبال‌شده‌ها»ی فید شما نمایش داده می‌شود.</p>';
+        echo follow_button(['id'=>(int)$profile['id'],'name'=>$profile['name'],'following'=>$following],$viewer,'member/'.$profile['id']);
     }
     echo '</section>';
 }
 
 function profile_community_section(array $profile,bool $own): void {
+    $counts=profile_community_counts((int)$profile['id']);
+    $follow=follow_counts((int)$profile['id']);
     echo '<section class="profile-card"><span class="eyebrow">انجمن</span><h2>حضور در جامعه</h2><div class="skill-stats">';
-    foreach ([['گفت‌وگو',fa($profile['posts'])],['پاسخ',fa($profile['replies'])],['دنبال‌کننده',fa($profile['followers'])],['دنبال‌شده',fa($profile['following'])]] as [$label,$value]) echo '<div class="skill-stat"><span>'.h($label).'</span><strong>'.h($value).'</strong></div>';
+    echo '<a class="skill-stat skill-stat--link" href="'.h(url('member/'.$profile['id'])).'#profile-activity"><span>گفت‌وگو</span><strong>'.fa($counts['posts']).'</strong></a>';
+    echo '<a class="skill-stat skill-stat--link" href="'.h(url('member/'.$profile['id'].'?tab=replies')).'#profile-activity"><span>پاسخ</span><strong>'.fa($counts['replies']).'</strong></a>';
+    echo '<a class="skill-stat skill-stat--link" href="'.h(url('member/'.$profile['id'].'/followers')).'"><span>دنبال‌کننده</span><strong>'.fa($follow['followers']).'</strong></a>';
+    echo '<a class="skill-stat skill-stat--link" href="'.h(url('member/'.$profile['id'].'/following')).'"><span>دنبال‌شده</span><strong>'.fa($follow['following']).'</strong></a>';
     echo '</div>';
-    if ($own) linkto('community','رفتن به انجمن ←','inline-link');
+    linkto('community/feed','رفتن به فید انجمن ←','inline-link');
     echo '</section>';
 }
 
 function page_skill_profile(array $profile,bool $own,bool $signedIn): void {
     message_notice();
+    $viewer=user();
+    // The activity area is a real tab over stored rows; the tab and its page
+    // come from the URL, so a list can be linked and the back button works.
+    $tab=(string)($_GET['tab'] ?? 'posts');
+    if (!in_array($tab,['posts','replies','projects'],true)) $tab='posts';
+    $page=filter_var($_GET['page'] ?? 1,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]) ?: 1;
+    $followCounts=follow_counts((int)$profile['id']);
+    $following=$viewer!==null && !$own && follow_is((int)$viewer['id'],(int)$profile['id']);
     $avatar=h(mb_substr($profile['name'] ?: 'ک',0,1));
     echo '<main class="profile-page"><div class="container"><nav class="profile-crumb" aria-label="مسیر صفحه"><a href="'.h(url('learners')).'">جامعه یادگیرندگان</a><span aria-current="page">'.h($profile['name']).'</span></nav>';
-    echo '<section class="profile-hero"><div class="profile-hero-main"><div class="profile-identity"><span class="profile-avatar'.($profile['profile_image']?' has-image':'').'">'.$avatar.'</span><div><span class="eyebrow">'.($own?'پروفایل مهارتی من':'عضو انجمن Noventix').'</span><h1>'.h($profile['name']).'</h1><p class="muted">'.h($profile['role']==='admin'?'تیم Noventix':'عضو جامعه').' · عضویت از '.h(jdate($profile['joined'])).'</p></div></div></div><div class="profile-actions">';
+    echo '<section class="profile-hero"><div class="profile-hero-main"><div class="profile-identity"><span class="profile-avatar'.($profile['profile_image']?' has-image':'').'">'.$avatar.'</span><div><span class="eyebrow">'.($own?'پروفایل مهارتی من':'عضو انجمن Noventix').'</span><h1>'.h($profile['name']).'</h1><p class="muted">'.h($profile['role']==='admin'?'تیم Noventix':'عضو جامعه').' · عضویت از '.h(jdate($profile['joined'])).'</p>'
+        .'<div class="profile-follow-facts"><a href="'.h(url('member/'.$profile['id'].'/followers')).'"><strong data-follow-count-for="'.(int)$profile['id'].'">'.fa($followCounts['followers']).'</strong> دنبال‌کننده</a>'
+        .'<a href="'.h(url('member/'.$profile['id'].'/following')).'"><strong>'.fa($followCounts['following']).'</strong> دنبال‌شده</a></div></div></div></div><div class="profile-actions">';
     if ($own) { linkto('dashboard/profile','ویرایش پروفایل','btn btn-outline'); linkto('messages','پیام‌های من','btn btn-outline'); }
-    else echo member_message_form($profile['id'],$signedIn);
+    else {
+        echo follow_button(['id'=>(int)$profile['id'],'name'=>$profile['name'],'following'=>$following],$viewer,'member/'.$profile['id']);
+        echo member_message_form($profile['id'],$signedIn);
+    }
     echo '</div></section><div class="profile-grid"><div class="profile-column">';
     profile_progress_section($profile);
     profile_skills_section($profile);
-    profile_activity_section($profile,$own);
+    echo profile_activity_tabs((int)$profile['id'],$tab,$page,$own);
     $about=trim((string)($profile['bio'] ?? ''));
     echo '</div><aside class="profile-column">';
     profile_community_section($profile,$own);
     profile_follow_section($profile,$own);
-    echo '<section class="profile-card"><span class="eyebrow">دربارهٔ این پروفایل</span><h2>'.($about!==''?'دربارهٔ من':'چه چیزی اینجا دیده می‌شود؟').'</h2><p class="muted">'.($about!==''?nl2br(h($about)):'فقط پیشرفت واقعی ثبت‌شده نمایش داده می‌شود: پروژه‌هایی که ارزیابی را گذرانده‌اند و درس‌هایی که با آزمون تکمیل شده‌اند. شماره تماس و ایمیل هیچ‌وقت نمایش داده نمی‌شود.').'</p></section></aside></div></div></main>';
+    echo '<section class="profile-card"><span class="eyebrow">دربارهٔ این پروفایل</span><h2>'.($about!==''?'دربارهٔ من':'چه چیزی اینجا دیده می‌شود؟').'</h2><p class="muted">'.($about!==''?nl2br(h($about)):'فقط پیشرفت واقعی ثبت‌شده نمایش داده می‌شود: پروژه‌هایی که ارزیابی را گذرانده‌اند و درس‌هایی که با آزمون تکمیل شده‌اند. شماره تماس و ایمیل هیچ‌وقت نمایش داده نمی‌شود.').'</p></section></aside></div>';
+    // A reader who is not the owner is looking for people like this one, so
+    // the profile ends with real, followable members.
+    if (!$own) echo '<div class="profile-suggest-wrap">'.suggestions_view(follow_suggestions($viewer,4),$viewer,'member/'.$profile['id']).'</div>';
+    echo '</div></main>';
 }
 
 // Identity of the message control (ids, labels) lives here so the compact form on

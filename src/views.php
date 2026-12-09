@@ -47,6 +47,10 @@ function head_page(string $title,string $description='',bool $panel=false,bool $
     // turns writing, editing and "more" into in-place actions. Without the
     // script every one of those is a normal form post and a normal link.
     if (str_starts_with($path,'community/post/')) echo '<link rel="stylesheet" href="/assets/community-post.css?v='.$assetVer('community-post.css').'"><script src="/assets/community-post.js?v='.$assetVer('community-post.js').'" defer></script>';
+    // The member profile and its two relationship lists: the follow control,
+    // the activity tabs and the member rows. The script only makes the follow
+    // control answer in place; without it the form posts and redirects.
+    if (str_starts_with($path,'member/')) echo '<link rel="stylesheet" href="/assets/community-profile.css?v='.$assetVer('community-profile.css').'"><script src="/assets/community-profile.js?v='.$assetVer('community-profile.js').'" defer></script>';
     // The community landing shares the home page's components (container,
     // sections, buttons, code editor) and adds its own dark hero, purpose list
     // and feature cards. landing.js drives the code copy button and the typing

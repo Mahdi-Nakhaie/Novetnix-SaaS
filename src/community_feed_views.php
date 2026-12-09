@@ -76,12 +76,12 @@ function community_feed_card(array $post, ?array $viewer, string $returnTo): str
     $html.='<a class="cf-action cf-action--comment" href="'.h($full).'" data-no-spa aria-label="مشاهدهٔ '.fa($post['comments']).' نظر برای این پست">'.$commentIcon.'<span>'.fa($post['comments']).'</span></a>'
         .($post['views']>0 ? '<span class="cf-action cf-action--views" aria-label="'.fa($post['views']).' بازدید">'.$eyeIcon.'<span>'.fa($post['views']).'</span></span>' : '');
 
-    if ($viewer!==null && !$ownPost && !$post['following']) {
-        $html.='<form class="cf-follow" action="'.h(url('community/follow')).'" method="post">'
-            .'<input type="hidden" name="csrf" value="'.h(csrf()).'">'
-            .'<input type="hidden" name="user_id" value="'.$authorId.'">'
-            .'<input type="hidden" name="return_to" value="'.h($returnTo).'">'
-            .'<button type="submit" class="cf-action cf-action--follow">دنبال کردن</button></form>';
+    if ($viewer!==null && !$ownPost) {
+        $html.='<div class="cf-follow">'.follow_button([
+            'id'=>$authorId,
+            'name'=>$post['author_name'],
+            'following'=>!empty($post['following']),
+        ],$viewer,$returnTo,'sm').'</div>';
     }
 
     $html.='<a class="cf-post__open" href="'.h($full).'" data-no-spa>مشاهدهٔ کامل پست ←</a>'
@@ -98,9 +98,13 @@ function community_feed_state(array $page, array $request, ?array $viewer): stri
                 .'<p>این فید فقط پست‌های اعضایی را نشان می‌دهد که خودتان دنبال کرده‌اید؛ برای دیدن آن‌ها به حساب خود وارد شوید.</p>'
                 .'<a class="cf-state__btn" href="'.h(url('login')).'">ورود به حساب ←</a></div>';
         case 'following-empty':
+            // The reader has nobody to read, so the page offers real members
+            // they can follow right here, from the same activity data the
+            // directory uses.
             return '<div class="cf-state"><span class="cf-state__mark" aria-hidden="true">◇</span><h2>هنوز کسی را دنبال نکرده‌اید</h2>'
                 .'<p>از فهرست اعضای جامعه، یادگیرندگانی را که تجربه‌شان برایتان مفید است پیدا کنید و دنبال کنید؛ پست‌هایشان همین‌جا نمایش داده می‌شود.</p>'
-                .'<a class="cf-state__btn" href="'.h(url('learners')).'">دیدن اعضای جامعه ←</a></div>';
+                .'<a class="cf-state__btn" href="'.h(url('learners')).'">دیدن اعضای جامعه ←</a></div>'
+                .suggestions_view(follow_suggestions($viewer,4),$viewer,'community/feed?tab=following','پیشنهاد برای شروع');
         case 'filter-empty':
             $category=$request['category']!==null ? COMMUNITY_POST_CATEGORIES[$request['category']] : null;
             $what=$category!==null ? 'در دستهٔ «'.h($category).'»' : 'در این فید';

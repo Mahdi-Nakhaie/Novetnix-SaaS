@@ -58,10 +58,12 @@ function skill_profile_for(int $userId): ?array {
     if (!$user) return null;
     $completions=q('SELECT learning_key,xp,completed_at FROM project_completions WHERE user_id=? ORDER BY completed_at DESC,learning_key',[$userId])->fetchAll();
     $lessons=(int)q('SELECT COUNT(*) FROM lesson_progress WHERE user_id=? AND status=?',[$userId,'completed'])->fetchColumn();
-    $posts=(int)q('SELECT COUNT(*) FROM community_posts WHERE user_id=?',[$userId])->fetchColumn();
-    $replies=(int)q('SELECT COUNT(*) FROM community_replies WHERE user_id=?',[$userId])->fetchColumn();
-    $followers=(int)q('SELECT COUNT(*) FROM user_follows WHERE followed_id=?',[$userId])->fetchColumn();
-    $following=(int)q('SELECT COUNT(*) FROM user_follows WHERE follower_id=?',[$userId])->fetchColumn();
+    // Only what a visitor can actually open is counted: a hidden post and a
+    // deleted reply are not part of the member's public activity.
+    $posts=(int)q("SELECT COUNT(*) FROM community_posts WHERE user_id=? AND status='published'",[$userId])->fetchColumn();
+    $replies=(int)q('SELECT COUNT(*) FROM community_replies WHERE user_id=? AND deleted_at IS NULL',[$userId])->fetchColumn();
+    $followers=follow_counts($userId)['followers'];
+    $following=follow_counts($userId)['following'];
     $xp=learner_xp($userId);
     return [
         'id'=>(int)$user['id'],
@@ -83,7 +85,9 @@ function skill_profile_for(int $userId): ?array {
 }
 
 function learner_directory(string $query,int $page): array {
-    $where=[member_phone_condition('u.phone_verified_at'),"trim(u.name)<>''","u.role<>'admin'"];
+    // A suspended account cannot sign in, so it is not part of the public
+    // directory a visitor is browsing.
+    $where=[member_phone_condition('u.phone_verified_at'),"trim(u.name)<>''","u.role<>'admin'","u.status<>'suspended'"];
     $params=[];
     if ($query!=='') {
         $where[]='(u.name LIKE ? OR EXISTS (SELECT 1 FROM projects p INNER JOIN project_completions c ON c.project_id=p.id WHERE p.user_id=u.id AND c.learning_key LIKE ?))';

@@ -96,6 +96,7 @@ db_suites=(
     "community-page|tests-community-page.php|COMMUNITY_DB"
     "community-feed|tests-community-feed.php|COMMUNITY_FEED_DB"
     "community-post|tests-community-post.php|COMMUNITY_THREAD_DB"
+    "community-profile|tests-community-profile.php|PROFILE_DB"
     "course-page|tests-course-page.php|COURSE_PAGE_DB"
     "integration-fixes|tests-integration-fixes.php|FIXES_DB"
     "datasets|tests-datasets.php|DATASETS_DB"
