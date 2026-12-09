@@ -1,6 +1,6 @@
 /* ==========================================================================
    Noventix — post composer (create, edit, delete confirmation)
-   BEM: .cq-*  |  Loaded on /community/new, the edit page and the post page
+   BEM: .cq-*  |  Loaded on the panel composer, the edit page and the post page
    Premium, minimal and RTL: one column of large readable fields beside a short
    guide, the brand purple on the single primary action, and nothing that is
    not a real field.
@@ -58,31 +58,6 @@
   min-inline-size: 0;
 }
 
-.cq-author {
-  display: flex;
-  align-items: center;
-  gap: 0.8rem;
-  padding-block-end: 1rem;
-  border-block-end: 1px solid var(--cq-border);
-}
-
-.cq-avatar {
-  display: grid;
-  place-items: center;
-  flex: 0 0 auto;
-  border-radius: 50%;
-  overflow: hidden;
-  background: var(--brand-soft);
-  color: var(--brand-2);
-  font-weight: 900;
-  font-size: 1.1rem;
-}
-
-.cq-avatar img { inline-size: 100%; block-size: 100%; object-fit: cover; display: block; }
-.cq-author__copy { display: grid; gap: 0.15rem; min-inline-size: 0; }
-.cq-author__copy strong { color: var(--ink); font-size: 1rem; }
-.cq-author__copy span { color: var(--muted); font-size: 0.86rem; }
-
 .cq-alert {
   display: grid;
   gap: 0.2rem;
@@ -121,7 +96,52 @@
 .cq-input[aria-invalid="true"] { border-color: rgba(163, 35, 31, 0.55); }
 
 .cq-textarea { min-block-size: 220px; resize: vertical; }
-.cq-select { appearance: none; padding-inline-end: 2.4rem; background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%); background-position: calc(1rem) calc(50% - 2px), calc(1rem - 5px) calc(50% - 2px); background-size: 5px 5px, 5px 5px; background-repeat: no-repeat; }
+/* The topic picker. On a public page it is a native select drawn as a
+   NOVENTIX field; in the panel nv-select.js replaces it with the panel's own
+   trigger, and the wrapper carries this class too, so the trigger below is the
+   same field in the same size. */
+select.cq-select {
+  inline-size: 100%;
+  box-sizing: border-box;
+  min-block-size: 52px;
+  padding: 0.8rem 1rem;
+  padding-inline-end: 2.6rem;
+  border: 1.5px solid var(--cq-border);
+  border-radius: 12px;
+  background-color: #ffffff;
+  color: var(--ink);
+  font: inherit;
+  font-size: 1.05rem;
+  appearance: none;
+  -webkit-appearance: none;
+  background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2370697b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9.5l6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: left 0.9rem center;
+  background-size: 20px 20px;
+  cursor: pointer;
+  transition: border-color var(--cq-duration) var(--cq-ease), box-shadow var(--cq-duration) var(--cq-ease);
+}
+select.cq-select:focus-visible { outline: 0; border-color: var(--brand); box-shadow: 0 0 0 4px rgba(106, 13, 173, 0.12); }
+
+/* The panel's enhanced trigger, sized to the composer's fields. */
+body.is-panel:not(.is-admin) .cq-field .cq-select.nv-select { display: block; inline-size: 100%; }
+body.is-panel:not(.is-admin) .cq-field .cq-select .nv-select__trigger {
+  inline-size: 100%;
+  min-block-size: 52px;
+  padding: 0.7rem 1rem;
+  border: 1.5px solid var(--cq-border);
+  border-radius: 12px;
+  background: #ffffff;
+  color: var(--ink);
+  font: inherit;
+  font-size: 1.05rem;
+  line-height: 1.9;
+  box-shadow: none;
+}
+body.is-panel:not(.is-admin) .cq-field .cq-select .nv-select__trigger:hover { border-color: var(--brand-line); }
+body.is-panel:not(.is-admin) .cq-field .cq-select .nv-select__trigger[aria-expanded="true"] { border-color: var(--brand); box-shadow: 0 0 0 4px rgba(106, 13, 173, 0.12); }
+body.is-panel:not(.is-admin) .cq-field .cq-select .nv-select__value { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+body.is-panel:not(.is-admin) .cq-field .cq-select .nv-select__caret { color: var(--brand-2); }
 
 .cq-kinds__row { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .cq-kind {
@@ -145,7 +165,99 @@
 .cq-kind.is-active { border-color: var(--brand); background: var(--brand-soft); color: var(--brand-2); }
 .cq-kind:focus-within { box-shadow: 0 0 0 3px rgba(106, 13, 173, 0.18); }
 
-.cq-file { inline-size: 100%; padding: 0.7rem; border: 1.5px dashed var(--cq-border-strong); border-radius: 12px; background: #fcfbfe; color: var(--ink-2); font: inherit; font-size: 0.92rem; }
+/* ---- Upload -------------------------------------------------------------
+   A real file input, drawn as a drop zone: the control stays in the form and
+   works without a script, while the label is the only thing on screen. */
+.cq-upload { gap: 0.55rem; }
+
+.cq-upload__input {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.cq-upload__drop {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  padding: 1rem 1.1rem;
+  border: 1.5px dashed var(--cq-border-strong);
+  border-radius: 14px;
+  background: linear-gradient(180deg, #fcfbfe, #ffffff);
+  cursor: pointer;
+  transition: border-color var(--cq-duration) var(--cq-ease), background-color var(--cq-duration) var(--cq-ease), box-shadow var(--cq-duration) var(--cq-ease);
+}
+
+.cq-upload__drop:hover { border-color: var(--brand); background: var(--brand-soft); }
+.cq-upload__input:focus-visible + .cq-upload__drop { outline: 0; border-color: var(--brand); box-shadow: 0 0 0 4px rgba(106, 13, 173, 0.14); }
+.cq-upload__drop.is-dragging { border-color: var(--brand); background: var(--brand-soft); box-shadow: 0 0 0 4px rgba(106, 13, 173, 0.10); }
+
+.cq-upload__icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  inline-size: 46px;
+  block-size: 46px;
+  border-radius: 12px;
+  background: var(--brand-soft);
+  color: var(--brand);
+}
+
+.cq-upload__copy { display: grid; gap: 0.15rem; min-inline-size: 0; }
+.cq-upload__title { color: var(--ink); font-size: 1rem; font-weight: 800; }
+.cq-upload__hint { color: var(--muted); font-size: 0.83rem; line-height: 1.7; }
+.cq-upload__action {
+  margin-inline-start: auto;
+  flex: 0 0 auto;
+  padding: 0.45rem 0.95rem;
+  border: 1.5px solid var(--brand-line);
+  border-radius: 9px;
+  background: #ffffff;
+  color: var(--brand-2);
+  font-size: 0.86rem;
+  font-weight: 800;
+}
+
+.cq-upload__file {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.6rem;
+  border: 1px solid var(--cq-border);
+  border-radius: 12px;
+  background: #ffffff;
+}
+
+.cq-upload__file[hidden] { display: none; }
+.cq-upload__file img { inline-size: 72px; block-size: 54px; object-fit: cover; border-radius: 8px; border: 1px solid var(--cq-border); }
+.cq-upload__meta { display: grid; gap: 0.1rem; min-inline-size: 0; }
+.cq-upload__meta strong { color: var(--ink); font-size: 0.9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cq-upload__meta small { color: var(--muted); font-size: 0.8rem; }
+.cq-upload__clear {
+  margin-inline-start: auto;
+  flex: 0 0 auto;
+  inline-size: 38px;
+  block-size: 38px;
+  border: 1px solid var(--cq-border);
+  border-radius: 9px;
+  background: #ffffff;
+  color: #8d1e1a;
+  font-size: 1.15rem;
+  line-height: 1;
+  cursor: pointer;
+}
+.cq-upload__clear:hover { background: rgba(163, 35, 31, 0.07); border-color: rgba(163, 35, 31, 0.3); }
+
+/* Inside the panel the composer is a page region, not a full-page surface. */
+.cq-page--panel { padding-block: 0; background: transparent; }
+.cq-page--panel .cq-grid { gap: clamp(1rem, 2.2vw, 1.5rem); }
+.cq-page--panel .cq-form { box-shadow: none; }
 
 .cq-image__current { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; margin-block-end: 0.2rem; }
 .cq-image__current img { border-radius: 10px; border: 1px solid var(--cq-border); object-fit: cover; }

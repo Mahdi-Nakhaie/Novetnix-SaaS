@@ -25,8 +25,8 @@ const COMMUNITY_POST_TITLE_MAX = 180;
 const COMMUNITY_POST_BODY_MIN = 10;
 const COMMUNITY_POST_BODY_MAX = 5000;
 
-/** One picture per post, at most two megabytes. */
-const COMMUNITY_POST_IMAGE_BYTES = 2097152;
+/** One picture per post, at most one megabyte: small enough for a shared host. */
+const COMMUNITY_POST_IMAGE_BYTES = 1048576;
 
 /** Posts one session may publish inside the window. */
 const COMMUNITY_POST_RATE_COUNT = 5;
@@ -80,7 +80,7 @@ function community_post_image_check(?array $upload): ?array {
         throw new CommunityPostError('تصویر ارسال نشد؛ دوباره تلاش کنید.',422,['image'=>'ارسال تصویر کامل نشد.']);
     }
     if ((int)($upload['size'] ?? 0)<1 || (int)$upload['size']>COMMUNITY_POST_IMAGE_BYTES) {
-        throw new CommunityPostError('حجم تصویر باید حداکثر ۲ مگابایت باشد.',422,['image'=>'حجم تصویر بیش از حد مجاز است.']);
+        throw new CommunityPostError('حجم تصویر باید حداکثر ۱ مگابایت باشد.',422,['image'=>'حجم تصویر بیش از حد مجاز است.']);
     }
     $types=['image/jpeg'=>'jpg','image/png'=>'png','image/webp'=>'webp'];
     $mime=(new finfo(FILEINFO_MIME_TYPE))->file($tmp) ?: '';

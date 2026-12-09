@@ -435,11 +435,48 @@
     editCounts();
     editForm.addEventListener("input", editCounts);
     var imageInput = editForm.querySelector("[data-cq-image]");
+    var imagePreview = editForm.querySelector("[data-cq-image-preview]");
+    var imageThumb = editForm.querySelector("[data-cq-image-thumb]");
     var imageName = editForm.querySelector("[data-cq-image-name]");
-    if (imageInput && imageName) {
+    var imageSize = editForm.querySelector("[data-cq-image-size]");
+    var imageClear = editForm.querySelector("[data-cq-image-clear]");
+    var imageMax = imageInput ? parseInt(imageInput.getAttribute("data-cq-max") || "1048576", 10) : 1048576;
+    function showEditImage() {
+      var file = imageInput && imageInput.files && imageInput.files[0];
+      if (!imagePreview) return;
+      if (!file) {
+        imagePreview.hidden = true;
+        if (imageThumb) imageThumb.removeAttribute("src");
+        return;
+      }
+      imagePreview.hidden = false;
+      if (imageName) imageName.textContent = file.name;
+      if (imageSize) imageSize.textContent = fa(Math.max(1, Math.round(file.size / 1024))) + " کیلوبایت";
+      if (imageThumb) {
+        if (imageThumb.dataset.url) URL.revokeObjectURL(imageThumb.dataset.url);
+        var url = URL.createObjectURL(file);
+        imageThumb.dataset.url = url;
+        imageThumb.src = url;
+      }
+    }
+    if (imageInput) {
       imageInput.addEventListener("change", function () {
         var file = imageInput.files && imageInput.files[0];
-        imageName.textContent = file ? "· " + file.name : "";
+        if (file && file.size > imageMax) {
+          imageInput.value = "";
+          if (imagePreview) imagePreview.hidden = true;
+          fieldError(editForm, "حجم تصویر باید حداکثر ۱ مگابایت باشد.");
+          return;
+        }
+        fieldError(editForm, "");
+        showEditImage();
+      });
+    }
+    if (imageClear && imageInput) {
+      imageClear.addEventListener("click", function () {
+        imageInput.value = "";
+        if (imagePreview) imagePreview.hidden = true;
+        if (imageThumb) imageThumb.removeAttribute("src");
       });
     }
     editForm.querySelectorAll(".cq-kind input").forEach(function (radio) {

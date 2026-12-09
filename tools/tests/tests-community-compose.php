@@ -266,12 +266,21 @@ echo "\nthe composer form states the real limits and the author\n";
     ok(str_contains($html,'name="body"') && str_contains($html,'maxlength="'.COMMUNITY_POST_BODY_MAX.'"'),'the body field states its limit');
     ok(str_contains($html,'name="kind"') && str_contains($html,'name="category"'),'the kind and topic are real fields');
     ok(str_contains($html,'accept="image/jpeg,image/png,image/webp"'),'the picture field names the accepted types');
-    ok(str_contains($html,'سارا'),'the author strip names the signed-in member');
-    ok(str_contains($html,'در حال انتشار به عنوان'),'and says who is publishing');
+    ok(str_contains($html,'class="cq-upload__drop"'),'the upload is drawn as a styled drop zone, not the browser default');
+    ok(str_contains($html,'data-cq-image-preview'),'the chosen picture has a preview slot');
+    ok(str_contains($html,'data-cq-max="'.COMMUNITY_POST_IMAGE_BYTES.'"'),'the field carries the real upload limit');
+    ok(str_contains($html,'class="cq-select"'),'the topic is a real select the panel enhances');
+    ok(!str_contains($html,'cq-author'),'the author strip is gone from the form');
     ok(str_contains($html,'قوانین انجمن را رعایت کن'),'the guide repeats the community rules');
     ok(str_contains($html,'href="/terms#community"'),'the guide links the official rules');
     ok(str_contains($html,'data-cq-count-for="title"') && str_contains($html,'data-cq-count-for="body"'),'both fields carry a counter');
     ok(!str_contains($html,'name="post_id"'),'a new post sends no id');
+
+    $panel=community_compose_view(null,$saraViewer,[],[],'',200,true);
+    ok(str_contains($panel,'cq-page--panel'),'the panel renders the same composer as a page region');
+    ok(!str_contains($panel,'<main class="cq-page"'),'the panel does not nest a second page shell');
+    ok(str_contains($panel,'href="/dashboard/community"'),'the panel crumb returns to the community section');
+    ok(str_contains($panel,'class="cq-upload__drop"'),'the panel form carries the styled upload too');
 
     $edit=community_compose_view(['id'=>7,'title'=>'عنوان فعلی','body'=>'متن فعلی کامل است.','kind'=>'question','category'=>'data','image'=>''],viewer($sara),['id'=>7,'title'=>'عنوان فعلی','body'=>'متن فعلی کامل است.','kind'=>'question','category'=>'data','image'=>''],[]);
     ok(str_contains($edit,'name="post_id" value="7"'),'the edit form names the post');

@@ -212,7 +212,7 @@ function route(): void {
     if (in_array($path,['community/comment-add','community/comment-edit','community/comment-delete'],true)) { redirect('community/feed'); }
     // The old composer path is a GET here; a form posted to it is handled by
     // handle_post() before the router runs.
-    if ($path==='community/create' || $path==='community/post-update') { redirect('community/new'); }
+    if ($path==='community/create' || $path==='community/post-update') { redirect('dashboard/community/new'); }
     if (preg_match('~^community/post/([1-9][0-9]*)/(comments|replies)$~D',$path,$threadMatch)) { community_thread_feed((int)$threadMatch[1],$threadMatch[2]); return; }
     if ($path==='community') { page_community(); return; }
     if ($path==='help') { head_page('مرکز راهنما','راهنمای شروع حساب، مسیر یادگیری، میزکار کد، انجمن و پشتیبانی Noventix.'); notice(); page_help(); foot_page(); return; }
@@ -384,7 +384,7 @@ function route(): void {
         }
         $u=require_user();
         if ($u['phone']===(config_value('ADMIN_PHONE') ?: '') && $u['role']!=='admin') redirect('admin-login');
-        $allowed=['profile','learning','projects','community','nova','subscription','users','users-new','courses','catalog','subscriptions','messages','analytics','challenges','payments','support','announcements','gamification','gamification/progress','activity','content','settings','glossary','glossary/new','glossary/edit'];
+        $allowed=['profile','learning','projects','community','community/new','nova','subscription','users','users-new','courses','catalog','subscriptions','messages','analytics','challenges','payments','support','announcements','gamification','gamification/progress','activity','content','settings','glossary','glossary/new','glossary/edit'];
         if (str_starts_with($path,'dashboard/') && !in_array(substr($path,10),$allowed,true)) { page_not_found(); return; }
         if (!COMMERCE_ENABLED && in_array($path,['dashboard/subscription','dashboard/subscriptions','dashboard/payments'],true)) {
             head_page('یادگیری رایگان','',true); notice(); commerce_paused(); foot_page(true); return;
@@ -747,15 +747,13 @@ function page_community_post(int $postId): void {
     echo community_post_view($post,$thread,$me,$total);
     foot_page();
 }
-// The composer. A guest is sent to sign in and comes back to the same page; a
-// suspended account resolves to a guest, so it never reaches the form.
+// The composer lives in the student panel, as the community's own subsection.
+// The old public path is kept as a redirect so every existing link still lands
+// on the form; a guest signs in and comes back to the panel page.
 function page_community_compose(): void {
     global $me;
-    if ($me===null) { flash('برای نوشتن پست وارد حساب خود شوید.','error'); redirect('login?next='.rawurlencode('community/new')); }
-    head_page('ایجاد پست جدید','انتشار پرسش، تجربه یا ایده در انجمن Noventix با انتخاب نوع و موضوع.');
-    notice();
-    echo community_compose_view(null,$me,[],[]);
-    foot_page();
+    if ($me===null) { flash('برای نوشتن پست وارد حساب خود شوید.','error'); redirect('login?next='.rawurlencode('dashboard/community/new')); }
+    redirect('dashboard/community/new');
 }
 // The full edit page: the no-script path and the target of the post page's
 // "open the full edit page" link. It reads the same row the service will save.

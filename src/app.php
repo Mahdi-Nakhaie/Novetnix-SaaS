@@ -801,11 +801,21 @@ function handle_post(string $path): void {
         try {
             $created=community_post_create((int)$u['id'],$_POST,community_post_image_upload($_FILES['image'] ?? null));
         } catch (CommunityPostError $e) {
-            http_response_code(in_array($e->status,[401,403,429],true) ? $e->status : 422);
-            head_page('ایجاد پست جدید',''); notice();
-            echo community_compose_view(null,$u,$_POST,$e->fields,$e->getMessage(),$e->status);
-            foot_page();
-            exit;
+            // The refusal returns to the panel form with everything the author
+            // typed and one message per field. A redirect keeps the panel shell
+            // and makes a refresh harmless.
+            $_SESSION['community_compose_draft']=[
+                'values'=>[
+                    'title'=>(string)($_POST['title'] ?? ''),
+                    'body'=>(string)($_POST['body'] ?? ''),
+                    'kind'=>(string)($_POST['kind'] ?? 'discussion'),
+                    'category'=>(string)($_POST['category'] ?? 'general'),
+                ],
+                'errors'=>$e->fields,
+                'message'=>$e->getMessage(),
+                'status'=>$e->status,
+            ];
+            redirect('dashboard/community/new');
         }
         flash($created['duplicate'] ? 'این پست قبلاً ثبت شده بود؛ همان پست باز شد.' : 'پست شما منتشر شد و در فید انجمن دیده می‌شود.');
         redirect('community/post/'.$created['id']);

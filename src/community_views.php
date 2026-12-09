@@ -19,7 +19,7 @@ function community_landing_view(int $memberCount, int $projectCount, bool $signe
     // The feed is public, so the landing sends everyone there; a signed-in
     // member who wants to write is sent straight to the composer in the panel.
     $forumUrl = h(url('community/feed'));
-    $composeUrl = h(url('community/new'));
+    $composeUrl = h(url('dashboard/community/new'));
     $termsUrl = h(url('terms').'#community');
     $learnersUrl = h(url('learners'));
 

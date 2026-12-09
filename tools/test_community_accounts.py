@@ -48,11 +48,20 @@ class CommunityAccountsHttpTests(unittest.TestCase):
         status, headers, _ = guest.request('/community/new')
         self.assertEqual(status, 303)
         self.assertIn('/login', headers['Location'])
-        status, _, page = self.author.request('/community/new')
+        # The old public path now redirects into the panel, where the composer
+        # is one of the community's own sections.
+        status, headers, _ = self.author.request('/community/new')
+        self.assertEqual(status, 303)
+        self.assertEqual(headers['Location'], '/dashboard/community/new')
+        status, _, page = self.author.request('/dashboard/community/new')
         self.assertEqual(status, 200)
         self.assertIn('class="cq-form"', page)
         self.assertIn('name="request_key"', page)
         self.assertIn('name="csrf"', page)
+        self.assertIn('pn-subnav', page)
+        self.assertIn('cq-upload__drop', page)
+        self.assertIn('data-cq-max="1048576"', page)
+        self.assertNotIn('cq-author', page)
 
         key = 'a' * 32
         data = {'title': 'پست تازه از فرم', 'body': 'متن کامل پست تازه برای آزمون مسیر.', 'kind': 'question', 'category': 'ai', 'request_key': key}
@@ -65,10 +74,12 @@ class CommunityAccountsHttpTests(unittest.TestCase):
         # The same request key is a retry, not a second post.
         self.author.post('/community/create', data)
         self.assertEqual(len(self.rows('SELECT id FROM community_posts WHERE title=?', ('پست تازه از فرم',))), 1)
-        # A refused post keeps the form on the page with what was typed.
-        status, _, refused = self.author.post('/community/create', {'title': '', 'body': '', 'kind': 'discussion', 'category': 'general', 'request_key': 'b' * 32})
-        self.assertEqual(status, 422)
-        self.assertIn('class="cq-form"', refused)
+        # A refused post returns to the panel form with what was typed.
+        status, headers, _ = self.author.post('/community/create', {'title': '', 'body': '', 'kind': 'discussion', 'category': 'general', 'request_key': 'b' * 32})
+        self.assertEqual(status, 303)
+        self.assertEqual(headers['Location'], '/dashboard/community/new')
+        _, _, refused = self.author.request('/dashboard/community/new')
+        self.assertIn('class="cq-alert"', refused)
 
         status, _, page = self.author.request(f'/community/post/{post_id}/edit')
         self.assertEqual(status, 200)

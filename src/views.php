@@ -50,7 +50,7 @@ function head_page(string $title,string $description='',bool $panel=false,bool $
     // The composer's own page, and the post page whose inline edit form is the
     // same set of fields. The stylesheet and script are small and shared, so a
     // limit or a counter reads the same wherever the field appears.
-    if ($path==='community/new' || preg_match('~^community/post/[1-9][0-9]*(?:/(?:edit|delete))?$~D',$path)===1) echo '<link rel="stylesheet" href="/assets/community-compose.css?v='.$assetVer('community-compose.css').'"><script src="/assets/community-compose.js?v='.$assetVer('community-compose.js').'" defer></script>';
+    if ($path==='dashboard/community/new' || $path==='community/new' || preg_match('~^community/post/[1-9][0-9]*(?:/(?:edit|delete))?$~D',$path)===1) echo '<link rel="stylesheet" href="/assets/community-compose.css?v='.$assetVer('community-compose.css').'"><script src="/assets/community-compose.js?v='.$assetVer('community-compose.js').'" defer></script>';
     // The member profile and its two relationship lists: the follow control,
     // the activity tabs and the member rows. The script only makes the follow
     // control answer in place; without it the form posts and redirects.
@@ -156,6 +156,7 @@ function panel_section_label(string $path): string {
     if ($path==='dashboard' || $path==='') return 'نمای کلی';
     if ($path==='dashboard/help' || str_starts_with($path,'dashboard/help/')) return 'مرکز راهنما';
     if ($path==='dashboard/support/new') return 'تیکت جدید';
+    if ($path==='dashboard/community/new') return 'ایجاد پست';
     if (str_starts_with($path,'dashboard/support/t/')) return 'مکالمهٔ پشتیبانی';
     foreach (panel_nav_groups($me) as $group) foreach ($group as $href=>$label) if ($path===$href) return $label;
     return 'پنل من';
@@ -922,9 +923,21 @@ function panel(string $sub): void {
         echo '</div>';
     } elseif ($sub==='projects' && $role!=='admin') {
         ws_index($me);
+    } elseif ($sub==='community/new') {
+        // The composer is the community's own panel page. A refused publish
+        // comes back here with the typed values and the field messages, so
+        // nothing the author wrote is lost.
+        panel_head('ایجاد پست جدید','تجربه، پرسش یا ایده‌ات را با جامعهٔ یادگیرندگان به اشتراک بگذار.');
+        echo '<nav class="pn-subnav" aria-label="بخش‌های انجمن"><a href="'.h(url('dashboard/community')).'">همهٔ پست‌ها</a>'
+            .'<a href="'.h(url('dashboard/community?saved=1')).'">ذخیره‌های من</a>'
+            .'<a href="'.h(url('dashboard/community/new')).'" aria-current="page">ایجاد پست</a>'
+            .'<a href="'.h(url('community/feed')).'">فید انجمن</a></nav>';
+        $draft=(array)($_SESSION['community_compose_draft'] ?? []);
+        unset($_SESSION['community_compose_draft']);
+        echo community_compose_view(null,$me,(array)($draft['values'] ?? []),(array)($draft['errors'] ?? []),(string)($draft['message'] ?? ''),(int)($draft['status'] ?? 200),true);
     } elseif ($sub==='community') {
         panel_head('Community','از سؤال کوچک تا نمایش بزرگ‌ترین پروژه‌ها.');
-        echo '<nav><a href="/dashboard/community">همهٔ پست‌ها</a> · <a href="/dashboard/community?saved=1">ذخیره‌های من</a> · <a href="/community/feed">فید انجمن</a></nav>';
+        echo '<nav class="pn-subnav" aria-label="بخش‌های انجمن"><a href="/dashboard/community"'.($savedOnly?'':' aria-current="page"').'>همهٔ پست‌ها</a> · <a href="/dashboard/community?saved=1"'.($savedOnly?' aria-current="page"':'').'>ذخیره‌های من</a> · <a href="'.h(url('dashboard/community/new')).'">ایجاد پست</a> · <a href="/community/feed">فید انجمن</a></nav>';
         $savedOnly=($_GET['saved'] ?? '')==='1';
         $page=max(1,(int)($_GET['page'] ?? 1));
         $offset=min($page-1,1000000)*50;
@@ -943,7 +956,7 @@ function panel(string $sub): void {
         // it; the anchor stays so every older link still lands on the button.
         echo '<div class="panel-card narrow-left" id="create-post"><h2>پست تازه در انجمن</h2>'
             .'<p class="muted">فرم کامل ایجاد پست با انتخاب نوع و موضوع، تصویر اختیاری و راهنمای انتشار در صفحهٔ اختصاصی آن است.</p>'
-            .'<a class="btn btn-primary" href="'.h(url('community/new')).'">ایجاد پست جدید</a></div>';
+            .'<a class="btn btn-primary" href="'.h(url('dashboard/community/new')).'">ایجاد پست جدید</a></div>';
         // One card renderer for the pinned post and the list, so a post opened
         // from the feed looks exactly like the same post in the list.
         $renderPost=static function(array $p) use ($me): string {

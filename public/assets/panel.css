@@ -7382,3 +7382,42 @@ body.is-panel:not(.is-admin) .pn-top-meta {
   .gm-card.is-just-claimed { animation: none; }
   .pn-notif, .pn-levelup, .pn-levelup__card { animation: none; }
 }
+
+/* ---- Community sub-navigation -------------------------------------------
+   One row of the community's own sections. It sits directly under the panel
+   heading and states the current page, so "create a post" reads as a section
+   of the forum rather than a page outside it.
+   ------------------------------------------------------------------------ */
+body.is-panel:not(.is-admin) .pn-subnav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin-block: -0.35rem 1.15rem;
+}
+
+body.is-panel:not(.is-admin) .pn-subnav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 42px;
+  padding: 0.3rem 0.9rem;
+  border: 1px solid var(--nv-border);
+  border-radius: 10px;
+  background: #ffffff;
+  color: var(--nv-text-muted);
+  font-size: 0.95rem;
+  font-weight: 700;
+  text-decoration: none;
+  transition: border-color 160ms ease, background-color 160ms ease, color 160ms ease;
+}
+
+body.is-panel:not(.is-admin) .pn-subnav a:hover {
+  border-color: var(--nv-purple-line);
+  color: var(--nv-purple);
+}
+
+body.is-panel:not(.is-admin) .pn-subnav a[aria-current="page"] {
+  border-color: var(--nv-purple);
+  background: var(--nv-purple-soft);
+  color: var(--nv-purple);
+  font-weight: 800;
+}

@@ -2,24 +2,13 @@
 declare(strict_types=1);
 
 /**
- * The composer's presentation: the create page, the edit page and the inline
- * edit on the post page share one set of fields, so a limit or a message can
- * never say two different things in two places.
+ * The composer's presentation: the panel page, the public edit page and the
+ * inline edit on the post page share one set of fields, so a limit or a
+ * message can never say two different things in two places.
  *
- * The author strip and every default come from the session's own account; the
- * form never asks the browser who is publishing.
+ * The form never asks the browser who is publishing: the author is the
+ * session's own account, resolved by the service.
  */
-
-/** The small avatar used in the author strip, without loading another file. */
-function community_compose_avatar(?array $viewer, int $size=48): string {
-    $name=trim((string)($viewer['name'] ?? ''))!=='' ? (string)$viewer['name'] : 'عضو';
-    $image=community_feed_avatar_url((string)($viewer['profile_image'] ?? ''));
-    $style='inline-size:'.$size.'px;block-size:'.$size.'px;';
-    if ($image!==null) {
-        return '<span class="cq-avatar" style="'.$style.'"><img src="'.h($image).'" alt="" width="'.$size.'" height="'.$size.'" loading="lazy" decoding="async"></span>';
-    }
-    return '<span class="cq-avatar" style="'.$style.'" aria-hidden="true">'.h(mb_substr($name,0,1)).'</span>';
-}
 
 /**
  * The form's fields.
@@ -43,11 +32,7 @@ function community_compose_fields(array $values, array $errors, bool $edit, ?arr
         : '';
     $invalid=static fn(string $field): string => isset($errors[$field]) ? ' aria-invalid="true" aria-describedby="cq-'.$field.'-error"' : '';
 
-    $html='<div class="cq-author">'.community_compose_avatar($viewer,48)
-        .'<div class="cq-author__copy"><strong>'.h(trim((string)($viewer['name'] ?? ''))!=='' ? (string)$viewer['name'] : 'عضو Noventix').'</strong>'
-        .'<span>'.($edit ? 'در حال ویرایش پستی که خودت نوشته‌ای' : 'در حال انتشار به عنوان همین حساب').'</span></div></div>';
-
-    $html.='<label class="cq-field" for="cq-title"><span class="cq-field__label">عنوان پست</span>'
+    $html='<label class="cq-field" for="cq-title"><span class="cq-field__label">عنوان پست</span>'
         .'<input class="cq-input" id="cq-title" name="title" type="text" value="'.h($title).'"'
         .' required minlength="'.COMMUNITY_POST_TITLE_MIN.'" maxlength="'.COMMUNITY_POST_TITLE_MAX.'"'
         .' placeholder="در یک جمله بگو موضوع چیست" autocomplete="off" data-cq-title'.$invalid('title').'>'
@@ -63,7 +48,7 @@ function community_compose_fields(array $values, array $errors, bool $edit, ?arr
     $html.='</div>'.$error('kind').'</fieldset>';
 
     $html.='<label class="cq-field" for="cq-category"><span class="cq-field__label">موضوع</span>'
-        .'<select class="cq-input cq-select" id="cq-category" name="category" data-cq-category'.$invalid('category').'>';
+        .'<select class="cq-select" id="cq-category" name="category" data-cq-category'.$invalid('category').'>';
     foreach (COMMUNITY_POST_CATEGORIES as $key=>$label) {
         $html.='<option value="'.h($key).'"'.($category===$key ? ' selected' : '').'>'.h($label).'</option>';
     }
@@ -76,31 +61,50 @@ function community_compose_fields(array $values, array $errors, bool $edit, ?arr
         .'<span class="cq-field__hint">چندخطی نوشتن آزاد است · <span data-cq-count-for="body">'.fa(mb_strlen($body)).'</span>/'.fa(COMMUNITY_POST_BODY_MAX).'</span>'
         .$error('body').'</label>';
 
-    $html.='<div class="cq-field cq-image"><label class="cq-field__label" for="cq-image">تصویر پست <small>(اختیاری)</small></label>';
+    $html.='<div class="cq-field cq-upload" data-cq-upload>'
+        .'<span class="cq-field__label" id="cq-image-label">تصویر پست <small>(اختیاری)</small></span>';
     if ($imageUrl!==null) {
         $html.='<div class="cq-image__current"><img src="'.h($imageUrl).'" alt="تصویر فعلی پست" width="120" height="90" loading="lazy">'
             .'<label class="cq-image__remove"><input type="checkbox" name="remove_image" value="1"> حذف تصویر فعلی</label></div>';
     }
-    $html.='<input class="cq-file" type="file" id="cq-image" name="image" accept="image/jpeg,image/png,image/webp" data-cq-image>'
-        .'<span class="cq-field__hint">یک تصویر JPG، PNG یا WebP تا ۲ مگابایت. <span data-cq-image-name></span></span>'
+    $html.='<input class="cq-upload__input" type="file" id="cq-image" name="image" accept="image/jpeg,image/png,image/webp"'
+        .' aria-labelledby="cq-image-label" data-cq-image data-cq-max="'.COMMUNITY_POST_IMAGE_BYTES.'">'
+        .'<label class="cq-upload__drop" for="cq-image">'
+        .'<span class="cq-upload__icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M12 16V4"/><path d="m7.5 8.5 4.5-4.5 4.5 4.5"/><path d="M4.5 15.5v2.8a1.7 1.7 0 0 0 1.7 1.7h11.6a1.7 1.7 0 0 0 1.7-1.7v-2.8"/></svg></span>'
+        .'<span class="cq-upload__copy"><strong class="cq-upload__title">افزودن تصویر</strong>'
+        .'<span class="cq-upload__hint">JPG، PNG یا WebP · حداکثر '.fa((int)round(COMMUNITY_POST_IMAGE_BYTES/1048576*10)/10).' مگابایت</span></span>'
+        .'<span class="cq-upload__action">انتخاب فایل</span></label>'
+        .'<div class="cq-upload__file" data-cq-image-preview hidden>'
+        .'<img alt="" width="72" height="54" data-cq-image-thumb>'
+        .'<span class="cq-upload__meta"><strong data-cq-image-name></strong><small data-cq-image-size></small></span>'
+        .'<button type="button" class="cq-upload__clear" data-cq-image-clear aria-label="برداشتن تصویر انتخاب‌شده">×</button></div>'
+        .'<span class="cq-field__hint">یک تصویر در هر پست. پس از انتخاب، پیش‌نمایش همین‌جا نمایش داده می‌شود.</span>'
         .$error('image').'</div>';
 
     return $html;
 }
 
-/** The composer page: create when `$post` is null, edit otherwise. */
-function community_compose_view(?array $post, ?array $viewer, array $values, array $errors, string $message='', int $status=200): string {
+/**
+ * The composer page: create when `$post` is null, edit otherwise.
+ *
+ * `$panel` renders the same body inside the student panel's content region:
+ * the panel already owns the page heading and the shell, so the view returns
+ * a fragment instead of a full page.
+ */
+function community_compose_view(?array $post, ?array $viewer, array $values, array $errors, string $message='', int $status=200, bool $panel=false): string {
     $edit=$post!==null;
     $postId=$edit ? (int)$post['id'] : 0;
     $action=$edit ? 'community/post-update' : 'community/create';
-    $cancel=$edit ? 'community/post/'.$postId : 'community/feed';
+    $cancel=$edit ? 'community/post/'.$postId : ($panel ? 'dashboard/community' : 'community/feed');
     $errorCount=count($errors);
-    $html='<main class="cq-page"><div class="container cq-shell">';
-    $html.='<nav class="cq-crumb" aria-label="مسیر صفحه"><a href="'.h(url('community/feed')).'">فید انجمن</a>'
+    $html=$panel ? '<div class="cq-page cq-page--panel">' : '<main class="cq-page"><div class="container cq-shell">';
+    $html.='<nav class="cq-crumb" aria-label="مسیر صفحه"><a href="'.h(url($panel ? 'dashboard/community' : 'community/feed')).'">'.($panel ? 'انجمن' : 'فید انجمن').'</a>'
         .'<span aria-hidden="true">/</span><span aria-current="page">'.($edit ? 'ویرایش پست' : 'ایجاد پست جدید').'</span></nav>';
-    $html.='<header class="cq-head"><span class="cq-eyebrow">'.($edit ? 'مدیریت پست' : 'انجمن Noventix').'</span>'
-        .'<h1>'.($edit ? 'ویرایش پست' : 'ایجاد پست جدید').'</h1>'
-        .'<p>'.($edit ? 'تغییرات پس از ذخیره در فید، پروفایل و صفحهٔ پست دیده می‌شوند.' : 'تجربه، پرسش یا ایده‌ات را با جامعهٔ یادگیرندگان به اشتراک بگذار.').'</p></header>';
+    if (!$panel) {
+        $html.='<header class="cq-head"><span class="cq-eyebrow">'.($edit ? 'مدیریت پست' : 'انجمن Noventix').'</span>'
+            .'<h1>'.($edit ? 'ویرایش پست' : 'ایجاد پست جدید').'</h1>'
+            .'<p>'.($edit ? 'تغییرات پس از ذخیره در فید، پروفایل و صفحهٔ پست دیده می‌شوند.' : 'تجربه، پرسش یا ایده‌ات را با جامعهٔ یادگیرندگان به اشتراک بگذار.').'</p></header>';
+    }
     $html.='<div class="cq-grid"><form class="cq-form" action="'.h(url($action)).'" method="post" enctype="multipart/form-data" data-cq-form'.($status===422 || $status===429 ? ' data-cq-invalid' : '').'>'
         .'<input type="hidden" name="csrf" value="'.h(csrf()).'">'
         .($edit
@@ -122,8 +126,8 @@ function community_compose_view(?array $post, ?array $viewer, array $values, arr
         'قوانین انجمن را رعایت کن؛ محتوای عمومی برای همهٔ اعضا دیده می‌شود.',
     ] as $rule) $html.='<li>'.h($rule).'</li>';
     $html.='</ul><a class="cq-guide__link" href="'.h(url('terms').'#community').'">خواندن قوانین کامل انجمن ←</a>'
-        .'<p class="cq-guide__note">محدودیت‌ها: عنوان '.fa(COMMUNITY_POST_TITLE_MIN).' تا '.fa(COMMUNITY_POST_TITLE_MAX).' نویسه، متن تا '.fa(COMMUNITY_POST_BODY_MAX).' نویسه، یک تصویر تا ۲ مگابایت.</p></aside></div>';
-    return $html.'</div></main>';
+        .'<p class="cq-guide__note">محدودیت‌ها: عنوان '.fa(COMMUNITY_POST_TITLE_MIN).' تا '.fa(COMMUNITY_POST_TITLE_MAX).' نویسه، متن تا '.fa(COMMUNITY_POST_BODY_MAX).' نویسه، یک تصویر تا '.fa((int)round(COMMUNITY_POST_IMAGE_BYTES/1048576*10)/10).' مگابایت.</p></aside></div>';
+    return $panel ? $html.'</div>' : $html.'</div></main>';
 }
 
 /** The screen a refused edit or a removed post answers with. */

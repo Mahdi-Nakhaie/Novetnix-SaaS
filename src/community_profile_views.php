@@ -143,7 +143,7 @@ function profile_activity_tabs(int $userId, string $tab, int $page, bool $own): 
             $html.='<div class="pf-empty"><span class="pf-empty__mark" aria-hidden="true">◇</span><h3>'
                 .($own ? 'هنوز پستی منتشر نکرده‌اید' : 'این عضو هنوز پستی منتشر نکرده است')
                 .'</h3><p>'.($own ? 'اولین پرسش یا تجربه‌تان را در فید انجمن منتشر کنید.' : 'وقتی اولین پست منتشر شود، همین‌جا نمایش داده می‌شود.').'</p>'
-                .($own ? '<a class="pf-empty__btn" href="'.h(url('community/new')).'">نوشتن پست ←</a>' : '<a class="pf-empty__btn" href="'.h(url('community/feed')).'">دیدن فید انجمن ←</a>')
+                .($own ? '<a class="pf-empty__btn" href="'.h(url('dashboard/community/new')).'">نوشتن پست ←</a>' : '<a class="pf-empty__btn" href="'.h(url('community/feed')).'">دیدن فید انجمن ←</a>')
                 .'</div>';
         } else {
             $html.='<div class="pf-list">';
