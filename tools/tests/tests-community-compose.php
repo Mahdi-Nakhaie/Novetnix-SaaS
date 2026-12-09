@@ -359,6 +359,24 @@ echo "\nthe composer escapes what a member writes\n";
     ok(str_contains($html,'&lt;script&gt;'),'it is escaped, not dropped');
 }
 
+echo "\nthe panel renders the composer as a community section\n";
+{
+    $_SESSION=['uid'=>$sara];
+    $GLOBALS['me']=['id'=>$sara,'role'=>'student','name'=>'سارا','phone'=>'099930000001','profile_image'=>''];
+    $GLOBALS['plan']='free';
+    ob_start(); panel('community'); $list=(string)ob_get_clean();
+    ok(str_contains($list,'class="pn-subnav"'),'the community list has its own section row');
+    ok(str_contains($list,'href="/dashboard/community/new"'),'the section row links to the composer');
+    ok(substr_count($list,'aria-current="page"')===1,'exactly one community section is current');
+    ob_start(); panel('community/new'); $composer=(string)ob_get_clean();
+    ok(str_contains($composer,'class="cq-form"'),'the panel page renders the composer form');
+    ok(str_contains($composer,'cq-page--panel'),'it is a panel region, not a second page');
+    ok(str_contains($composer,'class="cq-upload__drop"'),'the panel form has the styled upload');
+    ok(str_contains($composer,'aria-current="page">ایجاد پست'),'the composer marks itself as the open section');
+    ok(!str_contains($composer,'cq-author'),'the panel form prints no author strip');
+    $_SESSION=[];
+}
+
 echo "\nthe stylesheet and the scripts cover the composer's states\n";
 {
     $css=(string)file_get_contents(ROOT.'/public/assets/community-compose.css');

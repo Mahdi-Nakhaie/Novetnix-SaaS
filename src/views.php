@@ -937,8 +937,8 @@ function panel(string $sub): void {
         echo community_compose_view(null,$me,(array)($draft['values'] ?? []),(array)($draft['errors'] ?? []),(string)($draft['message'] ?? ''),(int)($draft['status'] ?? 200),true);
     } elseif ($sub==='community') {
         panel_head('Community','از سؤال کوچک تا نمایش بزرگ‌ترین پروژه‌ها.');
-        echo '<nav class="pn-subnav" aria-label="بخش‌های انجمن"><a href="/dashboard/community"'.($savedOnly?'':' aria-current="page"').'>همهٔ پست‌ها</a> · <a href="/dashboard/community?saved=1"'.($savedOnly?' aria-current="page"':'').'>ذخیره‌های من</a> · <a href="'.h(url('dashboard/community/new')).'">ایجاد پست</a> · <a href="/community/feed">فید انجمن</a></nav>';
         $savedOnly=($_GET['saved'] ?? '')==='1';
+        echo '<nav class="pn-subnav" aria-label="بخش‌های انجمن"><a href="/dashboard/community"'.($savedOnly?'':' aria-current="page"').'>همهٔ پست‌ها</a> · <a href="/dashboard/community?saved=1"'.($savedOnly?' aria-current="page"':'').'>ذخیره‌های من</a> · <a href="'.h(url('dashboard/community/new')).'">ایجاد پست</a> · <a href="/community/feed">فید انجمن</a></nav>';
         $page=max(1,(int)($_GET['page'] ?? 1));
         $offset=min($page-1,1000000)*50;
         // Opening one post is a real view: the feed's card links here with
