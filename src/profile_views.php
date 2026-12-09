@@ -39,6 +39,23 @@ function profile_skills_section(array $profile): void {
     echo '</ul></section>';
 }
 
+function profile_projects_section(array $profile): void {
+    $all=$profile['completions'] ?? [];
+    $top=profile_top_projects($all,PROFILE_PROJECTS_CARD);
+    echo '<section class="profile-card profile-projects"><span class="eyebrow">دستاورد</span><h2>پروژه‌های تکمیل‌شده</h2>';
+    if (!$top) {
+        echo '<p class="muted">هنوز پروژهٔ تأییدشده‌ای ثبت نشده است؛ نتیجهٔ ارزیابی پروژه‌ها پس از تأیید همین‌جا نمایش داده می‌شود.</p>';
+    } else {
+        echo '<p class="muted">تاپ‌ترین پروژه‌های تأییدشده بر اساس امتیاز کسب‌شده.</p><ul class="pf-projects">';
+        foreach ($top as $completion) echo profile_project_item($completion);
+        echo '</ul>';
+        if (count($all)>count($top)) {
+            echo '<a class="inline-link profile-projects__all" href="'.h(url('member/'.(int)$profile['id'].'?tab=projects')).'#profile-activity">همهٔ پروژه‌های تکمیل‌شده ←</a>';
+        }
+    }
+    echo '</section>';
+}
+
 function profile_follow_section(array $profile,bool $own): void {
     $viewer=user();
     $following=$viewer!==null && (int)$viewer['id']!==(int)$profile['id'] && follow_is((int)$viewer['id'],(int)$profile['id']);
@@ -92,6 +109,7 @@ function page_skill_profile(array $profile,bool $own,bool $signedIn): void {
     echo '</div></section><div class="profile-grid"><div class="profile-column">';
     profile_progress_section($profile);
     profile_skills_section($profile);
+    profile_projects_section($profile);
     echo profile_activity_tabs((int)$profile['id'],$tab,$page,$own);
     $about=trim((string)($profile['bio'] ?? ''));
     echo '</div><aside class="profile-column">';

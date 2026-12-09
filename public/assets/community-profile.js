@@ -5,7 +5,7 @@
   // a real form that posts and redirects on its own; this file only makes it
   // happen in place, with the loading state, the restored state on failure and
   // one short confirmation.
-  var page = document.querySelector(".profile-page, .pf-page");
+  var page = document.querySelector(".profile-page, .pf-page, .cf-page");
   if (!page) return;
 
   var toast = page.querySelector("[data-pf-toast]");

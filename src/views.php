@@ -50,7 +50,11 @@ function head_page(string $title,string $description='',bool $panel=false,bool $
     // The member profile and its two relationship lists: the follow control,
     // the activity tabs and the member rows. The script only makes the follow
     // control answer in place; without it the form posts and redirects.
-    if (str_starts_with($path,'member/')) echo '<link rel="stylesheet" href="/assets/community-profile.css?v='.$assetVer('community-profile.css').'"><script src="/assets/community-profile.js?v='.$assetVer('community-profile.js').'" defer></script>';
+    // The member profile, its two relationship lists and the community feed all
+    // render the follow control (on the profile header, on member rows and on
+    // feed cards), so they share one stylesheet and one script. The feed is a
+    // full page of its own and would otherwise show the control unstyled.
+    if ($path==='community/feed' || str_starts_with($path,'member/')) echo '<link rel="stylesheet" href="/assets/community-profile.css?v='.$assetVer('community-profile.css').'"><script src="/assets/community-profile.js?v='.$assetVer('community-profile.js').'" defer></script>';
     // The community landing shares the home page's components (container,
     // sections, buttons, code editor) and adds its own dark hero, purpose list
     // and feature cards. landing.js drives the code copy button and the typing

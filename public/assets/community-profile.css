@@ -6,12 +6,21 @@
    rows and the suggestion strip — and nothing else.
    ========================================================================== */
 
-.pf-page {
+/* The tokens the community components read. The profile page itself is a
+   .profile-page, the two relationship lists are .pf-page and the feed — which
+   also carries the follow control on its cards — is .cf-page; all three need
+   the same values, so the tokens live on all three rather than on one. */
+.pf-page,
+.profile-page,
+.cf-page {
   --pf-surface: #ffffff;
   --pf-border: rgba(40, 18, 62, 0.10);
   --pf-border-strong: rgba(40, 18, 62, 0.18);
   --pf-ease: cubic-bezier(0.22, 0.61, 0.36, 1);
   --pf-duration: 200ms;
+}
+
+.pf-page {
   padding-block: clamp(1.2rem, 3vw, 2rem) clamp(3rem, 6vw, 4.5rem);
   background: #ffffff;
   overflow-x: clip;
@@ -298,6 +307,12 @@
 .pf-project h3 a { color: var(--ink); text-decoration: none; }
 .pf-project h3 a:hover { color: var(--brand); }
 .pf-project__meta { color: var(--muted); font-size: 0.85rem; font-weight: 700; white-space: nowrap; }
+
+/* The profile's own completed-projects card reuses the tab's rows; only the
+   spacing and the link belong to the card. */
+.profile-projects .pf-projects { margin-block-start: 0.85rem; }
+.profile-projects__all { display: inline-block; margin-block-start: 0.85rem; }
+.pf-projects-note { margin-block: 0.9rem 0; color: var(--muted); font-size: 0.86rem; font-weight: 600; }
 
 /* ---- Empty state -------------------------------------------------------- */
 .pf-empty {

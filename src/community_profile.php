@@ -15,6 +15,27 @@ declare(strict_types=1);
 /** Posts and replies per page on a profile. */
 const PROFILE_ACTIVITY_PAGE_SIZE = 6;
 
+/** How many completed projects the profile highlights, and how many its tab lists. */
+const PROFILE_PROJECTS_CARD = 4;
+const PROFILE_PROJECTS_TAB = 6;
+
+/**
+ * The strongest completed projects of a member, best first.
+ *
+ * The rows are the same stored completions the skill section reads; nothing is
+ * invented and no project is listed twice. A completed project carries the XP
+ * the assessment awarded, so "top" is the awarded XP and, for equal values,
+ * the newer completion.
+ */
+function profile_top_projects(array $completions, int $limit): array {
+    usort($completions, static function (array $a, array $b): int {
+        $xp=(int)($b['xp'] ?? 0) <=> (int)($a['xp'] ?? 0);
+        if ($xp!==0) return $xp;
+        return strcmp((string)($b['completed_at'] ?? ''), (string)($a['completed_at'] ?? ''));
+    });
+    return $limit>0 ? array_slice($completions,0,$limit) : $completions;
+}
+
 /**
  * One page of a member's published posts, newest first.
  *

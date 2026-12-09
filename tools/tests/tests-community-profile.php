@@ -278,6 +278,58 @@ echo "\nthe markup escapes what members write and hides what they must not show\
     ok(str_contains($html,'&lt;script&gt;'),'it is escaped, not dropped');
 }
 
+echo "\nthe profile highlights only the strongest completed projects\n";
+{
+    $achiever=make_user('پروژه‌ساز');
+    // Seven real completions with different awards: the card keeps the best
+    // four, the tab the best six, and the weakest one is not printed at all.
+    $awards=[120,80,300,40,200,160,60];
+    $keyForXp=[];
+    foreach ($awards as $index=>$xp) {
+        $project=PROJECTS[$index];
+        // A completion points at a real project and a real assessed run, so the
+        // fixture creates them the way the product does instead of inventing ids.
+        q('INSERT INTO projects(user_id,catalog_index) VALUES (?,?)',[$achiever,$index]);
+        $projectId=(int)db()->lastInsertId();
+        q("INSERT INTO workspace_runs(project_id,request_key,revision,entrypoint,snapshot_json,state) VALUES (?,?,1,'main.py','{}','recorded')",[$projectId,'pf-'.$index]);
+        $runId=(int)db()->lastInsertId();
+        q('INSERT INTO project_completions(user_id,learning_key,project_id,run_id,revision,snapshot_hash,assessment_version,xp,completed_at) VALUES (?,?,?,?,1,?,?,?,?)',
+            [$achiever,$project['key'],$projectId,$runId,str_repeat('c',64),'v1',$xp,'2026-01-0'.($index+1).' 10:00:00']);
+        $keyForXp[$xp]=$project['key'];
+    }
+
+    $top=profile_top_projects(skill_profile_for($achiever)['completions'],PROFILE_PROJECTS_CARD);
+    ok(count($top)===PROFILE_PROJECTS_CARD,'the card keeps only the top four projects');
+    ok(array_map('intval',array_column($top,'xp'))===[300,200,160,120],'they are the four highest awards, best first');
+    ok(!in_array($keyForXp[40],array_column($top,'learning_key'),true),'a low-scoring completion stays out of the card');
+
+    $profile=member_public_profile($achiever);
+    ob_start(); profile_projects_section($profile); $card=(string)ob_get_clean();
+    ok(str_contains($card,'profile-projects'),'the profile has its own completed-projects card');
+    ok(str_contains($card,'پروژه‌های تکمیل‌شده'),'the card is titled with what it shows');
+    ok(substr_count($card,'class="pf-project"')===PROFILE_PROJECTS_CARD,'the card renders exactly the top projects');
+    ok(str_contains($card,'همهٔ پروژه‌های تکمیل‌شده'),'and links to the full list');
+
+    $tab=profile_activity_tabs($achiever,'projects',1,false);
+    ok(substr_count($tab,'class="pf-project"')===PROFILE_PROJECTS_TAB,'the tab lists only the top six');
+    ok(str_contains($tab,'پروژهٔ برتر از'),'the tab says it is a top list, not the whole history');
+    ok(!str_contains($tab,$keyForXp[40]),'the weakest completion is not printed');
+
+    $empty=make_user('بی‌پروژه');
+    ob_start(); profile_projects_section(member_public_profile($empty)); $emptyCard=(string)ob_get_clean();
+    ok(str_contains($emptyCard,'هنوز پروژهٔ تأییدشده‌ای ثبت نشده است'),'a member without completions gets an empty state');
+}
+
+echo "\nthe follow control is styled wherever it is rendered\n";
+{
+    $views=(string)file_get_contents(ROOT.'/src/views.php');
+    ok(str_contains($views,"\$path==='community/feed' || str_starts_with(\$path,'member/')"),'the feed loads the same follow stylesheet as the profile');
+    $css=(string)file_get_contents(ROOT.'/public/assets/community-profile.css');
+    ok(preg_match('~\.pf-page,\s*\.profile-page,\s*\.cf-page\s*\{[^}]*--pf-border~',$css)===1,'the control\'s tokens are defined on every surface that shows it');
+    $js=(string)file_get_contents(ROOT.'/public/assets/community-profile.js');
+    ok(str_contains($js,'.cf-page'),'the in-place follow script also runs on the feed');
+}
+
 echo "\nthe stylesheet and the script cover every state\n";
 {
     $css=(string)file_get_contents(ROOT.'/public/assets/community-profile.css');

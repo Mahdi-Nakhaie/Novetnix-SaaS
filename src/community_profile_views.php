@@ -162,26 +162,37 @@ function profile_activity_tabs(int $userId, string $tab, int $page, bool $own): 
             $html.=profile_pager($replies['page'],$replies['pages'],static fn(int $p): string=>profile_activity_url($userId,'replies',$p));
         }
     } else {
-        // The completed projects are the same records the skill section reads;
-        // they are listed here so the activity area covers all three kinds.
+        // Only the strongest completed projects are listed: a profile shows
+        // what the member earned, not a full export of every completion.
         $profile=skill_profile_for($userId);
-        $completions=$profile['completions'] ?? [];
+        $all=$profile['completions'] ?? [];
+        $completions=profile_top_projects($all,PROFILE_PROJECTS_TAB);
         if (!$completions) {
             $html.='<div class="pf-empty"><span class="pf-empty__mark" aria-hidden="true">◇</span><h3>هنوز پروژهٔ تأییدشده‌ای ثبت نشده است</h3>'
                 .'<p>'.($own ? 'با تکمیل و ارزیابی موفق یک پروژه، اولین نتیجه اینجا ثبت می‌شود.' : 'نتیجهٔ ارزیابی پروژه‌ها پس از تأیید همین‌جا نمایش داده می‌شود.').'</p>'
                 .($own ? '<a class="pf-empty__btn" href="'.h(url('projects')).'">دیدن پروژه‌ها ←</a>' : '').'</div>';
         } else {
             $html.='<ul class="pf-projects">';
-            foreach ($completions as $completion) {
-                $project=skill_completion_title((string)$completion['learning_key']);
-                $html.='<li class="pf-project"><div><span class="pf-project__topic">'.h($project['topic']).'</span>'
-                    .'<h3>'.($project['index']!==null ? '<a href="'.h(url('project/'.$project['index'])).'">'.h($project['title']).'</a>' : h($project['title'])).'</h3></div>'
-                    .'<span class="pf-project__meta">'.fa((int)$completion['xp']).' XP · '.h(jdate((string)$completion['completed_at'])).'</span></li>';
-            }
+            foreach ($completions as $completion) $html.=profile_project_item($completion);
             $html.='</ul>';
+            if (count($all)>count($completions)) {
+                $html.='<p class="pf-projects-note">'.fa(count($completions)).' پروژهٔ برتر از '.fa(count($all)).' پروژهٔ تکمیل‌شده نمایش داده شده است.</p>';
+            }
         }
     }
     return $html.'</div></section>';
+}
+
+/** One completed project, the same row in the profile card and the tab. */
+function profile_project_item(array $completion): string {
+    $project=skill_completion_title((string)$completion['learning_key']);
+    $title=$project['index']!==null
+        ? '<a href="'.h(url('project/'.$project['index'])).'">'.h($project['title']).'</a>'
+        : h($project['title']);
+    return '<li class="pf-project"><div>'
+        .($project['topic']!=='' ? '<span class="pf-project__topic">'.h($project['topic']).'</span>' : '')
+        .'<h3>'.$title.'</h3></div>'
+        .'<span class="pf-project__meta">'.fa((int)$completion['xp']).' XP · '.h(jdate((string)$completion['completed_at'])).'</span></li>';
 }
 
 /** One row of a followers or following list. */
