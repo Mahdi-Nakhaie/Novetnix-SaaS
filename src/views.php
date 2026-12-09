@@ -49,7 +49,7 @@ function head_page(string $title,string $description='',bool $panel=false,bool $
     $supportAssets=($path==='dashboard/support' || str_starts_with($path,'dashboard/support/'))
         ? '<link rel="stylesheet" href="/assets/support.css?v='.$assetVer('support.css').'"><script src="/assets/support.js?v='.$assetVer('support.js').'" defer></script>'
         : '';
-    echo '<link rel="stylesheet" href="/assets/style.css?v=49">'.($adminPanel?'<link rel="stylesheet" href="/assets/design-system.css?v=1"><link rel="stylesheet" href="/assets/admin.css?v=1">':($panel?'<link rel="stylesheet" href="/assets/design-system.css?v=1"><link rel="stylesheet" href="/assets/panel.css?v='.$assetVer('panel.css').'"><script src="/assets/nv-select.js?v='.$assetVer('nv-select.js').'" defer></script><script src="/assets/panel.js?v='.$assetVer('panel.js').'" defer></script>':'')).'<script src="/assets/app.js?v=7" defer></script><script src="/assets/playback-events.js" defer></script>'.$darychehAssets.$helpAssets.$supportAssets.'</head><body class="'.($panel?'is-panel':'').($adminPanel?' is-admin':'').'"'.($panel && !$adminPanel?' data-pn-spa="'.h(implode(',',PANEL_SPA_SECTIONS)).'"':'').'>';
+    echo '<link rel="stylesheet" href="/assets/style.css?v=50">'.($adminPanel?'<link rel="stylesheet" href="/assets/design-system.css?v=1"><link rel="stylesheet" href="/assets/admin.css?v=1">':($panel?'<link rel="stylesheet" href="/assets/design-system.css?v=1"><link rel="stylesheet" href="/assets/panel.css?v='.$assetVer('panel.css').'"><script src="/assets/nv-select.js?v='.$assetVer('nv-select.js').'" defer></script><script src="/assets/panel.js?v='.$assetVer('panel.js').'" defer></script>':'')).'<script src="/assets/app.js?v=7" defer></script><script src="/assets/playback-events.js" defer></script>'.$darychehAssets.$helpAssets.$supportAssets.'</head><body class="'.($panel?'is-panel':'').($adminPanel?' is-admin':'').'"'.($panel && !$adminPanel?' data-pn-spa="'.h(implode(',',PANEL_SPA_SECTIONS)).'"':'').'>';
     echo '<div class="noventix-loading" id="noventix-loading" role="status" aria-live="polite" hidden><div class="noventix-loading-card"><span class="noventix-loading-mark" aria-hidden="true">N</span><strong>Noventix</strong><span class="noventix-loading-track" aria-hidden="true"><span></span></span><p>در حال آماده‌سازی فضای یادگیری...</p></div></div>';
     if ($panel) { $GLOBALS['panel_shell']=!$adminPanel; panel_nav(); return; }
     echo '<header class="site-header"><div class="container header-inner"><a href="/" class="brand" aria-label="Noventix، صفحه اصلی"><img src="/assets/noventix-logo.webp?v=2" alt="Noventix" width="72" height="72"><span class="brand-name" lang="en" dir="ltr">Noventix</span></a><nav class="main-nav" aria-label="ناوبری اصلی">';
@@ -486,6 +486,33 @@ function project_covers(): array {
         'da-public-health'=>['public_health_data_analysis',['webp']],
         'da-demographics'=>['population_data_analysis',['webp']],
         'da-finance-risk'=>['small_financial_data_analysis',['webp']],
+        'py-budget-ledger'=>['income_expense_tracker',['webp']],
+        'py-inventory-alerts'=>['inventory_expiry_alert',['webp']],
+        'py-library-oop'=>['library_late_fee',['webp']],
+        'py-expression-engine'=>['math_expression_evaluator',['webp']],
+        'py-local-index'=>['local_search_index',['webp']],
+        'py-budget-check'=>['monthly-budget-tracker',['webp']],
+        'py-expenses'=>['monthly-expence-summery',['webp']],
+        'py-contacts-dedupe'=>['contact_book_cleaner',['webp']],
+        'py-date-range'=>['date-range-day-counter',['webp']],
+        'ml-churn-classification'=>['customer_churn_prediction',['webp']],
+        'ml-loan-default'=>['loan_default_risk_prediction',['webp']],
+        'ml-health-classification'=>['health_risk_classification',['webp']],
+        'ml-salary-regression'=>['employee_salary_prediction',['webp']],
+        'ml-customer-segments'=>['customer_segmentation_kmeans',['webp']],
+        'ml-demand-forecast'=>['daily_energy_consumption_prediction',['webp']],
+        'ml-cluster-compare'=>['clustering_methods_comparison',['webp']],
+        'ml-ensemble'=>['ensemble_learning',['webp']],
+        'ml-feature-selection'=>['feature_selection',['webp']],
+        'ml-full-pipeline'=>['end_to_end_machine_learning_pipeline',['webp']],
+        'da-customer-behavior'=>['customer_behavior_analysis',['webp']],
+        'da-study-outcomes'=>['educational_data_analysis',['webp']],
+        'da-missing-data'=>['missing_data_cleaning',['webp']],
+        'da-duplicate-rows'=>['duplicate_data_management',['webp']],
+        'da-descriptive-stats'=>['descriptive_statistical_analysis',['webp']],
+        'da-business-kpis'=>['business_performance_analysis',['webp']],
+        'da-analysis-report'=>['analytical_report_creation',['webp']],
+        'da-end-to-end'=>['comprehensive_data_analysis',['webp']],
     ];
 }
 function project_cover(int $index): ?array {
@@ -543,7 +570,10 @@ function project_pager(int $page,int $pages): string {
         if ($page<$pages-2) $numbers[]=0;
         $numbers[]=$pages;
     }
-    $html='<nav class="project-pager" aria-label="صفحه‌بندی پروژه‌ها"><p class="project-pager__summary">صفحهٔ '.fa($page).' از '.fa($pages).'</p><div class="project-pager__links">';
+    // The controls carry the position themselves — the current number is marked
+    // and the steps are disabled at either end — so no separate "page N of M"
+    // line is printed above them.
+    $html='<nav class="project-pager" aria-label="صفحه‌بندی پروژه‌ها"><div class="project-pager__links">';
     $html.=$page>1
         ? '<a class="project-pager__step" href="'.h(project_page_url($page-1)).'" rel="prev"><span aria-hidden="true">→</span><span>صفحهٔ قبل</span></a>'
         : '<span class="project-pager__step is-disabled" aria-disabled="true"><span aria-hidden="true">→</span><span>صفحهٔ قبل</span></span>';

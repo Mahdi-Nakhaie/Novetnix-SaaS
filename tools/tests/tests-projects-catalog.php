@@ -41,8 +41,10 @@ function cards(string $html): array {
     }
     return $out;
 }
-function summary(string $html): string {
-    return preg_match('~<p class="project-pager__summary">(.*?)</p>~su',$html,$m) ? $m[1] : '';
+// The current page number the pager marks, read from the markup rather than
+// from a separate line of text.
+function current_page(string $html): string {
+    return preg_match('~class="project-pager__num is-current" aria-current="page">(.*?)<~su',$html,$m) ? $m[1] : '';
 }
 
 db()->exec(file_get_contents(ROOT.'/database/schema.sqlite.sql'));
@@ -93,6 +95,33 @@ $added=[
     'da-public-health'=>'public_health_data_analysis',
     'da-demographics'=>'population_data_analysis',
     'da-finance-risk'=>'small_financial_data_analysis',
+    'py-budget-ledger'=>'income_expense_tracker',
+    'py-inventory-alerts'=>'inventory_expiry_alert',
+    'py-library-oop'=>'library_late_fee',
+    'py-expression-engine'=>'math_expression_evaluator',
+    'py-local-index'=>'local_search_index',
+    'py-budget-check'=>'monthly-budget-tracker',
+    'py-expenses'=>'monthly-expence-summery',
+    'py-contacts-dedupe'=>'contact_book_cleaner',
+    'py-date-range'=>'date-range-day-counter',
+    'ml-churn-classification'=>'customer_churn_prediction',
+    'ml-loan-default'=>'loan_default_risk_prediction',
+    'ml-health-classification'=>'health_risk_classification',
+    'ml-salary-regression'=>'employee_salary_prediction',
+    'ml-customer-segments'=>'customer_segmentation_kmeans',
+    'ml-demand-forecast'=>'daily_energy_consumption_prediction',
+    'ml-cluster-compare'=>'clustering_methods_comparison',
+    'ml-ensemble'=>'ensemble_learning',
+    'ml-feature-selection'=>'feature_selection',
+    'ml-full-pipeline'=>'end_to_end_machine_learning_pipeline',
+    'da-customer-behavior'=>'customer_behavior_analysis',
+    'da-study-outcomes'=>'educational_data_analysis',
+    'da-missing-data'=>'missing_data_cleaning',
+    'da-duplicate-rows'=>'duplicate_data_management',
+    'da-descriptive-stats'=>'descriptive_statistical_analysis',
+    'da-business-kpis'=>'business_performance_analysis',
+    'da-analysis-report'=>'analytical_report_creation',
+    'da-end-to-end'=>'comprehensive_data_analysis',
 ];
 
 echo "the catalogue is nine cards a page\n";
@@ -115,7 +144,8 @@ echo "the catalogue is nine cards a page\n";
 echo "\nthe pager states where you are\n";
 {
     $first=catalogue_page(1);
-    ok(summary($first)==='صفحهٔ ۱ از ۱۲','page one says «صفحهٔ ۱ از ۱۲»');
+    ok(current_page($first)==='۱','page one marks itself as the current page');
+    ok(!str_contains($first,'project-pager__summary'),'the separate «صفحهٔ ۱ از ۱۲» line is gone');
     ok(str_contains($first,'<span class="project-pager__step is-disabled" aria-disabled="true"><span aria-hidden="true">→</span><span>صفحهٔ قبل</span></span>'),'page one disables the previous step instead of linking it');
     ok(str_contains($first,'href="/projects?page=2" rel="next"'),'page one links forward');
     ok(substr_count($first,'aria-current="page"')===1,'exactly one page number is current');
@@ -124,14 +154,14 @@ echo "\nthe pager states where you are\n";
     ok(str_contains($first,'href="/projects?page=12" aria-label="صفحهٔ ۱۲"'),'the last page stays reachable');
 
     $last=catalogue_page($pages);
-    ok(summary($last)==='صفحهٔ ۱۲ از ۱۲','the last page says «صفحهٔ ۱۲ از ۱۲»');
+    ok(current_page($last)==='۱۲','the last page marks itself as the current page');
     ok(str_contains($last,'<span class="project-pager__step is-disabled" aria-disabled="true"><span>صفحهٔ بعد</span><span aria-hidden="true">←</span></span>'),'the last page disables the next step');
     ok(str_contains($last,'href="/projects?page=11" rel="prev"'),'the last page links back');
     ok(str_contains($last,'href="/projects" aria-label="صفحهٔ ۱"'),'page one is linked without a query string');
     ok(!str_contains($last,'rel="next"'),'there is nothing after the last page');
 
     $middle=catalogue_page(6);
-    ok(summary($middle)==='صفحهٔ ۶ از ۱۲','a middle page says where it is');
+    ok(current_page($middle)==='۶','a middle page marks where it is');
     ok(str_contains($middle,'aria-label="صفحهٔ ۵"') && str_contains($middle,'aria-label="صفحهٔ ۷"'),'its neighbours are one click away');
     ok(str_contains($middle,'href="/projects" aria-label="صفحهٔ ۱"') && str_contains($middle,'aria-label="صفحهٔ ۱۲"'),'the first and last pages stay one click away');
 }
@@ -205,10 +235,12 @@ echo "\none frame for every cover\n";
     ok(preg_match('~\.project-visual\.has-project-image\{[^}]*aspect-ratio:16/9~',$css)===1,'covers share one 16:9 frame');
     ok(!str_contains($css,'project-nine'),'the old per-card ratio override is gone');
     ok(preg_match('~\.project-visual\.has-project-image img\{[^}]*object-fit:cover~',$css)===1,'covers are cropped, never stretched');
-    ok(preg_match('~\.project-pager\{[^}]*display:flex~',$css)===1,'the pager has its own layout');
+    ok(preg_match('~\.project-pager\{[^}]*justify-content:center~',$css)===1,'the pager is centred under the grid');
+    ok(!str_contains($css,'project-pager__summary'),'no summary line rule survives in the stylesheet');
+    ok(preg_match('~\.project-pager__num,\.project-pager__step\{[^}]*min-height:52px~',$css)===1,'the pager controls are larger than a plain link');
     ok(preg_match('~\.project-pager__num\.is-current\{[^}]*background:var\(--brand\)~',$css)===1,'the current page is marked by style, not only colour of text');
     ok(preg_match('~\.project-pager__step\.is-disabled\{[^}]*pointer-events:none~',$css)===1,'a disabled step is inert');
-    ok(str_contains((string)file_get_contents(ROOT.'/src/views.php'),'style.css?v=49'),'the stylesheet version was bumped so caches pick the change up');
+    ok(str_contains((string)file_get_contents(ROOT.'/src/views.php'),'style.css?v=50'),'the stylesheet version was bumped so caches pick the change up');
 }
 
 printf("\n%d passed, %d failed\n",$pass,$fail);

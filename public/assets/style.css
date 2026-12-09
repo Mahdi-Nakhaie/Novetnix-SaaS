@@ -308,18 +308,18 @@ input[aria-invalid="true"],textarea[aria-invalid="true"],select[aria-invalid="tr
 .project-bottom{display:flex;align-items:center;justify-content:space-between;gap:.6rem;margin-top:auto;padding-top:.9rem;border-top:1px solid var(--line);flex-wrap:wrap}
 .project-bottom span{font-size:.875rem;color:var(--muted)}
 .project-bottom a{color:var(--brand);font-weight:800;font-size:.9375rem}
-/* Pagination: a plain GET link per page, with the current page marked and the
-   first and last steps shown as inert controls rather than dead links. */
-.project-pager{display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap;margin-top:2.2rem;padding-top:1.4rem;border-top:1px solid var(--line)}
-.project-pager__summary{margin:0;font-size:.9375rem;font-weight:700;color:var(--muted)}
-.project-pager__links{display:flex;align-items:center;gap:.4rem;flex-wrap:wrap}
-.project-pager__num,.project-pager__step{display:inline-flex;align-items:center;justify-content:center;gap:.35rem;min-width:44px;min-height:44px;padding:0 .7rem;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--card);color:var(--ink-2);font-size:.9375rem;font-weight:700;transition:background .15s,color .15s,border-color .15s}
-.project-pager__step{font-size:.875rem}
+/* Pagination: a plain GET link per page, centred under the grid, with the
+   current page marked and the first and last steps shown as inert controls
+   rather than dead links. */
+.project-pager{display:flex;justify-content:center;margin-top:2.6rem;padding-top:1.6rem;border-top:1px solid var(--line)}
+.project-pager__links{display:flex;align-items:center;justify-content:center;gap:.5rem;flex-wrap:wrap}
+.project-pager__num,.project-pager__step{display:inline-flex;align-items:center;justify-content:center;gap:.45rem;min-width:52px;min-height:52px;padding:0 .95rem;border:1px solid var(--line);border-radius:var(--r-md);background:var(--card);color:var(--ink-2);font-size:1.0625rem;font-weight:700;transition:background .15s,color .15s,border-color .15s}
+.project-pager__step{font-size:1rem;padding:0 1.1rem}
 .project-pager__num:hover,.project-pager__step:hover{border-color:var(--brand-line);background:var(--brand-soft);color:var(--brand-2)}
 .project-pager__num.is-current{background:var(--brand);border-color:var(--brand);color:#fff}
 .project-pager__step.is-disabled{opacity:.45;pointer-events:none}
-.project-pager__gap{min-width:1.5rem;text-align:center;color:var(--line-2);font-weight:800}
-@media(max-width:560px){.project-pager{flex-direction:column;align-items:stretch}.project-pager__summary{text-align:center}.project-pager__links{justify-content:center}}
+.project-pager__gap{min-width:1.75rem;text-align:center;color:var(--line-2);font-size:1.0625rem;font-weight:800}
+@media(max-width:560px){.project-pager__links{gap:.4rem}.project-pager__num{min-width:44px;min-height:44px;padding:0 .6rem;font-size:1rem}.project-pager__step{min-height:44px;padding:0 .8rem;font-size:.9375rem}}
 
 /* dark band */
 .dark-band{background:var(--dark);color:#efeaf9}
