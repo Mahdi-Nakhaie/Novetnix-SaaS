@@ -59,11 +59,11 @@ function admin_page_moderation_dashboard(array $owner,array $query): void {
     echo '</section>';
 
     echo '<div class="adm-metrics">';
-    echo adm_metric_card('new_reports',['label'=>'گزارش‌های بررسی‌نشده','value'=>$stats['new_reports'],'icon'=>'flag','tone'=>$stats['new_reports']>0?'warn':'ok','detail'=>'وضعیت فعلی','hint'=>'گزارش‌هایی که هنوز بررسی نشده‌اند.']);
-    echo adm_metric_card('reviewing',['label'=>'در حال بررسی','value'=>$stats['reviewing'],'icon'=>'eye','tone'=>'brand','detail'=>'وضعیت فعلی','hint'=>'گزارش‌هایی که بررسی آن‌ها آغاز شده است.']);
+    echo adm_metric_card('new_reports',['label'=>'گزارش‌های بررسی‌نشده','value'=>$stats['new_reports'],'icon'=>'flag','tone'=>$stats['new_reports']>0?'warn':'ok','detail'=>$range['label'],'hint'=>'گزارش‌های این بازه که هنوز بررسی نشده‌اند.']);
+    echo adm_metric_card('reviewing',['label'=>'در حال بررسی','value'=>$stats['reviewing'],'icon'=>'eye','tone'=>'brand','detail'=>$range['label'],'hint'=>'گزارش‌های این بازه که بررسی آن‌ها آغاز شده است.']);
     echo adm_metric_card('decided',['label'=>'رسیدگی‌شده در بازه','value'=>$stats['decided'],'icon'=>'check','tone'=>'ok','detail'=>$range['label'],'hint'=>'گزارش‌های تأیید یا ردشده در این بازه.']);
-    echo adm_metric_card('queued',['label'=>'محتوای مشکوک در صف','value'=>$stats['queued'],'icon'=>'alert','tone'=>$stats['queued']>0?'warn':'ok','detail'=>'وضعیت فعلی','hint'=>'تشخیص خودکار فقط صف می‌کند؛ تصمیم با بررسی انسانی است.']);
-    echo adm_metric_card('suspended',['label'=>'کاربران با تعلیق فعال','value'=>$stats['suspended'],'icon'=>'lock','tone'=>$stats['suspended']>0?'err':'ok','detail'=>'وضعیت فعلی','hint'=>'تعلیق‌های موقت فعال، مستقل از بازهٔ انتخابی.']);
+    echo adm_metric_card('queued',['label'=>'محتوای مشکوک در صف','value'=>$stats['queued'],'icon'=>'alert','tone'=>$stats['queued']>0?'warn':'ok','detail'=>$range['label'],'hint'=>'در این بازه صف شده است؛ تصمیم با بررسی انسانی است.']);
+    echo adm_metric_card('suspended',['label'=>'تعلیق‌های ثبت‌شده','value'=>$stats['suspended'],'icon'=>'lock','tone'=>$stats['suspended']>0?'err':'ok','detail'=>$range['label'],'hint'=>'تعلیق‌هایی که در این بازه آغاز شده‌اند.']);
     echo adm_metric_card('warnings',['label'=>'اخطارهای صادرشده','value'=>$stats['warnings'],'icon'=>'mail','tone'=>'gold','detail'=>$range['label'],'hint'=>'اخطارهای ثبت‌شده برای کاربران در این بازه.']);
     echo '</div>';
 

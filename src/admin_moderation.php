@@ -289,13 +289,15 @@ function admin_moderation_suspension_detail(int $suspensionId): ?array {
 
 function admin_moderation_stats(array $range): array {
     [$from,$to]=admin_range_bounds($range);
-    $now=gmdate('Y-m-d H:i:s');
+    // Every card follows the one selected range, so the dashboard never mixes
+    // a lifetime total with a range total. A backlog older than the range is
+    // still reachable from the reports list, which filters by status.
     return [
-        'new_reports'=>(int)q("SELECT COUNT(*) FROM community_reports WHERE status='new'")->fetchColumn(),
-        'reviewing'=>(int)q("SELECT COUNT(*) FROM community_reports WHERE status='reviewing'")->fetchColumn(),
+        'new_reports'=>(int)q("SELECT COUNT(*) FROM community_reports WHERE status='new' AND created_at>=? AND created_at<?",[$from,$to])->fetchColumn(),
+        'reviewing'=>(int)q("SELECT COUNT(*) FROM community_reports WHERE status='reviewing' AND created_at>=? AND created_at<?",[$from,$to])->fetchColumn(),
         'decided'=>(int)q("SELECT COUNT(*) FROM community_reports WHERE status IN ('confirmed','rejected') AND decided_at>=? AND decided_at<?",[$from,$to])->fetchColumn(),
-        'queued'=>(int)q("SELECT COUNT(*) FROM community_moderation_flags WHERE state='queued'")->fetchColumn(),
-        'suspended'=>(int)q("SELECT COUNT(*) FROM community_suspensions WHERE lifted_at IS NULL AND (ends_at IS NULL OR ends_at>?)",[$now])->fetchColumn(),
+        'queued'=>(int)q("SELECT COUNT(*) FROM community_moderation_flags WHERE state='queued' AND created_at>=? AND created_at<?",[$from,$to])->fetchColumn(),
+        'suspended'=>(int)q('SELECT COUNT(*) FROM community_suspensions WHERE starts_at>=? AND starts_at<?',[$from,$to])->fetchColumn(),
         'warnings'=>(int)q('SELECT COUNT(*) FROM community_warnings WHERE created_at>=? AND created_at<?',[$from,$to])->fetchColumn(),
     ];
 }

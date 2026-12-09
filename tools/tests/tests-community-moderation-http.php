@@ -289,7 +289,7 @@ try {
     ok($dashboard['status']===200,'the supervision dashboard answers 200',(string)$dashboard['status']);
     ok(str_contains($dashboard['body'],'داشبورد نظارت بر انجمن'),'the dashboard names itself');
     ok(str_contains($dashboard['body'],'گزارش‌های بررسی‌نشده'),'the unread-reports card exists');
-    ok(str_contains($dashboard['body'],'کاربران با تعلیق فعال'),'the suspended card exists');
+    ok(str_contains($dashboard['body'],'تعلیق‌های ثبت‌شده'),'the suspended card exists');
     ok(str_contains($dashboard['body'],'data-adm-chart'),'the dashboard renders real charts');
     ok(str_contains($dashboard['body'],'aria-current="page"'),'the supervision menu item is active');
     ok(!preg_match('~<[^>]+\sstyle="~',$dashboard['body']),'the dashboard has no inline style');
