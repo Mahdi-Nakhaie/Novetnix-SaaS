@@ -1,6 +1,12 @@
 <?php
 declare(strict_types=1);
 
+// The panel dashboard renders the member's suspension notice, so the view file
+// loads the shared moderation helpers on its own.
+require_once __DIR__.'/community_rules.php';
+require_once __DIR__.'/community_moderation.php';
+require_once __DIR__.'/community_report_views.php';
+
 require_once __DIR__.'/icons.php';
 
 function money(int $amount): string { return fa(number_format($amount,0,'.','٬')).' تومان'; }
@@ -47,6 +53,9 @@ function head_page(string $title,string $description='',bool $panel=false,bool $
     // turns writing, editing and "more" into in-place actions. Without the
     // script every one of those is a normal form post and a normal link.
     if (str_starts_with($path,'community/post/')) echo '<link rel="stylesheet" href="/assets/community-post.css?v='.$assetVer('community-post.css').'"><script src="/assets/community-post.js?v='.$assetVer('community-post.js').'" defer></script>';
+    // The public rules page and the member's own notices reuse the post page's
+    // surface styles for their cards and badges.
+    if (in_array($path,['community/rules','community/notices','community/feed'],true)) echo '<link rel="stylesheet" href="/assets/community-post.css?v='.$assetVer('community-post.css').'">';
     // The composer's own page, and the post page whose inline edit form is the
     // same set of fields. The stylesheet and script are small and shared, so a
     // limit or a counter reads the same wherever the field appears.
@@ -795,6 +804,9 @@ function greeting_for(string $role,array $me): array {
 function panel(string $sub): void {
     global $me,$plan;
     $role=$me['role']; echo '<main class="panel-content"'.($role==='admin'?' id="admin-main" tabindex="-1"':'').'>';
+    // A suspended member sees the notice on their own dashboard, not only where
+    // a write is refused.
+    if ($sub==='') echo community_suspension_banner($me);
     if ($sub==='' && $role==='admin') { admin_overview(); echo '</main>'; return; }
     if ($sub==='') {
         // Everything below is read from the learner's own records; nothing is

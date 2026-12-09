@@ -314,11 +314,16 @@ function admin_user_suspend(int $userId,string $reason,int $ownerId): array {
     $db->beginTransaction();
     try {
         $now=admin_utc_now();
-        $updated=q("UPDATE users SET status='suspended',suspended_at=?,suspended_reason=?,suspended_by=? WHERE id=? AND status='active'",[$now,$reason,$ownerId,$userId]);
+        // suspended_until stays NULL: this is the owner's indefinite block, not
+        // a dated moderation suspension. The history row keeps the event so the
+        // supervision pages list it too; ends_at NULL is what marks it as
+        // indefinite there.
+        $updated=q("UPDATE users SET status='suspended',suspended_at=?,suspended_reason=?,suspended_by=?,suspended_until=NULL WHERE id=? AND status='active'",[$now,$reason,$ownerId,$userId]);
         if ($updated->rowCount()!==1) {
             $db->rollBack();
             return ['ok'=>false,'code'=>'state','error'=>'این حساب از قبل تعلیق شده است.'];
         }
+        q('INSERT INTO community_suspensions(user_id,category,reason,note,starts_at,ends_at,created_by,created_at) VALUES (?,?,?,?,?,NULL,?,?)',[$userId,'other',$reason,'',$now,$ownerId,$now]);
         q('DELETE FROM auth_tokens WHERE user_id=?',[$userId]);
         q('INSERT INTO admin_audit_log(account_id,event,outcome,ip_hash,user_agent_hash,detail,created_at) VALUES (?,?,?,?,?,?,?)',[
             $ownerId,'admin.user.suspend','success',admin_client_hash(),admin_user_agent_hash(),
@@ -341,11 +346,12 @@ function admin_user_reactivate(int $userId,int $ownerId): array {
     $db=db();
     $db->beginTransaction();
     try {
-        $updated=q("UPDATE users SET status='active',suspended_at=NULL,suspended_reason=NULL,suspended_by=NULL WHERE id=? AND status='suspended'",[$userId]);
+        $updated=q("UPDATE users SET status='active',suspended_at=NULL,suspended_reason=NULL,suspended_by=NULL,suspended_until=NULL WHERE id=? AND status='suspended'",[$userId]);
         if ($updated->rowCount()!==1) {
             $db->rollBack();
             return ['ok'=>false,'code'=>'state','error'=>'این حساب در حالت تعلیق نیست.'];
         }
+        q("UPDATE community_suspensions SET lifted_at=?,lifted_by=?,lift_reason=? WHERE user_id=? AND lifted_at IS NULL",[$now,$ownerId,'فعال‌سازی از مدیریت کاربران',$userId]);
         q('INSERT INTO admin_audit_log(account_id,event,outcome,ip_hash,user_agent_hash,detail,created_at) VALUES (?,?,?,?,?,?,?)',[
             $ownerId,'admin.user.reactivate','success',admin_client_hash(),admin_user_agent_hash(),
             json_encode(['user_id'=>$userId],JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES),time(),

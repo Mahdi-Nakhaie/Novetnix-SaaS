@@ -1,6 +1,12 @@
 <?php
 declare(strict_types=1);
 
+// The report control and the suspension notice are shared by every community
+// surface; requiring them here keeps a view file usable on its own.
+require_once __DIR__.'/community_rules.php';
+require_once __DIR__.'/community_moderation.php';
+require_once __DIR__.'/community_report_views.php';
+
 /**
  * The composer's presentation: the panel page, the public edit page and the
  * inline edit on the post page share one set of fields, so a limit or a

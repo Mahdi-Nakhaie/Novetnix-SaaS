@@ -977,3 +977,28 @@
   .adm-community-post__counters{gap:14px}
   .adm-community-actions-row .adm-btn{flex:1;justify-content:center}
 }
+
+/* -------------------------------------------------------------------------
+ * Supervision module (task 07)
+ * A two-column review layout: the content and its history on the reading side,
+ * the decisions on the action side. The side column never squeezes the main
+ * one below 300px; under 1100px the two stack.
+ * ---------------------------------------------------------------------- */
+.adm-mod-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,360px);gap:clamp(16px,2vw,24px);align-items:start}
+.adm-mod-grid__main,.adm-mod-grid__side{display:grid;gap:16px;min-width:0}
+.adm-mod-content{display:grid;gap:12px}
+.adm-mod-content__head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.adm-mod-content__title{font-size:1rem;font-weight:800;line-height:1.7}
+.adm-mod-content__body{margin:0;line-height:1.95;color:var(--ink-2);white-space:pre-line;overflow-wrap:anywhere}
+.adm-mod-content__links{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.adm-inline-action{display:inline}
+.adm-inline-action+.adm-btn,.adm-inline-action+.adm-inline-action{margin-inline-start:8px}
+.adm-form__title{margin:4px 0 10px;font-size:.9375rem;font-weight:800}
+.adm-form--compact{gap:10px;margin-top:10px}
+.adm-inline-details{display:block;margin-top:8px}
+.adm-inline-details>summary{display:inline-flex;align-items:center;cursor:pointer;list-style:none}
+.adm-inline-details>summary::-webkit-details-marker{display:none}
+.adm-inline-details[open]>summary{margin-bottom:10px}
+.adm-divider{border:0;border-top:1px solid var(--adm-panel-line);margin:18px 0}
+@media (max-width:1100px){.adm-mod-grid{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:767px){.adm-mod-grid{gap:14px}.adm-mod-content__head{align-items:flex-start}}

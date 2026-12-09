@@ -664,6 +664,38 @@ function db(): PDO {
             $communityAdminMigration=$driver==='mysql' ? '/database/migrations/033_community_admin_author.mysql.sql' : '/database/migrations/033_community_admin_author.sqlite.sql';
             try { $db->exec(file_get_contents(dirname(__DIR__).$communityAdminMigration)); } catch (Throwable $e) { error_log('Community admin author migration failed: '.get_class($e)); }
         }
+        // Community moderation: reports, the detection queue, violation records,
+        // warnings and suspension history. The presence of community_reports is
+        // the mark that the release already ran — users.suspended_until cannot
+        // be the mark, because the schema file declares it for a fresh database
+        // while the new tables are only in this migration. Each statement runs
+        // on its own so a fresh database, whose users table already has the
+        // column, reports the expected duplicate-column no-op and still reaches
+        // the indexes that follow it.
+        $moderationReady=false;
+        try {
+            if ($driver==='sqlite') {
+                $moderationReady=(bool)$db->query("SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='community_reports'")->fetchColumn();
+            } else {
+                $moderationReady=(bool)$db->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='community_reports'")->fetchColumn();
+            }
+        } catch (Throwable $e) { }
+        if (!$moderationReady) {
+            $moderationMigration=$driver==='mysql' ? '/database/migrations/034_community_moderation.mysql.sql' : '/database/migrations/034_community_moderation.sqlite.sql';
+            try {
+                foreach (preg_split('/;\s*\n/',(string)file_get_contents(dirname(__DIR__).$moderationMigration)) as $statement) {
+                    $statement=trim($statement);
+                    if ($statement==='') continue;
+                    try { $db->exec($statement); }
+                    catch (Throwable $e) {
+                        $message=$e->getMessage();
+                        if (stripos($message,'duplicate column')===false && stripos($message,'already exists')===false) {
+                            error_log('Community moderation statement failed: '.$message);
+                        }
+                    }
+                }
+            } catch (Throwable $e) { error_log('Community moderation migration failed: '.get_class($e)); }
+        }
         // Comment notifications read the replies of the viewer's own posts, so
         // the lookup by post is an index rather than a scan. MySQL has no
         // IF NOT EXISTS for keys, so an existing database ignores the duplicate.

@@ -199,9 +199,12 @@ function community_post_row(int $postId): ?array {
  * by posting to the route directly, whatever the page showed.
  */
 function community_post_create(int $userId, array $source, ?array $image=null): array {
-    $account=q('SELECT id,status FROM users WHERE id=?',[$userId])->fetch();
+    $account=q('SELECT id,status,suspended_until FROM users WHERE id=?',[$userId])->fetch();
     if (!$account) throw new CommunityPostError('برای انتشار پست وارد حساب خود شوید.',401);
-    if (($account['status'] ?? 'active')==='suspended') throw new CommunityPostError('حساب شما تعلیق شده است و امکان انتشار پست ندارد.',403);
+    // The moderation gate is shared with the panel, so a dated suspension, an
+    // expired one and an indefinite block all read exactly the same here.
+    try { community_user_require_active($userId,'انتشار پست جدید'); }
+    catch (CommunityModerationError $e) { throw new CommunityPostError($e->getMessage(),403); }
     $data=community_post_normalize($source);
     $key=community_post_request_key($source['request_key'] ?? '');
     if (($existing=community_post_key_lookup($key))!==null) {
@@ -220,6 +223,8 @@ function community_post_create(int $userId, array $source, ?array $image=null): 
     $id=(int)db()->lastInsertId();
     community_post_key_remember($key,$id);
     community_post_rate_mark();
+    // Detection only queues the post for a human; it never hides it.
+    community_moderation_flag_content('post',$id);
     return ['id'=>$id,'duplicate'=>false,'key'=>$key,'post'=>community_post_row($id)];
 }
 
@@ -234,6 +239,10 @@ function community_post_update(int $userId, int $postId, array $source, ?array $
     $row=community_post_row($postId);
     if (!$row) throw new CommunityPostError('این پست پیدا نشد.',404);
     if ((int)$row['user_id']!==$userId) throw new CommunityPostError('فقط نویسنده می‌تواند این پست را ویرایش کند.',403);
+    // An edit is a write to public content, so a suspended author cannot use it
+    // to publish new text while the restriction is active.
+    try { community_user_require_active($userId,'ویرایش پست'); }
+    catch (CommunityModerationError $e) { throw new CommunityPostError($e->getMessage(),403); }
     if ($row['deleted_at']!==null) throw new CommunityPostError('این پست حذف شده است و ویرایش نمی‌شود.',410);
     if ($row['status']!=='published') throw new CommunityPostError('این پست از دید عمومی خارج شده است و ویرایش نمی‌شود.',403);
     $data=community_post_normalize($source);

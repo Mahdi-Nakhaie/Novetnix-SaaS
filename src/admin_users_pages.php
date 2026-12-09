@@ -11,6 +11,7 @@ declare(strict_types=1);
  */
 
 function admin_page_users(array $owner,array $query): void {
+    community_suspension_sweep();
     $filters=admin_user_filters($query);
     admin_panel_head('admin/users',$owner,'فهرست، جست‌وجو و بررسی حساب‌های کاربران Noventix.');
 
@@ -178,6 +179,7 @@ function admin_page_user_detail(array $owner,int $userId,array $query): void {
     admin_user_account_card($detail);
     admin_user_education_section($detail);
     admin_user_subscription_section($detail);
+    admin_moderation_user_section($userId);
     admin_user_activity_section($userId,$query);
 
     admin_user_suspend_dialog($user,$owner);

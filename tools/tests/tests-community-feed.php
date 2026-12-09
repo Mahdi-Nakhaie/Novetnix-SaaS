@@ -285,7 +285,7 @@ echo "\nthe page shell offers four real orderings and a real filter\n";
     ok(str_contains($html,'href="/community/feed?tab=popular"'),'changing the topic keeps the tab');
     ok(str_contains($html,'href="/community/feed?tab=popular&amp;category=ai"'),'a topic chip keeps the tab');
     ok(str_contains($html,'cf-chip__count'),'each topic states its real count');
-    ok(str_contains($html,'href="/terms#community"'),'the rules link points at the community section');
+    ok(str_contains($html,'href="/community/rules"'),'the rules link points at the public community rules page');
     ok(str_contains($signedIn,'href="/dashboard/community/new"'),'a signed-in member can reach the real create form');
     ok(str_contains($signedIn,'href="/member/'.$viewer.'"'),'a signed-in member can open their own profile');
     ok(str_contains($html,'href="/login"'),'a guest is offered the login instead of a create form');

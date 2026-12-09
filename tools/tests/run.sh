@@ -213,6 +213,10 @@ if wanted admin-community-http; then
     run_suite admin-community-http "$TESTS/tests-admin-community-http.php" ""
 fi
 
+if wanted community-moderation-http; then
+    run_suite community-moderation-http "$TESTS/tests-community-moderation-http.php" ""
+fi
+
 # The support pages' script is driven against the markup the server renders,
 # with a requested-fetch double and no browser.
 if wanted support-script; then

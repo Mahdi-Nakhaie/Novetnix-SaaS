@@ -131,8 +131,10 @@ echo "\nthe two lists are real, counted and paginated\n";
 
 echo "\nsuspended members stay out of the lists and the directory\n";
 {
-    $_SESSION['follow_rate']=[];
-    follow_add($suspended,$negar);
+    // The row is written directly: a suspended account cannot create a new
+    // follow through the service, and this case is about the lists hiding an
+    // existing relationship, not about the write gate.
+    q('INSERT OR IGNORE INTO user_follows(follower_id,followed_id) VALUES (?,?)',[$suspended,$negar]);
     $list=follow_members($negar,'followers',v($sara),1,'');
     ok(!in_array($suspended,array_column($list['members'],'id'),true),'a suspended follower is not listed');
     ok($list['total']===$fanCount,'and the total does not count them');

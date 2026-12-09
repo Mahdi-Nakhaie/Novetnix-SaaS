@@ -77,6 +77,61 @@ function notifications_comments(int $userId,int $limit): array {
     return $items;
 }
 
+function notifications_warnings(int $userId,int $limit): array {
+    $rows=q('SELECT id,category,reason,created_at FROM community_warnings WHERE user_id=? AND read_at IS NULL ORDER BY id DESC LIMIT '.max(1,min(50,$limit)),[$userId])->fetchAll();
+    $items=[];
+    foreach ($rows as $row) {
+        $items[]=notification_item([
+            'id'=>'warning:'.(int)$row['id'],
+            'kind'=>'warning',
+            'object_id'=>(int)$row['id'],
+            'title'=>'اخطار مدیریت انجمن',
+            'body'=>notification_excerpt((string)$row['reason']),
+            'at'=>(string)$row['created_at'],
+            'href'=>'dashboard/notices',
+            'read'=>false,
+        ]);
+    }
+    return $items;
+}
+
+function notifications_suspensions(int $userId,int $limit): array {
+    $rows=q("SELECT id,reason,starts_at,ends_at,lifted_at,lift_reason FROM community_suspensions WHERE user_id=? AND notice_read_at IS NULL AND (lifted_at IS NOT NULL OR ends_at>?) ORDER BY id DESC LIMIT ".max(1,min(50,$limit)),[$userId,gmdate('Y-m-d H:i:s')])->fetchAll();
+    $items=[];
+    foreach ($rows as $row) {
+        $lifted=$row['lifted_at']!==null;
+        $items[]=notification_item([
+            'id'=>'suspension:'.(int)$row['id'],
+            'kind'=>'suspension',
+            'object_id'=>(int)$row['id'],
+            'title'=>$lifted ? 'تعلیق حساب شما رفع شد' : 'حساب شما موقتاً تعلیق شد',
+            'body'=>$lifted ? 'دسترسی شما به مشارکت در انجمن دوباره برقرار شد.' : notification_excerpt((string)$row['reason']),
+            'at'=>(string)($lifted ? $row['lifted_at'] : $row['starts_at']),
+            'href'=>'dashboard/notices',
+            'read'=>false,
+        ]);
+    }
+    return $items;
+}
+
+function notifications_reports(int $userId,int $limit): array {
+    $rows=q('SELECT id,status,decided_at FROM community_reports WHERE reporter_id=? AND decided_at IS NOT NULL AND outcome_read_at IS NULL ORDER BY id DESC LIMIT '.max(1,min(50,$limit)),[$userId])->fetchAll();
+    $items=[];
+    foreach ($rows as $row) {
+        $items[]=notification_item([
+            'id'=>'report:'.(int)$row['id'],
+            'kind'=>'report',
+            'object_id'=>(int)$row['id'],
+            'title'=>'نتیجهٔ بررسی گزارش شما',
+            'body'=>$row['status']==='confirmed' ? 'گزارش شما بررسی و تأیید شد.' : 'گزارش شما بررسی شد؛ تخلفی برای اقدام ثبت نشد.',
+            'at'=>(string)$row['decided_at'],
+            'href'=>'dashboard/notices',
+            'read'=>false,
+        ]);
+    }
+    return $items;
+}
+
 function notifications_achievements(int $userId,int $limit): array {
     $items=[];
     foreach (learner_claimable_achievements($userId) as $achievement) {
@@ -125,6 +180,9 @@ function notifications_feed(int $userId): array {
         notifications_messages($userId,10),
         notifications_support($userId,10),
         notifications_comments($userId,10),
+        notifications_warnings($userId,10),
+        notifications_suspensions($userId,10),
+        notifications_reports($userId,10),
         notifications_achievements($userId,10),
     );
     usort($items,static fn(array $a,array $b): int=>strcmp((string)$b['at'],(string)$a['at']));
@@ -151,6 +209,21 @@ function notification_mark_read(int $userId,string $kind,int $objectId): bool {
             $owned=(bool)q("SELECT 1 FROM ticket_replies r INNER JOIN tickets t ON t.id=r.ticket_id WHERE r.id=? AND t.user_id=? AND r.sender_type='admin' AND r.read_at IS NULL",[$objectId,$userId])->fetchColumn();
             if (!$owned) return false;
             q('UPDATE ticket_replies SET read_at=? WHERE id=? AND read_at IS NULL',[support_now(),$objectId]);
+            return true;
+        case 'warning':
+            $owned=(bool)q('SELECT 1 FROM community_warnings WHERE id=? AND user_id=? AND read_at IS NULL',[$objectId,$userId])->fetchColumn();
+            if (!$owned) return false;
+            q('UPDATE community_warnings SET read_at=? WHERE id=? AND user_id=? AND read_at IS NULL',[gmdate('Y-m-d H:i:s'),$objectId,$userId]);
+            return true;
+        case 'suspension':
+            $owned=(bool)q('SELECT 1 FROM community_suspensions WHERE id=? AND user_id=? AND notice_read_at IS NULL',[$objectId,$userId])->fetchColumn();
+            if (!$owned) return false;
+            q('UPDATE community_suspensions SET notice_read_at=? WHERE id=? AND user_id=? AND notice_read_at IS NULL',[gmdate('Y-m-d H:i:s'),$objectId,$userId]);
+            return true;
+        case 'report':
+            $owned=(bool)q('SELECT 1 FROM community_reports WHERE id=? AND reporter_id=? AND decided_at IS NOT NULL AND outcome_read_at IS NULL',[$objectId,$userId])->fetchColumn();
+            if (!$owned) return false;
+            q('UPDATE community_reports SET outcome_read_at=? WHERE id=? AND reporter_id=? AND outcome_read_at IS NULL',[gmdate('Y-m-d H:i:s'),$objectId,$userId]);
             return true;
         case 'comment':
             $owned=(bool)q('SELECT 1 FROM community_replies r INNER JOIN community_posts p ON p.id=r.post_id WHERE r.id=? AND p.user_id=? AND (r.user_id IS NULL OR r.user_id<>?) AND p.status=? AND p.deleted_at IS NULL',[$objectId,$userId,$userId,'published'])->fetchColumn();
@@ -179,5 +252,8 @@ function notifications_mark_all_read(int $userId): int {
         else q("INSERT OR IGNORE INTO notification_reads(user_id,kind,object_id) VALUES (?,'comment',?)",[$userId,(int)$replyId]);
         $marked++;
     }
+    $marked+=q('UPDATE community_warnings SET read_at=? WHERE user_id=? AND read_at IS NULL',[$now,$userId])->rowCount();
+    $marked+=q('UPDATE community_suspensions SET notice_read_at=? WHERE user_id=? AND notice_read_at IS NULL',[$now,$userId])->rowCount();
+    $marked+=q('UPDATE community_reports SET outcome_read_at=? WHERE reporter_id=? AND decided_at IS NOT NULL AND outcome_read_at IS NULL',[$now,$userId])->rowCount();
     return $marked;
 }

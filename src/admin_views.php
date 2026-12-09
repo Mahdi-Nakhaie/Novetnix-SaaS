@@ -209,6 +209,16 @@ function admin_route(string $path): void {
         admin_page_community_post($owner,(int)$matches[1],$_GET);
         return;
     }
+    // Supervision: one report and one suspension, both validated before any
+    // row is read, so a guessed number can only reach a real record.
+    if (preg_match('~^admin/community/reports/([1-9][0-9]{0,18})$~D',$path,$matches)) {
+        admin_page_moderation_report($owner,(int)$matches[1],$_GET);
+        return;
+    }
+    if (preg_match('~^admin/community/suspended-users/([1-9][0-9]{0,18})$~D',$path,$matches)) {
+        admin_page_moderation_suspension($owner,(int)$matches[1],$_GET);
+        return;
+    }
     $route=admin_route_definition($path);
     if ($route!==null && $route['enabled']===true && is_string($route['handler'])) {
         ($route['handler'])($owner,$_GET);
@@ -227,6 +237,10 @@ function admin_handle_post(string $path): bool {
     if (admin_users_handle_post($path)) return true;
     if (admin_finance_handle_post($path)) return true;
     if (admin_support_handle_post($path)) return true;
+    // Supervision first: it claims only its own paths, and the community
+    // handler below claims the whole admin/community/ prefix, so the order is
+    // what keeps the five supervision endpoints out of that broader claim.
+    if (admin_moderation_handle_post($path)) return true;
     if (admin_community_handle_post($path)) return true;
     if (!in_array($path,['admin/login','admin/setup','admin/logout'],true)) return false;
 

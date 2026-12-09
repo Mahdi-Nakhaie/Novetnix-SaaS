@@ -33,6 +33,7 @@ require_once __DIR__.'/support.php';
 require_once __DIR__.'/support_api.php';
 require_once __DIR__.'/community_shared.php';
 require_once __DIR__.'/community_rules.php';
+require_once __DIR__.'/community_moderation.php';
 require_once __DIR__.'/community_feed.php';
 require_once __DIR__.'/community_post.php';
 require_once __DIR__.'/community_compose.php';
@@ -74,6 +75,9 @@ require_once __DIR__.'/admin_help_pages.php';
 // the same post and comment tables and the same validation the site uses.
 require_once __DIR__.'/admin_community.php';
 require_once __DIR__.'/admin_community_pages.php';
+// Task 07: the supervision module's read model, pages and writes.
+require_once __DIR__.'/admin_moderation.php';
+require_once __DIR__.'/admin_moderation_pages.php';
 // CSV downloads for every list in the panel, over the same filter builders.
 require_once __DIR__.'/admin_export.php';
 function h(mixed $value): string { return htmlspecialchars((string)$value, ENT_QUOTES|ENT_SUBSTITUTE, 'UTF-8'); }
@@ -795,7 +799,10 @@ function handle_post(string $path): void {
         if (mb_strlen($body)<10 || mb_strlen($body)>5000) { flash('متن باید بین ۱۰ تا ۵۰۰۰ نویسه باشد.','error'); redirect('dashboard/community'); }
         $id=filter_var($_POST['post_id'] ?? '',FILTER_VALIDATE_INT);
         if (!$id || !q("SELECT id FROM community_posts WHERE id=? AND status='published' AND deleted_at IS NULL",[$id])->fetch()) { http_response_code(404); exit; }
+        try { community_user_require_active((int)$u['id'],'ارسال پاسخ جدید'); }
+        catch (CommunityModerationError $e) { flash($e->getMessage(),'error'); redirect('community/post/'.(int)$id); }
         q('INSERT INTO community_replies(post_id,user_id,body) VALUES (?,?,?)',[$id,$u['id'],$body]);
+        community_moderation_flag_content('comment',(int)db()->lastInsertId());
         flash('پاسخ شما در انجمن ثبت شد.'); redirect('community/post/'.(int)$id);
     }
     // Publishing. The service owns every rule — the limits, the rate, the
@@ -958,7 +965,11 @@ function handle_post(string $path): void {
     if ($path==='community/comment') {
         $id=filter_var($_POST['post_id'] ?? '',FILTER_VALIDATE_INT); $body=trim((string)($_POST['body'] ?? ''));
         if (!$id || mb_strlen($body)<2 || mb_strlen($body)>2000 || !q("SELECT id FROM community_posts WHERE id=? AND status='published'",[$id])->fetch()) { flash('نظر معتبر وارد کنید.','error'); redirect('dashboard/community'); }
-        q('INSERT INTO community_replies(post_id,user_id,body) VALUES (?,?,?)',[$id,$u['id'],$body]); flash('نظر شما ثبت شد.'); redirect('community/post/'.$id);
+        try { community_user_require_active((int)$u['id'],'ارسال نظر جدید'); }
+        catch (CommunityModerationError $e) { flash($e->getMessage(),'error'); redirect('community/post/'.(int)$id); }
+        q('INSERT INTO community_replies(post_id,user_id,body) VALUES (?,?,?)',[$id,$u['id'],$body]);
+        community_moderation_flag_content('comment',(int)db()->lastInsertId());
+        flash('نظر شما ثبت شد.'); redirect('community/post/'.$id);
     }
     // Follow and unfollow are one control: `active` says which state the
     // button is asking for, and the service decides whether the relationship
@@ -1049,6 +1060,22 @@ function handle_post(string $path): void {
         catch (TicketError $e) { flash($e->getMessage(),'error'); }
         redirect('dashboard/support/t/'.$publicId);
     }
+    if ($path==='community/report') {
+        $contentType=(string)($_POST['content_type'] ?? '');
+        $contentId=(int)(filter_var($_POST['content_id'] ?? '',FILTER_VALIDATE_INT) ?: 0);
+        $postId=(int)(filter_var($_POST['post_id'] ?? '',FILTER_VALIDATE_INT) ?: 0);
+        $returnTo=$postId>0 ? 'community/post/'.$postId : 'community/feed';
+        try {
+            $result=community_report_create((int)$u['id'],$contentType,$contentId,(string)($_POST['reason'] ?? ''),(string)($_POST['note'] ?? ''));
+        } catch (CommunityModerationError $e) {
+            flash($e->getMessage(),'error');
+            redirect($returnTo);
+        }
+        flash($result['duplicate']
+            ? 'شما قبلاً این محتوا را گزارش کرده‌اید؛ گزارش در حال بررسی است.'
+            : 'گزارش شما ثبت شد و توسط تیم مدیریت بررسی می‌شود.');
+        redirect($returnTo);
+    }
     if ($path==='community/delete') {
         $id=filter_var($_POST['post_id'] ?? '',FILTER_VALIDATE_INT);
         if (!$id || ($_POST['confirm'] ?? '')!=='delete') { http_response_code(422); exit('حذف پست را تأیید کنید.'); }
@@ -1080,6 +1107,11 @@ function handle_post(string $path): void {
         if (!$id || !in_array($kind,['like','save'],true) || !q("SELECT id FROM community_posts WHERE id=? AND status='published'",[$id])->fetch()) { http_response_code(404); exit; }
         $active=(string)($_POST['active'] ?? '1');
         if (!in_array($active,['0','1'],true)) { http_response_code(422); exit; }
+        // Liking is a new interaction; removing one's own like stays allowed.
+        if ($active==='1') {
+            try { community_user_require_active((int)$u['id'],'پسندیدن محتوا'); }
+            catch (CommunityModerationError $e) { flash($e->getMessage(),'error'); redirect(community_return_path($_POST['return_to'] ?? 'community/feed')); }
+        }
         if ($active==='0') q('DELETE FROM post_reactions WHERE post_id=? AND user_id=? AND kind=?',[$id,$u['id'],$kind]);
         elseif (db()->getAttribute(PDO::ATTR_DRIVER_NAME)==='mysql') q('INSERT IGNORE INTO post_reactions(post_id,user_id,kind) VALUES (?,?,?)',[$id,$u['id'],$kind]);
         else q('INSERT OR IGNORE INTO post_reactions(post_id,user_id,kind) VALUES (?,?,?)',[$id,$u['id'],$kind]);

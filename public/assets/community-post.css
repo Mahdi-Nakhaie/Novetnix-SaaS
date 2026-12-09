@@ -849,3 +849,52 @@
 .cp-post.is-admin .cp-post__bubble,
 .cp-comment.is-admin .cp-comment__bubble,
 .cp-reply.is-admin .cp-reply__bubble { border-color: rgba(106, 13, 173, 0.26); }
+
+/* -------------------------------------------------------------------------
+ * Community moderation (task 07): the report control, the public rules page,
+ * the suspension notice and the member's own notices page.
+ * ---------------------------------------------------------------------- */
+.cr-report{display:block}
+.cr-report__toggle{display:inline-flex;align-items:center;gap:6px;cursor:pointer;list-style:none;
+  padding:8px 12px;border-radius:999px;border:1px solid var(--cp-border);background:#ffffff;color:var(--muted);
+  font-size:.8125rem;font-weight:700;transition:background-color var(--cp-duration) var(--cp-ease),border-color var(--cp-duration) var(--cp-ease),color var(--cp-duration) var(--cp-ease)}
+.cr-report__toggle::-webkit-details-marker{display:none}
+.cr-report__toggle:hover,.cr-report__toggle:focus-visible{border-color:var(--brand-line);background:var(--brand-soft);color:var(--brand-2)}
+.cr-report__form{display:grid;gap:10px;margin-top:10px;padding:14px;border:1px solid var(--cp-border);border-radius:14px;background:#ffffff;max-width:520px}
+.cr-report__field{display:grid;gap:6px;font-size:.8125rem;font-weight:700;color:var(--ink-2)}
+.cr-report__field select,.cr-report__field textarea{width:100%;font:inherit;font-weight:400;padding:9px 11px;border:1px solid var(--cp-border-strong);border-radius:10px;background:#ffffff;color:var(--ink)}
+.cr-report__field textarea{resize:vertical;min-height:72px}
+.cr-report__privacy{margin:0;font-size:.75rem;line-height:1.8;color:var(--muted)}
+.cr-report__privacy a{color:var(--brand);font-weight:700}
+.cr-report__actions{display:flex;justify-content:flex-start}
+.cr-report--inline{margin-inline-start:4px}
+.cr-report--feed{margin-inline-start:auto}
+.cp-post__report{display:inline-flex;align-items:center}
+.cp-rules-card{display:grid;gap:16px;padding:clamp(20px,3vw,32px);border:1px solid var(--cp-border);border-radius:22px;background:var(--cp-surface);box-shadow:0 24px 60px -40px rgba(40,18,62,.45);margin-block:20px 40px}
+.cp-rules-card__head h1{margin:6px 0 8px;font-size:clamp(1.4rem,2.4vw,1.9rem);line-height:1.5}
+.cp-rules-card__head p{margin:0;color:var(--ink-2);line-height:1.95;max-width:74ch}
+.cp-rules{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.cp-rule{display:flex;gap:12px;align-items:flex-start;padding:14px 16px;border:1px solid var(--cp-border);border-radius:14px;background:#ffffff}
+.cp-rule__num{flex:none;width:30px;height:30px;display:inline-flex;align-items:center;justify-content:center;border-radius:50%;background:var(--brand-soft);color:var(--brand-2);font-weight:800;font-size:.875rem}
+.cp-rule__text{margin:0;line-height:1.9;color:var(--ink)}
+.cp-rules-card__foot{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:0;font-size:.875rem;color:var(--ink-2);line-height:1.9}
+.cr-suspension{display:flex;gap:12px;align-items:flex-start;margin-block:16px;padding:16px 18px;border:1px solid #E7C9A6;border-radius:16px;background:#FFF8EE;color:#6b4a1f}
+.cr-suspension__icon{flex:none;width:30px;height:30px;display:inline-flex;align-items:center;justify-content:center;border-radius:50%;background:#B8860B;color:#fff;font-weight:800}
+.cr-suspension p{margin:4px 0 0;line-height:1.85;font-size:.875rem}
+.cr-suspension a{color:#6b4a1f;font-weight:700}
+.cr-notices{display:grid;gap:12px;margin-block:18px}
+.cr-notices h2{margin:0;font-size:1.1rem}
+.cr-notices__empty{margin:0;color:var(--muted);line-height:1.9}
+.cr-notices__list{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.cr-notice{padding:14px 16px;border:1px solid var(--cp-border);border-radius:14px;background:#ffffff}
+.cr-notice.is-unread{border-color:var(--brand-line);background:var(--brand-soft)}
+.cr-notice__head{display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:6px}
+.cr-notice__head time{font-size:.75rem;color:var(--muted)}
+.cr-notice__cat{font-size:.8125rem;font-weight:700;color:var(--brand-2)}
+.cr-notice__reason{margin:0;line-height:1.85}
+.cr-notice__meta{margin:4px 0 0;font-size:.8125rem;color:var(--muted)}
+.cr-badge{display:inline-flex;align-items:center;padding:3px 10px;border-radius:999px;font-size:.75rem;font-weight:700;border:1px solid var(--cp-border)}
+.cr-badge--err{border-color:#E9B4B4;background:#FDECEC;color:#9B1C1C}
+.cr-badge--neutral{border-color:var(--cp-border);background:#F6F3F9;color:var(--muted)}
+.cr-badge--ok{border-color:#B9E0C6;background:#EDF9F1;color:#1F6B3A}
+.cr-badge--warn{border-color:#E7C9A6;background:#FFF8EE;color:#8A5A12}

@@ -150,6 +150,7 @@ function community_thread_hydrate(array $rows, ?array $viewer, bool $withReplies
             'is_own'=>!$deleted && $authorId!==null && $viewerId>0 && $viewerId===$authorId,
             'can_edit'=>!$deleted && $authorId!==null && $viewerId>0 && $viewerId===$authorId,
             'can_delete'=>!$deleted && $authorId!==null && $viewerId>0 && ($viewerId===$authorId || $isAdmin),
+            'can_report'=>!$deleted && !$authorFields['author_is_admin'] && $authorId!==null && $viewerId>0 && $viewerId!==$authorId,
             'reply_count'=>$withReplies ? ($replyCounts[$id] ?? 0) : 0,
             'replies'=>$replies,
             'replies_next'=>($withReplies && ($replyCounts[$id] ?? 0)>count($replies)) ? (int)end($replies)['id'] : null,
@@ -176,6 +177,7 @@ function community_thread_reply_shape(array $row, int $viewerId, bool $isAdmin):
         'is_own'=>$authorId!==null && $viewerId>0 && $viewerId===$authorId,
         'can_edit'=>$authorId!==null && $viewerId>0 && $viewerId===$authorId,
         'can_delete'=>$authorId!==null && $viewerId>0 && ($viewerId===$authorId || $isAdmin),
+        'can_report'=>!$authorFields['author_is_admin'] && $authorId!==null && $viewerId>0 && $viewerId!==$authorId,
         'reply_count'=>0,
         'replies'=>[],
         'replies_next'=>null,
@@ -224,6 +226,8 @@ function community_thread_parent(int $postId, int $parentId): array {
  * request is validated exactly like a browser's.
  */
 function community_comment_add(int $userId, int $postId, ?int $parentId, string $body): array {
+    try { community_user_require_active($userId,'ارسال نظر یا پاسخ جدید'); }
+    catch (CommunityModerationError $e) { throw new CommunityThreadError($e->getMessage(),403); }
     $post=community_post_published($postId);
     $parent=$parentId!==null ? community_thread_parent($postId,$parentId) : null;
     $now=time();
@@ -235,6 +239,7 @@ function community_comment_add(int $userId, int $postId, ?int $parentId, string 
 
     q('INSERT INTO community_replies(post_id,user_id,body,parent_id) VALUES (?,?,?,?)',[$postId,$userId,$body,$parent!==null ? (int)$parent['id'] : null]);
     $id=(int)db()->lastInsertId();
+    community_moderation_flag_content('comment',$id);
     $row=q('SELECT r.id,r.parent_id,r.user_id,r.admin_account_id,r.body,r.created_at,r.updated_at,r.deleted_at,u.name,u.profile_image FROM community_replies r LEFT JOIN users u ON u.id=r.user_id WHERE r.id=?',[$id])->fetch();
     $shaped=$parent!==null
         ? community_thread_reply_shape($row,$userId,false)
@@ -257,6 +262,8 @@ function community_comment_edit(int $userId, int $commentId, string $body): arra
     if (!$row) throw new CommunityThreadError('این نظر پیدا نشد.',404);
     if ((int)$row['user_id']!==$userId) throw new CommunityThreadError('فقط نویسندهٔ همین نظر می‌تواند آن را ویرایش کند.',403);
     if ($row['deleted_at']!==null) throw new CommunityThreadError('این نظر حذف شده و ویرایش نمی‌شود.',410);
+    try { community_user_require_active($userId,'ویرایش نظر'); }
+    catch (CommunityModerationError $e) { throw new CommunityThreadError($e->getMessage(),403); }
     q("UPDATE community_replies SET body=?, updated_at=COALESCE(updated_at,?) WHERE id=?",[$body,gmdate('Y-m-d H:i:s'),$commentId]);
     return q('SELECT r.id,r.parent_id,r.user_id,r.body,r.created_at,r.updated_at,r.deleted_at,u.name,u.profile_image FROM community_replies r JOIN users u ON u.id=r.user_id WHERE r.id=?',[$commentId])->fetch();
 }

@@ -1,6 +1,12 @@
 <?php
 declare(strict_types=1);
 
+// The report control and the suspension notice are shared by every community
+// surface; requiring them here keeps a view file usable on its own.
+require_once __DIR__.'/community_rules.php';
+require_once __DIR__.'/community_moderation.php';
+require_once __DIR__.'/community_report_views.php';
+
 /**
  * The post page's presentation: the post itself in its bubble, the comment
  * thread under it, every form the thread accepts, and the controls that open
@@ -19,11 +25,14 @@ function community_thread_avatar(string $name, string $image, int $size, string 
         : '<span class="'.$class.'__initial" aria-hidden="true">'.h(mb_substr($name,0,1)).'</span>';
 }
 
-/** The small edit/delete row under a comment or reply the viewer owns. */
+/** The small action row under a comment or reply: report, edit, delete. */
 function community_thread_actions(array $comment, int $postId): string {
-    if (!$comment['can_edit'] && !$comment['can_delete']) return '';
     $id=(int)$comment['id'];
-    $html='<div class="cp-actions">';
+    $report=!empty($comment['can_report'])
+        ? community_report_control('comment',$id,$postId,'community/post/'.$postId,'cr-report--inline')
+        : '';
+    if (!$comment['can_edit'] && !$comment['can_delete']) return $report;
+    $html=$report.'<div class="cp-actions">';
     if ($comment['can_edit']) {
         $html.='<button type="button" class="cp-action" data-cp-edit-toggle="'.$id.'" aria-expanded="false" aria-controls="cp-edit-'.$id.'">ویرایش</button>';
     }
@@ -202,7 +211,7 @@ function community_post_view(array $post, array $thread, ?array $viewer, int $to
     $commentIcon='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M20.5 12a8.5 8.5 0 0 1-12.3 7.6L3.5 20.5l1-4.4A8.5 8.5 0 1 1 20.5 12Z"/></svg>';
     $eyeIcon='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M2.5 12S6 5.8 12 5.8 21.5 12 21.5 12 18 18.2 12 18.2 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="3"/></svg>';
 
-    $html='<main class="cp-page"><div class="container">';
+    $html='<main class="cp-page"><div class="container">'.community_suspension_banner($viewer);
     $html.='<nav class="cp-crumb" aria-label="مسیر صفحه"><a href="'.h(url('community/feed')).'">فید انجمن</a>'
         .'<span aria-hidden="true">/</span><span aria-current="page">'.h($post['title']).'</span></nav>';
 
@@ -253,6 +262,11 @@ function community_post_view(array $post, array $thread, ?array $viewer, int $to
         // The link is the no-script path: it opens a real confirmation page.
         // The script turns the same click into the dialog below.
         $html.='<a class="cp-action cp-action--danger" href="'.h(url('community/post/'.$postId.'/delete')).'" data-cp-delete-open>حذف پست</a>';
+    }
+    // Reporting is offered to a signed-in reader on somebody else's post, and
+    // never on a post written by the management account.
+    if ($viewer!==null && !$ownPost && !$postIsAdmin) {
+        $html.='<div class="cp-post__report">'.community_report_control('post',$postId,$postId,$returnTo).'</div>';
     }
     $html.='</footer></div></article>';
 

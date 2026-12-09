@@ -366,6 +366,25 @@ function adm_select(string $name,string $value,array $options,string $label=''):
     return $html.'</select>'.adm_icon('chevron-down',16).'</div>';
 }
 
+// A labelled select for a form. It is adm_field's sibling: same label, required
+// mark and help wiring, but a real <select> with the given options.
+// o: name, label, value, options(value=>label), required, help
+function adm_select_field(array $o): string {
+    $name=(string)$o['name'];
+    $id=(string)($o['id'] ?? $name);
+    $value=(string)($o['value'] ?? '');
+    $required=($o['required'] ?? false)===true;
+    $help=(string)($o['help'] ?? '');
+    $html='<label class="adm-field" for="'.h($id).'"><span class="adm-field__label">'.h((string)($o['label'] ?? '')).($required?' <span class="adm-field__req" aria-hidden="true">*</span>':'').'</span>'
+        .'<select class="adm-field__input" id="'.h($id).'" name="'.h($name).'"'.($required?' required':'').($help!==''?' aria-describedby="'.h($id).'-help"':'').'>';
+    foreach ((array)$o['options'] as $optionValue=>$optionLabel) {
+        $html.='<option value="'.h((string)$optionValue).'"'.((string)$optionValue===$value?' selected':'').'>'.h((string)$optionLabel).'</option>';
+    }
+    $html.='</select></label>';
+    if ($help!=='') $html.='<p class="adm-field__help" id="'.h($id).'-help">'.h($help).'</p>';
+    return $html;
+}
+
 function adm_date_range(string $fromName,string $toName,string $from,string $to): string {
     return '<div class="adm-daterange adm-daterange--compact">'
         .'<label class="adm-input adm-input--date"><span class="adm-sr">از تاریخ</span>'.adm_icon('calendar',17)

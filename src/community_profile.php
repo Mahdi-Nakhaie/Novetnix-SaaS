@@ -124,9 +124,12 @@ function follow_list_url(int $userId, string $direction, int $page=1, string $qu
  */
 function member_public_profile(int $userId): ?array {
     if ($userId<=0) return null;
-    $row=q('SELECT id,status,role FROM users WHERE id=?',[$userId])->fetch();
+    $row=q('SELECT id,status,suspended_until,role FROM users WHERE id=?',[$userId])->fetch();
     if (!$row) return null;
-    if (($row['status'] ?? 'active')==='suspended') return null;
+    // Only an indefinite block hides the profile. A dated moderation
+    // suspension keeps the member readable: their posts stay in the feed, so
+    // their name must not lead to a 404.
+    if (user_blocked_by_suspension($row)) return null;
     if (($row['role'] ?? 'student')==='admin') return null;
     return skill_profile_for($userId);
 }

@@ -345,6 +345,19 @@ function admin_community_event_label(string $event): string {
         'admin.community.post.restore'=>'بازگردانی پست',
         'admin.community.comment.reply'=>'پاسخ مدیریت به کامنت',
         'admin.community.comment.delete'=>'حذف کامنت',
+        'community.report.created'=>'ثبت گزارش کاربر',
+        'community.report.reviewing'=>'گزارش در حال بررسی',
+        'community.report.confirmed'=>'تأیید گزارش',
+        'community.report.rejected'=>'رد گزارش',
+        'community.flag.created'=>'شناسایی خودکار محتوا',
+        'community.flag.cleared'=>'تأیید سالم‌بودن محتوا',
+        'community.flag.confirmed'=>'تأیید تخلف تشخیص‌شده',
+        'community.violation.recorded'=>'ثبت تخلف',
+        'community.warning.issued'=>'صدور اخطار',
+        'community.suspension.started'=>'تعلیق حساب',
+        'community.suspension.lifted'=>'رفع تعلیق',
+        'community.suspension.expired'=>'انقضای خودکار تعلیق',
+        'community.detection.run'=>'اجرای بررسی محتوای تازه',
     ];
     return $labels[$event] ?? $event;
 }

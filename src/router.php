@@ -13,6 +13,7 @@ require_once __DIR__.'/community_feed.php';
 require_once __DIR__.'/community_feed_views.php';
 require_once __DIR__.'/community_post.php';
 require_once __DIR__.'/community_post_views.php';
+require_once __DIR__.'/community_report_views.php';
 require_once __DIR__.'/community_compose.php';
 require_once __DIR__.'/community_compose_views.php';
 require_once __DIR__.'/community_follow.php';
@@ -201,6 +202,12 @@ function route(): void {
     // renders; it is registered before the feed itself so the longer path wins.
     if ($path==='community/feed/more') { community_feed_more(); return; }
     if ($path==='community/feed') { page_community_feed(); return; }
+    // The official rules are a public page and read the same single source the
+    // report form and the panel use.
+    if ($path==='community/rules') { head_page('قوانین انجمن','قوانین رسمی مشارکت در انجمن Noventix.',false,true); notice(); echo community_rules_view(); foot_page(); return; }
+    // The member's own warning and suspension history, linked from the notice
+    // centre. It reads only the viewer's rows.
+    if ($path==='community/notices') { $u=require_user(); head_page('اعلان‌های مدیریتی','اخطارها و سابقهٔ تعلیق حساب شما.'); notice(); echo community_notices_view($u); foot_page(); return; }
     // One post and its thread. The page is the only place a comment is read,
     // written, edited or deleted, so the feed never grows a second renderer.
     if ($path==='community/new') { page_community_compose(); return; }

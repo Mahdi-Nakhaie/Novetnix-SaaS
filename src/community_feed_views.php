@@ -1,6 +1,12 @@
 <?php
 declare(strict_types=1);
 
+// The report control and the suspension notice are shared by every community
+// surface; requiring them here keeps a view file usable on its own.
+require_once __DIR__.'/community_rules.php';
+require_once __DIR__.'/community_moderation.php';
+require_once __DIR__.'/community_report_views.php';
+
 /**
  * The community feed's presentation: the page shell, the tabs, the category
  * filter, the post card and every empty/error state.
@@ -92,7 +98,8 @@ function community_feed_card(array $post, ?array $viewer, string $returnTo): str
             'id'=>$authorId,
             'name'=>$post['author_name'],
             'following'=>!empty($post['following']),
-        ],$viewer,$returnTo,'sm').'</div>';
+        ],$viewer,$returnTo,'sm').'</div>'
+            .community_report_control('post',$id,$id,$returnTo,'cr-report--feed');
     } elseif ($ownPost) {
         // The author's own actions, and only the two that exist: an edit page
         // and the delete confirmation. No report control is shown because the
@@ -174,7 +181,7 @@ function community_feed_view(array $request, array $page, ?array $viewer, array 
         .($signedIn
             ? '<a class="cf-btn cf-btn--primary" href="'.h(url('dashboard/community/new')).'">ایجاد پست</a>'
             : '<a class="cf-btn cf-btn--primary" href="'.h(url('login')).'">ورود برای مشارکت</a>')
-        .'<a class="cf-btn cf-btn--ghost" href="'.h(url('terms').'#community').'">قوانین انجمن</a>'
+        .'<a class="cf-btn cf-btn--ghost" href="'.h(url('community/rules')).'">قوانین انجمن</a>'
         .($signedIn
             ? '<a class="cf-btn cf-btn--ghost" href="'.h(url('member/'.(int)$viewer['id'])).'">پروفایل من</a>'
             : '<a class="cf-btn cf-btn--ghost" href="'.h(url('login')).'">ورود به حساب</a>')

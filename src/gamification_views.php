@@ -95,7 +95,7 @@ function gamification_header_controls(array $me): void {
         echo '<ul class="pn-notif__list">';
         foreach ($feed['items'] as $item) {
             echo '<li class="pn-notif__item is-'.h((string)$item['kind']).'" data-pn-notif="'.h((string)$item['id']).'"><a class="pn-notif__link" href="'.h(url((string)$item['href'])).'"><span class="pn-notif__icon" aria-hidden="true">'.panel_icon(gamification_notification_icon((string)$item['kind']),18).'</span><span class="pn-notif__copy"><strong>'.h((string)$item['title']).'</strong><span>'.h((string)$item['body']).'</span><time datetime="'.h(str_replace(' ','T',(string)$item['at']).'Z').'">'.h(gamification_ago((string)$item['at'])).'</time></span></a>';
-            if (in_array((string)$item['kind'],['message','support','comment'],true)) echo '<button type="button" class="pn-notif__read" data-pn-notif-read aria-label="علامت‌گذاری به‌عنوان خوانده‌شده">'.panel_icon('tick',16).'</button>';
+            if (in_array((string)$item['kind'],['message','support','comment','warning','suspension','report'],true)) echo '<button type="button" class="pn-notif__read" data-pn-notif-read aria-label="علامت‌گذاری به‌عنوان خوانده‌شده">'.panel_icon('tick',16).'</button>';
             echo '</li>';
         }
         echo '</ul>';
@@ -110,6 +110,9 @@ function gamification_notification_icon(string $kind): string {
         'message'=>'mail',
         'support'=>'lifebuoy',
         'comment'=>'users',
+        'warning'=>'alert',
+        'suspension'=>'lock',
+        'report'=>'flag',
         'achievement'=>'award',
         default=>'bell',
     };

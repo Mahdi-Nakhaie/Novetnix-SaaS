@@ -84,6 +84,8 @@ function follow_rate_check(): void {
  */
 function follow_add(int $followerId, int $targetId): array {
     if ($followerId<=0) throw new FollowError('برای دنبال کردن ابتدا وارد حساب خود شوید.',401);
+    try { community_user_require_active($followerId,'دنبال کردن اعضای جدید'); }
+    catch (CommunityModerationError $e) { throw new FollowError($e->getMessage(),403); }
     if ($followerId===$targetId) throw new FollowError('دنبال کردن حساب خودتان ممکن نیست.',422);
     follow_target($targetId);
     follow_rate_check();
