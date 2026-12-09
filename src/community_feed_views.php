@@ -160,11 +160,11 @@ function community_feed_view(array $request, array $page, ?array $viewer, array 
 
     $html='<main class="cf-page">';
 
-    // Header: what this place is, and the three real destinations around it.
+    // Header: the page's name and the three real destinations around it. The
+    // badge and the tagline that used to sit here are gone: the title alone
+    // says what the page is, and the tabs below explain the rest.
     $html.='<header class="cf-header"><div class="container cf-header__inner">'
-        .'<div class="cf-header__copy"><span class="cf-header__eyebrow"><span class="cf-header__dot" aria-hidden="true"></span>جامعهٔ Noventix</span>'
-        .'<h1>فید انجمن</h1>'
-        .'<p>گفت‌وگوهای تازه، پرسش‌های اعضا و تجربه‌های واقعی پروژه — همه در یک جا و با ترتیب روشن.</p></div>'
+        .'<div class="cf-header__copy"><h1>فید انجمن</h1></div>'
         .'<div class="cf-header__actions">'
         .($signedIn
             ? '<a class="cf-btn cf-btn--primary" href="'.h(url('dashboard/community')).'#create-post">ایجاد پست</a>'

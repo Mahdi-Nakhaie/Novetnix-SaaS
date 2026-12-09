@@ -287,6 +287,23 @@ echo "\nthe page shell offers four real orderings and a real filter\n";
     ok(str_contains($html,'href="/login"'),'a guest is offered the login instead of a create form');
 }
 
+echo "\nthe header is the title alone, and the tabs are one row of buttons\n";
+{
+    $page=community_feed_page('latest',0,null,null,time(),10);
+    $html=community_feed_view(['tab'=>'latest','category'=>null],$page,null,community_feed_category_counts());
+    ok(!str_contains($html,'cf-header__eyebrow'),'the community badge above the title is gone');
+    ok(!str_contains($html,'گفت‌وگوهای تازه، پرسش‌های اعضا'),'the tagline under the title is gone');
+    ok(str_contains($html,'<h1>فید انجمن</h1>'),'the title itself stays');
+    $css=(string)file_get_contents(ROOT.'/public/assets/community-feed.css');
+    ok(preg_match('~\.cf-tabs__row\s*\{[^}]*flex-wrap:\s*nowrap~',$css)===1,'the four tabs share one line');
+    ok(preg_match('~\.cf-tab\s*\{[^}]*border-radius:\s*9px~',$css)===1,'a tab has a small, button-like radius');
+    ok(preg_match('~\.cf-page\s*\{[^}]*background:\s*#ffffff~',$css)===1,'the feed surface has no wash');
+    ok(!str_contains($css,'.cf-page::before'),'the glow layer behind the feed is gone');
+    ok(!str_contains($css,'.cf-post:nth-child(even)'),'every post sits on the same side');
+    ok(preg_match('~\.cf-tabs\s*\{[^}]*margin-block-start:\s*clamp\(1\.6rem~',$css)===1,'the tabs keep their distance from the header');
+    ok(preg_match('~\.cf-feed__list\s*\{[^}]*gap:\s*clamp\(1\.15rem~',$css)===1,'posts are spaced apart in the list');
+}
+
 echo "\na reaction can only return to the feed's own paths\n";
 {
     ok(community_return_path('community/feed')==='community/feed','the feed itself is allowed');

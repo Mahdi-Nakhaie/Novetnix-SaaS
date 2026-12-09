@@ -15,23 +15,11 @@
   --cf-ease: cubic-bezier(0.22, 0.61, 0.36, 1);
   --cf-duration: 220ms;
   position: relative;
-  isolation: isolate;
   overflow-x: clip;
   padding-block-end: clamp(2.5rem, 6vw, 4rem);
-  /* The same wash the home page and the community landing use, so the feed is
-     the next room of the same building. */
-  background: linear-gradient(180deg, #ffffff 0%, #fdfbff 40%, #f7f3fc 74%, #f5f5f5 100%);
-}
-
-.cf-page::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  background:
-    radial-gradient(ellipse 55% 30% at 88% 0%, rgba(106, 13, 173, 0.08), transparent 66%),
-    radial-gradient(ellipse 45% 26% at 6% 96%, rgba(184, 134, 11, 0.05), transparent 66%);
+  /* The feed is a plain surface: no wash, no glow. The dark header and the
+     white cards are the only two planes on the page. */
+  background: #ffffff;
 }
 
 /* ---- Header -------------------------------------------------------------
@@ -60,50 +48,20 @@
 .cf-header__inner {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 1.25rem 2rem;
-  padding-block: clamp(1.6rem, 4vw, 2.6rem);
-}
-
-.cf-header__copy { min-inline-size: 0; max-inline-size: 46rem; }
-
-.cf-header__eyebrow {
-  display: inline-flex;
   align-items: center;
-  gap: 0.5rem;
-  margin-block-end: 0.7rem;
-  padding: 0.35rem 0.85rem;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.06);
-  color: #e6d6fb;
-  font-size: 0.85rem;
-  font-weight: 700;
+  justify-content: space-between;
+  gap: 1rem 2rem;
+  padding-block: clamp(1.35rem, 3.2vw, 2.1rem);
 }
 
-.cf-header__dot {
-  inline-size: 7px;
-  block-size: 7px;
-  border-radius: 50%;
-  background: var(--gold);
-  box-shadow: 0 0 0 4px rgba(184, 134, 11, 0.18);
-}
+.cf-header__copy { min-inline-size: 0; }
 
 .cf-header h1 {
-  margin: 0 0 0.5rem;
+  margin: 0;
   color: #ffffff;
-  font-size: clamp(1.85rem, 3.6vw, 2.7rem);
+  font-size: clamp(1.75rem, 3.4vw, 2.5rem);
   line-height: 1.35;
   letter-spacing: -0.015em;
-}
-
-.cf-header p {
-  margin: 0;
-  max-inline-size: 42rem;
-  color: rgba(238, 229, 250, 0.82);
-  font-size: clamp(0.98rem, 1.3vw, 1.06rem);
-  line-height: 1.95;
 }
 
 .cf-header__actions {
@@ -146,47 +104,52 @@
 .cf-btn--ghost:hover { border-color: #ffffff; background: rgba(255, 255, 255, 0.1); }
 
 /* ---- Tabs ---------------------------------------------------------------
-   Four real destinations. The active one is filled, the rest sit on the
-   surface, so the current ordering is obvious at a glance. */
+   Four real destinations on one line. Each one is a button, not a panel: the
+   same height, the same small radius, the active one filled. The row is a
+   plain group of buttons on the page surface, with no card behind it. */
 .cf-tabs {
   position: relative;
-  z-index: 1;
-  margin-block-start: clamp(-1.5rem, -2.5vw, -1.1rem);
+  margin-block-start: clamp(1.6rem, 3.4vw, 2.4rem);
 }
 
 .cf-tabs__row {
   display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem;
-  padding: 0.4rem;
-  border: 1px solid var(--cf-border);
-  border-radius: 16px;
-  background: var(--cf-surface);
-  box-shadow: 0 24px 50px -34px rgba(26, 15, 43, 0.5), 0 1px 2px rgba(26, 15, 43, 0.04);
+  flex-wrap: nowrap;
+  gap: 0.5rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
 }
 
 .cf-tab {
-  flex: 1 1 auto;
+  flex: 1 1 0;
+  min-inline-size: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-block-size: 48px;
-  padding: 0.55rem 1.1rem;
-  border-radius: 12px;
+  min-block-size: 46px;
+  padding: 0.45rem 0.85rem;
+  border: 1px solid var(--cf-border);
+  border-radius: 9px;
+  background: var(--cf-surface);
   color: var(--ink-2);
   font-size: 1rem;
   font-weight: 800;
   text-decoration: none;
   white-space: nowrap;
-  transition: background-color var(--cf-duration) var(--cf-ease), color var(--cf-duration) var(--cf-ease);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: background-color var(--cf-duration) var(--cf-ease), color var(--cf-duration) var(--cf-ease), border-color var(--cf-duration) var(--cf-ease);
 }
 
-.cf-tab:hover { background: var(--brand-soft); color: var(--brand-2); }
+.cf-tab:hover { border-color: var(--brand-line); background: var(--brand-soft); color: var(--brand-2); }
 
 .cf-tab.is-active {
+  border-color: var(--brand);
   background: var(--brand);
   color: #ffffff;
-  box-shadow: 0 10px 22px -14px rgba(106, 13, 173, 0.85);
+  box-shadow: 0 8px 18px -14px rgba(106, 13, 173, 0.8);
 }
 
 /* ---- Topic filter ------------------------------------------------------- */
@@ -238,20 +201,17 @@
 
 .cf-feed { display: block; }
 
-.cf-feed__list { display: grid; gap: clamp(0.9rem, 2vw, 1.25rem); }
+.cf-feed__list { display: grid; gap: clamp(1.15rem, 2.4vw, 1.7rem); }
 
 /* ---- Post card ----------------------------------------------------------
-   Avatar, then the bubble. On desktop every second bubble sits on the other
-   side so the feed has a rhythm; the reading direction and the text size
-   never change, so scanning stays fast. */
+   Avatar, then the bubble. Every post starts on the same side, so the eye
+   walks one straight column of avatars down the page instead of zig-zagging. */
 .cf-post {
   display: flex;
   align-items: flex-start;
   gap: clamp(0.7rem, 1.6vw, 1rem);
   min-inline-size: 0;
 }
-
-.cf-post:nth-child(even) { flex-direction: row-reverse; }
 
 .cf-post__avatar {
   flex: none;
@@ -308,13 +268,6 @@
   border-block-end: 1px solid var(--cf-border);
   background: #ffffff;
   transform: rotate(45deg);
-}
-
-.cf-post:nth-child(even) .cf-post__bubble::before {
-  inset-inline-start: auto;
-  inset-inline-end: -7px;
-  border-inline-start: 0;
-  border-inline-end: 1px solid var(--cf-border);
 }
 
 .cf-post__bubble:hover,
@@ -623,24 +576,14 @@
 
 /* ---- Responsive --------------------------------------------------------- */
 @media (max-width: 900px) {
-  /* One column, one side: alternating bubbles cost reading speed on a narrow
-     screen, and the avatar belongs at the start of the line. */
-  .cf-post:nth-child(even) { flex-direction: row; }
-  .cf-post:nth-child(even) .cf-post__bubble::before {
-    inset-inline-start: -7px;
-    inset-inline-end: auto;
-    border-inline-start: 1px solid var(--cf-border);
-    border-inline-end: 0;
-  }
   .cf-header__inner { align-items: flex-start; }
 }
 
 @media (max-width: 640px) {
   .cf-header__actions { inline-size: 100%; }
   .cf-header__actions .cf-btn { flex: 1 1 100%; }
-  .cf-tabs__row { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
-  .cf-tabs__row::-webkit-scrollbar { display: none; }
-  .cf-tab { flex: 0 0 auto; min-block-size: 44px; font-size: 0.95rem; }
+  .cf-tabs__row { gap: 0.35rem; }
+  .cf-tab { min-block-size: 42px; padding: 0.35rem 0.4rem; font-size: 0.82rem; border-radius: 8px; }
   .cf-post { gap: 0.55rem; }
   .cf-post__avatar { inline-size: 46px; block-size: 46px; font-size: 1.1rem; }
   .cf-post__bubble::before { inset-block-start: 16px; }
