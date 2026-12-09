@@ -61,6 +61,7 @@ class CommunityAccountsHttpTests(unittest.TestCase):
         self.assertIn('pn-subnav', page)
         self.assertIn('cq-upload__drop', page)
         self.assertIn('data-cq-max="1048576"', page)
+        self.assertIn('nv-select.js', page)
         self.assertNotIn('cq-author', page)
 
         key = 'a' * 32
