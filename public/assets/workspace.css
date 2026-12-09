@@ -1544,6 +1544,7 @@ body.nv-js.is-panel .ws-toolbar .nv-select__caret svg{width:14px;height:14px}
 .ws-step__name{margin:0;font-size:0.9375rem;font-weight:600;line-height:1.8;color:var(--ws-text);overflow-wrap:anywhere}
 .ws-step__detail{margin:.15rem 0 0;font-size:0.875rem;line-height:1.8;color:var(--ws-muted);overflow-wrap:anywhere}
 .ws-step[data-state=failed] .ws-step__detail{color:var(--ws-danger)}
+.ws-step__hint{margin:.35rem 0 0;padding-inline-start:.65rem;border-inline-start:2px solid var(--ws-border);font-size:0.8125rem;line-height:1.8;color:var(--ws-muted);overflow-wrap:anywhere}
 .ws-eval__result{flex:none;padding:.75rem .9rem;border-radius:10px;border:1px solid var(--ws-line);background:var(--ws-sunken)}
 .ws-eval__result[data-state=passed]{border-color:var(--ws-ok-line);background:var(--ws-ok-soft)}
 .ws-eval__result[data-state=failed]{border-color:var(--ws-danger-line);background:var(--ws-danger-soft)}

@@ -62,15 +62,6 @@ def dataset(name):
     return list(csv.DictReader(io.StringIO(raw.decode())))
 
 
-def sales_summary(rows):
-    products, months = {}, {}
-    for row in rows:
-        amount = float(row['quantity']) * float(row['price'])
-        products[row['product']] = products.get(row['product'], 0) + amount
-        months[row['month']] = months.get(row['month'], 0) + amount
-    return sum(products.values()), products, months
-
-
 def cases(key, seed):
     rng = random.Random(seed)
     beginner = json.loads((ROOT / 'beginner_cases.json').read_text())
@@ -128,27 +119,6 @@ def cases(key, seed):
             testing = [{'day_index': float(start+500+i), 'condition': {'clear':0.0,'cloudy':1.0,'rain':2.0}.get(r['condition'],0.0)} for i,r in enumerate(test_rows)]
             result.append(({'train':training,'test':testing,'features':['day_index','condition'],'target':'temperature'}, [float(r['temperature']) for r in test_rows]))
         return result
-    if key == 'calculator':
-        a, b = rng.randint(-100, 100), rng.randint(1, 99)
-        return [({'a': a, 'b': b, 'operator': op}, {'value': value}) for op, value in [('+', a+b), ('-', a-b), ('*', a*b), ('/', a/b)]] + [({'a': 7, 'b': 0, 'operator': '/'}, {'error': 'division_by_zero'}), ({'a': 1, 'b': 2, 'operator': '?'}, {'error': 'invalid_operator'})]
-    if key == 'grades':
-        grades = [rng.randrange(0, 41)/2 for _ in range(12)] + [10]
-        passed = sum(g >= 10 for g in grades)
-        return [({'grades': grades}, {'mean': sum(grades)/len(grades), 'min': min(grades), 'max': max(grades), 'passed': passed, 'failed': len(grades)-passed}), ({'grades': []}, {'error': 'empty_grades'}), ({'grades': [21]}, {'error': 'invalid_grade'}), ({'grades': [0, 10, 20]}, {'mean': 10, 'min': 0, 'max': 20, 'passed': 2, 'failed': 1})]
-    if key in ('sales', 'advanced-sales'):
-        result = []
-        for count in (1, 14):
-            rows = [{'product': rng.choice(['book','pen','bag']), 'quantity': rng.randrange(0, 9), 'price': rng.randrange(1, 200)/2, 'month': rng.choice(['2026-01','2026-02','2026-03'])} for _ in range(count)]
-            total, products, months = sales_summary(rows)
-            expected = {'total': total, 'by_product': products} if key == 'sales' else {'total': total, 'by_month': months, 'orders': count, 'average_order': total/count}
-            result.append(({'csv': csv_text(rows)}, expected))
-        if key == 'sales':
-            result += [({'csv': 'product,quantity,price,month\n'}, {'error': 'empty_data'}), ({'csv': 'product,quantity,price,month\nbook,-1,5,2026-01\n'}, {'error': 'invalid_row'}), ({'csv': 'product,quantity,price,month\nbook,no,5,2026-01\n'}, {'error': 'invalid_row'})]
-        return result
-    if key == 'cleaning':
-        a, b = rng.randint(10, 40), rng.randint(50, 90)
-        rows = [{'name':'A','age':a,'score':b}, {'name':'B','age':'','score':b+10}, {'name':'C','age':a+10,'score':''}]
-        return [({'csv': csv_text(rows)}, {'missing_before': 2, 'means': {'age': a+5, 'score': b+5}}), ({'csv': 'name,age,score\nA,,5\nB,,7\n'}, {'error': 'all_missing'}), ({'csv': 'name,age,score\nA,20,10\nB,30,20\n'}, {'missing_before': 0, 'means': {'age':25,'score':15}})]
     if key == 'weather':
         rows = dataset('weather.csv')
         start = rng.randrange(len(rows)-10)
@@ -314,21 +284,6 @@ def fa(value):
     return str(value).translate(DIGITS)
 
 
-def shape(actual, expected):
-    """The contracted shape: same keys and same value types, whatever the values."""
-    if isinstance(expected, dict):
-        return isinstance(actual, dict) and actual.keys() == expected.keys() and all(shape(actual[k], v) for k, v in expected.items())
-    if isinstance(expected, list):
-        return isinstance(actual, list) and len(actual) == len(expected) and all(shape(a, b) for a, b in zip(actual, expected))
-    if isinstance(expected, bool):
-        return isinstance(actual, bool)
-    if isinstance(expected, (int, float)):
-        return type(actual) in (int, float) and math.isfinite(actual)
-    if expected is None:
-        return actual is None
-    return isinstance(actual, str)
-
-
 def predictions_problem(actual, expected, classification):
     """Why the answer does not have the contracted prediction shape, or '' when it does."""
     if not isinstance(actual, dict) or set(actual) != {'predictions'}:
@@ -390,19 +345,29 @@ def model_reconstruction(payload, actual, files):
 
 
 def boundary(payload, expected):
-    """Whether a case exercises an empty, zero, negative or invalid input."""
+    """Whether a case exercises an empty, missing, zero or invalid input."""
     if isinstance(expected, dict) and 'error' in expected:
         return True
     return boundary_value(payload)
 
 
 def boundary_value(value):
+    """An edge the project has to answer for, not ordinary data that happens to be small.
+
+    A negative number is data: a sub-zero temperature, an overdue task, a loss.
+    Only a missing value, an empty collection, an empty text or a zero — the
+    shapes that make a division or a range meaningless — count as an edge, so a
+    project whose ordinary split happens to contain a negative number is still
+    graded on its ordinary arithmetic instead of being filed under boundaries.
+    """
+    if value is None:
+        return True
     if isinstance(value, str):
         return value.strip() == ''
     if isinstance(value, bool):
         return False
     if isinstance(value, (int, float)):
-        return value <= 0
+        return value == 0
     if isinstance(value, list):
         return len(value) == 0 or any(boundary_value(item) for item in value)
     if isinstance(value, dict):
@@ -421,8 +386,108 @@ def _pending(out, total):
     return out[:total]
 
 
-def _failure(runs, index, message):
-    return {'passed': False, 'detail': 'ورودی ' + fa(index + 1) + ': ' + message, 'execution_state': runs[index][2]['state']}
+def _failure(runs, index, message, hint=''):
+    verdict = {'passed': False, 'detail': 'ورودی ' + fa(index + 1) + ': ' + message, 'execution_state': runs[index][2]['state']}
+    if hint:
+        verdict['hint'] = hint
+    return verdict
+
+
+# ── readable differences ───────────────────────────────────────────────────
+# A failed criterion says what was compared and what came back, not "the output
+# is wrong". The first difference is enough: a report that lists every leaf of
+# a wrong table is noise, and the learner fixes one thing at a time anyway.
+def _short(value, limit=48):
+    try:
+        text = json.dumps(value, ensure_ascii=False, allow_nan=False)
+    except (TypeError, ValueError):
+        text = repr(value)
+    text = ' '.join(text.split())
+    return text if len(text) <= limit else text[:limit - 1] + '…'
+
+
+def _join(path, key):
+    return key if not path else path + '.' + key
+
+
+def contract_problem(actual, expected, path='خروجی'):
+    """Why the answer does not have the promised shape, naming the first field that differs."""
+    if isinstance(expected, dict):
+        if not isinstance(actual, dict):
+            return '«' + path + '» باید شیء باشد و ' + _type_name(actual) + ' است.'
+        missing = [key for key in expected if key not in actual]
+        if missing:
+            return 'کلید «' + _join(path, missing[0]) + '» در خروجی نیست.'
+        extra = [key for key in actual if key not in expected]
+        if extra:
+            return 'کلید ناخواستهٔ «' + _join(path, extra[0]) + '» در خروجی هست.'
+        for key, value in expected.items():
+            issue = contract_problem(actual[key], value, _join(path, key))
+            if issue:
+                return issue
+        return ''
+    if isinstance(expected, list):
+        if not isinstance(actual, list):
+            return '«' + path + '» باید فهرست باشد و ' + _type_name(actual) + ' است.'
+        if len(actual) != len(expected):
+            return 'تعداد اعضای «' + path + '» باید ' + fa(len(expected)) + ' باشد و ' + fa(len(actual)) + ' است.'
+        for index, (item, want) in enumerate(zip(actual, expected)):
+            issue = contract_problem(item, want, path + '[' + fa(index + 1) + ']')
+            if issue:
+                return issue
+        return ''
+    if isinstance(expected, bool):
+        return '' if isinstance(actual, bool) else '«' + path + '» باید درست/نادرست باشد و ' + _type_name(actual) + ' است.'
+    if isinstance(expected, (int, float)):
+        return '' if type(actual) in (int, float) and math.isfinite(actual) else '«' + path + '» باید عدد متناهی باشد و ' + _type_name(actual) + ' است.'
+    if expected is None:
+        return '' if actual is None else '«' + path + '» باید null باشد و ' + _short(actual) + ' است.'
+    return '' if isinstance(actual, str) else '«' + path + '» باید متن باشد و ' + _type_name(actual) + ' است.'
+
+
+def _type_name(value):
+    if value is None:
+        return 'null'
+    if isinstance(value, bool):
+        return 'درست/نادرست'
+    if isinstance(value, (int, float)):
+        return 'عدد'
+    if isinstance(value, str):
+        return 'متن'
+    if isinstance(value, list):
+        return 'فهرست'
+    if isinstance(value, dict):
+        return 'شیء'
+    return type(value).__name__
+
+
+def value_problem(actual, expected, path='خروجی'):
+    """The first leaf whose value differs: what was expected and what came back."""
+    if isinstance(expected, dict) and isinstance(actual, dict):
+        for key, value in expected.items():
+            if key in actual:
+                issue = value_problem(actual[key], value, _join(path, key))
+                if issue:
+                    return issue
+        return ''
+    if isinstance(expected, list) and isinstance(actual, list) and len(actual) == len(expected):
+        for index, (item, want) in enumerate(zip(actual, expected)):
+            issue = value_problem(item, want, path + '[' + fa(index + 1) + ']')
+            if issue:
+                return issue
+        return ''
+    if isinstance(expected, bool):
+        return '' if actual is expected else '«' + path + '» باید ' + _short(expected) + ' باشد و ' + _short(actual) + ' است.'
+    if isinstance(expected, (int, float)):
+        if type(actual) in (int, float) and math.isfinite(actual) and math.isclose(actual, expected, rel_tol=1e-5, abs_tol=1e-5):
+            return ''
+        return '«' + path + '» باید ' + _short(round(float(expected), 4)) + ' باشد و ' + _short(actual) + ' است.'
+    return '' if actual == expected else '«' + path + '» باید ' + _short(expected) + ' باشد و ' + _short(actual) + ' است.'
+
+
+SHAPE_HINT = 'کلیدها، ترتیب فهرست‌ها و نوع مقدارهای خروجی را دقیقاً با قرارداد چالش یکی کن.'
+VALUE_HINT = 'همین فیلد را برای ورودی گزارش‌شده دوباره حساب کن؛ خروجی باید با پاسخ درست برابر باشد، نه با نمونهٔ راهنما.'
+EDGE_HINT = 'ورودی نامعتبر را تشخیص بده و به‌جای محاسبهٔ اشتباه، خطای خواسته‌شده در صورت مسئله را برگردان.'
 
 
 def model_criteria(key, runs, total):
@@ -432,14 +497,14 @@ def model_criteria(key, runs, total):
     problem = None
     for index, (payload, expected, run, actual) in enumerate(runs):
         if run['state'] != 'succeeded':
-            problem = _failure(runs, index, 'اجرای برنامه با وضعیت «' + STATE_FA.get(run['state'], 'ناموفق') + '» پایان یافت.')
+            problem = _failure(runs, index, 'اجرای برنامه با وضعیت «' + STATE_FA.get(run['state'], 'ناموفق') + '» پایان یافت.', 'پیام خطای پایتون را در Output بخوان و اجرا را تا رسیدن به result.json درست کن.')
             break
         if actual is None:
-            problem = _failure(runs, index, 'فایل result.json ساخته نشد یا خوانده نشد.')
+            problem = _failure(runs, index, 'فایل result.json ساخته نشد یا خوانده نشد.', 'predictions را با json.dump در result.json بنویس.')
             break
         issue = predictions_problem(actual, expected, classification)
         if issue:
-            problem = _failure(runs, index, issue)
+            problem = _failure(runs, index, issue, 'برای هر سطر test دقیقاً یک پیش‌بینی تولید کن و ستون هدف را از ویژگی‌های ورودی جدا نگه دار.')
             break
     if problem:
         out.append(problem)
@@ -451,13 +516,19 @@ def model_criteria(key, runs, total):
             return _pending(out, total)
         payload, expected, run, actual = runs[index]
         passed, detail = metric(key, actual, expected)
-        out.append({'passed': passed, 'detail': 'تقسیم ' + fa(index + 1) + ': ' + detail, 'execution_state': run['state']})
+        verdict = {'passed': passed, 'detail': 'تقسیم ' + fa(index + 1) + ': ' + detail, 'execution_state': run['state']}
+        if not passed:
+            verdict['hint'] = 'مدل را فقط روی train آموزش بده و پیش‌بینی را روی test بساز؛ تقسیم‌ها مستقل‌اند و پاسخ درست همراه کد فرستاده نمی‌شود.'
+        out.append(verdict)
         if not passed:
             return _pending(out, total)
     if assessment.FAMILY.get(key) == 'pipeline':
         payload, expected, run, actual = runs[0]
         passed, detail = model_reconstruction(payload, actual, run['files'])
-        out.append({'passed': passed, 'detail': detail, 'execution_state': run['state']})
+        verdict = {'passed': passed, 'detail': detail, 'execution_state': run['state']}
+        if not passed:
+            verdict['hint'] = 'model.json را با همان پنج کلید median، mean، scale، coef و intercept بنویس و پیش‌بینی را با همان پارامترها بساز.'
+        out.append(verdict)
         if not passed:
             return _pending(out, total)
     return _pending(out, total)
@@ -478,38 +549,6 @@ def model_artifact_criteria(key, runs, total):
                     'execution_state': runs[0][2]['state']})
     return _pending(out, total)
 
-
-def beginner_criteria(key, runs, total):
-    """The catalogue criteria of a beginner challenge, evaluated in order."""
-    out = []
-    problem = None
-    for index, (payload, expected, run, actual) in enumerate(runs):
-        if run['state'] != 'succeeded':
-            problem = _failure(runs, index, 'اجرای برنامه با وضعیت «' + STATE_FA.get(run['state'], 'ناموفق') + '» پایان یافت.')
-            break
-        if actual is None:
-            problem = _failure(runs, index, 'فایل result.json ساخته نشد یا خوانده نشد.')
-            break
-        if not shape(actual, expected):
-            problem = _failure(runs, index, 'ساختار یا نوع خروجی با قرارداد برابر نیست.')
-            break
-    if problem:
-        out.append(problem)
-        return _pending(out, total)
-    out.append({'passed': True, 'detail': 'خروجی همهٔ ورودی‌ها ساختار قرارداد را دارد.', 'execution_state': 'succeeded'})
-    ordinary = [item for item in enumerate(runs) if not boundary(item[1][0], item[1][1])]
-    edge = [item for item in enumerate(runs) if boundary(item[1][0], item[1][1])]
-    for index, (payload, expected, run, actual) in ordinary:
-        if not close(actual, expected):
-            out.append(_failure(runs, index, 'مقدارهای خروجی با پاسخ درست برابر نیست.'))
-            return _pending(out, total)
-    out.append({'passed': True, 'detail': 'محاسبهٔ همهٔ ورودی‌های عادی درست است.', 'execution_state': 'succeeded'})
-    for index, (payload, expected, run, actual) in edge:
-        if not close(actual, expected):
-            out.append(_failure(runs, index, 'حالت مرزی یا ورودی نامعتبر درست مدیریت نشد.'))
-            return _pending(out, total)
-    out.append({'passed': True, 'detail': 'حالت‌های مرزی و ورودی نامعتبر درست مدیریت شدند.', 'execution_state': 'succeeded'})
-    return _pending(out, total)
 
 
 # ── artifact checks ────────────────────────────────────────────────────────
@@ -571,23 +610,28 @@ def exact_criteria(key, runs, total):
     if 'shape' in plan:
         for index, (payload, expected, run, actual) in enumerate(runs):
             if run['state'] != 'succeeded':
-                return stop(_failure(runs, index, 'اجرای برنامه با وضعیت «' + STATE_FA.get(run['state'], 'ناموفق') + '» پایان یافت.'))
+                return stop(_failure(runs, index, 'اجرای برنامه با وضعیت «' + STATE_FA.get(run['state'], 'ناموفق') + '» پایان یافت.', 'پیام خطای پایتون را در Output بخوان و اجرا را تا رسیدن به result.json درست کن.'))
             if actual is None:
-                return stop(_failure(runs, index, 'فایل result.json ساخته نشد یا خوانده نشد.'))
-            if not shape(actual, expected):
-                return stop(_failure(runs, index, 'ساختار یا نوع خروجی با قرارداد برابر نیست.'))
+                return stop(_failure(runs, index, 'فایل result.json ساخته نشد یا خوانده نشد.', 'نتیجه را با json.dump در فایل result.json بنویس؛ چاپ در ترمینال جای آن را نمی‌گیرد.'))
+            issue = contract_problem(actual, expected)
+            if issue:
+                return stop(_failure(runs, index, issue, SHAPE_HINT))
         out.append({'passed': True, 'detail': 'خروجی همهٔ ورودی‌ها ساختار قرارداد را دارد.', 'execution_state': 'succeeded'})
     if 'ordinary' in plan:
         ordinary = [item for item in enumerate(runs) if not boundary(item[1][0], item[1][1])]
+        if not ordinary:
+            return stop({'passed': False, 'detail': 'این معیار ورودی عادی برای آزمون ندارد؛ تعریف چالش ناقص است.', 'execution_state': 'succeeded'})
         for index, (payload, expected, run, actual) in ordinary:
             if not close(actual, expected):
-                return stop(_failure(runs, index, 'مقدارهای خروجی با پاسخ درست برابر نیست.'))
+                return stop(_failure(runs, index, value_problem(actual, expected) or 'مقدارهای خروجی با پاسخ درست برابر نیست.', VALUE_HINT))
         out.append({'passed': True, 'detail': 'محاسبهٔ همهٔ ورودی‌های عادی درست است.', 'execution_state': 'succeeded'})
     if 'boundary' in plan:
         edge = [item for item in enumerate(runs) if boundary(item[1][0], item[1][1])]
+        if not edge:
+            return stop({'passed': False, 'detail': 'این معیار ورودی مرزی برای آزمون ندارد؛ تعریف چالش ناقص است.', 'execution_state': 'succeeded'})
         for index, (payload, expected, run, actual) in edge:
             if not close(actual, expected):
-                return stop(_failure(runs, index, 'حالت مرزی یا ورودی نامعتبر درست مدیریت نشد.'))
+                return stop(_failure(runs, index, value_problem(actual, expected) or 'حالت مرزی یا ورودی نامعتبر درست مدیریت نشد.', EDGE_HINT))
         out.append({'passed': True, 'detail': 'حالت‌های مرزی و ورودی نامعتبر درست مدیریت شدند.', 'execution_state': 'succeeded'})
     if 'artifact' in plan:
         required = assessment.ARTIFACTS.get(key, [])
@@ -693,7 +737,7 @@ def clustering_criteria(key, runs, total):
             passed, label = score >= expected['threshold'], 'silhouette'
         details.append(label + ' ' + fa(round(score, 3)))
         if not passed:
-            out.append(_failure(runs, index, 'کیفیت خوشه‌بندی کافی نیست (' + label + ' ' + fa(round(score, 3)) + ').'))
+            out.append(_failure(runs, index, 'کیفیت خوشه‌بندی کافی نیست (' + label + ' ' + fa(round(score, 3)) + ').', 'ویژگی‌ها را قبل از محاسبهٔ فاصله مقیاس کن و تعداد خوشه را با k داده‌شده هماهنگ نگه دار.'))
             return _pending(out, total)
     out.append({'passed': True, 'detail': 'کیفیت خوشه‌بندی هر تقسیم: ' + '، '.join(details) + '.', 'execution_state': 'succeeded'})
     for index, (payload, expected, run, actual) in enumerate(runs):
@@ -702,7 +746,7 @@ def clustering_criteria(key, runs, total):
             counts[label] = counts.get(label, 0) + 1
         share = min(counts.values()) / len(actual['predictions'])
         if not 2 <= len(counts) <= expected['max_k'] or share < 0.05:
-            out.append(_failure(runs, index, 'خوشه‌ها نامتوازن یا خارج از بازهٔ مجازند.'))
+            out.append(_failure(runs, index, 'خوشه‌ها نامتوازن یا خارج از بازهٔ مجازند.', 'هیچ نمونه‌ای نباید بی‌برچسب بماند و هیچ خوشه‌ای نباید تقریباً خالی باشد.'))
             return _pending(out, total)
     out.append({'passed': True, 'detail': 'هیچ خوشه‌ای خالی یا ناچیز نیست.', 'execution_state': 'succeeded'})
     return _pending(out, total)
@@ -712,10 +756,10 @@ def pca_criteria(key, runs, total):
     out = []
     for index, (payload, expected, run, actual) in enumerate(runs):
         if run['state'] != 'succeeded':
-            out.append(_failure(runs, index, 'اجرای برنامه با وضعیت «' + STATE_FA.get(run['state'], 'ناموفق') + '» پایان یافت.'))
+            out.append(_failure(runs, index, 'اجرای برنامه با وضعیت «' + STATE_FA.get(run['state'], 'ناموفق') + '» پایان یافت.', 'پیام خطای پایتون را در Output بخوان.'))
             return _pending(out, total)
         if actual is None:
-            out.append(_failure(runs, index, 'فایل result.json ساخته نشد یا خوانده نشد.'))
+            out.append(_failure(runs, index, 'فایل result.json ساخته نشد یا خوانده نشد.', 'components و explained را با json.dump در result.json بنویس.'))
             return _pending(out, total)
         components, explained = actual.get('components'), actual.get('explained')
         width = len(expected['features'])
@@ -723,25 +767,104 @@ def pca_criteria(key, runs, total):
                 or len(components) != expected['components'] or len(explained) != expected['components'] \
                 or any(not isinstance(row, list) or len(row) != width or any(type(v) not in (int, float) for v in row) for row in components) \
                 or any(type(v) not in (int, float) or not 0 < v <= 1 for v in explained):
-            out.append(_failure(runs, index, 'ساختار explained و components با قرارداد برابر نیست.'))
+            out.append(_failure(runs, index, 'ساختار explained و components با قرارداد برابر نیست.', SHAPE_HINT))
             return _pending(out, total)
     out.append({'passed': True, 'detail': 'خروجی تحلیل مؤلفه‌های اصلی ساختار درست را دارد.', 'execution_state': 'succeeded'})
+    # The components have to be the data's own principal directions, not any
+    # orthonormal pair: the grader recomputes the correlation matrix, its
+    # eigenvalues and its top-k subspace, and compares the subspace (which is
+    # blind to the sign each solver picks) and the variance shares.
     for index, (payload, expected, run, actual) in enumerate(runs):
+        truth = _principal_axes(payload, expected['features'], expected['components'])
+        if truth is None:
+            continue
+        ratios, projector = truth
         covered = sum(actual['explained'])
         if covered < expected['coverage']:
             out.append(_failure(runs, index, 'مجموع واریانس توجیه‌شده ' + fa(round(covered, 3)) + ' است و حداقل ' + fa(expected['coverage']) + ' لازم است.'))
             return _pending(out, total)
-    out.append({'passed': True, 'detail': 'مؤلفه‌ها به‌اندازهٔ کافی از واریانس داده را نگه می‌دارند.', 'execution_state': 'succeeded'})
+        drift = max(abs(given - want) for given, want in zip(actual['explained'], ratios))
+        if drift > 0.02:
+            out.append(_failure(runs, index, 'سهم واریانس گزارش‌شده با سهم واقعی مؤلفه‌های اصلی برابر نیست (اختلاف تا ' + fa(round(drift, 3)) + ').', 'سهم هر مؤلفه را از نسبت مقدار ویژهٔ همان مؤلفه به مجموع مقدارهای ویژه حساب کن.'))
+            return _pending(out, total)
+        distance = _subspace_distance(actual['components'], projector)
+        if distance > 0.05:
+            out.append(_failure(runs, index, 'مؤلفه‌های گزارش‌شده زیرفضای مؤلفه‌های اصلی همین داده نیستند.', 'بردارهای ویژهٔ ماتریس کوواریانس را به ترتیب نزولی مقدار ویژه بردار؛ یک جفت بردار یکهٔ دلخواه جواب نیست.'))
+            return _pending(out, total)
+    out.append({'passed': True, 'detail': 'مؤلفه‌ها همان جهت‌های اصلی داده‌اند و سهم واریانس گزارش‌شده با سهم واقعی برابر است.', 'execution_state': 'succeeded'})
     for index, (payload, expected, run, actual) in enumerate(runs):
         rows_ = actual['components']
         norms = [math.sqrt(sum(v * v for v in row)) for row in rows_]
         dots = [abs(sum(a * b for a, b in zip(rows_[i], rows_[j])))
                 for i in range(len(rows_)) for j in range(i + 1, len(rows_))]
         if any(abs(n - 1) > 0.02 for n in norms) or any(d > 0.02 for d in dots):
-            out.append(_failure(runs, index, 'مؤلفه‌ها یکه و متعامد نیستند.'))
+            out.append(_failure(runs, index, 'مؤلفه‌ها یکه و متعامد نیستند.', 'هر مؤلفه را بر طولش تقسیم کن؛ دو مؤلفه نباید هم‌جهت باشند.'))
             return _pending(out, total)
     out.append({'passed': True, 'detail': 'مؤلفه‌ها یکه و متعامدند.', 'execution_state': 'succeeded'})
     return _pending(out, total)
+
+
+def _standardised(records, features):
+    """The z-scored feature matrix the PCA contract asks for."""
+    matrix = [[float(row[name]) for name in features] for row in records]
+    width = len(features)
+    columns = [[row[c] for row in matrix] for c in range(width)]
+    centres = [sum(column) / len(column) for column in columns]
+    spreads = [math.sqrt(sum((value - centre) ** 2 for value in column) / len(column)) or 1.0
+               for column, centre in zip(columns, centres)]
+    return [[(row[c] - centres[c]) / spreads[c] for c in range(width)] for row in matrix]
+
+
+def _eigen_symmetric(matrix):
+    """Eigenvalues and eigenvectors of a small symmetric matrix, by Jacobi rotations."""
+    size = len(matrix)
+    work = [row[:] for row in matrix]
+    vectors = [[1.0 if i == j else 0.0 for j in range(size)] for i in range(size)]
+    for _ in range(100):
+        off = math.sqrt(sum(work[i][j] ** 2 for i in range(size) for j in range(size) if i != j))
+        if off < 1e-12:
+            break
+        for p in range(size - 1):
+            for q in range(p + 1, size):
+                if abs(work[p][q]) < 1e-15:
+                    continue
+                theta = (work[q][q] - work[p][p]) / (2 * work[p][q])
+                turn = (1.0 if theta >= 0 else -1.0) / (abs(theta) + math.sqrt(theta * theta + 1))
+                cosine = 1 / math.sqrt(turn * turn + 1)
+                sine = turn * cosine
+                for k in range(size):
+                    left, right = work[k][p], work[k][q]
+                    work[k][p], work[k][q] = cosine * left - sine * right, sine * left + cosine * right
+                for k in range(size):
+                    top, bottom = work[p][k], work[q][k]
+                    work[p][k], work[q][k] = cosine * top - sine * bottom, sine * top + cosine * bottom
+                for k in range(size):
+                    left, right = vectors[k][p], vectors[k][q]
+                    vectors[k][p], vectors[k][q] = cosine * left - sine * right, sine * left + cosine * right
+    return [work[i][i] for i in range(size)], [[vectors[i][j] for i in range(size)] for j in range(size)]
+
+
+def _principal_axes(payload, features, count):
+    """The true variance shares and the projector onto the top-k principal subspace."""
+    records = payload.get('data') or []
+    if len(records) < 2:
+        return None
+    matrix = _standardised(records, features)
+    width = len(features)
+    covariance = [[sum(row[i] * row[j] for row in matrix) / (len(matrix) - 1) for j in range(width)] for i in range(width)]
+    values, vectors = _eigen_symmetric(covariance)
+    order = sorted(range(width), key=lambda index: values[index], reverse=True)
+    total = sum(values[index] for index in order)
+    if total <= 0:
+        return None
+    ratios = [values[index] / total for index in order[:count]]
+    return ratios, [vectors[index] for index in order[:count]]
+
+
+def _subspace_distance(components, projector):
+    """How far two orthonormal frames are apart, ignoring the sign of each vector."""
+    return math.sqrt(sum((sum(a * b for a, b in zip(given, truth)) ** 2 - (1.0 if i == j else 0.0)) ** 2
+                         for i, given in enumerate(components) for j, truth in enumerate(projector)))
 
 
 def anomaly_criteria(key, runs, total):
@@ -758,7 +881,7 @@ def anomaly_criteria(key, runs, total):
             out.append(_failure(runs, index, issue))
             return _pending(out, total)
         if any(v not in (0, 1) for v in actual['predictions']):
-            out.append(_failure(runs, index, 'برچسب ناهنجاری باید صفر یا یک باشد.'))
+            out.append(_failure(runs, index, 'برچسب ناهنجاری باید صفر یا یک باشد.', 'برای هر نمونه فقط ۰ (عادی) یا ۱ (ناهنجار) برگردان.'))
             return _pending(out, total)
     out.append({'passed': True, 'detail': 'خروجی برای هر نمونه یک برچسب صفر یا یک دارد.', 'execution_state': 'succeeded'})
     for index, (payload, expected, run, actual) in enumerate(runs):
@@ -768,13 +891,13 @@ def anomaly_criteria(key, runs, total):
         fn = sum(1 for a, b in zip(predicted, truth) if a == 0 and b == 1)
         f1 = 2 * tp / (2 * tp + fp + fn) if 2 * tp + fp + fn else 0.0
         if f1 < expected['f1']:
-            out.append(_failure(runs, index, 'F1 ناهنجاری ' + fa(round(f1, 3)) + ' است و حداقل ' + fa(expected['f1']) + ' لازم است.'))
+            out.append(_failure(runs, index, 'F1 ناهنجاری ' + fa(round(f1, 3)) + ' است و حداقل ' + fa(expected['f1']) + ' لازم است.', 'آستانه را طوری انتخاب کن که هم ناهنجاری‌ها پیدا شوند و هم هشدارها محدود بمانند.'))
             return _pending(out, total)
     out.append({'passed': True, 'detail': 'ناهنجاری‌ها با F1 کافی شناسایی شدند.', 'execution_state': 'succeeded'})
     for index, (payload, expected, run, actual) in enumerate(runs):
         rate = sum(actual['predictions']) / len(actual['predictions'])
         if rate > expected['rate']:
-            out.append(_failure(runs, index, 'نرخ هشدار ' + fa(round(rate, 3)) + ' از سقف ' + fa(expected['rate']) + ' بیشتر است.'))
+            out.append(_failure(runs, index, 'نرخ هشدار ' + fa(round(rate, 3)) + ' از سقف ' + fa(expected['rate']) + ' بیشتر است.', 'آستانهٔ هشدار را بالاتر ببر تا فقط نمونه‌های دور از الگوی عادی علامت بخورند.'))
             return _pending(out, total)
     out.append({'passed': True, 'detail': 'هشدارها به بخش کوچکی از داده محدود ماندند.', 'execution_state': 'succeeded'})
     return _pending(out, total)
@@ -803,13 +926,13 @@ def rules_criteria(key, runs, total):
         match = next((rule for rule in actual['rules']
                       if rule['antecedent'] == top['antecedent'] and rule['consequent'] == top['consequent']), None)
         if not match or abs(match['support'] - top['support']) > 0.02 or abs(match['confidence'] - top['confidence']) > 0.02:
-            out.append(_failure(runs, index, 'قاعدهٔ غالب با support و confidence درست گزارش نشد.'))
+            out.append(_failure(runs, index, 'قاعدهٔ غالب با support و confidence درست گزارش نشد.', 'support و confidence را از روی همان سبدهای درخواست حساب کن، نه از نمونهٔ راهنما.'))
             return _pending(out, total)
     out.append({'passed': True, 'detail': 'قاعدهٔ غالب با پشتیبانی و اطمینان درست گزارش شد.', 'execution_state': 'succeeded'})
     for index, (payload, expected, run, actual) in enumerate(runs):
         if any(not 0 <= rule['support'] <= 1 or not 0 <= rule['confidence'] <= 1 for rule in actual['rules']) \
                 or any(rule['support'] < payload['min_support'] - 0.02 for rule in actual['rules']):
-            out.append(_failure(runs, index, 'قاعده‌ای خارج از بازهٔ مجاز یا زیر آستانهٔ پشتیبانی گزارش شد.'))
+            out.append(_failure(runs, index, 'قاعده‌ای خارج از بازهٔ مجاز یا زیر آستانهٔ پشتیبانی گزارش شد.', 'قاعده‌های زیر min_support را حذف کن و support و confidence را بین صفر و یک نگه دار.'))
             return _pending(out, total)
     out.append({'passed': True, 'detail': 'همهٔ قواعد در بازهٔ معتبر و بالای آستانهٔ پشتیبانی‌اند.', 'execution_state': 'succeeded'})
     return _pending(out, total)
@@ -854,6 +977,23 @@ def grade(job, execute, image, cancelled):
         return {'state': 'infrastructure_error', 'stdout': '', 'stderr': 'Curriculum version mismatch.', 'files': {}}
     definition = next(item for item in definitions() if item['key'] == spec['key'])
     criteria = definition['criteria']
+
+    def refusal(message, hint):
+        """A run the project's own file never allowed: the report still names the criteria.
+
+        The first criterion carries the reason and the rest stay unproven, so the
+        panel shows the same challenge list it shows for any other failure
+        instead of an empty report.
+        """
+        checks = [{'id': 'c1', 'order': 1, 'name': criteria[0], 'passed': False,
+                   'execution_state': 'program_error', 'detail': message, 'hint': hint}]
+        checks += [{'id': 'c' + str(index + 2), 'order': index + 2, 'name': name,
+                    'passed': None, 'execution_state': 'pending', 'detail': ''}
+                   for index, name in enumerate(criteria[1:])]
+        return {'state': 'program_error', 'stdout': '', 'stderr': message, 'files': {},
+                'assessment': {'key': spec['key'], 'version': spec['version'], 'passed': False,
+                               'met': 0, 'total': len(checks), 'checks': checks}}
+
     # A project whose catalogue entry declares a notebook is graded on that
     # notebook, never on a main.py that may not even exist. An unreadable
     # notebook is a real error the learner can fix, not an infrastructure one.
@@ -862,10 +1002,12 @@ def grade(job, execute, image, cancelled):
     program = None
     if isinstance(notebook_path, str) and notebook_path:
         if notebook_path not in job['files']:
-            return {'state': 'program_error', 'stdout': '', 'stderr': 'فایل نوتبوک پروژه پیدا نشد؛ آن را ذخیره کن و دوباره ارزیابی کن.', 'files': {}}
+            return refusal('فایل نوتبوک پروژه پیدا نشد؛ آن را ذخیره کن و دوباره ارزیابی کن.',
+                           'نوتبوک پروژه (' + notebook_path + ') را باز کن، سلول‌ها را ذخیره کن و دوباره ارزیابی را بزن.')
         program = notebook_source(job['files'], notebook_path)
         if program is None:
-            return {'state': 'program_error', 'stdout': '', 'stderr': 'فایل نوتبوک قابل خواندن نیست؛ آن را ذخیره کن و دوباره ارزیابی کن.', 'files': {}}
+            return refusal('فایل نوتبوک قابل خواندن نیست؛ آن را ذخیره کن و دوباره ارزیابی کن.',
+                           'فایل نوتبوک باید JSON معتبر با فهرست cells باشد؛ آن را از پنل باز و ذخیره کن.')
     seed = int(hashlib.sha256(job['id'].encode()).hexdigest()[:16], 16)
     started = time.monotonic()
     runs, last = [], None
@@ -904,8 +1046,12 @@ def grade(job, execute, image, cancelled):
     evaluate = EVALUATORS[assessment.FAMILY.get(spec['key'], 'supervised' if spec['key'] in MODEL_KEYS else 'exact')]
     verdicts = evaluate(spec['key'], runs, len(criteria))
     checks = [{'id': 'c' + str(index + 1), 'order': index + 1, 'name': criteria[index],
-               'passed': verdict['passed'], 'execution_state': verdict['execution_state'], 'detail': verdict['detail']}
+               'passed': verdict['passed'], 'execution_state': verdict['execution_state'], 'detail': verdict['detail'],
+               **({'hint': verdict['hint']} if verdict.get('hint') else {})}
               for index, verdict in enumerate(verdicts)]
+    # The share of the challenge's own criteria that were proven, not a score
+    # invented from the failed one: a criterion after a failure stays unproven.
+    met = sum(1 for check in checks if check['passed'] is True)
     return {'state': 'succeeded', 'stdout': (last or {}).get('stdout', ''), 'stderr': (last or {}).get('stderr', ''),
             'files': {k: v for k, v in (last or {}).get('files', {}).items()
                       # The image projects write into the workspace's own image
@@ -913,4 +1059,5 @@ def grade(job, execute, image, cancelled):
                       if k in ('result.json', 'chart.png', 'cleaned.csv', 'model.json', 'report.md')
                       or k.startswith('outputs/images/')},
             'assessment': {'key': spec['key'], 'version': spec['version'],
-                           'passed': bool(checks) and all(check['passed'] is True for check in checks), 'checks': checks}}
+                           'passed': bool(checks) and all(check['passed'] is True for check in checks),
+                           'met': met, 'total': len(checks), 'checks': checks}}

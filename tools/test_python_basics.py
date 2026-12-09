@@ -43,7 +43,7 @@ class BeginnerContentTests(unittest.TestCase):
         cases = grading.cases('py-hello', 1)
         broken = [{'name': 'x'}, {'message': 'wrong'}]
         runs = [(cases[0][0], cases[0][1], {'state': 'succeeded', 'stdout': '', 'stderr': '', 'files': {'result.json': grading.pack('{}')}}, {})]
-        checks = grading.beginner_criteria('py-hello', runs, 3)
+        checks = grading.exact_criteria('py-hello', runs, 3)
         self.assertFalse(checks[0]['passed'])
         self.assertEqual([check['passed'] for check in checks[1:]], [None, None])
 

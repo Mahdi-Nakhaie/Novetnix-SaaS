@@ -367,9 +367,9 @@ function boot(opts = {}) {
        concurrency: {active: 0, limit: 3}, projects: {active: 1, archived: 0, total: 1, limit: 10}, run_budget: {limit: 50, used: 1, remaining: 49, reset_at: null}, plan_status: {read_only: false}},
      projects: {open: 1, limit: 10}, multi_file: {granted: true, limit: null, files: 1, multi_file: false, blocked: false}, plan_status: {read_only: false},
      challenge: {key: 'py-hello', title: 'چالش نمونه', xp: 25, completed: false, collected_xp: 0, total_xp: 0, criteria: [
-       {id: 'c1', order: 1, title: 'ساختار و نوع خروجی با قرارداد چالش برابر است.'},
-       {id: 'c2', order: 2, title: 'محاسبه برای همهٔ ورودی‌های عادی درست است.'},
-       {id: 'c3', order: 3, title: 'حالت‌های مرزی و ورودی نامعتبر درست مدیریت می‌شوند.'},
+       {id: 'c1', order: 1, title: 'خروجی فقط کلید message را با مقدار متنی دارد.'},
+       {id: 'c2', order: 2, title: 'برای هر نام معتبر، پیام «سلام، <نام>!» با نام بدون فاصلهٔ دو طرف ساخته می‌شود.'},
+       {id: 'c3', order: 3, title: 'نام خالی یا فقط فاصله، به‌جای پیام ناقص، «دوست» را در پیام می‌گذارد.'},
      ]}};
   async function fetch(url, init) {
     calls.push({url, body: init && init.body});

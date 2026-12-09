@@ -26,9 +26,9 @@ const q = (h, selector) => h.root.querySelector(selector);
       if (/\/workspace\/run-state/.test(url)) return {body: {
         state: 'succeeded', stdout: 'ok\n', stderr: '', exit_code: 0, local_id: 9,
         assessment: {passed: false, version: 'v', key: 'py-hello', xp: 25, claimable: false, claimed: false, checks: [
-          {id: 'c1', order: 1, name: 'ساختار و نوع خروجی با قرارداد چالش برابر است.', passed: true, execution_state: 'succeeded', detail: 'خروجی همهٔ ورودی‌ها ساختار قرارداد را دارد.'},
-          {id: 'c2', order: 2, name: 'محاسبه برای همهٔ ورودی‌های عادی درست است.', passed: false, execution_state: 'succeeded', detail: 'ورودی ۲: مقدارهای خروجی با پاسخ درست برابر نیست.'},
-          {id: 'c3', order: 3, name: 'حالت‌های مرزی و ورودی نامعتبر درست مدیریت می‌شوند.', passed: null, execution_state: 'pending', detail: ''},
+          {id: 'c1', order: 1, name: 'خروجی فقط کلید message را با مقدار متنی دارد.', passed: true, execution_state: 'succeeded', detail: 'خروجی همهٔ ورودی‌ها ساختار قرارداد را دارد.'},
+          {id: 'c2', order: 2, name: 'برای هر نام معتبر، پیام «سلام، <نام>!» با نام بدون فاصلهٔ دو طرف ساخته می‌شود.', passed: false, execution_state: 'succeeded', detail: 'ورودی ۲: مقدارهای خروجی با پاسخ درست برابر نیست.'},
+          {id: 'c3', order: 3, name: 'نام خالی یا فقط فاصله، به‌جای پیام ناقص، «دوست» را در پیام می‌گذارد.', passed: null, execution_state: 'pending', detail: ''},
         ]},
       }};
       if (/\/workspace\/run(\?|$)/.test(url)) return {body: {local_id: 9}};
@@ -44,7 +44,7 @@ const q = (h, selector) => h.root.querySelector(selector);
     // none of them is already dressed as a success.
     assert.strictEqual(dialog.open, true, 'the evaluation dialog opens on the click');
     assert.strictEqual(steps.length, 3, 'one step per catalogue criterion');
-    assert.ok(steps[0].textContent.includes('ساختار و نوع خروجی'), 'the first criterion keeps its real name');
+    assert.ok(steps[0].textContent.includes('خروجی فقط کلید message'), 'the first criterion keeps its real name');
     assert.deepStrictEqual(steps.map(step => step.dataset.state), ['pending', 'pending', 'pending'], 'every step starts neutral');
     await drain();
     await sleep(260); await drain(); await sleep(260); await drain(); await sleep(260); await drain();
@@ -64,9 +64,9 @@ const q = (h, selector) => h.root.querySelector(selector);
       if (/\/workspace\/run-state/.test(url)) return {body: {
         state: 'succeeded', stdout: '', stderr: '', exit_code: 0, local_id: 12,
         assessment: {passed: true, version: 'v', key: 'py-hello', xp: 25, claimable: true, claimed: false, checks: [
-          {id: 'c1', order: 1, name: 'ساختار و نوع خروجی با قرارداد چالش برابر است.', passed: true, execution_state: 'succeeded', detail: ''},
-          {id: 'c2', order: 2, name: 'محاسبه برای همهٔ ورودی‌های عادی درست است.', passed: true, execution_state: 'succeeded', detail: ''},
-          {id: 'c3', order: 3, name: 'حالت‌های مرزی و ورودی نامعتبر درست مدیریت می‌شوند.', passed: true, execution_state: 'succeeded', detail: ''},
+          {id: 'c1', order: 1, name: 'خروجی فقط کلید message را با مقدار متنی دارد.', passed: true, execution_state: 'succeeded', detail: ''},
+          {id: 'c2', order: 2, name: 'برای هر نام معتبر، پیام «سلام، <نام>!» با نام بدون فاصلهٔ دو طرف ساخته می‌شود.', passed: true, execution_state: 'succeeded', detail: ''},
+          {id: 'c3', order: 3, name: 'نام خالی یا فقط فاصله، به‌جای پیام ناقص، «دوست» را در پیام می‌گذارد.', passed: true, execution_state: 'succeeded', detail: ''},
         ]},
       }};
       if (/\/workspace\/run(\?|$)/.test(url)) return {body: {local_id: 12}};

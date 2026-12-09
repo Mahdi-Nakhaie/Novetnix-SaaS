@@ -210,6 +210,173 @@ class ReferenceTests(unittest.TestCase):
             # which is still a refusal, not a pass.
             self.assertFalse(result.get('assessment', {}).get('passed'))
 
+    # ── the engine's own contract ──────────────────────────────────────────
+    def grade_source(self, key, source):
+        definition = next(item for item in grading.definitions() if item['key'] == key)
+        notebook = definition.get('starter_notebook') or {}
+        path = notebook.get('path') if notebook.get('path') else 'main.py'
+        files = {path: grading.pack(notebook_document(source))} if path.endswith('.ipynb') else {path: grading.pack(source)}
+        return grading.grade({'id': key, 'files': files, 'assessment': {'key': key, 'version': grading.version()}},
+                             reference_executor, None, lambda: False)
+
+    def test_no_two_projects_share_a_criteria_list(self):
+        # The same rubric on two different problems is the thing this engine
+        # exists to avoid: every project states its own contract, its own
+        # computation and its own invalid-input rule.
+        seen = {}
+        for definition in grading.definitions():
+            key = tuple(definition['criteria'])
+            self.assertNotIn(key, seen, definition['key'] + ' repeats the criteria of ' + seen.get(key, ''))
+            seen[key] = definition['key']
+            self.assertEqual(len(set(definition['criteria'])), len(definition['criteria']), definition['key'])
+
+    def test_every_project_names_the_criteria_it_actually_runs(self):
+        # The panel shows the catalogue sentence next to the server's verdict,
+        # so the number and the order of the two lists have to be the same.
+        for definition in grading.definitions():
+            key = definition['key']
+            wrong = lambda job, image, cancelled: {'state': 'succeeded', 'stdout': '', 'stderr': '',
+                                                   'files': {'result.json': grading.pack('{}')}}
+            result = grading.grade({'id': key, 'files': {k: v for k, v in self.entry_files(definition).items()},
+                                    'assessment': {'key': key, 'version': grading.version()}}, wrong, None, lambda: False)
+            checks = result['assessment']['checks']
+            self.assertEqual([check['name'] for check in checks], definition['criteria'], key)
+            self.assertEqual(result['assessment']['total'], len(definition['criteria']), key)
+            self.assertEqual(result['assessment']['met'], 0, key)
+
+    def entry_files(self, definition):
+        """The file a project is graded on, with an empty but readable answer."""
+        notebook = definition.get('starter_notebook') or {}
+        if notebook.get('path'):
+            return {notebook['path']: grading.pack(notebook_document(''))}
+        return {'main.py': grading.pack('')}
+
+    def test_every_exact_project_has_an_ordinary_and_an_edge_case(self):
+        # A bucket with no case would mark its criterion passed without testing
+        # anything, which is a free score the challenge never earned.
+        for definition in grading.definitions():
+            key = definition['key']
+            family = assessment.FAMILY.get(key) or ('supervised' if key in grading.MODEL_KEYS else 'exact')
+            if family not in ('exact', 'artifact'):
+                continue
+            cases = grading.cases(key, 123)
+            ordinary = [item for item in cases if not grading.boundary(item[0], item[1])]
+            edge = [item for item in cases if grading.boundary(item[0], item[1])]
+            self.assertTrue(ordinary, key + ' has no ordinary case')
+            self.assertTrue(edge, key + ' has no edge case')
+
+    def test_a_negative_number_is_data_not_an_edge(self):
+        # A sub-zero temperature or an overdue task is ordinary arithmetic; if it
+        # were filed as an edge, the ordinary criterion would test nothing.
+        self.assertFalse(grading.boundary({'value': -40, 'unit': 'C'}, {'value': -40}))
+        self.assertTrue(grading.boundary({'value': 0}, {'value': 32}))
+        self.assertTrue(grading.boundary({'items': []}, {'items': []}))
+        self.assertTrue(grading.boundary({'name': '  '}, {'message': 'x'}))
+        self.assertTrue(grading.boundary({'value': None}, {'value': 0}))
+
+    def test_a_hardcoded_sample_answer_fails(self):
+        # The catalogue's example is public; printing it back is not a solution.
+        example = next(item for item in grading.definitions() if item['key'] == 'py-hello')['example']['output']
+        source = ("import json\nfrom pathlib import Path\n"
+                  "Path('result.json').write_text(json.dumps(" + repr(example).replace("'", '"') + ", ensure_ascii=False))\n")
+        result = self.grade_source('py-hello', source)
+        self.assertFalse(result['assessment']['passed'])
+        # The shape of the sample answer is right, so the contract criterion
+        # passes and the values criterion is the one that refuses it.
+        self.assertTrue(result['assessment']['checks'][0]['passed'])
+        self.assertFalse(result['assessment']['checks'][1]['passed'])
+
+    def test_a_partial_answer_fails_on_the_edge_criterion_only(self):
+        # The receipt is computed for ordinary quantities but a zero quantity is
+        # answered with a price instead of zero: the arithmetic criterion passes,
+        # the edge criterion is the one that stops the report.
+        source = '''import json
+from pathlib import Path
+
+def solve(data):
+    return {'total': round(data['price'] * max(1, data['quantity']), 2)}
+
+if __name__ == '__main__':
+    Path('result.json').write_text(json.dumps(solve(json.loads(Path('request.json').read_text()))))
+'''
+        result = self.grade_source('py-receipt', source)
+        checks = result['assessment']['checks']
+        self.assertFalse(result['assessment']['passed'])
+        self.assertEqual([check['passed'] for check in checks], [True, True, False])
+        self.assertIn('total', checks[2]['detail'])
+        self.assertTrue(checks[2].get('hint'))
+
+    def test_fake_principal_components_are_refused(self):
+        # Any orthonormal pair with a self-reported variance share used to pass.
+        source = '''import json
+from pathlib import Path
+
+def solve(data):
+    width, count = len(data['features']), int(data['components'])
+    return {'components': [[1.0 if i == j else 0.0 for j in range(width)] for i in range(count)],
+            'explained': [1.0 / count] * count}
+
+if __name__ == '__main__':
+    Path('result.json').write_text(json.dumps(solve(json.loads(Path('request.json').read_text()))))
+'''
+        result = self.grade_source('ml-pca-housing', source)
+        self.assertFalse(result['assessment']['passed'])
+        self.assertEqual([check['passed'] for check in result['assessment']['checks']], [True, False, None])
+
+    def test_an_untrained_model_does_not_pass(self):
+        # A constant answer has the contracted shape and no learning behind it:
+        # the shape criterion passes and the quality criterion is what refuses.
+        constant = '''import json
+from pathlib import Path
+
+def solve(data):
+    return {'predictions': [0 for _ in data.get('data', data.get('test', []))]}
+
+if __name__ == '__main__':
+    Path('result.json').write_text(json.dumps(solve(json.loads(Path('request.json').read_text()))))
+'''
+        mean = '''import json
+from pathlib import Path
+
+def solve(data):
+    values = [float(row[data['target']]) for row in data['train']]
+    centre = sum(values) / len(values)
+    return {'predictions': [centre for _ in data['test']]}
+
+if __name__ == '__main__':
+    Path('result.json').write_text(json.dumps(solve(json.loads(Path('request.json').read_text()))))
+'''
+        majority = '''import json
+from collections import Counter
+from pathlib import Path
+
+def solve(data):
+    label = Counter(row[data['target']] for row in data['train']).most_common(1)[0][0]
+    return {'predictions': [label for _ in data['test']]}
+
+if __name__ == '__main__':
+    Path('result.json').write_text(json.dumps(solve(json.loads(Path('request.json').read_text()))))
+'''
+        for key, source in (('housing', mean), ('iris', majority), ('ml-customer-segments', constant)):
+            with self.subTest(project=key):
+                result = self.grade_source(key, source)
+                self.assertFalse(result['assessment']['passed'], key)
+                self.assertTrue(result['assessment']['checks'][0]['passed'], key)
+                self.assertFalse(result['assessment']['checks'][1]['passed'], key)
+
+    def test_a_notebook_without_a_solution_is_not_graded_as_a_pass(self):
+        # The last cell writing result.json by hand must not stand in for the
+        # notebook's own code: the grader calls solve() on the joined cells.
+        source = '''import json
+from pathlib import Path
+Path('result.json').write_text(json.dumps({'predictions': []}))
+'''
+        result = self.grade_source('housing', source)
+        self.assertFalse(result['assessment']['passed'])
+        first = result['assessment']['checks'][0]
+        self.assertFalse(first['passed'])
+        self.assertEqual(first['execution_state'], 'program_error')
+
 
 @unittest.skipUnless(PHP, 'PHP unavailable')
 class PlanPolicyTests(unittest.TestCase):

@@ -5646,12 +5646,19 @@
       list.append(item);
     });
   }
-  function stepState(step, state, detail) {
+  function stepState(step, state, detail, hint) {
     step.dataset.state = state;
     const icon = step.querySelector('.ws-step__icon');
     icon.textContent = state === 'passed' ? '✓' : state === 'failed' ? '✕' : '';
     const line = step.querySelector('.ws-step__detail');
     line.textContent = detail || '';
+    let advice = step.querySelector('.ws-step__hint');
+    if (hint) {
+      if (!advice) { advice = document.createElement('p'); advice.className = 'ws-step__hint'; line.after(advice); }
+      advice.textContent = hint;
+    } else if (advice) {
+      advice.remove();
+    }
   }
   function evalButtons() {
     return {
@@ -5683,9 +5690,9 @@
       if (!check) { stepState(steps[index], 'pending', 'این معیار اجرا نشد.'); continue; }
       stepState(steps[index], 'running', 'در حال اجرا…');
       await wait(160);
-      if (check.passed === true) stepState(steps[index], 'passed', check.detail || 'معیار برقرار است.');
-      else if (check.passed === false) { stepState(steps[index], 'failed', check.detail || 'این معیار برقرار نشد.'); return; }
-      else { stepState(steps[index], 'pending', check.detail || 'این معیار اجرا نشد.'); return; }
+      if (check.passed === true) stepState(steps[index], 'passed', check.detail || 'معیار برقرار است.', '');
+      else if (check.passed === false) { stepState(steps[index], 'failed', check.detail || 'این معیار برقرار نشد.', check.hint || ''); return; }
+      else { stepState(steps[index], 'pending', check.detail || 'این معیار اجرا نشد.', ''); return; }
     }
   }
   async function presentAssessment(assessment) {
@@ -5695,9 +5702,12 @@
     await revealChecks(assessment);
     const passed = assessment.passed === true;
     const xp = Number(assessment.xp || 0);
+    const total = typeof assessment.total === 'number' ? assessment.total : 0;
+    const met = typeof assessment.met === 'number' ? assessment.met : 0;
     ui.result.hidden = false;
     ui.result.dataset.state = passed ? 'passed' : 'failed';
-    ui.verdict.textContent = passed ? 'همهٔ معیارهای این چالش برقرار شدند.' : 'ارزیابی در معیار ناموفق متوقف شد؛ بقیهٔ معیارها اجرا نشدند.';
+    const share = total ? ' (' + fa(met) + ' از ' + fa(total) + ' معیار برقرار شد)' : '';
+    ui.verdict.textContent = (passed ? 'همهٔ معیارهای این چالش برقرار شدند.' : 'ارزیابی در معیار ناموفق متوقف شد؛ بقیهٔ معیارها اجرا نشدند.') + share;
     if (passed) {
       ui.xp.textContent = assessment.claimed ? 'امتیاز این چالش قبلاً ثبت شده است و دوباره تخصیص نمی‌یابد.' : 'جایزهٔ این چالش ' + fa(xp) + ' XP است.';
     } else {
