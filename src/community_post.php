@@ -119,7 +119,7 @@ function community_thread_hydrate(array $rows, ?array $viewer, bool $withReplies
     if ($withReplies) {
         foreach (community_feed_id_chunks($ids) as $chunk) {
             $marks=community_feed_in_placeholders($chunk);
-            $rowsForPage=q("SELECT r.id,r.parent_id,r.user_id,r.body,r.created_at,r.updated_at,u.name,u.profile_image FROM community_replies r JOIN users u ON u.id=r.user_id WHERE r.parent_id IN ($marks) AND r.deleted_at IS NULL ORDER BY r.id ASC",$chunk)->fetchAll();
+            $rowsForPage=q("SELECT r.id,r.parent_id,r.user_id,r.body,r.created_at,r.updated_at,r.deleted_at,u.name,u.profile_image FROM community_replies r JOIN users u ON u.id=r.user_id WHERE r.parent_id IN ($marks) AND r.deleted_at IS NULL ORDER BY r.id ASC",$chunk)->fetchAll();
             foreach ($rowsForPage as $reply) $firstReplies[(int)$reply['parent_id']][]=$reply;
         }
     }
@@ -231,7 +231,7 @@ function community_comment_add(int $userId, int $postId, ?int $parentId, string 
 
     q('INSERT INTO community_replies(post_id,user_id,body,parent_id) VALUES (?,?,?,?)',[$postId,$userId,$body,$parent!==null ? (int)$parent['id'] : null]);
     $id=(int)db()->lastInsertId();
-    $row=q('SELECT r.id,r.parent_id,r.user_id,r.body,r.created_at,r.updated_at,u.name,u.profile_image FROM community_replies r JOIN users u ON u.id=r.user_id WHERE r.id=?',[$id])->fetch();
+    $row=q('SELECT r.id,r.parent_id,r.user_id,r.body,r.created_at,r.updated_at,r.deleted_at,u.name,u.profile_image FROM community_replies r JOIN users u ON u.id=r.user_id WHERE r.id=?',[$id])->fetch();
     $shaped=$parent!==null
         ? community_thread_reply_shape($row,$userId,false)
         : community_thread_hydrate([$row],['id'=>$userId,'role'=>'student'],false)[0];
@@ -254,7 +254,7 @@ function community_comment_edit(int $userId, int $commentId, string $body): arra
     if ((int)$row['user_id']!==$userId) throw new CommunityThreadError('فقط نویسندهٔ همین نظر می‌تواند آن را ویرایش کند.',403);
     if ($row['deleted_at']!==null) throw new CommunityThreadError('این نظر حذف شده و ویرایش نمی‌شود.',410);
     q("UPDATE community_replies SET body=?, updated_at=COALESCE(updated_at,?) WHERE id=?",[$body,gmdate('Y-m-d H:i:s'),$commentId]);
-    return q('SELECT r.id,r.parent_id,r.user_id,r.body,r.created_at,r.updated_at,u.name,u.profile_image FROM community_replies r JOIN users u ON u.id=r.user_id WHERE r.id=?',[$commentId])->fetch();
+    return q('SELECT r.id,r.parent_id,r.user_id,r.body,r.created_at,r.updated_at,r.deleted_at,u.name,u.profile_image FROM community_replies r JOIN users u ON u.id=r.user_id WHERE r.id=?',[$commentId])->fetch();
 }
 
 /**

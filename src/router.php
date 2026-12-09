@@ -8,6 +8,7 @@ require_once __DIR__.'/workspace_views.php';
 require_once __DIR__.'/darycheh_views.php';
 require_once __DIR__.'/design_system_views.php';
 require_once __DIR__.'/community_views.php';
+require_once __DIR__.'/community_shared.php';
 require_once __DIR__.'/community_feed.php';
 require_once __DIR__.'/community_feed_views.php';
 require_once __DIR__.'/community_post.php';

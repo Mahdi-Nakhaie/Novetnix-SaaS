@@ -14,6 +14,7 @@ define('ROOT', getenv('APP_ROOT') ?: '/var/www/noventix');
 putenv('DB_DSN=sqlite:'.(getenv('COMMUNITY_DB') ?: '/tmp/nv-community/db.sqlite'));
 require ROOT.'/src/app.php';
 require_once ROOT.'/src/views.php';
+require_once ROOT.'/src/community_shared.php';
 require_once ROOT.'/src/community_views.php';
 
 $pass=0; $fail=0;

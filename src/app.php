@@ -31,6 +31,7 @@ require_once __DIR__.'/course_page_views.php';
 require_once __DIR__.'/messaging.php';
 require_once __DIR__.'/support.php';
 require_once __DIR__.'/support_api.php';
+require_once __DIR__.'/community_shared.php';
 require_once __DIR__.'/community_feed.php';
 require_once __DIR__.'/community_post.php';
 require_once __DIR__.'/profile_views.php';
