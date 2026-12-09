@@ -219,6 +219,17 @@ echo "\nthe card carries the author, the date and the real counters\n";
     $likedHtml=community_feed_card(community_feed_hydrate([$row],(int)$viewer)[0],$viewerRow,'community/feed');
     ok(str_contains($likedHtml,'aria-pressed="false"'),'the like button states its current position');
     ok(str_contains($likedHtml,'value="community/feed"'),'a like returns to the feed it was pressed on');
+    // The viewer already follows $authorA from the following-tab block, so the
+    // follow control is checked on a third author and on the viewer's own post.
+    $strangerAuthor=make_user('نویسندهٔ تازه');
+    $strangerPost=make_post($strangerAuthor,'پست نویسندهٔ تازه','متن',hours_ago(1));
+    $strangerRow=q('SELECT p.id,p.user_id,p.title,p.body,p.created_at,p.kind,p.category,u.name,u.phone,u.profile_image FROM community_posts p JOIN users u ON u.id=p.user_id WHERE p.id=?',[$strangerPost])->fetch();
+    $strangerHtml=community_feed_card(community_feed_hydrate([$strangerRow],(int)$viewer)[0],$viewerRow,'community/feed');
+    ok(str_contains($strangerHtml,'cf-action--follow'),'a member can follow an author they do not follow yet');
+    $ownPost=make_post($viewer,'پست خودم','متن',hours_ago(1));
+    $ownRow=q('SELECT p.id,p.user_id,p.title,p.body,p.created_at,p.kind,p.category,u.name,u.phone,u.profile_image FROM community_posts p JOIN users u ON u.id=p.user_id WHERE p.id=?',[$ownPost])->fetch();
+    ok(!str_contains(community_feed_card(community_feed_hydrate([$ownRow],(int)$viewer)[0],$viewerRow,'community/feed'),'cf-action--follow'),'a member is never offered to follow themselves');
+    ok(!str_contains($likedHtml,'cf-action--follow'),'an already followed author shows no follow button');
 }
 
 echo "\nthe card escapes what members write\n";
