@@ -43,6 +43,10 @@ function head_page(string $title,string $description='',bool $panel=false,bool $
     // small script that turns "more posts" into an in-place append. Without
     // that script the same link still loads the next page.
     if ($path==='community/feed') echo '<link rel="stylesheet" href="/assets/community-feed.css?v='.$assetVer('community-feed.css').'"><script src="/assets/community-feed.js?v='.$assetVer('community-feed.js').'" defer></script>';
+    // The post page and its thread: its own stylesheet, and the script that
+    // turns writing, editing and "more" into in-place actions. Without the
+    // script every one of those is a normal form post and a normal link.
+    if (str_starts_with($path,'community/post/')) echo '<link rel="stylesheet" href="/assets/community-post.css?v='.$assetVer('community-post.css').'"><script src="/assets/community-post.js?v='.$assetVer('community-post.js').'" defer></script>';
     // The community landing shares the home page's components (container,
     // sections, buttons, code editor) and adds its own dark hero, purpose list
     // and feature cards. landing.js drives the code copy button and the typing
@@ -934,7 +938,7 @@ function panel(string $sub): void {
         $renderPost=static function(array $p) use ($me): string {
             $id=(int)$p['id'];
             $saves=(int)q("SELECT COUNT(*) FROM post_reactions WHERE post_id=? AND kind='save'",[$id])->fetchColumn();
-            $replies=(int)q('SELECT COUNT(*) FROM community_replies WHERE post_id=?',[$id])->fetchColumn();
+            $replies=(int)q('SELECT COUNT(*) FROM community_replies WHERE post_id=? AND deleted_at IS NULL',[$id])->fetchColumn();
             $out='<article class="post-card" id="post-'.$id.'"><div class="meta-row"><a class="profile-link" href="'.h(url('member/'.$p['user_id'])).'">'.h($p['name'] ?: mb_substr($p['phone'],0,4).'****').'</a><span>'.h(jdate($p['created_at'])).'</span>';
             if ((int)$p['user_id']!==$me['id']) {
                 $following=q('SELECT 1 FROM user_follows WHERE follower_id=? AND followed_id=?',[$me['id'],$p['user_id']])->fetchColumn();
@@ -951,9 +955,9 @@ function panel(string $sub): void {
                 echo '<input type="hidden" name="post_id" value="'.$id.'"><input type="hidden" name="kind" value="'.h($kind).'"><input type="hidden" name="return_to" value="dashboard/community"><button class="text-button"'.($reacted?' disabled':'').'>'.h($label).' '.fa($saves).'</button></form>';
                 $out.=ob_get_clean();
             }
-            $out.='<a class="text-button" href="'.h(url('dashboard/community?post='.$id)).'#post-'.$id.'" data-no-spa>نظر '.fa($replies).'</a></div>';
+            $out.='<a class="text-button" href="'.h(url('community/post/'.$id)).'" data-no-spa>نظر '.fa($replies).'</a></div>';
             $out.='<div class="comment-list">';
-            foreach (q('SELECT r.user_id,r.body,r.created_at,u.name FROM community_replies r JOIN users u ON u.id=r.user_id WHERE r.post_id=? ORDER BY r.id',[$id])->fetchAll() as $reply) {
+            foreach (q('SELECT r.user_id,r.body,r.created_at,u.name FROM community_replies r JOIN users u ON u.id=r.user_id WHERE r.post_id=? AND r.deleted_at IS NULL ORDER BY r.id',[$id])->fetchAll() as $reply) {
                 $out.='<div class="comment"><a class="profile-link" href="'.h(url('member/'.$reply['user_id'])).'">'.h($reply['name'] ?: 'کاربر').'</a><p>'.nl2br(h($reply['body'])).'</p></div>';
             }
             $out.='</div>';

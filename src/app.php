@@ -32,6 +32,7 @@ require_once __DIR__.'/messaging.php';
 require_once __DIR__.'/support.php';
 require_once __DIR__.'/support_api.php';
 require_once __DIR__.'/community_feed.php';
+require_once __DIR__.'/community_post.php';
 require_once __DIR__.'/profile_views.php';
 require_once __DIR__.'/message_views.php';
 require_once __DIR__.'/glossary.php';
@@ -795,7 +796,7 @@ function handle_post(string $path): void {
             if (!$id || !q("SELECT id FROM community_posts WHERE id=? AND status='published'",[$id])->fetch()) { http_response_code(404); exit; }
             q('INSERT INTO community_replies(post_id,user_id,body) VALUES (?,?,?)',[$id,$u['id'],$body]);
         }
-        flash('پیام شما در انجمن ثبت شد.'); redirect('dashboard/community');
+        flash('پیام شما در انجمن ثبت شد.'); redirect($path==='community/reply' && isset($_POST['post_id']) ? 'community/post/'.(int)$_POST['post_id'] : 'dashboard/community');
     }
     if ($path==='admin/activate') {
         require_admin();
@@ -815,10 +816,75 @@ function handle_post(string $path): void {
         else q("INSERT INTO challenge_progress(user_id,challenge_index,status) VALUES (?,?,'started') ON CONFLICT(user_id,challenge_index) DO UPDATE SET status='started'",[$u['id'],$index]);
         flash('چالش به فهرست شما اضافه شد.'); redirect('dashboard/challenges');
     }
+    // The post page's three writes. They are answered as JSON for the page's
+    // own script and as a redirect for a form posted without it; both go
+    // through the same service, so neither path can skip a rule.
+    if ($path==='community/comment-add' || $path==='community/comment-edit' || $path==='community/comment-delete') {
+        $ajax=(($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '')==='community-thread');
+        $postId=(int)(filter_var($_POST['post_id'] ?? '',FILTER_VALIDATE_INT) ?: 0);
+        $returnTo=$postId>0 ? 'community/post/'.$postId : 'community/feed';
+        try {
+            if ($path==='community/comment-add') {
+                if ($postId<=0) throw new CommunityThreadError('پست انتخاب‌شده معتبر نیست.',404);
+                $parentRaw=$_POST['parent_id'] ?? '';
+                $parentId=($parentRaw==='' || $parentRaw===null) ? null : (int)(filter_var($parentRaw,FILTER_VALIDATE_INT) ?: 0);
+                if ($parentId!==null && $parentId<=0) throw new CommunityThreadError('نظری که می‌خواهید به آن پاسخ دهید معتبر نیست.',404);
+                $body=community_comment_body($_POST['body'] ?? '');
+                $comment=community_comment_add((int)$u['id'],$postId,$parentId,$body);
+                $html=$comment['parent_id']!==null
+                    ? community_thread_reply($comment,$postId)
+                    : community_thread_comment($comment,$postId,$u,$returnTo);
+                if ($ajax) {
+                    header('Content-Type: application/json; charset=utf-8');
+                    header('Cache-Control: private, no-store');
+                    echo json_encode(['ok'=>true,'html'=>$html,'id'=>(int)$comment['id'],'parent_id'=>$comment['parent_id']],JSON_UNESCAPED_UNICODE);
+                    exit;
+                }
+                flash($comment['parent_id']!==null ? 'پاسخ شما ثبت شد.' : 'نظر شما ثبت شد.');
+                redirect($returnTo.'#cp-'.($comment['parent_id']!==null ? 'reply-' : 'comment-').(int)$comment['id']);
+            }
+            $commentId=(int)(filter_var($_POST['comment_id'] ?? '',FILTER_VALIDATE_INT) ?: 0);
+            if ($commentId<=0) throw new CommunityThreadError('نظر انتخاب‌شده معتبر نیست.',404);
+            if ($path==='community/comment-edit') {
+                $body=community_comment_body($_POST['body'] ?? '');
+                $row=community_comment_edit((int)$u['id'],$commentId,$body);
+                if ($ajax) {
+                    // Only the text and its edit stamp travel back: the branch
+                    // under the comment stays exactly as it is on screen.
+                    header('Content-Type: application/json; charset=utf-8');
+                    header('Cache-Control: private, no-store');
+                    echo json_encode(['ok'=>true,'id'=>$commentId,'body'=>(string)$row['body'],'updated_at'=>$row['updated_at']!==null ? (string)$row['updated_at'] : null,'parent_id'=>$row['parent_id']!==null ? (int)$row['parent_id'] : null],JSON_UNESCAPED_UNICODE);
+                    exit;
+                }
+                flash('نظر شما ویرایش شد.');
+                redirect($returnTo.'#cp-'.($row['parent_id']!==null ? 'reply-' : 'comment-').$commentId);
+            }
+            if (($_POST['confirm'] ?? '')!=='delete') throw new CommunityThreadError('حذف نظر را تأیید کنید.',422);
+            $result=community_comment_delete((int)$u['id'],($u['role'] ?? '')==='admin',$commentId);
+            if ($ajax) {
+                header('Content-Type: application/json; charset=utf-8');
+                header('Cache-Control: private, no-store');
+                echo json_encode(['ok'=>true,'mode'=>$result['mode'],'id'=>$result['id'],'parent_id'=>$result['parent_id']],JSON_UNESCAPED_UNICODE);
+                exit;
+            }
+            flash($result['mode']==='placeholder' ? 'نظر حذف شد؛ پاسخ‌های زیر آن باقی می‌مانند.' : 'نظر حذف شد.');
+            redirect($returnTo);
+        } catch (CommunityThreadError $e) {
+            if ($ajax) {
+                http_response_code($e->status);
+                header('Content-Type: application/json; charset=utf-8');
+                header('Cache-Control: private, no-store');
+                echo json_encode(['ok'=>false,'error'=>$e->getMessage()],JSON_UNESCAPED_UNICODE);
+                exit;
+            }
+            flash($e->getMessage(),'error');
+            redirect($returnTo);
+        }
+    }
     if ($path==='community/comment') {
         $id=filter_var($_POST['post_id'] ?? '',FILTER_VALIDATE_INT); $body=trim((string)($_POST['body'] ?? ''));
-        if (!$id || mb_strlen($body)<2 || mb_strlen($body)>2000 || !q('SELECT id FROM community_posts WHERE id=?',[$id])->fetch()) { flash('نظر معتبر وارد کنید.','error'); redirect('dashboard/community'); }
-        q('INSERT INTO community_replies(post_id,user_id,body) VALUES (?,?,?)',[$id,$u['id'],$body]); flash('نظر شما ثبت شد.'); redirect('dashboard/community');
+        if (!$id || mb_strlen($body)<2 || mb_strlen($body)>2000 || !q("SELECT id FROM community_posts WHERE id=? AND status='published'",[$id])->fetch()) { flash('نظر معتبر وارد کنید.','error'); redirect('dashboard/community'); }
+        q('INSERT INTO community_replies(post_id,user_id,body) VALUES (?,?,?)',[$id,$u['id'],$body]); flash('نظر شما ثبت شد.'); redirect('community/post/'.$id);
     }
     if ($path==='community/follow') {
         $target=filter_var($_POST['user_id'] ?? '',FILTER_VALIDATE_INT);

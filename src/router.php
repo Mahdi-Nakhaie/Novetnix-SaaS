@@ -10,6 +10,8 @@ require_once __DIR__.'/design_system_views.php';
 require_once __DIR__.'/community_views.php';
 require_once __DIR__.'/community_feed.php';
 require_once __DIR__.'/community_feed_views.php';
+require_once __DIR__.'/community_post.php';
+require_once __DIR__.'/community_post_views.php';
 
 function route(): void {
     global $path,$me,$plan;
@@ -193,6 +195,13 @@ function route(): void {
     // renders; it is registered before the feed itself so the longer path wins.
     if ($path==='community/feed/more') { community_feed_more(); return; }
     if ($path==='community/feed') { page_community_feed(); return; }
+    // One post and its thread. The page is the only place a comment is read,
+    // written, edited or deleted, so the feed never grows a second renderer.
+    if (preg_match('~^community/post/([1-9][0-9]*)$~D',$path,$postMatch)) { page_community_post((int)$postMatch[1]); return; }
+    // The write endpoints are POST-only. A GET can only arrive from a login
+    // redirect that remembered the POST path, so it goes back to the feed.
+    if (in_array($path,['community/comment-add','community/comment-edit','community/comment-delete'],true)) { redirect('community/feed'); }
+    if (preg_match('~^community/post/([1-9][0-9]*)/(comments|replies)$~D',$path,$threadMatch)) { community_thread_feed((int)$threadMatch[1],$threadMatch[2]); return; }
     if ($path==='community') { page_community(); return; }
     if ($path==='help') { head_page('مرکز راهنما','راهنمای شروع حساب، مسیر یادگیری، میزکار کد، انجمن و پشتیبانی Noventix.'); notice(); page_help(); foot_page(); return; }
     if ($path==='terms') { head_page('قوانین و مقررات','شرایط استفاده از سایت، پنل، میزکار کد و انجمن Noventix به زبان ساده.',false,true); notice(); page_terms(); foot_page(); return; }
@@ -671,6 +680,47 @@ function page_community_feed(): void {
     notice();
     echo community_feed_view($request,$page,$me,community_feed_category_counts());
     foot_page();
+}
+// The post page. The thread is read here and rendered once; opening a post is
+// what records a view, and only a real open does.
+function page_community_post(int $postId): void {
+    global $me;
+    $post=community_post_detail($postId,$me);
+    if (!$post) { http_response_code(404); head_page('پست پیدا نشد',''); notice(); echo community_post_missing_view(); foot_page(); return; }
+    if ($me!==null) community_post_view_record($postId,(int)$me['id']);
+    $thread=community_thread_comments($postId,$me,null,COMMUNITY_COMMENTS_INITIAL);
+    $total=community_post_detail($postId,$me)['comment_total'];
+    head_page($post['title'],mb_substr(trim(preg_replace('/\s+/u',' ',(string)$post['body']) ?? ''),0,150));
+    notice();
+    echo community_post_view($post,$thread,$me,$total);
+    foot_page();
+}
+// The thread's two paged reads. They answer the same escaped markup the first
+// render produced, so the script appends rather than re-implements the card.
+function community_thread_feed(int $postId, string $kind): void {
+    global $me;
+    header('Content-Type: application/json; charset=utf-8');
+    header('Cache-Control: private, no-store');
+    $post=community_post_detail($postId,$me);
+    if (!$post) { http_response_code(404); echo json_encode(['ok'=>false,'error'=>'این پست پیدا نشد.'],JSON_UNESCAPED_UNICODE); return; }
+    $returnTo='community/post/'.$postId;
+    if ($kind==='comments') {
+        $after=filter_var($_GET['after'] ?? '',FILTER_VALIDATE_INT);
+        $page=community_thread_comments($postId,$me,$after===false || $after===null ? null : (int)$after,COMMUNITY_THREAD_PAGE_MAX);
+        $html='';
+        foreach ($page['comments'] as $comment) $html.=community_thread_comment($comment,$postId,$me,$returnTo);
+        echo json_encode(['ok'=>true,'html'=>$html,'count'=>count($page['comments']),'next'=>$page['next']],JSON_UNESCAPED_UNICODE);
+        return;
+    }
+    $commentId=filter_var($_GET['comment'] ?? '',FILTER_VALIDATE_INT);
+    if (!$commentId) { http_response_code(422); echo json_encode(['ok'=>false,'error'=>'نظر انتخاب‌شده معتبر نیست.'],JSON_UNESCAPED_UNICODE); return; }
+    $parent=q('SELECT id FROM community_replies WHERE id=? AND post_id=? AND parent_id IS NULL',[(int)$commentId,$postId])->fetch();
+    if (!$parent) { http_response_code(404); echo json_encode(['ok'=>false,'error'=>'این نظر پیدا نشد.'],JSON_UNESCAPED_UNICODE); return; }
+    $after=filter_var($_GET['after'] ?? '',FILTER_VALIDATE_INT);
+    $page=community_thread_replies($postId,(int)$commentId,$me,$after===false || $after===null ? null : (int)$after,COMMUNITY_THREAD_PAGE_MAX);
+    $html='';
+    foreach ($page['replies'] as $reply) $html.=community_thread_reply($reply,$postId);
+    echo json_encode(['ok'=>true,'html'=>$html,'count'=>count($page['replies']),'next'=>$page['next']],JSON_UNESCAPED_UNICODE);
 }
 // The "load more" contract: the next page's cards, already escaped by the same
 // renderer the first page used, plus the cursor for the page after it. A failed

@@ -162,7 +162,7 @@ function community_feed_stats(array $ids, array $authorOf): array {
             $stats[$post]['likes']+=$n;
             if ((int)$row['user_id']===(int)($authorOf[$post] ?? 0)) $stats[$post]['author_likes']+=$n;
         }
-        foreach (q("SELECT post_id, user_id, COUNT(*) AS n FROM community_replies WHERE post_id IN ($marks) GROUP BY post_id, user_id", $chunk)->fetchAll() as $row) {
+        foreach (q("SELECT post_id, user_id, COUNT(*) AS n FROM community_replies WHERE deleted_at IS NULL AND post_id IN ($marks) GROUP BY post_id, user_id", $chunk)->fetchAll() as $row) {
             $post=(int)$row['post_id'];
             $n=(int)$row['n'];
             if (!isset($stats[$post])) continue;
@@ -394,5 +394,6 @@ function community_return_path(mixed $raw): string {
     $raw=(string)$raw;
     if ($raw==='community' || $raw==='dashboard/community') return $raw;
     if (preg_match('~^community/feed(?:\?tab=(?:latest|popular|following|questions)(?:&category=(?:programming|ai|data|projects|questions|general))?)?$~D', $raw)===1) return $raw;
+    if (preg_match('~^community/post/[1-9][0-9]*$~D', $raw)===1) return $raw;
     return 'dashboard/community';
 }

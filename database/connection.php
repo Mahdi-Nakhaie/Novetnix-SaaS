@@ -598,6 +598,29 @@ function db(): PDO {
                 ] as $communityIndex) { try { $db->exec($communityIndex); } catch (Throwable $e) { } }
             }
         } catch (Throwable $e) { error_log('Community feed schema failed: '.get_class($e)); }
+        // Community threads: a reply points at its top-level comment, an edit
+        // records when it happened, and a deletion that still has replies is a
+        // soft one so the thread keeps its shape. Each column is added once;
+        // a database that already has it skips it.
+        try {
+            $replyColumns=$db->query('SELECT * FROM community_replies LIMIT 0');
+            $replyNames=[];
+            for ($i=0; $i<$replyColumns->columnCount(); $i++) $replyNames[]=$replyColumns->getColumnMeta($i)['name'];
+            foreach ([
+                'parent_id'=>$driver==='mysql' ? 'BIGINT UNSIGNED NULL' : 'INTEGER',
+                'updated_at'=>$driver==='mysql' ? 'DATETIME NULL' : 'TEXT',
+                'deleted_at'=>$driver==='mysql' ? 'DATETIME NULL' : 'TEXT',
+            ] as $column=>$definition) {
+                if (in_array($column,$replyNames,true)) continue;
+                try { $db->exec('ALTER TABLE community_replies ADD COLUMN '.$column.' '.$definition); }
+                catch (Throwable $e) { error_log('Community thread column '.$column.' failed: '.get_class($e)); }
+            }
+            if ($driver==='mysql') {
+                try { $db->exec('ALTER TABLE community_replies ADD INDEX idx_replies_thread (post_id,parent_id,id)'); } catch (Throwable $e) { }
+            } else {
+                try { $db->exec('CREATE INDEX IF NOT EXISTS idx_replies_thread ON community_replies(post_id,parent_id,id)'); } catch (Throwable $e) { }
+            }
+        } catch (Throwable $e) { error_log('Community thread schema failed: '.get_class($e)); }
         // Comment notifications read the replies of the viewer's own posts, so
         // the lookup by post is an index rather than a scan. MySQL has no
         // IF NOT EXISTS for keys, so an existing database ignores the duplicate.

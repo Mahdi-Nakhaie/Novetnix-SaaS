@@ -46,7 +46,7 @@ function community_feed_card(array $post, ?array $viewer, string $returnTo): str
     $id=(int)$post['id'];
     $authorId=(int)$post['user_id'];
     $profile=url('member/'.$authorId);
-    $full=url('dashboard/community?post='.$id).'#post-'.$id;
+    $full=url('community/post/'.$id);
     $avatar=community_feed_avatar_url((string)$post['author_image']);
     $initial=mb_substr((string)$post['author_name'], 0, 1);
     $level=skill_level((int)$post['author_xp']);

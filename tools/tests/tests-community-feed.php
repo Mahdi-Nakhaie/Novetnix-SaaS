@@ -208,7 +208,7 @@ echo "\nthe card carries the author, the date and the real counters\n";
     ok(str_contains($html,'class="cf-post__bubble"'),'the content sits in a bubble');
     ok(str_contains($html,'<h2 class="cf-post__title">'),'the title is a heading');
     ok(str_contains($html,'مشاهدهٔ کامل پست'),'the card offers the full post');
-    ok(str_contains($html,'href="/dashboard/community?post='.$post.'#post-'.$post.'"'),'the comment and full-post links point at the real post');
+    ok(str_contains($html,'href="/community/post/'.$post.'"'),'the comment and full-post links point at the real post page');
     ok(str_contains($html,'پرسش'),'the stored kind is shown');
     ok(str_contains($html,'برنامه‌نویسی'),'the stored topic is shown');
     ok(str_contains($html,'پاسخ گرفته'),'a question with a reply is marked answered');

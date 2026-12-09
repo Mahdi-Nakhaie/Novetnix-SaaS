@@ -1,0 +1,760 @@
+/* ==========================================================================
+   Noventix — the post page and its comment thread
+   BEM: .cp-*  |  Loaded only on /community/post/{id}, after style.css
+   The post and every comment are speech bubbles: a rounded surface with a
+   small tail pointing at the author's avatar. The post's bubble is the
+   largest, a comment's is smaller, and a reply's is smaller again and tinted,
+   so the hierarchy is read before a single word is.
+   ========================================================================== */
+
+.cp-page {
+  --cp-surface: #ffffff;
+  --cp-border: rgba(40, 18, 62, 0.10);
+  --cp-border-strong: rgba(40, 18, 62, 0.18);
+  --cp-ease: cubic-bezier(0.22, 0.61, 0.36, 1);
+  --cp-duration: 200ms;
+  padding-block: clamp(1.2rem, 3vw, 2rem) clamp(3rem, 6vw, 4.5rem);
+  background: #ffffff;
+  overflow-x: clip;
+}
+
+.cp-page > .container { max-inline-size: 900px; }
+
+/* ---- Breadcrumb --------------------------------------------------------- */
+.cp-crumb {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-block-end: clamp(1rem, 2.4vw, 1.5rem);
+  color: var(--muted);
+  font-size: 0.9rem;
+  font-weight: 600;
+  min-inline-size: 0;
+}
+
+.cp-crumb a { color: var(--brand); text-decoration: none; font-weight: 800; }
+.cp-crumb a:hover { text-decoration: underline; }
+.cp-crumb span[aria-current] {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---- The post ----------------------------------------------------------
+   The bubble is the largest on the page: a wider padding, a bigger title and
+   the only surface with a soft shadow, so it reads as the subject of the
+   conversation rather than one more comment. */
+.cp-post {
+  display: flex;
+  align-items: flex-start;
+  gap: clamp(0.75rem, 1.8vw, 1.1rem);
+  margin-block-end: clamp(1.8rem, 4vw, 2.8rem);
+}
+
+.cp-post__avatar,
+.cp-comment__avatar,
+.cp-reply__avatar,
+.cp-compose__avatar {
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  overflow: hidden;
+  background: linear-gradient(145deg, #8b2fd8, var(--brand) 60%, #4e087f);
+  color: #ffffff;
+  font-weight: 800;
+  text-decoration: none;
+}
+
+.cp-post__avatar {
+  inline-size: 64px;
+  block-size: 64px;
+  font-size: 1.45rem;
+  box-shadow: 0 0 0 3px #ffffff, 0 0 0 4px rgba(106, 13, 173, 0.18), 0 14px 26px -18px rgba(106, 13, 173, 0.8);
+}
+
+.cp-post__avatar img,
+.cp-comment__avatar img,
+.cp-reply__avatar img,
+.cp-compose__avatar img { inline-size: 100%; block-size: 100%; object-fit: cover; display: block; }
+
+.cp-post__bubble {
+  position: relative;
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  padding: clamp(1.1rem, 2.6vw, 1.7rem) clamp(1.15rem, 2.8vw, 1.8rem);
+  border: 1px solid var(--cp-border);
+  border-radius: 22px;
+  background: linear-gradient(180deg, #ffffff, #fdfbff);
+  box-shadow: 0 1px 2px rgba(26, 15, 43, 0.04), 0 26px 52px -38px rgba(26, 15, 43, 0.6);
+  overflow-wrap: anywhere;
+}
+
+/* The tail: the same surface and the same border, rotated into a triangle
+   that meets the avatar. Two edges are drawn, so the seam disappears. */
+.cp-post__bubble::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: -8px;
+  inset-block-start: 26px;
+  inline-size: 14px;
+  block-size: 14px;
+  border-radius: 2px;
+  border-inline-start: 1px solid var(--cp-border);
+  border-block-end: 1px solid var(--cp-border);
+  background: #ffffff;
+  transform: rotate(45deg);
+}
+
+.cp-post__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 0.9rem;
+  margin-block-end: 0.9rem;
+}
+
+.cp-post__identity { display: flex; align-items: center; gap: 0.55rem; min-inline-size: 0; }
+
+.cp-post__author {
+  color: var(--ink);
+  font-size: 1.08rem;
+  font-weight: 800;
+  text-decoration: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cp-post__author:hover { color: var(--brand); }
+
+.cp-post__level {
+  padding: 0.1rem 0.55rem;
+  border: 1px solid var(--brand-line);
+  border-radius: 999px;
+  background: var(--brand-soft);
+  color: var(--brand-2);
+  font-size: 0.76rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.cp-post__facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.55rem;
+  color: var(--muted);
+  font-size: 0.86rem;
+  font-weight: 600;
+}
+
+.cp-post__kind,
+.cp-post__category {
+  padding: 0.12rem 0.6rem;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.cp-post__kind { background: var(--brand-soft); color: var(--brand-2); }
+.cp-post__kind.is-question { background: rgba(184, 134, 11, 0.13); color: #8a6408; }
+.cp-post__category { border: 1px solid var(--cp-border); background: #ffffff; color: var(--muted); }
+
+.cp-post__title {
+  margin: 0 0 0.75rem;
+  color: var(--ink);
+  font-size: clamp(1.35rem, 2.8vw, 1.85rem);
+  line-height: 1.55;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+}
+
+.cp-post__body {
+  color: var(--ink-2);
+  font-size: clamp(1.02rem, 1.2vw, 1.1rem);
+  line-height: 2.1;
+  white-space: pre-line;
+  text-wrap: pretty;
+}
+
+/* ---- Actions on the post ------------------------------------------------ */
+.cp-post__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem 0.5rem;
+  margin-block-start: 1.15rem;
+  padding-block-start: 0.95rem;
+  border-block-start: 1px dashed rgba(40, 18, 62, 0.12);
+}
+
+.cp-like { margin: 0; }
+
+.cp-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-block-size: 44px;
+  padding: 0.3rem 0.7rem;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--ink-2);
+  font: inherit;
+  font-size: 0.94rem;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color var(--cp-duration) var(--cp-ease), color var(--cp-duration) var(--cp-ease), border-color var(--cp-duration) var(--cp-ease);
+}
+
+.cp-action:hover,
+.cp-action:focus-visible { background: var(--brand-soft); color: var(--brand-2); }
+
+.cp-action--like.is-liked { color: #c52242; }
+.cp-action--like.is-liked svg { fill: currentColor; }
+.cp-action--views { cursor: default; color: var(--muted); }
+.cp-action--views:hover { background: transparent; color: var(--muted); }
+.cp-action--jump { margin-inline-start: auto; color: var(--brand); }
+.cp-action--danger { color: #a3231f; }
+.cp-action--danger:hover { background: rgba(163, 35, 31, 0.08); color: #8d1e1a; }
+
+.cp-post__delete { margin: 0; }
+.cp-post__delete > summary { list-style: none; cursor: pointer; }
+.cp-post__delete > summary::-webkit-details-marker { display: none; }
+
+/* ---- Comment section ---------------------------------------------------- */
+.cp-comments {
+  padding-block-start: clamp(1.4rem, 3vw, 2rem);
+  border-block-start: 1px solid rgba(40, 18, 62, 0.08);
+  scroll-margin-block-start: 24px;
+}
+
+.cp-comments__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-block-end: clamp(1rem, 2.4vw, 1.4rem);
+}
+
+.cp-comments__head h2 {
+  margin: 0;
+  color: var(--ink);
+  font-size: clamp(1.2rem, 2.4vw, 1.5rem);
+  line-height: 1.5;
+}
+
+.cp-comments__count {
+  color: var(--muted);
+  font-size: 0.92rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* ---- Compose form ------------------------------------------------------- */
+.cp-compose {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  margin-block-end: clamp(1.4rem, 3vw, 2rem);
+  padding: clamp(0.9rem, 2vw, 1.15rem);
+  border: 1px solid var(--cp-border);
+  border-radius: 18px;
+  background: #ffffff;
+  box-shadow: 0 1px 2px rgba(26, 15, 43, 0.04);
+}
+
+.cp-compose:focus-within {
+  border-color: var(--brand-line);
+  box-shadow: 0 0 0 4px rgba(106, 13, 173, 0.08);
+}
+
+.cp-compose__avatar { inline-size: 44px; block-size: 44px; font-size: 1.05rem; margin-block-start: 0.15rem; }
+.cp-compose__field { flex: 1 1 auto; min-inline-size: 0; }
+
+.cp-compose textarea,
+.cp-reply-form textarea,
+.cp-edit textarea {
+  inline-size: 100%;
+  min-inline-size: 0;
+  padding: 0.7rem 0.85rem;
+  border: 1.5px solid var(--line-2);
+  border-radius: 12px;
+  background: #fdfcff;
+  color: var(--ink);
+  font: inherit;
+  font-size: 1rem;
+  line-height: 1.9;
+  resize: vertical;
+  transition: border-color var(--cp-duration) var(--cp-ease), box-shadow var(--cp-duration) var(--cp-ease);
+}
+
+.cp-compose textarea:focus,
+.cp-reply-form textarea:focus,
+.cp-edit textarea:focus {
+  outline: 0;
+  border-color: var(--brand);
+  box-shadow: 0 0 0 4px rgba(106, 13, 173, 0.1);
+}
+
+.cp-compose textarea[aria-invalid="true"],
+.cp-reply-form textarea[aria-invalid="true"],
+.cp-edit textarea[aria-invalid="true"] { border-color: #b3261e; }
+
+.cp-compose__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  margin-block-start: 0.6rem;
+}
+
+.cp-hint { color: var(--muted); font-size: 0.82rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+.cp-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-block-size: 46px;
+  padding: 0.55rem 1.2rem;
+  border: 1.5px solid transparent;
+  border-radius: 11px;
+  font: inherit;
+  font-size: 0.95rem;
+  font-weight: 800;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color var(--cp-duration) var(--cp-ease), border-color var(--cp-duration) var(--cp-ease), transform var(--cp-duration) var(--cp-ease);
+}
+
+.cp-btn--primary { background: var(--brand); color: #ffffff; box-shadow: 0 10px 22px -14px rgba(106, 13, 173, 0.85); }
+.cp-btn--primary:hover { background: var(--brand-2); }
+.cp-btn--primary[disabled] { opacity: 0.6; cursor: progress; }
+.cp-btn--ghost { border-color: var(--brand-line); background: #ffffff; color: var(--brand-2); }
+.cp-btn--ghost:hover { border-color: var(--brand); background: var(--brand-soft); }
+.cp-btn--danger { background: #a3231f; color: #ffffff; }
+.cp-btn--danger:hover { background: #8d1e1a; }
+.cp-btn--sm { min-block-size: 40px; padding: 0.35rem 0.9rem; font-size: 0.88rem; }
+
+.cp-field-error {
+  margin: 0.5rem 0 0;
+  color: #a3231f;
+  font-size: 0.88rem;
+  font-weight: 700;
+  line-height: 1.8;
+}
+
+.cp-field-error:empty { display: none; }
+
+/* ---- The thread --------------------------------------------------------- */
+.cp-thread {
+  display: grid;
+  gap: clamp(1.1rem, 2.6vw, 1.7rem);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cp-comment {
+  display: flex;
+  align-items: flex-start;
+  gap: clamp(0.7rem, 1.6vw, 1rem);
+  min-inline-size: 0;
+  scroll-margin-block-start: 24px;
+}
+
+/* Alternating layout: the post's bubble sits at the start of the line, so the
+   first comment answers from the other side and the next one returns. */
+.cp-comment:nth-child(even) { flex-direction: row-reverse; }
+
+.cp-comment__avatar { inline-size: 52px; block-size: 52px; font-size: 1.15rem; margin-block-start: 0.3rem; box-shadow: 0 0 0 3px #ffffff, 0 0 0 4px rgba(106, 13, 173, 0.14); }
+
+.cp-comment__bubble {
+  position: relative;
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  padding: clamp(0.9rem, 2vw, 1.2rem) clamp(1rem, 2.2vw, 1.35rem);
+  border: 1px solid var(--cp-border);
+  border-radius: 18px;
+  background: linear-gradient(180deg, #ffffff, #fdfbff);
+  box-shadow: 0 1px 2px rgba(26, 15, 43, 0.04), 0 18px 36px -32px rgba(26, 15, 43, 0.5);
+  overflow-wrap: anywhere;
+}
+
+.cp-comment__bubble::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: -7px;
+  inset-block-start: 20px;
+  inline-size: 13px;
+  block-size: 13px;
+  border-radius: 2px;
+  border-inline-start: 1px solid var(--cp-border);
+  border-block-end: 1px solid var(--cp-border);
+  background: #ffffff;
+  transform: rotate(45deg);
+}
+
+.cp-comment:nth-child(even) .cp-comment__bubble::before {
+  inset-inline-start: auto;
+  inset-inline-end: -7px;
+  border-inline-start: 0;
+  border-inline-end: 1px solid var(--cp-border);
+}
+
+.cp-comment__meta,
+.cp-reply__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.55rem;
+  margin-block-end: 0.4rem;
+  font-size: 0.9rem;
+}
+
+.cp-comment__author,
+.cp-reply__author {
+  color: var(--ink);
+  font-size: 1rem;
+  font-weight: 800;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.cp-comment__author:hover,
+.cp-reply__author:hover { color: var(--brand); }
+
+.cp-comment__meta time,
+.cp-reply__meta time { color: var(--muted); font-size: 0.85rem; font-weight: 600; }
+
+.cp-edited {
+  padding: 0.05rem 0.45rem;
+  border-radius: 999px;
+  background: rgba(40, 18, 62, 0.06);
+  color: var(--muted);
+  font-size: 0.74rem;
+  font-weight: 700;
+}
+
+.cp-comment__body,
+.cp-reply__body {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: 1rem;
+  line-height: 2;
+  white-space: pre-line;
+  text-wrap: pretty;
+}
+
+.cp-comment__deleted {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.95rem;
+  font-style: italic;
+  line-height: 1.9;
+}
+
+.cp-comment.is-deleted .cp-comment__bubble {
+  border-style: dashed;
+  background: rgba(247, 243, 252, 0.6);
+  box-shadow: none;
+}
+
+/* ---- Edit and delete rows ---------------------------------------------- */
+.cp-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.4rem;
+  margin-block-start: 0.5rem;
+}
+
+.cp-actions .cp-action { min-block-size: 36px; padding: 0.15rem 0.5rem; font-size: 0.86rem; }
+
+.cp-delete { margin: 0; }
+.cp-delete > summary { list-style: none; cursor: pointer; }
+.cp-delete > summary::-webkit-details-marker { display: none; }
+
+.cp-delete__form {
+  margin-block-start: 0.6rem;
+  padding: 0.8rem 0.9rem;
+  border: 1px solid rgba(163, 35, 31, 0.22);
+  border-radius: 12px;
+  background: rgba(163, 35, 31, 0.04);
+}
+
+.cp-delete__form p { margin: 0 0 0.5rem; color: var(--ink-2); font-size: 0.9rem; line-height: 1.9; }
+.cp-delete__buttons { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-block-start: 0.6rem; }
+.cp-confirm { display: flex; align-items: center; gap: 0.45rem; font-size: 0.88rem; font-weight: 700; color: var(--ink-2); }
+.cp-confirm input { inline-size: 18px; block-size: 18px; accent-color: #a3231f; }
+
+.cp-edit { margin-block-start: 0.6rem; }
+.cp-edit__buttons { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-block-start: 0.55rem; }
+
+/* ---- Replies -----------------------------------------------------------
+   Smaller bubbles, tinted, indented behind a hairline so a branch reads as
+   one group. The tint and the size are the only differences; the tail still
+   points at the reply's own avatar. */
+.cp-replies {
+  display: grid;
+  gap: 0.7rem;
+  margin: 0.9rem 0 0;
+  padding: 0.9rem 0.9rem 0.2rem;
+  list-style: none;
+  border-inline-start: 2px solid var(--brand-line);
+  border-radius: 0 0 0 14px;
+  background: rgba(247, 243, 252, 0.55);
+}
+
+.cp-replies[hidden] { display: none; }
+
+.cp-reply {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  min-inline-size: 0;
+}
+
+.cp-reply__avatar { inline-size: 40px; block-size: 40px; font-size: 0.95rem; margin-block-start: 0.2rem; }
+
+.cp-reply__bubble {
+  position: relative;
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  padding: 0.65rem 0.9rem 0.7rem;
+  border: 1px solid rgba(106, 13, 173, 0.14);
+  border-radius: 14px;
+  background: #ffffff;
+  overflow-wrap: anywhere;
+}
+
+.cp-reply__bubble::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: -6px;
+  inset-block-start: 16px;
+  inline-size: 11px;
+  block-size: 11px;
+  border-radius: 2px;
+  border-inline-start: 1px solid rgba(106, 13, 173, 0.14);
+  border-block-end: 1px solid rgba(106, 13, 173, 0.14);
+  background: #ffffff;
+  transform: rotate(45deg);
+}
+
+.cp-reply__author { font-size: 0.94rem; }
+.cp-reply__body { font-size: 0.96rem; line-height: 1.95; }
+.cp-reply .cp-actions .cp-action { min-block-size: 32px; font-size: 0.82rem; }
+
+/* ---- More / close controls --------------------------------------------- */
+.cp-replies__controls { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-block-start: 0.6rem; }
+
+.cp-more {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-block-size: 40px;
+  padding: 0.3rem 0.9rem;
+  border: 1px solid var(--brand-line);
+  border-radius: 10px;
+  background: #ffffff;
+  color: var(--brand-2);
+  font: inherit;
+  font-size: 0.88rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background-color var(--cp-duration) var(--cp-ease), border-color var(--cp-duration) var(--cp-ease);
+}
+
+.cp-more:hover { border-color: var(--brand); background: var(--brand-soft); }
+.cp-more[disabled] { opacity: 0.6; cursor: progress; }
+
+.cp-more--block { inline-size: 100%; min-block-size: 48px; font-size: 0.95rem; }
+.cp-more-wrap { margin-block-start: clamp(1rem, 2.4vw, 1.4rem); }
+
+.cp-reply-form { margin-block-start: 0.6rem; }
+.cp-reply-form > summary { list-style: none; cursor: pointer; }
+
+.cp-reply-form__toggle {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 36px;
+  padding: 0.15rem 0.55rem;
+  border-radius: 8px;
+  color: var(--brand);
+  font-size: 0.86rem;
+  font-weight: 800;
+}
+
+.cp-reply-form__toggle:hover { background: var(--brand-soft); }
+.cp-reply-form > summary::-webkit-details-marker { display: none; }
+.cp-reply-form form { margin-block-start: 0.5rem; }
+.cp-reply-form__foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; margin-block-start: 0.5rem; }
+.cp-reply-form__buttons { display: flex; flex-wrap: wrap; gap: 0.45rem; }
+
+/* ---- States ------------------------------------------------------------- */
+.cp-empty {
+  margin-block-start: 1rem;
+  padding: clamp(1.6rem, 3.5vw, 2.4rem) 1.2rem;
+  border: 1px dashed var(--cp-border-strong);
+  border-radius: 18px;
+  background: rgba(247, 243, 252, 0.5);
+  text-align: center;
+}
+
+.cp-empty__mark {
+  display: grid;
+  place-items: center;
+  inline-size: 44px;
+  block-size: 44px;
+  margin: 0 auto 0.7rem;
+  border-radius: 13px;
+  border: 1px solid var(--brand-line);
+  background: var(--brand-soft);
+  color: var(--brand);
+  font-size: 1.2rem;
+}
+
+.cp-empty h3 { margin: 0 0 0.4rem; font-size: 1.1rem; line-height: 1.6; }
+.cp-empty p { margin: 0; color: var(--ink-2); font-size: 0.98rem; line-height: 1.95; }
+
+.cp-loading { margin: 0.8rem 0 0; color: var(--muted); font-size: 0.9rem; font-weight: 600; text-align: center; }
+.cp-thread-error { margin: 0.8rem 0 0; color: #a3231f; font-size: 0.9rem; font-weight: 700; text-align: center; }
+.cp-thread-error:empty { display: none; }
+
+/* A skeleton stands in for the next page while it is on its way; the comments
+   already on screen never move. */
+.cp-skeleton {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.8rem;
+}
+
+.cp-skeleton__avatar {
+  flex: none;
+  inline-size: 52px;
+  block-size: 52px;
+  border-radius: 50%;
+  background: rgba(106, 13, 173, 0.1);
+  animation: cp-pulse 1.4s ease-in-out infinite;
+}
+
+.cp-skeleton__bubble {
+  flex: 1;
+  min-block-size: 96px;
+  border-radius: 18px;
+  border: 1px solid var(--cp-border);
+  background: rgba(247, 243, 252, 0.9);
+  animation: cp-pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes cp-pulse {
+  0%, 100% { opacity: 0.55; }
+  50% { opacity: 0.95; }
+}
+
+/* ---- Toast --------------------------------------------------------------
+   The page's own short confirmation: the same small card the rest of the site
+   uses, placed under the header, leaving on its own. */
+.cp-toast {
+  position: fixed;
+  inset-block-start: 96px;
+  inset-inline: 0;
+  z-index: 60;
+  width: max-content;
+  max-inline-size: min(92vw, 26rem);
+  margin-inline: auto;
+  padding: 0.7rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #ffffff;
+  box-shadow: 0 18px 40px -22px rgba(26, 15, 43, 0.5);
+  color: var(--ink);
+  font-size: 0.92rem;
+  font-weight: 700;
+  text-align: center;
+  animation: cp-toast-in 200ms var(--cp-ease);
+}
+
+.cp-toast[hidden] { display: none; }
+.cp-toast.is-error { border-color: rgba(163, 35, 31, 0.3); color: #8d1e1a; }
+
+@keyframes cp-toast-in {
+  from { opacity: 0; transform: translateY(-6px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* ---- Missing post ------------------------------------------------------- */
+.cp-missing {
+  margin-block: clamp(2rem, 8vw, 5rem);
+  padding: clamp(2rem, 5vw, 3rem);
+  border: 1px dashed var(--cp-border-strong);
+  border-radius: 22px;
+  text-align: center;
+}
+
+.cp-missing__mark {
+  display: grid;
+  place-items: center;
+  inline-size: 52px;
+  block-size: 52px;
+  margin: 0 auto 0.9rem;
+  border-radius: 15px;
+  border: 1px solid var(--brand-line);
+  background: var(--brand-soft);
+  color: var(--brand);
+  font-size: 1.4rem;
+}
+
+.cp-missing h1 { margin: 0 0 0.5rem; font-size: clamp(1.4rem, 3vw, 1.8rem); }
+.cp-missing p { margin: 0 auto 1.2rem; max-inline-size: 40ch; color: var(--ink-2); line-height: 1.95; }
+
+/* ---- Responsive --------------------------------------------------------- */
+@media (max-width: 760px) {
+  /* One column, one side: alternating bubbles cost reading speed on a narrow
+     screen, and the avatar belongs at the start of the line. */
+  .cp-comment:nth-child(even) { flex-direction: row; }
+  .cp-comment:nth-child(even) .cp-comment__bubble::before {
+    inset-inline-start: -7px;
+    inset-inline-end: auto;
+    border-inline-start: 1px solid var(--cp-border);
+    border-inline-end: 0;
+  }
+  .cp-post__meta { flex-direction: column; align-items: flex-start; }
+}
+
+@media (max-width: 560px) {
+  .cp-post__avatar { inline-size: 48px; block-size: 48px; font-size: 1.15rem; }
+  .cp-post__bubble { border-radius: 18px; }
+  .cp-post__bubble::before { inset-block-start: 18px; }
+  .cp-post__title { font-size: 1.25rem; }
+  .cp-comment { gap: 0.55rem; }
+  .cp-comment__avatar { inline-size: 40px; block-size: 40px; font-size: 0.95rem; }
+  .cp-reply__avatar { inline-size: 34px; block-size: 34px; font-size: 0.85rem; }
+  .cp-replies { padding-inline: 0.6rem; }
+  .cp-action--jump { inline-size: 100%; margin-inline-start: 0; }
+  .cp-compose { flex-direction: column; }
+  .cp-compose__foot .cp-btn { inline-size: 100%; }
+  .cp-toast { inset-block-start: 84px; }
+}
+
+/* Motion is decoration; with it off nothing moves and nothing is hidden. */
+@media (prefers-reduced-motion: reduce) {
+  .cp-action,
+  .cp-btn,
+  .cp-more,
+  .cp-compose,
+  .cp-skeleton__avatar,
+  .cp-skeleton__bubble,
+  .cp-toast {
+    transition: none !important;
+    animation: none !important;
+  }
+}

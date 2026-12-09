@@ -67,7 +67,7 @@ function notifications_comments(int $userId,int $limit): array {
             'title'=>'نظر تازه زیر «'.trim((string)$row['title']).'»',
             'body'=>notification_excerpt((string)$row['name'].': '.(string)$row['body']),
             'at'=>(string)$row['at'],
-            'href'=>'dashboard/community',
+            'href'=>'community/post/'.(int)$row['post_id'],
             'read'=>false,
         ]);
     }

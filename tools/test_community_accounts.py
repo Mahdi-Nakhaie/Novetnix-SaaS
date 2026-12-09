@@ -60,7 +60,7 @@ class CommunityAccountsHttpTests(unittest.TestCase):
         self.assertEqual(self.author.post('/community/react', dict(data, return_to='https://invalid.example'))[1]['Location'], '/dashboard/community')
         # A guest sees the invitation, never another member's post.
         landing = test_release.Client(self.base).request('/community')[2]
-        self.assertIn('href="/dashboard/community"', landing)
+        self.assertIn('href="/community/feed"', landing)
         self.assertNotIn('class="post-card"', landing)
         self.assertNotIn('پرسش نویسنده', landing)
 
