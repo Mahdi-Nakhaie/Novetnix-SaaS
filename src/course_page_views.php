@@ -492,8 +492,8 @@ function course_reviews_section(array $course,array $d): string {
     if ($count>0) {
         $dist=course_review_distribution((int)$course['id']);
         $html.='<div class="crv-score">'
-            .'<div class="crv-score__lead"><span class="crv-score__value">'.fa(number_format((float)$average,1,'.','')).'</span>'
-            .'<span class="crv-score__of">از ۵</span>'
+            .'<div class="crv-score__lead"><span class="crv-score__figure"><span class="crv-score__value">'.fa(number_format((float)$average,1,'.','')).'</span>'
+            .'<span class="crv-score__of">از ۵</span></span>'
             .'<span class="crv-score__stars">'.course_stars((float)$average).'</span>'
             .'<span class="crv-score__count">'.fa($count).' نظر ثبت‌شده</span></div>'
             .'<ul class="crv-score__bars" aria-label="پراکندگی امتیازها">';
