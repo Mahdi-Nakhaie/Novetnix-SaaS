@@ -388,11 +388,10 @@ function page_projects(): void {
     $total=count(PROJECTS);
     $pages=max(1,(int)ceil($total/PROJECTS_PER_PAGE));
     $page=min(project_page_number(),$pages);
-    // The count is read from the catalogue, so the sentence cannot describe a
-    // catalogue that no longer exists.
-    echo '<main><section class="page-hero container projects-hero"><span class="eyebrow">کاتالوگ پروژه‌ها</span><h1>پروژه‌ها</h1><p>'.fa($total).' پروژهٔ عملی پایتون، علم داده و هوش مصنوعی؛ هر کدام با پیش‌نیاز، ورودی، خروجی و ارزیابی واقعی.</p>';
-    linkto('project/12','اولین بار است پایتون می‌نویسید؟ از اینجا شروع کنید','btn btn-primary');
-    echo '</section><section class="section container">';
+    // The catalogue opens with its own title and nothing else: the eyebrow, the
+    // lead sentence and the beginner shortcut all sat above the cards and pushed
+    // the first row down.
+    echo '<main><section class="page-hero container projects-hero"><h1>پروژه‌ها</h1></section><section class="section container">';
     project_cards(PROJECTS_PER_PAGE,($page-1)*PROJECTS_PER_PAGE);
     echo project_pager($page,$pages);
     echo '</section></main>';

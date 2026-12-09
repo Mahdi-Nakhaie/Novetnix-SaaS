@@ -222,8 +222,15 @@ echo "\nthe page names itself and stays inside the catalogue\n";
     ok(substr_count($html,'<h1')===1,'the page has exactly one h1');
     ok(str_contains($html,'<h1>پروژه‌ها</h1>'),'the heading is «پروژه‌ها»');
     ok(!str_contains($html,'یادگیری با ساختن، نه فقط خواندن'),'the old slogan is no longer the heading');
-    ok(str_contains($html,'<p>'.fa($total).' پروژهٔ عملی پایتون، علم داده و هوش مصنوعی'),'the subtitle counts the real catalogue');
-    ok(str_contains($html,'href="/project/12"'),'the beginner entry point is still offered');
+    // The catalogue is its title and then the cards: no eyebrow label, no lead
+    // sentence and no beginner shortcut above the first row.
+    ok(!str_contains($html,'class="eyebrow"'),'no small label sits above the title');
+    ok(!str_contains($html,'کاتالوگ پروژه‌ها</span>'),'the purple «کاتالوگ پروژه‌ها» label is gone');
+    ok(!str_contains($html,'اولین بار است پایتون می‌نویسید؟'),'the beginner button is gone');
+    ok(!str_contains($html,'پروژهٔ عملی پایتون، علم داده و هوش مصنوعی'),'the lead sentence is gone');
+    $heroEnd=strpos($html,'</section>');
+    ok(substr_count(substr($html,0,$heroEnd),'<p')===0,'the title block holds no paragraph of its own');
+    ok(substr_count(substr($html,0,$heroEnd),'<a ')==0,'and no link either');
     $links=array_keys(cards($html));
     ok($links===range(0,PROJECTS_PER_PAGE-1),'page one is the first nine projects, in order');
     ok(!str_contains($html,'href="/project/99"'),'a later page\'s project is not shipped on page one');
@@ -236,11 +243,18 @@ echo "\none frame for every cover\n";
     ok(!str_contains($css,'project-nine'),'the old per-card ratio override is gone');
     ok(preg_match('~\.project-visual\.has-project-image img\{[^}]*object-fit:cover~',$css)===1,'covers are cropped, never stretched');
     ok(preg_match('~\.project-pager\{[^}]*justify-content:center~',$css)===1,'the pager is centred under the grid');
+    ok(preg_match('~\.page-hero\.projects-hero\{[^}]*padding-block:clamp\(2rem,4vw,3rem\) 0~',$css)===1,'the title block keeps a short, stated padding');
+    // The shared .page-hero rules come later in the file, so the project page's
+    // own spacing only wins because it is scoped with both classes.
+    $heroBase=strpos($css,'.page-hero{padding-block');
+    $heroOwn=strpos($css,'.page-hero.projects-hero{');
+    ok($heroBase!==false && $heroOwn!==false && $heroOwn<$heroBase,'the scoped rule is written to beat the later base rule');
+    ok(preg_match('~\.projects-hero\+section\{[^}]*padding-block-start~',$css)===1,'the grid follows the title closely');
     ok(!str_contains($css,'project-pager__summary'),'no summary line rule survives in the stylesheet');
     ok(preg_match('~\.project-pager__num,\.project-pager__step\{[^}]*min-height:52px~',$css)===1,'the pager controls are larger than a plain link');
     ok(preg_match('~\.project-pager__num\.is-current\{[^}]*background:var\(--brand\)~',$css)===1,'the current page is marked by style, not only colour of text');
     ok(preg_match('~\.project-pager__step\.is-disabled\{[^}]*pointer-events:none~',$css)===1,'a disabled step is inert');
-    ok(str_contains((string)file_get_contents(ROOT.'/src/views.php'),'style.css?v=50'),'the stylesheet version was bumped so caches pick the change up');
+    ok(str_contains((string)file_get_contents(ROOT.'/src/views.php'),'style.css?v=51'),'the stylesheet version was bumped so caches pick the change up');
 }
 
 printf("\n%d passed, %d failed\n",$pass,$fail);

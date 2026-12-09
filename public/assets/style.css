@@ -285,7 +285,12 @@ input[aria-invalid="true"],textarea[aria-invalid="true"],select[aria-invalid="tr
 .meta-row{display:flex;gap:.6rem;align-items:center;justify-content:space-between;font-size:.8125rem;color:var(--muted);font-weight:700;flex-wrap:wrap}
 
 /* projects */
-.projects-hero{max-width:var(--max)}
+/* The page is its title and then the grid. The shared .page-hero rules are
+   declared later in this file, so the project page's own spacing is scoped with
+   both classes to win regardless of where they sit. */
+.page-hero.projects-hero{max-width:var(--max);padding-block:clamp(2rem,4vw,3rem) 0}
+.page-hero.projects-hero h1{margin-block:.2rem 0}
+.projects-hero+section{padding-block-start:clamp(1.2rem,2.4vw,1.8rem)}
 .project-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1.4rem}
 .project-card{background:#fff;border:1px solid var(--line);border-radius:var(--r-lg);overflow:hidden;box-shadow:var(--shadow-sm);display:flex;flex-direction:column;transition:transform .18s,box-shadow .18s}
 .project-card:hover{transform:translateY(-4px);box-shadow:var(--shadow)}
