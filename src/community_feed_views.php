@@ -130,6 +130,14 @@ function community_feed_state(array $page, array $request, ?array $viewer): stri
                 .'<a class="cf-state__btn" href="'.h(community_feed_url($tab, $request['category'])).'">بازگشت به ابتدا ←</a></div>';
         case 'empty':
         default:
+            // The message names what is actually empty: a feed with no questions
+            // is not a community with no conversations.
+            if ($tab==='questions') {
+                return '<div class="cf-state"><span class="cf-state__mark" aria-hidden="true">◇</span><h2>هنوز پرسشی ثبت نشده است</h2>'
+                    .'<p>وقتی پرسشی با نوع «پرسش» منتشر شود، در همین فید نمایش داده می‌شود. می‌توانید اولین پرسش را خودتان بپرسید.</p>'
+                    .($viewer!==null ? '<a class="cf-state__btn" href="'.h(url('dashboard/community')).'#create-post">پرسیدن اولین سؤال ←</a>' : '<a class="cf-state__btn" href="'.h(url('login')).'">ورود و پرسیدن ←</a>')
+                    .'</div>';
+            }
             return '<div class="cf-state"><span class="cf-state__mark" aria-hidden="true">◇</span><h2>هنوز گفت‌وگویی ثبت نشده است</h2>'
                 .'<p>اولین پرسش یا تجربه را شما شروع کنید؛ هر پستی که منتشر می‌شود، مسیر یک نفر دیگر را روشن می‌کند.</p>'
                 .($viewer!==null ? '<a class="cf-state__btn" href="'.h(url('dashboard/community')).'#create-post">نوشتن اولین پست ←</a>' : '<a class="cf-state__btn" href="'.h(url('login')).'">ورود و مشارکت ←</a>')

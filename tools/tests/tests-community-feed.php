@@ -248,6 +248,10 @@ echo "\nevery state is a message, never a blank page\n";
     $endHtml=community_feed_view($request,$endPage,null,community_feed_category_counts());
     ok(str_contains($endHtml,'به انتهای فید رسیدید'),'the end of the feed says so');
 
+    $questionPage=['posts'=>[],'next'=>null,'as_of'=>time(),'state'=>'empty'];
+    $questionHtml=community_feed_view(['tab'=>'questions','category'=>null],$questionPage,null,community_feed_category_counts());
+    ok(str_contains($questionHtml,'هنوز پرسشی ثبت نشده است'),'an empty questions feed says it has no questions, not no community');
+
     $loginPage=['posts'=>[],'next'=>null,'as_of'=>time(),'state'=>'login'];
     $loginHtml=community_feed_view(['tab'=>'following','category'=>null],$loginPage,null,community_feed_category_counts());
     ok(str_contains($loginHtml,'برای دیدن پست‌های دنبال‌شده وارد شوید'),'a guest on the following tab is asked to sign in');
