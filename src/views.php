@@ -36,6 +36,9 @@ function head_page(string $title,string $description='',bool $panel=false,bool $
     if (str_starts_with($path,'course/')) echo '<link rel="stylesheet" href="/assets/landing.css?v=46"><script src="/assets/course-preview.js?v=7" defer></script>';
     if ($path==='about') echo '<link rel="stylesheet" href="/assets/about.css?v=7"><script src="/assets/about.js?v=4" defer></script>';
     if ($path==='contact') echo '<link rel="stylesheet" href="/assets/landing.css?v=28"><link rel="stylesheet" href="/assets/contact.css?v=8"><script src="/assets/contact.js?v=1" defer></script><script src="/assets/nv-select.js?v='.$assetVer('nv-select.js').'" defer></script>';
+    // The learners directory is a full page load with its own stylesheet, and it
+    // reuses the home page's rotating wireframe in its hero.
+    if ($path==='learners') echo '<link rel="stylesheet" href="/assets/learners.css?v='.$assetVer('learners.css').'"><script src="/assets/three.min.js?v=1" defer></script><script src="/assets/three-scene.js?v=1" defer></script>';
     if (!$panel) echo '<link rel="stylesheet" href="/assets/header.css?v=10">';
     $adminPanel=$panel && ($me['role'] ?? '')==='admin';
     $darychehAssets=($path==='dashboard/darycheh' || str_starts_with($path,'dashboard/darycheh/')) ? '<link rel="stylesheet" href="/assets/darycheh.css?v='.$assetVer('darycheh.css').'"><script src="/assets/darycheh.js?v='.$assetVer('darycheh.js').'" defer></script>' : '';
@@ -557,19 +560,20 @@ function project_page_url(int $page): string {
     if ($page>1) $params['page']=$page;
     return url('projects'.($params?'?'.http_build_query($params):''));
 }
+/* Which page numbers a pager shows: every page when there are few, otherwise the
+ * first, the last and the current page's neighbours, with a gap (0) between the
+ * runs. Shared by every numbered pager so the rule is written once. */
+function pager_numbers(int $page,int $pages): array {
+    if ($pages<=7) return range(1,$pages);
+    $numbers=[1];
+    if ($page>3) $numbers[]=0;
+    for ($n=max(2,$page-1);$n<=min($pages-1,$page+1);$n++) $numbers[]=$n;
+    if ($page<$pages-2) $numbers[]=0;
+    $numbers[]=$pages;
+    return $numbers;
+}
 function project_pager(int $page,int $pages): string {
     if ($pages<2) return '';
-    // With few pages every number is shown; with many, the first, the last and
-    // the current page's neighbours are, with a gap in between.
-    $numbers=[];
-    if ($pages<=7) $numbers=range(1,$pages);
-    else {
-        $numbers=[1];
-        if ($page>3) $numbers[]=0;
-        for ($n=max(2,$page-1);$n<=min($pages-1,$page+1);$n++) $numbers[]=$n;
-        if ($page<$pages-2) $numbers[]=0;
-        $numbers[]=$pages;
-    }
     // The controls carry the position themselves — the current number is marked
     // and the steps are disabled at either end — so no separate "page N of M"
     // line is printed above them.
@@ -577,7 +581,7 @@ function project_pager(int $page,int $pages): string {
     $html.=$page>1
         ? '<a class="project-pager__step" href="'.h(project_page_url($page-1)).'" rel="prev"><span aria-hidden="true">→</span><span>صفحهٔ قبل</span></a>'
         : '<span class="project-pager__step is-disabled" aria-disabled="true"><span aria-hidden="true">→</span><span>صفحهٔ قبل</span></span>';
-    foreach ($numbers as $number) {
+    foreach (pager_numbers($page,$pages) as $number) {
         if ($number===0) { $html.='<span class="project-pager__gap" aria-hidden="true">…</span>'; continue; }
         $html.=$number===$page
             ? '<span class="project-pager__num is-current" aria-current="page">'.fa($number).'</span>'

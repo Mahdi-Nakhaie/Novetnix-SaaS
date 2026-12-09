@@ -116,25 +116,48 @@ function member_message_form(int $memberId,bool $signedIn,?string $returnTo=null
     return (string)ob_get_clean();
 }
 
+// A learner's page in the directory: the page number is the only state a link
+// has to carry, and the search term rides along so paging never loses it.
+function learner_page_url(int $page,string $query): string {
+    $params=[];
+    if ($query!=='') $params['q']=$query;
+    if ($page>1) $params['page']=$page;
+    return url('learners'.($params?'?'.http_build_query($params):''));
+}
+function learner_pager(int $page,int $pages,string $query): string {
+    if ($pages<2) return '';
+    $html='<nav class="lv-pager" aria-label="صفحه‌بندی اعضا"><div class="lv-pager__links">';
+    $html.=$page>1
+        ? '<a class="lv-pager__step" href="'.h(learner_page_url($page-1,$query)).'" rel="prev"><span aria-hidden="true">→</span><span>صفحهٔ قبل</span></a>'
+        : '<span class="lv-pager__step is-disabled" aria-disabled="true"><span aria-hidden="true">→</span><span>صفحهٔ قبل</span></span>';
+    foreach (pager_numbers($page,$pages) as $number) {
+        if ($number===0) { $html.='<span class="lv-pager__gap" aria-hidden="true">…</span>'; continue; }
+        $html.=$number===$page
+            ? '<span class="lv-pager__num is-current" aria-current="page">'.fa($number).'</span>'
+            : '<a class="lv-pager__num" href="'.h(learner_page_url($number,$query)).'" aria-label="صفحهٔ '.fa($number).'">'.fa($number).'</a>';
+    }
+    $html.=$page<$pages
+        ? '<a class="lv-pager__step" href="'.h(learner_page_url($page+1,$query)).'" rel="next"><span>صفحهٔ بعد</span><span aria-hidden="true">←</span></a>'
+        : '<span class="lv-pager__step is-disabled" aria-disabled="true"><span>صفحهٔ بعد</span><span aria-hidden="true">←</span></span>';
+    return $html.'</div></nav>';
+}
+
 function page_learners(array $directory,string $query,bool $signedIn): void {
-    echo '<main class="profile-page"><div class="container"><section class="profile-hero"><div><span class="eyebrow">جامعه یادگیرندگان</span><h1>یک پروفایل برای هر یادگیرنده</h1><p class="lead">پیشرفت واقعی اعضای انجمن را ببین؛ از هر پروفایل می‌توانی گفت‌وگو را شروع کنی.</p></div></section>';
-    echo '<form class="profile-search" action="'.h(url('learners')).'" method="get" role="search"><label class="sr-only" for="q">جست‌وجوی اعضا</label><input id="q" name="q" value="'.h($query).'" maxlength="60" placeholder="نام عضو یا موضوع مهارت، مثل Python"><button class="btn btn-primary">جست‌وجو</button></form>';
-    echo '<p class="muted">'.fa($directory['total']).' عضو در جامعه؛ مرتب‌شده بر اساس XP.</p>';
-    if (!$directory['learners']) echo '<div class="empty-state"><p>عضوی با این مشخصات پیدا نشد. عبارت دیگری را امتحان کنید.</p></div>';
+    $searchIcon='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>';
+    echo '<main class="profile-page learners-page"><div class="container">';
+    // The hero is the page's one dark surface, with the same rotating wireframe
+    // the home page uses; the copy sits above it and the search bar overlaps the
+    // edge below it.
+    echo '<section class="lv-hero"><div class="lv-hero__scene" aria-hidden="true"><canvas class="lv-hero__canvas" data-three-scene></canvas><span class="lv-hero__glow"></span></div><div class="lv-hero__copy"><span class="lv-hero__eyebrow"><span class="dot" aria-hidden="true"></span>شهر برنامه‌نویس‌ها</span><h1>یک پروفایل برای هر یادگیرنده</h1><p class="lv-hero__lead">پیشرفت واقعی اعضای انجمن را ببین؛ از هر پروفایل می‌توانی گفت‌وگو را شروع کنی.</p><p class="lv-hero__meta">'.($query!=='' ? fa($directory['total']).' نتیجه برای «'.h($query).'»' : fa($directory['total']).' عضو در جامعه').' · مرتب‌شده بر اساس XP</p></div></section>';
+    echo '<form class="lv-search" action="'.h(url('learners')).'" method="get" role="search"><label class="sr-only" for="q">جست‌وجوی اعضا</label><div class="lv-search__field"><span class="lv-search__icon" aria-hidden="true">'.$searchIcon.'</span><input id="q" name="q" value="'.h($query).'" maxlength="60" placeholder="نام عضو یا موضوع مهارت، مثل Python" autocomplete="off"></div><button class="lv-search__submit">جست‌وجو</button></form>';
+    if (!$directory['learners']) echo '<div class="empty-state lv-empty"><p>عضوی با این مشخصات پیدا نشد. عبارت دیگری را امتحان کنید.</p></div>';
     else {
-        echo '<ul class="learner-grid">';
+        echo '<ul class="lv-grid">';
         foreach ($directory['learners'] as $learner) {
-            echo '<li class="learner-card"><a href="'.h(url('member/'.$learner['id'])).'"><span class="profile-avatar">'.h(mb_substr($learner['name'] ?: 'ک',0,1)).'</span><strong>'.h($learner['name']).'</strong>'.skill_badge($learner['level'],'is-card').'<span class="muted">'.fa($learner['xp']).' XP</span><span class="muted">'.fa($learner['completed']).' پروژه تکمیل‌شده</span></a></li>';
+            echo '<li class="lv-card-item"><a class="lv-card" href="'.h(url('member/'.$learner['id'])).'"><span class="lv-card__arrow" aria-hidden="true">←</span><span class="lv-card__avatar">'.h(mb_substr($learner['name'] ?: 'ک',0,1)).'</span><strong class="lv-card__name">'.h($learner['name']).'</strong>'.skill_badge($learner['level'],'is-card').'<span class="lv-card__stats"><span class="lv-card__stat"><strong>'.fa($learner['xp']).'</strong><small>XP</small></span><span class="lv-card__stat"><strong>'.fa($learner['completed']).'</strong><small>پروژهٔ تکمیل‌شده</small></span></span></a></li>';
         }
         echo '</ul>';
-        if ($directory['pages']>1) {
-            $suffix=$query!=='' ? '&q='.rawurlencode($query) : '';
-            echo '<nav class="pager" aria-label="صفحه‌بندی">';
-            if ($directory['page']>1) echo '<a href="'.h(url('learners?page='.($directory['page']-1).$suffix)).'">صفحه قبل</a>'; else echo '<span class="is-disabled">صفحه قبل</span>';
-            echo '<span>صفحه '.fa($directory['page']).' از '.fa($directory['pages']).'</span>';
-            if ($directory['page']<$directory['pages']) echo '<a href="'.h(url('learners?page='.($directory['page']+1).$suffix)).'">صفحه بعد</a>'; else echo '<span class="is-disabled">صفحه بعد</span>';
-            echo '</nav>';
-        }
+        echo learner_pager($directory['page'],$directory['pages'],$query);
     }
     echo '</div></main>';
 }

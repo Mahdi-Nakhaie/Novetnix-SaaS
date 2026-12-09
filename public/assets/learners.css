@@ -1,0 +1,497 @@
+/* ==========================================================================
+   Noventix — the learners directory («شهر برنامه‌نویس‌ها»)
+   BEM: .lv-*  |  Loaded only on /learners, after style.css
+   The page keeps the home page's visual language — one dark surface, a rotating
+   wireframe, depth on hover — without touching any shared component.
+   ========================================================================== */
+
+.learners-page {
+  --lv-ink: #1c1030;
+  --lv-surface: #ffffff;
+  --lv-border: rgba(40, 18, 62, 0.09);
+  --lv-border-strong: rgba(40, 18, 62, 0.16);
+  --lv-radius: 22px;
+  --lv-ease: cubic-bezier(0.22, 0.61, 0.36, 1);
+  --lv-duration: 240ms;
+  padding-block: clamp(1.2rem, 3vw, 2.2rem) clamp(3rem, 6vw, 4.5rem);
+}
+
+/* ---- Hero ---------------------------------------------------------------
+   One dark panel carries the page's identity. Its scene sits behind the copy,
+   so the text never competes with the wireframe. */
+.lv-hero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: clamp(20px, 3vw, 30px);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background:
+    radial-gradient(120% 140% at 88% 0%, rgba(124, 31, 209, 0.42), transparent 58%),
+    radial-gradient(90% 120% at 8% 100%, rgba(184, 134, 11, 0.16), transparent 62%),
+    linear-gradient(140deg, #1a0f2b 0%, #2a1443 52%, #1d1030 100%);
+  box-shadow:
+    0 40px 80px -48px rgba(26, 15, 43, 0.9),
+    0 0 0 1px rgba(255, 255, 255, 0.03) inset;
+  padding: clamp(1.8rem, 4.5vw, 3.4rem);
+  padding-block-end: clamp(3rem, 6vw, 4.4rem);
+  color: #f5effc;
+}
+
+/* A hairline of gold along the bottom edge, the same accent the home page uses
+   to separate its dark band from the light one. */
+.lv-hero::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(184, 134, 11, 0.75), transparent);
+  pointer-events: none;
+}
+
+.lv-hero__scene {
+  position: absolute;
+  inset-block-start: -22%;
+  inset-inline-end: -16%;
+  inline-size: min(58%, 620px);
+  aspect-ratio: 1;
+  z-index: -1;
+  opacity: 0;
+  transition: opacity 900ms var(--lv-ease);
+  pointer-events: none;
+}
+
+.lv-hero__scene.scene-ready { opacity: 0.6; }
+
+.lv-hero__canvas {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+}
+
+.lv-hero__glow {
+  position: absolute;
+  inset: 16%;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(168, 85, 247, 0.3), transparent 68%);
+  filter: blur(18px);
+}
+
+.lv-hero__copy {
+  position: relative;
+  z-index: 1;
+  max-inline-size: 46rem;
+}
+
+.lv-hero__eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  margin-block-end: 0.9rem;
+  padding: 0.4rem 0.9rem;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  color: #e6d6fb;
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
+.lv-hero__eyebrow .dot {
+  background: #b8860b;
+  box-shadow: 0 0 0 4px rgba(184, 134, 11, 0.18);
+}
+
+.lv-hero h1 {
+  margin: 0 0 0.8rem;
+  color: #ffffff;
+  font-size: clamp(1.85rem, 3.6vw, 2.9rem);
+  line-height: 1.45;
+  letter-spacing: -0.015em;
+}
+
+.lv-hero__lead {
+  margin: 0 0 1.2rem;
+  max-inline-size: 40rem;
+  color: rgba(238, 229, 250, 0.82);
+  font-size: clamp(1rem, 1.4vw, 1.08rem);
+  line-height: 2;
+}
+
+.lv-hero__meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0.45rem 0.95rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.07);
+  color: rgba(232, 220, 248, 0.9);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+/* ---- Search -------------------------------------------------------------
+   One large field: the icon, the input and the button share a single surface,
+   and the whole bar overlaps the hero's lower edge so the page reads as one
+   piece rather than a stack of blocks. */
+.lv-search {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  inline-size: min(100%, 52rem);
+  margin-block-start: clamp(-2.2rem, -3vw, -1.6rem);
+  margin-inline: auto;
+  padding: 0.5rem;
+  border: 1px solid var(--lv-border);
+  border-radius: calc(var(--lv-radius) - 2px);
+  background: var(--lv-surface);
+  box-shadow:
+    0 30px 60px -34px rgba(26, 15, 43, 0.55),
+    0 2px 6px rgba(26, 15, 43, 0.05);
+  transition: border-color var(--lv-duration) var(--lv-ease), box-shadow var(--lv-duration) var(--lv-ease);
+}
+
+.lv-search:focus-within {
+  border-color: var(--brand-line);
+  box-shadow:
+    0 34px 64px -32px rgba(26, 15, 43, 0.5),
+    0 0 0 4px rgba(106, 13, 173, 0.1);
+}
+
+.lv-search__field {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  flex: 1;
+  min-inline-size: 0;
+  padding-inline: 0.85rem;
+}
+
+.lv-search__icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  color: var(--brand);
+  opacity: 0.75;
+}
+
+.lv-search input {
+  inline-size: 100%;
+  min-inline-size: 0;
+  min-block-size: 56px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--lv-ink);
+  font-family: inherit;
+  font-size: 1.0625rem;
+  font-weight: 500;
+}
+
+.lv-search input::placeholder {
+  color: var(--muted);
+  opacity: 0.85;
+}
+
+.lv-search input:focus { outline: 0; }
+
+.lv-search__submit {
+  flex: none;
+  min-block-size: 56px;
+  padding-inline: clamp(1.2rem, 3vw, 2.2rem);
+  border: 0;
+  border-radius: calc(var(--lv-radius) - 8px);
+  background: linear-gradient(135deg, #7c1fd1, var(--brand));
+  color: #fff;
+  font-family: inherit;
+  font-size: 1.0625rem;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 14px 28px -16px rgba(106, 13, 173, 0.9);
+  transition: transform var(--lv-duration) var(--lv-ease), box-shadow var(--lv-duration) var(--lv-ease), filter var(--lv-duration) var(--lv-ease);
+}
+
+.lv-search__submit:hover {
+  transform: translateY(-2px);
+  filter: brightness(1.06);
+  box-shadow: 0 20px 34px -16px rgba(106, 13, 173, 0.85);
+}
+
+.lv-search__submit:active { transform: translateY(0); }
+
+/* ---- Cards --------------------------------------------------------------
+   A card is a small object on a table: it lifts and tilts towards the pointer's
+   side of the grid on hover, and its content never moves because the tilt is
+   applied to the card itself. */
+.lv-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 15.5rem), 1fr));
+  gap: clamp(0.85rem, 1.6vw, 1.15rem);
+  margin: clamp(1.6rem, 3vw, 2.2rem) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lv-card-item { min-inline-size: 0; }
+
+.lv-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  block-size: 100%;
+  padding: clamp(1.2rem, 2.2vw, 1.55rem) clamp(1rem, 2vw, 1.3rem);
+  border: 1px solid var(--lv-border);
+  border-radius: var(--lv-radius);
+  background: linear-gradient(180deg, #ffffff, #fbf8fe);
+  box-shadow:
+    0 1px 2px rgba(26, 15, 43, 0.04),
+    0 18px 36px -30px rgba(26, 15, 43, 0.5);
+  text-align: center;
+  overflow-wrap: anywhere;
+  transform-style: preserve-3d;
+  transition:
+    transform var(--lv-duration) var(--lv-ease),
+    box-shadow var(--lv-duration) var(--lv-ease),
+    border-color var(--lv-duration) var(--lv-ease);
+}
+
+/* The top edge carries a thin brand rule that only appears on hover, so the
+   grid stays quiet when nobody is pointing at it. */
+.lv-card::before {
+  content: "";
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline: 18%;
+  height: 2px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, transparent, var(--brand), transparent);
+  opacity: 0;
+  transition: opacity var(--lv-duration) var(--lv-ease);
+}
+
+.lv-card:hover,
+.lv-card:focus-visible {
+  transform: perspective(900px) rotateX(-3.5deg) rotateY(2.5deg) translateY(-6px);
+  border-color: var(--brand-line);
+  box-shadow:
+    0 2px 4px rgba(26, 15, 43, 0.04),
+    0 34px 60px -34px rgba(40, 18, 62, 0.5);
+  z-index: 1;
+}
+
+.lv-card:hover::before,
+.lv-card:focus-visible::before { opacity: 1; }
+
+.lv-card__avatar {
+  display: grid;
+  place-items: center;
+  inline-size: 64px;
+  block-size: 64px;
+  margin-block-end: 0.15rem;
+  border-radius: 50%;
+  background: linear-gradient(145deg, #8b2fd8, var(--brand) 60%, #4e087f);
+  color: #fff;
+  font-size: 1.5rem;
+  font-weight: 800;
+  box-shadow:
+    0 0 0 4px #fff,
+    0 0 0 5px rgba(106, 13, 173, 0.18),
+    0 14px 26px -14px rgba(106, 13, 173, 0.75);
+  transition: transform var(--lv-duration) var(--lv-ease), box-shadow var(--lv-duration) var(--lv-ease);
+}
+
+.lv-card:hover .lv-card__avatar {
+  transform: translateZ(18px) scale(1.04);
+  box-shadow:
+    0 0 0 4px #fff,
+    0 0 0 5px rgba(106, 13, 173, 0.3),
+    0 18px 30px -12px rgba(106, 13, 173, 0.7);
+}
+
+.lv-card__name {
+  color: var(--lv-ink);
+  font-size: 1.1rem;
+  font-weight: 800;
+  line-height: 1.6;
+}
+
+/* The level badge is the shared one; on this card it only needs a little air. */
+.lv-card .skill-level {
+  margin-block-start: 0.1rem;
+  background: #fff;
+}
+
+.lv-card__stats {
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+  gap: 0;
+  inline-size: 100%;
+  margin-block-start: auto;
+  padding-block-start: 0.85rem;
+  border-block-start: 1px dashed rgba(40, 18, 62, 0.12);
+}
+
+.lv-card__stat {
+  display: grid;
+  gap: 0.1rem;
+  flex: 1;
+  min-inline-size: 0;
+}
+
+.lv-card__stat + .lv-card__stat {
+  border-inline-start: 1px solid rgba(40, 18, 62, 0.08);
+}
+
+.lv-card__stat strong {
+  color: var(--brand-2);
+  font-size: 1.05rem;
+  font-weight: 800;
+  line-height: 1.4;
+}
+
+.lv-card__stat small {
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.6;
+}
+
+/* A quiet chevron that only shows itself once the card is in play. It sits on
+   the far side of the card, the direction the arrow points in. */
+.lv-card__arrow {
+  position: absolute;
+  inset-block-start: 0.9rem;
+  inset-inline-end: 0.9rem;
+  display: grid;
+  place-items: center;
+  inline-size: 28px;
+  block-size: 28px;
+  border-radius: 50%;
+  background: var(--brand-soft);
+  color: var(--brand);
+  font-size: 0.85rem;
+  opacity: 0;
+  transform: translateX(-4px);
+  transition: opacity var(--lv-duration) var(--lv-ease), transform var(--lv-duration) var(--lv-ease);
+}
+
+.lv-card:hover .lv-card__arrow,
+.lv-card:focus-visible .lv-card__arrow {
+  opacity: 1;
+  transform: translateX(0);
+}
+
+/* ---- Pager and empty state ---------------------------------------------- */
+.lv-pager {
+  display: flex;
+  justify-content: center;
+  margin-block-start: clamp(1.8rem, 3.5vw, 2.6rem);
+}
+
+.lv-pager__links {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.lv-pager__num,
+.lv-pager__step {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  min-inline-size: 48px;
+  min-block-size: 48px;
+  padding-inline: 0.9rem;
+  border: 1px solid var(--lv-border);
+  border-radius: 14px;
+  background: var(--lv-surface);
+  color: var(--ink-2);
+  font-size: 1rem;
+  font-weight: 700;
+  transition: background var(--lv-duration) var(--lv-ease), color var(--lv-duration) var(--lv-ease), border-color var(--lv-duration) var(--lv-ease);
+}
+
+.lv-pager__step { padding-inline: 1.05rem; }
+
+.lv-pager__num:hover,
+.lv-pager__step:hover {
+  border-color: var(--brand-line);
+  background: var(--brand-soft);
+  color: var(--brand-2);
+}
+
+.lv-pager__num.is-current {
+  background: var(--brand);
+  border-color: var(--brand);
+  color: #fff;
+}
+
+.lv-pager__step.is-disabled {
+  opacity: 0.45;
+  pointer-events: none;
+}
+
+.lv-pager__gap {
+  min-inline-size: 1.5rem;
+  text-align: center;
+  color: var(--line-2);
+  font-weight: 800;
+}
+
+.lv-empty {
+  margin-block-start: clamp(1.6rem, 3vw, 2.2rem);
+}
+
+/* ---- Responsive --------------------------------------------------------- */
+@media (max-width: 760px) {
+  .lv-hero__scene {
+    inset-block-start: -30%;
+    inset-inline-end: -34%;
+    inline-size: 92%;
+    opacity: 0;
+  }
+  .lv-hero__scene.scene-ready { opacity: 0.22; }
+  .lv-hero__copy { max-inline-size: none; }
+  .lv-search {
+    flex-direction: column;
+    align-items: stretch;
+    margin-block-start: -1.2rem;
+    padding: 0.55rem;
+  }
+  .lv-search__submit { inline-size: 100%; }
+}
+
+@media (max-width: 560px) {
+  .lv-hero { padding: 1.4rem 1.2rem 2.6rem; }
+  .lv-hero h1 { font-size: 1.6rem; }
+  .lv-hero__lead { font-size: 0.98rem; }
+  .lv-search__field { padding-inline: 0.6rem; }
+  .lv-search input { font-size: 1rem; }
+  .lv-pager__num,
+  .lv-pager__step { min-inline-size: 44px; min-block-size: 44px; font-size: 0.9375rem; }
+}
+
+/* Motion is decoration here: with it off, every card simply sits still. */
+@media (prefers-reduced-motion: reduce) {
+  .lv-card,
+  .lv-card::before,
+  .lv-card__avatar,
+  .lv-card__arrow,
+  .lv-search,
+  .lv-search__submit,
+  .lv-hero__scene {
+    transition: none !important;
+  }
+  .lv-card:hover,
+  .lv-card:focus-visible { transform: none; }
+  .lv-card:hover .lv-card__avatar { transform: none; }
+}
