@@ -32,6 +32,7 @@ require_once __DIR__.'/messaging.php';
 require_once __DIR__.'/support.php';
 require_once __DIR__.'/support_api.php';
 require_once __DIR__.'/community_shared.php';
+require_once __DIR__.'/community_rules.php';
 require_once __DIR__.'/community_feed.php';
 require_once __DIR__.'/community_post.php';
 require_once __DIR__.'/community_compose.php';
@@ -69,6 +70,10 @@ require_once __DIR__.'/admin_support_pages.php';
 require_once __DIR__.'/admin_messages.php';
 require_once __DIR__.'/admin_messages_pages.php';
 require_once __DIR__.'/admin_help_pages.php';
+// The community administration module: the panel's own view of the forum, over
+// the same post and comment tables and the same validation the site uses.
+require_once __DIR__.'/admin_community.php';
+require_once __DIR__.'/admin_community_pages.php';
 // CSV downloads for every list in the panel, over the same filter builders.
 require_once __DIR__.'/admin_export.php';
 function h(mixed $value): string { return htmlspecialchars((string)$value, ENT_QUOTES|ENT_SUBSTITUTE, 'UTF-8'); }

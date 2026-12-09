@@ -27,13 +27,14 @@ function community_feed_preview(string $body): string {
 
 function community_feed_card(array $post, ?array $viewer, string $returnTo): string {
     $id=(int)$post['id'];
-    $authorId=(int)$post['user_id'];
-    $profile=url('member/'.$authorId);
+    $isAdmin=!empty($post['author_is_admin']);
+    $authorId=$post['user_id']!==null ? (int)$post['user_id'] : 0;
+    $profile=$isAdmin ? '' : url('member/'.$authorId);
     $full=url('community/post/'.$id);
     $avatar=community_feed_avatar_url((string)$post['author_image']);
     $initial=mb_substr((string)$post['author_name'], 0, 1);
     $level=skill_level((int)$post['author_xp']);
-    $ownPost=$viewer!==null && (int)$viewer['id']===$authorId;
+    $ownPost=$viewer!==null && !$isAdmin && (int)$viewer['id']===$authorId;
     $imageUrl=community_post_image_url((string)($post['image'] ?? ''));
     $kindLabel=COMMUNITY_POST_KINDS[$post['kind']] ?? COMMUNITY_POST_KINDS['discussion'];
     $categoryLabel=COMMUNITY_POST_CATEGORIES[$post['category']] ?? COMMUNITY_POST_CATEGORIES['general'];
@@ -42,14 +43,21 @@ function community_feed_card(array $post, ?array $viewer, string $returnTo): str
     $commentIcon='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M20.5 12a8.5 8.5 0 0 1-12.3 7.6L3.5 20.5l1-4.4A8.5 8.5 0 1 1 20.5 12Z"/></svg>';
     $eyeIcon='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M2.5 12S6 5.8 12 5.8 21.5 12 21.5 12 18 18.2 12 18.2 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="3"/></svg>';
 
-    $html='<article class="cf-post" id="post-'.$id.'" data-cf-post>'
-        .'<a class="cf-post__avatar" href="'.h($profile).'" aria-label="پروفایل مهارتی '.h($post['author_name']).'">'
-        .($avatar!==null ? '<img src="'.h($avatar).'" alt="" width="56" height="56" loading="lazy" decoding="async">' : '<span aria-hidden="true">'.h($initial).'</span>')
-        .'</a>'
+    $avatarHtml=$avatar!==null
+        ? '<img src="'.h($avatar).'" alt="" width="56" height="56" loading="lazy" decoding="async">'
+        : '<span aria-hidden="true">'.h($initial).'</span>';
+    $authorHtml=$isAdmin
+        ? '<span class="cf-post__author">'.h($post['author_name']).'</span><span class="cf-admin-badge">مدیریت</span>'
+        : '<a class="cf-post__author" href="'.h($profile).'">'.h($post['author_name']).'</a>';
+
+    $html='<article class="cf-post'.($isAdmin ? ' is-admin' : '').'" id="post-'.$id.'" data-cf-post>'
+        .($isAdmin
+            ? '<span class="cf-post__avatar cf-post__avatar--admin">'.$avatarHtml.'</span>'
+            : '<a class="cf-post__avatar" href="'.h($profile).'" aria-label="پروفایل مهارتی '.h($post['author_name']).'">'.$avatarHtml.'</a>')
         .'<div class="cf-post__bubble">'
         .'<header class="cf-post__meta">'
-        .'<a class="cf-post__author" href="'.h($profile).'">'.h($post['author_name']).'</a>'
-        .'<span class="cf-post__level">سطح '.fa($level['level']).'</span>'
+        .$authorHtml
+        .($isAdmin ? '' : '<span class="cf-post__level">سطح '.fa($level['level']).'</span>')
         .'<time class="cf-post__date" datetime="'.h(str_replace(' ', 'T', $post['created_at']).'Z').'">'.h(community_feed_relative_time($post['created_at'])).'</time>'
         .(!empty($post['updated_at']) ? '<span class="cf-post__edited">ویرایش‌شده</span>' : '')
         .'</header>'
@@ -79,7 +87,7 @@ function community_feed_card(array $post, ?array $viewer, string $returnTo): str
     $html.='<a class="cf-action cf-action--comment" href="'.h($full).'" data-no-spa aria-label="مشاهدهٔ '.fa($post['comments']).' نظر برای این پست">'.$commentIcon.'<span>'.fa($post['comments']).'</span></a>'
         .($post['views']>0 ? '<span class="cf-action cf-action--views" aria-label="'.fa($post['views']).' بازدید">'.$eyeIcon.'<span>'.fa($post['views']).'</span></span>' : '');
 
-    if ($viewer!==null && !$ownPost) {
+    if ($viewer!==null && !$ownPost && !$isAdmin) {
         $html.='<div class="cf-follow">'.follow_button([
             'id'=>$authorId,
             'name'=>$post['author_name'],

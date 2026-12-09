@@ -39,7 +39,7 @@ final class CommunityThreadError extends RuntimeException {
 /** One published post with its author, counters and the viewer's own state. */
 function community_post_detail(int $postId, ?array $viewer): ?array {
     if ($postId<=0) return null;
-    $row=q("SELECT p.id,p.user_id,p.title,p.body,p.created_at,p.updated_at,p.kind,p.category,p.image,u.name,u.profile_image FROM community_posts p JOIN users u ON u.id=p.user_id WHERE p.id=? AND p.status='published' AND p.deleted_at IS NULL",[$postId])->fetch();
+    $row=q("SELECT p.id,p.user_id,p.admin_account_id,p.title,p.body,p.created_at,p.updated_at,p.kind,p.category,p.image,u.name,u.profile_image FROM community_posts p LEFT JOIN users u ON u.id=p.user_id WHERE p.id=? AND p.status='published' AND p.deleted_at IS NULL",[$postId])->fetch();
     if (!$row) return null;
     $viewerId=$viewer ? (int)$viewer['id'] : 0;
     $posts=community_feed_hydrate([$row],$viewerId);
@@ -69,7 +69,7 @@ function community_thread_comments(int $postId, ?array $viewer, ?int $cursorId=n
     // replies; one with none has nothing left to show and is skipped.
     $where[]="(r.deleted_at IS NULL OR EXISTS (SELECT 1 FROM community_replies c WHERE c.parent_id=r.id AND c.deleted_at IS NULL))";
     if ($cursorId!==null) { $where[]='r.id>?'; $params[]=$cursorId; }
-    $rows=q('SELECT r.id,r.parent_id,r.user_id,r.body,r.created_at,r.updated_at,r.deleted_at,u.name,u.profile_image FROM community_replies r JOIN users u ON u.id=r.user_id WHERE '.implode(' AND ',$where).' ORDER BY r.id ASC LIMIT '.($limit+1),$params)->fetchAll();
+    $rows=q('SELECT r.id,r.parent_id,r.user_id,r.admin_account_id,r.body,r.created_at,r.updated_at,r.deleted_at,u.name,u.profile_image FROM community_replies r LEFT JOIN users u ON u.id=r.user_id WHERE '.implode(' AND ',$where).' ORDER BY r.id ASC LIMIT '.($limit+1),$params)->fetchAll();
     $hasMore=count($rows)>$limit;
     if ($hasMore) array_pop($rows);
     $comments=community_thread_hydrate($rows,$viewer,$withReplies);
@@ -82,7 +82,7 @@ function community_thread_replies(int $postId, int $parentId, ?array $viewer, ?i
     $where=['r.post_id=?','r.parent_id=?','r.deleted_at IS NULL'];
     $params=[$postId,$parentId];
     if ($afterId!==null) { $where[]='r.id>?'; $params[]=$afterId; }
-    $rows=q('SELECT r.id,r.parent_id,r.user_id,r.body,r.created_at,r.updated_at,r.deleted_at,u.name,u.profile_image FROM community_replies r JOIN users u ON u.id=r.user_id WHERE '.implode(' AND ',$where).' ORDER BY r.id ASC LIMIT '.($limit+1),$params)->fetchAll();
+    $rows=q('SELECT r.id,r.parent_id,r.user_id,r.admin_account_id,r.body,r.created_at,r.updated_at,r.deleted_at,u.name,u.profile_image FROM community_replies r LEFT JOIN users u ON u.id=r.user_id WHERE '.implode(' AND ',$where).' ORDER BY r.id ASC LIMIT '.($limit+1),$params)->fetchAll();
     $hasMore=count($rows)>$limit;
     if ($hasMore) array_pop($rows);
     $replies=community_thread_hydrate($rows,$viewer,false);
@@ -119,7 +119,7 @@ function community_thread_hydrate(array $rows, ?array $viewer, bool $withReplies
     if ($withReplies) {
         foreach (community_feed_id_chunks($ids) as $chunk) {
             $marks=community_feed_in_placeholders($chunk);
-            $rowsForPage=q("SELECT r.id,r.parent_id,r.user_id,r.body,r.created_at,r.updated_at,r.deleted_at,u.name,u.profile_image FROM community_replies r JOIN users u ON u.id=r.user_id WHERE r.parent_id IN ($marks) AND r.deleted_at IS NULL ORDER BY r.id ASC",$chunk)->fetchAll();
+            $rowsForPage=q("SELECT r.id,r.parent_id,r.user_id,r.admin_account_id,r.body,r.created_at,r.updated_at,r.deleted_at,u.name,u.profile_image FROM community_replies r LEFT JOIN users u ON u.id=r.user_id WHERE r.parent_id IN ($marks) AND r.deleted_at IS NULL ORDER BY r.id ASC",$chunk)->fetchAll();
             foreach ($rowsForPage as $reply) $firstReplies[(int)$reply['parent_id']][]=$reply;
         }
     }
@@ -127,7 +127,8 @@ function community_thread_hydrate(array $rows, ?array $viewer, bool $withReplies
     $comments=[];
     foreach ($rows as $row) {
         $id=(int)$row['id'];
-        $authorId=(int)$row['user_id'];
+        $authorFields=community_author_fields($row);
+        $authorId=$authorFields['user_id'];
         $deleted=$row['deleted_at']!==null;
         $replies=[];
         if ($withReplies) {
@@ -139,15 +140,16 @@ function community_thread_hydrate(array $rows, ?array $viewer, bool $withReplies
             'id'=>$id,
             'parent_id'=>$row['parent_id']!==null ? (int)$row['parent_id'] : null,
             'user_id'=>$authorId,
-            'author_name'=>trim((string)$row['name'])!=='' ? (string)$row['name'] : 'عضو Noventix',
-            'author_image'=>(string)($row['profile_image'] ?? ''),
+            'author_is_admin'=>$authorFields['author_is_admin'],
+            'author_name'=>$authorFields['author_name'],
+            'author_image'=>$authorFields['author_image'],
             'body'=>(string)$row['body'],
             'created_at'=>(string)$row['created_at'],
             'updated_at'=>$row['updated_at']!==null ? (string)$row['updated_at'] : null,
             'deleted'=>$deleted,
-            'is_own'=>!$deleted && $viewerId>0 && $viewerId===$authorId,
-            'can_edit'=>!$deleted && $viewerId>0 && $viewerId===$authorId,
-            'can_delete'=>!$deleted && $viewerId>0 && ($viewerId===$authorId || $isAdmin),
+            'is_own'=>!$deleted && $authorId!==null && $viewerId>0 && $viewerId===$authorId,
+            'can_edit'=>!$deleted && $authorId!==null && $viewerId>0 && $viewerId===$authorId,
+            'can_delete'=>!$deleted && $authorId!==null && $viewerId>0 && ($viewerId===$authorId || $isAdmin),
             'reply_count'=>$withReplies ? ($replyCounts[$id] ?? 0) : 0,
             'replies'=>$replies,
             'replies_next'=>($withReplies && ($replyCounts[$id] ?? 0)>count($replies)) ? (int)end($replies)['id'] : null,
@@ -158,20 +160,22 @@ function community_thread_hydrate(array $rows, ?array $viewer, bool $withReplies
 
 /** One reply row in the template's shape. */
 function community_thread_reply_shape(array $row, int $viewerId, bool $isAdmin): array {
-    $authorId=(int)$row['user_id'];
+    $authorFields=community_author_fields($row);
+    $authorId=$authorFields['user_id'];
     return [
         'id'=>(int)$row['id'],
         'parent_id'=>$row['parent_id']!==null ? (int)$row['parent_id'] : null,
         'user_id'=>$authorId,
-        'author_name'=>trim((string)$row['name'])!=='' ? (string)$row['name'] : 'عضو Noventix',
-        'author_image'=>(string)($row['profile_image'] ?? ''),
+        'author_is_admin'=>$authorFields['author_is_admin'],
+        'author_name'=>$authorFields['author_name'],
+        'author_image'=>$authorFields['author_image'],
         'body'=>(string)$row['body'],
         'created_at'=>(string)$row['created_at'],
         'updated_at'=>$row['updated_at']!==null ? (string)$row['updated_at'] : null,
         'deleted'=>false,
-        'is_own'=>$viewerId>0 && $viewerId===$authorId,
-        'can_edit'=>$viewerId>0 && $viewerId===$authorId,
-        'can_delete'=>$viewerId>0 && ($viewerId===$authorId || $isAdmin),
+        'is_own'=>$authorId!==null && $viewerId>0 && $viewerId===$authorId,
+        'can_edit'=>$authorId!==null && $viewerId>0 && $viewerId===$authorId,
+        'can_delete'=>$authorId!==null && $viewerId>0 && ($viewerId===$authorId || $isAdmin),
         'reply_count'=>0,
         'replies'=>[],
         'replies_next'=>null,
@@ -231,7 +235,7 @@ function community_comment_add(int $userId, int $postId, ?int $parentId, string 
 
     q('INSERT INTO community_replies(post_id,user_id,body,parent_id) VALUES (?,?,?,?)',[$postId,$userId,$body,$parent!==null ? (int)$parent['id'] : null]);
     $id=(int)db()->lastInsertId();
-    $row=q('SELECT r.id,r.parent_id,r.user_id,r.body,r.created_at,r.updated_at,r.deleted_at,u.name,u.profile_image FROM community_replies r JOIN users u ON u.id=r.user_id WHERE r.id=?',[$id])->fetch();
+    $row=q('SELECT r.id,r.parent_id,r.user_id,r.admin_account_id,r.body,r.created_at,r.updated_at,r.deleted_at,u.name,u.profile_image FROM community_replies r LEFT JOIN users u ON u.id=r.user_id WHERE r.id=?',[$id])->fetch();
     $shaped=$parent!==null
         ? community_thread_reply_shape($row,$userId,false)
         : community_thread_hydrate([$row],['id'=>$userId,'role'=>'student'],false)[0];

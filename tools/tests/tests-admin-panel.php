@@ -53,8 +53,8 @@ function finish(): never {
  * ---------------------------------------------------------------------- */
 echo "registry — one source of truth for routes and navigation\n";
 $routes=admin_routes();
-ok(count($routes)===10,'the registry holds the dashboard, seven business modules, the help center and the account page',(string)count($routes));
-foreach (['admin','admin/analytics','admin/cohort','admin/users','admin/subscriptions','admin/revenue','admin/support','admin/messages','admin/help','admin/account'] as $path) {
+ok(count($routes)===13,'the registry holds the dashboard, seven business modules, three community pages, the help center and the account page',(string)count($routes));
+foreach (['admin','admin/analytics','admin/cohort','admin/users','admin/subscriptions','admin/revenue','admin/support','admin/messages','admin/community','admin/community/posts/create','admin/community/rules','admin/help','admin/account'] as $path) {
     ok(isset($routes[$path]),'route '.$path.' is registered');
 }
 ok(admin_route_enabled('admin'),'the dashboard is enabled');

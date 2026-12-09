@@ -188,7 +188,7 @@ function community_post_normalize(array $source): array {
 /** One post row by id, whatever its state; the caller decides what it may do. */
 function community_post_row(int $postId): ?array {
     if ($postId<=0) return null;
-    $row=q('SELECT id,user_id,title,body,kind,category,status,image,created_at,updated_at,deleted_at FROM community_posts WHERE id=?',[$postId])->fetch();
+    $row=q('SELECT id,user_id,admin_account_id,title,body,kind,category,status,image,created_at,updated_at,deleted_at FROM community_posts WHERE id=?',[$postId])->fetch();
     return $row ?: null;
 }
 

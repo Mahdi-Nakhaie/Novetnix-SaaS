@@ -209,8 +209,8 @@ function community_feed_hydrate(array $rows, int $viewerId, ?array $stats=null):
     foreach ($rows as $row) {
         $id=(int)$row['id'];
         $ids[]=$id;
-        $authorOf[$id]=(int)$row['user_id'];
-        $authorIds[]=(int)$row['user_id'];
+        $authorOf[$id]=(int)($row['user_id'] ?? 0);
+        if (($row['user_id'] ?? null)!==null) $authorIds[]=(int)$row['user_id'];
     }
     $stats=$stats ?? community_feed_stats($ids, $authorOf);
 
@@ -240,11 +240,12 @@ function community_feed_hydrate(array $rows, int $viewerId, ?array $stats=null):
     $posts=[];
     foreach ($rows as $row) {
         $id=(int)$row['id'];
-        $author=(int)$row['user_id'];
-        $name=trim((string)($row['name'] ?? ''));
+        $author=isset($row['user_id']) && $row['user_id']!==null ? (int)$row['user_id'] : null;
+        $authorFields=community_author_fields($row);
         $posts[]=[
             'id'=>$id,
             'user_id'=>$author,
+            'author_is_admin'=>$authorFields['author_is_admin'],
             'title'=>(string)$row['title'],
             'body'=>(string)$row['body'],
             'created_at'=>(string)$row['created_at'],
@@ -252,14 +253,14 @@ function community_feed_hydrate(array $rows, int $viewerId, ?array $stats=null):
             'image'=>(string)($row['image'] ?? ''),
             'kind'=>isset(COMMUNITY_POST_KINDS[(string)$row['kind']]) ? (string)$row['kind'] : 'discussion',
             'category'=>isset(COMMUNITY_POST_CATEGORIES[(string)$row['category']]) ? (string)$row['category'] : 'general',
-            'author_name'=>$name!=='' ? $name : 'عضو Noventix',
-            'author_image'=>(string)($row['profile_image'] ?? ''),
-            'author_xp'=>$xp[$author] ?? 0,
+            'author_name'=>$authorFields['author_name'],
+            'author_image'=>$authorFields['author_image'],
+            'author_xp'=>$author!==null ? ($xp[$author] ?? 0) : 0,
             'likes'=>(int)($stats[$id]['likes'] ?? 0),
             'comments'=>(int)($stats[$id]['comments'] ?? 0),
             'views'=>(int)($stats[$id]['views'] ?? 0),
             'liked'=>isset($liked[$id]),
-            'following'=>isset($following[$author]),
+            'following'=>$author!==null && isset($following[$author]),
             'rank'=>0.0,
         ];
     }
@@ -304,7 +305,7 @@ function community_feed_page(string $tab, int $viewerId, ?string $category, ?arr
     // The feed never carries a phone number: the card shows the display name
     // and the avatar, and the fallback name is written here, not derived from
     // the account identifier.
-    $select='SELECT p.id,p.user_id,p.title,p.body,p.created_at,p.updated_at,p.kind,p.category,p.image,u.name,u.profile_image FROM community_posts p JOIN users u ON u.id=p.user_id';
+    $select='SELECT p.id,p.user_id,p.admin_account_id,p.title,p.body,p.created_at,p.updated_at,p.kind,p.category,p.image,u.name,u.profile_image FROM community_posts p LEFT JOIN users u ON u.id=p.user_id';
 
     if ($tab==='popular') {
         // Rank a bounded, recent window; a post older than the window is still
@@ -380,7 +381,7 @@ function community_post_view_record(int $postId, int $viewerId): void {
 /** A post the viewer is allowed to open, or null. */
 function community_post_for_view(int $postId): ?array {
     if ($postId<=0) return null;
-    $row=q("SELECT p.id,p.user_id,p.title,p.body,p.created_at,p.updated_at,p.kind,p.category,p.image,u.name,u.phone,u.profile_image FROM community_posts p JOIN users u ON u.id=p.user_id WHERE p.id=? AND p.status='published' AND p.deleted_at IS NULL", [$postId])->fetch();
+    $row=q("SELECT p.id,p.user_id,p.admin_account_id,p.title,p.body,p.created_at,p.updated_at,p.kind,p.category,p.image,u.name,u.phone,u.profile_image FROM community_posts p LEFT JOIN users u ON u.id=p.user_id WHERE p.id=? AND p.status='published' AND p.deleted_at IS NULL", [$postId])->fetch();
     return $row ?: null;
 }
 

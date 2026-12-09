@@ -918,3 +918,62 @@
   .adm-sort-links{width:100%}
   .adm-sort-links__link{flex:1;text-align:center}
 }
+
+/* ---- Community administration -------------------------------------------
+   The list reuses the panel's table, filters, cards and pagination unchanged.
+   These rules add only what the forum needs: a row of page actions, the post
+   itself, the two-level comment thread and the rules list. Surfaces, lines and
+   spacing follow the panel's own rhythm, so the module reads as part of it. */
+.adm-welcome__actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;flex:none}
+.adm-page-head__actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.adm-community-head__meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-block-end:10px}
+.adm-community-title{display:block;max-width:46ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.adm-community-actions{display:flex;align-items:center;gap:4px}
+.adm-community-actions-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+
+.adm-community-post{display:grid;gap:16px}
+.adm-community-post__author{display:flex;align-items:center;gap:12px}
+.adm-community-post__body{padding:16px 18px;border:1px solid var(--adm-panel-line);border-radius:14px;background:#FBF9FD;color:var(--ink-2);line-height:2;overflow-wrap:anywhere}
+.adm-community-post__figure{margin:0}
+.adm-community-post__figure img{display:block;max-width:100%;border-radius:14px;border:1px solid var(--adm-panel-line)}
+.adm-community-post__counters{display:flex;flex-wrap:wrap;gap:22px;margin:0;padding:14px 18px;border:1px solid var(--adm-panel-line);border-radius:14px;background:#fff}
+.adm-community-post__counters div{display:flex;align-items:baseline;gap:8px}
+.adm-community-post__counters dt{margin:0;font-size:.8125rem;color:var(--muted);font-weight:600}
+.adm-community-post__counters dd{margin:0;font-weight:800;color:var(--ink);font-variant-numeric:tabular-nums}
+
+.adm-cmt-list{list-style:none;margin:0;padding:0;display:grid;gap:16px}
+.adm-cmt-list__replies{list-style:none;margin:14px 0 0;padding-inline-start:18px;border-inline-start:2px solid var(--adm-panel-line);display:grid;gap:14px}
+.adm-cmt{padding:16px 18px;border:1px solid var(--adm-panel-line);border-radius:14px;background:#fff}
+.adm-cmt.is-deleted{background:#FBF9FD}
+.adm-cmt__head{display:flex;align-items:center;gap:12px;margin-block-end:10px}
+.adm-cmt__meta{display:flex;flex-direction:column;min-width:0}
+.adm-cmt__author{font-weight:700;color:var(--ink)}
+.adm-cmt__facts{font-size:.8125rem;color:var(--muted)}
+.adm-cmt__body{color:var(--ink-2);line-height:2;overflow-wrap:anywhere}
+.adm-cmt__deleted{margin:0;color:var(--muted);font-size:.9375rem;font-style:italic}
+.adm-cmt__actions{display:flex;align-items:flex-start;gap:8px;flex-wrap:wrap;margin-block-start:12px}
+.adm-cmt__form{margin:0}
+.adm-cmt__form summary{list-style:none;cursor:pointer}
+.adm-cmt__form summary::-webkit-details-marker{display:none}
+.adm-cmt__form[open] summary{margin-block-end:10px}
+.adm-cmt__reply{max-width:640px;padding:14px;border:1px solid var(--adm-panel-line);border-radius:14px;background:#FBF9FD}
+.adm-cmt__form-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+
+.adm-rules{display:grid;gap:12px;margin:0;padding:0;list-style:none}
+.adm-rules__item{display:flex;align-items:flex-start;gap:14px;padding:14px 16px;border:1px solid var(--adm-panel-line);border-radius:14px;background:#FBF9FD}
+.adm-rules__item p{margin:0;line-height:1.95;color:var(--ink-2)}
+.adm-rules__num{flex:none;display:grid;place-items:center;width:30px;height:30px;border-radius:9px;background:var(--brand-soft);color:var(--brand-2);font-weight:800;font-size:.875rem}
+
+.adm-form__row{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px}
+.adm-form__actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding-block-start:4px}
+.adm-field--check{display:flex;align-items:center;gap:8px;font-size:.9375rem;color:var(--ink-2)}
+.adm-community-form__figure{margin:0;display:grid;gap:8px;justify-items:start}
+.adm-community-form__figure img{max-width:260px;border-radius:14px;border:1px solid var(--adm-panel-line)}
+.adm-user-cell__avatar--sm{width:32px;height:32px;border-radius:9px;font-size:.8125rem}
+
+@media (max-width:767px){
+  .adm-community-title{white-space:normal;max-width:none}
+  .adm-cmt-list__replies{padding-inline-start:10px}
+  .adm-community-post__counters{gap:14px}
+  .adm-community-actions-row .adm-btn{flex:1;justify-content:center}
+}

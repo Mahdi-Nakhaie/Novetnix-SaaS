@@ -198,6 +198,17 @@ function admin_route(string $path): void {
         admin_page_message_thread($owner,(int)$matches[1],(int)$matches[2],$_GET);
         return;
     }
+    // Community: the edit and detail pages hang off the list route. Both ids
+    // are validated before the page reads anything, so a guessed number can
+    // only reach a post the owner is already allowed to manage.
+    if (preg_match('~^admin/community/posts/([1-9][0-9]{0,18})/edit$~D',$path,$matches)) {
+        admin_page_community_post_edit($owner,(int)$matches[1],$_GET);
+        return;
+    }
+    if (preg_match('~^admin/community/posts/([1-9][0-9]{0,18})$~D',$path,$matches)) {
+        admin_page_community_post($owner,(int)$matches[1],$_GET);
+        return;
+    }
     $route=admin_route_definition($path);
     if ($route!==null && $route['enabled']===true && is_string($route['handler'])) {
         ($route['handler'])($owner,$_GET);
@@ -216,6 +227,7 @@ function admin_handle_post(string $path): bool {
     if (admin_users_handle_post($path)) return true;
     if (admin_finance_handle_post($path)) return true;
     if (admin_support_handle_post($path)) return true;
+    if (admin_community_handle_post($path)) return true;
     if (!in_array($path,['admin/login','admin/setup','admin/logout'],true)) return false;
 
     if ($path==='admin/logout') {

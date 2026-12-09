@@ -206,6 +206,13 @@ if wanted admin-export-http; then
     run_suite admin-export-http "$TESTS/tests-admin-export-http.php" ""
 fi
 
+# The community module end to end: the owner-only list, its filters, the detail
+# page, the owner's own post and reply, hide/delete/restore with their public
+# consequences, comment moderation, CSRF, IDOR and the audit trail.
+if wanted admin-community-http; then
+    run_suite admin-community-http "$TESTS/tests-admin-community-http.php" ""
+fi
+
 # The support pages' script is driven against the markup the server renders,
 # with a requested-fetch double and no browser.
 if wanted support-script; then

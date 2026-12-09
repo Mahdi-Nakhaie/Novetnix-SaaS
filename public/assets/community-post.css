@@ -828,3 +828,24 @@
   .cp-dialog__actions .cp-btn, .cp-dialog__actions form { inline-size: 100%; }
   .cp-dialog__actions .cp-btn { justify-content: center; }
 }
+
+/* ---- Management authorship ----------------------------------------------
+   An owner-written post, comment or reply is published in the community's
+   management voice. The badge names that difference and the bubble keeps a
+   brand-tinted edge, so the distinction is read without changing the layout. */
+.cp-admin-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.1rem 0.55rem;
+  border: 1px solid rgba(106, 13, 173, 0.22);
+  border-radius: 999px;
+  background: rgba(106, 13, 173, 0.08);
+  color: #4b0a7a;
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 1.9;
+}
+
+.cp-post.is-admin .cp-post__bubble,
+.cp-comment.is-admin .cp-comment__bubble,
+.cp-reply.is-admin .cp-reply__bubble { border-color: rgba(106, 13, 173, 0.26); }

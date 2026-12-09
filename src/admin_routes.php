@@ -93,6 +93,33 @@ function admin_routes(): array {
             'enabled'=>true,
             'handler'=>'admin_page_messages',
         ],
+        'admin/community'=>[
+            'title'=>'مدیریت پست‌های انجمن',
+            'nav'=>'مدیریت پست‌ها',
+            'icon'=>'note',
+            'group'=>'community',
+            'description'=>'مشاهده، بررسی و مدیریت محتوای منتشرشده توسط کاربران انجمن',
+            'enabled'=>true,
+            'handler'=>'admin_page_community_posts',
+        ],
+        'admin/community/posts/create'=>[
+            'title'=>'ایجاد پست جدید',
+            'nav'=>'ایجاد پست جدید',
+            'icon'=>'plus',
+            'group'=>'community',
+            'description'=>'انتشار محتوای مدیریتی در انجمن',
+            'enabled'=>true,
+            'handler'=>'admin_page_community_post_create',
+        ],
+        'admin/community/rules'=>[
+            'title'=>'قوانین انجمن',
+            'nav'=>'قوانین انجمن',
+            'icon'=>'flag',
+            'group'=>'community',
+            'description'=>'قوانین رسمی مشارکت در انجمن',
+            'enabled'=>true,
+            'handler'=>'admin_page_community_rules',
+        ],
         'admin/help'=>[
             'title'=>'مرکز راهنما',
             'nav'=>'مرکز راهنما',
@@ -121,6 +148,7 @@ function admin_nav_groups(): array {
     return [
         'overview'=>'نمای کلی',
         'business'=>'مدیریت کسب‌وکار',
+        'community'=>'انجمن',
         'system'=>'سیستم',
     ];
 }

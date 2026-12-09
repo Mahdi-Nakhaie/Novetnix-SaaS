@@ -64,13 +64,18 @@ function community_thread_edit_form(array $comment, int $postId): string {
  */
 function community_thread_reply(array $reply, int $postId): string {
     $id=(int)$reply['id'];
-    $profile=url('member/'.(int)$reply['user_id']);
-    return '<li class="cp-reply" id="cp-reply-'.$id.'" data-cp-reply="'.$id.'">'
-        .'<a class="cp-reply__avatar" href="'.h($profile).'" aria-label="پروفایل مهارتی '.h($reply['author_name']).'">'
-        .community_thread_avatar($reply['author_name'],$reply['author_image'],40,'cp-reply__avatar')
-        .'</a>'
+    $isAdmin=!empty($reply['author_is_admin']);
+    $profile=$isAdmin ? '' : url('member/'.(int)$reply['user_id']);
+    $avatar=community_thread_avatar($reply['author_name'],$reply['author_image'],40,'cp-reply__avatar');
+    $author=$isAdmin
+        ? '<span class="cp-reply__author">'.h($reply['author_name']).'</span><span class="cp-admin-badge">مدیریت</span>'
+        : '<a class="cp-reply__author" href="'.h($profile).'">'.h($reply['author_name']).'</a>';
+    return '<li class="cp-reply'.($isAdmin ? ' is-admin' : '').'" id="cp-reply-'.$id.'" data-cp-reply="'.$id.'">'
+        .($isAdmin
+            ? '<span class="cp-reply__avatar cp-reply__avatar--admin">'.$avatar.'</span>'
+            : '<a class="cp-reply__avatar" href="'.h($profile).'" aria-label="پروفایل مهارتی '.h($reply['author_name']).'">'.$avatar.'</a>')
         .'<div class="cp-reply__bubble">'
-        .'<header class="cp-reply__meta"><a class="cp-reply__author" href="'.h($profile).'">'.h($reply['author_name']).'</a>'
+        .'<header class="cp-reply__meta">'.$author
         .'<time datetime="'.h(str_replace(' ','T',$reply['created_at']).'Z').'">'.h(community_feed_relative_time($reply['created_at'])).'</time>'
         .($reply['updated_at']!==null ? '<span class="cp-edited" title="'.h(jdate($reply['updated_at'])).'">ویرایش‌شده</span>' : '')
         .'</header>'
@@ -86,12 +91,14 @@ function community_thread_reply(array $reply, int $postId): string {
  */
 function community_thread_comment(array $comment, int $postId, ?array $viewer, string $returnTo): string {
     $id=(int)$comment['id'];
-    $profile=url('member/'.(int)$comment['user_id']);
+    $isAdmin=!empty($comment['author_is_admin']);
+    $profile=$isAdmin ? '' : url('member/'.(int)$comment['user_id']);
     $deleted=$comment['deleted'];
-    $html='<li class="cp-comment'.($deleted ? ' is-deleted' : '').'" id="cp-comment-'.$id.'" data-cp-comment="'.$id.'">'
-        .'<a class="cp-comment__avatar" href="'.h($profile).'" aria-label="پروفایل مهارتی '.h($comment['author_name']).'">'
-        .community_thread_avatar($comment['author_name'],$comment['author_image'],52,'cp-comment__avatar')
-        .'</a>'
+    $avatar=community_thread_avatar($comment['author_name'],$comment['author_image'],52,'cp-comment__avatar');
+    $html='<li class="cp-comment'.($deleted ? ' is-deleted' : '').($isAdmin ? ' is-admin' : '').'" id="cp-comment-'.$id.'" data-cp-comment="'.$id.'">'
+        .($isAdmin
+            ? '<span class="cp-comment__avatar cp-comment__avatar--admin">'.$avatar.'</span>'
+            : '<a class="cp-comment__avatar" href="'.h($profile).'" aria-label="پروفایل مهارتی '.h($comment['author_name']).'">'.$avatar.'</a>')
         .'<div class="cp-comment__bubble">';
 
     if ($deleted) {
@@ -100,7 +107,9 @@ function community_thread_comment(array $comment, int $postId, ?array $viewer, s
         $html.='<p class="cp-comment__deleted">این نظر حذف شده است.</p>';
     } else {
         $html.='<header class="cp-comment__meta">'
-            .'<a class="cp-comment__author" href="'.h($profile).'">'.h($comment['author_name']).'</a>'
+            .($isAdmin
+                ? '<span class="cp-comment__author">'.h($comment['author_name']).'</span><span class="cp-admin-badge">مدیریت</span>'
+                : '<a class="cp-comment__author" href="'.h($profile).'">'.h($comment['author_name']).'</a>')
             .'<time datetime="'.h(str_replace(' ','T',$comment['created_at']).'Z').'">'.h(community_feed_relative_time($comment['created_at'])).'</time>'
             .($comment['updated_at']!==null ? '<span class="cp-edited" title="'.h(jdate($comment['updated_at'])).'">ویرایش‌شده</span>' : '')
             .'</header>'
@@ -176,12 +185,13 @@ function community_thread_compose(array $post, ?array $viewer, string $returnTo)
  */
 function community_post_view(array $post, array $thread, ?array $viewer, int $total): string {
     $postId=(int)$post['id'];
-    $profile=url('member/'.(int)$post['user_id']);
+    $postIsAdmin=!empty($post['author_is_admin']);
+    $profile=$postIsAdmin ? '' : url('member/'.(int)$post['user_id']);
     $returnTo='community/post/'.$postId;
     $level=$post['author_level'] ?? skill_level((int)$post['author_xp']);
     $kindLabel=COMMUNITY_POST_KINDS[$post['kind']] ?? COMMUNITY_POST_KINDS['discussion'];
     $categoryLabel=COMMUNITY_POST_CATEGORIES[$post['category']] ?? COMMUNITY_POST_CATEGORIES['general'];
-    $ownPost=$viewer!==null && (int)$viewer['id']===(int)$post['user_id'];
+    $ownPost=$viewer!==null && !$postIsAdmin && (int)$viewer['id']===(int)$post['user_id'];
     $canDeletePost=$viewer!==null && ($ownPost || ($viewer['role'] ?? '')==='admin');
     $imageUrl=community_post_image_url((string)($post['image'] ?? ''));
     $editedAt=trim((string)($post['updated_at'] ?? ''));
@@ -197,14 +207,19 @@ function community_post_view(array $post, array $thread, ?array $viewer, int $to
         .'<span aria-hidden="true">/</span><span aria-current="page">'.h($post['title']).'</span></nav>';
 
     // The post, in its own bubble, with the author beside it.
-    $html.='<article class="cp-post" aria-labelledby="cp-post-title">'
-        .'<a class="cp-post__avatar" href="'.h($profile).'" aria-label="پروفایل مهارتی '.h($post['author_name']).'">'
-        .community_thread_avatar($post['author_name'],$post['author_image'],64,'cp-post__avatar')
-        .'</a>'
+    $html.='<article class="cp-post'.($postIsAdmin ? ' is-admin' : '').'" aria-labelledby="cp-post-title">'
+        .($postIsAdmin
+            ? '<span class="cp-post__avatar cp-post__avatar--admin">'.community_thread_avatar($post['author_name'],$post['author_image'],64,'cp-post__avatar').'</span>'
+            : '<a class="cp-post__avatar" href="'.h($profile).'" aria-label="پروفایل مهارتی '.h($post['author_name']).'">'
+                .community_thread_avatar($post['author_name'],$post['author_image'],64,'cp-post__avatar')
+                .'</a>')
         .'<div class="cp-post__bubble">'
         .'<header class="cp-post__meta">'
-        .'<div class="cp-post__identity"><a class="cp-post__author" href="'.h($profile).'">'.h($post['author_name']).'</a>'
-        .'<span class="cp-post__level">سطح '.fa($level['level']).'</span></div>'
+        .'<div class="cp-post__identity">'
+        .($postIsAdmin
+            ? '<span class="cp-post__author">'.h($post['author_name']).'</span><span class="cp-admin-badge">مدیریت</span>'
+            : '<a class="cp-post__author" href="'.h($profile).'">'.h($post['author_name']).'</a><span class="cp-post__level">سطح '.fa($level['level']).'</span>')
+        .'</div>'
         .'<div class="cp-post__facts"><time datetime="'.h(str_replace(' ','T',$post['created_at']).'Z').'">'.h(jdate($post['created_at'])).'</time>'
         .($editedAt!=='' ? '<span class="cp-post__edited" title="'.h(jdate($editedAt)).'">ویرایش‌شده</span>' : '')
         .'<span class="cp-post__kind'.($post['kind']==='question' ? ' is-question' : '').'">'.h($kindLabel).'</span>'

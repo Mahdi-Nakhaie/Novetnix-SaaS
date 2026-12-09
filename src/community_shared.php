@@ -24,3 +24,31 @@ function community_feed_relative_time(string $utc): string {
     if ($diff<604800) return fa(intdiv($diff,86400)).' روز پیش';
     return jdate($utc);
 }
+
+/**
+ * The name an owner-written post or comment carries.
+ *
+ * The panel owner is an admin_accounts row, not a member, so the content is
+ * published in the community's own management voice rather than under a
+ * personal name. Every surface that prints an author reads this, so the label
+ * cannot drift between the feed, the post page and the panel.
+ */
+const COMMUNITY_ADMIN_AUTHOR_NAME='مدیریت Noventix';
+
+function community_admin_author_name(): string {
+    return COMMUNITY_ADMIN_AUTHOR_NAME;
+}
+
+/** The author fields every shape carries, from a row that joined both identities. */
+function community_author_fields(array $row): array {
+    $isAdmin=isset($row['admin_account_id']) && $row['admin_account_id']!==null;
+    // The public reads select the member's name as `name`; the panel aliases it
+    // `author_user_name` beside its own columns. Both shapes reach this helper.
+    $userName=trim((string)($row['name'] ?? $row['author_user_name'] ?? ''));
+    return [
+        'user_id'=>isset($row['user_id']) && $row['user_id']!==null ? (int)$row['user_id'] : null,
+        'author_is_admin'=>$isAdmin,
+        'author_name'=>$isAdmin ? community_admin_author_name() : ($userName!=='' ? $userName : 'عضو Noventix'),
+        'author_image'=>$isAdmin ? '' : (string)($row['profile_image'] ?? ''),
+    ];
+}

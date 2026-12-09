@@ -645,6 +645,25 @@ function db(): PDO {
                 try { $db->exec('CREATE INDEX IF NOT EXISTS idx_posts_author_visible ON community_posts(user_id,status,deleted_at,id)'); } catch (Throwable $e) { }
             }
         } catch (Throwable $e) { error_log('Community post schema failed: '.get_class($e)); }
+        // Community administration: a post or a comment may be written by the
+        // panel owner, who is an admin_accounts row rather than a users row.
+        // user_id becomes nullable and admin_account_id names the owner, exactly
+        // as migration 027 did for support replies. The column is the mark that
+        // the rebuild already ran, so a database that has it is never rebuilt.
+        $communityAdminReady=false;
+        try {
+            if ($driver==='sqlite') {
+                foreach ($db->query('PRAGMA table_info(community_posts)') as $column) {
+                    if (($column['name'] ?? '')==='admin_account_id') { $communityAdminReady=true; break; }
+                }
+            } else {
+                $communityAdminReady=(bool)$db->query("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='community_posts' AND COLUMN_NAME='admin_account_id'")->fetchColumn();
+            }
+        } catch (Throwable $e) { }
+        if (!$communityAdminReady) {
+            $communityAdminMigration=$driver==='mysql' ? '/database/migrations/033_community_admin_author.mysql.sql' : '/database/migrations/033_community_admin_author.sqlite.sql';
+            try { $db->exec(file_get_contents(dirname(__DIR__).$communityAdminMigration)); } catch (Throwable $e) { error_log('Community admin author migration failed: '.get_class($e)); }
+        }
         // Comment notifications read the replies of the viewer's own posts, so
         // the lookup by post is an index rather than a scan. MySQL has no
         // IF NOT EXISTS for keys, so an existing database ignores the duplicate.

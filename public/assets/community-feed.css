@@ -620,3 +620,24 @@
 .cf-action--edit:hover { background: var(--brand-soft, #F3EAF9); color: var(--brand-2, #4E087F); }
 .cf-action--danger { color: #a3231f; }
 .cf-action--danger:hover { background: rgba(163, 35, 31, 0.08); color: #8d1e1a; }
+
+/* ---- Management authorship ----------------------------------------------
+   A post written from the panel speaks for the community's management, so its
+   author line carries a badge instead of a member level, and the bubble keeps
+   the same shape with a brand-tinted edge. Nothing else about the card moves. */
+.cf-admin-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.1rem 0.55rem;
+  border: 1px solid rgba(106, 13, 173, 0.22);
+  border-radius: 999px;
+  background: rgba(106, 13, 173, 0.08);
+  color: #4b0a7a;
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 1.9;
+}
+
+.cf-post.is-admin .cf-post__bubble { border-color: rgba(106, 13, 173, 0.26); }
+
+.cf-post__avatar--admin:hover { transform: none; }
