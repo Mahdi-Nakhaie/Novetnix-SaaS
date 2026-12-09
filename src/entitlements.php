@@ -136,6 +136,15 @@ function entitlement_can_course(?array $user, string $slug): bool {
     if (!$user || empty($user['id'])) return false;
     return entitlement_course_purchased($user,$slug);
 }
+// Holding a course is the rule the cards and the workspace already use: an
+// enrolment or a purchase. A learner who was enrolled without buying has the
+// lessons, so the course page must not tell them to buy it and the review form
+// must not refuse them.
+function entitlement_holds_course(?array $user, string $slug): bool {
+    if (entitlement_can_course($user,$slug)) return true;
+    if (!$user || empty($user['id'])) return false;
+    return (bool)q('SELECT 1 FROM enrollments WHERE user_id=? AND course_slug=?',[(int)$user['id'],$slug])->fetchColumn();
+}
 
 // The policy table: the from-zero and beginner levels are open to every
 // account; intermediate, applied, advanced and specialised ones need Pro. This

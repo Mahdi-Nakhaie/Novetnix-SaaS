@@ -12,7 +12,12 @@
   // Cards are visible by default in CSS; motion is added only here, after we
   // know IntersectionObserver exists and the visitor has not asked for less.
   if (!reduceMotion.matches && "IntersectionObserver" in window) {
-    const targets = Array.from(root.querySelectorAll(".lp-rise"));
+    // The stylesheet hides every block this page reveals, not only the cards:
+    // the section heads and the FAQ items share the same rule. Observing just
+    // `.lp-rise` left the FAQ at opacity 0 forever.
+    const targets = Array.from(root.querySelectorAll(
+      ".lp-rise, .lp-faq__item, .lp-step, .lp-plan, .lp-diff__row"
+    ));
     if (targets.length) {
       root.classList.add("lp--motion");
       const observer = new IntersectionObserver(function (entries) {

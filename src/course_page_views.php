@@ -31,7 +31,7 @@ function course_page_data(array $course,?array $me): array {
     $signedIn=$me && trim((string)$me['name'])!=='';
     $enrolled=$signedIn && (bool)q('SELECT 1 FROM enrollments WHERE user_id=? AND course_slug=?',[(int)$me['id'],$course['slug']])->fetchColumn();
     $purchased=$signedIn && entitlement_course_purchased($me,(string)$course['slug']);
-    $owned=$signedIn && entitlement_can_course($me,(string)$course['slug']);
+    $owned=$signedIn && entitlement_holds_course($me,(string)$course['slug']);
     $free=entitlement_course_tier((string)$course['slug'])==='free';
     $price=$free ? 0 : course_product_price($course);
     $inCart=isset($_SESSION['cart']['course:'.$course['slug']]);
@@ -177,7 +177,7 @@ function course_review_submit(array $u): never {
         flash('متن نظر باید حداکثر ۲۰۰۰ نویسه باشد.','error');
         redirect($target);
     }
-    if (!entitlement_can_course($u,(string)$course['slug'])) {
+    if (!entitlement_holds_course($u,(string)$course['slug'])) {
         flash('ثبت نظر و امتیاز پس از دسترسی به دوره فعال می‌شود.','error');
         redirect($target);
     }

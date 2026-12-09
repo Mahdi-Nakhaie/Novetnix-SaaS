@@ -349,7 +349,7 @@ echo "\nreviews: who can write one, and how it is guarded\n";
     ok(str_contains($src,'function course_review_submit'),'the write path is one server function');
     ok(str_contains($src,'FILTER_VALIDATE_INT')&&str_contains($src,'$rating<1 || $rating>5'),'the rating is validated on the server');
     ok(str_contains($src,'mb_strlen($body)>COURSE_REVIEW_MAX_BODY'),'the body length is validated on the server');
-    ok(str_contains($src,'entitlement_can_course($u'),'access is re-checked on the server, not in the view');
+    ok(str_contains($src,'entitlement_holds_course($u'),'access is re-checked on the server, not in the view');
     ok(str_contains($src,'COURSE_REVIEW_COOLDOWN'),'a repeat submission is refused for a short window');
     ok(str_contains(file_get_contents(ROOT.'/src/app.php'),"if (\$path==='course/review')"),'the route is registered');
     ok(str_contains(file_get_contents(ROOT.'/src/app.php'),'!user()'),'an unauthenticated post is bounced before any write');

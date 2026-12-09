@@ -334,8 +334,14 @@ function course_card_actions(array $row,?array $me,bool $holds): string {
             .'<span class="cc-buy__plus" aria-hidden="true">+</span>'
             .'</button></form>';
     }
-    return '<div class="cc-actions">'
+    // An owner keeps the way into the workspace as the primary action, and gets
+    // a second, quieter one to the course's own page — that is where the
+    // syllabus, the introduction and the review form live, so a learner who
+    // already holds the course can still read about it and leave a review.
+    $page=$holds ? '<a class="cc-cta cc-cta--quiet" href="'.h(url('course/'.$slug)).'">صفحهٔ دوره و نظرها</a>' : '';
+    return '<div class="cc-actions'.($holds ? ' cc-actions--split' : '').'">'
         .'<a class="cc-cta" href="'.h($href).'">'.h($label).'</a>'
+        .$page
         .$cart
         .'</div>';
 }

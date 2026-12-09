@@ -2421,6 +2421,18 @@
 .cc-cta:hover { background: var(--brand-2); box-shadow: 0 12px 22px -18px rgba(40, 18, 62, 0.55); }
 .cc-cta:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 
+/* Two actions side by side: continuing in the workspace, and opening the
+   course's own page (where the reviews are). */
+.cc-actions--split { flex-wrap: wrap; }
+.cc-actions--split .cc-cta { flex: 1 1 8rem; }
+.cc-cta--quiet {
+  background: #fff;
+  border: 1px solid var(--brand-line);
+  color: var(--brand-2);
+  font-weight: 700;
+}
+.cc-cta--quiet:hover { background: var(--brand-soft); color: var(--brand-2); box-shadow: none; }
+
 .cc-buy { margin: 0; display: flex; }
 .cc-buy__btn {
   position: relative;
@@ -3000,7 +3012,32 @@ body:has(.courses-page) .footer { margin-top: 0; }
 }
 
 .cpv__lead { grid-area: lead; min-width: 0; }
-.cpv__side { grid-area: side; min-width: 0; display: grid; gap: 0.9rem; align-content: start; }
+.cpv__side {
+  grid-area: side;
+  min-width: 0;
+  display: grid;
+  gap: 0.9rem;
+  align-content: start;
+  /* The reading column is much taller than this column, so the sidebar follows
+     the scroll instead of ending and leaving empty space beside the content.
+     The offset clears the site header, whose height the page measures. */
+  position: sticky;
+  inset-block-start: calc(var(--site-header-h, 72px) + 1rem);
+  max-block-size: calc(100dvh - var(--site-header-h, 72px) - 2rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+/* One column (the same breakpoint that collapses the grid): nothing to stick
+   to, and the cards belong in the reading flow. */
+@media (max-width: 1119px) {
+  .cpv__side {
+    position: static;
+    max-block-size: none;
+    overflow: visible;
+  }
+}
 .cpv__body { grid-area: body; min-width: 0; }
 
 /* ---- Player -------------------------------------------------------------- */
