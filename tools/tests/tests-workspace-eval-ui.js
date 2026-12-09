@@ -25,9 +25,9 @@ const q = (h, selector) => h.root.querySelector(selector);
     const h = boot({fetch: url => {
       if (/\/workspace\/run-state/.test(url)) return {body: {
         state: 'succeeded', stdout: 'ok\n', stderr: '', exit_code: 0, local_id: 9,
-        assessment: {passed: false, version: 'v', key: 'py-hello', xp: 25, claimable: false, claimed: false, checks: [
+        assessment: {passed: false, version: 'v', key: 'py-hello', xp: 25, claimable: false, claimed: false, met: 1, total: 3, checks: [
           {id: 'c1', order: 1, name: 'خروجی فقط کلید message را با مقدار متنی دارد.', passed: true, execution_state: 'succeeded', detail: 'خروجی همهٔ ورودی‌ها ساختار قرارداد را دارد.'},
-          {id: 'c2', order: 2, name: 'برای هر نام معتبر، پیام «سلام، <نام>!» با نام بدون فاصلهٔ دو طرف ساخته می‌شود.', passed: false, execution_state: 'succeeded', detail: 'ورودی ۲: مقدارهای خروجی با پاسخ درست برابر نیست.'},
+          {id: 'c2', order: 2, name: 'برای هر نام معتبر، پیام «سلام، <نام>!» با نام بدون فاصلهٔ دو طرف ساخته می‌شود.', passed: false, execution_state: 'succeeded', detail: 'ورودی ۲: مقدارهای خروجی با پاسخ درست برابر نیست.', hint: 'همین فیلد را برای ورودی گزارش‌شده دوباره حساب کن.'},
           {id: 'c3', order: 3, name: 'نام خالی یا فقط فاصله، به‌جای پیام ناقص، «دوست» را در پیام می‌گذارد.', passed: null, execution_state: 'pending', detail: ''},
         ]},
       }};
@@ -52,6 +52,8 @@ const q = (h, selector) => h.root.querySelector(selector);
     assert.strictEqual(steps[1].dataset.state, 'failed', 'the second fails');
     assert.ok(steps[1].textContent.includes('ورودی ۲'), 'the failure reason is the server detail');
     assert.strictEqual(steps[2].dataset.state, 'pending', 'the criterion after the failure is never marked done');
+    assert.ok(steps[1].textContent.includes('همین فیلد را'), 'the failure carries the server hint');
+    assert.ok(dialog.querySelector('[data-ws-eval-verdict]').textContent.includes('از ۳ معیار'), 'the report counts the proven criteria');
     const claim = dialog.querySelector('[data-ws-eval-claim]');
     assert.strictEqual(claim.hidden, true, 'a failed evaluation offers no XP button');
     const back = dialog.querySelector('[data-ws-eval-back]');

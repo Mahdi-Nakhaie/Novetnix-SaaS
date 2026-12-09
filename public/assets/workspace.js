@@ -5654,7 +5654,7 @@
     line.textContent = detail || '';
     let advice = step.querySelector('.ws-step__hint');
     if (hint) {
-      if (!advice) { advice = document.createElement('p'); advice.className = 'ws-step__hint'; line.after(advice); }
+      if (!advice) { advice = document.createElement('p'); advice.className = 'ws-step__hint'; line.parentNode.append(advice); }
       advice.textContent = hint;
     } else if (advice) {
       advice.remove();
