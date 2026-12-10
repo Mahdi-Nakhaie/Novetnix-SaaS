@@ -319,7 +319,9 @@ function route(): void {
         head_page('جامعه یادگیرندگان',$query!=='' ? 'اعضای جامعه Noventix با نام '.$query.' و پیشرفت مهارتی ثبت‌شدهٔ آن‌ها.' : 'پروفایل مهارتی اعضای انجمن Noventix؛ پیشرفت واقعی هر یادگیرنده بر اساس پروژه‌های تأییدشده.',false,$indexable);
         notice(); page_learners($directory,$query,(bool)user()); foot_page(); return;
     }
-    if ($path==='messages') { $u=require_user(); head_page('پیام‌های من','گفت‌وگوهای مستقیم میان اعضای جامعه Noventix.',true); notice(); page_messages((int)$u['id']); foot_page(); return; }
+    // A panel page closes with foot_page(true): the plain call writes the public
+    // footer inside the panel shell and leaves its wrapper open.
+    if ($path==='messages') { $u=require_user(); head_page('پیام‌های من','گفت‌وگوهای مستقیم میان اعضای جامعه Noventix.',true); notice(); page_messages((int)$u['id']); foot_page(true); return; }
     if (preg_match('~^messages/([1-9][0-9]*)$~D',$path,$match)) {
         $u=require_user(); head_page('گفت‌وگو','گفت‌وگوی مستقیم با یک عضو جامعه Noventix.',true); notice();
         if (!page_message_thread((int)$u['id'],(int)$match[1])) {

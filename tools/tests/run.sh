@@ -106,6 +106,7 @@ db_suites=(
     "workspace-payload|tests-workspace-payload.php|PAYLOAD_DB"
     "exam|tests-exam.php|EXAM_DB"
     "panel-projects|tests-panel-projects.php|PANEL_PROJECTS_DB"
+    "panel-messages|tests-panel-messages.php|PANEL_MESSAGES_DB"
     "data-integrity|tests-data-integrity.php|DATA_DB"
     "project-library|tests-project-library.php|LIBRARY_DB"
     "workspace-lifecycle|tests-workspace-lifecycle.php|LIFECYCLE_DB"

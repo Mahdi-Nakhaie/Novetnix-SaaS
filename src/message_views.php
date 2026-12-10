@@ -23,7 +23,9 @@ function page_messages(int $userId): void {
     $requests=message_requests_for($userId);
     $unread=messages_unread($userId);
     message_notice();
-    echo '<main class="profile-page"><div class="container"><header class="profile-hero"><div><span class="eyebrow">پیام‌ها</span><h1>گفت‌وگوهای من</h1><p class="muted">'.fa($unread).' پیام خوانده‌نشده · '.fa(count($requests)).' درخواست پیام</p></div><div class="profile-actions">'; linkto('learners','دیدن جامعه یادگیرندگان','btn btn-outline'); echo '</div></header>';
+    // The panel owns the content region: without .panel-content the page sits
+    // outside the canvas padding and under the panel's own background layer.
+    echo '<main class="panel-content messages-page"><header class="profile-hero"><div><span class="eyebrow">پیام‌ها</span><h1>گفت‌وگوهای من</h1><p class="muted">'.fa($unread).' پیام خوانده‌نشده · '.fa(count($requests)).' درخواست پیام</p></div><div class="profile-actions">'; linkto('learners','دیدن جامعه یادگیرندگان','btn btn-outline'); echo '</div></header>';
     if ($requests) {
         echo '<section class="profile-card"><span class="eyebrow">درخواست‌ها</span><h2>درخواست‌های پیام</h2><ul class="thread-list">';
         foreach ($requests as $request) {
@@ -39,14 +41,14 @@ function page_messages(int $userId): void {
     }
     echo '<section class="profile-card"><span class="eyebrow">صندوق</span><h2>همهٔ گفت‌وگوها</h2>';
     if (!$inbox) {
-        echo '<div class="empty-state"><p>هنوز گفت‌وگویی ندارید. از پروفایل اعضای جامعه می‌توانید پیام بفرستید.</p></div></section></div></main>';
+        echo '<div class="empty-state"><p>هنوز گفت‌وگویی ندارید. از پروفایل اعضای جامعه می‌توانید پیام بفرستید.</p></div></section></main>';
         return;
     }
     echo '<ul class="thread-list">';
     foreach ($inbox as $thread) {
         echo '<li class="thread-item'.($thread['unread']?' is-unread':'').'"><a href="'.h(url('messages/'.$thread['peer'])).'"><strong>'.h($thread['peer_name']).'</strong><span class="thread-preview">'.h(mb_strimwidth($thread['last'],0,90,'…')).'</span><span class="muted">'.h(jdate($thread['at'])).' · '.fa($thread['count']).' پیام'.($thread['unread']?' · '.fa($thread['unread']).' خوانده‌نشده':'').'</span></a></li>';
     }
-    echo '</ul></section></div></main>';
+    echo '</ul></section></main>';
 }
 
 function page_message_thread(int $userId,int $peer): bool {
@@ -55,7 +57,7 @@ function page_message_thread(int $userId,int $peer): bool {
     messages_mark_read($userId,$peer);
     $rows=array_reverse(messages_thread($userId,$peer));
     $name=trim((string)$member['name'])!=='' ? (string)$member['name'] : 'عضو Noventix';
-    echo '<main class="profile-page"><div class="container"><nav class="profile-crumb" aria-label="مسیر صفحه"><a href="'.h(url('messages')).'">پیام‌ها</a><span aria-current="page">'.h($name).'</span></nav><header class="profile-hero"><div class="profile-identity"><span class="profile-avatar">'.h(mb_substr($name,0,1)).'</span><div><span class="eyebrow">گفت‌وگو</span><h1>'.h($name).'</h1></div></div><div class="profile-actions">'; linkto('member/'.$peer,'دیدن پروفایل مهارتی','btn btn-outline'); echo '</div></header><section class="profile-card">';
+    echo '<main class="panel-content messages-page"><nav class="profile-crumb" aria-label="مسیر صفحه"><a href="'.h(url('messages')).'">پیام‌ها</a><span aria-current="page">'.h($name).'</span></nav><header class="profile-hero"><div class="profile-identity"><span class="profile-avatar">'.h(mb_substr($name,0,1)).'</span><div><span class="eyebrow">گفت‌وگو</span><h1>'.h($name).'</h1></div></div><div class="profile-actions">'; linkto('member/'.$peer,'دیدن پروفایل مهارتی','btn btn-outline'); echo '</div></header><section class="profile-card">';
     if (!$rows) echo '<div class="empty-state"><p>هنوز پیامی در این گفت‌وگو نیست.</p></div>';
     else {
         echo '<ol class="message-thread">';
@@ -66,6 +68,6 @@ function page_message_thread(int $userId,int $peer): bool {
         echo '</ol>';
     }
     echo member_message_form($peer,true,'messages/'.$peer);
-    echo '</section></div></main>';
+    echo '</section></main>';
     return true;
 }

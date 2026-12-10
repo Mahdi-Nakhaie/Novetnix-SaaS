@@ -8197,3 +8197,171 @@ body.is-panel:not(.is-admin) .act-rules li + li { margin-block-start: 0.35rem; }
   body.is-panel:not(.is-admin) .act-kind__hint { display: none; }
   body.is-panel:not(.is-admin) .act-kind { padding: 0.85rem 0.6rem; }
 }
+
+/* ==========================================================================
+   Messages inside the panel
+   --------------------------------------------------------------------------
+   The inbox and a thread are panel pages, not public profile pages: the
+   content region supplies the padding and the stacking context, the cards use
+   the panel surface, and the type follows the panel scale so the page no
+   longer reads as a public page pasted under the panel background.
+   ========================================================================== */
+body.is-panel:not(.is-admin) .messages-page { gap: 1.25rem; }
+
+body.is-panel:not(.is-admin) .messages-page .profile-hero {
+  margin-block-end: 0;
+  padding: clamp(1.25rem, 2.2vw, 1.75rem);
+  border-color: var(--pn-line);
+  border-radius: var(--pn-radius);
+  background:
+    radial-gradient(ellipse 70% 100% at 100% 0%, rgb(106 13 173 / 0.06), transparent 65%),
+    var(--pn-surface);
+  box-shadow: 0 1px 2px rgb(28 20 48 / 0.04);
+}
+
+body.is-panel:not(.is-admin) .messages-page .profile-hero h1 {
+  margin: 0.2rem 0 0.35rem;
+  font-size: var(--pn-text-title);
+  line-height: var(--pn-lh-title);
+  letter-spacing: -0.01em;
+}
+
+body.is-panel:not(.is-admin) .messages-page .profile-hero .muted {
+  margin: 0;
+  font-size: var(--pn-text-small);
+  line-height: 1.85;
+  color: var(--pn-muted);
+}
+
+body.is-panel:not(.is-admin) .messages-page .profile-crumb {
+  margin-block-end: 0;
+  font-size: var(--pn-text-small);
+}
+
+body.is-panel:not(.is-admin) .messages-page .profile-identity h1 {
+  font-size: var(--pn-text-title);
+  line-height: var(--pn-lh-title);
+}
+
+body.is-panel:not(.is-admin) .messages-page .profile-avatar {
+  inline-size: 52px;
+  block-size: 52px;
+  font-size: var(--pn-text-title);
+}
+
+body.is-panel:not(.is-admin) .messages-page .profile-card {
+  padding: clamp(1.25rem, 2.2vw, 1.75rem);
+  border: 1px solid var(--pn-line);
+  border-radius: var(--pn-radius);
+  background: var(--pn-surface);
+  box-shadow: 0 1px 2px rgb(28 20 48 / 0.04);
+}
+
+body.is-panel:not(.is-admin) .messages-page .profile-card h2 {
+  margin: 0.35rem 0 1rem;
+  font-size: var(--pn-text-lead);
+  line-height: var(--pn-lh-title);
+}
+
+body.is-panel:not(.is-admin) .messages-page .profile-card p { font-size: var(--pn-text-body); }
+
+body.is-panel:not(.is-admin) .messages-page .thread-list { gap: 0.7rem; }
+
+body.is-panel:not(.is-admin) .messages-page .thread-item {
+  padding: 1rem 1.1rem;
+  border-color: var(--pn-line);
+  border-radius: var(--pn-radius-sm);
+  background: var(--pn-surface);
+  transition: border-color 0.18s ease, background-color 0.18s ease;
+}
+
+body.is-panel:not(.is-admin) .messages-page .thread-item:hover { border-color: var(--nv-purple-line, #ddd0ef); }
+
+body.is-panel:not(.is-admin) .messages-page .thread-item.is-unread {
+  border-color: var(--nv-purple-line, #ddd0ef);
+  background: var(--pn-brand-soft);
+}
+
+body.is-panel:not(.is-admin) .messages-page .thread-item>a {
+  gap: 0.3rem;
+  text-decoration: none;
+}
+
+body.is-panel:not(.is-admin) .messages-page .thread-item strong {
+  font-size: var(--pn-text-body);
+  font-weight: 800;
+  color: var(--pn-ink);
+}
+
+body.is-panel:not(.is-admin) .messages-page .thread-preview {
+  font-size: var(--pn-text-small);
+  line-height: 1.8;
+  color: var(--pn-ink-2);
+}
+
+body.is-panel:not(.is-admin) .messages-page .thread-item .muted {
+  font-size: var(--pn-text-micro);
+  color: var(--pn-muted);
+}
+
+body.is-panel:not(.is-admin) .messages-page .thread-actions { gap: 0.6rem; margin-block-start: 0.7rem; }
+
+body.is-panel:not(.is-admin) .messages-page .message-thread { gap: 0.7rem; }
+
+body.is-panel:not(.is-admin) .messages-page .message-bubble {
+  max-inline-size: min(78%, 42rem);
+  padding: 0.8rem 1rem;
+  border-radius: 14px;
+  background: var(--pn-brand-soft);
+}
+
+body.is-panel:not(.is-admin) .messages-page .message-bubble.is-mine {
+  background: var(--pn-surface);
+  border: 1px solid var(--nv-purple-line, #ddd0ef);
+}
+
+body.is-panel:not(.is-admin) .messages-page .message-bubble p {
+  font-size: var(--pn-text-body);
+  line-height: 1.9;
+}
+
+body.is-panel:not(.is-admin) .messages-page .message-bubble small {
+  display: block;
+  margin-block-start: 0.35rem;
+  font-size: var(--pn-text-micro);
+  color: var(--pn-muted);
+}
+
+body.is-panel:not(.is-admin) .messages-page .message-compose { margin-block-start: 1.25rem; }
+
+body.is-panel:not(.is-admin) .messages-page .message-compose label {
+  font-size: var(--pn-text-small);
+  font-weight: 700;
+  color: var(--pn-ink-2);
+}
+
+body.is-panel:not(.is-admin) .messages-page .message-compose textarea {
+  min-block-size: 6rem;
+  padding: 0.7rem 0.9rem;
+  border: 1.5px solid var(--pn-line);
+  border-radius: var(--pn-radius-sm);
+  font-family: inherit;
+  font-size: var(--pn-text-body);
+  line-height: 1.85;
+  background: var(--pn-surface);
+  color: var(--pn-ink);
+}
+
+body.is-panel:not(.is-admin) .messages-page .message-compose textarea:focus {
+  border-color: var(--pn-brand);
+  outline: 2px solid rgb(106 13 173 / 0.25);
+  outline-offset: 1px;
+}
+
+body.is-panel:not(.is-admin) .messages-page .empty-state {
+  background: var(--pn-surface);
+  border: 1.5px dashed var(--pn-line);
+  border-radius: var(--pn-radius-sm);
+  color: var(--pn-muted);
+  font-size: var(--pn-text-body);
+}
