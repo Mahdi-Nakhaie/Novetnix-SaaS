@@ -324,7 +324,11 @@ body.is-panel:not(.is-admin) .panel-top {
   font-weight: 600;
   font-size: 0.9375rem;
   min-inline-size: 0;
-  overflow: hidden;
+  /* Never clip this bar: the notification sheet and the level popover are its
+     own descendants, and a clip here hid them under the page (they opened and
+     then vanished behind the panel background). The title is what has to give
+     way, so the crumb shrinks and ellipsises instead. */
+  overflow: visible;
 }
 
 .pn-crumb {

@@ -649,10 +649,25 @@ class ActivityPageTest(unittest.TestCase):
         top = PANEL_CSS[PANEL_CSS.index("body.is-panel:not(.is-admin) .panel-top {"):]
         top = top[: top.index("}")]
         self.assertIn("min-inline-size: 0", top)
-        self.assertIn("overflow: hidden", top)
         crumb = PANEL_CSS[PANEL_CSS.index(".pn-crumb {"):]
         crumb = crumb[: crumb.index("}")]
         self.assertIn("flex: 1 1 auto", crumb)
+        self.assertIn("min-width: 0", crumb)
+
+    def test_the_top_bar_never_clips_its_own_popovers(self):
+        # The bell sheet and the level popover are descendants of the bar. A
+        # clip here made them open and then disappear under the page, which is
+        # exactly what "the messages go under the background" looked like.
+        top = PANEL_CSS[PANEL_CSS.index("body.is-panel:not(.is-admin) .panel-top {"):]
+        top = top[: top.index("}")]
+        self.assertNotIn("overflow: hidden", top)
+        self.assertNotIn("overflow: clip", top)
+        self.assertIn("overflow: visible", top)
+        for selector in (".pn-notif {", ".pn-level__pop {"):
+            block = PANEL_CSS[PANEL_CSS.index(selector):]
+            block = block[: block.index("}")]
+            self.assertIn("position: absolute", block)
+            self.assertIn("z-index: 45", block)
 
     def test_the_drawer_is_pinned_to_the_physical_right_edge(self):
         block = PANEL_CSS[PANEL_CSS.index("The panel never widens the screen"):]
