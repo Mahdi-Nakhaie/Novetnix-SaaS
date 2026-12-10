@@ -55,9 +55,49 @@ $GLOBALS['path']='projects';
 $total=count(PROJECTS);
 $pages=(int)ceil($total/PROJECTS_PER_PAGE);
 
-// The 36 covers that shipped before the page was paginated, by catalogue index:
-// the file each one already pointed at. They must not move.
-$original=['house-price-regression','multiclass-flower-classification','diabetes-risk-classification','sentiment-analysis','flight-delay-prediction','weather-temperature-forecast','housing-price-prediction','iris-flower-classification','project-nine-neural-network','flight-delay-analysis','sentiment-classification','machine-learning-pipeline','python-welcome-card','python-shopping-receipt','python-temperature-converter','python-grade-conditions','python-even-numbers','python-measurement-summary','python-word-count','python-book-search','python-inventory','python-cart-discount','python-boolean-rules','python-unique-participants','python-class-report','python-unicode-id','python-csv-sales','python-json-settings','python-file-extensions','python-safe-number','python-deadline-days','python-study-statistics','python-decimal-invoice','python-prime-testing','python-numpy-report','python-pandas-expenses'];
+// The first 36 covers, by catalogue index: the file each project shows. They
+// were replaced once with a new artwork set, so this list pins the replacement
+// as tightly as it pinned the originals: a cover may not drift to another file.
+// The two projects that share a topic with an earlier one keep their own older
+// file instead of borrowing the neighbour's picture.
+$original=[
+    'house-price-prediction-regression.webp',
+    'multi-class-flower-classification.webp',
+    'diabetes-risk-prediction.webp',
+    'text-sentiment-analysis.webp',
+    'flight_delay_prediction.webp',
+    'future_temperature_prediction.webp',
+    'house_price_prediction.webp',
+    'iris_flower_classification.webp',
+    'diabetes_prediction_using_training_data.webp',
+    'flight-delay-analysis.jpg',
+    'sentiment-classification.jpg',
+    'machine_learning_pipeline.webp',
+    'personalized_welcome_card.webp',
+    'shopping_cost_calculator.webp',
+    'celsius_to_fahrenheit_converter.webp',
+    'student_pass_fail_prediction.webp',
+    'even_numbers_filtering_and_summation.webp',
+    'measurement_summary_statistics.webp',
+    'text_word_counter.webp',
+    'book_title_search.webp',
+    'inventory_management_system.webp',
+    'shopping_cart_with_discount.webp',
+    'exam_track_rules_validation.webp',
+    'unique_participants_list.webp',
+    'class_summary_report.webp',
+    'clean_numeric_ids.webp',
+    'csv_sales_report.webp',
+    'upload_app_settings.webp',
+    'file_extension_catalog.webp',
+    'secure_text_to_integer.webp',
+    'deadline_countdown.webp',
+    'study_time_report.webp',
+    'decimal_invoice_calculator.webp',
+    'prime_number_boundary_test.webp',
+    'numpy_numeric_report.webp',
+    'pandas_expense_category_report.webp',
+];
 
 // The artwork added with this page: one file per catalogue key, named after the
 // project it belongs to. A key that is not here has no artwork and must keep the
@@ -187,8 +227,8 @@ echo "\nevery project keeps its own artwork\n";
     ok(count($all)===$total,'every catalogue index rendered once');
 
     $moved=[];
-    foreach ($original as $index=>$slug) if (($all[$index]['cover'] ?? null)!==$slug.'.jpg') $moved[]=$index.'→'.($all[$index]['cover'] ?? 'none');
-    ok($moved===[],'the 36 earlier covers still point at their own files'.($moved?' ('.implode(', ',$moved).')':''));
+    foreach ($original as $index=>$file) if (($all[$index]['cover'] ?? null)!==$file) $moved[]=$index.'→'.($all[$index]['cover'] ?? 'none');
+    ok($moved===[],'the first 36 covers still point at their own files'.($moved?' ('.implode(', ',$moved).')':''));
 
     $wrong=[];
     foreach ($added as $key=>$slug) {
@@ -257,7 +297,9 @@ echo "\none frame for every cover\n";
     ok(preg_match('~\.project-pager__num,\.project-pager__step\{[^}]*min-height:52px~',$css)===1,'the pager controls are larger than a plain link');
     ok(preg_match('~\.project-pager__num\.is-current\{[^}]*background:var\(--brand\)~',$css)===1,'the current page is marked by style, not only colour of text');
     ok(preg_match('~\.project-pager__step\.is-disabled\{[^}]*pointer-events:none~',$css)===1,'a disabled step is inert');
-    ok(str_contains((string)file_get_contents(ROOT.'/src/views.php'),'style.css?v=51'),'the stylesheet version was bumped so caches pick the change up');
+    // The cover rules shipped with v=51; the version may move on, never back.
+    $views=(string)file_get_contents(ROOT.'/src/views.php');
+    ok(preg_match('~style\.css\?v=(\d+)~',$views,$version)===1 && (int)$version[1]>=51,'the stylesheet version stays at or past the cover release');
 }
 
 printf("\n%d passed, %d failed\n",$pass,$fail);

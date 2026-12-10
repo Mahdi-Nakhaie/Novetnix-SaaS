@@ -1,6 +1,7 @@
 import base64
 import json
 import os
+import re
 from collections import Counter
 from pathlib import Path
 import shutil
@@ -53,13 +54,23 @@ def notebook_document(source):
 
 
 class ReferenceTests(unittest.TestCase):
-    def test_first_two_projects_use_original_named_images_with_alt_text(self):
+    def test_every_project_cover_names_a_file_that_exists(self):
         source = (ROOT / 'src/views.php').read_text()
-        for filename in ('house-price-regression', 'multiclass-flower-classification', 'python-welcome-card', 'python-shopping-receipt', 'python-temperature-converter', 'python-grade-conditions', 'python-even-numbers', 'python-measurement-summary', 'python-word-count', 'python-book-search', 'python-inventory'):
-            self.assertTrue((ROOT / 'public/assets' / (filename+'.jpg')).is_file())
-            self.assertIn(filename, source)
-        self.assertIn('h($image[1])', source)
-        self.assertIn('type="image/webp"', source)
+        block = source[source.index('function project_covers'):source.index('function project_cover(')]
+        covers = re.findall(r"'([a-z0-9\-]+)'=>\['([^']+)',\[([^\]]+)\]\]", block)
+        self.assertGreaterEqual(len(covers), 98)
+        for key, slug, formats in covers:
+            names = [part.strip().strip("'") for part in formats.split(',')]
+            for name in names:
+                self.assertTrue((ROOT / 'public/assets' / (slug + '.' + name)).is_file(),
+                                f'{key} points at a missing {slug}.{name}')
+        # The first 36 projects carry the replacement artwork, not the originals.
+        first = dict((key, slug) for key, slug, _ in covers)
+        self.assertEqual(first['calculator'], 'house-price-prediction-regression')
+        self.assertEqual(first['py-pandas'], 'pandas_expense_category_report')
+        self.assertIn('srcset="/assets/', source)
+        self.assertIn('h($format)', source)
+        self.assertIn('alt=""', source)
 
     def test_catalog_is_one_hundred_real_projects(self):
         catalog = json.loads((ROOT / 'curriculum/catalog.json').read_text(encoding='utf-8'))
