@@ -403,6 +403,54 @@ class TypographyAndHoverTest(unittest.TestCase):
         self.assertIn("transform: none", block)
 
 
+class ProgressLayoutTest(unittest.TestCase):
+    """Every figure box on the progress page is a two-up card with its icon,
+    label and text centered; a lone third box takes the whole row instead of
+    leaving half of it empty."""
+
+    def setUp(self):
+        self.progress = body(VIEWS, "gamification_progress_page")
+
+    def test_the_page_no_longer_explains_where_the_numbers_come_from(self):
+        self.assertNotIn("همهٔ اعداد از فعالیت‌های ثبت‌شده در حساب تو خوانده می‌شوند", VIEWS)
+        self.assertIn("panel_head('پیشرفت من','','panel-heading--gm')", VIEWS)
+
+    def test_the_figure_boxes_are_two_up(self):
+        block = PANEL_CSS[PANEL_CSS.index(".gm-figures {"):]
+        block = block[: block.index("}")]
+        self.assertIn("grid-template-columns: repeat(2, minmax(0, 1fr))", block)
+        self.assertNotIn("repeat(4", block)
+
+    def test_the_figure_box_is_centered_and_smaller(self):
+        block = PANEL_CSS[PANEL_CSS.index(".gm-figure {"):]
+        block = block[: block.index("}")]
+        self.assertIn("justify-items: center", block)
+        self.assertIn("text-align: center", block)
+        self.assertIn("padding: 1rem 0.9rem", block)
+        self.assertIn("--gm-value: clamp(2rem, 2.4vw, 2.5rem)", PANEL_CSS)
+        self.assertIn("font-size: var(--gm-value)", PANEL_CSS)
+
+    def test_an_odd_last_box_takes_the_whole_row(self):
+        self.assertIn(".gm-figure:last-child:nth-child(odd) { grid-column: 1 / -1; }", PANEL_CSS)
+        self.assertIn(".gm-summary__facts div:last-child:nth-child(odd) { grid-column: 1 / -1; }", PANEL_CSS)
+        self.assertIn(".gm-panel__facts div:last-child:nth-child(odd) { grid-column: 1 / -1; }", PANEL_CSS)
+
+    def test_both_fact_rows_are_boxed_grids(self):
+        for selector in (".gm-summary__facts {", ".gm-panel__facts {"):
+            block = PANEL_CSS[PANEL_CSS.index(selector):]
+            block = block[: block.index("}")]
+            self.assertIn("display: grid", block, selector)
+            self.assertIn("repeat(2, minmax(0, 1fr))", block, selector)
+
+    def test_the_other_stat_rows_follow_the_same_rule(self):
+        for selector in (".pn-stats {", "body.is-panel:not(.is-admin) .stat-grid {"):
+            block = PANEL_CSS[PANEL_CSS.index(selector):]
+            block = block[: block.index("}")]
+            self.assertIn("repeat(2, minmax(0, 1fr))", block, selector)
+        self.assertIn("justify-items: center", PANEL_CSS[PANEL_CSS.index(".stat-card {"):][:200])
+        self.assertIn("body.is-panel:not(.is-admin) .profile-summary-stats {", PANEL_CSS)
+
+
 class PhoneWidthTest(unittest.TestCase):
     """The panel is read on a phone, so the phone decides the geometry: the page
     never scrolls sideways, the drawer rides the edge it opens from, and the

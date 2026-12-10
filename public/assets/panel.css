@@ -597,19 +597,23 @@ body.is-panel:not(.is-admin) .panel-columns .panel-card .btn {
 
 body.is-panel:not(.is-admin) .stat-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 1rem;
 }
 
 body.is-panel:not(.is-admin) .stat-card {
   display: grid;
+  justify-items: center;
   gap: 0.3rem;
-  padding: 1.15rem 1.25rem;
+  padding: 1.05rem 1rem;
   background: var(--pn-surface);
   border: 1px solid var(--pn-line);
   border-radius: 16px;
   box-shadow: none;
+  text-align: center;
 }
+
+body.is-panel:not(.is-admin) .stat-card:last-child:nth-child(odd) { grid-column: 1 / -1; }
 
 body.is-panel:not(.is-admin) .stat-card:hover {
   transform: none;
@@ -967,19 +971,23 @@ body.is-panel:not(.is-admin) .panel-card tbody td {
 /* Compact statistics ------------------------------------------------------- */
 .pn-stats {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 1rem;
 }
 
+/* The same four-part box as a progress figure — icon, label, value, hint — so
+   it follows the same rule: two to a row, everything centered. */
 .pn-stat {
   display: flex;
-  align-items: flex-start;
-  gap: 0.8rem;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.55rem;
   padding: 1.1rem 1.2rem;
   border: 1px solid var(--pn-line);
   border-radius: 16px;
   background: var(--pn-surface);
   min-width: 0;
+  text-align: center;
 }
 
 a.pn-stat {
@@ -1010,7 +1018,7 @@ a.pn-stat:focus-visible {
   color: var(--pn-brand);
 }
 
-.pn-stat > div { display: grid; gap: 0.1rem; min-width: 0; }
+.pn-stat > div { display: grid; justify-items: center; gap: 0.1rem; min-width: 0; }
 
 .pn-stat__label {
   font-size: 0.875rem;
@@ -3594,9 +3602,9 @@ body.is-panel:not(.is-admin) .pn-limit__actions .pn-btn[hidden] { display: none;
   .pn-hero__actions { flex-direction: column; align-items: stretch; }
   .pn-hero__actions .pn-btn { width: 100%; }
   .pn-hero__aside { grid-auto-flow: row; justify-items: center; }
-  .pn-stats { grid-template-columns: minmax(0, 1fr); }
+  .pn-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .pn-continue__foot .pn-btn { width: 100%; }
-  body.is-panel:not(.is-admin) .stat-grid { grid-template-columns: minmax(0, 1fr); }
+  body.is-panel:not(.is-admin) .stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   body.is-panel:not(.is-admin) .panel-content { padding: 1rem; gap: 1.1rem; }
   body.is-panel:not(.is-admin) .pn-progress { top: 60px; }
 }
@@ -6646,7 +6654,7 @@ body.is-panel:not(.is-admin) .pn-top-meta {
   --gm-label: 1.0625rem;   /* 17px — stat labels, criteria labels */
   --gm-note: 1rem;         /* 16px — helper text, chart axes     */
   --gm-body: 1.125rem;     /* 18px — criteria, chart captions    */
-  --gm-value: clamp(2.5rem, 3.2vw, 3.125rem);  /* 40–50px — stat figures */
+  --gm-value: clamp(2rem, 2.4vw, 2.5rem);      /* 32–40px — stat figures */
   --gm-value-sm: 1.375rem; /* 22px — summary figures             */
   --gm-shadow-hover: 0 12px 26px -18px rgba(40, 18, 62, 0.4), 0 1px 3px rgba(40, 18, 62, 0.05);
   display: flex;
@@ -7043,7 +7051,7 @@ body.is-panel:not(.is-admin) .pn-top-meta {
 /* --- Progress summary and figures ---------------------------------------- */
 .gm-summary {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
   gap: 1.35rem 1.6rem;
   padding: 1.5rem;
@@ -7076,35 +7084,55 @@ body.is-panel:not(.is-admin) .pn-top-meta {
 .gm-summary__top span { font-size: var(--gm-note); font-weight: 700; color: var(--pn-ink-2); }
 .gm-summary__meter p { margin: 0; font-size: var(--gm-note); color: var(--pn-muted); }
 
+/* The three summary facts sit under the level meter as boxes of their own: two
+   share a row, and a lone third takes the whole row instead of leaving a gap. */
 .gm-summary__facts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 1.5rem;
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.65rem;
   margin: 0;
-  padding-inline-start: 1.35rem;
-  border-inline-start: 1px solid var(--pn-line);
+  padding: 0;
+  border: 0;
 }
 
-.gm-summary__facts div { display: grid; gap: 0.15rem; }
+.gm-summary__facts div {
+  display: grid;
+  justify-items: center;
+  gap: 0.15rem;
+  padding: 0.7rem 0.6rem;
+  border: 1px solid var(--pn-line);
+  border-radius: var(--pn-radius-sm);
+  background: var(--pn-surface);
+  text-align: center;
+}
+
+.gm-summary__facts div:last-child:nth-child(odd) { grid-column: 1 / -1; }
 .gm-summary__facts dt { font-size: var(--gm-note); font-weight: 600; color: var(--pn-muted); }
 .gm-summary__facts dd { margin: 0; font-size: var(--gm-value-sm); font-weight: 800; color: var(--pn-ink); }
 
 .gm-figures {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 0.9rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.85rem;
 }
 
 .gm-figure {
   display: grid;
-  gap: 0.3rem;
+  justify-items: center;
+  gap: 0.25rem;
   min-width: 0;
-  padding: 1.15rem 1.1rem;
+  padding: 1rem 0.9rem;
   border: 1px solid var(--pn-line);
   border-radius: var(--pn-radius-sm);
   background: var(--pn-surface);
+  text-align: center;
   transition: transform 0.2s var(--pn-ease), box-shadow 0.2s var(--pn-ease), border-color 0.2s ease, background-color 0.2s ease;
 }
+
+/* Two abreast is the widest these boxes ever stretch, so an odd last one takes
+   the full row rather than sitting half empty. */
+.gm-figure:last-child:nth-child(odd) { grid-column: 1 / -1; }
 
 /* The figure is the largest thing on the card: label above, hint below, both
    one clear step smaller. */
@@ -7191,8 +7219,27 @@ body.is-panel:not(.is-admin) .pn-top-meta {
 .gm-chart__label { font-size: 0.875rem; font-weight: 600; color: var(--pn-muted); white-space: nowrap; }
 
 .gm-meters { display: grid; gap: 1rem; }
-.gm-panel__facts { display: flex; gap: 1.25rem; margin: 0; flex-wrap: wrap; }
-.gm-panel__facts div { display: grid; gap: 0.15rem; }
+/* The third card's three closing figures follow the same rule as the summary:
+   two to a row, centered, and a lone third across the whole row. */
+.gm-panel__facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.55rem;
+  margin: 0;
+}
+
+.gm-panel__facts div {
+  display: grid;
+  justify-items: center;
+  gap: 0.15rem;
+  padding: 0.6rem 0.55rem;
+  border: 1px solid var(--pn-line);
+  border-radius: var(--pn-radius-sm);
+  background: var(--pn-line-soft);
+  text-align: center;
+}
+
+.gm-panel__facts div:last-child:nth-child(odd) { grid-column: 1 / -1; }
 .gm-panel__facts dt { font-size: var(--gm-note); font-weight: 600; color: var(--pn-muted); }
 .gm-panel__facts dd { margin: 0; font-size: var(--pn-text-body); font-weight: 800; color: var(--pn-ink); }
 
@@ -7371,7 +7418,7 @@ body.is-panel:not(.is-admin) .pn-top-meta {
 
 @media (max-width: 1080px) {
   .gm-summary { grid-template-columns: minmax(0, 1fr); align-items: start; }
-  .gm-summary__facts { padding-inline-start: 0; border-inline-start: 0; padding-block-start: 0.9rem; border-block-start: 1px solid var(--pn-line); flex-wrap: wrap; }
+  .gm-summary__facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 @media (max-width: 900px) {
@@ -7404,9 +7451,9 @@ body.is-panel:not(.is-admin) .pn-top-meta {
 }
 
 @media (max-width: 430px) {
-  .gm-figures { grid-template-columns: minmax(0, 1fr); }
+  .gm-figures { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .gm-summary { padding: 1rem; }
-  .gm-summary__facts { gap: 1rem; }
+  .gm-summary__facts { gap: 0.5rem; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -7731,3 +7778,17 @@ body.is-panel:not(.is-admin) .panel-content > * { min-inline-size: 0; max-inline
   body.is-panel:not(.is-admin) .gm-ready__icon { inline-size: 38px; block-size: 38px; }
   body.is-panel:not(.is-admin) .gm-ready__copy { font-size: 1.05rem; line-height: 1.9; }
 }
+
+/* The profile page's four skill figures are the same box as every other stat
+   in this panel, so they take the same shape: two to a row, centered. */
+body.is-panel:not(.is-admin) .profile-summary-stats {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.7rem;
+}
+
+body.is-panel:not(.is-admin) .profile-summary-stats .skill-stat {
+  align-items: center;
+  text-align: center;
+}
+
+body.is-panel:not(.is-admin) .profile-summary-stats .skill-stat:last-child:nth-child(odd) { grid-column: 1 / -1; }

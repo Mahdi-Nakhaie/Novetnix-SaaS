@@ -163,7 +163,7 @@ function gamification_progress_page(int $userId): void {
     $stats=$report['stats'];
     $completion=$report['completion'];
 
-    panel_head('پیشرفت من','همهٔ اعداد از فعالیت‌های ثبت‌شده در حساب تو خوانده می‌شوند؛ هیچ عدد نمایشی در این صفحه ساخته نمی‌شود.');
+    panel_head('پیشرفت من','','panel-heading--gm');
     echo '<div class="gm">';
     gamification_switch('progress',$summary);
 
