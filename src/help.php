@@ -27,7 +27,27 @@ const HELP_CATEGORIES = [
     'image' => ['title' => 'نمودارها و تصاویر', 'icon' => 'image', 'description' => 'نمایش تصویر در نوتبوک، گالری نمودارها و تصاویر پروژه.'],
     'ml' => ['title' => 'یادگیری ماشین', 'icon' => 'spark', 'description' => 'کتابخانه‌های نصب‌شده، مرز واقعی محیط و مسیر آموزشی شبکهٔ عصبی با NumPy.'],
     'data' => ['title' => 'تحلیل داده', 'icon' => 'chart', 'description' => 'خواندن داده، پاک‌سازی با pandas و نمودار و ذخیرهٔ نتیجه.'],
+    // The panel itself. These categories answer "where do I go in the product",
+    // so every section a learner can reach has a guide under one of them.
+    'panel' => ['title' => 'پنل و حساب', 'icon' => 'user', 'description' => 'نمای کلی پنل، جابه‌جایی بین بخش‌ها، پروفایل و تنظیمات حساب.'],
+    'learning-path' => ['title' => 'مسیر یادگیری و دوره‌ها', 'icon' => 'route', 'description' => 'دوره‌های انتخاب‌شده، فضای یادگیری هر جلسه و آزمون پایان جلسه.'],
+    'challenges' => ['title' => 'چالش‌ها و دریچه', 'icon' => 'flag', 'description' => 'چالش‌های ارزیابی‌شده، چالش هفتگی و تمرین تصمیم‌گیری دریچه.'],
+    'community' => ['title' => 'انجمن و پیام‌ها', 'icon' => 'users', 'description' => 'گفت‌وگوهای جامعه، پست‌های خودت و پیام‌های مستقیم.'],
+    'progress' => ['title' => 'دستاوردها و پیشرفت', 'icon' => 'award', 'description' => 'دستاوردها، پیشرفت ثبت‌شده، فعالیت و Streak و پروفایل مهارتی.'],
+    'billing' => ['title' => 'اشتراک و پشتیبانی', 'icon' => 'card', 'description' => 'پلن‌ها، تاریخچهٔ پرداخت و ثبت و پیگیری درخواست پشتیبانی.'],
+    'site' => ['title' => 'سایت و منابع', 'icon' => 'spark', 'description' => 'دوره‌ها و خرید، پروژه‌های عمومی، لغت‌نامه، جامعه و وضعیت Nova AI.'],
     'account' => ['title' => 'حساب و تنظیمات میزکار', 'icon' => 'gear', 'description' => 'پلن، سهمیهٔ اجرا و تنظیمات مربوط به حساب.'],
+];
+
+/* The order the landing page groups the categories in. A group is a heading and
+   the categories under it; the workspace keeps its own block so a reader who
+   only uses the editor is not made to scroll past billing to find it. */
+const HELP_GROUPS = [
+    'شروع و پنل' => ['panel', 'learning-path', 'challenges', 'progress'],
+    'جامعه و پشتیبانی' => ['community', 'billing', 'site'],
+    'میزکار' => ['workspace', 'editor', 'python', 'notebook', 'terminal', 'shortcuts'],
+    'فایل، نسخه و داده' => ['project-management', 'project-library', 'version-history', 'commits', 'datasets'],
+    'کد، داده و مدل' => ['ml', 'data', 'image', 'troubleshooting', 'account'],
 ];
 
 // A guide whose category is not declared above is still published, under this
