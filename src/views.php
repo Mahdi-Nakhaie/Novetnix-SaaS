@@ -34,7 +34,7 @@ function head_page(string $title,string $description='',bool $panel=false,bool $
         $stamp=@filemtime($path);
         return $stamp===false ? '1' : (string)$stamp;
     };
-    if ($path==='') echo '<link rel="stylesheet" href="/assets/landing.css?v=27"><script src="/assets/three.min.js?v=1" defer></script><script src="/assets/three-scene.js?v=1" defer></script><script src="/assets/landing.js?v=8" defer></script>';
+    if ($path==='') echo '<link rel="stylesheet" href="/assets/landing.css?v=28"><script src="/assets/three.min.js?v=1" defer></script><script src="/assets/three-scene.js?v=1" defer></script><script src="/assets/landing.js?v=8" defer></script>';
     // The courses pages reuse the landing's visual language (surfaces, hero
     // rhythm, drifting chips, 3D cover) but not its WebGL scene or rail script.
     if ($path==='courses' || $path==='courses/all') echo '<link rel="stylesheet" href="/assets/landing.css?v=35"><script src="/assets/courses.js?v=10" defer></script>';

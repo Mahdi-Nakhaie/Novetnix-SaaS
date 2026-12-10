@@ -1452,7 +1452,7 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 1.25rem;
   align-items: stretch;
-  max-width: 980px;
+  max-width: 1100px;
   margin-inline: auto;
 }
 
@@ -2287,11 +2287,12 @@
 }
 /* The home page shows the same cards in a centred block at the width they
    have on the courses page, so one published course sits in the middle of the
-   row instead of leaving half of it empty. */
+   row instead of leaving half of it empty. Wider than the text column, so the
+   three cards are read as cards rather than as narrow columns. */
 .cc-grid--home {
-  grid-template-columns: repeat(auto-fit, minmax(280px, 380px));
+  grid-template-columns: repeat(auto-fit, minmax(280px, 420px));
   justify-content: center;
-  max-width: 900px;
+  max-width: 1180px;
   margin-inline: auto;
 }
 
@@ -2685,6 +2686,34 @@
 .bc:hover .bc__art { overflow: hidden; border-radius: 14px; }
 .bc:hover .bc__art img { transform: scale(1.06) rotateX(4deg) rotateY(-5deg); }
 .bc--featured:hover .bc__art img { transform: scale(1.04) rotateX(3deg) rotateY(-4deg); }
+
+/* The home row of courses keeps the full poster card at every width. The
+   catalogue's phone layout is a compact row with the poster beside the copy;
+   on the home page the same course must look like the card it is everywhere
+   else: the poster whole on top, then the name, the summary, the price and
+   the way in, in that order. Both selectors carry the section class, so they
+   win over the phone rules above without touching the catalogue's list. */
+.lp-home-courses .cc {
+  display: flex;
+  flex-direction: column;
+}
+.lp-home-courses .cc-cover {
+  aspect-ratio: 4 / 5;
+  border-inline-end: 0;
+  border-block-end: 1px solid var(--lp-border);
+}
+.lp-home-courses .cc-body {
+  gap: 0.6rem;
+  padding: 1.2rem 1.15rem 1.25rem;
+}
+.lp-home-courses .cc h3 { font-size: 1.14rem; }
+.lp-home-courses .cc-tagline { font-size: 0.94rem; line-height: 1.95; }
+
+/* On a phone the poster is almost the whole screen at 4:5; the card keeps its
+   shape but the artwork gives back some height. */
+@media (max-width: 560px) {
+  .lp-home-courses .cc-cover { aspect-ratio: 1 / 1; }
+}
 
 /* ---- Learning path: a vertical rail joining three circles ----------------
    The rail lives in its own middle column, so it is attached to the circles
