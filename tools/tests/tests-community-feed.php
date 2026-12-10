@@ -318,13 +318,32 @@ echo "\na reaction can only return to the feed's own paths\n";
     ok(community_return_path('//evil.example')==='dashboard/community','a protocol-relative URL is refused');
 }
 
+echo "\nthe card's action row is grouped the way the page needs it\n";
+{
+    $row=q("INSERT INTO community_posts(user_id,title,body,kind,category,status) VALUES (?,?,?,'discussion','general','published')",[$authorA,'پست چیدمان دکمه‌ها','متن کامل پست چیدمان دکمه‌ها.']);
+    $id=(int)db()->lastInsertId();
+    $data=community_feed_hydrate([q('SELECT p.id,p.user_id,p.title,p.body,p.created_at,p.kind,p.category,u.name,u.profile_image FROM community_posts p JOIN users u ON u.id=p.user_id WHERE p.id=?',[$id])->fetch()],0)[0];
+    $html=community_feed_card($data,null,'community/feed');
+    ok(str_contains($html,'cf-post__metrics'),'the counts sit in their own group');
+    ok(str_contains($html,'cf-post__tail'),'and the relationship and the full-post link in another');
+    ok(str_contains($html,'cf-action--save'),'a save control sits beside the comment control');
+    ok(strpos($html,'cf-action--comment') < strpos($html,'cf-action--save'),'the save control follows the comment control');
+    $viewerRow=['id'=>$authorA,'role'=>'student','name'=>'خواننده'];
+    $signed=community_feed_card(community_feed_hydrate([q('SELECT p.id,p.user_id,p.title,p.body,p.created_at,p.kind,p.category,u.name,u.profile_image FROM community_posts p JOIN users u ON u.id=p.user_id WHERE p.id=?',[$id])->fetch()],$authorA)[0],['id'=>$authorB,'role'=>'student','name'=>'دیگری'],'community/feed');
+    ok(str_contains($signed,'name="kind" value="save"'),'the save control posts the real save action');
+    ok(str_contains($signed,'cr-report__toggle'),'the report control is a button that opens its dialog');
+    ok(str_contains($signed,'data-cr-dialog'),'the report dialog is on the page');
+    ok(str_contains($signed,'گزارش محتوا</h2>'),'and it is titled as the report card');
+    ok(str_contains($signed,'<noscript><details class="cr-report">'),'the inline block is only the no-script fallback');
+}
+
 echo "\nthe feed's surface and controls match the requested design\n";
 {
     $css=(string)file_get_contents(ROOT.'/public/assets/community-feed.css');
     ok(!str_contains($css,'linear-gradient(140deg, #1a0f2b'),'the feed header has no gradient background');
     ok(preg_match('~\.cf-header\s*\{[^}]*background:\s*#ffffff~',$css)===1,'it is a plain surface');
     ok(preg_match('~\.cf-header\s*\{[^}]*margin-block-start~',$css)===1,'and sits a little away from the site header');
-    ok(preg_match('~\.cf-filters\s*\{[^}]*flex-wrap:\s*nowrap~',$css)===1,'the topic chips stay on one line');
+    ok(preg_match('~\.cf-filters\s*\{[^}]*flex-wrap:\s*wrap~',$css)===1,'the topic chips wrap on a desktop instead of scrolling sideways');
     ok(preg_match('~\.cf-chip\s*\{[^}]*border-radius:\s*9px~',$css)===1,'and use the smaller button radius');
     ok(preg_match('~\.cf-chip\.is-active\s*\{[^}]*background:\s*var\(--brand\)~',$css)===1,'the open topic is a filled button');
     ok(str_contains($css,'.cf-header h1 { text-align: center; }'),'the feed title is centred on a phone');
@@ -333,6 +352,10 @@ echo "\nthe feed's surface and controls match the requested design\n";
     ok(str_contains($css,'.cf-post__avatar {') && str_contains($css,'position: absolute;'),'the phone card puts the avatar inside the bubble');
     ok(str_contains($css,'.cf-post__bubble { padding-inline-start: 3.35rem; }'),'so the content keeps the freed width');
     ok(str_contains($css,'.cf-post__open {'),'the full-post link is part of the same action row');
+    ok(preg_match('~\.cf-post__tail\s*\{[^}]*margin-inline-start:\s*auto~',$css)===1,'the tail sits at the end of the row');
+    ok(str_contains($css,'.cf-filters::-webkit-scrollbar { display: none; }'),'a phone still scrolls the topic row sideways');
+    ok(str_contains((string)file_get_contents(ROOT.'/public/assets/style.css'),'body.is-community-surface{background:#ffffff'),'the community pages are white from header to footer');
+    ok(str_contains((string)file_get_contents(ROOT.'/public/assets/style.css'),'body.is-community-surface .footer{margin-top:0}'),'and the footer joins the page without a grey band');
 }
 
 echo "\n".($fail===0 ? 'ALL PASS' : 'FAILURES: '.$fail)." ($pass passed)\n";

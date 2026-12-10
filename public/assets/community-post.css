@@ -779,6 +779,10 @@
 
 /* Motion is decoration; with it off nothing moves and nothing is hidden. */
 @media (prefers-reduced-motion: reduce) {
+  .cp-dialog[open],
+  .cr-dialog[open],
+  .cp-dialog[open]::backdrop,
+  .cr-dialog[open]::backdrop { animation: none !important; }
   .cp-action,
   .cp-btn,
   .cp-more,
@@ -852,14 +856,30 @@
 }
 
 .cp-dialog::backdrop { background: rgba(23, 19, 33, 0.5); }
-.cp-dialog__body { display: grid; gap: 0.9rem; padding: clamp(1.5rem, 4vw, 2.2rem); text-align: center; }
-.cp-dialog__body h2 { margin: 0; font-size: clamp(1.3rem, 2.6vw, 1.55rem); color: var(--ink, #171321); }
-.cp-dialog__question { margin: 0; color: var(--ink-2, #3b2c52); font-size: 1rem; font-weight: 700; line-height: 1.9; }
-.cp-dialog__name { margin: 0; color: var(--muted, #708090); font-size: 0.9rem; overflow-wrap: anywhere; }
-.cp-dialog__body p { margin: 0; color: var(--muted, #708090); font-size: 0.94rem; line-height: 1.9; }
-.cp-dialog__actions { display: grid; gap: 0.6rem; margin-block-start: 0.5rem; }
-.cp-dialog__actions form { margin: 0; display: grid; gap: 0.6rem; }
-.cp-dialog .cp-btn { min-block-size: 50px; font-size: 1rem; }
+/* Every dialog in the community arrives the same way: the backdrop fades in
+   and the card rises a few pixels into place. */
+.cp-dialog[open],
+.cr-dialog[open] { animation: cp-dialog-in 220ms cubic-bezier(0.22, 0.61, 0.36, 1) both; }
+.cp-dialog[open]::backdrop,
+.cr-dialog[open]::backdrop { animation: cp-backdrop-in 220ms ease-out both; }
+
+@keyframes cp-dialog-in {
+  from { opacity: 0; transform: translateY(14px) scale(0.97); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes cp-backdrop-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.cp-dialog__body { display: grid; gap: 1rem; padding: clamp(1.6rem, 4.2vw, 2.4rem); text-align: center; }
+.cp-dialog__body h2 { margin: 0; font-size: clamp(1.5rem, 3vw, 1.9rem); color: var(--ink, #171321); }
+.cp-dialog__question { margin: 0; color: var(--ink-2, #3b2c52); font-size: clamp(1.12rem, 2.2vw, 1.3rem); font-weight: 700; line-height: 2; }
+.cp-dialog__name { margin: 0; color: var(--muted, #708090); font-size: 1.02rem; line-height: 1.9; overflow-wrap: anywhere; }
+.cp-dialog__body p { margin: 0; color: var(--muted, #708090); font-size: 1.02rem; line-height: 2; }
+.cp-dialog__actions { display: grid; gap: 0.65rem; margin-block-start: 0.6rem; }
+.cp-dialog__actions form { margin: 0; display: grid; gap: 0.65rem; }
+.cp-dialog .cp-btn { min-block-size: 54px; font-size: 1.06rem; }
 
 @media (max-width: 560px) {
   .cp-dialog__actions { display: grid; grid-template-columns: minmax(0, 1fr); }
@@ -893,11 +913,32 @@
  * the suspension notice and the member's own notices page.
  * ---------------------------------------------------------------------- */
 .cr-report{display:block}
-.cr-report__toggle{display:inline-flex;align-items:center;gap:6px;cursor:pointer;list-style:none;
+.cr-report__toggle{display:inline-flex;align-items:center;justify-content:center;gap:6px;cursor:pointer;list-style:none;
   padding:8px 12px;border-radius:999px;border:1px solid var(--cp-border);background:#ffffff;color:var(--muted);
   font-size:.8125rem;font-weight:700;transition:background-color var(--cp-duration) var(--cp-ease),border-color var(--cp-duration) var(--cp-ease),color var(--cp-duration) var(--cp-ease)}
 .cr-report__toggle::-webkit-details-marker{display:none}
 .cr-report__toggle:hover,.cr-report__toggle:focus-visible{border-color:var(--brand-line);background:var(--brand-soft);color:var(--brand-2)}
+/* The report card: one large centred dialog, the same size and rhythm as the
+   delete confirmation, with text big enough to read on a phone. */
+.cr-dialog{
+  inline-size:min(560px,calc(100vw - 2.5rem));
+  max-block-size:calc(100vh - 2.5rem);
+  margin:auto;padding:0;border:1px solid rgba(40,18,62,.14);border-radius:20px;
+  background:#ffffff;color:var(--ink);
+  box-shadow:0 30px 70px rgba(23,19,33,.24);
+}
+.cr-dialog__body{display:grid;gap:1rem;padding:clamp(1.6rem,4.2vw,2.4rem)}
+.cr-dialog__body h2{margin:0;font-size:clamp(1.5rem,3vw,1.9rem);color:var(--ink);text-align:center}
+.cr-dialog__lead{margin:0;color:var(--ink-2);font-size:1.02rem;line-height:2;text-align:center}
+.cr-dialog .cr-report__form{margin:0;max-width:none;padding:0;border:0;background:none;gap:.85rem}
+.cr-dialog .cr-report__field{font-size:1rem;gap:.4rem}
+.cr-dialog .cr-report__field select,
+.cr-dialog .cr-report__field textarea{font-size:1rem;min-height:52px;padding:.7rem .85rem;border-radius:11px}
+.cr-dialog .cr-report__field textarea{min-height:110px}
+.cr-dialog .cr-report__privacy{font-size:.92rem;line-height:1.95}
+.cr-dialog .cr-report__actions{display:grid;gap:.6rem;margin-block-start:.3rem}
+.cr-dialog .cr-report__actions .cp-btn{min-block-size:52px;font-size:1.02rem;justify-content:center}
+
 .cr-report__form{display:grid;gap:10px;margin-top:10px;padding:14px;border:1px solid var(--cp-border);border-radius:14px;background:#ffffff;max-width:520px}
 .cr-report__field{display:grid;gap:6px;font-size:.8125rem;font-weight:700;color:var(--ink-2)}
 .cr-report__field select,.cr-report__field textarea{width:100%;font:inherit;font-weight:400;padding:9px 11px;border:1px solid var(--cp-border-strong);border-radius:10px;background:#ffffff;color:var(--ink)}
@@ -906,7 +947,12 @@
 .cr-report__privacy a{color:var(--brand);font-weight:700}
 .cr-report__actions{display:flex;justify-content:flex-start}
 .cr-report--inline{margin-inline-start:4px}
-.cr-report--feed{margin-inline-start:auto}
+/* In a card's action row the report button is one of the buttons: the row
+   itself decides where it sits, never a margin on the button. */
+.cr-report--feed{margin-inline-start:0}
+.cr-report__toggle{border:1px solid transparent;background:transparent;color:var(--ink-2);font:inherit;font-size:.92rem;font-weight:700;min-block-size:44px;padding:.4rem .85rem;border-radius:12px;transition:background-color 200ms cubic-bezier(.22,.61,.36,1),color 200ms cubic-bezier(.22,.61,.36,1),border-color 200ms cubic-bezier(.22,.61,.36,1)}
+.cr-report__toggle:hover,.cr-report__toggle:focus-visible{background:var(--brand-soft);color:var(--brand-2)}
+.cp-post__report .cr-report__toggle{min-block-size:36px;padding:.15rem .55rem;font-size:.86rem}
 .cp-post__report{display:inline-flex;align-items:center}
 .cp-rules-card{display:grid;gap:16px;padding:clamp(20px,3vw,32px);border:1px solid var(--cp-border);border-radius:22px;background:var(--cp-surface);box-shadow:0 24px 60px -40px rgba(40,18,62,.45);margin-block:20px 40px}
 .cp-rules-card__head h1{margin:6px 0 8px;font-size:clamp(1.4rem,2.4vw,1.9rem);line-height:1.5}

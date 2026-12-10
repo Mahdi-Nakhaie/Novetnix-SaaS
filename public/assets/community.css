@@ -12,8 +12,9 @@
   position: relative;
   isolation: isolate;
   overflow-x: clip;
-  /* The home page's surface: a light wash that cools towards the bottom. */
-  background: linear-gradient(180deg, #ffffff 0%, #fdfbff 38%, #f7f3fc 72%, #f5f5f5 100%);
+  /* One white sheet from the header to the footer: no wash that turns grey
+     at the bottom of the page. */
+  background: #ffffff;
 }
 
 /* The same two soft glows the home page leans on: brand purple from the top

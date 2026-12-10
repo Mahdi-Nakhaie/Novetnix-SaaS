@@ -336,7 +336,7 @@ function community_post_view(array $post, array $thread, ?array $viewer, int $to
 
     if (!$total) {
         $html.='<div class="cp-empty" data-cp-empty><span class="cp-empty__mark" aria-hidden="true">◇</span>'
-            .'<h3>هنوز گفت‌ویی برای این پست ثبت نشده است</h3>'
+            .'<h3>هنوز گفت‌وگویی برای این پست ثبت نشده است</h3>'
             .'<p>اولین نفر باش و نظرت را بنویس.</p></div>';
     } elseif ($remaining>0) {
         $html.='<div class="cp-more-wrap" data-cp-more-wrap>'

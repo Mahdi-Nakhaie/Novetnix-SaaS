@@ -56,6 +56,10 @@ function head_page(string $title,string $description='',bool $panel=false,bool $
     // The public rules page and the member's own notices reuse the post page's
     // surface styles for their cards and badges.
     if (in_array($path,['community/rules','community/notices','community/feed'],true)) echo '<link rel="stylesheet" href="/assets/community-post.css?v='.$assetVer('community-post.css').'">';
+    // The community's dialogs: the report card on a post, a comment or a feed
+    // card, and the delete confirmation. One small script opens and closes
+    // them; every form inside still posts on its own without it.
+    if ($path==='community/feed' || $path==='community/rules' || str_starts_with($path,'community/post/')) echo '<script src="/assets/community-dialogs.js?v='.$assetVer('community-dialogs.js').'" defer></script>';
     // The composer's own page, and the post page whose inline edit form is the
     // same set of fields. The stylesheet and script are small and shared, so a
     // limit or a counter reads the same wherever the field appears.
@@ -87,7 +91,11 @@ function head_page(string $title,string $description='',bool $panel=false,bool $
     $supportAssets=($path==='dashboard/support' || str_starts_with($path,'dashboard/support/'))
         ? '<link rel="stylesheet" href="/assets/support.css?v='.$assetVer('support.css').'"><script src="/assets/support.js?v='.$assetVer('support.js').'" defer></script>'
         : '';
-    echo '<link rel="stylesheet" href="/assets/style.css?v=51">'.($adminPanel?'<link rel="stylesheet" href="/assets/design-system.css?v=1"><link rel="stylesheet" href="/assets/admin.css?v=1">':($panel?'<link rel="stylesheet" href="/assets/design-system.css?v=1"><link rel="stylesheet" href="/assets/panel.css?v='.$assetVer('panel.css').'"><script src="/assets/nv-select.js?v='.$assetVer('nv-select.js').'" defer></script><script src="/assets/panel.js?v='.$assetVer('panel.js').'" defer></script>':'')).'<script src="/assets/app.js?v=7" defer></script><script src="/assets/playback-events.js" defer></script>'.$darychehAssets.$helpAssets.$supportAssets.'</head><body class="'.($panel?'is-panel':'').($adminPanel?' is-admin':'').'"'.($panel && !$adminPanel?' data-pn-spa="'.h(implode(',',PANEL_SPA_SECTIONS)).'"':'').'>';
+    // The community pages are one white surface from the header to the footer:
+    // no grey band under the header or above the footer. The body carries that
+    // surface, so the colour cannot stop halfway down the page.
+    $communitySurface=!$panel && ($path==='community' || str_starts_with($path,'community/') || str_starts_with($path,'member/'));
+    echo '<link rel="stylesheet" href="/assets/style.css?v=52">'.($adminPanel?'<link rel="stylesheet" href="/assets/design-system.css?v=1"><link rel="stylesheet" href="/assets/admin.css?v=1">':($panel?'<link rel="stylesheet" href="/assets/design-system.css?v=1"><link rel="stylesheet" href="/assets/panel.css?v='.$assetVer('panel.css').'"><script src="/assets/nv-select.js?v='.$assetVer('nv-select.js').'" defer></script><script src="/assets/panel.js?v='.$assetVer('panel.js').'" defer></script>':'')).'<script src="/assets/app.js?v=7" defer></script><script src="/assets/playback-events.js" defer></script>'.$darychehAssets.$helpAssets.$supportAssets.'</head><body class="'.($panel?'is-panel':'').($adminPanel?' is-admin':'').($communitySurface?' is-community-surface':'').'"'.($panel && !$adminPanel?' data-pn-spa="'.h(implode(',',PANEL_SPA_SECTIONS)).'"':'').'>';
     echo '<div class="noventix-loading" id="noventix-loading" role="status" aria-live="polite" hidden><div class="noventix-loading-card"><span class="noventix-loading-mark" aria-hidden="true">N</span><strong>Noventix</strong><span class="noventix-loading-track" aria-hidden="true"><span></span></span><p>در حال آماده‌سازی فضای یادگیری...</p></div></div>';
     if ($panel) { $GLOBALS['panel_shell']=!$adminPanel; panel_nav(); return; }
     echo '<header class="site-header"><div class="container header-inner"><a href="/" class="brand" aria-label="Noventix، صفحه اصلی"><img src="/assets/noventix-logo.webp?v=2" alt="Noventix" width="72" height="72"><span class="brand-name" lang="en" dir="ltr">Noventix</span></a><nav class="main-nav" aria-label="ناوبری اصلی">';

@@ -223,11 +223,14 @@ function community_feed_hydrate(array $rows, int $viewerId, ?array $stats=null):
         }
     }
 
-    $liked=[]; $following=[];
+    $liked=[]; $saved=[]; $following=[];
     if ($viewerId>0) {
         foreach (community_feed_id_chunks($ids) as $chunk) {
             foreach (q("SELECT post_id FROM post_reactions WHERE kind='like' AND user_id=? AND post_id IN (".community_feed_in_placeholders($chunk).')', array_merge([$viewerId], $chunk))->fetchAll() as $row) {
                 $liked[(int)$row['post_id']]=true;
+            }
+            foreach (q("SELECT post_id FROM post_reactions WHERE kind='save' AND user_id=? AND post_id IN (".community_feed_in_placeholders($chunk).')', array_merge([$viewerId], $chunk))->fetchAll() as $row) {
+                $saved[(int)$row['post_id']]=true;
             }
         }
         foreach (community_feed_id_chunks($authorIds) as $chunk) {
@@ -260,6 +263,7 @@ function community_feed_hydrate(array $rows, int $viewerId, ?array $stats=null):
             'comments'=>(int)($stats[$id]['comments'] ?? 0),
             'views'=>(int)($stats[$id]['views'] ?? 0),
             'liked'=>isset($liked[$id]),
+            'saved'=>isset($saved[$id]),
             'following'=>$author!==null && isset($following[$author]),
             'rank'=>0.0,
         ];

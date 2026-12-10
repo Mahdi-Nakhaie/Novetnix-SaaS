@@ -268,13 +268,30 @@ echo "\nthe empty and missing states are real screens\n";
     $emptyPost=make_post($author,'پست بدون نظر');
     $post=community_post_detail($emptyPost,viewer($author));
     $html=community_post_view($post,community_thread_comments($emptyPost,viewer($author),null,10),viewer($author),0);
-    ok(str_contains($html,'هنوز گفت‌ویی برای این پست ثبت نشده است'),'an empty thread says so');
+    ok(str_contains($html,'هنوز گفت‌وگویی برای این پست ثبت نشده است'),'an empty thread says so, with the full word');
     ok(str_contains($html,'اولین نفر باش و نظرت را بنویس'),'and invites the first comment');
     ok(!str_contains($html,'مشاهدهٔ بقیهٔ کامنت‌ها'),'no more-control appears with nothing to show');
 
     $missing=community_post_missing_view();
     ok(str_contains($missing,'این پست پیدا نشد'),'a missing post has its own screen');
     ok(str_contains($missing,'href="/community/feed"'),'with a way back to the feed');
+}
+
+echo "\nthe report card and the dialogs match the requested design\n";
+{
+    $report=community_report_control('post',5,5,'community/post/5');
+    ok(str_contains($report,'data-cr-open'),'the report control is a button');
+    ok(str_contains($report,'data-cr-dialog'),'that opens a dialog');
+    ok(str_contains($report,'گزارش محتوا</h2>'),'the dialog is titled "report content"');
+    ok(str_contains($report,'<noscript>'),'and a no-script path still reports');
+    ok(str_contains($report,'cr-dialog__lead'),'the dialog carries its own lead line');
+
+    $css=(string)file_get_contents(ROOT.'/public/assets/community-post.css');
+    ok(str_contains($css,'.cr-dialog{'),'the report dialog is styled as a card');
+    ok(preg_match('~\.cp-dialog\[open\],\s*\.cr-dialog\[open\]\s*\{[^}]*animation~',$css)===1,'every dialog animates in');
+    ok(str_contains($css,'@keyframes cp-dialog-in'),'the entrance is a real keyframe animation');
+    ok(str_contains($css,'prefers-reduced-motion: reduce') && str_contains($css,'animation: none !important;'),'and motion can be turned off');
+    ok(preg_match('~\.cp-dialog__question\s*\{[^}]*font-size:\s*clamp\(1\.12rem~',$css)===1,'the delete question is larger than body text');
 }
 
 echo "\nthe content controls are the requested ones\n";
@@ -301,7 +318,8 @@ echo "\nthe content controls are the requested ones\n";
     ok(preg_match('~\.cp-compose__foot\s*\{[^}]*flex-direction:\s*row-reverse~',$css)===1,'the character counter sits on the left');
     ok(str_contains($css,'.cp-compose__avatar { display: none; }'),'the avatar above the comment field is gone on a phone');
     ok(str_contains($css,'.cp-compose textarea { inline-size: 100%; text-align: center; }'),'the field is full width and its text centred on a phone');
-    ok(str_contains($css,'.cp-dialog__body { display: grid; gap: 0.9rem; padding: clamp(1.5rem, 4vw, 2.2rem); text-align: center; }'),'the dialog is centred with equal padding');
+    ok(preg_match('~\.cp-dialog__body\s*\{[^}]*text-align:\s*center~',$css)===1,'the dialog is centred with equal padding');
+    ok(preg_match('~\.cp-dialog__body\s*\{[^}]*padding:\s*clamp\(1\.6rem, 4\.2vw, 2\.4rem\)~',$css)===1,'and its text has room on every side');
 }
 
 echo "\nthe stylesheet keeps the bubble hierarchy and the mobile column\n";

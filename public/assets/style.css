@@ -1609,3 +1609,11 @@ body:has(.lp) .footer { margin-top: 0; }
   .lp-faq__item summary::after { transition: none; }
   .lp-faq__body { animation: none; }
 }
+
+/* ---- Community surface --------------------------------------------------
+   The community pages are one white sheet: the page colour, the gap above the
+   footer and the sideways scroll all belong to the page, not to a section, so
+   the white cannot stop halfway down. */
+body.is-community-surface{background:#ffffff;overflow-x:clip}
+body.is-community-surface .footer{margin-top:0}
+body.is-community-surface .site-flash{background:#ffffff}

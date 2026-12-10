@@ -48,6 +48,7 @@ function community_feed_card(array $post, ?array $viewer, string $returnTo): str
     $heart='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z"/></svg>';
     $commentIcon='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M20.5 12a8.5 8.5 0 0 1-12.3 7.6L3.5 20.5l1-4.4A8.5 8.5 0 1 1 20.5 12Z"/></svg>';
     $eyeIcon='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M2.5 12S6 5.8 12 5.8 21.5 12 21.5 12 18 18.2 12 18.2 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="3"/></svg>';
+    $bookmarkIcon='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M6.5 4.5h11a1 1 0 0 1 1 1v14.2l-6.5-4-6.5 4V5.5a1 1 0 0 1 1-1Z"/></svg>';
 
     $avatarHtml=$avatar!==null
         ? '<img src="'.h($avatar).'" alt="" width="56" height="56" loading="lazy" decoding="async">'
@@ -75,7 +76,8 @@ function community_feed_card(array $post, ?array $viewer, string $returnTo): str
         .'<span class="cf-post__category">'.h($categoryLabel).'</span>'
         .($post['kind']==='question' ? '<span class="cf-post__answered">'.($post['comments']>0 ? 'پاسخ گرفته' : 'بدون پاسخ').'</span>' : '')
         .'</div>'
-        .'<footer class="cf-post__actions">';
+        .'<footer class="cf-post__actions">'
+        .'<div class="cf-post__metrics">';
 
     if ($viewer!==null) {
         $html.='<form class="cf-like" action="'.h(url('community/react')).'" method="post">'
@@ -90,9 +92,30 @@ function community_feed_card(array $post, ?array $viewer, string $returnTo): str
         $html.='<a class="cf-action cf-action--like" href="'.h(url('login')).'" aria-label="برای پسندیدن پست وارد شوید">'.$heart.'<span>'.fa($post['likes']).'</span></a>';
     }
 
-    $html.='<a class="cf-action cf-action--comment" href="'.h($full).'" data-no-spa aria-label="مشاهدهٔ '.fa($post['comments']).' نظر برای این پست">'.$commentIcon.'<span>'.fa($post['comments']).'</span></a>'
-        .($post['views']>0 ? '<span class="cf-action cf-action--views" aria-label="'.fa($post['views']).' بازدید">'.$eyeIcon.'<span>'.fa($post['views']).'</span></span>' : '');
+    $html.='<a class="cf-action cf-action--comment" href="'.h($full).'" data-no-spa aria-label="مشاهدهٔ '.fa($post['comments']).' نظر برای این پست">'.$commentIcon.'<span>'.fa($post['comments']).'</span></a>';
 
+    // Saving sits beside the comment button: it is the same kind of action on
+    // the same post, and the saved posts are a real list in the panel.
+    if ($viewer!==null) {
+        $html.='<form class="cf-save" action="'.h(url('community/react')).'" method="post">'
+            .'<input type="hidden" name="csrf" value="'.h(csrf()).'">'
+            .'<input type="hidden" name="post_id" value="'.$id.'">'
+            .'<input type="hidden" name="kind" value="save">'
+            .'<input type="hidden" name="active" value="'.(!empty($post['saved']) ? '0' : '1').'">'
+            .'<input type="hidden" name="return_to" value="'.h($returnTo).'">'
+            .'<button type="submit" class="cf-action cf-action--save'.(!empty($post['saved']) ? ' is-saved' : '').'" aria-pressed="'.(!empty($post['saved']) ? 'true' : 'false').'" aria-label="'.(!empty($post['saved']) ? 'برداشتن این پست از ذخیره‌ها' : 'ذخیرهٔ این پست برای خواندن بعدی').'">'
+            .$bookmarkIcon.'<span>'.(!empty($post['saved']) ? 'ذخیره‌شده' : 'ذخیره').'</span></button></form>';
+    } else {
+        $html.='<a class="cf-action cf-action--save" href="'.h(url('login')).'" aria-label="برای ذخیرهٔ پست وارد شوید">'.$bookmarkIcon.'<span>ذخیره</span></a>';
+    }
+
+    $html.=($post['views']>0 ? '<span class="cf-action cf-action--views" aria-label="'.fa($post['views']).' بازدید">'.$eyeIcon.'<span>'.fa($post['views']).'</span></span>' : '')
+        .'</div>';
+
+    // The tail: the author's own actions or the reader's relationship, and the
+    // full-post link right beside them. On a phone the link drops to its own
+    // full-width row under the other two.
+    $html.='<div class="cf-post__tail">';
     if ($viewer!==null && !$ownPost && !$isAdmin) {
         $html.='<div class="cf-follow">'.follow_button([
             'id'=>$authorId,
@@ -101,16 +124,12 @@ function community_feed_card(array $post, ?array $viewer, string $returnTo): str
         ],$viewer,$returnTo,'sm').'</div>'
             .community_report_control('post',$id,$id,$returnTo,'cr-report--feed');
     } elseif ($ownPost) {
-        // The author's own actions, and only the two that exist: an edit page
-        // and the delete confirmation. No report control is shown because the
-        // product has no report system yet.
         $html.='<span class="cf-owner">'
             .'<a class="cf-action cf-action--edit" href="'.h(url('community/post/'.$id.'/edit')).'">ویرایش</a>'
             .'<a class="cf-action cf-action--danger" href="'.h(url('community/post/'.$id.'/delete')).'">حذف</a></span>';
     }
-
     $html.='<a class="cf-post__open" href="'.h($full).'" data-no-spa>مشاهدهٔ کامل پست ←</a>'
-        .'</footer></div></article>';
+        .'</div></footer></div></article>';
     return $html;
 }
 

@@ -147,18 +147,15 @@
 /* ---- Topic filter ------------------------------------------------------- */
 .cf-filters {
   display: flex;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   gap: 0.5rem;
   margin-block: clamp(1.1rem, 2.4vw, 1.6rem) clamp(1rem, 2vw, 1.4rem);
-  overflow-x: auto;
   padding-block-end: 0.15rem;
-  scrollbar-width: none;
 }
 
-.cf-filters::-webkit-scrollbar { display: none; }
-
 .cf-chip {
-  flex: 0 0 auto;
+  flex: 1 1 auto;
+  min-inline-size: max-content;
   display: inline-flex;
   align-items: center;
   gap: 0.45rem;
@@ -376,6 +373,18 @@
   border-block-start: 1px dashed rgba(40, 18, 62, 0.12);
 }
 
+.cf-post__metrics { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.5rem; }
+
+/* The tail holds the relationship or the author's own actions, and the
+   full-post link sits right beside them at the end of the row. */
+.cf-post__tail {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem 0.55rem;
+  margin-inline-start: auto;
+}
+
 .cf-like,
 .cf-follow { margin: 0; }
 
@@ -401,6 +410,8 @@
 .cf-action:focus-visible { background: var(--brand-soft); color: var(--brand-2); }
 
 .cf-action--like.is-liked { color: #c52242; }
+.cf-action--save.is-saved { color: var(--brand-2); background: var(--brand-soft); }
+.cf-action--save.is-saved svg { fill: currentColor; }
 .cf-action--like.is-liked svg { fill: currentColor; }
 
 .cf-action--views { cursor: default; color: var(--muted); }
@@ -415,7 +426,6 @@
 .cf-action--follow:hover { border-color: var(--brand); background: var(--brand-soft); }
 
 .cf-post__open {
-  margin-inline-start: auto;
   color: var(--brand);
   font-size: 0.9rem;
   font-weight: 800;
@@ -627,21 +637,44 @@
   .cf-post__actions { gap: 0.35rem 0.45rem; margin-block-start: 0.8rem; }
   .cf-action { padding: 0.35rem 0.6rem; font-size: 0.9rem; }
 
-  /* The follow control and the full-post link sit side by side, with a real
-     gap and some distance from the row above. */
-  .cf-post__actions { display: flex; flex-wrap: wrap; align-items: center; }
+  /* On a phone the row becomes three lines: the counts, then the relationship
+     and the report side by side, then the full-post link as one wide button. */
+  .cf-post__actions { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.55rem; }
+  .cf-post__metrics { justify-content: flex-start; }
+  .cf-post__tail {
+    margin: 0;
+    display: flex;
+    flex-wrap: nowrap;
+    gap: 0.55rem;
+    align-items: stretch;
+  }
+  .cf-post__tail > .cf-follow,
+  .cf-post__tail > .cr-report--feed,
+  .cf-post__tail > .cf-owner { flex: 1 1 0; min-inline-size: 0; }
+  .cf-post__tail .follow-form,
+  .cf-post__tail .follow-btn,
+  .cf-post__tail .cr-report__toggle { inline-size: 100%; justify-content: center; }
+  .cf-post__tail .cf-owner { display: flex; gap: 0.4rem; }
+  .cf-post__tail .cf-owner .cf-action { flex: 1 1 0; justify-content: center; }
   .cf-follow { margin: 0; }
   .cf-post__open {
-    inline-size: auto;
-    margin-inline-start: auto;
-    margin-block-start: 0;
-    padding: 0.45rem 0.8rem;
+    inline-size: 100%;
+    margin: 0;
+    padding: 0.7rem 1rem;
     border: 1px solid var(--cf-border);
-    border-radius: 9px;
-    font-size: 0.9rem;
+    border-radius: 10px;
+    font-size: 0.95rem;
     font-weight: 800;
+    text-align: center;
+    display: flex;
+    align-items: center;
+    justify-content: center;
   }
   .cf-owner { margin-inline-start: 0; }
+  /* The topic row keeps one line on a phone, with its own sideways scroll. */
+  .cf-filters { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .cf-filters::-webkit-scrollbar { display: none; }
+  .cf-chip { flex: 0 0 auto; }
 }
 
 /* Motion is decoration; with it off nothing moves and nothing is hidden. */

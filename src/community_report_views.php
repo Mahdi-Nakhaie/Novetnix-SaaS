@@ -13,18 +13,21 @@ require_once __DIR__.'/community_moderation.php';
  * and the writes go through the same service the panel uses.
  */
 
-/** One report control. It is a native details/summary form, so it opens and
- *  submits with no script; the dialog is only an enhancement. */
+/**
+ * One report control: a button that opens the report dialog.
+ *
+ * The dialog is the normal path — one large, centred card with the reason, a
+ * short note and the privacy line. The same form is repeated inside
+ * <noscript>, so a reader without script still reports through the same
+ * endpoint; the script never owns a rule the server does not also apply.
+ */
 function community_report_control(string $contentType,int $contentId,int $postId,string $returnTo,string $class=''): string {
     $formId='cr-report-'.$contentType.'-'.$contentId;
     $options='<option value="">دلیل گزارش را انتخاب کنید</option>';
     foreach (community_report_reasons() as $code=>$reason) {
         $options.='<option value="'.h($code).'">'.h($reason['label']).'</option>';
     }
-    return '<details class="cr-report'.($class!==''?' '.h($class):'').'">'
-        .'<summary class="cr-report__toggle">گزارش محتوا</summary>'
-        .'<form class="cr-report__form" id="'.h($formId).'" action="'.h(url('community/report')).'" method="post">'
-        .'<input type="hidden" name="csrf" value="'.h(csrf()).'">'
+    $fields='<input type="hidden" name="csrf" value="'.h(csrf()).'">'
         .'<input type="hidden" name="content_type" value="'.h($contentType).'">'
         .'<input type="hidden" name="content_id" value="'.$contentId.'">'
         .'<input type="hidden" name="post_id" value="'.$postId.'">'
@@ -34,9 +37,22 @@ function community_report_control(string $contentType,int $contentId,int $postId
         .'<label class="cr-report__field"><span>توضیحات تکمیلی (اختیاری)</span>'
         .'<textarea name="note" rows="3" maxlength="'.COMMUNITY_REPORT_NOTE_MAX.'" placeholder="اگر جزئیات بیشتری به بررسی کمک می‌کند، اینجا بنویسید."></textarea></label>'
         .'<p class="cr-report__privacy">هویت شما برای نویسندهٔ محتوا نمایش داده نمی‌شود. '
-        .'<a href="'.h(url('community/rules')).'" target="_blank" rel="noopener">قوانین انجمن</a></p>'
+        .'<a href="'.h(url('community/rules')).'" target="_blank" rel="noopener">قوانین انجمن</a></p>';
+
+    $html='<button type="button" class="cr-report__toggle'.($class!==''?' '.h($class):'').'" data-cr-open="'.h($formId).'">گزارش محتوا</button>';
+    $html.='<dialog class="cr-dialog" id="'.h($formId).'-dialog" data-cr-dialog="'.h($formId).'" aria-labelledby="'.h($formId).'-title">'
+        .'<div class="cr-dialog__body"><h2 id="'.h($formId).'-title">گزارش محتوا</h2>'
+        .'<p class="cr-dialog__lead">چرا این محتوا را گزارش می‌کنید؟ گزارش شما محرمانه بررسی می‌شود.</p>'
+        .'<form class="cr-report__form" id="'.h($formId).'" action="'.h(url('community/report')).'" method="post">'
+        .$fields
+        .'<div class="cr-report__actions"><button type="submit" class="cp-btn cp-btn--primary">ثبت گزارش</button>'
+        .'<button type="button" class="cp-btn cp-btn--ghost" data-cr-cancel>لغو</button></div>'
+        .'</form></div></dialog>';
+    $html.='<noscript><details class="cr-report"><summary class="cr-report__toggle">گزارش محتوا</summary>'
+        .'<form class="cr-report__form" action="'.h(url('community/report')).'" method="post">'.$fields
         .'<div class="cr-report__actions"><button type="submit" class="cp-btn cp-btn--primary cp-btn--sm">ثبت گزارش</button></div>'
-        .'</form></details>';
+        .'</form></details></noscript>';
+    return $html;
 }
 
 /** The public rules page. It reads the same single source the panel does. */
