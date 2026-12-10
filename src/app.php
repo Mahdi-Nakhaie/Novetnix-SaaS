@@ -792,19 +792,6 @@ function handle_post(string $path): void {
         catch (InvalidArgumentException $e) { flash($e->getMessage(),'error'); redirect('project/'.$index); }
         redirect('dashboard/workspace/'.$workspaceId);
     }
-    // A plain reply on a post, kept for an old form; the post page's own thread
-    // writes through community/comment-add.
-    if ($path==='community/reply') {
-        $body=trim((string)($_POST['body'] ?? ''));
-        if (mb_strlen($body)<10 || mb_strlen($body)>5000) { flash('متن باید بین ۱۰ تا ۵۰۰۰ نویسه باشد.','error'); redirect('dashboard/community'); }
-        $id=filter_var($_POST['post_id'] ?? '',FILTER_VALIDATE_INT);
-        if (!$id || !q("SELECT id FROM community_posts WHERE id=? AND status='published' AND deleted_at IS NULL",[$id])->fetch()) { http_response_code(404); exit; }
-        try { community_user_require_active((int)$u['id'],'ارسال پاسخ جدید'); }
-        catch (CommunityModerationError $e) { flash($e->getMessage(),'error'); redirect('community/post/'.(int)$id); }
-        q('INSERT INTO community_replies(post_id,user_id,body) VALUES (?,?,?)',[$id,$u['id'],$body]);
-        community_moderation_flag_content('comment',(int)db()->lastInsertId());
-        flash('پاسخ شما در انجمن ثبت شد.'); redirect('community/post/'.(int)$id);
-    }
     // Publishing. The service owns every rule — the limits, the rate, the
     // account state and the duplicate key — so a hand-crafted request meets
     // exactly what the form meets. A refusal re-renders the form with what the
@@ -963,12 +950,17 @@ function handle_post(string $path): void {
         }
     }
     if ($path==='community/comment') {
-        $id=filter_var($_POST['post_id'] ?? '',FILTER_VALIDATE_INT); $body=trim((string)($_POST['body'] ?? ''));
-        if (!$id || mb_strlen($body)<2 || mb_strlen($body)>2000 || !q("SELECT id FROM community_posts WHERE id=? AND status='published'",[$id])->fetch()) { flash('نظر معتبر وارد کنید.','error'); redirect('dashboard/community'); }
-        try { community_user_require_active((int)$u['id'],'ارسال نظر جدید'); }
-        catch (CommunityModerationError $e) { flash($e->getMessage(),'error'); redirect('community/post/'.(int)$id); }
-        q('INSERT INTO community_replies(post_id,user_id,body) VALUES (?,?,?)',[$id,$u['id'],$body]);
-        community_moderation_flag_content('comment',(int)db()->lastInsertId());
+        // The panel's older comment box posts here. It now goes through the
+        // same service as the post page, so the visibility rule, the suspension
+        // gate, the throttle and the detection hook exist once instead of twice.
+        $id=(int)(filter_var($_POST['post_id'] ?? '',FILTER_VALIDATE_INT) ?: 0);
+        $body=trim((string)($_POST['body'] ?? ''));
+        if (!$id) { flash('نظر معتبر وارد کنید.','error'); redirect('dashboard/community'); }
+        try { community_comment_add((int)$u['id'],$id,null,$body); }
+        catch (CommunityThreadError $e) {
+            flash($e->getMessage(),'error');
+            redirect($e->status===404 ? 'dashboard/community' : 'community/post/'.$id);
+        }
         flash('نظر شما ثبت شد.'); redirect('community/post/'.$id);
     }
     // Follow and unfollow are one control: `active` says which state the

@@ -32,15 +32,17 @@ final class FollowError extends RuntimeException {
 /**
  * The member a follow would point at, or an error.
  *
- * A suspended account is not a valid target: its owner cannot sign in, so a
- * follow would describe a relationship nobody can take part in. An owner
- * account is not a member of the community, so it is not a target either.
+ * An indefinitely blocked account is not a valid target: its owner cannot sign
+ * in, so a follow would describe a relationship nobody can take part in. A
+ * member on a dated suspension stays a valid target — they can still sign in
+ * and their profile is readable, so they must not vanish from the lists. An
+ * owner account is not a member of the community, so it is not a target either.
  */
 function follow_target(int $targetId): array {
     if ($targetId<=0) throw new FollowError('کاربر انتخاب‌شده معتبر نیست.',404);
-    $user=q("SELECT id,name,status,role FROM users WHERE id=?",[$targetId])->fetch();
+    $user=q("SELECT id,name,status,suspended_until,role FROM users WHERE id=?",[$targetId])->fetch();
     if (!$user) throw new FollowError('این کاربر پیدا نشد.',404);
-    if (($user['status'] ?? 'active')==='suspended') throw new FollowError('این حساب در دسترس نیست.',404);
+    if (user_blocked_by_suspension($user)) throw new FollowError('این حساب در دسترس نیست.',404);
     if (($user['role'] ?? 'student')==='admin') throw new FollowError('این حساب عضو جامعه نیست.',404);
     return $user;
 }
@@ -60,8 +62,8 @@ function follow_is(int $followerId, int $targetId): bool {
 function follow_counts(int $userId): array {
     if ($userId<=0) return ['followers'=>0,'following'=>0];
     $row=q('SELECT
-        (SELECT COUNT(*) FROM user_follows f INNER JOIN users u ON u.id=f.follower_id WHERE f.followed_id=? AND u.status<>\'suspended\') AS followers,
-        (SELECT COUNT(*) FROM user_follows f INNER JOIN users u ON u.id=f.followed_id WHERE f.follower_id=? AND u.status<>\'suspended\') AS following',[$userId,$userId])->fetch();
+        (SELECT COUNT(*) FROM user_follows f INNER JOIN users u ON u.id=f.follower_id WHERE f.followed_id=? AND '.user_not_blocked_sql('u').') AS followers,
+        (SELECT COUNT(*) FROM user_follows f INNER JOIN users u ON u.id=f.followed_id WHERE f.follower_id=? AND '.user_not_blocked_sql('u').') AS following',[$userId,$userId])->fetch();
     return ['followers'=>(int)($row['followers'] ?? 0),'following'=>(int)($row['following'] ?? 0)];
 }
 
@@ -131,7 +133,7 @@ function follow_members(int $userId, string $direction, ?array $viewer, int $pag
 
     // The edge column and the member column swap with the direction.
     [$edgeUser,$edgeOther]=$direction==='followers' ? ['f.follower_id','f.followed_id'] : ['f.followed_id','f.follower_id'];
-    $where=[$edgeOther.'=?',"u.status<>'suspended'","u.role<>'admin'","trim(u.name)<>''"];
+    $where=[$edgeOther.'=?',user_not_blocked_sql('u'),"u.role<>'admin'","trim(u.name)<>''"];
     $params=[$userId];
     if ($query!=='') {
         $where[]='u.name LIKE ?';
@@ -181,7 +183,7 @@ function follow_members(int $userId, string $direction, ?array $viewer, int $pag
 /**
  * Members worth following, from real activity only.
  *
- * A suggestion is a real account that has a name, is not suspended, is not the
+ * A suggestion is a real account that has a name, is not blocked, is not the
  * owner, is not the viewer and is not already followed. The order is the
  * activity the platform already records — XP from approved projects, then
  * published posts, then how recently the account joined — so the list never
@@ -189,7 +191,7 @@ function follow_members(int $userId, string $direction, ?array $viewer, int $pag
  */
 function follow_suggestions(?array $viewer, int $limit=6): array {
     $self=(int)($viewer['id'] ?? 0);
-    $where=["u.status<>'suspended'","u.role<>'admin'","trim(u.name)<>''"];
+    $where=[user_not_blocked_sql('u'),"u.role<>'admin'","trim(u.name)<>''"];
     $params=[];
     if ($self>0) {
         $where[]='u.id<>?';

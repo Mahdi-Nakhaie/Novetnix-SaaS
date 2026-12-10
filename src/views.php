@@ -959,7 +959,12 @@ function panel(string $sub): void {
         $pinnedId=(int)(filter_var($_GET['post'] ?? '',FILTER_VALIDATE_INT) ?: 0);
         $pinned=$pinnedId>0 ? community_post_for_view($pinnedId) : null;
         if ($pinned) community_post_view_record($pinnedId,(int)$me['id']);
-        $listWhere=$savedOnly ? " WHERE EXISTS (SELECT 1 FROM post_reactions r WHERE r.post_id=p.id AND r.user_id=? AND r.kind='save') AND p.deleted_at IS NULL" : ' WHERE p.deleted_at IS NULL';
+        // The same visibility rule the feed uses: a post moderation has hidden
+        // and a post its author removed are both absent here, not only in the
+        // public feed. Without it this older panel list would show hidden
+        // content and its comments.
+        $visible=community_post_visible_sql('p');
+        $listWhere=$savedOnly ? " WHERE EXISTS (SELECT 1 FROM post_reactions r WHERE r.post_id=p.id AND r.user_id=? AND r.kind='save') AND ".$visible : ' WHERE '.$visible;
         $listParams=$savedOnly ? [$me['id']] : [];
         if ($pinned) { $listWhere.=' AND p.id<>?'; $listParams[]=$pinnedId; }
         $posts=q('SELECT p.id,p.user_id,p.title,p.body,p.created_at,u.name,u.phone FROM community_posts p JOIN users u ON u.id=p.user_id'.$listWhere.' ORDER BY p.id DESC LIMIT 50 OFFSET '.$offset,$listParams)->fetchAll();

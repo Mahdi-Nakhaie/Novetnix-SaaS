@@ -79,6 +79,12 @@ function require_user(): array {
 function user_blocked_by_suspension(array $row): bool {
     return (string)($row['status'] ?? 'active')==='suspended' && ($row['suspended_until'] ?? null)===null;
 }
+// The same rule as a SQL predicate, for a listing that joins users. It keeps
+// a member on a dated suspension visible in the directory and follow lists —
+// their profile is still readable — while an indefinite block removes them.
+function user_not_blocked_sql(string $alias='u'): string {
+    return '('.$alias.".status<>'suspended' OR ".$alias.'.suspended_until IS NOT NULL)';
+}
 // Whether the account behind a session is blocked. Read on its own so the
 // guard can explain why the session stopped working instead of showing the
 // generic login redirect.

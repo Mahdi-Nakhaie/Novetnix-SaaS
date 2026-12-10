@@ -85,9 +85,10 @@ function skill_profile_for(int $userId): ?array {
 }
 
 function learner_directory(string $query,int $page): array {
-    // A suspended account cannot sign in, so it is not part of the public
-    // directory a visitor is browsing.
-    $where=[member_phone_condition('u.phone_verified_at'),"trim(u.name)<>''","u.role<>'admin'","u.status<>'suspended'"];
+    // An indefinitely blocked account cannot sign in, so it is not part of the
+    // public directory a visitor is browsing. A member on a dated suspension
+    // keeps their profile readable, so they stay listed.
+    $where=[member_phone_condition('u.phone_verified_at'),"trim(u.name)<>''","u.role<>'admin'",user_not_blocked_sql('u')];
     $params=[];
     if ($query!=='') {
         $where[]='(u.name LIKE ? OR EXISTS (SELECT 1 FROM projects p INNER JOIN project_completions c ON c.project_id=p.id WHERE p.user_id=u.id AND c.learning_key LIKE ?))';

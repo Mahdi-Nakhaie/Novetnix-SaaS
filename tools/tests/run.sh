@@ -217,6 +217,12 @@ if wanted community-moderation-http; then
     run_suite community-moderation-http "$TESTS/tests-community-moderation-http.php" ""
 fi
 
+# The whole community epic end to end: the twelve user flows, the feed ranking,
+# the security checks and the integration points between the modules.
+if wanted community-e2e-http; then
+    run_suite community-e2e-http "$TESTS/tests-community-e2e-http.php" ""
+fi
+
 # The support pages' script is driven against the markup the server renders,
 # with a requested-fetch double and no browser.
 if wanted support-script; then
