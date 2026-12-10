@@ -3613,7 +3613,7 @@
     closeToolbarMore();
   });
   document.addEventListener('keydown', event => { if (event.key === 'Escape') closeToolbarMore(); });
-  code.addEventListener('input', () => { setActivePane('main'); markDirty(); updateLines(); refreshButtons(); });
+  code.addEventListener('input', () => { setActivePane('main'); markDirty(); updateLines(); refreshButtons(); keepCaretInView(); });
   // A click or focus in this textarea means the main pane owns the caret; the
   // split pane takes it back the same way.
   code.addEventListener('pointerdown', () => setActivePane('main'));
@@ -4256,6 +4256,40 @@
   }
   window.visualViewport?.addEventListener('resize', () => { syncVisibleHeight(); editorPainted(); }, {passive: true});
   syncVisibleHeight();
+  /* A touch drag that starts inside a text field belongs to the reader's
+     scrolling, not to the browser's caret: a phone has no scrollbar to grab, and
+     a textarea that follows the finger selects text instead of moving the frame,
+     which is why a long file could not be scrolled on a phone. A mostly vertical
+     drag now moves the nearest code or notebook scroller exactly as a mouse wheel
+     would; a mostly horizontal drag is left to the browser, so selecting and
+     dragging the caret still work. */
+  let touchPan = null;
+  const panScope = target => (target instanceof Element ? target.closest('.ws-editor-scroll,.ws-nb-cells') : null);
+  function touchPanEnd() { touchPan = null; }
+  root.addEventListener('touchstart', event => {
+    touchPan = null;
+    if (event.touches.length !== 1) return;
+    const scroller = panScope(event.target);
+    if (!scroller) return;
+    const touch = event.touches[0];
+    touchPan = {scroller, x: touch.clientX, y: touch.clientY, top: scroller.scrollTop, left: scroller.scrollLeft, active: false};
+  }, {passive: true});
+  root.addEventListener('touchmove', event => {
+    if (!touchPan || event.touches.length !== 1) return;
+    const touch = event.touches[0];
+    const dx = touch.clientX - touchPan.x;
+    const dy = touch.clientY - touchPan.y;
+    if (!touchPan.active) {
+      // A pan is vertical; a sideways drag is a text selection and stays native.
+      if (Math.abs(dy) < 8 || Math.abs(dy) <= Math.abs(dx)) return;
+      touchPan.active = true;
+    }
+    if (event.cancelable) event.preventDefault();
+    touchPan.scroller.scrollTop = touchPan.top - dy;
+    touchPan.scroller.scrollLeft = touchPan.left - dx;
+  }, {passive: false});
+  root.addEventListener('touchend', touchPanEnd, {passive: true});
+  root.addEventListener('touchcancel', touchPanEnd, {passive: true});
   /* ---------------------------------------------------------------------
      Editor capabilities. The page receives its tier, every granted capability
      name and the saved settings from the server; Standard features are always
@@ -4672,7 +4706,22 @@
     }
     editorScrolled();
   }
-  function editorCaretMoved() { refreshBracketMarks(); paintCode(); cursorLabel(); }
+  // The field is as tall as the file, so the browser has nothing of its own to
+  // scroll: without this the caret walks below the visible band while the reader
+  // types, and the frame stays where it was. The row is brought back to the
+  // middle band the way revealLine does it, but only when it is really outside.
+  function keepCaretInView() {
+    const box = editorScrollNode;
+    if (!box || document.activeElement !== code) return;
+    const height = lineHeight();
+    const row = code.value.slice(0, code.selectionStart).split('\n').length - 1;
+    const top = 12 + row * height;
+    const pad = height;
+    if (top < box.scrollTop + pad) box.scrollTop = Math.max(0, top - pad);
+    else if (top + height > box.scrollTop + box.clientHeight - pad) box.scrollTop = top + height - box.clientHeight + pad;
+    editorScrolled();
+  }
+  function editorCaretMoved() { refreshBracketMarks(); paintCode(); cursorLabel(); keepCaretInView(); }
 
   /* --- Split editor (Professional) -------------------------------------- */
   let splitPath = '', splitCode = null, splitHighlight = null, splitLines = null, splitLine = null, splitWrapNode = null;

@@ -12,7 +12,7 @@ require_once __DIR__.'/project_productivity_views.php';
 require_once __DIR__.'/icons.php';
 
 function ws_assets(): void {
-    echo '<link rel="stylesheet" href="/assets/workspace.css?v=66"><script src="/assets/workspace.js?v=75" defer></script><script src="/assets/notebook.js?v=6" defer></script>';
+    echo '<link rel="stylesheet" href="/assets/workspace.css?v=67"><script src="/assets/workspace.js?v=76" defer></script><script src="/assets/notebook.js?v=6" defer></script>';
 }
 
 // The notebook is a way of editing a .ipynb file, not a second workspace: it

@@ -371,6 +371,55 @@ echo "\nthe top bar keeps two rows and its controls fit the width\n";
     ok(effective($rules,'.ws-main .ws-toolbar__lock','overflow',390)==='hidden','the plan note is clamped instead of taking four rows');
 }
 
+
+// ── 5. The editor is a real surface on every screen ─────────────────────────
+echo "\nthe code area grows with the file, so every line is reachable\n";
+{
+    foreach ($widths as $w) {
+        $align = effective($rules,'.ws-code-area','align-self',$w);
+        ok($align==='flex-start',"{$w}px: the code area is as tall as the file, not as tall as the frame ({$align})");
+        $min = effective($rules,'.ws-code-area','min-height',$w);
+        ok($min==='100%',"{$w}px: a short file still fills the frame ({$min})");
+    }
+    $height = effective($rules,'.ws-code-area textarea','height',390);
+    ok($height==='100%','the field that receives clicks is as tall as that area');
+}
+
+echo "\nthe editor never collapses to a strip, and the column scrolls instead\n";
+foreach ([900,768,430,390,360] as $w) {
+    $floor = (string)effective($rules,'.ws-editor-host','min-height',$w);
+    ok(str_contains($floor,'clamp(240px'),"{$w}px: the editor keeps a working height ({$floor})");
+    ok(effective($rules,'.ws-main','overflow-y',$w)==='auto',"{$w}px: when the bars and that height cannot fit, the column scrolls ({$w}px)");
+    ok(effective($rules,'.ws-toolbar','position',$w)==='sticky',"{$w}px: the editing tools stay in reach while it scrolls");
+}
+ok(effective($rules,'.ws-editor-host','min-height',1440)==='0','the desktop column keeps the whole frame for the editor, with no floor');
+ok(effective($rules,'.ws-main','overflow-y',1440)===null,'and does not scroll as a column');
+
+echo "\nreading surfaces keep their own scroller\n";
+{
+    foreach ([1440,390] as $w) {
+        ok(effective($rules,'.ws-editor-scroll','overflow',$w)==='auto',"{$w}px: the code scrolls inside its own box");
+        ok(effective($rules,'.ws-nb-cells','overflow-y',$w)==='auto',"{$w}px: the notebook cell list scrolls");
+        ok(effective($rules,'.ws-nb-cells','overflow-x',$w)==='auto',"{$w}px: and a wide output is reachable sideways");
+    }
+    ok(str_contains((string)effective($rules,'.ws-editor-scroll','-webkit-overflow-scrolling',390),'touch'),'a phone keeps its momentum scrolling');
+    ok(str_contains($css,'min-height:clamp(240px,56vh,520px)'),'the notebook keeps the same floor when it fills the editor');
+    ok(str_contains((string)@file_get_contents(ROOT.'/public/assets/workspace.js'),"touchPan"),'a touch pan scrolls the code or a notebook instead of selecting text');
+    ok(str_contains((string)@file_get_contents(ROOT.'/public/assets/workspace.js'),'Math.abs(dy) <= Math.abs(dx)'),'a sideways drag is still left to the browser for selection');
+    $js=(string)@file_get_contents(ROOT.'/public/assets/workspace.js');
+    ok(str_contains($js,'function keepCaretInView()'),'typing keeps the caret row inside the frame');
+    ok(str_contains($js,'keepCaretInView(); });'),'and the input handler calls it');
+}
+
+echo "\nthe workbench sits flush against both edges\n";
+{
+    foreach ([900,390,1440] as $w) {
+        $gap = effective($rules,'.ws-shell','gap',$w);
+        ok($gap==='0' || $gap===null, "{$w}px: no gap opens between the top bar and the workbench ({$gap})");
+    }
+    ok(effective($rules,'.ws-shell','padding-block',390)==='0','the shell keeps no vertical padding of its own');
+}
+
 echo "\n----------------------------------------\n";
 echo ($pass + $fail) . " checks, {$pass} passed, {$fail} failed\n";
 exit($fail === 0 ? 0 : 1);
