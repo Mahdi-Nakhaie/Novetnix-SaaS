@@ -223,8 +223,15 @@
 .cp-action--views { cursor: default; color: var(--muted); }
 .cp-action--views:hover { background: transparent; color: var(--muted); }
 .cp-action--jump { margin-inline-start: auto; color: var(--brand); }
-.cp-action--danger { color: #a3231f; }
-.cp-action--danger:hover { background: rgba(163, 35, 31, 0.08); color: #8d1e1a; }
+/* Deleting is one red button wherever it appears — on the post and on a
+   comment — and every one of them opens the same confirmation dialog. */
+.cp-action--danger {
+  border-color: #b91c1c;
+  background: #b91c1c;
+  color: #ffffff;
+}
+.cp-action--danger:hover,
+.cp-action--danger:focus-visible { border-color: #991b1b; background: #991b1b; color: #ffffff; }
 
 .cp-post__delete { margin: 0; }
 .cp-post__delete > summary { list-style: none; cursor: pointer; }
@@ -877,15 +884,13 @@
 .cp-dialog__question { margin: 0; color: var(--ink-2, #3b2c52); font-size: clamp(1.12rem, 2.2vw, 1.3rem); font-weight: 700; line-height: 2; }
 .cp-dialog__name { margin: 0; color: var(--muted, #708090); font-size: 1.02rem; line-height: 1.9; overflow-wrap: anywhere; }
 .cp-dialog__body p { margin: 0; color: var(--muted, #708090); font-size: 1.02rem; line-height: 2; }
-.cp-dialog__actions { display: grid; gap: 0.65rem; margin-block-start: 0.6rem; }
-.cp-dialog__actions form { margin: 0; display: grid; gap: 0.65rem; }
+/* The two answers sit on one line and share the row between them: neither is
+   a secondary afterthought, and together they take the dialog's full width. */
+.cp-dialog__actions { display: flex; align-items: stretch; gap: 0.65rem; margin-block-start: 0.6rem; }
+.cp-dialog__actions > .cp-btn { flex: 1 1 0; min-inline-size: 0; }
+.cp-dialog__actions form { margin: 0; display: flex; flex: 1 1 0; gap: 0.65rem; }
+.cp-dialog__actions form > .cp-btn { flex: 1 1 0; min-inline-size: 0; }
 .cp-dialog .cp-btn { min-block-size: 54px; font-size: 1.06rem; }
-
-@media (max-width: 560px) {
-  .cp-dialog__actions { display: grid; grid-template-columns: minmax(0, 1fr); }
-  .cp-dialog__actions .cp-btn, .cp-dialog__actions form { inline-size: 100%; }
-  .cp-dialog__actions .cp-btn { justify-content: center; }
-}
 
 /* ---- Management authorship ----------------------------------------------
    An owner-written post, comment or reply is published in the community's
@@ -933,15 +938,38 @@
 .cr-dialog .cr-report__form{margin:0;max-width:none;padding:0;border:0;background:none;gap:.85rem}
 .cr-dialog .cr-report__field{font-size:1rem;gap:.4rem}
 .cr-dialog .cr-report__field select,
-.cr-dialog .cr-report__field textarea{font-size:1rem;min-height:52px;padding:.7rem .85rem;border-radius:11px}
+.cr-dialog .cr-report__field textarea{font-size:1rem;min-height:52px;border-radius:11px}
 .cr-dialog .cr-report__field textarea{min-height:110px}
 .cr-dialog .cr-report__privacy{font-size:.92rem;line-height:1.95}
-.cr-dialog .cr-report__actions{display:grid;gap:.6rem;margin-block-start:.3rem}
-.cr-dialog .cr-report__actions .cp-btn{min-block-size:52px;font-size:1.02rem;justify-content:center}
+.cr-dialog .cr-report__actions{display:flex;align-items:stretch;gap:.6rem;margin-block-start:.3rem}
+.cr-dialog .cr-report__actions .cp-btn{flex:1 1 0;min-inline-size:0;min-block-size:52px;font-size:1.02rem;justify-content:center}
 
 .cr-report__form{display:grid;gap:10px;margin-top:10px;padding:14px;border:1px solid var(--cp-border);border-radius:14px;background:#ffffff;max-width:520px}
 .cr-report__field{display:grid;gap:6px;font-size:.8125rem;font-weight:700;color:var(--ink-2)}
-.cr-report__field select,.cr-report__field textarea{width:100%;font:inherit;font-weight:400;padding:9px 11px;border:1px solid var(--cp-border-strong);border-radius:10px;background:#ffffff;color:var(--ink)}
+.cr-report__field textarea{width:100%;font:inherit;font-weight:400;padding:9px 11px;border:1px solid var(--cp-border-strong);border-radius:10px;background:#ffffff;color:var(--ink)}
+/* Every dropdown in the community is the site's own control, not the browser's
+   default: the same radius, edge and a single chevron drawn on the left. */
+.cr-report__field select{
+  inline-size:100%;
+  font:inherit;font-weight:600;
+  padding-block:.7rem;
+  padding-inline:1rem 2.8rem;
+  border:1px solid var(--cp-border-strong);
+  border-radius:11px;
+  background-color:#ffffff;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%236A0DAD' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat:no-repeat;
+  background-position:left 1rem center;
+  background-size:16px 16px;
+  color:var(--ink);
+  cursor:pointer;
+  appearance:none;
+  -webkit-appearance:none;
+  transition:border-color var(--cp-duration) var(--cp-ease),box-shadow var(--cp-duration) var(--cp-ease);
+}
+.cr-report__field select:hover{border-color:var(--brand-line)}
+.cr-report__field select:focus-visible{outline:none;border-color:var(--brand);box-shadow:0 0 0 3px rgba(106,13,173,.14)}
+.cr-report__field textarea:focus-visible{outline:none;border-color:var(--brand);box-shadow:0 0 0 3px rgba(106,13,173,.14)}
 .cr-report__field textarea{resize:vertical;min-height:72px}
 .cr-report__privacy{margin:0;font-size:.75rem;line-height:1.8;color:var(--muted)}
 .cr-report__privacy a{color:var(--brand);font-weight:700}
@@ -950,9 +978,20 @@
 /* In a card's action row the report button is one of the buttons: the row
    itself decides where it sits, never a margin on the button. */
 .cr-report--feed{margin-inline-start:0}
-.cr-report__toggle{border:1px solid transparent;background:transparent;color:var(--ink-2);font:inherit;font-size:.92rem;font-weight:700;min-block-size:44px;padding:.4rem .85rem;border-radius:12px;transition:background-color 200ms cubic-bezier(.22,.61,.36,1),color 200ms cubic-bezier(.22,.61,.36,1),border-color 200ms cubic-bezier(.22,.61,.36,1)}
-.cr-report__toggle:hover,.cr-report__toggle:focus-visible{background:var(--brand-soft);color:var(--brand-2)}
-.cp-post__report .cr-report__toggle{min-block-size:36px;padding:.15rem .55rem;font-size:.86rem}
+/* Reporting is a real button: outlined, with the same height and radius as the
+   other controls in the row, and the flag icon that names it. */
+.cr-report__toggle{
+  display:inline-flex;align-items:center;justify-content:center;gap:.45rem;
+  min-block-size:44px;padding:.4rem .95rem;
+  border:1px solid var(--cp-border-strong);border-radius:11px;
+  background:#ffffff;color:var(--ink-2);
+  font:inherit;font-size:.92rem;font-weight:800;line-height:1.4;
+  cursor:pointer;
+  transition:background-color var(--cp-duration) var(--cp-ease),color var(--cp-duration) var(--cp-ease),border-color var(--cp-duration) var(--cp-ease);
+}
+.cr-report__toggle svg{flex:none;inline-size:17px;block-size:17px}
+.cr-report__toggle:hover,.cr-report__toggle:focus-visible{border-color:var(--brand);background:var(--brand-soft);color:var(--brand-2)}
+.cp-post__report .cr-report__toggle{min-block-size:44px;padding:.35rem .9rem;font-size:.92rem}
 .cp-post__report{display:inline-flex;align-items:center}
 .cp-rules-card{display:grid;gap:16px;padding:clamp(20px,3vw,32px);border:1px solid var(--cp-border);border-radius:22px;background:var(--cp-surface);box-shadow:0 24px 60px -40px rgba(40,18,62,.45);margin-block:20px 40px}
 .cp-rules-card__head h1{margin:6px 0 8px;font-size:clamp(1.4rem,2.4vw,1.9rem);line-height:1.5}

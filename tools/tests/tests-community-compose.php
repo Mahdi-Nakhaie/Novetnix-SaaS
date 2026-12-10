@@ -367,6 +367,10 @@ echo "\nthe panel renders the composer as a community section\n";
     ob_start(); panel('community'); $list=(string)ob_get_clean();
     ok(str_contains($list,'class="pn-table"'),'the community list is a real table');
     ok(str_contains($list,'class="pn-cards"'),'and the same rows as cards for a phone');
+    ok(str_contains($list,'>پست‌های من</h1>'),'the title names the member’s own posts');
+    ok(!str_contains($list,'pn-eyebrow'),'no small eyebrow sits above the title');
+    ok(!str_contains($list,'pn-community__lead'),'the explanation line under the title is gone');
+    ok(str_contains($list,'pn-icon-btn'),'each owned row carries the icon shortcuts');
     ok(str_contains($list,'href="/dashboard/community/new"'),'the header links to the composer');
     ok(str_contains($list,'>ذخیره‌های من</a>'),'the saved posts are the second view of the same table');
     ok(!str_contains($list,'pn-subnav'),'no separate row of section buttons is printed');
@@ -376,6 +380,10 @@ echo "\nthe panel renders the composer as a community section\n";
     ok(str_contains($composer,'class="cq-upload__drop"'),'the panel form has the styled upload');
     ok(str_contains($composer,'cq-panel-head'),'the composer has its own title block');
     ok(!str_contains($composer,'cq-author'),'the panel form prints no author strip');
+    $panelCss=(string)file_get_contents(ROOT.'/public/assets/panel.css');
+    ok(str_contains($panelCss,'.pn-icon-btn'),'the panel styles the row shortcuts');
+    ok(str_contains($panelCss,'.pn-community__head h1 { text-align: center; }'),'on a phone the title is centred');
+    ok(str_contains($panelCss,'.pn-community__filters { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }'),'and the two views split the row between them');
     $_SESSION=[];
 }
 

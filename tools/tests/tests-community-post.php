@@ -320,6 +320,13 @@ echo "\nthe content controls are the requested ones\n";
     ok(str_contains($css,'.cp-compose textarea { inline-size: 100%; text-align: center; }'),'the field is full width and its text centred on a phone');
     ok(preg_match('~\.cp-dialog__body\s*\{[^}]*text-align:\s*center~',$css)===1,'the dialog is centred with equal padding');
     ok(preg_match('~\.cp-dialog__body\s*\{[^}]*padding:\s*clamp\(1\.6rem, 4\.2vw, 2\.4rem\)~',$css)===1,'and its text has room on every side');
+    ok(preg_match('~\.cp-dialog__actions\s*\{[^}]*display:\s*flex~',$css)===1,'the two answers share one line');
+    ok(preg_match('~\.cp-dialog__actions > \.cp-btn\s*\{[^}]*flex:\s*1 1 0~',$css)===1,'and each takes half of the dialog width');
+    ok(preg_match('~\.cp-action--danger\s*\{[^}]*background:\s*#b91c1c~',$css)===1,'deleting is a red button on the post and on a comment');
+    ok(preg_match('~\.cr-report__field select\{[^}]*appearance:none~',$css)===1,'the report dropdown is not the browser default');
+    ok(preg_match('~\.cr-report__field select\{[^}]*background-image:url~',$css)===1,'it carries its own chevron');
+    ok(preg_match('~\.cr-report__toggle\{[^}]*border:1px solid var\(--cp-border-strong\)~',$css)===1,'reporting is a real button');
+    ok(str_contains($report,'<svg'),'and the report button carries its flag icon');
 }
 
 echo "\nthe stylesheet keeps the bubble hierarchy and the mobile column\n";

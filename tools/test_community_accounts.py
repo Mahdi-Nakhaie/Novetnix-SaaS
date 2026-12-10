@@ -120,6 +120,19 @@ class CommunityAccountsHttpTests(unittest.TestCase):
         self.assertIn('class="pn-cards"', page)
         self.assertIn('class="pn-filter', page)
         self.assertIn(f'/community/post/{self.post}', page)
+        # The panel shows the member's own posts only: the other account's post
+        # is not in this table, while the feed still carries it.
+        self.assertNotIn(f'/community/post/{self.kept}', page)
+        self.assertIn('پست‌های من', page)
+        # The header is the title and the controls; the eyebrow and the line of
+        # explanation under the title are gone.
+        self.assertNotIn('<span class="pn-eyebrow">انجمن</span>', page)
+        self.assertNotIn('pn-community__lead', page)
+        self.assertNotIn('هر ردیف را باز کنید', page)
+        # The actions column carries the edit and delete shortcuts.
+        self.assertIn(f'/community/post/{self.post}/edit', page)
+        self.assertIn(f'/community/post/{self.post}/delete', page)
+        self.assertIn('pn-icon-btn', page)
         status, _, saved = self.author.request('/dashboard/community?saved=1')
         self.assertEqual(status, 200)
         self.assertIn('ذخیره‌های من', saved)
@@ -325,6 +338,16 @@ class CommunityControlsSourceTests(unittest.TestCase):
         # The panel reads its records as a table, with the saved view beside it.
         self.assertIn('class="pn-table"', panel_views)
         self.assertIn('ذخیره‌های من', panel_views)
+        # The list is the member's own posts, filtered in the query, and the
+        # header is the title plus the two controls.
+        self.assertIn("' AND p.user_id=?'", views)
+        self.assertNotIn('pn-eyebrow', panel_views)
+        self.assertNotIn('pn-community__lead', panel_views)
+        self.assertIn('pn-icon-btn', panel_views)
+        # The follow control on a post page is the same styled component the
+        # profile and the feed render, so its stylesheet loads there too.
+        profile_line = next(line for line in views.splitlines() if 'community-profile.css' in line)
+        self.assertIn('community/post/', profile_line)
         # The old panel list and its heart component are gone, not left dead.
         self.assertNotIn('function community_post_controls(', views)
         self.assertNotIn("community_post_controls($p,$me,'dashboard/community')", views)

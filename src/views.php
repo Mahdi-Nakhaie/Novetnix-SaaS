@@ -71,7 +71,7 @@ function head_page(string $title,string $description='',bool $panel=false,bool $
     // render the follow control (on the profile header, on member rows and on
     // feed cards), so they share one stylesheet and one script. The feed is a
     // full page of its own and would otherwise show the control unstyled.
-    if ($path==='community/feed' || str_starts_with($path,'member/')) echo '<link rel="stylesheet" href="/assets/community-profile.css?v='.$assetVer('community-profile.css').'"><script src="/assets/community-profile.js?v='.$assetVer('community-profile.js').'" defer></script>';
+    if ($path==='community/feed' || str_starts_with($path,'member/') || str_starts_with($path,'community/post/')) echo '<link rel="stylesheet" href="/assets/community-profile.css?v='.$assetVer('community-profile.css').'"><script src="/assets/community-profile.js?v='.$assetVer('community-profile.js').'" defer></script>';
     // The community landing shares the home page's components (container,
     // sections, buttons, code editor) and adds its own dark hero, purpose list
     // and feature cards. landing.js drives the code copy button and the typing
@@ -933,15 +933,17 @@ function panel(string $sub): void {
         unset($_SESSION['community_compose_draft']);
         echo community_compose_view(null,$me,(array)($draft['values'] ?? []),(array)($draft['errors'] ?? []),(string)($draft['message'] ?? ''),(int)($draft['status'] ?? 200),true);
     } elseif ($sub==='community') {
-        // The forum's records in the panel: one table of posts, the same shape
-        // the support centre uses. A row opens the post's own page, where the
-        // conversation, the edit and the delete live. "Saved" is the same
-        // table filtered to the posts this member kept.
+        // The member's own records in the panel: one table of the posts they
+        // published, the same shape the support centre uses. A row opens the
+        // post's own page, where the conversation, the edit and the delete
+        // live. "Saved" is the same table filtered to the posts they kept.
         $savedOnly=($_GET['saved'] ?? '')==='1';
         $perPage=20;
         $visible=community_post_visible_sql('p');
-        $where=$visible.($savedOnly ? " AND EXISTS (SELECT 1 FROM post_reactions r WHERE r.post_id=p.id AND r.user_id=? AND r.kind='save')" : '');
-        $params=$savedOnly ? [(int)$me['id']] : [];
+        $where=$visible.($savedOnly
+            ? " AND EXISTS (SELECT 1 FROM post_reactions r WHERE r.post_id=p.id AND r.user_id=? AND r.kind='save')"
+            : ' AND p.user_id=?');
+        $params=[(int)$me['id']];
         $total=(int)q('SELECT COUNT(*) FROM community_posts p WHERE '.$where,$params)->fetchColumn();
         $pages=max(1,(int)ceil($total/$perPage));
         $page=min(max(1,(int)($_GET['page'] ?? 1)),$pages);
@@ -949,7 +951,7 @@ function panel(string $sub): void {
             (SELECT COUNT(*) FROM community_replies cr WHERE cr.post_id=p.id AND cr.deleted_at IS NULL) AS replies
             FROM community_posts p JOIN users u ON u.id=p.user_id
             WHERE '.$where.' ORDER BY p.created_at DESC, p.id DESC LIMIT '.$perPage.' OFFSET '.min($page-1,10000)*$perPage,$params)->fetchAll();
-        echo community_panel_list_view($rows,$savedOnly ? 'saved' : 'all',$page,$pages,$total);
+        echo community_panel_list_view($rows,$savedOnly ? 'saved' : 'mine',$page,$pages,$total,(int)$me['id']);
     } elseif ($sub==='payments') {
         panel_head('پرداخت‌ها','تاریخچه تراکنش‌های تأییدشده');
         payment_history($me,$role==='admin');

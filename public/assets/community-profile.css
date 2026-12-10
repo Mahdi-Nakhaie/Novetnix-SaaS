@@ -12,7 +12,8 @@
    the same values, so the tokens live on all three rather than on one. */
 .pf-page,
 .profile-page,
-.cf-page {
+.cf-page,
+.cp-page {
   --pf-surface: #ffffff;
   --pf-border: rgba(40, 18, 62, 0.10);
   --pf-border-strong: rgba(40, 18, 62, 0.18);

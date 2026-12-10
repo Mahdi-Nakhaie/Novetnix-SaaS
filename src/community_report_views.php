@@ -39,7 +39,9 @@ function community_report_control(string $contentType,int $contentId,int $postId
         .'<p class="cr-report__privacy">هویت شما برای نویسندهٔ محتوا نمایش داده نمی‌شود. '
         .'<a href="'.h(url('community/rules')).'" target="_blank" rel="noopener">قوانین انجمن</a></p>';
 
-    $html='<button type="button" class="cr-report__toggle'.($class!==''?' '.h($class):'').'" data-cr-open="'.h($formId).'">گزارش محتوا</button>';
+    $flagIcon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 21V4"/><path d="M4 4h11l-1.2 3.6L20 11H4"/></svg>';
+    $html='<button type="button" class="cr-report__toggle'.($class!==''?' '.h($class):'').'" data-cr-open="'.h($formId).'">'
+        .$flagIcon.'<span>گزارش محتوا</span></button>';
     $html.='<dialog class="cr-dialog" id="'.h($formId).'-dialog" data-cr-dialog="'.h($formId).'" aria-labelledby="'.h($formId).'-title">'
         .'<div class="cr-dialog__body"><h2 id="'.h($formId).'-title">گزارش محتوا</h2>'
         .'<p class="cr-dialog__lead">چرا این محتوا را گزارش می‌کنید؟ گزارش شما محرمانه بررسی می‌شود.</p>'

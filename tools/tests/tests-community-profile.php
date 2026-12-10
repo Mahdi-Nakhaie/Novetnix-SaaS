@@ -326,10 +326,12 @@ echo "\nthe follow control is styled wherever it is rendered\n";
 {
     $views=(string)file_get_contents(ROOT.'/src/views.php');
     ok(str_contains($views,"\$path==='community/feed' || str_starts_with(\$path,'member/')"),'the feed loads the same follow stylesheet as the profile');
+    ok(str_contains($views,"str_starts_with(\$path,'community/post/')) echo '<link rel=\"stylesheet\" href=\"/assets/community-profile.css"),'and so does a post page, where the control sits under the author');
     $css=(string)file_get_contents(ROOT.'/public/assets/community-profile.css');
-    ok(preg_match('~\.pf-page,\s*\.profile-page,\s*\.cf-page\s*\{[^}]*--pf-border~',$css)===1,'the control\'s tokens are defined on every surface that shows it');
+    ok(preg_match('~\.pf-page,\s*\.profile-page,\s*\.cf-page,\s*\.cp-page\s*\{[^}]*--pf-border~',$css)===1,'the control\'s tokens are defined on every surface that shows it');
     $js=(string)file_get_contents(ROOT.'/public/assets/community-profile.js');
     ok(str_contains($js,'.cf-page'),'the in-place follow script also runs on the feed');
+    ok(str_contains($js,'.cp-page'),'and on the post page');
 }
 
 echo "\nthe stylesheet and the script cover every state\n";
