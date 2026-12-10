@@ -149,37 +149,19 @@ const ACTIVITY_KINDS = [
 // change updates the table without a second edit. comparison_table() returns
 // both halves and is what the pages render.
 const COMPARISON = [
-    // Learning & Courses
-    'دوره‌های رایگان'=>['دارد','دارد'],
-    'دوره‌های پولی (خرید مستقل)'=>['دارد','دارد'],
-    'مقاله‌های آموزشی'=>['دارد','دارد'],
-    'آزمون جلسات و قفل مرحله‌ای'=>['دارد','دارد'],
-    'تاریخچهٔ تلاش و نتایج آزمون'=>['دارد','دارد'],
-    // Technical Glossary. The whole published glossary is open on both plans:
-    // the public glossary route applies no plan gate and Free's own feature
-    // line promises "همهٔ مقاله‌های آموزشی و واژه‌نامه". The table says so
-    // instead of advertising a Pro-only tier the backend never enforced.
-    'واژه‌نامهٔ پایه'=>['دارد','دارد'],
-    'واژه‌نامهٔ تخصصی'=>['دارد','دارد'],
+    // The comparison states what a plan changes: the workspace ceilings and the
+    // capabilities that really differ. Courses, the glossary, the account and
+    // support tickets are the same on both plans and for every account, so they
+    // are not rows: listing them would suggest a gate the backend never applies.
     // Project Library. The catalogue tiers are set per project in
     // PROJECT_TIERS, not by a plan quota, so they stay written here.
     'پروژه‌های مقدماتی'=>['دارد','دارد'],
     'پروژه‌های متوسط'=>['ندارد','دارد'],
     'پروژه‌های پیشرفته'=>['ندارد','دارد'],
     'پروژه‌های تخصصی'=>['ندارد','دارد'],
-    // Profile & Personalization
-    'پروفایل مهارتی پایه'=>['دارد','دارد'],
-    'پروفایل مهارتی پیشرفته'=>['ندارد','دارد'],
     // Productivity & Knowledge Management
     'گزارش پیشرفت و فعالیت'=>['ندارد','دارد'],
     'دریچه (محیط تمرین پیشرفته)'=>['ندارد','دارد'],
-    // Achievements and course certificates are deliberately absent: neither is
-    // implemented, and the comparison may only list what the product delivers.
-    // Security & Account
-    'مدیریت حساب کاربری'=>['دارد','دارد'],
-    'مدیریت امنیت حساب'=>['دارد','دارد'],
-    // Support
-    'تیکت پشتیبانی'=>['دارد','دارد'],
 ];
 
 // Every comparison row that carries a figure, generated from PLANS. A row here
@@ -215,15 +197,16 @@ function comparison_table(): array {
     return array_merge(COMPARISON,comparison_derived_rows());
 }
 const COMPARISON_GROUPS = [
-    'یادگیری و دوره‌ها'=>['قیمت ماهانه','دوره‌های رایگان','دوره‌های پولی (خرید مستقل)','مقاله‌های آموزشی','آزمون جلسات و قفل مرحله‌ای','تاریخچهٔ تلاش و نتایج آزمون'],
-    'واژه‌نامهٔ تخصصی'=>['واژه‌نامهٔ پایه','واژه‌نامهٔ تخصصی'],
+    // The price leads: it is the one row that says what the two plans cost
+    // before any capability is read.
+    'پلن و هزینه'=>['قیمت ماهانه'],
     'کتابخانهٔ پروژه'=>['پروژه‌های مقدماتی','پروژه‌های متوسط','پروژه‌های پیشرفته','پروژه‌های تخصصی','پروژهٔ فعال'],
     'محیط توسعهٔ پایتون'=>['ویرایشگر کد','اجرای کد','ترمینال میزکار','حافظهٔ هر اجرا','زمان اجرا','اجرای هم‌زمان','اجرا در هر ۵ ساعت'],
     'میزکار و مدیریت پروژه'=>['مدیریت فایل و پوشه','ذخیرهٔ خودکار','چند فایلی در یک پروژه','تاریخچه و بازیابی نسخه‌ها','دسته‌بندی و سازمان‌دهی پروژه','حجم هر فایل','فضای هر پروژه','فضای ذخیره‌سازی'],
-    'پروفایل و شخصی‌سازی'=>['پروفایل مهارتی پایه','پروفایل مهارتی پیشرفته'],
     'بهره‌وری و مدیریت دانش'=>['گزارش پیشرفت و فعالیت','دریچه (محیط تمرین پیشرفته)'],
-    'امنیت و حساب'=>['مدیریت حساب کاربری','مدیریت امنیت حساب'],
-    'پشتیبانی'=>['تیکت پشتیبانی','پاسخ اولیهٔ پشتیبانی'],
+    // How fast support answers is the one support figure that differs by plan;
+    // raising a ticket is open to every account, so it is not a row.
+    'پشتیبانی'=>['پاسخ اولیهٔ پشتیبانی'],
 ];
 
 const COURSES = [

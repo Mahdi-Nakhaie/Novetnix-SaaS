@@ -529,9 +529,24 @@ body.is-panel:not(.is-admin) .pn-progress > span {
 .pn-nav-error .pn-btn { min-height: 38px; padding: 0.35rem 1rem; font-size: 0.875rem; }
 
 body.is-panel:not(.is-admin) .panel-heading {
+  position: relative;
   margin: 0;
-  padding-block-end: 1rem;
+  padding-block: 0.15rem 1.1rem;
+  padding-inline-start: 1rem;
   border-bottom: 1px solid var(--pn-line);
+}
+
+/* The page's own name is the first thing a reader looks for, so it carries a
+   brand rule on its start edge and a heavier weight than any card heading. The
+   rule is decoration only: the text alone still names the section. */
+body.is-panel:not(.is-admin) .panel-heading::before {
+  content: "";
+  position: absolute;
+  inset-block: 0.35rem 1.1rem;
+  inset-inline-start: 0;
+  inline-size: 4px;
+  border-radius: 4px;
+  background: linear-gradient(180deg, var(--pn-brand, #6A0DAD), var(--pn-gold, #B8860B));
 }
 
 /* Flash notices sit between the top bar and the content; keep them on the same
@@ -544,10 +559,12 @@ body.is-panel:not(.is-admin) .panel-body > .container {
 }
 
 body.is-panel:not(.is-admin) .panel-heading h1 {
-  font-size: clamp(1.4rem, 2.4vw, 1.9rem);
-  line-height: 1.5;
-  margin: 0 0 0.35rem;
-  letter-spacing: -0.015em;
+  font-size: clamp(1.6rem, 2.7vw, 2.15rem);
+  font-weight: 800;
+  line-height: 1.4;
+  margin: 0 0 0.4rem;
+  letter-spacing: -0.02em;
+  color: var(--pn-ink);
 }
 
 body.is-panel:not(.is-admin) .panel-heading p {

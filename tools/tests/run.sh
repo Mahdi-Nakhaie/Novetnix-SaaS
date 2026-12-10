@@ -95,6 +95,7 @@ db_suites=(
     "learners-page|tests-learners-page.php|LEARNERS_DB"
     "landing-sections|tests-landing-sections.php|LANDING_DB"
     "help-center|tests-help-center.php|HELP_DB"
+    "panel-subscription|tests-panel-subscription.php|PANEL_SUB_DB"
     "community-page|tests-community-page.php|COMMUNITY_DB"
     "community-feed|tests-community-feed.php|COMMUNITY_FEED_DB"
     "community-post|tests-community-post.php|COMMUNITY_THREAD_DB"

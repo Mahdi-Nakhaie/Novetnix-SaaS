@@ -86,9 +86,18 @@ q('DELETE FROM subscriptions WHERE user_id=?',[$uid]);
 q('DELETE FROM entitlement_settings WHERE skey=?',[entitlement_grant_key($uid)]);
 q('DELETE FROM users WHERE id=?',[$uid]);
 
-echo "\nthe glossary is open on both plans, as the backend behaves\n";
-same($table['واژه‌نامهٔ پایه'],['دارد','دارد'],'the base glossary is open to both plans');
-same($table['واژه‌نامهٔ تخصصی'],['دارد','دارد'],'the specialised glossary is not a gate the backend applies');
+echo "\nthe table only lists what a plan changes\n";
+// Courses, the glossary, the account and support tickets are open to every
+// account, so the comparison must not present them as plan rows.
+foreach (['واژه‌نامهٔ پایه','واژه‌نامهٔ تخصصی','پروفایل مهارتی پایه','پروفایل مهارتی پیشرفته',
+          'مدیریت حساب کاربری','مدیریت امنیت حساب','تیکت پشتیبانی','دوره‌های رایگان',
+          'دوره‌های پولی (خرید مستقل)','مقاله‌های آموزشی','آزمون جلسات و قفل مرحله‌ای',
+          'تاریخچهٔ تلاش و نتایج آزمون'] as $gone) {
+    if (in_array($gone,array_keys($table),true)) bad('a row that is the same on both plans is still listed: '.$gone);
+}
+ok('no row states something every account already has');
+if (in_array('پاسخ اولیهٔ پشتیبانی',array_keys($table),true)===false) bad('the support SLA row disappeared');
+ok('the one support figure that differs by plan is still listed');
 same(function_exists('entitlement_can_glossary_specialized'),false,'no dead helper claims a Pro-only glossary the product does not have');
 
 echo "\nplan cards print the same ceilings\n";

@@ -1329,6 +1329,11 @@ body.is-panel .panel-content :is(.feature,.course-card,.project-card,.price-card
 .sub-notice strong{color:#8a5a06;font-size:.95rem}
 .sub-notice span{color:#7a6a4a;font-size:.88rem;line-height:1.9}
 .sub-plans{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,340px));justify-content:center;gap:1rem;margin-bottom:2rem}
+/* Free and Pro side by side, at the same width, so the two plans are read as
+   one comparison rather than a purchase card beside a note. */
+.sub-plans--2{grid-template-columns:repeat(2,minmax(0,1fr));max-width:820px;margin-inline:auto}
+.sub-plan.is-free-plan{background:linear-gradient(180deg,#fff,#faf7fd)}
+.sub-plan-flag--current{inset-inline-start:auto;inset-inline-end:1.2rem;background:var(--ink-2)}
 .sub-plan{position:relative;display:flex;flex-direction:column;gap:.8rem;padding:1.4rem 1.3rem;border:1px solid var(--line);border-radius:var(--r-lg);background:#fff;box-shadow:var(--shadow-sm);transition:transform .22s ease,box-shadow .22s ease,border-color .22s ease}
 .sub-plan:hover{transform:translateY(-3px);border-color:var(--brand-line);box-shadow:var(--shadow)}
 .sub-plan.is-featured{border-color:var(--brand);box-shadow:0 18px 40px -26px rgba(106,13,173,.5)}
@@ -1365,8 +1370,8 @@ body.is-panel .panel-content :is(.feature,.course-card,.project-card,.price-card
 .sub-term h3{margin:0 0 .35rem;font-size:.95rem;color:var(--brand-2)}
 .sub-term p{margin:0;font-size:.86rem;line-height:1.95;color:var(--ink-2)}
 .sub-terms-actions{display:flex;flex-wrap:wrap;gap:.6rem;margin-top:1.2rem}
-@media(max-width:1100px){.sub-plans{grid-template-columns:repeat(auto-fit,minmax(260px,340px))}.sub-terms-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:700px){.sub-plans,.sub-terms-grid{grid-template-columns:minmax(0,1fr)}.sub-current{width:100%}}
+@media(max-width:1100px){.sub-plans,.sub-plans--2{grid-template-columns:repeat(auto-fit,minmax(260px,340px))}.sub-terms-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:700px){.sub-plans,.sub-plans--2,.sub-terms-grid{grid-template-columns:minmax(0,1fr)}.sub-current{width:100%}}
 
 /* Pricing plans */
 .pricing-plans{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1.35rem;margin-bottom:2.6rem;align-items:stretch}

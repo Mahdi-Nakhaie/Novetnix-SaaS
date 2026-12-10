@@ -361,9 +361,10 @@ echo "\nthe comparison table shows real entitlements\n";
     ok(str_contains($body,'cmp--lim'),'a limited feature renders the limited state');
     ok(str_contains($body,'<span class="sr-only">دارد</span>'),'the check carries a text label for assistive tech');
     ok(str_contains($body,'<span class="sr-only">ندارد</span>'),'the cross carries a text label for assistive tech');
-    ok(str_contains($body,'مدیریت امنیت حساب'),'security rows are still listed');
-    ok(COMPARISON['مدیریت امنیت حساب'][0]===COMPARISON['مدیریت امنیت حساب'][1],'security is identical across both plans');
-    ok(COMPARISON['مدیریت حساب کاربری'][0]===COMPARISON['مدیریت حساب کاربری'][1],'account management is identical across both plans');
+    // Security and account management are the same for every account, so they
+    // are not comparison rows: the table lists only what a plan changes.
+    ok(!isset(COMPARISON['مدیریت امنیت حساب']),'security management is not presented as a plan gate');
+    ok(!isset(COMPARISON['مدیریت حساب کاربری']),'account management is not presented as a plan gate');
     // Every figure the table prints is the one PLANS enforces; these strings are
     // the values of the live plan table, so a stale number fails the page test.
     foreach ([money(8990000),'۳ پروژه','۵۰ پروژه','۲۵۶ مگابایت','۲ گیگابایت','۱۰۰ مگابایت','۵۰۰۰ مگابایت','۱۰ ثانیه','۶۰ ثانیه','۶۰ اجرا','۲۰۰۰ اجرا','۷۲ ساعت کاری','۸ ساعت کاری'] as $figure)

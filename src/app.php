@@ -765,10 +765,6 @@ function handle_post(string $path): void {
         catch (PaymentError $e) { flash($e->getMessage(),'error'); }
         redirect('dashboard/payment-history');
     }
-    if ($path==='nova/ask') {
-        flash('Nova AI — به‌زودی','error');
-        redirect('dashboard/nova');
-    }
     if ($path==='profile/save') {
         $name=trim((string)($_POST['name'] ?? ''));
         if (mb_strlen($name)<2 || mb_strlen($name)>100) { flash('نام باید بین ۲ تا ۱۰۰ نویسه باشد.','error'); redirect('dashboard/profile'); }

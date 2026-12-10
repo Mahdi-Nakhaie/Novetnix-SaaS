@@ -179,28 +179,46 @@ function payment_checkout(): void {
     $ready=payment_available();
     echo '<div class="sub-hero"><div><span class="eyebrow">اشتراک Noventix</span><h1>پلن مناسب مسیرت را انتخاب کن</h1><p>هر پلن دسترسی به بخشی از محتوای منتشرشده را باز می‌کند. اشتراک '.h(plan_period_phrase()).' است و پس از تأیید پرداخت فعال می‌شود.</p></div><div class="sub-current"><span>پلن فعلی</span><strong>'.h(PLANS[$plan]['name']).'</strong></div></div>';
     if (payment_sandbox_enabled()) echo '<div class="sub-notice" role="status"><strong>پرداخت در حالت آزمایشی است.</strong><span>درگاه واقعی هنوز تنظیم نشده؛ خریدها از صفحهٔ پرداخت آزمایشی عبور می‌کنند و هیچ مبلغی از حساب شما کسر نمی‌شود.</span></div>';
-    echo '<div class="sub-plans">';
-    foreach (PLANS as $key=>$p) {
-        if (!$p['price']) continue;
-        $purchasable=plan_is_purchasable($key);
+    // Both plans are shown, Free first. Free is the base every account starts
+    // on, so it is not for sale: its card states the plan and marks itself as
+    // the current one when it is, instead of offering a purchase that does not
+    // exist.
+    $shown=array_values(array_filter(array_keys(PLANS),static fn(string $id): bool=>$id==='free'||plan_is_available($id)));
+    echo '<div class="sub-plans sub-plans--'.h((string)count($shown)).'">';
+    foreach ($shown as $key) {
+        $p=PLANS[$key];
+        $isFree=$key==='free';
+        $purchasable=!$isFree && plan_is_purchasable($key);
         $featured=$key==='pro';
-        echo '<article class="sub-plan'.($featured?' is-featured':'').'">';
+        echo '<article class="sub-plan'.($featured?' is-featured':'').($isFree?' is-free-plan':'').'" data-plan="'.h($key).'">';
         if ($featured) echo '<span class="sub-plan-flag">پیشنهاد ما</span>';
+        if ($isFree && $plan==='free') echo '<span class="sub-plan-flag sub-plan-flag--current">پلن فعلی شما</span>';
         echo '<header class="sub-plan-head"><h2>'.h($p['name']).'</h2><span class="sub-plan-tag">'.h($p['tag']).'</span></header>';
         echo '<p class="sub-plan-summary">'.h($p['summary']).'</p>';
-        echo '<div class="sub-plan-price">'.money((int)$p['price']).'<small>/ '.plan_period_label().'</small></div>';
+        echo '<div class="sub-plan-price">'.($isFree
+            ? 'رایگان<small>برای همیشه</small>'
+            : money((int)$p['price']).'<small>/ '.plan_period_label().'</small>').'</div>';
         echo '<ul class="sub-plan-features">';
         foreach (plan_features($key) as $feature) echo '<li>'.h($feature).'</li>';
         echo '</ul>';
         // A subscription buys plan capabilities; it never buys a course.
-        echo '<p class="sub-plan-note">دوره‌های پولی جدا از اشتراک خریداری می‌شوند.</p>';
-        form_start('payment/start','sub-plan-form');
-        echo '<input type="hidden" name="plan" value="'.h($key).'"><input type="hidden" name="request_key" value="'.bin2hex(random_bytes(16)).'"><button class="btn '.($featured?'btn btn-primary':'btn btn-outline').' full"'.(!$purchasable?' disabled':'').'>'.($purchasable?'خرید پلن '.h($p['name']):'این پلن به‌زودی').'</button></form>';
+        echo '<p class="sub-plan-note">'.($isFree
+            ? 'این پلن بدون پرداخت و بدون تاریخ پایان برای همهٔ حساب‌ها فعال است.'
+            : 'دوره‌های پولی جدا از اشتراک خریداری می‌شوند.').'</p>';
+        if ($isFree) {
+            echo '<div class="sub-plan-form"><span class="pricing-cta-note btn btn-outline full" aria-disabled="true">'.($plan==='free'?'پلن فعلی شما':'همیشه در دسترس').'</span></div>';
+        } else {
+            form_start('payment/start','sub-plan-form');
+            echo '<input type="hidden" name="plan" value="'.h($key).'"><input type="hidden" name="request_key" value="'.bin2hex(random_bytes(16)).'"><button class="btn '.($featured?'btn btn-primary':'btn btn-outline').' full"'.(!$purchasable?' disabled':'').'>'.($purchasable?'خرید پلن '.h($p['name']):'این پلن به‌زودی').'</button></form>';
+        }
         echo '</article>';
     }
     echo '</div>';
-    echo '<section class="sub-compare"><div class="section-header"><span class="eyebrow">مقایسهٔ پلن‌ها</span><h2>امکانات هر پلن در یک نگاه</h2></div><div class="sub-compare-scroll" role="region" tabindex="0" aria-label="جدول مقایسهٔ امکانات پلن‌ها"><table class="sub-compare-table"><caption>مقایسهٔ امکانات پلن‌های Noventix</caption><thead><tr><th scope="col">امکانات</th>';
-    foreach (PLANS as $key=>$p) if ($p['price']) echo '<th scope="col">'.h($p['name']).'</th>';
+    echo '<section class="sub-compare"><div class="section-header"><span class="eyebrow">مقایسهٔ پلن‌ها</span><h2>پلن پرو در برابر پلن رایگان</h2></div><div class="sub-compare-scroll" role="region" tabindex="0" aria-label="جدول مقایسهٔ امکانات پلن رایگان و پرو"><table class="sub-compare-table"><caption>مقایسهٔ کامل امکانات پلن رایگان و پرو</caption><thead><tr><th scope="col">امکانات</th>';
+    // One column per plan the table compares, Free and Pro alike, so a reader
+    // never sees Pro's figures under a single heading.
+    foreach ($shown as $key) echo '<th scope="col">'.h(PLANS[$key]['name']).'</th>';
+    $columns=count($shown)+1;
     echo '</tr></thead><tbody>';
     // Rows come from the same table the public page renders, figures included
     // from PLANS, so the panel can never show a value the backend disagrees with.
@@ -211,9 +229,9 @@ function payment_checkout(): void {
         foreach ($labels as $label) if (isset($table[$label])) $rows[]=['__row'=>[$label,$table[$label]]];
     }
     foreach ($rows as $row) {
-        if (isset($row['__group'])) { echo '<tr class="plan-comparison-group"><th scope="rowgroup" colspan="'.(count(array_filter(PLANS,fn($p)=>$p['price']))+1).'">'.h($row['__group']).'</th></tr>'; continue; }
+        if (isset($row['__group'])) { echo '<tr class="plan-comparison-group"><th scope="rowgroup" colspan="'.$columns.'">'.h($row['__group']).'</th></tr>'; continue; }
         [$label,$values]=$row['__row'];
-        echo '<tr><th scope="row">'.h($label).'</th>'; foreach (array_slice($values,0,2) as $value) echo '<td>'.h($value).'</td>'; echo '</tr>';
+        echo '<tr><th scope="row">'.h($label).'</th>'; foreach (array_slice($values,0,count($shown)) as $value) echo '<td>'.comparison_cell($value).'</td>'; echo '</tr>';
     }
     echo '</tbody></table></div></section>';
     echo '<section class="sub-terms"><h2>شرایط پرداخت</h2><div class="sub-terms-grid">';
