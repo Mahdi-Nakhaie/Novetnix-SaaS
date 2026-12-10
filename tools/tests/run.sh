@@ -130,7 +130,7 @@ db_suites=(
     "admin-ui-polish|tests-admin-ui-polish.php|ADMIN_UI_DB"
     "admin-help-messages|tests-admin-help-messages.php|ADMIN_HELP_DB"
     "darycheh|tests-darycheh.php|DARYCHEH_DB"
-    "darycheh-render|tests-darycheh-render.php|DARYCHEH_RENDER_DB"
+    "darycheh-render|tests-darycheh-render.php|DARYCHEH_DB"
     "darycheh-content|tests-darycheh-content.php|"
 )
 for entry in "${db_suites[@]}"; do
