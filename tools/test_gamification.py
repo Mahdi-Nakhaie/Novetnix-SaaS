@@ -517,12 +517,36 @@ class ActivityPageTest(unittest.TestCase):
         self.assertIn("flex: 1 1 0", label)
         self.assertIn("text-align: center", label)
 
-    def test_the_streak_rules_read_at_body_size(self):
+    def test_the_streak_rules_sit_two_pixels_below_body_size(self):
         # style.css sizes .check-list li itself, so the panel rule has to reach
-        # the item or the text never grows.
+        # the item or the size never changes. Body is 20px; this one is 18px.
         rules = PANEL_CSS[PANEL_CSS.index("body.is-panel:not(.is-admin) .act-rules li {"):]
         rules = rules[: rules.index("}")]
-        self.assertIn("font-size: var(--pn-text-body)", rules)
+        self.assertIn("font-size: var(--pn-text-small)", rules)
+        self.assertNotIn("font-size: var(--pn-text-body)", rules)
+
+    def test_the_bar_height_is_the_data(self):
+        # No full-height rail: a quiet day has to look quiet.
+        self.assertNotIn(".act-col::before", PANEL_CSS)
+        bar = PANEL_CSS[PANEL_CSS.index("body.is-panel:not(.is-admin) .act-col__bar {"):]
+        bar = bar[: bar.index("}")]
+        self.assertIn("min-block-size: 0", bar)
+        value = PANEL_CSS[PANEL_CSS.index(".act-col.has-value .act-col__bar { min-block-size"):]
+        value = value[: value.index("}")]
+        self.assertIn("8px", value)
+
+    def test_the_phone_chart_scrolls_inside_its_own_box(self):
+        self.assertIn("act-track", self.page)
+        chart = PANEL_CSS[PANEL_CSS.index("body.is-panel:not(.is-admin) .act-chart {"):]
+        chart = chart[: chart.index("}")]
+        self.assertIn("overflow-x: auto", chart)
+        self.assertIn("max-inline-size: 100%", chart)
+        phone = PANEL_CSS[PANEL_CSS.index("@media (max-width: 760px) {\n  /* A day needs room"):]
+        phone = phone[: phone.index("\n}\n")]
+        self.assertIn("inline-size: max-content", phone)
+        self.assertIn("flex: 0 0 5.25rem", phone)
+        self.assertIn("gap: 0.9rem", phone)
+        self.assertIn("padding-block-start: 4.9rem", phone)
 
     def test_the_tooltip_is_a_styled_card_not_a_browser_title(self):
         tip = PANEL_CSS[PANEL_CSS.index("body.is-panel:not(.is-admin) .act-tip {"):]

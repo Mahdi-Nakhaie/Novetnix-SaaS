@@ -7904,12 +7904,26 @@ body.is-panel:not(.is-admin) .act-kinds-card {
   max-inline-size: 100%;
 }
 
+/* The chart is a scroller, never a page-widener: on a phone the week keeps its
+   natural width and scrolls inside this box, so every day name stays apart and
+   the rest of the chart is one swipe away. The track holds the plot and its
+   axis together, so they can never drift out of alignment. */
 body.is-panel:not(.is-admin) .act-chart {
-  display: flex;
-  flex-direction: column;
-  gap: 0.65rem;
   inline-size: 100%;
   min-inline-size: 0;
+  max-inline-size: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--pn-line) transparent;
+}
+
+body.is-panel:not(.is-admin) .act-track {
+  display: grid;
+  gap: 0.65rem;
+  inline-size: 100%;
+  min-inline-size: 100%;
 }
 
 /* The plot is the only place a bar lives: a light grid gives it a scale, and
@@ -8054,32 +8068,20 @@ body.is-panel:not(.is-admin) .act-plot > .act-col:last-child.is-open .act-tip {
 body.is-panel:not(.is-admin) .act-plot > .act-col:first-child .act-tip::after,
 body.is-panel:not(.is-admin) .act-plot > .act-col:last-child .act-tip::after { display: none; }
 
-/* A quiet rail behind every column means the chart still reads as a chart on a
-   week with little activity: the days are visible, the bars climb out of them. */
-body.is-panel:not(.is-admin) .act-col::before {
-  content: "";
-  position: absolute;
-  inset-block: 0;
-  inset-inline-start: 50%;
-  inline-size: 100%;
-  max-inline-size: 46px;
-  border-radius: 8px;
-  background: var(--pn-line-soft);
-  opacity: 0.55;
-  transform: translateX(-50%);
-}
-
-[dir="rtl"] body.is-panel:not(.is-admin) .act-col::before { transform: translateX(50%); }
-
+/* The height is the data: one action is a short stub, ten actions reach the top
+   of the plot. Nothing paints a full-height column behind them, so a quiet day
+   really does look quiet. */
 body.is-panel:not(.is-admin) .act-col__bar {
   position: relative;
   inline-size: 100%;
   max-inline-size: 46px;
-  min-block-size: 6px;
+  min-block-size: 0;
   border-radius: 8px 8px 2px 2px;
   background: var(--pn-line);
   transition: height 0.5s var(--pn-ease);
 }
+
+body.is-panel:not(.is-admin) .act-col.has-value .act-col__bar { min-block-size: 8px; }
 
 body.is-panel:not(.is-admin) .act-col.has-value .act-col__bar {
   background: linear-gradient(180deg, var(--pn-brand-2), var(--pn-brand));
@@ -8089,6 +8091,7 @@ body.is-panel:not(.is-admin) .act-axis {
   display: flex;
   gap: clamp(0.7rem, 2.4vw, 1.5rem);
   inline-size: 100%;
+  min-inline-size: 0;
   padding-inline: 0.15rem;
 }
 
@@ -8100,7 +8103,7 @@ body.is-panel:not(.is-admin) .act-col__label {
   color: var(--pn-ink-2);
   line-height: 1.5;
   text-align: center;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
 }
 
 body.is-panel:not(.is-admin) .act-foot {
@@ -8166,17 +8169,27 @@ body.is-panel:not(.is-admin) .act-kind__hint {
 /* style.css sizes .check-list li itself, so raising the list alone would
    lose to it; the rule has to reach the item. */
 body.is-panel:not(.is-admin) .act-rules li {
-  font-size: var(--pn-text-body);
-  line-height: 2.05;
+  font-size: var(--pn-text-small);
+  line-height: 2;
   color: var(--pn-ink-2);
 }
 body.is-panel:not(.is-admin) .act-rules li + li { margin-block-start: 0.35rem; }
 
+@media (max-width: 760px) {
+  /* A day needs room for its full name, and seven of those do not fit a phone:
+     give each one a fixed track, keep them apart, and let the box scroll. The
+     top padding is the tooltip's room, so it is never clipped by the scroller. */
+  body.is-panel:not(.is-admin) .act-chart { padding-block-start: 4.9rem; }
+  body.is-panel:not(.is-admin) .act-track { inline-size: max-content; min-inline-size: 100%; }
+  body.is-panel:not(.is-admin) .act-plot { gap: 0.9rem; }
+  body.is-panel:not(.is-admin) .act-axis { gap: 0.9rem; }
+  body.is-panel:not(.is-admin) .act-col { flex: 0 0 5.25rem; min-inline-size: 5.25rem; }
+  body.is-panel:not(.is-admin) .act-col__label { flex: 0 0 5.25rem; min-inline-size: 5.25rem; }
+}
+
 @media (max-width: 640px) {
-  body.is-panel:not(.is-admin) .act-plot { block-size: 168px; gap: 0.4rem; }
-  body.is-panel:not(.is-admin) .act-axis { gap: 0.4rem; }
+  body.is-panel:not(.is-admin) .act-plot { block-size: 168px; }
   body.is-panel:not(.is-admin) .act-col__bar { border-radius: 6px 6px 2px 2px; }
-  body.is-panel:not(.is-admin) .act-col__label { font-size: 0.8125rem; line-height: 1.45; }
   body.is-panel:not(.is-admin) .act-kind__hint { display: none; }
   body.is-panel:not(.is-admin) .act-kind { padding: 0.85rem 0.6rem; }
 }
