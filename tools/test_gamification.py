@@ -380,5 +380,47 @@ class TypographyAndHoverTest(unittest.TestCase):
         self.assertIn("transform: none", block)
 
 
+class PhoneWidthTest(unittest.TestCase):
+    """The panel is read on a phone, so the phone decides the geometry: the page
+    never scrolls sideways, the drawer rides the edge it opens from, and the
+    notification sheet is a card under the bar rather than a popover that runs
+    off the right of the screen."""
+
+    def setUp(self):
+        self.block = PANEL_CSS[PANEL_CSS.index("Phone width guard"):]
+
+    def test_the_document_cannot_be_pulled_sideways(self):
+        self.assertIn("overflow-x: hidden", self.block)
+        self.assertIn("max-inline-size: 100%", self.block)
+
+    def test_the_drawer_rides_the_edge_it_opens_from(self):
+        self.assertIn("inset-inline-start: 0", self.block)
+        self.assertIn("inset-inline-end: auto", self.block)
+        self.assertIn("inline-size: min(320px, 90vw)", self.block)
+        self.assertIn("border-radius: 0", self.block)
+        self.assertIn("body.is-panel.nav-open:not(.is-admin) .sidebar { transform: none; visibility: visible; }", self.block)
+
+    def test_the_notification_sheet_is_inset_from_every_edge(self):
+        self.assertIn("--pn-bar-h: 68px", self.block)
+        self.assertIn("--pn-bar-h: 60px", self.block)
+        self.assertIn("inset-inline: 0.7rem", self.block)
+        self.assertIn("inset-block-start: calc(var(--pn-bar-h) + 0.7rem)", self.block)
+        self.assertIn("max-block-size: calc(100dvh - var(--pn-bar-h) - 1.4rem)", self.block)
+        self.assertIn("position: fixed", self.block)
+
+    def test_the_sheet_scrolls_inside_itself(self):
+        self.assertIn(".pn-notif__list { flex: 1 1 auto; min-block-size: 0; overscroll-behavior: contain; }", self.block)
+
+    def test_the_sheet_slides_in_from_the_right(self):
+        self.assertIn("animation: pn-notif-sheet 220ms var(--pn-ease) both", self.block)
+        self.assertIn("from { opacity: 0; transform: translateX(18px); }", self.block)
+        self.assertIn("body.is-panel:not(.is-admin) .pn-notif { animation: none; }", self.block)
+
+    def test_the_sheet_text_is_larger_on_a_phone(self):
+        self.assertIn(".pn-notif__copy strong { font-size: 1.06rem; line-height: 1.7; }", self.block)
+        self.assertIn(".pn-notif__copy span { font-size: 1rem; line-height: 1.85; }", self.block)
+        self.assertIn(".pn-notif__head strong { font-size: 1.2rem; }", self.block)
+
+
 if __name__ == "__main__":
     unittest.main()

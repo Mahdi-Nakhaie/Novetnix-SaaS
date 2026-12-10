@@ -7547,3 +7547,123 @@ body.is-panel:not(.is-admin) .pn-community__empty-btn { display: inline-flex; al
   body.is-panel:not(.is-admin) .pn-table { display: none; }
   body.is-panel:not(.is-admin) .pn-cards { display: grid; }
 }
+
+/* ==========================================================================
+   Phone width guard
+   --------------------------------------------------------------------------
+   A learner opens this panel on a phone far more often than on a laptop, and
+   there the width is the scarce resource. Two things used to steal it: the
+   notification sheet, a 400px popover anchored to the bell, and a handful of
+   wide tables that pushed the whole document sideways. The sheet is now a card
+   that hangs under the bar with air on every side, and the document itself can
+   no longer be dragged sideways at all.
+   ========================================================================== */
+body.is-panel:not(.is-admin) {
+  --pn-bar-h: 68px;
+  overflow-x: hidden;
+  max-inline-size: 100%;
+}
+
+body.is-panel:not(.is-admin) .panel-body,
+body.is-panel:not(.is-admin) .panel-content,
+body.is-panel:not(.is-admin) .panel-body > .container { min-inline-size: 0; }
+
+body.is-panel:not(.is-admin) .panel-content > * { min-inline-size: 0; max-inline-size: 100%; }
+
+/* The drawer rides the edge it is anchored to, with no rounding and no seam
+   between it and the screen. */
+@media (max-width: 1180px) {
+  body.is-panel:not(.is-admin) .sidebar {
+    inset-inline-start: 0;
+    inset-inline-end: auto;
+    inset-block: 0;
+    inline-size: min(320px, 90vw);
+    max-inline-size: 100vw;
+    border-radius: 0;
+    border-inline-end: 0;
+    transform: translateX(100%);
+  }
+
+  body.is-panel.nav-open:not(.is-admin) .sidebar { transform: none; visibility: visible; }
+}
+
+@media (max-width: 640px) {
+  body.is-panel:not(.is-admin) { --pn-bar-h: 60px; }
+}
+
+/* Under the bar the notifications stop being a popover and become a sheet: it
+   is inset from every edge, it scrolls inside itself, and it slides in from the
+   right — the side a phone user's thumb comes from. */
+@media (max-width: 760px) {
+  body.is-panel:not(.is-admin) .pn-notif,
+  body.is-panel:not(.is-admin) .pn-level__pop {
+    position: fixed;
+    inset-inline: 0.7rem;
+    inset-block-start: calc(var(--pn-bar-h) + 0.7rem);
+    inset-block-end: auto;
+    inline-size: auto;
+    max-inline-size: none;
+    z-index: 60;
+  }
+
+  body.is-panel:not(.is-admin) .pn-notif {
+    display: flex;
+    flex-direction: column;
+    max-block-size: calc(100dvh - var(--pn-bar-h) - 1.4rem);
+    border-radius: 16px;
+    animation: pn-notif-sheet 220ms var(--pn-ease) both;
+  }
+
+  body.is-panel:not(.is-admin) .pn-notif[hidden] { display: none; }
+
+  body.is-panel:not(.is-admin) .pn-notif__list { flex: 1 1 auto; min-block-size: 0; overscroll-behavior: contain; }
+
+  body.is-panel:not(.is-admin) .pn-notif__head { padding: 0.95rem 1.05rem; }
+  body.is-panel:not(.is-admin) .pn-notif__head strong { font-size: 1.2rem; }
+  body.is-panel:not(.is-admin) .pn-notif__head span { font-size: 1rem; }
+
+  body.is-panel:not(.is-admin) .pn-notif__all {
+    min-block-size: 42px;
+    padding-inline: 0.9rem;
+    font-size: 1rem;
+  }
+
+  body.is-panel:not(.is-admin) .pn-notif__link { padding: 0.95rem 1rem; gap: 0.7rem; }
+  body.is-panel:not(.is-admin) .pn-notif__icon { inline-size: 38px; block-size: 38px; }
+  body.is-panel:not(.is-admin) .pn-notif__copy strong { font-size: 1.06rem; line-height: 1.7; }
+  body.is-panel:not(.is-admin) .pn-notif__copy span { font-size: 1rem; line-height: 1.85; }
+  body.is-panel:not(.is-admin) .pn-notif__copy time { font-size: 0.94rem; }
+
+  body.is-panel:not(.is-admin) .pn-notif__read {
+    inline-size: 38px;
+    block-size: 38px;
+    margin: 0.8rem 0.45rem 0 0;
+  }
+
+  body.is-panel:not(.is-admin) .pn-notif__empty { padding: 1.8rem 1.15rem; }
+  body.is-panel:not(.is-admin) .pn-notif__empty p { font-size: 1rem; }
+  body.is-panel:not(.is-admin) .pn-notif__foot { font-size: 1rem; padding: 0.75rem 1rem; }
+
+  body.is-panel:not(.is-admin) .pn-level__pop {
+    max-block-size: calc(100dvh - var(--pn-bar-h) - 1.4rem);
+    overflow-y: auto;
+  }
+}
+
+@keyframes pn-notif-sheet {
+  from { opacity: 0; transform: translateX(18px); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body.is-panel:not(.is-admin) .pn-notif { animation: none; }
+}
+
+/* The narrowest phones: the bar keeps every control but gives back the gaps
+   and the horizontal padding it does not need. No size is lowered. */
+@media (max-width: 420px) {
+  body.is-panel:not(.is-admin) .panel-top { padding-inline: 0.75rem; gap: 0.45rem; }
+  body.is-panel:not(.is-admin) .pn-top-actions { gap: 0.4rem; }
+  body.is-panel:not(.is-admin) .pn-level__badge { padding-inline: 0.55rem; }
+  body.is-panel:not(.is-admin) .pn-xp { padding-inline: 0.45rem; }
+}
