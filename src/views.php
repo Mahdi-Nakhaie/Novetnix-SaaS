@@ -179,6 +179,16 @@ function panel_section_label(string $path): string {
     return 'پنل من';
 }
 
+/* A phone's top bar has room for the first word of a section label, not the
+   whole sentence (and a mixed Persian/Latin label such as «فعالیت و Streak»
+   is what pushed the bar past its own edge). Only labels that actually need
+   shortening are shortened; everything else keeps its full text. */
+function panel_section_short(string $label): string {
+    if (mb_strlen($label)<=16 && !str_contains($label,' و ')) return $label;
+    $first=preg_split('/\s+/u',trim($label))[0] ?? $label;
+    return $first!=='' ? $first : $label;
+}
+
 function panel_nav(): void {
     global $me,$path;
     $role=$me['role'];
@@ -206,6 +216,7 @@ function panel_nav(): void {
         'dashboard/subscription'=>'card','dashboard/settings'=>'gear','member/'.$me['id']=>'badge',
     ];
     $current=panel_section_label($path);
+    $currentShort=panel_section_short($current);
     $roleLabel=$role==='owner'?'مالک پلتفرم':'دانش‌آموز';
     echo '<aside class="sidebar pn-side" id="panel-sidebar"><div class="pn-side__head"><a class="pn-brand" href="/"><img src="/assets/favicon.webp" alt="" width="40" height="40"><span class="pn-brand__text"><strong lang="en" dir="ltr">Noventix</strong><small>'.($role==='owner'?'فضای مالک':'فضای یادگیری').'</small></span></a><button class="pn-collapse" type="button" data-pn-collapse aria-label="جمع کردن منو" aria-expanded="true">'.panel_icon('chevron',18).'</button></div><nav class="pn-nav" aria-label="ناوبری پنل">';
     foreach ($groups as $title=>$group) {
@@ -224,7 +235,7 @@ function panel_nav(): void {
     // Level, XP and the notification bell: three compact controls between the
     // page title and the account block. The account, the site link and every
     // divider stay where they were.
-    echo '<div class="panel-body"><header class="panel-top"><button type="button" class="panel-menu" aria-label="باز کردن فهرست پنل" aria-expanded="false" aria-controls="panel-sidebar">☰</button><div class="pn-crumb"><span>پنل من</span><strong>'.h($current).'</strong></div><div class="pn-top-actions">';
+    echo '<div class="panel-body"><header class="panel-top"><button type="button" class="panel-menu" aria-label="باز کردن فهرست پنل" aria-expanded="false" aria-controls="panel-sidebar">☰</button><div class="pn-crumb"><span>پنل من</span><strong title="'.h($current).'"><span class="pn-crumb__full">'.h($current).'</span><span class="pn-crumb__short">'.h($currentShort).'</span></strong></div><div class="pn-top-actions">';
     linkto('', 'مشاهدهٔ سایت', 'pn-top-link');
     gamification_header_controls($me);
     echo '<div class="pn-account"><span class="panel-avatar">'.h(mb_substr($me['name'] ?: $me['phone'],0,1)).'</span><div><strong>'.h($me['name'] ?: 'کاربر Noventix').'</strong><span>'.h($roleLabel).'</span></div></div></div></header><div class="pn-progress" data-pn-progress hidden aria-hidden="true"><span></span></div>';
@@ -984,16 +995,17 @@ function panel(string $sub): void {
         $week=array_fill(0,7,0);
         foreach ($days as $row) { $delta=(int)floor((time()-strtotime($row['day'].' UTC'))/86400); if ($delta>=0 && $delta<7) $week[6-$delta]+=(int)$row['hits']; }
         echo '<div class="stat-grid"><div class="stat-card"><span>Streak فعلی</span><strong>'.fa($run).' روز</strong></div><div class="stat-card"><span>روزهای فعال این ماه</span><strong>'.fa($activeMonth).'</strong></div><div class="stat-card"><span>روزهای ثبت‌شده</span><strong>'.fa(count($days)).'</strong></div><div class="stat-card"><span>کارهای این هفته</span><strong>'.fa(array_sum($week)).'</strong></div></div>';
-        // Seven columns, one per day, always inside the card: each column takes
-        // an equal share of the row and the axis carries a two-letter day name,
-        // so nothing ever needs to scroll sideways.
-        $short=['شنبه'=>'شن','یک‌شنبه'=>'یک','دوشنبه'=>'دو','سه‌شنبه'=>'سه','چهارشنبه'=>'چه','پنج‌شنبه'=>'پن','جمعه'=>'جم'];
+        // Seven columns, one per day. The axis carries the full day name, the
+        // plot carries only the bar, and the value lives in the column's title,
+        // so no row of bare numbers sits on top of the chart.
         $labels=[]; for ($i=6;$i>=0;$i--) $labels[]=ACTIVITY_LABELS[((int)gmdate('w',strtotime('-'.$i.' days'))+1)%7];
         $top=max(1,max($week));
-        echo '<section class="panel-card act-chart-card"><header class="act-head"><h2>فعالیت هفته</h2><p class="act-caption">اندازهٔ هر ستون نشان می‌دهد آن روز چقدر درگیر تمرین بوده‌ای.</p></header>';
-        echo '<div class="act-chart" role="img" aria-label="فعالیت هر روز هفته؛ مجموع '.fa(array_sum($week)).' کار">';
-        foreach ($week as $i=>$value) echo '<div class="act-col'.($value>0?' has-value':'').'" title="'.h($labels[$i]).' · '.fa($value).' فعالیت"><span class="act-col__value">'.fa($value).'</span><span class="act-col__bar" style="height:'.round($value/$top*100).'%"></span><small class="act-col__label">'.h($short[$labels[$i]] ?? $labels[$i]).'</small></div>';
-        echo '</div><p class="act-foot">یک روز فقط وقتی فعال شمرده می‌شود که دست‌کم یک کار واقعی در آن ثبت شده باشد؛ بازدید صفحه حساب نمی‌شود.</p></section>';
+        echo '<section class="panel-card act-chart-card"><header class="act-head"><h2>فعالیت هفته</h2><p class="act-caption">ارتفاع هر ستون نشان می‌دهد آن روز چقدر درگیر تمرین بوده‌ای.</p></header>';
+        echo '<div class="act-chart"><div class="act-plot" role="img" aria-label="فعالیت هر روز هفته؛ مجموع '.fa(array_sum($week)).' کار">';
+        foreach ($week as $i=>$value) echo '<span class="act-col'.($value>0?' has-value':'').'" title="'.h($labels[$i]).' · '.fa($value).' فعالیت"><span class="act-col__bar" style="height:'.round($value/$top*100).'%"></span></span>';
+        echo '</div><div class="act-axis" aria-hidden="true">';
+        foreach ($labels as $label) echo '<small class="act-col__label">'.h($label).'</small>';
+        echo '</div></div><p class="act-foot">یک روز فقط وقتی فعال شمرده می‌شود که دست‌کم یک کار واقعی در آن ثبت شده باشد؛ بازدید صفحه حساب نمی‌شود.</p></section>';
         echo '<section class="panel-card act-kinds-card"><header class="act-head"><h2>شکست فعالیت</h2><p class="act-caption">هر کار واقعی که در حساب تو ثبت شده، در یکی از این چهار دسته شمرده می‌شود.</p></header><div class="act-kinds">';
         foreach ($kinds as [$table,$label,$hint,$icon]) echo '<div class="act-kind"><span class="act-kind__icon" aria-hidden="true">'.panel_icon($icon,20).'</span><span class="act-kind__label">'.h($label).'</span><strong class="act-kind__value">'.fa($counts[$table]).'</strong><small class="act-kind__hint">'.h($hint).'</small></div>';
         echo '</div></section>';

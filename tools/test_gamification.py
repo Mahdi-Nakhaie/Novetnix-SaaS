@@ -461,13 +461,22 @@ class ActivityPageTest(unittest.TestCase):
 
     def test_every_day_is_a_column(self):
         self.assertIn('class="act-chart"', self.page)
+        self.assertIn("class=\"act-plot\"", self.page)
         self.assertIn('act-col__bar', self.page)
-        self.assertIn('act-col__value', self.page)
         self.assertNotIn("activity-strip", self.page)
 
-    def test_the_axis_uses_two_letter_day_names(self):
-        self.assertIn("'شنبه'=>'شن'", self.page.replace("\"", "'"))
-        self.assertIn("act-col__label", self.page)
+    def test_the_column_carries_no_number_above_the_bar(self):
+        # The value belongs in the column's tooltip; a row of bare counts over
+        # the bars is exactly what the page stopped doing.
+        self.assertNotIn("act-col__value", self.page)
+        self.assertIn('title="'.replace('\"', '"') + "'", self.page)
+
+    def test_the_axis_uses_the_full_day_name(self):
+        self.assertIn("$labels[]=ACTIVITY_LABELS[", self.page)
+        self.assertIn('class="act-axis"', self.page)
+        self.assertIn('act-col__label', self.page)
+        # No two-letter day map is left behind.
+        self.assertNotIn("'شنبه'=>'شن'", self.page.replace('\"', "'"))
 
     def test_the_breakdown_is_boxes_not_rows(self):
         self.assertIn('class="act-kinds"', self.page)
@@ -479,14 +488,29 @@ class ActivityPageTest(unittest.TestCase):
         self.assertIn("'گفت‌وگوی انجمن'", self.page)
 
     def test_the_columns_divide_the_row_instead_of_overflowing_it(self):
-        chart = PANEL_CSS[PANEL_CSS.index(".act-chart {"):]
-        chart = chart[: chart.index("}")]
-        self.assertIn("display: flex", chart)
-        self.assertIn("overflow: hidden", chart)
-        col = PANEL_CSS[PANEL_CSS.index(".act-col {"):]
+        plot = PANEL_CSS[PANEL_CSS.index(".act-plot {"):]
+        plot = plot[: plot.index("}")]
+        self.assertIn("display: flex", plot)
+        self.assertIn("gap: clamp(", plot)
+        col = PANEL_CSS[PANEL_CSS.index("body.is-panel:not(.is-admin) .act-col {"):]
         col = col[: col.index("}")]
         self.assertIn("flex: 1 1 0", col)
         self.assertIn("min-inline-size: 0", col)
+
+    def test_the_axis_matches_the_plot_track_for_track(self):
+        axis = PANEL_CSS[PANEL_CSS.index("body.is-panel:not(.is-admin) .act-axis {"):]
+        axis = axis[: axis.index("}")]
+        self.assertIn("display: flex", axis)
+        self.assertIn("gap: clamp(", axis)
+        label = PANEL_CSS[PANEL_CSS.index("body.is-panel:not(.is-admin) .act-col__label {"):]
+        label = label[: label.index("}")]
+        self.assertIn("flex: 1 1 0", label)
+        self.assertIn("text-align: center", label)
+
+    def test_the_streak_rules_read_at_body_size(self):
+        rules = PANEL_CSS[PANEL_CSS.index("body.is-panel:not(.is-admin) .act-rules {"):]
+        rules = rules[: rules.index("}")]
+        self.assertIn("font-size: var(--pn-text-body)", rules)
 
     def test_the_breakdown_boxes_are_two_up(self):
         kinds = PANEL_CSS[PANEL_CSS.index(".act-kinds {"):]
@@ -510,6 +534,26 @@ class ActivityPageTest(unittest.TestCase):
     def test_the_axis_carries_a_short_label_when_one_is_given(self):
         self.assertIn("$point['short'] ?? $point['label']", VIEWS)
         self.assertIn("'short'=>fa($jd)", GAMIFICATION)
+
+    def test_the_phone_bar_carries_the_short_section_name(self):
+        self.assertIn("panel_section_short($current)", PANEL_VIEWS)
+        self.assertIn('class="pn-crumb__short"', PANEL_VIEWS)
+        self.assertIn('class="pn-crumb__full"', PANEL_VIEWS)
+        self.assertIn("pn-crumb__short", PANEL_JS)
+        self.assertIn(".pn-crumb__full { display: none; }", PANEL_CSS)
+        self.assertIn(".pn-crumb__short { display: block; }", PANEL_CSS)
+        short = PANEL_VIEWS[PANEL_VIEWS.index("function panel_section_short"):]
+        short = short[: short.index("\n}")]
+        self.assertIn("mb_strlen($label)<=16", short)
+
+    def test_the_top_bar_never_pushes_past_its_edge(self):
+        top = PANEL_CSS[PANEL_CSS.index("body.is-panel:not(.is-admin) .panel-top {"):]
+        top = top[: top.index("}")]
+        self.assertIn("min-inline-size: 0", top)
+        self.assertIn("overflow: hidden", top)
+        crumb = PANEL_CSS[PANEL_CSS.index(".pn-crumb {"):]
+        crumb = crumb[: crumb.index("}")]
+        self.assertIn("flex: 1 1 auto", crumb)
 
     def test_the_drawer_is_pinned_to_the_physical_right_edge(self):
         block = PANEL_CSS[PANEL_CSS.index("The panel never widens the screen"):]

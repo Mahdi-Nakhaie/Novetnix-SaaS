@@ -149,7 +149,17 @@
   }
 
   function setCrumb(title) {
-    if (crumb && title) crumb.textContent = title;
+    if (!crumb || !title) return;
+    var full = crumb.querySelector(".pn-crumb__full");
+    var short = crumb.querySelector(".pn-crumb__short");
+    if (full && short) {
+      /* The phone bar shows the same shortened label the server renders. */
+      full.textContent = title;
+      short.textContent = title.length > 16 || title.indexOf(" و ") !== -1 ? title.split(" ")[0] : title;
+      crumb.setAttribute("title", title);
+      return;
+    }
+    crumb.textContent = title;
   }
 
   function setTitle(title) {

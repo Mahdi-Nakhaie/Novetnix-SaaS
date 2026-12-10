@@ -323,11 +323,14 @@ body.is-panel:not(.is-admin) .panel-top {
   z-index: 20;
   font-weight: 600;
   font-size: 0.9375rem;
+  min-inline-size: 0;
+  overflow: hidden;
 }
 
 .pn-crumb {
   display: grid;
   gap: 0.1rem;
+  flex: 1 1 auto;
   min-width: 0;
 }
 
@@ -338,6 +341,9 @@ body.is-panel:not(.is-admin) .panel-top {
 }
 
 .pn-crumb strong {
+  display: block;
+  min-width: 0;
+  max-inline-size: 100%;
   font-size: 1rem;
   font-weight: 800;
   color: var(--pn-ink);
@@ -347,12 +353,17 @@ body.is-panel:not(.is-admin) .panel-top {
   white-space: nowrap;
 }
 
+/* The top bar is a flex row with a shrinking crumb and fixed controls: the
+   crumb gives back width instead of pushing the row past its own edge. */
+.pn-crumb__short { display: none; }
+
 .pn-top-actions {
   margin-inline-start: auto;
   display: flex;
   align-items: center;
   gap: 0.75rem;
   min-width: 0;
+  flex: 0 0 auto;
 }
 
 .pn-top-link {
@@ -3595,6 +3606,8 @@ body.is-panel:not(.is-admin) .pn-limit__actions .pn-btn[hidden] { display: none;
 
 @media (max-width: 640px) {
   body.is-panel:not(.is-admin) .panel-top { min-height: 60px; gap: 0.6rem; }
+  .pn-crumb__full { display: none; }
+  .pn-crumb__short { display: block; }
   .pn-top-link { display: none; }
   .pn-account { padding-inline-start: 0; border-inline-start: 0; }
   .pn-account > div { display: none; }
@@ -7893,41 +7906,46 @@ body.is-panel:not(.is-admin) .act-kinds-card {
 
 body.is-panel:not(.is-admin) .act-chart {
   display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 0.5rem;
+  flex-direction: column;
+  gap: 0.65rem;
   inline-size: 100%;
   min-inline-size: 0;
-  min-block-size: 200px;
-  padding-block: 0.6rem 0.1rem;
-  overflow: hidden;
+}
+
+/* The plot is the only place a bar lives: a light grid gives it a scale, and
+   the axis below repeats the same track widths so every name stays centred
+   under its own column. */
+body.is-panel:not(.is-admin) .act-plot {
+  display: flex;
+  align-items: flex-end;
+  gap: clamp(0.7rem, 2.4vw, 1.5rem);
+  inline-size: 100%;
+  block-size: 200px;
+  padding-inline: 0.15rem;
+  border-block-end: 1px solid var(--pn-line);
+  background: repeating-linear-gradient(
+    to top,
+    var(--pn-line-soft) 0,
+    var(--pn-line-soft) 1px,
+    transparent 1px,
+    transparent 50px
+  );
 }
 
 body.is-panel:not(.is-admin) .act-col {
   flex: 1 1 0;
   min-inline-size: 0;
-  display: grid;
-  grid-template-rows: auto 1fr auto;
-  justify-items: center;
-  align-items: center;
-  row-gap: 0.35rem;
-  block-size: 176px;
-}
-
-body.is-panel:not(.is-admin) .act-col__value {
-  font-size: var(--pn-text-plate);
-  font-weight: 800;
-  color: var(--pn-ink);
-  line-height: 1.2;
-  font-variant-numeric: tabular-nums;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  block-size: 100%;
 }
 
 body.is-panel:not(.is-admin) .act-col__bar {
-  align-self: end;
   inline-size: 100%;
-  max-inline-size: 54px;
-  min-block-size: 6px;
-  border-radius: 9px 9px 3px 3px;
+  max-inline-size: 46px;
+  min-block-size: 4px;
+  border-radius: 8px 8px 2px 2px;
   background: var(--pn-line-soft);
   transition: height 0.5s var(--pn-ease);
 }
@@ -7936,12 +7954,22 @@ body.is-panel:not(.is-admin) .act-col.has-value .act-col__bar {
   background: linear-gradient(180deg, var(--pn-brand-2), var(--pn-brand));
 }
 
+body.is-panel:not(.is-admin) .act-axis {
+  display: flex;
+  gap: clamp(0.7rem, 2.4vw, 1.5rem);
+  inline-size: 100%;
+  padding-inline: 0.15rem;
+}
+
 body.is-panel:not(.is-admin) .act-col__label {
+  flex: 1 1 0;
+  min-inline-size: 0;
   font-size: var(--pn-text-small);
   font-weight: 700;
   color: var(--pn-ink-2);
-  line-height: 1.4;
-  white-space: nowrap;
+  line-height: 1.5;
+  text-align: center;
+  overflow-wrap: anywhere;
 }
 
 body.is-panel:not(.is-admin) .act-foot {
@@ -8004,13 +8032,14 @@ body.is-panel:not(.is-admin) .act-kind__hint {
   overflow-wrap: anywhere;
 }
 
-body.is-panel:not(.is-admin) .act-rules { font-size: var(--pn-text-small); line-height: 2; }
+body.is-panel:not(.is-admin) .act-rules { font-size: var(--pn-text-body); line-height: 2.1; }
+body.is-panel:not(.is-admin) .act-rules li + li { margin-block-start: 0.35rem; }
 
 @media (max-width: 640px) {
-  body.is-panel:not(.is-admin) .act-chart { gap: 0.3rem; min-block-size: 184px; }
-  body.is-panel:not(.is-admin) .act-col { block-size: 160px; gap: 0.3rem; }
-  body.is-panel:not(.is-admin) .act-col__value { font-size: var(--pn-text-micro); }
-  body.is-panel:not(.is-admin) .act-col__label { font-size: var(--pn-text-micro); }
+  body.is-panel:not(.is-admin) .act-plot { block-size: 168px; gap: 0.4rem; }
+  body.is-panel:not(.is-admin) .act-axis { gap: 0.4rem; }
+  body.is-panel:not(.is-admin) .act-col__bar { border-radius: 6px 6px 2px 2px; }
+  body.is-panel:not(.is-admin) .act-col__label { font-size: 0.8125rem; line-height: 1.45; }
   body.is-panel:not(.is-admin) .act-kind__hint { display: none; }
   body.is-panel:not(.is-admin) .act-kind { padding: 0.85rem 0.6rem; }
 }
