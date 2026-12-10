@@ -1001,8 +1001,8 @@ function panel(string $sub): void {
         $labels=[]; for ($i=6;$i>=0;$i--) $labels[]=ACTIVITY_LABELS[((int)gmdate('w',strtotime('-'.$i.' days'))+1)%7];
         $top=max(1,max($week));
         echo '<section class="panel-card act-chart-card"><header class="act-head"><h2>فعالیت هفته</h2><p class="act-caption">ارتفاع هر ستون نشان می‌دهد آن روز چقدر درگیر تمرین بوده‌ای.</p></header>';
-        echo '<div class="act-chart"><div class="act-plot" role="img" aria-label="فعالیت هر روز هفته؛ مجموع '.fa(array_sum($week)).' کار">';
-        foreach ($week as $i=>$value) echo '<span class="act-col'.($value>0?' has-value':'').'" title="'.h($labels[$i]).' · '.fa($value).' فعالیت"><span class="act-col__bar" style="height:'.round($value/$top*100).'%"></span></span>';
+        echo '<div class="act-chart"><div class="act-plot" role="group" aria-label="فعالیت هر روز هفته؛ مجموع '.fa(array_sum($week)).' کار">';
+        foreach ($week as $i=>$value) echo '<button type="button" class="act-col'.($value>0?' has-value':'').'" aria-label="'.h($labels[$i]).' · '.fa($value).' فعالیت"><span class="act-col__bar" style="height:'.round($value/$top*100).'%"></span><span class="act-tip" role="tooltip"><span class="act-tip__count">'.fa($value).'</span><span class="act-tip__unit">فعالیت</span><span class="act-tip__day">'.h($labels[$i]).'</span></span></button>';
         echo '</div><div class="act-axis" aria-hidden="true">';
         foreach ($labels as $label) echo '<small class="act-col__label">'.h($label).'</small>';
         echo '</div></div><p class="act-foot">یک روز فقط وقتی فعال شمرده می‌شود که دست‌کم یک کار واقعی در آن ثبت شده باشد؛ بازدید صفحه حساب نمی‌شود.</p></section>';

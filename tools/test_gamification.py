@@ -469,7 +469,17 @@ class ActivityPageTest(unittest.TestCase):
         # The value belongs in the column's tooltip; a row of bare counts over
         # the bars is exactly what the page stopped doing.
         self.assertNotIn("act-col__value", self.page)
-        self.assertIn('title="'.replace('\"', '"') + "'", self.page)
+        self.assertNotIn(' title="', self.page)
+
+    def test_each_column_opens_its_own_tooltip(self):
+        self.assertIn("act-tip", self.page)
+        self.assertIn("act-tip__count", self.page)
+        self.assertIn("act-tip__day", self.page)
+        self.assertIn('role="tooltip"', self.page)
+        # A tap target has to be a control, not a bare span.
+        self.assertIn('class="act-col', self.page)
+        self.assertIn('type="button"', self.page)
+        self.assertIn("aria-label=", self.page)
 
     def test_the_axis_uses_the_full_day_name(self):
         self.assertIn("$labels[]=ACTIVITY_LABELS[", self.page)
@@ -508,9 +518,22 @@ class ActivityPageTest(unittest.TestCase):
         self.assertIn("text-align: center", label)
 
     def test_the_streak_rules_read_at_body_size(self):
-        rules = PANEL_CSS[PANEL_CSS.index("body.is-panel:not(.is-admin) .act-rules {"):]
+        # style.css sizes .check-list li itself, so the panel rule has to reach
+        # the item or the text never grows.
+        rules = PANEL_CSS[PANEL_CSS.index("body.is-panel:not(.is-admin) .act-rules li {"):]
         rules = rules[: rules.index("}")]
         self.assertIn("font-size: var(--pn-text-body)", rules)
+
+    def test_the_tooltip_is_a_styled_card_not_a_browser_title(self):
+        tip = PANEL_CSS[PANEL_CSS.index("body.is-panel:not(.is-admin) .act-tip {"):]
+        tip = tip[: tip.index("}")]
+        self.assertIn("position: absolute", tip)
+        self.assertIn("border-radius", tip)
+        self.assertIn("box-shadow", tip)
+        self.assertIn("opacity: 0", tip)
+        self.assertIn("body.is-panel:not(.is-admin) .act-col.is-open .act-tip", PANEL_CSS)
+        self.assertIn("initActivityChart", PANEL_JS)
+        self.assertIn("classList.contains(\"is-open\")", PANEL_JS)
 
     def test_the_breakdown_boxes_are_two_up(self):
         kinds = PANEL_CSS[PANEL_CSS.index(".act-kinds {"):]

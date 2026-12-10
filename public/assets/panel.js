@@ -183,6 +183,7 @@
     paintRingsSoon(next);
     paintBarsSoon(next);
     initToasts(next);
+    initActivityChart(next);
     initCommunityRows(next);
     return true;
   }
@@ -859,7 +860,38 @@
   paintBarsSoon(document);
   initToasts(document);
   initGamificationPage();
+  initActivityChart(document);
   initCommunityRows(document);
+
+  /* A bar chart on a phone has no hover, so a tap opens the day's tooltip and
+     a tap anywhere else closes it. The button keeps focus as well, which is
+     what a keyboard user gets. */
+  function initActivityChart(scope) {
+    var plot = (scope || document).querySelector(".act-plot");
+    if (!plot || plot.dataset.pnTip === "1") return;
+    plot.dataset.pnTip = "1";
+    plot.addEventListener("click", function (event) {
+      var col = event.target.closest(".act-col");
+      if (!col) return;
+      var open = col.classList.contains("is-open");
+      plot.querySelectorAll(".act-col.is-open").forEach(function (other) {
+        other.classList.remove("is-open");
+      });
+      if (!open) col.classList.add("is-open");
+    });
+    document.addEventListener("click", function (event) {
+      if (plot.contains(event.target)) return;
+      plot.querySelectorAll(".act-col.is-open").forEach(function (col) {
+        col.classList.remove("is-open");
+      });
+    });
+    plot.addEventListener("keydown", function (event) {
+      if (event.key !== "Escape") return;
+      plot.querySelectorAll(".act-col.is-open").forEach(function (col) {
+        col.classList.remove("is-open");
+      });
+    });
+  }
 
   /* The community table is a list of records: a click anywhere on a row opens
      the post, while every real link inside it keeps working on its own. */

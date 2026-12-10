@@ -7933,20 +7933,151 @@ body.is-panel:not(.is-admin) .act-plot {
 }
 
 body.is-panel:not(.is-admin) .act-col {
+  position: relative;
   flex: 1 1 0;
   min-inline-size: 0;
   display: flex;
   align-items: flex-end;
   justify-content: center;
   block-size: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
 }
 
-body.is-panel:not(.is-admin) .act-col__bar {
+body.is-panel:not(.is-admin) .act-col:focus-visible {
+  outline: 2px solid var(--pn-brand);
+  outline-offset: 3px;
+  border-radius: 10px;
+}
+
+/* The value lives in a tooltip of its own rather than in a row of numbers over
+   the bars: a small card that sits on the column, names the day, and reads its
+   count at figure size. It opens on hover, on keyboard focus and on a tap. */
+body.is-panel:not(.is-admin) .act-tip {
+  position: absolute;
+  inset-block-end: calc(100% + 0.6rem);
+  inset-inline-start: 50%;
+  z-index: 3;
+  display: grid;
+  justify-items: center;
+  gap: 0.05rem;
+  min-inline-size: 5.5rem;
+  padding: 0.5rem 0.7rem 0.55rem;
+  border: 1px solid var(--pn-line);
+  border-radius: 12px;
+  background: var(--pn-surface);
+  box-shadow: 0 16px 32px -20px rgb(28 20 48 / 0.55), 0 2px 6px rgb(28 20 48 / 0.08);
+  color: var(--pn-ink);
+  text-align: center;
+  opacity: 0;
+  visibility: hidden;
+  transform: translate(-50%, 6px) scale(0.96);
+  transition: opacity 0.16s ease, transform 0.16s var(--pn-ease), visibility 0.16s;
+  pointer-events: none;
+}
+
+body.is-panel:not(.is-admin) .act-tip::after {
+  content: "";
+  position: absolute;
+  inset-block-start: 100%;
+  inset-inline-start: 50%;
+  inline-size: 10px;
+  block-size: 10px;
+  border: 1px solid var(--pn-line);
+  border-block-start: 0;
+  border-inline-start: 0;
+  background: var(--pn-surface);
+  transform: translate(-50%, -55%) rotate(45deg);
+}
+
+body.is-panel:not(.is-admin) .act-col:hover .act-tip,
+body.is-panel:not(.is-admin) .act-col:focus-visible .act-tip,
+body.is-panel:not(.is-admin) .act-col.is-open .act-tip {
+  opacity: 1;
+  visibility: visible;
+  transform: translate(-50%, 0) scale(1);
+}
+
+body.is-panel:not(.is-admin) .act-tip__count {
+  font-size: var(--pn-text-title);
+  font-weight: 800;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+
+body.is-panel:not(.is-admin) .act-tip__unit {
+  font-size: var(--pn-text-micro);
+  font-weight: 700;
+  color: var(--pn-muted);
+}
+
+body.is-panel:not(.is-admin) .act-tip__day {
+  margin-block-start: 0.15rem;
+  padding-block-start: 0.2rem;
+  border-block-start: 1px solid var(--pn-line-soft);
+  inline-size: 100%;
+  font-size: var(--pn-text-micro);
+  font-weight: 700;
+  color: var(--pn-brand);
+}
+
+/* The bar is a mark, not a control: the column itself is the target. */
+body.is-panel:not(.is-admin) .act-col .act-col__bar { pointer-events: none; }
+
+/* The end columns pull their tooltip inward, so the card never clips it and
+   the page never gains a sideways scroll because of it. Logical edges keep
+   this true on both writing directions. */
+body.is-panel:not(.is-admin) .act-plot > .act-col:first-child .act-tip {
+  inset-inline-start: 0;
+  transform: translate(0, 6px) scale(0.96);
+}
+
+body.is-panel:not(.is-admin) .act-plot > .act-col:last-child .act-tip {
+  inset-inline-start: auto;
+  inset-inline-end: 0;
+  transform: translate(0, 6px) scale(0.96);
+}
+
+body.is-panel:not(.is-admin) .act-plot > .act-col:first-child:hover .act-tip,
+body.is-panel:not(.is-admin) .act-plot > .act-col:first-child:focus-visible .act-tip,
+body.is-panel:not(.is-admin) .act-plot > .act-col:first-child.is-open .act-tip,
+body.is-panel:not(.is-admin) .act-plot > .act-col:last-child:hover .act-tip,
+body.is-panel:not(.is-admin) .act-plot > .act-col:last-child:focus-visible .act-tip,
+body.is-panel:not(.is-admin) .act-plot > .act-col:last-child.is-open .act-tip {
+  transform: translate(0, 0) scale(1);
+}
+
+body.is-panel:not(.is-admin) .act-plot > .act-col:first-child .act-tip::after,
+body.is-panel:not(.is-admin) .act-plot > .act-col:last-child .act-tip::after { display: none; }
+
+/* A quiet rail behind every column means the chart still reads as a chart on a
+   week with little activity: the days are visible, the bars climb out of them. */
+body.is-panel:not(.is-admin) .act-col::before {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 50%;
   inline-size: 100%;
   max-inline-size: 46px;
-  min-block-size: 4px;
-  border-radius: 8px 8px 2px 2px;
+  border-radius: 8px;
   background: var(--pn-line-soft);
+  opacity: 0.55;
+  transform: translateX(-50%);
+}
+
+[dir="rtl"] body.is-panel:not(.is-admin) .act-col::before { transform: translateX(50%); }
+
+body.is-panel:not(.is-admin) .act-col__bar {
+  position: relative;
+  inline-size: 100%;
+  max-inline-size: 46px;
+  min-block-size: 6px;
+  border-radius: 8px 8px 2px 2px;
+  background: var(--pn-line);
   transition: height 0.5s var(--pn-ease);
 }
 
@@ -8032,7 +8163,13 @@ body.is-panel:not(.is-admin) .act-kind__hint {
   overflow-wrap: anywhere;
 }
 
-body.is-panel:not(.is-admin) .act-rules { font-size: var(--pn-text-body); line-height: 2.1; }
+/* style.css sizes .check-list li itself, so raising the list alone would
+   lose to it; the rule has to reach the item. */
+body.is-panel:not(.is-admin) .act-rules li {
+  font-size: var(--pn-text-body);
+  line-height: 2.05;
+  color: var(--pn-ink-2);
+}
 body.is-panel:not(.is-admin) .act-rules li + li { margin-block-start: 0.35rem; }
 
 @media (max-width: 640px) {
