@@ -26,7 +26,7 @@ function admin_page_head(string $title,string $description=''): void {
         .'<meta name="description" content="'.h($description ?: 'پنل مدیریت Noventix').'">'
         .'<meta name="robots" content="noindex,nofollow">'
         .'<link rel="icon" href="/assets/favicon.webp?v=2" type="image/webp">'
-        .'<link rel="stylesheet" href="/assets/style.css?v=47">'
+        .'<link rel="stylesheet" href="/assets/style.css?v=48">'
         .'<link rel="stylesheet" href="/assets/admin-auth.css?v='.admin_asset_version('admin-auth.css').'">'
         .'</head><body class="nv-admin">';
 }

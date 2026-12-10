@@ -238,7 +238,12 @@ input[aria-invalid="true"],textarea[aria-invalid="true"],select[aria-invalid="tr
 .lesson-quiz .btn{max-width:100%;white-space:normal}
 .quiz-result{display:grid;gap:.3rem;padding:.9rem 1rem;border-radius:12px;margin:.4rem 0 1rem;font-weight:700}
 .quiz-result.is-passed{background:#e2f5ea;color:#16794a}
-.quiz-result.is-failed{background:#fdecea;color:#b3261e}
+/* A retained result and a half-finished exam both speak in the brand colour, not
+   in red: an exam in progress is a place you left, not an error. */
+.quiz-result.is-progress{background:var(--brand-soft);color:var(--brand-2);border:1px solid var(--brand-line)}
+.quiz-result.is-failed{background:var(--brand-soft);color:var(--brand-2);border:1px solid var(--brand-line)}
+.quiz-result .exam-progress-bar{margin-block-start:.35rem;background:#fff;box-shadow:inset 0 0 0 1px var(--brand-line)}
+.quiz-result .exam-progress-bar .nv-progress__bar{background:var(--brand)}
 .quiz-result span{font-weight:500;font-size:.9rem}
 .lesson-quiz-question.is-wrong legend{color:#b3261e}
 .quiz-mark{font-size:.8rem;font-weight:800;margin-inline-start:.4rem}

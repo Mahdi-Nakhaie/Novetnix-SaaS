@@ -95,7 +95,7 @@ function head_page(string $title,string $description='',bool $panel=false,bool $
     // no grey band under the header or above the footer. The body carries that
     // surface, so the colour cannot stop halfway down the page.
     $communitySurface=!$panel && ($path==='community' || str_starts_with($path,'community/') || str_starts_with($path,'member/'));
-    echo '<link rel="stylesheet" href="/assets/style.css?v=53">'.($adminPanel?'<link rel="stylesheet" href="/assets/design-system.css?v=1"><link rel="stylesheet" href="/assets/admin.css?v=1">':($panel?'<link rel="stylesheet" href="/assets/design-system.css?v=1"><link rel="stylesheet" href="/assets/panel.css?v='.$assetVer('panel.css').'"><script src="/assets/nv-select.js?v='.$assetVer('nv-select.js').'" defer></script><script src="/assets/panel.js?v='.$assetVer('panel.js').'" defer></script>':'')).'<script src="/assets/app.js?v=7" defer></script><script src="/assets/playback-events.js" defer></script>'.$darychehAssets.$helpAssets.$supportAssets.'</head><body class="'.($panel?'is-panel':'').($adminPanel?' is-admin':'').($communitySurface?' is-community-surface':'').'"'.($panel && !$adminPanel?' data-pn-spa="'.h(implode(',',PANEL_SPA_SECTIONS)).'"':'').'>';
+    echo '<link rel="stylesheet" href="/assets/style.css?v=54">'.($adminPanel?'<link rel="stylesheet" href="/assets/design-system.css?v=1"><link rel="stylesheet" href="/assets/admin.css?v=1">':($panel?'<link rel="stylesheet" href="/assets/design-system.css?v=1"><link rel="stylesheet" href="/assets/panel.css?v='.$assetVer('panel.css').'"><script src="/assets/nv-select.js?v='.$assetVer('nv-select.js').'" defer></script><script src="/assets/panel.js?v='.$assetVer('panel.js').'" defer></script>':'')).'<script src="/assets/app.js?v=7" defer></script><script src="/assets/playback-events.js" defer></script>'.$darychehAssets.$helpAssets.$supportAssets.'</head><body class="'.($panel?'is-panel':'').($adminPanel?' is-admin':'').($communitySurface?' is-community-surface':'').'"'.($panel && !$adminPanel?' data-pn-spa="'.h(implode(',',PANEL_SPA_SECTIONS)).'"':'').'>';
     echo '<div class="noventix-loading" id="noventix-loading" role="status" aria-live="polite" hidden><div class="noventix-loading-card"><span class="noventix-loading-mark" aria-hidden="true">N</span><strong>Noventix</strong><span class="noventix-loading-track" aria-hidden="true"><span></span></span><p>در حال آماده‌سازی فضای یادگیری...</p></div></div>';
     if ($panel) { $GLOBALS['panel_shell']=!$adminPanel; panel_nav(); return; }
     echo '<header class="site-header"><div class="container header-inner"><a href="/" class="brand" aria-label="Noventix، صفحه اصلی"><img src="/assets/noventix-logo.webp?v=2" alt="Noventix" width="72" height="72"><span class="brand-name" lang="en" dir="ltr">Noventix</span></a><nav class="main-nav" aria-label="ناوبری اصلی">';
@@ -687,6 +687,21 @@ function page_course_workspace(?array $course,string $requestedLesson): void {
         if (!$exam['open'] && $exam['attempts']===0) {
             echo '<div class="exam-start"><button type="button" class="btn btn-primary" data-exam-start>شروع آزمون</button><p class="exam-note">'.fa($exam['pass_percent']).'٪ پاسخ درست برای قبولی لازم است.</p></div>';
         } elseif ($exam['open']) {
+            // An exam left part-way keeps its place. The card says how far the
+            // learner got and draws that progress in the brand colour, so
+            // returning to the exam reads as "continue", not as a failure.
+            $open=$exam['progress'] ?? null;
+            echo '<div class="quiz-result is-progress" data-exam-result-flag="progress">';
+            echo '<strong>آزمون نیمه‌کاره مانده است.</strong>';
+            if ($open!==null && $open['total']>0) {
+                $answered=min((int)$open['answered'],(int)$open['total']);
+                $percent=(int)round($answered/max(1,(int)$open['total'])*100);
+                echo '<span>'.fa($answered).' پرسش از '.fa((int)$open['total']).' پاسخ داده شده؛ از همان‌جا ادامه بده.</span>';
+                echo '<div class="nv-progress exam-progress-bar" role="progressbar" aria-label="پیشرفت آزمون نیمه‌کاره" aria-valuemin="0" aria-valuemax="'.(int)$open['total'].'" aria-valuenow="'.$answered.'"><span class="nv-progress__bar" style="width:'.$percent.'%"></span></div>';
+            } else {
+                echo '<span>پاسخ‌های ثبت‌شده‌ات حفظ شده‌اند؛ از همان‌جا ادامه بده.</span>';
+            }
+            echo '</div>';
             echo '<div class="exam-start"><button type="button" class="btn btn-primary" data-exam-resume>ادامهٔ آزمون جاری</button></div>';
         }
         $latest=$exam['latest'] ?? null;

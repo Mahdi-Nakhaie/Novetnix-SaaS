@@ -64,7 +64,7 @@ class FreeCourseHttpTest(unittest.TestCase):
         self.assertIn('هوش مصنوعی چیست؟', source)
         self.assertIn('اولین قدم عملی', source)
         self.assertNotIn('qbk51d2', source)
-        self.assertIn('۶ جلسه', source)
+        self.assertIn("۸ جلسه", source)
         self.assertNotIn('href="#lesson-2"', source)
         document = CourseDocument(source)
         self.assertEqual(len(document.ids), len(set(document.ids)))
