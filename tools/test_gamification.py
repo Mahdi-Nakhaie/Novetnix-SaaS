@@ -451,6 +451,74 @@ class ProgressLayoutTest(unittest.TestCase):
         self.assertIn("body.is-panel:not(.is-admin) .profile-summary-stats {", PANEL_CSS)
 
 
+class ActivityPageTest(unittest.TestCase):
+    """Activity and Streak: a column per day that always fits the card, a grid
+    of boxes for the breakdown, and type a step larger than the old list."""
+
+    def setUp(self):
+        start = PANEL_VIEWS.index("$sub==='activity'")
+        self.page = PANEL_VIEWS[start : PANEL_VIEWS.index("$sub==='challenges'", start)]
+
+    def test_every_day_is_a_column(self):
+        self.assertIn('class="act-chart"', self.page)
+        self.assertIn('act-col__bar', self.page)
+        self.assertIn('act-col__value', self.page)
+        self.assertNotIn("activity-strip", self.page)
+
+    def test_the_axis_uses_two_letter_day_names(self):
+        self.assertIn("'شنبه'=>'شن'", self.page.replace("\"", "'"))
+        self.assertIn("act-col__label", self.page)
+
+    def test_the_breakdown_is_boxes_not_rows(self):
+        self.assertIn('class="act-kinds"', self.page)
+        self.assertIn('act-kind__value', self.page)
+        self.assertNotIn("usage-row", self.page)
+        self.assertIn("'پروژه فعال'", self.page)
+        self.assertIn("'چالش شروع‌شده'", self.page)
+        self.assertIn("'مقاله ذخیره‌شده'", self.page)
+        self.assertIn("'گفت‌وگوی انجمن'", self.page)
+
+    def test_the_columns_divide_the_row_instead_of_overflowing_it(self):
+        chart = PANEL_CSS[PANEL_CSS.index(".act-chart {"):]
+        chart = chart[: chart.index("}")]
+        self.assertIn("display: flex", chart)
+        self.assertIn("overflow: hidden", chart)
+        col = PANEL_CSS[PANEL_CSS.index(".act-col {"):]
+        col = col[: col.index("}")]
+        self.assertIn("flex: 1 1 0", col)
+        self.assertIn("min-inline-size: 0", col)
+
+    def test_the_breakdown_boxes_are_two_up(self):
+        kinds = PANEL_CSS[PANEL_CSS.index(".act-kinds {"):]
+        kinds = kinds[: kinds.index("}")]
+        self.assertIn("repeat(2, minmax(0, 1fr))", kinds)
+
+    def test_the_activity_type_is_larger_than_the_old_list(self):
+        for token in ("--pn-text-head", "--pn-text-plate", "--pn-text-small"):
+            self.assertIn(f"font-size: var({token})", PANEL_CSS)
+
+    def test_the_progress_charts_never_ask_for_a_minimum_column(self):
+        chart = PANEL_CSS[PANEL_CSS.index("body.is-panel:not(.is-admin) .gm-chart {"):]
+        chart = chart[: chart.index("}")]
+        self.assertIn("overflow-x: clip", chart)
+        col = PANEL_CSS[PANEL_CSS.index("body.is-panel:not(.is-admin) .gm-chart__col {"):]
+        col = col[: col.index("}")]
+        self.assertIn("flex: 1 1 0", col)
+        self.assertIn("min-width: 0", col)
+        self.assertNotIn("min-width: 26px", PANEL_CSS)
+
+    def test_the_axis_carries_a_short_label_when_one_is_given(self):
+        self.assertIn("$point['short'] ?? $point['label']", VIEWS)
+        self.assertIn("'short'=>fa($jd)", GAMIFICATION)
+
+    def test_the_drawer_is_pinned_to_the_physical_right_edge(self):
+        block = PANEL_CSS[PANEL_CSS.index("The panel never widens the screen"):]
+        self.assertIn("right: 0", block)
+        self.assertIn("left: auto", block)
+        self.assertIn("margin: 0;", block)
+        self.assertIn("html { overflow-x: clip; }", block)
+
+
 class PhoneWidthTest(unittest.TestCase):
     """The panel is read on a phone, so the phone decides the geometry: the page
     never scrolls sideways, the drawer rides the edge it opens from, and the

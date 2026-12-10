@@ -960,8 +960,13 @@ function panel(string $sub): void {
     } elseif ($sub==='gamification/progress') {
         gamification_progress_page((int)$me['id']);
     } elseif ($sub==='activity' && $role!=='admin') {
-        panel_head('فعالیت و Streak','هر روزی که واقعاً کار کرده باشی، در این تقویم ثبت می‌شود.');
-        $kinds=[['projects','پروژه فعال','پروژه‌هایی که به فهرست خود اضافه کرده‌ای'],['challenge_progress','چالش شروع‌شده','چالش‌هایی که به فهرست خود اضافه کرده‌ای'],['enrollments','مقاله ذخیره‌شده','مقاله‌هایی که در مسیر یادگیری ذخیره کرده‌ای'],['community_posts','گفت‌وگوی انجمن','پست‌هایی که در انجمن منتشر کرده‌ای']];
+        panel_head('فعالیت و Streak','هر روزی که واقعاً کار کرده باشی، در این تقویم ثبت می‌شود.','panel-heading--gm');
+        $kinds=[
+            ['projects','پروژه فعال','پروژه‌هایی که به فهرست خود اضافه کرده‌ای','folder'],
+            ['challenge_progress','چالش شروع‌شده','چالش‌هایی که به فهرست خود اضافه کرده‌ای','flag'],
+            ['enrollments','مقاله ذخیره‌شده','مقاله‌هایی که در مسیر یادگیری ذخیره کرده‌ای','book'],
+            ['community_posts','گفت‌وگوی انجمن','پست‌هایی که در انجمن منتشر کرده‌ای','users'],
+        ];
         $counts=[]; foreach ($kinds as [$table]) $counts[$table]=(int)q("SELECT COUNT(*) FROM $table WHERE user_id=?",[$me['id']])->fetchColumn();
         // A day is active when at least one timestamped action happened on it.
         $days=q('SELECT day,SUM(hits) AS hits FROM ('
@@ -979,13 +984,20 @@ function panel(string $sub): void {
         $week=array_fill(0,7,0);
         foreach ($days as $row) { $delta=(int)floor((time()-strtotime($row['day'].' UTC'))/86400); if ($delta>=0 && $delta<7) $week[6-$delta]+=(int)$row['hits']; }
         echo '<div class="stat-grid"><div class="stat-card"><span>Streak فعلی</span><strong>'.fa($run).' روز</strong></div><div class="stat-card"><span>روزهای فعال این ماه</span><strong>'.fa($activeMonth).'</strong></div><div class="stat-card"><span>روزهای ثبت‌شده</span><strong>'.fa(count($days)).'</strong></div><div class="stat-card"><span>کارهای این هفته</span><strong>'.fa(array_sum($week)).'</strong></div></div>';
-        echo '<div class="panel-card"><h2>فعالیت هفته</h2><p class="muted">اندازه هر ستون نشان می‌دهد آن روز چقدر درگیر تمرین بوده‌ای.</p><div class="activity-strip">';
-        $labels=[]; for ($i=6;$i>=0;$i--) $labels[]=ACTIVITY_LABELS[((int)gmdate('w',strtotime('-'.$i.' days'))+1)%7]; $top=max(1,max($week));
-        foreach ($week as $i=>$value) echo '<div class="activity-day"><span class="activity-bar" style="height:'.round($value/$top*100).'%" title="'.h($labels[$i]).' · '.fa($value).' فعالیت"></span><small>'.h($labels[$i]).'</small></div>';
-        echo '</div><p class="muted">یک روز فقط وقتی فعال شمرده می‌شود که دست‌کم یک کار واقعی در آن ثبت شده باشد؛ بازدید صفحه حساب نمی‌شود.</p></div>';
-        echo '<div class="panel-columns"><section class="panel-card"><h2>شکست فعالیت</h2><div class="panel-list">';
-        foreach ($kinds as [$table,$label,$hint]) echo '<div class="usage-row"><span>'.h($label).'<small class="muted"> · '.h($hint).'</small></span><strong>'.fa($counts[$table]).'</strong></div>';
-        echo '</div></section><section class="panel-card"><h2>Streak چطور محاسبه می‌شود؟</h2><ul class="check-list"><li>هر روزی که دست‌کم یک کار واقعی ثبت کنی، برای آن روز شمرده می‌شود.</li><li>اگر یک روز کامل بی‌فعالیت بماند، شمارنده به صفر برمی‌گردد؛ روزهای قبلی حفظ می‌شوند.</li><li>فعالیت امروز که هنوز ثبت نشده، Streak دیروز را از بین نمی‌برد.</li></ul></section></div>';
+        // Seven columns, one per day, always inside the card: each column takes
+        // an equal share of the row and the axis carries a two-letter day name,
+        // so nothing ever needs to scroll sideways.
+        $short=['شنبه'=>'شن','یک‌شنبه'=>'یک','دوشنبه'=>'دو','سه‌شنبه'=>'سه','چهارشنبه'=>'چه','پنج‌شنبه'=>'پن','جمعه'=>'جم'];
+        $labels=[]; for ($i=6;$i>=0;$i--) $labels[]=ACTIVITY_LABELS[((int)gmdate('w',strtotime('-'.$i.' days'))+1)%7];
+        $top=max(1,max($week));
+        echo '<section class="panel-card act-chart-card"><header class="act-head"><h2>فعالیت هفته</h2><p class="act-caption">اندازهٔ هر ستون نشان می‌دهد آن روز چقدر درگیر تمرین بوده‌ای.</p></header>';
+        echo '<div class="act-chart" role="img" aria-label="فعالیت هر روز هفته؛ مجموع '.fa(array_sum($week)).' کار">';
+        foreach ($week as $i=>$value) echo '<div class="act-col'.($value>0?' has-value':'').'" title="'.h($labels[$i]).' · '.fa($value).' فعالیت"><span class="act-col__value">'.fa($value).'</span><span class="act-col__bar" style="height:'.round($value/$top*100).'%"></span><small class="act-col__label">'.h($short[$labels[$i]] ?? $labels[$i]).'</small></div>';
+        echo '</div><p class="act-foot">یک روز فقط وقتی فعال شمرده می‌شود که دست‌کم یک کار واقعی در آن ثبت شده باشد؛ بازدید صفحه حساب نمی‌شود.</p></section>';
+        echo '<section class="panel-card act-kinds-card"><header class="act-head"><h2>شکست فعالیت</h2><p class="act-caption">هر کار واقعی که در حساب تو ثبت شده، در یکی از این چهار دسته شمرده می‌شود.</p></header><div class="act-kinds">';
+        foreach ($kinds as [$table,$label,$hint,$icon]) echo '<div class="act-kind"><span class="act-kind__icon" aria-hidden="true">'.panel_icon($icon,20).'</span><span class="act-kind__label">'.h($label).'</span><strong class="act-kind__value">'.fa($counts[$table]).'</strong><small class="act-kind__hint">'.h($hint).'</small></div>';
+        echo '</div></section>';
+        echo '<section class="panel-card"><header class="act-head"><h2>Streak چطور محاسبه می‌شود؟</h2></header><ul class="check-list act-rules"><li>هر روزی که دست‌کم یک کار واقعی ثبت کنی، برای آن روز شمرده می‌شود.</li><li>اگر یک روز کامل بی‌فعالیت بماند، شمارنده به صفر برمی‌گردد؛ روزهای قبلی حفظ می‌شوند.</li><li>فعالیت امروز که هنوز ثبت نشده، Streak دیروز را از بین نمی‌برد.</li></ul></section>';
     } elseif ($sub==='challenges') {
         ws_challenges($me);
     } elseif ($sub==='settings') {

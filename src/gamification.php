@@ -353,7 +353,9 @@ function learner_progress_report(int $userId): array {
     $xpSeries=[];
     foreach ($weeks as $day=>$value) {
         [$jy,$jm,$jd]=jdate_parts($day);
-        $xpSeries[]=['label'=>fa($jm).'/'.fa($jd),'value'=>$value];
+        // Eight columns have to fit a phone, so the axis carries the day only;
+        // the month stays in the column's title for anyone who needs it.
+        $xpSeries[]=['label'=>fa($jm).'/'.fa($jd),'short'=>fa($jd),'value'=>$value];
     }
 
     // Learning actions per day for the last fourteen days. $dayCounts is keyed

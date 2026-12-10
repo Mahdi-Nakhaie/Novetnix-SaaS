@@ -7190,12 +7190,12 @@ body.is-panel:not(.is-admin) .pn-top-meta {
   gap: 0.35rem;
   min-height: 176px;
   padding-block-start: 0.5rem;
-  overflow-x: auto;
+  overflow-x: clip;
 }
 
 .gm-chart__col {
   flex: 1 1 0;
-  min-width: 26px;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -7216,7 +7216,16 @@ body.is-panel:not(.is-admin) .pn-top-meta {
 
 .gm-chart__col.has-value .gm-chart__bar { background: linear-gradient(180deg, var(--pn-brand-2), var(--pn-brand)); }
 .gm-chart__value { font-size: 1rem; font-weight: 800; color: var(--pn-ink); }
-.gm-chart__label { font-size: 0.875rem; font-weight: 600; color: var(--pn-muted); white-space: nowrap; }
+.gm-chart__label {
+  max-inline-size: 100%;
+  overflow: hidden;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--pn-muted);
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 
 .gm-meters { display: grid; gap: 1rem; }
 /* The third card's three closing figures follow the same rule as the summary:
@@ -7792,3 +7801,216 @@ body.is-panel:not(.is-admin) .profile-summary-stats .skill-stat {
 }
 
 body.is-panel:not(.is-admin) .profile-summary-stats .skill-stat:last-child:nth-child(odd) { grid-column: 1 / -1; }
+
+/* ==========================================================================
+   The panel never widens the screen
+   --------------------------------------------------------------------------
+   Three pages — achievements, progress and activity — share charts and figure
+   grids. If any one column insists on a minimum width, the whole document
+   grows and the drawer no longer sits against the right edge. Everything below
+   makes those columns share the row they are given, and pins the drawer to the
+   physical right edge so a stray pixel can never open a gap under it.
+   ========================================================================== */
+html { overflow-x: clip; }
+
+body.is-panel:not(.is-admin) .panel-body,
+body.is-panel:not(.is-admin) .panel-top,
+body.is-panel:not(.is-admin) .panel-content,
+body.is-panel:not(.is-admin) .stat-grid,
+body.is-panel:not(.is-admin) .gm,
+body.is-panel:not(.is-admin) .gm-section,
+body.is-panel:not(.is-admin) .gm-figures,
+body.is-panel:not(.is-admin) .gm-panel { max-inline-size: 100%; min-inline-size: 0; }
+
+/* The chart columns divide the row instead of claiming 26px each: fourteen
+   columns of 26px plus gaps already overflowed a phone, which is where the
+   sideways scroll came from. */
+body.is-panel:not(.is-admin) .gm-chart {
+  overflow-x: clip;
+  gap: 0.3rem;
+}
+
+body.is-panel:not(.is-admin) .gm-chart__col {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+body.is-panel:not(.is-admin) .gm-chart__bar { max-width: 100%; }
+
+body.is-panel:not(.is-admin) .gm-chart__label {
+  max-inline-size: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: center;
+}
+
+/* The drawer is a sheet attached to the right edge: physical anchoring, no
+   margin, no rounding and no shadow that reads as a gap. */
+@media (max-width: 1180px) {
+  body.is-panel:not(.is-admin) .sidebar {
+    position: fixed;
+    inset-block: 0;
+    right: 0;
+    left: auto;
+    margin: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  body.is-panel.nav-open:not(.is-admin)::after { inset-inline: 0; }
+}
+
+/* ==========================================================================
+   Activity and Streak
+   --------------------------------------------------------------------------
+   The week is one column chart wide enough to fill the card at any width, and
+   the breakdown is a grid of boxes — one per kind of work — instead of a list
+   of rows. Type is two steps above the old list so the page reads at a glance.
+   ========================================================================== */
+body.is-panel:not(.is-admin) .act-head { display: block; margin-block-end: 0.35rem; }
+body.is-panel:not(.is-admin) .act-head h2 {
+  margin: 0;
+  font-size: var(--pn-text-head);
+  font-weight: 800;
+  line-height: var(--pn-lh-title);
+  color: var(--pn-ink);
+}
+body.is-panel:not(.is-admin) .act-caption {
+  margin: 0.2rem 0 0;
+  font-size: var(--pn-text-small);
+  line-height: 1.85;
+  color: var(--pn-ink-2);
+}
+
+body.is-panel:not(.is-admin) .act-chart-card,
+body.is-panel:not(.is-admin) .act-kinds-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+
+body.is-panel:not(.is-admin) .act-chart {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.5rem;
+  inline-size: 100%;
+  min-inline-size: 0;
+  min-block-size: 200px;
+  padding-block: 0.6rem 0.1rem;
+  overflow: hidden;
+}
+
+body.is-panel:not(.is-admin) .act-col {
+  flex: 1 1 0;
+  min-inline-size: 0;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  justify-items: center;
+  align-items: center;
+  row-gap: 0.35rem;
+  block-size: 176px;
+}
+
+body.is-panel:not(.is-admin) .act-col__value {
+  font-size: var(--pn-text-plate);
+  font-weight: 800;
+  color: var(--pn-ink);
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+
+body.is-panel:not(.is-admin) .act-col__bar {
+  align-self: end;
+  inline-size: 100%;
+  max-inline-size: 54px;
+  min-block-size: 6px;
+  border-radius: 9px 9px 3px 3px;
+  background: var(--pn-line-soft);
+  transition: height 0.5s var(--pn-ease);
+}
+
+body.is-panel:not(.is-admin) .act-col.has-value .act-col__bar {
+  background: linear-gradient(180deg, var(--pn-brand-2), var(--pn-brand));
+}
+
+body.is-panel:not(.is-admin) .act-col__label {
+  font-size: var(--pn-text-small);
+  font-weight: 700;
+  color: var(--pn-ink-2);
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+body.is-panel:not(.is-admin) .act-foot {
+  margin: 0;
+  font-size: var(--pn-text-micro);
+  line-height: 1.85;
+  color: var(--pn-muted);
+}
+
+body.is-panel:not(.is-admin) .act-kinds {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.7rem;
+  min-inline-size: 0;
+}
+
+body.is-panel:not(.is-admin) .act-kind {
+  display: grid;
+  justify-items: center;
+  gap: 0.2rem;
+  min-inline-size: 0;
+  padding: 1rem 0.85rem;
+  border: 1px solid var(--pn-line);
+  border-radius: var(--pn-radius-sm);
+  background: var(--pn-surface);
+  text-align: center;
+}
+
+body.is-panel:not(.is-admin) .act-kind__icon {
+  inline-size: 40px;
+  block-size: 40px;
+  display: grid;
+  place-items: center;
+  border-radius: 11px;
+  background: var(--pn-brand-soft);
+  color: var(--pn-brand);
+  margin-block-end: 0.15rem;
+}
+
+body.is-panel:not(.is-admin) .act-kind__label {
+  font-size: var(--pn-text-plate);
+  font-weight: 700;
+  color: var(--pn-ink-2);
+  line-height: 1.6;
+}
+
+body.is-panel:not(.is-admin) .act-kind__value {
+  font-size: var(--gm-value, 2rem);
+  font-weight: 800;
+  line-height: 1.1;
+  color: var(--pn-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+body.is-panel:not(.is-admin) .act-kind__hint {
+  font-size: var(--pn-text-micro);
+  font-weight: 500;
+  line-height: 1.75;
+  color: var(--pn-muted);
+  overflow-wrap: anywhere;
+}
+
+body.is-panel:not(.is-admin) .act-rules { font-size: var(--pn-text-small); line-height: 2; }
+
+@media (max-width: 640px) {
+  body.is-panel:not(.is-admin) .act-chart { gap: 0.3rem; min-block-size: 184px; }
+  body.is-panel:not(.is-admin) .act-col { block-size: 160px; gap: 0.3rem; }
+  body.is-panel:not(.is-admin) .act-col__value { font-size: var(--pn-text-micro); }
+  body.is-panel:not(.is-admin) .act-col__label { font-size: var(--pn-text-micro); }
+  body.is-panel:not(.is-admin) .act-kind__hint { display: none; }
+  body.is-panel:not(.is-admin) .act-kind { padding: 0.85rem 0.6rem; }
+}

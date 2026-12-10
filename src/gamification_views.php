@@ -53,7 +53,7 @@ function gamification_columns(array $series,string $caption): void {
     echo '<div class="gm-chart" data-gm-chart data-max="'.$max.'" role="img" aria-label="'.h($caption.'؛ مجموع '.gamification_number($total)).'">';
     foreach ($series as $point) {
         $value=(int)$point['value'];
-        echo '<div class="gm-chart__col'.($value>0?' has-value':'').'" title="'.h((string)$point['label'].' · '.gamification_number($value)).'"><span class="gm-chart__bar" data-gm-bar data-value="'.(int)round($value/$max*100).'"></span><span class="gm-chart__value">'.gamification_number($value).'</span><small class="gm-chart__label">'.h((string)$point['label']).'</small></div>';
+        echo '<div class="gm-chart__col'.($value>0?' has-value':'').'" title="'.h((string)$point['label'].' · '.gamification_number($value)).'"><span class="gm-chart__bar" data-gm-bar data-value="'.(int)round($value/$max*100).'"></span><span class="gm-chart__value">'.gamification_number($value).'</span><small class="gm-chart__label">'.h((string)($point['short'] ?? $point['label'])).'</small></div>';
     }
     echo '</div>';
 }
