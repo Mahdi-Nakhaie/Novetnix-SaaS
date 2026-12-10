@@ -724,12 +724,9 @@ function page_community(): void {
     global $me;
     // The landing introduces the forum; it never reads or renders a post. The
     // feed itself is /dashboard/community, so a post query here would only add
-    // a dependency this page does not need. The two counters are real rows, so
-    // the page shows them only when they are above zero.
-    $memberCount=(int)q('SELECT COUNT(*) FROM users WHERE '.member_phone_condition())->fetchColumn();
-    $projectCount=(int)q('SELECT COUNT(*) FROM project_completions')->fetchColumn();
+    // a dependency this page does not need.
     head_page('انجمن','پرسش، تجربه و گفت‌وگو میان یادگیرندگان و متخصصان Noventix.'); notice();
-    echo community_landing_view($memberCount,$projectCount,$me!==null);
+    echo community_landing_view($me!==null);
     foot_page();
 }
 // The feed page. Everything it shows comes from community_feed_page(); this

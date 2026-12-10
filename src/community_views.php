@@ -15,7 +15,7 @@ declare(strict_types=1);
  * pieces this page adds — the dark hero panel, the purpose list, the feature
  * cards and the five-step rail — live in community.css under .cm-*.
  */
-function community_landing_view(int $memberCount, int $projectCount, bool $signedIn): string {
+function community_landing_view(bool $signedIn): string {
     // The feed is public, so the landing sends everyone there; a signed-in
     // member who wants to write is sent straight to the composer in the panel.
     $forumUrl = h(url('community/feed'));
@@ -25,10 +25,8 @@ function community_landing_view(int $memberCount, int $projectCount, bool $signe
 
     // 1 — Hero. The copy states what the community is for; the visual is the
     // home page's rotating wireframe behind a code editor, so the page reads
-    // as the same product rather than a separate microsite.
-    $stats = '';
-    if ($memberCount > 0) $stats .= '<li><b>'.fa($memberCount).'</b> عضو تأییدشده</li>';
-    if ($projectCount > 0) $stats .= '<li><b>'.fa($projectCount).'</b> تکمیل پروژه</li>';
+    // as the same product rather than a separate microsite. The two buttons
+    // are the whole call to action: no stat badges sit under them.
 
     // The editor stays English: a Persian sentence inside a left-to-right
     // pre flips its quotes and brackets, and the block would read as broken
@@ -70,7 +68,6 @@ function community_landing_view(int $memberCount, int $projectCount, bool $signe
         .'<a class="lp__btn lp__btn--primary" href="'.$forumUrl.'">ورود به انجمن ←</a>'
         .'<a class="lp__btn lp__btn--ghost" href="#community-purpose">آشنایی با انجمن</a>'
         .'</div>'
-        .'<ul class="lp-hero__proof cm-proof">'.$stats.'<li>پرسش و پاسخ تخصصی</li><li>پروفایل مهارتی</li><li>گفت‌وگو با اعضا</li></ul>'
         .'</div>'
         .'<div class="lp-hero__visual cm-hero__visual">'
         .'<div class="lp-scene" aria-hidden="true"><canvas class="lp-scene__canvas" data-three-scene></canvas><span class="lp-scene__glow"></span></div>'

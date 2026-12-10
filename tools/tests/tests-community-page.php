@@ -19,8 +19,8 @@ require_once ROOT.'/src/community_views.php';
 
 $pass=0; $fail=0;
 function ok(bool $c,string $l): void { global $pass,$fail; if ($c) { $pass++; echo "  ok  $l\n"; } else { $fail++; echo "  FAIL $l\n"; } }
-function landing(int $members=0,int $projects=0,bool $signedIn=false): string {
-    return community_landing_view($members,$projects,$signedIn);
+function landing(bool $signedIn=false): string {
+    return community_landing_view($signedIn);
 }
 
 db()->exec(file_get_contents(ROOT.'/database/schema.sqlite.sql'));
@@ -43,21 +43,25 @@ echo "the hero introduces the community and offers two ways in\n";
 
 echo "\nthe landing renders no post, reply or feed\n";
 {
-    $html=landing(12,34,true);
+    $html=landing(true);
     foreach (['class="post-card"','class="community-list"','class="community-feed-section"','heart-button','reply-form','community-compose','community/delete','community/react'] as $needle) {
         ok(!str_contains($html,$needle),'no feed markup: '.$needle);
     }
     ok(!str_contains($html,'community_posts'),'no post data is printed');
 }
 
-echo "\nstatistics appear only when there is a real count\n";
+echo "\nnothing sits under the two hero buttons\n";
 {
-    $empty=landing(0,0);
-    ok(!str_contains($empty,'عضو تأییدشده'),'zero members prints no member stat');
-    ok(!str_contains($empty,'تکمیل پروژه'),'zero completions prints no project stat');
-    $html=landing(12,34);
-    ok(str_contains($html,'<b>۱۲</b> عضو تأییدشده'),'the member count is printed in Persian digits');
-    ok(str_contains($html,'<b>۳۴</b> تکمیل پروژه'),'the completion count is printed in Persian digits');
+    $html=landing();
+    ok(!str_contains($html,'cm-proof'),'the hero carries no badge list');
+    ok(!str_contains($html,'lp-hero__proof'),'and no proof chips from the home page');
+    foreach (['عضو تأییدشده','تکمیل پروژه','پرسش و پاسخ تخصصی','پروفایل مهارتی','گفت‌وگو با اعضا'] as $badge) {
+        ok(!str_contains($html,$badge),'the badge is gone: '.$badge);
+    }
+    $css=(string)file_get_contents(ROOT.'/public/assets/community.css');
+    ok(!str_contains($css,'.cm-proof'),'the stylesheet no longer styles a badge');
+    $src=(string)file_get_contents(ROOT.'/src/community_views.php');
+    ok(!str_contains($src,'$memberCount') && !str_contains($src,'$projectCount'),'the view takes no counters any more');
 }
 
 echo "\nthe purpose section names five kinds of exchange\n";
@@ -94,8 +98,8 @@ echo "\nthe five steps read in order\n";
 
 echo "\nthe closing invitation routes to real destinations\n";
 {
-    $guest=landing(0,0,false);
-    $member=landing(0,0,true);
+    $guest=landing(false);
+    $member=landing(true);
     ok(str_contains($guest,'>ورود به انجمن ←</a>'),'a guest is invited into the forum');
     ok(str_contains($member,'>شروع یک گفت‌وگو ←</a>'),'a member is invited to start the conversation');
     ok(str_contains($member,'href="/dashboard/community/new"'),'and lands on the real composer');

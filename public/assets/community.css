@@ -76,12 +76,6 @@
   font-size: clamp(1rem, 1.45vw, 1.12rem);
 }
 
-.cm-proof b {
-  margin-inline-end: 0.3rem;
-  color: var(--brand-2);
-  font-weight: 800;
-}
-
 .cm-hero__visual { align-self: center; }
 
 .cm-code {
