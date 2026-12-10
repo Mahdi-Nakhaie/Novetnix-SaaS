@@ -863,33 +863,101 @@
   initActivityChart(document);
   initCommunityRows(document);
 
-  /* A bar chart on a phone has no hover, so a tap opens the day's tooltip and
-     a tap anywhere else closes it. The button keeps focus as well, which is
-     what a keyboard user gets. */
+  /* The activity chart. The tooltip is one page-level card, not a child of the
+     column: the chart scrolls sideways and clips its overflow, which is exactly
+     what made an in-flow tooltip vanish. The card is placed against the column's
+     real rectangle, kept inside the screen, and flipped below when there is no
+     room above. Hover and keyboard focus open it on a desktop; a tap opens it on
+     a phone, where hover does not exist. */
   function initActivityChart(scope) {
-    var plot = (scope || document).querySelector(".act-plot");
-    if (!plot || plot.dataset.pnTip === "1") return;
-    plot.dataset.pnTip = "1";
-    plot.addEventListener("click", function (event) {
-      var col = event.target.closest(".act-col");
-      if (!col) return;
-      var open = col.classList.contains("is-open");
-      plot.querySelectorAll(".act-col.is-open").forEach(function (other) {
-        other.classList.remove("is-open");
-      });
-      if (!open) col.classList.add("is-open");
+    var root = scope || document;
+    var plot = root.querySelector(".act-plot");
+    var tip = root.querySelector("[data-act-tip]");
+    if (!plot || !tip) return;
+    if (tip.dataset.pnTip === "1") return;
+    tip.dataset.pnTip = "1";
+
+    var tipCount = tip.querySelector("[data-act-tip-count]");
+    var tipDay = tip.querySelector("[data-act-tip-day]");
+    var current = null;
+
+    function place(col) {
+      var box = col.getBoundingClientRect();
+      var gap = 12;
+      var width = tip.offsetWidth;
+      var height = tip.offsetHeight;
+      var center = box.left + box.width / 2;
+      var left = center - width / 2;
+      var maxLeft = Math.max(gap, window.innerWidth - width - gap);
+      left = Math.min(Math.max(left, gap), maxLeft);
+
+      var above = box.top - height - gap;
+      var below = above < gap;
+      var top = below ? box.bottom + gap : above;
+
+      tip.style.left = Math.round(left) + "px";
+      tip.style.top = Math.round(top) + "px";
+      tip.classList.toggle("is-below", below);
+      /* The arrow keeps pointing at the column even when the card is nudged. */
+      var arrow = Math.min(Math.max(center - left, 16), width - 16);
+      tip.style.setProperty("--act-arrow", Math.round(arrow) + "px");
+    }
+
+    function show(col) {
+      if (current === col) {
+        place(col);
+        return;
+      }
+      hide();
+      current = col;
+      tipCount.textContent = col.getAttribute("data-act-count") || "";
+      tipDay.textContent = col.getAttribute("data-act-day") || "";
+      col.classList.add("is-open");
+      tip.classList.add("is-on");
+      tip.setAttribute("aria-hidden", "false");
+      place(col);
+    }
+
+    function hide() {
+      if (current) current.classList.remove("is-open");
+      current = null;
+      tip.classList.remove("is-on", "is-below");
+      tip.setAttribute("aria-hidden", "true");
+    }
+
+    function columnOf(event) {
+      return event.target.closest(".act-col");
+    }
+
+    plot.addEventListener("pointerover", function (event) {
+      if (event.pointerType === "touch") return;
+      var col = columnOf(event);
+      if (col) show(col);
     });
-    document.addEventListener("click", function (event) {
-      if (plot.contains(event.target)) return;
-      plot.querySelectorAll(".act-col.is-open").forEach(function (col) {
-        col.classList.remove("is-open");
-      });
+    plot.addEventListener("pointerleave", hide);
+    plot.addEventListener("focusin", function (event) {
+      var col = columnOf(event);
+      if (col) show(col);
+    });
+    plot.addEventListener("focusout", hide);
+    plot.addEventListener("click", function (event) {
+      var col = columnOf(event);
+      if (!col) return;
+      if (current === col && col.classList.contains("is-open")) hide();
+      else show(col);
     });
     plot.addEventListener("keydown", function (event) {
-      if (event.key !== "Escape") return;
-      plot.querySelectorAll(".act-col.is-open").forEach(function (col) {
-        col.classList.remove("is-open");
-      });
+      if (event.key === "Escape") hide();
+    });
+    document.addEventListener("pointerdown", function (event) {
+      if (plot.contains(event.target) || tip.contains(event.target)) return;
+      hide();
+    });
+    window.addEventListener("scroll", function () {
+      if (current) place(current);
+    }, true);
+    window.addEventListener("resize", function () {
+      if (current) place(current);
     });
   }
 

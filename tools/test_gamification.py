@@ -476,10 +476,21 @@ class ActivityPageTest(unittest.TestCase):
         self.assertIn("act-tip__count", self.page)
         self.assertIn("act-tip__day", self.page)
         self.assertIn('role="tooltip"', self.page)
+        self.assertIn("data-act-tip", self.page)
         # A tap target has to be a control, not a bare span.
         self.assertIn('class="act-col', self.page)
         self.assertIn('type="button"', self.page)
         self.assertIn("aria-label=", self.page)
+
+    def test_the_tooltip_lives_outside_the_scrolling_chart(self):
+        # The chart clips its overflow, so a tooltip inside it is invisible.
+        self.assertNotIn('class="act-col"><span class="act-col__bar', self.page)
+        chart_start = self.page.index('class="act-chart"')
+        tip_at = self.page.index('data-act-tip')
+        self.assertGreater(tip_at, chart_start)
+        self.assertIn('</div></div></div><div class="act-tip"', self.page)
+        self.assertIn("data-act-count", self.page)
+        self.assertIn("data-act-day", self.page)
 
     def test_the_axis_uses_the_full_day_name(self):
         self.assertIn("$labels[]=ACTIVITY_LABELS[", self.page)
@@ -531,9 +542,9 @@ class ActivityPageTest(unittest.TestCase):
         bar = PANEL_CSS[PANEL_CSS.index("body.is-panel:not(.is-admin) .act-col__bar {"):]
         bar = bar[: bar.index("}")]
         self.assertIn("min-block-size: 0", bar)
-        value = PANEL_CSS[PANEL_CSS.index(".act-col.has-value .act-col__bar { min-block-size"):]
+        value = PANEL_CSS[PANEL_CSS.index(".act-col.has-value .act-col__bar {"):]
         value = value[: value.index("}")]
-        self.assertIn("8px", value)
+        self.assertIn("min-block-size: 10px", value)
 
     def test_the_phone_chart_scrolls_inside_its_own_box(self):
         self.assertIn("act-track", self.page)
@@ -546,18 +557,31 @@ class ActivityPageTest(unittest.TestCase):
         self.assertIn("inline-size: max-content", phone)
         self.assertIn("flex: 0 0 5.25rem", phone)
         self.assertIn("gap: 0.9rem", phone)
-        self.assertIn("padding-block-start: 4.9rem", phone)
+        self.assertNotIn("padding-block-start", phone)
 
     def test_the_tooltip_is_a_styled_card_not_a_browser_title(self):
         tip = PANEL_CSS[PANEL_CSS.index("body.is-panel:not(.is-admin) .act-tip {"):]
         tip = tip[: tip.index("}")]
-        self.assertIn("position: absolute", tip)
+        # A fixed layer escapes the scroller's clip; anything in flow is cut.
+        self.assertIn("position: fixed", tip)
+        self.assertIn("z-index: 95", tip)
         self.assertIn("border-radius", tip)
         self.assertIn("box-shadow", tip)
         self.assertIn("opacity: 0", tip)
-        self.assertIn("body.is-panel:not(.is-admin) .act-col.is-open .act-tip", PANEL_CSS)
+        self.assertIn("body.is-panel:not(.is-admin) .act-tip.is-on", PANEL_CSS)
+        self.assertIn("is-below", PANEL_CSS)
         self.assertIn("initActivityChart", PANEL_JS)
-        self.assertIn("classList.contains(\"is-open\")", PANEL_JS)
+        self.assertIn("getBoundingClientRect", PANEL_JS)
+        self.assertIn("aria-hidden", PANEL_JS)
+
+    def test_the_bars_are_easy_to_see(self):
+        bar = PANEL_CSS[PANEL_CSS.index("body.is-panel:not(.is-admin) .act-col__bar {"):]
+        bar = bar[: bar.index("}")]
+        self.assertIn("max-inline-size: 54px", bar)
+        value = PANEL_CSS[PANEL_CSS.index(".act-col.has-value .act-col__bar {"):]
+        value = value[: value.index("}")]
+        self.assertIn("min-block-size: 10px", value)
+        self.assertIn("box-shadow", PANEL_CSS[PANEL_CSS.index(".act-col.has-value .act-col__bar {"):][:600])
 
     def test_the_breakdown_boxes_are_two_up(self):
         kinds = PANEL_CSS[PANEL_CSS.index(".act-kinds {"):]

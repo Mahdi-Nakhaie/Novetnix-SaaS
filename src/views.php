@@ -1002,10 +1002,14 @@ function panel(string $sub): void {
         $top=max(1,max($week));
         echo '<section class="panel-card act-chart-card"><header class="act-head"><h2>فعالیت هفته</h2><p class="act-caption">ارتفاع هر ستون نشان می‌دهد آن روز چقدر درگیر تمرین بوده‌ای.</p></header>';
         echo '<div class="act-chart"><div class="act-track"><div class="act-plot" role="group" aria-label="فعالیت هر روز هفته؛ مجموع '.fa(array_sum($week)).' کار">';
-        foreach ($week as $i=>$value) echo '<button type="button" class="act-col'.($value>0?' has-value':'').'" aria-label="'.h($labels[$i]).' · '.fa($value).' فعالیت"><span class="act-col__bar" style="height:'.round($value/$top*100).'%"></span><span class="act-tip" role="tooltip"><span class="act-tip__count">'.fa($value).'</span><span class="act-tip__unit">فعالیت</span><span class="act-tip__day">'.h($labels[$i]).'</span></span></button>';
+        // The tooltip cannot live inside the column: the chart scrolls sideways
+        // and clips its overflow, which is what made the tooltip disappear. The
+        // column carries the facts, and one tooltip outside the scroller shows
+        // them, placed by the panel script against the column's real position.
+        foreach ($week as $i=>$value) echo '<button type="button" class="act-col'.($value>0?' has-value':'').'" data-act-day="'.h($labels[$i]).'" data-act-count="'.fa($value).'" aria-label="'.h($labels[$i]).' · '.fa($value).' فعالیت"><span class="act-col__bar" style="height:'.round($value/$top*100).'%"></span></button>';
         echo '</div><div class="act-axis" aria-hidden="true">';
         foreach ($labels as $label) echo '<small class="act-col__label">'.h($label).'</small>';
-        echo '</div></div></div><p class="act-foot">یک روز فقط وقتی فعال شمرده می‌شود که دست‌کم یک کار واقعی در آن ثبت شده باشد؛ بازدید صفحه حساب نمی‌شود.</p></section>';
+        echo '</div></div></div><div class="act-tip" data-act-tip role="tooltip" aria-hidden="true"><span class="act-tip__count" data-act-tip-count></span><span class="act-tip__unit">فعالیت</span><span class="act-tip__day" data-act-tip-day></span></div><p class="act-foot">یک روز فقط وقتی فعال شمرده می‌شود که دست‌کم یک کار واقعی در آن ثبت شده باشد؛ بازدید صفحه حساب نمی‌شود.</p></section>';
         echo '<section class="panel-card act-kinds-card"><header class="act-head"><h2>شکست فعالیت</h2><p class="act-caption">هر کار واقعی که در حساب تو ثبت شده، در یکی از این چهار دسته شمرده می‌شود.</p></header><div class="act-kinds">';
         foreach ($kinds as [$table,$label,$hint,$icon]) echo '<div class="act-kind"><span class="act-kind__icon" aria-hidden="true">'.panel_icon($icon,20).'</span><span class="act-kind__label">'.h($label).'</span><strong class="act-kind__value">'.fa($counts[$table]).'</strong><small class="act-kind__hint">'.h($hint).'</small></div>';
         echo '</div></section>';
