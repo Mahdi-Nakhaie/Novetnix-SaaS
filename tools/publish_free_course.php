@@ -16,7 +16,8 @@ try {
     // The six-session outline and its quizzes live in one place: seed_ai_foundations().
     seed_ai_foundations();
     $database->commit();
-    fwrite(STDOUT,"Free course published with six lessons and quizzes.\n");
+    $published=(int)q("SELECT COUNT(*) FROM lessons l JOIN courses c ON c.id=l.course_id WHERE c.slug=? AND l.status=? ", [FREE_COURSE_SLUG,'published'])->fetchColumn();
+    fwrite(STDOUT,"Free course published with {$published} lessons and quizzes.\n");
 } catch (Throwable $error) {
     if ($database->inTransaction()) $database->rollBack();
     throw $error;
