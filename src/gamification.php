@@ -27,7 +27,7 @@ const GAMIFICATION_COMEBACK_DAYS = 7;
 const ACHIEVEMENTS = [
     ['key'=>'first-spark','title'=>'اولین جرقه','description'=>'هر مسیر بزرگ با یک قدم شروع می‌شود؛ اولین قدمت را همین حالا بردار.','criteria'=>'تکمیل موفق ۱ درس','icon'=>'spark','xp'=>30,'metric'=>'lessons','goal'=>1,'tone'=>'purple'],
     ['key'=>'knowledge-hunter','title'=>'شکارچی دانش','description'=>'پنج درس آموزشی را پشت سر بگذار و مهارتت را ارتقا بده.','criteria'=>'تکمیل موفق ۵ درس','icon'=>'route','xp'=>60,'metric'=>'lessons','goal'=>5,'tone'=>'purple'],
-    ['key'=>'night-coder','title'=>'شب‌زنده‌دار کدها','description'=>'وقتی شهر خواب است، تو در حال ساختن آینده‌ات هستی.','criteria'=>'یک فعالیت آموزشی معتبر بین ۰۰:۰۰ تا ۰۶:۰۰','icon'=>'moon','xp'=>30,'metric'=>'night_owl','goal'=>1,'tone'=>'purple'],
+    ['key'=>'night-coder','title'=>'شب‌زنده‌دار کدها','description'=>'وقتی شهر خواب است، تو در حال ساختن آینده‌ات هستی.','criteria'=>'یک فعالیت آموزشی معتبر بین ۰۰:۰۰ تا ۰۶:۰۰','icon'=>'snippets','xp'=>30,'metric'=>'night_owl','goal'=>1,'tone'=>'purple'],
     ['key'=>'little-architect','title'=>'معمار کوچک','description'=>'ایده‌هایت را از ذهنت بیرون بیاور و اولین سازهٔ کدیت را بساز.','criteria'=>'ساخت ۱ پروژه در میزکار','icon'=>'folder','xp'=>70,'metric'=>'projects_created','goal'=>1,'tone'=>'purple'],
     ['key'=>'real-builder','title'=>'سازندهٔ واقعی','description'=>'نوشتن کد یک چیز است؛ به کار انداختنش چیز دیگری.','criteria'=>'۱ پروژه با اجرای موفق در سرور','icon'=>'terminal','xp'=>100,'metric'=>'projects_ran','goal'=>1,'tone'=>'gold'],
     ['key'=>'pro-builder','title'=>'پروژه‌ساز حرفه‌ای','description'=>'از ساختن یک پروژه به ساختن یک نمونه‌کار برس.','criteria'=>'۵ پروژه با اجرای موفق در سرور','icon'=>'layers','xp'=>200,'metric'=>'projects_ran','goal'=>5,'tone'=>'gold'],

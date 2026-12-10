@@ -293,7 +293,27 @@ class PageTest(unittest.TestCase):
         self.assertIn("panel_head('پیشرفت من'", VIEWS)
 
     def test_each_reward_is_claimed_once(self):
-        self.assertIn("دستاوردها یک‌بار پاداش می‌دهند.", VIEWS)
+        # The rule is enforced by the server, so repeating it as a footnote on
+        # the page was only noise; the claim endpoint still refuses a repeat.
+        self.assertNotIn("دستاوردها یک‌بار پاداش می‌دهند.", VIEWS)
+        self.assertIn("already", PANEL_JS)
+
+    def test_the_achievements_page_carries_only_its_title(self):
+        self.assertNotIn("معیار تکمیل هر دستاورد در سرور بررسی می‌شود", VIEWS)
+        self.assertIn("panel_head('دستاوردهای من','','panel-heading--gm')", VIEWS)
+
+    def test_the_switch_links_do_not_repeat_the_figures(self):
+        switch = body(VIEWS, "gamification_switch")
+        self.assertNotIn("data-gm-switch-achievements", switch)
+        self.assertNotIn("data-gm-switch-xp", switch)
+        self.assertNotIn("data-gm-switch-achievements", PANEL_JS)
+
+    def test_the_ready_strip_is_one_sentence_in_a_card(self):
+        function = body(VIEWS, "gamification_page")
+        self.assertIn("gm-ready__icon", function)
+        self.assertIn("gm-ready__copy", function)
+        self.assertIn(".gm-ready__copy {", PANEL_CSS)
+        self.assertIn("overflow-wrap: anywhere", PANEL_CSS)
 
     def test_a_chart_without_data_says_so_instead_of_drawing_zeroes(self):
         function = body(VIEWS, "gamification_trend")
@@ -320,8 +340,11 @@ class PageTest(unittest.TestCase):
             self.assertIn(selector, PANEL_CSS, selector)
 
     def test_the_new_icons_exist(self):
-        for icon in ("bell", "moon", "flame", "book", "shield", "target", "trophy", "layers"):
+        for icon in ("bell", "snippets", "flame", "book", "shield", "target", "trophy", "layers"):
             self.assertIn(f"'{icon}'=>'", ICONS)
+
+    def test_the_night_owl_is_a_code_icon_not_a_moon(self):
+        self.assertIn("'icon'=>'snippets','xp'=>30,'metric'=>'night_owl'", GAMIFICATION)
 
 
 class TypographyAndHoverTest(unittest.TestCase):
@@ -390,7 +413,7 @@ class PhoneWidthTest(unittest.TestCase):
         self.block = PANEL_CSS[PANEL_CSS.index("Phone width guard"):]
 
     def test_the_document_cannot_be_pulled_sideways(self):
-        self.assertIn("overflow-x: hidden", self.block)
+        self.assertIn("overflow-x: clip", self.block)
         self.assertIn("max-inline-size: 100%", self.block)
 
     def test_the_drawer_rides_the_edge_it_opens_from(self):
@@ -420,6 +443,41 @@ class PhoneWidthTest(unittest.TestCase):
         self.assertIn(".pn-notif__copy strong { font-size: 1.06rem; line-height: 1.7; }", self.block)
         self.assertIn(".pn-notif__copy span { font-size: 1rem; line-height: 1.85; }", self.block)
         self.assertIn(".pn-notif__head strong { font-size: 1.2rem; }", self.block)
+
+
+class AchievementsPhoneTest(unittest.TestCase):
+    """The achievements page on a phone: one centered title, a single swipeable
+    row of filters, a ready strip that reads as one sentence, and no card wide
+    enough to drag the page sideways."""
+
+    def setUp(self):
+        self.filters = PANEL_CSS[PANEL_CSS.index(".gm-filters {"):]
+        self.filters = self.filters[: self.filters.index("}")]
+        self.grid = PANEL_CSS[PANEL_CSS.index(".gm-grid {"):]
+        self.grid = self.grid[: self.grid.index("}")]
+
+    def test_the_filters_are_one_scrollable_row(self):
+        self.assertIn("flex-wrap: nowrap", self.filters)
+        self.assertIn("overflow-x: auto", self.filters)
+        self.assertIn("scroll-snap-type: x proximity", self.filters)
+        self.assertIn("overscroll-behavior-inline: contain", self.filters)
+        self.assertIn("flex: 0 0 auto", PANEL_CSS)
+        self.assertIn("white-space: nowrap", PANEL_CSS)
+
+    def test_the_cards_fit_the_column_rather_than_widening_it(self):
+        self.assertIn("minmax(min(100%, 285px), 1fr)", self.grid)
+        self.assertIn("min-width: 0", self.grid)
+
+    def test_the_page_title_is_centered_on_a_phone(self):
+        block = PANEL_CSS[PANEL_CSS.index("Achievements on a phone"):]
+        self.assertIn("body.is-panel:not(.is-admin) .panel-heading--gm h1 { text-align: center; }", block)
+
+    def test_the_ready_strip_stays_one_paragraph(self):
+        self.assertIn(".gm-ready__copy {", PANEL_CSS)
+        self.assertIn("overflow-wrap: anywhere", PANEL_CSS)
+        ready = PANEL_CSS[PANEL_CSS.index(".gm-ready {"):]
+        ready = ready[: ready.index("}")]
+        self.assertIn("align-items: flex-start", ready)
 
 
 if __name__ == "__main__":

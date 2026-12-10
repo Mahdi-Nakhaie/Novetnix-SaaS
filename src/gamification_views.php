@@ -125,8 +125,8 @@ function gamification_notification_icon(string $kind): string {
    content underneath. */
 function gamification_switch(string $active,array $summary): void {
     echo '<nav class="gm-jump" aria-label="بخش‌های صفحه">'
-        .'<a href="'.h(url('dashboard/gamification')).'"'.($active==='achievements'?' aria-current="page"':'').'>'.panel_icon('award',16).' دستاوردهای من <span data-gm-switch-achievements>'.fa($summary['achievements']).' از '.fa($summary['achievements_total']).'</span></a>'
-        .'<a href="'.h(url('dashboard/gamification/progress')).'"'.($active==='progress'?' aria-current="page"':'').'>'.panel_icon('chart',16).' پیشرفت من <span data-gm-switch-xp>'.gamification_number($summary['xp']).' XP</span></a>'
+        .'<a href="'.h(url('dashboard/gamification')).'"'.($active==='achievements'?' aria-current="page"':'').'>'.panel_icon('award',16).'<span>دستاوردهای من</span></a>'
+        .'<a href="'.h(url('dashboard/gamification/progress')).'"'.($active==='progress'?' aria-current="page"':'').'>'.panel_icon('chart',16).'<span>پیشرفت من</span></a>'
         .'</nav>';
 }
 
@@ -134,7 +134,7 @@ function gamification_page(int $userId): void {
     $summary=learner_progress_summary($userId);
     $cards=learner_achievements($userId);
 
-    panel_head('دستاوردهای من','معیار تکمیل هر دستاورد در سرور بررسی می‌شود؛ فقط دستاوردی که واقعاً کامل شده باشد پاداش می‌گیرد.');
+    panel_head('دستاوردهای من','','panel-heading--gm');
     echo '<div class="gm" data-gm-page data-gm-endpoint="'.h(url('achievements/claim')).'" data-gm-csrf="'.h(csrf()).'">';
     gamification_switch('achievements',$summary);
 
@@ -142,7 +142,7 @@ function gamification_page(int $userId): void {
     foreach ($cards as $card) $counts[(string)$card['status']]++;
     echo '<section class="gm-section" aria-label="دستاوردها">';
     if ($counts['claimable']>0) {
-        echo '<p class="gm-ready" role="status">'.panel_icon('spark',16).' <strong>'.fa($counts['claimable']).' دستاورد آمادهٔ دریافت است.</strong> پاداششان را از همین کارت‌ها بگیر.</p>';
+        echo '<div class="gm-ready" role="status"><span class="gm-ready__icon" aria-hidden="true">'.panel_icon('spark',18).'</span><p class="gm-ready__copy"><strong>'.fa($counts['claimable']).' دستاورد آمادهٔ دریافت است.</strong> پاداششان را از همین کارت‌ها بگیر.</p></div>';
     }
     $filters=[['all','همهٔ دستاوردها',$counts['all']],['claimable','آمادهٔ دریافت',$counts['claimable']],['in_progress','در حال پیشرفت',$counts['in_progress']],['claimed','تکمیل‌شده',$counts['claimed']],['locked','قفل‌شده',$counts['locked']]];
     echo '<div class="gm-filters" role="group" aria-label="فیلتر دستاوردها" data-gm-filters>';
@@ -153,7 +153,6 @@ function gamification_page(int $userId): void {
     foreach ($cards as $card) gamification_card($card);
     echo '</div>';
     echo '<div class="gm-empty" data-gm-empty hidden>'.panel_icon('award',22).'<strong>دستاوردی با این فیلتر نیست</strong><p>فیلتر را پاک کن تا همهٔ دستاوردها را ببینی.</p><button type="button" class="pn-btn pn-btn--ghost" data-gm-filter-reset>نمایش همه</button></div>';
-    echo '<p class="gm-note">دستاوردها یک‌بار پاداش می‌دهند.</p>';
     echo '</section></div>';
 }
 

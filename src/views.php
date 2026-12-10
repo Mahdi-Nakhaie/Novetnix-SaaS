@@ -641,7 +641,7 @@ function home(array $courses): void {
     echo '<section class="section container"><div class="section-header"><span class="eyebrow">پلن‌های Noventix</span><h2>پلن مناسب مسیرت</h2><p>دو پلن ساده: رایگان برای شروع و پرو برای کار جدی؛ هر کدام با منابع اجرا و سقف پروژهٔ خودش.</p></div>'; upcoming_plan_cards(); echo '<div class="home-plans-link">'; linkto('courses#plans','مشاهدهٔ امکانات پلن‌ها','btn btn-outline'); echo '</div></section>';
     echo '<section class="section container"><div class="cta-panel"><span class="eyebrow">آینده از همین قدم شروع می‌شود</span><h2>پروژه بعدی‌ات منتظر توست.</h2><p>مسیرت را انتخاب کن، یاد بگیر و چیزی بساز که بتوانی به آن افتخار کنی.</p>'; linkto('login','رایگان شروع کن ←','btn btn-light'); echo '</div></section></main>';
 }
-function panel_head(string $title,string $sub,string $variant=''): void { echo '<div class="panel-heading'.($variant!==''?' '.h($variant):'').'"><h1>'.h($title).'</h1><p>'.h($sub).'</p></div>'; }
+function panel_head(string $title,string $sub,string $variant=''): void { echo '<div class="panel-heading'.($variant!==''?' '.h($variant):'').'"><h1>'.h($title).'</h1>'.($sub!==''?'<p>'.h($sub).'</p>':'').'</div>'; }
 function course_workspace_duration(?int $minutes): string { return $minutes===null ? 'مدت ثبت نشده' : fa($minutes).' دقیقه'; }
 function course_workspace_lesson_link(string $slug,array $lesson): string { return h(url('dashboard/course/'.$slug.'?lesson='.(int)$lesson['id'])); }
 

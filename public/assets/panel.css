@@ -6652,12 +6652,15 @@ body.is-panel:not(.is-admin) .pn-top-meta {
   display: flex;
   flex-direction: column;
   gap: 1.75rem;
+  min-inline-size: 0;
+  max-inline-size: 100%;
 }
 
 .gm-jump {
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
+  min-width: 0;
 }
 
 .gm-jump a {
@@ -6676,7 +6679,7 @@ body.is-panel:not(.is-admin) .pn-top-meta {
   transition: border-color 0.18s ease, color 0.18s ease, background-color 0.18s ease;
 }
 
-.gm-jump a span { color: var(--pn-muted); font-weight: 600; }
+.gm-jump a span { min-width: 0; }
 .gm-jump a:hover,
 .gm-jump a:focus-visible { border-color: var(--pn-brand); color: var(--pn-brand); background: var(--pn-brand-soft); }
 
@@ -6689,35 +6692,68 @@ body.is-panel:not(.is-admin) .pn-top-meta {
   font-weight: 800;
 }
 
-.gm-section { display: flex; flex-direction: column; gap: 1.1rem; }
+.gm-section { display: flex; flex-direction: column; gap: 1.1rem; min-width: 0; }
 
+/* The "ready to collect" line is a card of its own: the icon sits in its own
+   block and the whole sentence is one paragraph, so it wraps as one sentence
+   instead of breaking into separate boxes with gaps between them. */
 .gm-ready {
   display: flex;
-  align-items: center;
-  gap: 0.5rem;
+  align-items: flex-start;
+  gap: 0.7rem;
   margin: 0;
-  padding: 0.75rem 1rem;
+  padding: 0.9rem 1rem;
   border: 1px solid var(--nv-gold-line);
   border-radius: var(--pn-radius-sm);
   background: var(--pn-gold-soft);
   color: var(--nv-gold-on);
+}
+
+.gm-ready__icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  inline-size: 34px;
+  block-size: 34px;
+  border-radius: 10px;
+  background: #ffffff;
+  color: var(--nv-gold-strong);
+}
+
+.gm-ready__copy {
+  margin: 0;
+  min-inline-size: 0;
   font-size: var(--pn-text-micro);
   font-weight: 600;
-  line-height: 1.8;
+  line-height: 1.85;
+  overflow-wrap: anywhere;
 }
 
 .gm-ready strong { font-weight: 800; }
 
+/* One row of filters that scrolls sideways instead of stacking. The row is the
+   only thing that scrolls: the page itself never gains a second scrollbar. */
 .gm-filters {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: 0.45rem;
+  max-inline-size: 100%;
+  padding-block-end: 0.25rem;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
 }
+
+.gm-filters::-webkit-scrollbar { display: none; }
 
 .gm-filter {
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
+  flex: 0 0 auto;
+  scroll-snap-align: start;
   min-height: 44px;
   padding: 0.4rem 0.85rem;
   border: 1px solid var(--pn-line);
@@ -6727,6 +6763,7 @@ body.is-panel:not(.is-admin) .pn-top-meta {
   font-family: inherit;
   font-size: var(--gm-note);
   font-weight: 700;
+  white-space: nowrap;
   cursor: pointer;
   transition: border-color 0.18s ease, color 0.18s ease, background-color 0.18s ease;
 }
@@ -6755,8 +6792,9 @@ body.is-panel:not(.is-admin) .pn-top-meta {
 
 .gm-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(285px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 285px), 1fr));
   gap: 1rem;
+  min-width: 0;
 }
 
 /* --- Achievement card ---------------------------------------------------- */
@@ -6777,6 +6815,7 @@ body.is-panel:not(.is-admin) .pn-top-meta {
   border-radius: var(--pn-radius);
   background: var(--pn-surface);
   overflow: hidden;
+  min-inline-size: 0;
   transition: transform 0.2s var(--pn-ease), box-shadow 0.2s var(--pn-ease), border-color 0.2s ease, background-color 0.2s ease;
 }
 
@@ -7497,7 +7536,7 @@ body.is-panel:not(.is-admin) .pn-chip {
   border-radius: 7px;
   background: var(--nv-surface-2);
   color: var(--nv-text-muted);
-  font-size: 0.78rem;
+  font-size: 0.8125rem;
   font-weight: 800;
   white-space: nowrap;
 }
@@ -7560,7 +7599,7 @@ body.is-panel:not(.is-admin) .pn-community__empty-btn { display: inline-flex; al
    ========================================================================== */
 body.is-panel:not(.is-admin) {
   --pn-bar-h: 68px;
-  overflow-x: hidden;
+  overflow-x: clip;
   max-inline-size: 100%;
 }
 
@@ -7666,4 +7705,29 @@ body.is-panel:not(.is-admin) .panel-content > * { min-inline-size: 0; max-inline
   body.is-panel:not(.is-admin) .pn-top-actions { gap: 0.4rem; }
   body.is-panel:not(.is-admin) .pn-level__badge { padding-inline: 0.55rem; }
   body.is-panel:not(.is-admin) .pn-xp { padding-inline: 0.45rem; }
+}
+
+/* Achievements on a phone: the page title is centered, the five filters are one
+   swipeable row instead of a stack of half-rows, and the ready strip keeps its
+   sentence on one measure. */
+@media (max-width: 760px) {
+  body.is-panel:not(.is-admin) .panel-heading--gm { text-align: center; }
+  body.is-panel:not(.is-admin) .panel-heading--gm h1 { text-align: center; }
+
+  body.is-panel:not(.is-admin) .gm-jump a { flex: 1 1 0; justify-content: center; min-inline-size: 0; padding-inline: 0.6rem; }
+
+  body.is-panel:not(.is-admin) .gm-filters {
+    margin-inline: -0.15rem;
+    padding-inline: 0.15rem 0.15rem;
+    scroll-padding-inline-start: 0.15rem;
+  }
+
+  body.is-panel:not(.is-admin) .gm-filter {
+    min-block-size: 48px;
+    padding-inline: 1rem;
+    font-size: var(--gm-body);
+  }
+
+  body.is-panel:not(.is-admin) .gm-ready__icon { inline-size: 38px; block-size: 38px; }
+  body.is-panel:not(.is-admin) .gm-ready__copy { font-size: 1.05rem; line-height: 1.9; }
 }
