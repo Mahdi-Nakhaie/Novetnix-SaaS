@@ -416,7 +416,7 @@ ok(str_contains($txHtml,'name="kind"'),'the kind filter is rendered');
 ok(str_contains($txHtml,'name="gateway"'),'the gateway filter is rendered');
 ok(str_contains($txHtml,'name="min"'),'the amount filter is rendered');
 ok(str_contains($txHtml,'href="/admin/revenue/'.$proPaid.'"'),'a transaction links to its detail page');
-ok(str_contains($txHtml,'درگاه آزمایشی'),'the gateway is named');
+ok(str_contains($txHtml,'درگاه داخلی'),'the gateway is named');
 
 ob_start(); admin_page_transaction_detail($owner,$mixedPaid,[]); $detailHtml=ob_get_clean();
 ok(str_contains($detailHtml,'اطلاعات تراکنش'),'the transaction detail renders its facts');

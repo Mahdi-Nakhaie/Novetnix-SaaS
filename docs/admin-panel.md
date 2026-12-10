@@ -228,7 +228,7 @@ tools/tests/run.sh admin-users admin-users-http admin-panel admin-panel-http adm
   `subscription_id`, `cart_json`, `created_at`, `paid_at`, `verify_code`.
 - `subscriptions`: `plan`, `status` (`active|expired`)، `starts_at`, `expires_at`.
 - `course_purchases`: خرید مادام‌العمر دوره، متصل به سفارش.
-- درگاه: زرین‌پال یا درگاه آزمایشی؛ از پیشوند `authority` تشخیص داده می‌شود
+- درگاه: زرین‌پال یا درگاه داخلی؛ از پیشوند `authority` تشخیص داده می‌شود
   (`S` = آزمایشی، `A` = زرین‌پال، خالی = بدون درگاه). هیچ توکن یا کلیدی در
   جدول‌ها ذخیره نمی‌شود و در صفحه‌ها نمایش داده نمی‌شود.
 

@@ -3,10 +3,10 @@ declare(strict_types=1);
 
 class PaymentError extends RuntimeException {}
 
-// The sandbox gateway is a local, self-hosted checkout page. It never charges
-// anything and never grants access on its own: the learner must press "پرداخت
-// آزمایشی" and the order is then verified through the same server-side path as
-// a real gateway callback. It is only used when no real gateway is configured.
+// The local gateway is a self-hosted checkout page. It never charges anything
+// and never grants access on its own: the learner must press the pay button and
+// the order is then verified through the same server-side path as a real
+// gateway callback. It is only used when no real gateway is configured.
 function payment_sandbox_enabled(): bool {
     return !payment_ready() && (string)config_value('PAYMENT_SANDBOX','1')==='1';
 }
@@ -139,11 +139,11 @@ function payment_sandbox_page(string $authority): void {
     if ($order['status']==='paid') { flash('این سفارش قبلاً پرداخت شده است.'); redirect('dashboard/payment-history'); }
     $items=($order['plan'] ?? '')==='cart' ? (json_decode((string)($order['cart_json'] ?? ''),true) ?: []) : [];
     $title=($order['plan'] ?? '')==='cart' ? 'سبد خرید Noventix' : 'اشتراک '.PLANS[$order['plan']]['name'];
-    head_page('درگاه پرداخت آزمایشی','صفحهٔ پرداخت آزمایشی Noventix؛ هیچ مبلغی از حساب شما کسر نمی‌شود.'); notice();
-    echo '<main class="auth-page"><div class="auth-shell"><section class="auth-card sandbox-gateway"><span class="eyebrow">درگاه پرداخت آزمایشی</span><h1>'.$title.'</h1><p class="muted">این صفحه یک درگاه آزمایشی است؛ هیچ پرداخت واقعی انجام نمی‌شود و مبلغی از حساب شما کسر نمی‌شود.</p><div class="sandbox-summary"><div><span>مبلغ قابل پرداخت</span><strong>'.money(intdiv((int)$order['amount_rial'],10)).'</strong></div><div><span>شمارهٔ سفارش</span><strong dir="ltr">'.h((string)$order['id']).'</strong></div><div><span>وضعیت</span><strong>در انتظار پرداخت</strong></div></div>';
+    head_page('پرداخت سفارش','صفحهٔ پرداخت امن Noventix برای تکمیل سفارش و فعال‌سازی دسترسی.'); notice();
+    echo '<main class="auth-page"><div class="auth-shell"><section class="auth-card sandbox-gateway"><span class="eyebrow">درگاه پرداخت</span><h1>'.$title.'</h1><p class="muted">مبلغ سفارش را بررسی کن و برای فعال‌سازی دسترسی، پرداخت را تأیید کن.</p><div class="sandbox-summary"><div><span>مبلغ قابل پرداخت</span><strong>'.money(intdiv((int)$order['amount_rial'],10)).'</strong></div><div><span>شمارهٔ سفارش</span><strong dir="ltr">'.h((string)$order['id']).'</strong></div><div><span>وضعیت</span><strong>در انتظار پرداخت</strong></div></div>';
     if ($items) { echo '<ul class="sandbox-items">'; foreach ($items as $item) echo '<li><span>'.h((string)($item['title'] ?? '')).'</span><strong>'.money((int)($item['price'] ?? 0)).'</strong></li>'; echo '</ul>'; }
     form_start('payment/sandbox/confirm','stack-form');
-    echo '<input type="hidden" name="authority" value="'.h($authority).'"><button class="btn btn-primary">پرداخت آزمایشی</button></form>';
+    echo '<input type="hidden" name="authority" value="'.h($authority).'"><button class="btn btn-primary">پرداخت و فعال‌سازی دسترسی</button></form>';
     form_start('payment/sandbox/cancel','stack-form');
     echo '<input type="hidden" name="authority" value="'.h($authority).'"><button class="btn btn-outline">انصراف از پرداخت</button></form>';
     echo '</section></div></main>'; foot_page();
@@ -154,14 +154,14 @@ function payment_sandbox_confirm(array $u): never {
     if (!$order || !str_starts_with($authority,'S')) { http_response_code(404); exit('سفارش پیدا نشد.'); }
     if ($order['status']==='paid') { flash('این سفارش قبلاً پرداخت شده است.'); redirect('dashboard/payment-history'); }
     $paid=payment_verify_order($order);
-    flash($paid?'پرداخت آزمایشی تأیید شد و دسترسی فعال شد.':'پرداخت آزمایشی تأیید نشد.','success');
+    flash($paid?'پرداخت تأیید شد و دسترسی فعال شد.':'پرداخت تأیید نشد.','success');
     redirect('dashboard/payment-history');
 }
 function payment_sandbox_cancel(array $u): never {
     $authority=(string)($_POST['authority'] ?? '');
     $order=q('SELECT * FROM payment_orders WHERE authority=? AND user_id=?',[$authority,(int)$u['id']])->fetch();
     if ($order && $order['status']!=='paid') q("UPDATE payment_orders SET status='cancelled' WHERE id=?",[$order['id']]);
-    flash('پرداخت لغو شد و مبلغی به حساب شما اضافه نشد.','error');
+    flash('پرداخت لغو شد و سفارش بسته شد.','error');
     redirect(($order['plan'] ?? '')==='cart'?'cart':'dashboard/subscription');
 }
 function payment_callback(): never {
@@ -169,7 +169,7 @@ function payment_callback(): never {
     if (!is_string($authority) || !payment_authority($authority)) { http_response_code(400); exit('شناسه پرداخت معتبر نیست.'); }
     $order=q('SELECT * FROM payment_orders WHERE authority=?',[$authority])->fetch();
     if (!$order) { http_response_code(404); exit('پرداخت پیدا نشد.'); }
-    if (strtoupper((string)($_GET['Status'] ?? ''))!=='OK') { q("UPDATE payment_orders SET status='cancelled' WHERE id=? AND status<>'paid'",[$order['id']]); flash('پرداخت لغو شد و مبلغی به حساب شما اضافه نشد.','error'); redirect(($order['plan'] ?? '')==='cart'?'cart':'dashboard/subscription'); }
+    if (strtoupper((string)($_GET['Status'] ?? ''))!=='OK') { q("UPDATE payment_orders SET status='cancelled' WHERE id=? AND status<>'paid'",[$order['id']]); flash('پرداخت لغو شد و سفارش بسته شد.','error'); redirect(($order['plan'] ?? '')==='cart'?'cart':'dashboard/subscription'); }
     try { $paid=payment_verify_order($order); $message=$paid?'پرداخت تأیید شد و دسترسی خریداری‌شده فعال شد.':'پرداخت تأیید نشد. اگر مبلغی کسر شده، تاریخچه پرداخت را بررسی کنید.'; }
     catch (PaymentError $e) { $message=$e->getMessage(); }
     flash($message,isset($paid)&&$paid?'success':'error'); redirect('dashboard/payment-history');
@@ -178,7 +178,6 @@ function payment_checkout(): void {
     global $plan;
     $ready=payment_available();
     echo '<div class="sub-hero"><div><span class="eyebrow">اشتراک Noventix</span><h1>پلن مناسب مسیرت را انتخاب کن</h1><p>هر پلن دسترسی به بخشی از محتوای منتشرشده را باز می‌کند. اشتراک '.h(plan_period_phrase()).' است و پس از تأیید پرداخت فعال می‌شود.</p></div><div class="sub-current"><span>پلن فعلی</span><strong>'.h(PLANS[$plan]['name']).'</strong></div></div>';
-    if (payment_sandbox_enabled()) echo '<div class="sub-notice" role="status"><strong>پرداخت در حالت آزمایشی است.</strong><span>درگاه واقعی هنوز تنظیم نشده؛ خریدها از صفحهٔ پرداخت آزمایشی عبور می‌کنند و هیچ مبلغی از حساب شما کسر نمی‌شود.</span></div>';
     // Both plans are shown, Free first. Free is the base every account starts
     // on, so it is not for sale: its card states the plan and marks itself as
     // the current one when it is, instead of offering a purchase that does not
@@ -264,12 +263,17 @@ function course_product_price(array $course): int {
         default => 9900000,
     };
 }
-function cart_catalog(): array {
+/* The cart holds courses and nothing else: a plan's button opens the checkout
+ * directly, so a subscription is never reviewed beside a course and never waits
+ * in a basket. $withPlans exists only to re-price an order that was stored
+ * before that rule, so an older pending cart can still be verified. */
+function cart_catalog(bool $withPlans=false): array {
     $items=[];
     foreach (q("SELECT slug,title,description FROM courses WHERE status='published' ORDER BY id")->fetchAll() as $course) {
-        $items['course:'.$course['slug']]=['key'=>'course:'.$course['slug'],'type'=>'course','slug'=>$course['slug'],'title'=>$course['title'],'description'=>$course['description'],'price'=>course_product_price($course)];
+        $slug=(string)$course['slug'];
+        $items['course:'.$slug]=['key'=>'course:'.$slug,'type'=>'course','slug'=>$slug,'title'=>$course['title'],'description'=>$course['description'],'price'=>course_product_price($course),'cover'=>COURSE_PROFILES[$slug]['cover'] ?? null];
     }
-    foreach (PLANS as $key=>$plan) if ($key!=='free' && $plan['price']>0 && plan_is_purchasable($key)) $items['plan:'.$key]=['key'=>'plan:'.$key,'type'=>'plan','slug'=>$key,'title'=>'پلن '.$plan['name'],'description'=>$plan['summary'],'price'=>(int)$plan['price']];
+    if ($withPlans) foreach (PLANS as $key=>$plan) if ($key!=='free' && (int)$plan['price']>0) $items['plan:'.$key]=['key'=>'plan:'.$key,'type'=>'plan','slug'=>$key,'title'=>'پلن '.$plan['name'],'description'=>$plan['summary'],'price'=>(int)$plan['price'],'cover'=>null];
     return $items;
 }
 function cart_items(): array {
@@ -279,6 +283,9 @@ function cart_items(): array {
 }
 function cart_total(array $items): int { return array_sum(array_column($items,'price')); }
 function cart_add(string $key): never {
+    // A plan is bought from its own card, straight into the gateway; a request
+    // that tries to put one in the basket is sent to the plan section instead.
+    if (str_starts_with($key,'plan:')) { flash('پلن‌ها مستقیم از صفحهٔ اشتراک خریداری می‌شوند و به سبد خرید اضافه نمی‌شوند.','error'); redirect('courses#plans'); }
     $catalog=cart_catalog();
     if (!isset($catalog[$key])) { flash('این محصول دیگر در دسترس نیست.','error'); redirect('cart'); }
     $u=user();
@@ -293,8 +300,6 @@ function payment_cart_start(array $u): never {
     if (!COMMERCE_ENABLED || !payment_available()) { flash('درگاه پرداخت در دسترس نیست؛ مبلغی دریافت نشد.','error'); redirect('cart'); }
     $items=cart_items();
     if (!$items) { flash('سبد خرید شما خالی است.','error'); redirect('cart'); }
-    $planItems=array_filter($items,fn(array $item): bool=>$item['type']==='plan');
-    if (count($planItems)>1) { flash('در هر سفارش فقط یک پلن می‌تواند انتخاب شود.','error'); redirect('cart'); }
     $key=bin2hex(random_bytes(16)); $amount=cart_total($items); $json=json_encode(array_values($items),JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE);
     $pdo=db(); $pdo->beginTransaction();
     try {
@@ -328,7 +333,7 @@ function payment_grant_cart(array $order,array $verification): bool {
         if ($existing==='paid') { $pdo->commit(); return true; }
         // The stored cart is re-priced from the catalog; a course whose price
         // changed since checkout is refused instead of being granted for less.
-        $catalog=cart_catalog(); $plan=null;
+        $catalog=cart_catalog(true); $plan=null;
         foreach ($items as $item) {
             $key=(string)($item['key'] ?? '');
             if (!isset($catalog[$key]) || (int)$catalog[$key]['price']!==(int)($item['price'] ?? -1)) { $pdo->rollBack(); return false; }
@@ -357,19 +362,36 @@ function payment_grant_cart(array $order,array $verification): bool {
 }
 function cart_page(): void {
     $items=cart_items(); $catalog=cart_catalog(); $total=cart_total($items); $available=array_values(array_filter($catalog,fn(array $item): bool=>!isset($items[$item['key']])));
-    echo '<main class="cart-page container section"><div class="cart-heading"><div><span class="eyebrow">سبد انتخاب‌های تو</span><h1>قبل از شروع، انتخابت را مرور کن.</h1><p>دوره‌ها و پلن‌های انتخابی‌ات را یک‌جا ببین. مبلغ نهایی پیش از انتقال به درگاه پرداخت در سمت سرور محاسبه می‌شود.</p></div><div class="cart-heading-mark" aria-hidden="true"><span>۰۱</span><strong>مرور<br>و پرداخت</strong></div></div>';
+    echo '<main class="cart-page container section"><div class="cart-heading"><div><span class="eyebrow">سبد انتخاب‌های تو</span><h1>قبل از شروع، انتخابت را مرور کن.</h1><p>دوره‌های انتخابی‌ات را یک‌جا ببین. مبلغ نهایی پیش از انتقال به درگاه پرداخت در سمت سرور محاسبه می‌شود.</p></div><div class="cart-heading-mark" aria-hidden="true"><span>۰۱</span><strong>مرور<br>و پرداخت</strong></div></div>';
     if (!$items) {
-        echo '<section class="cart-empty" aria-labelledby="cart-empty-title"><div class="cart-empty-mark" aria-hidden="true">＋</div><span class="eyebrow">هنوز چیزی انتخاب نشده</span><h2 id="cart-empty-title">سبدت آمادهٔ اولین انتخاب توست.</h2><p>یک دوره یا پلن مناسب مسیرت را انتخاب کن و یادگیری را هدفمندتر ادامه بده.</p><div class="cart-empty-actions">'; linkto('course/'.FREE_COURSE_SLUG,'شروع با دورهٔ رایگان','btn btn-primary'); linkto('projects','دیدن پروژه‌های عملی','btn btn-outline'); echo '</div></section>';
+        echo '<section class="cart-empty" aria-labelledby="cart-empty-title"><div class="cart-empty-mark" aria-hidden="true">＋</div><span class="eyebrow">هنوز چیزی انتخاب نشده</span><h2 id="cart-empty-title">سبدت آمادهٔ اولین انتخاب توست.</h2><p>یک دورهٔ مناسب مسیرت را انتخاب کن و یادگیری را هدفمندتر ادامه بده.</p><div class="cart-empty-actions">'; linkto('course/'.FREE_COURSE_SLUG,'شروع با دورهٔ رایگان','btn btn-primary'); linkto('projects','دیدن پروژه‌های عملی','btn btn-outline'); echo '</div></section>';
     } else {
-        echo '<div class="cart-layout"><section class="cart-items-card" aria-labelledby="cart-items-title"><div class="cart-card-heading"><div><span class="eyebrow">انتخاب‌های تو</span><h2 id="cart-items-title">اقلام سبد <span>('.fa(count($items)).')</span></h2></div>'; linkto('cart/clear','خالی‌کردن سبد','cart-clear-link'); echo '</div><div class="cart-items">';
+        echo '<div class="cart-layout"><section class="cart-items-card" aria-labelledby="cart-items-title"><div class="cart-card-heading"><div><span class="eyebrow">انتخاب‌های تو</span><h2 id="cart-items-title">دوره‌های سبد <span>('.fa(count($items)).')</span></h2></div>'; linkto('cart/clear','خالی‌کردن سبد','cart-clear-link'); echo '</div><div class="cart-course-grid">';
+        // Every item is a course card: the course's own poster, its name, one
+        // line about it, its price and the way out. The grid gives each card the
+        // same width instead of one wide row per item.
         foreach ($items as $item) {
-            $kind=$item['type']==='plan'?'پلن یادگیری':'دورهٔ آموزشی';
-            echo '<article class="cart-product"><div class="cart-product-art cart-product-art-'.h($item['type']).'" aria-hidden="true"><span>'.($item['type']==='plan'?'✦':'⌘').'</span><small>'.($item['type']==='plan'?'PLAN':'COURSE').'</small></div><div class="cart-product-main"><div class="cart-product-meta"><span class="pill">'.h($kind).'</span><span class="cart-available">دسترسی فوری</span></div><h3>'.h($item['title']).'</h3><p>'.h($item['description']).'</p><div class="cart-product-foot"><strong>'.money((int)$item['price']).'</strong><form method="post" action="'.h(url('cart/remove')).'"><input type="hidden" name="csrf" value="'.h(csrf()).'"><input type="hidden" name="key" value="'.h($item['key']).'"><button class="cart-remove" type="submit">حذف از سبد</button></form></div></div></article>';
+            $slug=(string)($item['slug'] ?? '');
+            $cover=$item['cover'] ?? null;
+            $href=url('course/'.$slug);
+            echo '<article class="cart-course">'
+                .'<a class="cart-course__cover" href="'.h($href).'" tabindex="-1" aria-hidden="true">'
+                .($cover!==null
+                    ? '<img src="'.h(url((string)$cover['src'])).'" alt="" width="'.(int)$cover['width'].'" height="'.(int)$cover['height'].'" loading="lazy" decoding="async">'
+                    : '<span class="cart-course__glyph" aria-hidden="true">⌘</span>')
+                .'</a>'
+                .'<div class="cart-course__body">'
+                .'<span class="pill">دورهٔ آموزشی</span>'
+                .'<h3><a href="'.h($href).'">'.h($item['title']).'</a></h3>'
+                .'<p>'.h($item['description']).'</p>'
+                .'<div class="cart-course__foot"><strong>'.money((int)$item['price']).'</strong>'
+                .'<form method="post" action="'.h(url('cart/remove')).'"><input type="hidden" name="csrf" value="'.h(csrf()).'"><input type="hidden" name="key" value="'.h($item['key']).'"><button class="cart-remove" type="submit">حذف از سبد</button></form></div>'
+                .'</div></article>';
         }
         echo '</div><div class="cart-benefits"><div><span aria-hidden="true">✓</span><p><strong>پرداخت امن</strong><small>پرداخت از مسیر درگاه امن</small></p></div><div><span aria-hidden="true">↗</span><p><strong>شروع سریع</strong><small>فعال‌سازی پس از پرداخت</small></p></div><div><span aria-hidden="true">∞</span><p><strong>بدون هزینهٔ ارسال</strong><small>تمام محصولات دیجیتال‌اند</small></p></div></div></section><aside class="cart-summary" aria-labelledby="cart-summary-title"><div class="summary-kicker"><span class="eyebrow">خلاصهٔ سفارش</span><span class="summary-secure">قفل امن</span></div><h2 id="cart-summary-title">پرداخت تو</h2><div class="summary-lines"><div><span>جمع اقلام</span><strong>'.money($total).'</strong></div><div><span>تخفیف</span><strong class="summary-muted">فعلاً ندارد</strong></div><div><span>هزینهٔ ارسال</span><strong class="summary-free">رایگان</strong></div></div><div class="summary-total"><span>مبلغ نهایی</span><strong>'.money($total).'</strong></div>';
-        if (count(array_filter($items,fn(array $item): bool=>$item['type']==='plan'))<2) { form_start('cart/checkout','cart-checkout-form'); echo '<button class="btn btn-primary cart-checkout" type="submit">ادامه و پرداخت <span aria-hidden="true">←</span></button></form>'; }
+        form_start('cart/checkout','cart-checkout-form'); echo '<button class="btn btn-primary cart-checkout" type="submit">ادامه و پرداخت <span aria-hidden="true">←</span></button></form>';
         echo '<p class="summary-note">با ادامه، به درگاه امن پرداخت منتقل می‌شوی.</p></aside></div>';
     }
-    if ($available) { echo '<section class="cart-recommendations" aria-labelledby="cart-recommendations-title"><div class="cart-card-heading"><div><span class="eyebrow">برای مسیر بعدی</span><h2 id="cart-recommendations-title">شاید این‌ها هم به کارت بیاید</h2></div><span class="cart-scroll-hint">برای دیدن بیشتر بکشید ←</span></div><div class="cart-recommendation-track">'; foreach (array_slice($available,0,4) as $item) { echo '<article class="cart-recommendation"><div class="cart-recommendation-art" aria-hidden="true">'.($item['type']==='plan'?'✦':'⌘').'</div><div><span class="pill">'.h($item['type']==='plan'?'پلن':'دوره').'</span><h3>'.h($item['title']).'</h3><strong>'.money((int)$item['price']).'</strong>'; if ($item['type']==='plan' && plan_is_available($item['slug'])) plan_purchase_button($item['slug'],'btn btn-primary'); echo '<form method="post" action="'.h(url('cart/add')).'"><input type="hidden" name="csrf" value="'.h(csrf()).'"><input type="hidden" name="key" value="'.h($item['key']).'"><button class="btn btn-outline" type="submit">افزودن به سبد</button></form></div></article>'; } echo '</div></section>'; }
+    if ($available) { echo '<section class="cart-recommendations" aria-labelledby="cart-recommendations-title"><div class="cart-card-heading"><div><span class="eyebrow">برای مسیر بعدی</span><h2 id="cart-recommendations-title">شاید این‌ها هم به کارت بیاید</h2></div><span class="cart-scroll-hint">برای دیدن بیشتر بکشید ←</span></div><div class="cart-recommendation-track">'; foreach (array_slice($available,0,4) as $item) { echo '<article class="cart-recommendation"><div class="cart-recommendation-art" aria-hidden="true">⌘</div><div><span class="pill">دوره</span><h3>'.h($item['title']).'</h3><strong>'.money((int)$item['price']).'</strong><form method="post" action="'.h(url('cart/add')).'"><input type="hidden" name="csrf" value="'.h(csrf()).'"><input type="hidden" name="key" value="'.h($item['key']).'"><button class="btn btn-outline" type="submit">افزودن به سبد</button></form></div></article>'; } echo '</div></section>'; }
     echo '</main>';
 }

@@ -168,7 +168,7 @@ echo "\nthe exam states speak in the brand colour, not red\n";
     ok(!preg_match('~\.quiz-result\.is-(failed|progress)\{[^}]*#b3261e~',$css),'no red ink on either state');
     ok(preg_match('~\.quiz-result \.exam-progress-bar \.nv-progress__bar\{[^}]*var\(--brand\)~',$css)===1,'the bar itself is brand purple');
     $views=(string)file_get_contents(ROOT.'/src/views.php');
-    ok(str_contains($views,'style.css?v=54'),'the stylesheet version was bumped for the change');
+    ok(str_contains($views,'style.css?v=55'),'the stylesheet version was bumped for the change');
 }
 
 printf("\n%d passed, %d failed\n",$pass,$fail);

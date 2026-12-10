@@ -96,6 +96,7 @@ db_suites=(
     "landing-sections|tests-landing-sections.php|LANDING_DB"
     "help-center|tests-help-center.php|HELP_DB"
     "panel-subscription|tests-panel-subscription.php|PANEL_SUB_DB"
+    "cart-checkout|tests-cart-checkout.php|CART_DB"
     "ai-curriculum|tests-ai-curriculum.php|AI_CURRICULUM_DB"
     "community-page|tests-community-page.php|COMMUNITY_DB"
     "community-feed|tests-community-feed.php|COMMUNITY_FEED_DB"

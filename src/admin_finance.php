@@ -104,7 +104,7 @@ function finance_order_kind(array $order): array {
 function finance_order_gateway(?string $authority): array {
     $authority=(string)$authority;
     if ($authority==='') return ['key'=>'none','label'=>'بدون درگاه','tone'=>'neutral'];
-    if (str_starts_with($authority,'S')) return ['key'=>'sandbox','label'=>'درگاه آزمایشی','tone'=>'warn'];
+    if (str_starts_with($authority,'S')) return ['key'=>'sandbox','label'=>'درگاه داخلی','tone'=>'warn'];
     return ['key'=>'zarinpal','label'=>'زرین‌پال','tone'=>'ok'];
 }
 

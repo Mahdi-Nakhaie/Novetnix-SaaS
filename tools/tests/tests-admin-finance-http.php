@@ -276,7 +276,7 @@ try {
     $tx=http_request('GET','/admin/revenue?tab=transactions',$jar);
     ok($tx['status']===200,'the transactions tab answers 200',(string)$tx['status']);
     ok(str_contains($tx['body'],'#'.$proPaid),'a paid order is listed');
-    ok(str_contains($tx['body'],'درگاه آزمایشی'),'the sandbox gateway is named');
+    ok(str_contains($tx['body'],'درگاه داخلی'),'the local gateway is named');
     ok(str_contains($tx['body'],'href="/admin/revenue/'.$proPaid.'"'),'the row links to its detail page');
     $paidOnly=http_request('GET','/admin/revenue?tab=transactions&status=paid',$jar);
     ok(str_contains($paidOnly['body'],'href="/admin/revenue/'.$proPaid.'"'),'the paid filter keeps the paid order');

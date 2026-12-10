@@ -171,7 +171,7 @@ function route(): void {
     $public=[''=>'home','courses'=>'courses','course'=>'course','projects'=>'projects','project'=>'project','about'=>'about','contact'=>'contact','community'=>'community','login'=>'login','verify'=>'verify'];
     if ($path==='' ) { head_page('یادگیری پایتون و هوش مصنوعی با پروژهٔ واقعی','Noventix؛ میزکار کد آنلاین، دوره‌های پروژه‌محور پایتون و هوش مصنوعی و مسیر یادگیری گام‌به‌گام به زبان فارسی. بدون نصب، مستقیم در مرورگر شروع کن.',false,true); notice(); page_landing(); foot_page(); return; }
     if ($path==='landing') { header('Location: '.url(''),true,301); return; }
-    if ($path==='cart') { head_page('سبد خرید','سبد خرید دوره‌های آموزشی و پلن‌های Noventix.'); notice(); cart_page(); foot_page(); return; }
+    if ($path==='cart') { head_page('سبد خرید','سبد خرید دوره‌های آموزشی Noventix؛ پلن‌ها مستقیم از صفحهٔ اشتراک خریداری می‌شوند.'); notice(); cart_page(); foot_page(); return; }
     if ($path==='courses/all') { page_courses_catalog(); return; }
     if ($path==='courses') {
         // Filtered links that used to live on the discovery page now belong to

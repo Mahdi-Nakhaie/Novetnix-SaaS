@@ -224,7 +224,7 @@ function admin_finance_order_filters_bar(array $filters): string {
     $fields=adm_search_input('q',$filters['q'],'شناسه، پیگیری، نام یا موبایل')
         .adm_select('status',$filters['status'],[''=>'همهٔ وضعیت‌ها']+finance_order_statuses(),'وضعیت')
         .adm_select('kind',$filters['kind'],[''=>'همهٔ خریدها','plan'=>'اشتراک','course'=>'دوره'],'نوع خرید')
-        .adm_select('gateway',$filters['gateway'],[''=>'همهٔ درگاه‌ها','sandbox'=>'درگاه آزمایشی','zarinpal'=>'زرین‌پال','none'=>'بدون درگاه'],'درگاه')
+        .adm_select('gateway',$filters['gateway'],[''=>'همهٔ درگاه‌ها','sandbox'=>'درگاه داخلی','zarinpal'=>'زرین‌پال','none'=>'بدون درگاه'],'درگاه')
         .adm_daterange_labeled('from',$filters['from'],'to',$filters['to'])
         .'<label class="adm-field"><span class="adm-field__label">از مبلغ (تومان)</span><span class="adm-input adm-input--date"><input type="number" min="0" step="1000" name="min" value="'.h($filters['min']!==null ? (string)$filters['min'] : '').'" aria-label="از مبلغ"></span></label>'
         .'<label class="adm-field"><span class="adm-field__label">تا مبلغ (تومان)</span><span class="adm-input adm-input--date"><input type="number" min="0" step="1000" name="max" value="'.h($filters['max']!==null ? (string)$filters['max'] : '').'" aria-label="تا مبلغ"></span></label>';
