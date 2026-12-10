@@ -255,6 +255,7 @@
         var numeric = thread ? thread.querySelectorAll("[data-cp-comment]").length : 0;
         var total = page.querySelector("[data-cp-total]");
         if (total) total.textContent = fa(numeric) + " نظر";
+        if (commentDialog && commentDialog.open) commentDialog.close();
       })
       .catch(function (error) { fieldError(form, error.message); })
       .then(function () { setBusy(form, false); });
@@ -398,18 +399,18 @@
     new FormData(form).forEach(function (v, k) { data[k] = v; });
     var liked = data.active === "0";
     post(form.action, data)
-      .then(function () {
+      .then(function (json) {
+        // The server answers the relationship and the real count, so the
+        // button never drifts from the stored row.
+        var nowLiked = typeof json.active === "boolean" ? json.active : liked;
         if (button) {
-          button.classList.toggle("is-liked", liked);
-          button.setAttribute("aria-pressed", liked ? "true" : "false");
+          button.classList.toggle("is-liked", nowLiked);
+          button.setAttribute("aria-pressed", nowLiked ? "true" : "false");
         }
         var input = form.querySelector("input[name=active]");
-        if (input) input.value = liked ? "1" : "0";
-        if (count) {
-          var current = parseInt(count.textContent.replace(/[۰-۹]/g, function (d) { return "۰۱۲۳۴۵۶۷۸۹".indexOf(d); }), 10) || 0;
-          count.textContent = fa(Math.max(0, current + (liked ? 1 : -1)));
-        }
-        say(liked ? "پست را پسندیدید." : "پسند برداشته شد.");
+        if (input) input.value = nowLiked ? "0" : "1";
+        if (count && typeof json.count === "number") count.textContent = fa(json.count);
+        say(nowLiked ? "پست را پسندیدید." : "پسند برداشته شد.");
       })
       .catch(function (error) { say(error.message, true); });
   });
@@ -421,6 +422,7 @@
   // ---------------------------------------------------------------------
   var editForm = page.querySelector('form[data-cp-form="post-edit"]');
   var deleteDialog = page.querySelector("[data-cp-delete-dialog]");
+  var commentDialog = page.querySelector("[data-cp-comment-dialog]");
 
   function editCounts() {
     if (!editForm) return;
@@ -436,7 +438,6 @@
     editForm.addEventListener("input", editCounts);
     var imageInput = editForm.querySelector("[data-cq-image]");
     var imagePreview = editForm.querySelector("[data-cq-image-preview]");
-    var imageThumb = editForm.querySelector("[data-cq-image-thumb]");
     var imageName = editForm.querySelector("[data-cq-image-name]");
     var imageSize = editForm.querySelector("[data-cq-image-size]");
     var imageClear = editForm.querySelector("[data-cq-image-clear]");
@@ -446,18 +447,11 @@
       if (!imagePreview) return;
       if (!file) {
         imagePreview.hidden = true;
-        if (imageThumb) imageThumb.removeAttribute("src");
         return;
       }
       imagePreview.hidden = false;
       if (imageName) imageName.textContent = file.name;
       if (imageSize) imageSize.textContent = fa(Math.max(1, Math.round(file.size / 1024))) + " کیلوبایت";
-      if (imageThumb) {
-        if (imageThumb.dataset.url) URL.revokeObjectURL(imageThumb.dataset.url);
-        var url = URL.createObjectURL(file);
-        imageThumb.dataset.url = url;
-        imageThumb.src = url;
-      }
     }
     if (imageInput) {
       imageInput.addEventListener("change", function () {
@@ -476,7 +470,6 @@
       imageClear.addEventListener("click", function () {
         imageInput.value = "";
         if (imagePreview) imagePreview.hidden = true;
-        if (imageThumb) imageThumb.removeAttribute("src");
       });
     }
     editForm.querySelectorAll(".cq-kind input").forEach(function (radio) {
@@ -513,6 +506,16 @@
     }
     var cancelDelete = event.target.closest("[data-cp-delete-cancel]");
     if (cancelDelete && deleteDialog) deleteDialog.close();
+    var deleteComment = event.target.closest("[data-cp-delete-comment]");
+    if (deleteComment && commentDialog) {
+      event.preventDefault();
+      var idField = commentDialog.querySelector("input[name=comment_id]");
+      if (idField) idField.value = deleteComment.getAttribute("data-cp-delete-comment") || "";
+      commentDialog.showModal();
+      return;
+    }
+    var cancelComment = event.target.closest("[data-cp-comment-cancel]");
+    if (cancelComment && commentDialog) commentDialog.close();
   });
 
   if (editForm) {

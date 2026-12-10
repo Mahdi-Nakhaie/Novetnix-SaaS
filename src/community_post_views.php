@@ -6,6 +6,9 @@ declare(strict_types=1);
 require_once __DIR__.'/community_rules.php';
 require_once __DIR__.'/community_moderation.php';
 require_once __DIR__.'/community_report_views.php';
+// The follow control under the author's name is the same component the profile
+// and the feed render, so this file loads its definition rather than copying it.
+require_once __DIR__.'/community_profile_views.php';
 
 /**
  * The post page's presentation: the post itself in its bubble, the comment
@@ -37,16 +40,14 @@ function community_thread_actions(array $comment, int $postId): string {
         $html.='<button type="button" class="cp-action" data-cp-edit-toggle="'.$id.'" aria-expanded="false" aria-controls="cp-edit-'.$id.'">ویرایش</button>';
     }
     if ($comment['can_delete']) {
-        $html.='<details class="cp-delete"><summary class="cp-action cp-action--danger">حذف</summary>'
-            .'<form class="cp-delete__form" action="'.h(url('community/comment-delete')).'" method="post" data-cp-form="delete">'
+        // One click opens the confirmation dialog the whole page shares; the
+        // no-script fallback posts the same form directly.
+        $html.='<button type="button" class="cp-action cp-action--danger" data-cp-delete-comment="'.$id.'">حذف</button>'
+            .'<noscript><form class="cp-delete__noscript" action="'.h(url('community/comment-delete')).'" method="post">'
             .'<input type="hidden" name="csrf" value="'.h(csrf()).'">'
             .'<input type="hidden" name="comment_id" value="'.$id.'">'
             .'<input type="hidden" name="post_id" value="'.$postId.'">'
-            .'<p>این نظر حذف شود؟ این کار برگشت‌پذیر نیست.</p>'
-            .'<label class="cp-confirm"><input type="checkbox" name="confirm" value="delete" required> حذف را تأیید می‌کنم</label>'
-            .'<div class="cp-delete__buttons"><button type="submit" class="cp-btn cp-btn--danger cp-btn--sm">حذف نهایی</button>'
-            .'<button type="button" class="cp-btn cp-btn--ghost cp-btn--sm" data-cp-close-details>انصراف</button></div>'
-            .'<p class="cp-field-error" data-cp-error role="alert"></p></form></details>';
+            .'<button type="submit" name="confirm" value="delete" class="cp-action cp-action--danger">حذف</button></form></noscript>';
     }
     return $html.'</div>';
 }
@@ -227,7 +228,10 @@ function community_post_view(array $post, array $thread, ?array $viewer, int $to
         .'<div class="cp-post__identity">'
         .($postIsAdmin
             ? '<span class="cp-post__author">'.h($post['author_name']).'</span><span class="cp-admin-badge">مدیریت</span>'
-            : '<a class="cp-post__author" href="'.h($profile).'">'.h($post['author_name']).'</a><span class="cp-post__level">سطح '.fa($level['level']).'</span>')
+            : '<a class="cp-post__author" href="'.h($profile).'">'.h($post['author_name']).'</a><span class="cp-post__level">سطح '.fa($level['level']).'</span>'
+                .(($viewer!==null && !$ownPost)
+                    ? '<span class="cp-post__follow">'.follow_button(['id'=>(int)$post['user_id'],'name'=>$post['author_name'],'following'=>!empty($post['following'])],$viewer,$returnTo,'sm').'</span>'
+                    : ''))
         .'</div>'
         .'<div class="cp-post__facts"><time datetime="'.h(str_replace(' ','T',$post['created_at']).'Z').'">'.h(jdate($post['created_at'])).'</time>'
         .($editedAt!=='' ? '<span class="cp-post__edited" title="'.h(jdate($editedAt)).'">ویرایش‌شده</span>' : '')
@@ -286,16 +290,33 @@ function community_post_view(array $post, array $thread, ?array $viewer, int $to
 
     if ($canDeletePost) {
         $html.='<dialog class="cp-dialog" data-cp-delete-dialog aria-labelledby="cp-delete-title">'
-            .'<div class="cp-dialog__body"><h2 id="cp-delete-title">حذف پست</h2>'
+            .'<div class="cp-dialog__body"><h2 id="cp-delete-title">حذف محتوا</h2>'
+            .'<p class="cp-dialog__question">از حذف این محتوا مطمئن هستید؟</p>'
             .'<p class="cp-dialog__name">«'.h($post['title']).'»</p>'
-            .'<p>پست از فید انجمن، فید دنبال‌شده‌ها و پروفایل خارج می‌شود. نظرات و پاسخ‌ها برای حفظ گفت‌وگو می‌مانند.</p>'
-            .'<div class="cp-dialog__actions"><form action="'.h(url('community/delete')).'" method="post">'
+            .'<form action="'.h(url('community/delete')).'" method="post">'
             .'<input type="hidden" name="csrf" value="'.h(csrf()).'">'
             .'<input type="hidden" name="post_id" value="'.$postId.'">'
             .'<input type="hidden" name="return_to" value="community/feed">'
             .'<input type="hidden" name="confirm" value="delete">'
-            .'<button type="submit" class="cp-btn cp-btn--danger">حذف پست</button></form>'
-            .'<button type="button" class="cp-btn cp-btn--ghost" data-cp-delete-cancel>لغو</button></div></div></dialog>';
+            .'<div class="cp-dialog__actions"><button type="submit" class="cp-btn cp-btn--danger cp-btn--block">حذف محتوا</button>'
+            .'<button type="button" class="cp-btn cp-btn--ghost cp-btn--block" data-cp-delete-cancel>لغو</button></div></form></div></dialog>';
+    }
+
+    // One confirmation dialog for every comment on the page: the delete button
+    // names the comment, the dialog posts the same form the server already
+    // validates.
+    if ($viewer!==null) {
+        $html.='<dialog class="cp-dialog" data-cp-comment-dialog aria-labelledby="cp-comment-delete-title">'
+            .'<div class="cp-dialog__body"><h2 id="cp-comment-delete-title">حذف محتوا</h2>'
+            .'<p class="cp-dialog__question">از حذف این محتوا مطمئن هستید؟</p>'
+            .'<form action="'.h(url('community/comment-delete')).'" method="post" data-cp-form="delete">'
+            .'<input type="hidden" name="csrf" value="'.h(csrf()).'">'
+            .'<input type="hidden" name="comment_id" value="">'
+            .'<input type="hidden" name="post_id" value="'.$postId.'">'
+            .'<input type="hidden" name="confirm" value="delete">'
+            .'<div class="cp-dialog__actions"><button type="submit" class="cp-btn cp-btn--danger cp-btn--block">حذف محتوا</button>'
+            .'<button type="button" class="cp-btn cp-btn--ghost cp-btn--block" data-cp-comment-cancel>لغو</button></div>'
+            .'<p class="cp-field-error" data-cp-error role="alert"></p></form></div></dialog>';
     }
 
     // The comment section.

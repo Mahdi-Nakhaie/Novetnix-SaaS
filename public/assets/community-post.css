@@ -107,6 +107,9 @@
   transform: rotate(45deg);
 }
 
+.cp-post__follow { display: inline-flex; margin-inline-start: 0.35rem; }
+.cp-post__follow .follow-btn--sm { min-block-size: 34px; padding: 0.2rem 0.75rem; font-size: 0.82rem; border-radius: 8px; }
+
 .cp-post__meta {
   display: flex;
   flex-wrap: wrap;
@@ -309,6 +312,7 @@
 .cp-compose__foot {
   display: flex;
   flex-wrap: wrap;
+  flex-direction: row-reverse;
   align-items: center;
   justify-content: space-between;
   gap: 0.6rem;
@@ -341,6 +345,7 @@
 .cp-btn--ghost:hover { border-color: var(--brand); background: var(--brand-soft); }
 .cp-btn--danger { background: #a3231f; color: #ffffff; }
 .cp-btn--danger:hover { background: #8d1e1a; }
+.cp-btn--block { inline-size: 100%; justify-content: center; }
 .cp-btn--sm { min-block-size: 40px; padding: 0.35rem 0.9rem; font-size: 0.88rem; }
 
 .cp-field-error {
@@ -735,13 +740,40 @@
   .cp-post__bubble { border-radius: 18px; }
   .cp-post__bubble::before { inset-block-start: 18px; }
   .cp-post__title { font-size: 1.25rem; }
-  .cp-comment { gap: 0.55rem; }
-  .cp-comment__avatar { inline-size: 40px; block-size: 40px; font-size: 0.95rem; }
-  .cp-reply__avatar { inline-size: 34px; block-size: 34px; font-size: 0.85rem; }
-  .cp-replies { padding-inline: 0.6rem; }
+
+  /* The comment's avatar moves inside the bubble, beside the name: the circle
+     gets smaller and the text takes the width it frees. */
+  .cp-comment { position: relative; display: block; }
+  .cp-comment:nth-child(even) { flex-direction: row; }
+  .cp-comment__avatar {
+    position: absolute;
+    inset-block-start: 0.85rem;
+    inset-inline-start: 0.85rem;
+    z-index: 1;
+    inline-size: 32px;
+    block-size: 32px;
+    margin: 0;
+    font-size: 0.85rem;
+    box-shadow: none;
+  }
+  .cp-comment__bubble { padding-inline-start: 3rem; }
+  .cp-comment__bubble::before,
+  .cp-comment:nth-child(even) .cp-comment__bubble::before { display: none; }
+  .cp-comment__meta { align-items: center; }
+
+  .cp-reply__avatar { inline-size: 32px; block-size: 32px; font-size: 0.82rem; }
+  .cp-replies { padding-inline: 0.4rem; }
   .cp-action--jump { inline-size: 100%; margin-inline-start: 0; }
-  .cp-compose { flex-direction: column; }
-  .cp-compose__foot .cp-btn { inline-size: 100%; }
+
+  /* The comment form takes the whole width: no avatar above the field, a
+     full-width field and button, and centred copy. */
+  .cp-compose { display: block; padding: 0.85rem; }
+  .cp-compose__avatar { display: none; }
+  .cp-compose__field { inline-size: 100%; }
+  .cp-compose textarea { inline-size: 100%; text-align: center; }
+  .cp-compose__foot { flex-direction: column; align-items: stretch; gap: 0.5rem; }
+  .cp-compose__foot .cp-btn { inline-size: 100%; justify-content: center; }
+  .cp-compose__foot .cp-hint { order: 2; text-align: end; }
   .cp-toast { inset-block-start: 84px; }
 }
 
@@ -805,23 +837,29 @@
 .cp-post-edit__actions { display: flex; flex-wrap: wrap; gap: 0.6rem; }
 
 /* The delete dialog. Without the script the delete link opens a real page. */
+/* One confirmation dialog, centred with the same distance on every side: a
+   large card, the question in the middle, the red action and the way back. */
 .cp-dialog {
-  inline-size: min(440px, calc(100vw - 2rem));
+  inline-size: min(520px, calc(100vw - 2.5rem));
+  max-block-size: calc(100vh - 2.5rem);
+  margin: auto;
   padding: 0;
   border: 1px solid rgba(40, 18, 62, 0.14);
-  border-radius: 18px;
+  border-radius: 20px;
   background: #ffffff;
   color: var(--ink, #171321);
   box-shadow: 0 30px 70px rgba(23, 19, 33, 0.24);
 }
 
-.cp-dialog::backdrop { background: rgba(23, 19, 33, 0.45); }
-.cp-dialog__body { display: grid; gap: 0.7rem; padding: 1.4rem; }
-.cp-dialog__body h2 { margin: 0; font-size: 1.2rem; }
-.cp-dialog__name { margin: 0; color: var(--ink-2, #3b2c52); font-weight: 800; }
+.cp-dialog::backdrop { background: rgba(23, 19, 33, 0.5); }
+.cp-dialog__body { display: grid; gap: 0.9rem; padding: clamp(1.5rem, 4vw, 2.2rem); text-align: center; }
+.cp-dialog__body h2 { margin: 0; font-size: clamp(1.3rem, 2.6vw, 1.55rem); color: var(--ink, #171321); }
+.cp-dialog__question { margin: 0; color: var(--ink-2, #3b2c52); font-size: 1rem; font-weight: 700; line-height: 1.9; }
+.cp-dialog__name { margin: 0; color: var(--muted, #708090); font-size: 0.9rem; overflow-wrap: anywhere; }
 .cp-dialog__body p { margin: 0; color: var(--muted, #708090); font-size: 0.94rem; line-height: 1.9; }
-.cp-dialog__actions { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-block-start: 0.3rem; }
-.cp-dialog__actions form { margin: 0; }
+.cp-dialog__actions { display: grid; gap: 0.6rem; margin-block-start: 0.5rem; }
+.cp-dialog__actions form { margin: 0; display: grid; gap: 0.6rem; }
+.cp-dialog .cp-btn { min-block-size: 50px; font-size: 1rem; }
 
 @media (max-width: 560px) {
   .cp-dialog__actions { display: grid; grid-template-columns: minmax(0, 1fr); }

@@ -365,16 +365,33 @@ echo "\nthe panel renders the composer as a community section\n";
     $GLOBALS['me']=['id'=>$sara,'role'=>'student','name'=>'سارا','phone'=>'099930000001','profile_image'=>''];
     $GLOBALS['plan']='free';
     ob_start(); panel('community'); $list=(string)ob_get_clean();
-    ok(str_contains($list,'class="pn-subnav"'),'the community list has its own section row');
-    ok(str_contains($list,'href="/dashboard/community/new"'),'the section row links to the composer');
-    ok(substr_count($list,'aria-current="page"')===1,'exactly one community section is current');
+    ok(str_contains($list,'class="pn-table"'),'the community list is a real table');
+    ok(str_contains($list,'class="pn-cards"'),'and the same rows as cards for a phone');
+    ok(str_contains($list,'href="/dashboard/community/new"'),'the header links to the composer');
+    ok(str_contains($list,'>ذخیره‌های من</a>'),'the saved posts are the second view of the same table');
+    ok(!str_contains($list,'pn-subnav'),'no separate row of section buttons is printed');
     ob_start(); panel('community/new'); $composer=(string)ob_get_clean();
     ok(str_contains($composer,'class="cq-form"'),'the panel page renders the composer form');
     ok(str_contains($composer,'cq-page--panel'),'it is a panel region, not a second page');
     ok(str_contains($composer,'class="cq-upload__drop"'),'the panel form has the styled upload');
-    ok(str_contains($composer,'aria-current="page">ایجاد پست'),'the composer marks itself as the open section');
+    ok(str_contains($composer,'cq-panel-head'),'the composer has its own title block');
     ok(!str_contains($composer,'cq-author'),'the panel form prints no author strip');
     $_SESSION=[];
+}
+
+echo "\nthe composer's controls are the requested ones\n";
+{
+    $html=community_compose_view(null,viewer($sara),[],[]);
+    ok(!str_contains($html,'data-cq-image-thumb'),'the upload shows no picture preview');
+    ok(str_contains($html,'data-cq-image-name') && str_contains($html,'data-cq-image-size'),'only the file name and its size are shown');
+    ok(str_contains($html,'فقط نام و حجم فایل'),'the hint states what is displayed');
+    ok(str_contains($html,'class="cq-cancel"'),'cancel is rendered as its own control');
+    $css=(string)file_get_contents(ROOT.'/public/assets/community-compose.css');
+    ok(preg_match('~\.cq-kinds__row\s*\{[^}]*flex-wrap:\s*nowrap~',$css)===1,'the post kinds stay on one line');
+    ok(preg_match('~\.cq-kinds__row\s*\{[^}]*gap:\s*0\.6rem~',$css)===1,'and keep a real gap between them');
+    ok(str_contains($css,'.cq-kind.is-active { border-color: var(--brand); background: var(--brand);'),'the chosen kind is filled, not only outlined');
+    ok(preg_match('~\.cq-cancel\s*\{[^}]*border:\s*1\.5px solid~',$css)===1,'cancel is a bordered button, not a text link');
+    ok(str_contains($css,'.cq-panel-head h1 { text-align: center; }'),'the panel title is centred on a phone');
 }
 
 echo "\nthe stylesheet and the scripts cover the composer's states\n";

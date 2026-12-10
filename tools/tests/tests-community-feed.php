@@ -318,5 +318,22 @@ echo "\na reaction can only return to the feed's own paths\n";
     ok(community_return_path('//evil.example')==='dashboard/community','a protocol-relative URL is refused');
 }
 
+echo "\nthe feed's surface and controls match the requested design\n";
+{
+    $css=(string)file_get_contents(ROOT.'/public/assets/community-feed.css');
+    ok(!str_contains($css,'linear-gradient(140deg, #1a0f2b'),'the feed header has no gradient background');
+    ok(preg_match('~\.cf-header\s*\{[^}]*background:\s*#ffffff~',$css)===1,'it is a plain surface');
+    ok(preg_match('~\.cf-header\s*\{[^}]*margin-block-start~',$css)===1,'and sits a little away from the site header');
+    ok(preg_match('~\.cf-filters\s*\{[^}]*flex-wrap:\s*nowrap~',$css)===1,'the topic chips stay on one line');
+    ok(preg_match('~\.cf-chip\s*\{[^}]*border-radius:\s*9px~',$css)===1,'and use the smaller button radius');
+    ok(preg_match('~\.cf-chip\.is-active\s*\{[^}]*background:\s*var\(--brand\)~',$css)===1,'the open topic is a filled button');
+    ok(str_contains($css,'.cf-header h1 { text-align: center; }'),'the feed title is centred on a phone');
+    ok(preg_match('~\.cf-tab\s*\{[^}]*min-inline-size:\s*8\.5rem~',$css)===1,'the tabs keep their width on a phone');
+    ok(preg_match('~\.cf-tab\s*\{[^}]*padding:\s*0\.5rem 1rem~',$css)===1,'with more padding');
+    ok(str_contains($css,'.cf-post__avatar {') && str_contains($css,'position: absolute;'),'the phone card puts the avatar inside the bubble');
+    ok(str_contains($css,'.cf-post__bubble { padding-inline-start: 3.35rem; }'),'so the content keeps the freed width');
+    ok(str_contains($css,'.cf-post__open {'),'the full-post link is part of the same action row');
+}
+
 echo "\n".($fail===0 ? 'ALL PASS' : 'FAILURES: '.$fail)." ($pass passed)\n";
 exit($fail===0 ? 0 : 1);

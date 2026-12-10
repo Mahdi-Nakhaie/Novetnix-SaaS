@@ -58,7 +58,8 @@ class CommunityAccountsHttpTests(unittest.TestCase):
         self.assertIn('class="cq-form"', page)
         self.assertIn('name="request_key"', page)
         self.assertIn('name="csrf"', page)
-        self.assertIn('pn-subnav', page)
+        self.assertIn('cq-form', page)
+        self.assertNotIn('pn-subnav', page)
         self.assertIn('cq-upload__drop', page)
         self.assertIn('data-cq-max="1048576"', page)
         self.assertIn('nv-select.js', page)
@@ -112,19 +113,49 @@ class CommunityAccountsHttpTests(unittest.TestCase):
         self.assertIsNotNone(self.rows('SELECT deleted_at FROM community_posts WHERE id=?', (post_id,))[0][0])
         self.assertEqual(self.author.request(f'/community/post/{post_id}')[0], 404)
 
+    def test_panel_lists_posts_as_a_table_and_like_answers_the_page(self):
+        status, _, page = self.author.request('/dashboard/community')
+        self.assertEqual(status, 200)
+        self.assertIn('class="pn-table"', page)
+        self.assertIn('class="pn-cards"', page)
+        self.assertIn('class="pn-filter', page)
+        self.assertIn(f'/community/post/{self.post}', page)
+        status, _, saved = self.author.request('/dashboard/community?saved=1')
+        self.assertEqual(status, 200)
+        self.assertIn('ذخیره‌های من', saved)
+
+        # The post page's own script asks for the relationship and the count;
+        # the answer is JSON, so the button can update without a reload.
+        status, _, post_page = self.author.request(f'/community/post/{self.post}')
+        self.assertEqual(status, 200)
+        self.assertIn('data-cp-form="like"', post_page)
+        payload = {'post_id': self.post, 'kind': 'like', 'active': '1', 'csrf': self.author.csrf}
+        status, _, body = self.author.request('/community/react', payload, headers={'X-Requested-With': 'community-thread'})
+        self.assertEqual(status, 200)
+        answer = json.loads(body)
+        self.assertTrue(answer['ok'])
+        self.assertTrue(answer['active'])
+        self.assertEqual(answer['count'], 1)
+        status, _, body = self.author.request('/community/react', dict(payload, active='0'), headers={'X-Requested-With': 'community-thread'})
+        answer = json.loads(body)
+        self.assertFalse(answer['active'])
+        self.assertEqual(answer['count'], 0)
+        self.assertFalse(self.rows('SELECT * FROM post_reactions WHERE post_id=?', (self.post,)))
+
     def test_hearts_persist_and_toggle_in_the_forum_feed(self):
-        # The feed lives in the panel now: /community is the landing page and
-        # renders no post, so the heart only appears where the posts do.
-        text = self.author.request('/dashboard/community')[2]
-        self.assertIn('class="heart-button" aria-pressed="false"', text)
-        self.assertIn('href="/member/' + str(self.oid) + '"', text)
+        # The panel lists posts as a table now; the heart lives on the post's
+        # own page and on the feed card, so that is where the state is read.
+        text = self.author.request('/community/post/' + str(self.post))[2]
+        self.assertIn('cp-action--like', text)
+        self.assertIn('aria-pressed="false"', text)
+        self.assertIn('href="/member/' + str(self.uid) + '"', text)
         self.assertNotIn('پسندیده‌اید', text)
         data = {'post_id': self.post, 'kind': 'like', 'active': '1', 'return_to': 'community'}
         for _ in range(2):
             status, headers, _ = self.author.post('/community/react', data)
             self.assertEqual((status, headers['Location']), (303, '/community'))
         self.assertEqual(self.rows("SELECT COUNT(*) FROM post_reactions WHERE post_id=? AND kind='like'", (self.post,))[0][0], 1)
-        self.assertIn('class="heart-button is-liked" aria-pressed="true"', self.author.request('/dashboard/community')[2])
+        self.assertIn('cp-action--like is-liked', self.author.request('/community/post/' + str(self.post))[2])
         for _ in range(2):
             self.assertEqual(self.author.post('/community/react', dict(data, active='0'))[0], 303)
         self.assertFalse(self.rows('SELECT * FROM post_reactions WHERE post_id=?', (self.post,)))
@@ -282,20 +313,22 @@ class CommunityAccountsHttpTests(unittest.TestCase):
 
 
 class CommunityControlsSourceTests(unittest.TestCase):
-    def test_heart_states_accessibility_and_confirmation(self):
-        css = (ROOT / 'public/assets/style.css').read_text()
+    def test_content_controls_are_the_shared_dialog_and_table(self):
+        post_views = (ROOT / 'src/community_post_views.php').read_text()
+        panel_views = (ROOT / 'src/community_panel_views.php').read_text()
         views = (ROOT / 'src/views.php').read_text()
-        self.assertIn('.heart-button.is-liked{color:#c52242', css)
-        self.assertIn('.heart-button.is-liked svg{fill:currentColor}', css)
-        self.assertIn('min-height:44px', css)
-        self.assertIn('.heart-button:focus-visible', css)
-        self.assertIn('aria-pressed=', views)
-        self.assertIn('type="checkbox" name="confirm" value="delete" required', views)
-        self.assertIn('autocomplete="current-password" required', views)
-        self.assertIn("community_post_controls($p,$me,'dashboard/community')", views)
-        # The landing page must never render post controls again: the feed is
-        # the panel's job, and this guard catches a feed creeping back in.
-        self.assertNotIn("community_post_controls($p,$me,'community')", (ROOT / 'src/router.php').read_text())
+        # One confirmation dialog for every delete, with the same question.
+        self.assertIn('از حذف این محتوا مطمئن هستید؟', post_views)
+        self.assertIn('data-cp-comment-dialog', post_views)
+        self.assertIn('data-cp-delete-comment=', post_views)
+        self.assertIn('cp-btn--danger cp-btn--block', post_views)
+        # The panel reads its records as a table, with the saved view beside it.
+        self.assertIn('class="pn-table"', panel_views)
+        self.assertIn('ذخیره‌های من', panel_views)
+        # The old panel list and its heart component are gone, not left dead.
+        self.assertNotIn('function community_post_controls(', views)
+        self.assertNotIn("community_post_controls($p,$me,'dashboard/community')", views)
+        self.assertNotIn('class="post-card"', panel_views)
 
 
 if __name__ == '__main__':

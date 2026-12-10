@@ -173,6 +173,7 @@
     paintRingsSoon(next);
     paintBarsSoon(next);
     initToasts(next);
+    initCommunityRows(next);
     return true;
   }
 
@@ -852,6 +853,21 @@
   paintBarsSoon(document);
   initToasts(document);
   initGamificationPage();
+  initCommunityRows(document);
+
+  /* The community table is a list of records: a click anywhere on a row opens
+     the post, while every real link inside it keeps working on its own. */
+  function initCommunityRows(scope) {
+    (scope || document).querySelectorAll('.pn-table__row[data-href]').forEach(function (row) {
+      if (row.dataset.pnRow === '1') return;
+      row.dataset.pnRow = '1';
+      row.addEventListener('click', function (event) {
+        if (event.target.closest('a, button, input, select, textarea, label')) return;
+        var href = row.getAttribute('data-href');
+        if (href) window.location.assign(href);
+      });
+    });
+  }
 
   /* The freshly swapped region carries new bars and figures; paint them. */
   function initGamificationPage() {

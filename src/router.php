@@ -16,6 +16,7 @@ require_once __DIR__.'/community_post_views.php';
 require_once __DIR__.'/community_report_views.php';
 require_once __DIR__.'/community_compose.php';
 require_once __DIR__.'/community_compose_views.php';
+require_once __DIR__.'/community_panel_views.php';
 require_once __DIR__.'/community_follow.php';
 require_once __DIR__.'/community_profile.php';
 require_once __DIR__.'/community_profile_views.php';

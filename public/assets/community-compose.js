@@ -26,7 +26,6 @@
     var image = form.querySelector("[data-cq-image]");
     var drop = form.querySelector(".cq-upload__drop");
     var preview = form.querySelector("[data-cq-image-preview]");
-    var thumb = form.querySelector("[data-cq-image-thumb]");
     var nameOut = form.querySelector("[data-cq-image-name]");
     var sizeOut = form.querySelector("[data-cq-image-size]");
     var clear = form.querySelector("[data-cq-image-clear]");
@@ -60,7 +59,6 @@
     // limits checked before the request leaves the page.
     function resetPreview() {
       if (preview) preview.hidden = true;
-      if (thumb) thumb.removeAttribute("src");
       if (nameOut) nameOut.textContent = "";
       if (sizeOut) sizeOut.textContent = "";
     }
@@ -70,12 +68,6 @@
       if (preview) preview.hidden = false;
       if (nameOut) nameOut.textContent = file.name;
       if (sizeOut) sizeOut.textContent = bytes(file.size);
-      if (thumb) {
-        if (thumb.dataset.url) URL.revokeObjectURL(thumb.dataset.url);
-        var url = URL.createObjectURL(file);
-        thumb.dataset.url = url;
-        thumb.src = url;
-      }
     }
 
     if (image) {

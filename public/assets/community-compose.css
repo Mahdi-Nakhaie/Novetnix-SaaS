@@ -143,16 +143,31 @@ body.is-panel:not(.is-admin) .cq-field .cq-select .nv-select__trigger[aria-expan
 body.is-panel:not(.is-admin) .cq-field .cq-select .nv-select__value { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 body.is-panel:not(.is-admin) .cq-field .cq-select .nv-select__caret { color: var(--brand-2); }
 
-.cq-kinds__row { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+/* The kind is a segmented choice on one line: the two buttons sit side by
+   side with a real gap, never wrap, and scroll sideways only if the screen is
+   narrower than the two of them. */
+.cq-kinds__row {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 0.6rem;
+  overflow-x: auto;
+  padding-block-end: 0.15rem;
+  scrollbar-width: none;
+}
+
+.cq-kinds__row::-webkit-scrollbar { display: none; }
 .cq-kind {
   position: relative;
+  flex: 1 1 0;
+  min-inline-size: 9.5rem;
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 0.4rem;
-  min-block-size: 46px;
-  padding: 0.45rem 1rem;
+  min-block-size: 48px;
+  padding: 0.5rem 1.15rem;
   border: 1.5px solid var(--cq-border);
-  border-radius: 10px;
+  border-radius: 9px;
   background: #ffffff;
   color: var(--ink-2);
   font-size: 0.95rem;
@@ -162,7 +177,7 @@ body.is-panel:not(.is-admin) .cq-field .cq-select .nv-select__caret { color: var
 }
 
 .cq-kind input { position: absolute; opacity: 0; inline-size: 1px; block-size: 1px; }
-.cq-kind.is-active { border-color: var(--brand); background: var(--brand-soft); color: var(--brand-2); }
+.cq-kind.is-active { border-color: var(--brand); background: var(--brand); color: #ffffff; box-shadow: 0 10px 22px -16px rgba(106, 13, 173, 0.9); }
 .cq-kind:focus-within { box-shadow: 0 0 0 3px rgba(106, 13, 173, 0.18); }
 
 /* ---- Upload -------------------------------------------------------------
@@ -235,7 +250,16 @@ body.is-panel:not(.is-admin) .cq-field .cq-select .nv-select__caret { color: var
 }
 
 .cq-upload__file[hidden] { display: none; }
-.cq-upload__file img { inline-size: 72px; block-size: 54px; object-fit: cover; border-radius: 8px; border: 1px solid var(--cq-border); }
+.cq-upload__file-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  inline-size: 40px;
+  block-size: 40px;
+  border-radius: 9px;
+  background: var(--brand-soft);
+  color: var(--brand);
+}
 .cq-upload__meta { display: grid; gap: 0.1rem; min-inline-size: 0; }
 .cq-upload__meta strong { color: var(--ink); font-size: 0.9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cq-upload__meta small { color: var(--muted); font-size: 0.8rem; }
@@ -256,6 +280,9 @@ body.is-panel:not(.is-admin) .cq-field .cq-select .nv-select__caret { color: var
 
 /* Inside the panel the composer is a page region, not a full-page surface. */
 .cq-page--panel { padding-block: 0; background: transparent; }
+.cq-panel-head { margin-block: 0.35rem clamp(1.1rem, 2.4vw, 1.6rem); }
+.cq-panel-head h1 { margin: 0; color: var(--ink); font-size: clamp(1.6rem, 3.2vw, 2.15rem); line-height: 1.4; }
+.cq-page--panel .cq-crumb { margin-block-end: 0.55rem; }
 .cq-page--panel .cq-grid { gap: clamp(1rem, 2.2vw, 1.5rem); }
 .cq-page--panel .cq-form { box-shadow: none; }
 
@@ -288,8 +315,24 @@ body.is-panel:not(.is-admin) .cq-field .cq-select .nv-select__caret { color: var
 .cq-submit--danger { background: #a3231f; border-color: #a3231f; }
 .cq-submit--danger:hover { background: #8d1e1a; border-color: #8d1e1a; }
 
-.cq-cancel { display: inline-flex; align-items: center; min-block-size: 44px; color: var(--ink-2); font-weight: 700; text-decoration: none; }
-.cq-cancel:hover { color: var(--brand); text-decoration: underline; }
+/* Cancel is a button, not a line of text: the same height and radius as the
+   primary action, outlined so it reads as the second choice. */
+.cq-cancel {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-block-size: 50px;
+  padding: 0.6rem 1.5rem;
+  border: 1.5px solid var(--cq-border-strong);
+  border-radius: 12px;
+  background: #ffffff;
+  color: var(--ink-2);
+  font-size: 1rem;
+  font-weight: 800;
+  text-decoration: none;
+  transition: border-color var(--cq-duration) var(--cq-ease), background-color var(--cq-duration) var(--cq-ease), color var(--cq-duration) var(--cq-ease);
+}
+.cq-cancel:hover { border-color: var(--brand); background: var(--brand-soft); color: var(--brand-2); }
 
 .cq-status { margin: 0; color: var(--muted); font-size: 0.88rem; }
 .cq-status.is-error { color: #8d1e1a; }
@@ -342,6 +385,8 @@ body.is-panel:not(.is-admin) .cq-field .cq-select .nv-select__caret { color: var
   .cq-actions { display: grid; grid-template-columns: minmax(0, 1fr); }
   .cq-submit, .cq-cancel { inline-size: 100%; justify-content: center; }
   .cq-crumb span[aria-current] { max-inline-size: 100%; }
+  .cq-panel-head h1 { text-align: center; }
+  .cq-crumb { justify-content: center; }
 }
 
 @media (prefers-reduced-motion: reduce) {

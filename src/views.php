@@ -430,24 +430,6 @@ function plan_section(): void {
     courses_plans_section();
     courses_comparison_section();
 }
-function community_post_controls(array $post,?array $viewer,string $returnTo): void {
-    $id=(int)$post['id'];
-    $likes=(int)q("SELECT COUNT(*) FROM post_reactions WHERE post_id=? AND kind='like'",[$id])->fetchColumn();
-    $liked=$viewer && (bool)q("SELECT 1 FROM post_reactions WHERE post_id=? AND user_id=? AND kind='like'",[$id,$viewer['id']])->fetchColumn();
-    $icon='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z"/></svg>';
-    echo '<div class="post-actions">';
-    if ($viewer) {
-        form_start('community/react','react-form');
-        echo '<input type="hidden" name="post_id" value="'.$id.'"><input type="hidden" name="kind" value="like"><input type="hidden" name="active" value="'.($liked?'0':'1').'"><input type="hidden" name="return_to" value="'.h($returnTo).'"><button class="heart-button'.($liked?' is-liked':'').'" aria-pressed="'.($liked?'true':'false').'" aria-label="'.($liked?'برداشتن پسند از پست':'پسندیدن پست').'">'.$icon.'<span>'.fa($likes).'</span></button></form>';
-    } else echo '<a class="heart-button" href="'.h(url('login')).'" aria-label="برای پسندیدن پست وارد شوید">'.$icon.'<span>'.fa($likes).'</span></a>';
-    if ($viewer && ((int)$viewer['id']===(int)$post['user_id'] || $viewer['role']==='admin')) {
-        echo '<details class="post-delete"><summary>حذف پست</summary><p>این پست از فید و پروفایل خارج می‌شود؛ نظرات و پاسخ‌ها برای حفظ گفت‌وگو می‌مانند.</p>';
-        form_start('community/delete','stack-form');
-        echo '<input type="hidden" name="post_id" value="'.$id.'"><input type="hidden" name="return_to" value="'.h($returnTo).'"><label class="delete-confirm"><input type="checkbox" name="confirm" value="delete" required> حذف پست را تأیید می‌کنم</label><button class="btn btn-danger">حذف پست</button></form></details>';
-    }
-    echo '</div>';
-}
-
 /* Cover artwork per catalogue key, shared by every place that renders a project
  * card. The catalogue's own `key` is the join, not the array index, so inserting
  * or reordering a project can never hand it another project's image. The second
@@ -936,85 +918,30 @@ function panel(string $sub): void {
     } elseif ($sub==='projects' && $role!=='admin') {
         ws_index($me);
     } elseif ($sub==='community/new') {
-        // The composer is the community's own panel page. A refused publish
-        // comes back here with the typed values and the field messages, so
-        // nothing the author wrote is lost.
-        panel_head('ایجاد پست جدید','تجربه، پرسش یا ایده‌ات را با جامعهٔ یادگیرندگان به اشتراک بگذار.');
-        echo '<nav class="pn-subnav" aria-label="بخش‌های انجمن"><a href="'.h(url('dashboard/community')).'">همهٔ پست‌ها</a>'
-            .'<a href="'.h(url('dashboard/community?saved=1')).'">ذخیره‌های من</a>'
-            .'<a href="'.h(url('dashboard/community/new')).'" aria-current="page">ایجاد پست</a>'
-            .'<a href="'.h(url('community/feed')).'">فید انجمن</a></nav>';
+        // The composer is the community's own panel page: a breadcrumb above
+        // the title, no second description, and the same validation the server
+        // applies. A refused publish returns here with what the author typed.
         $draft=(array)($_SESSION['community_compose_draft'] ?? []);
         unset($_SESSION['community_compose_draft']);
         echo community_compose_view(null,$me,(array)($draft['values'] ?? []),(array)($draft['errors'] ?? []),(string)($draft['message'] ?? ''),(int)($draft['status'] ?? 200),true);
     } elseif ($sub==='community') {
-        panel_head('Community','از سؤال کوچک تا نمایش بزرگ‌ترین پروژه‌ها.');
+        // The forum's records in the panel: one table of posts, the same shape
+        // the support centre uses. A row opens the post's own page, where the
+        // conversation, the edit and the delete live. "Saved" is the same
+        // table filtered to the posts this member kept.
         $savedOnly=($_GET['saved'] ?? '')==='1';
-        echo '<nav class="pn-subnav" aria-label="بخش‌های انجمن"><a href="/dashboard/community"'.($savedOnly?'':' aria-current="page"').'>همهٔ پست‌ها</a> · <a href="/dashboard/community?saved=1"'.($savedOnly?' aria-current="page"':'').'>ذخیره‌های من</a> · <a href="'.h(url('dashboard/community/new')).'">ایجاد پست</a> · <a href="/community/feed">فید انجمن</a></nav>';
-        $page=max(1,(int)($_GET['page'] ?? 1));
-        $offset=min($page-1,1000000)*50;
-        // Opening one post is a real view: the feed's card links here with
-        // ?post=<id>, the post is pinned above the list, and the ledger records
-        // one row per member. Listing fifty posts is not fifty views.
-        $pinnedId=(int)(filter_var($_GET['post'] ?? '',FILTER_VALIDATE_INT) ?: 0);
-        $pinned=$pinnedId>0 ? community_post_for_view($pinnedId) : null;
-        if ($pinned) community_post_view_record($pinnedId,(int)$me['id']);
-        // The same visibility rule the feed uses: a post moderation has hidden
-        // and a post its author removed are both absent here, not only in the
-        // public feed. Without it this older panel list would show hidden
-        // content and its comments.
+        $perPage=20;
         $visible=community_post_visible_sql('p');
-        $listWhere=$savedOnly ? " WHERE EXISTS (SELECT 1 FROM post_reactions r WHERE r.post_id=p.id AND r.user_id=? AND r.kind='save') AND ".$visible : ' WHERE '.$visible;
-        $listParams=$savedOnly ? [$me['id']] : [];
-        if ($pinned) { $listWhere.=' AND p.id<>?'; $listParams[]=$pinnedId; }
-        $posts=q('SELECT p.id,p.user_id,p.title,p.body,p.created_at,u.name,u.phone FROM community_posts p JOIN users u ON u.id=p.user_id'.$listWhere.' ORDER BY p.id DESC LIMIT 50 OFFSET '.$offset,$listParams)->fetchAll();
-        // The composer is its own page now, with the author strip, the guide and
-        // the same validation the server applies. The panel keeps one button to
-        // it; the anchor stays so every older link still lands on the button.
-        echo '<div class="panel-card narrow-left" id="create-post"><h2>پست تازه در انجمن</h2>'
-            .'<p class="muted">فرم کامل ایجاد پست با انتخاب نوع و موضوع، تصویر اختیاری و راهنمای انتشار در صفحهٔ اختصاصی آن است.</p>'
-            .'<a class="btn btn-primary" href="'.h(url('dashboard/community/new')).'">ایجاد پست جدید</a></div>';
-        // One card renderer for the pinned post and the list, so a post opened
-        // from the feed looks exactly like the same post in the list.
-        $renderPost=static function(array $p) use ($me): string {
-            $id=(int)$p['id'];
-            $saves=(int)q("SELECT COUNT(*) FROM post_reactions WHERE post_id=? AND kind='save'",[$id])->fetchColumn();
-            $replies=(int)q('SELECT COUNT(*) FROM community_replies WHERE post_id=? AND deleted_at IS NULL',[$id])->fetchColumn();
-            $out='<article class="post-card" id="post-'.$id.'"><div class="meta-row"><a class="profile-link" href="'.h(url('member/'.$p['user_id'])).'">'.h($p['name'] ?: mb_substr($p['phone'],0,4).'****').'</a><span>'.h(jdate($p['created_at'])).'</span>';
-            if ((int)$p['user_id']!==$me['id']) {
-                $following=q('SELECT 1 FROM user_follows WHERE follower_id=? AND followed_id=?',[$me['id'],$p['user_id']])->fetchColumn();
-                if ($following) $out.='<span class="pill">دنبال می‌کنید</span>';
-                else { ob_start(); form_start('community/follow','react-form'); echo '<input type="hidden" name="user_id" value="'.(int)$p['user_id'].'"><input type="hidden" name="return_to" value="dashboard/community"><button class="text-button">دنبال کردن</button></form>'; $out.=ob_get_clean(); }
-                $out.='<a class="text-button" href="'.h(url('member/'.$p['user_id'])).'">پروفایل مهارتی</a>';
-            }
-            $out.='</div><h2>'.h($p['title']).'</h2><p>'.nl2br(h($p['body'])).'</p><div class="react-row">';
-            ob_start(); community_post_controls($p,$me,'dashboard/community'); $out.=ob_get_clean();
-            foreach (['save'=>'ذخیره'] as $kind=>$label) {
-                $reacted=(bool)q('SELECT 1 FROM post_reactions WHERE post_id=? AND user_id=? AND kind=?',[$id,$me['id'],$kind])->fetchColumn();
-                if ($reacted) $label='ذخیره‌شده';
-                ob_start(); form_start('community/react','react-form');
-                echo '<input type="hidden" name="post_id" value="'.$id.'"><input type="hidden" name="kind" value="'.h($kind).'"><input type="hidden" name="return_to" value="dashboard/community"><button class="text-button"'.($reacted?' disabled':'').'>'.h($label).' '.fa($saves).'</button></form>';
-                $out.=ob_get_clean();
-            }
-            $out.='<a class="text-button" href="'.h(url('community/post/'.$id)).'" data-no-spa>نظر '.fa($replies).'</a></div>';
-            $out.='<div class="comment-list">';
-            foreach (q('SELECT r.user_id,r.body,r.created_at,u.name FROM community_replies r JOIN users u ON u.id=r.user_id WHERE r.post_id=? AND r.deleted_at IS NULL ORDER BY r.id',[$id])->fetchAll() as $reply) {
-                $out.='<div class="comment"><a class="profile-link" href="'.h(url('member/'.$reply['user_id'])).'">'.h($reply['name'] ?: 'کاربر').'</a><p>'.nl2br(h($reply['body'])).'</p></div>';
-            }
-            $out.='</div>';
-            ob_start(); form_start('community/comment','comment-form');
-            echo '<input type="hidden" name="post_id" value="'.$id.'"><textarea name="body" required minlength="2" maxlength="2000" rows="2" placeholder="نظر خود را بنویسید…"></textarea><button class="btn btn-small btn-outline">ارسال نظر</button></form>';
-            return $out.ob_get_clean().'</article>';
-        };
-        echo '<div class="panel-list">';
-        if ($pinned) echo $renderPost($pinned);
-        if (!$posts && !$pinned) echo '<div class="empty-state">هنوز پستی ثبت نشده است.</div>';
-        foreach ($posts as $p) echo $renderPost($p);
-        echo '</div><nav>';
-        $filter=$savedOnly?'&saved=1':'';
-        if ($page>1) linkto('dashboard/community?page='.($page-1).$filter,'صفحهٔ قبل','btn btn-outline');
-        if (count($posts)===50) linkto('dashboard/community?page='.($page+1).$filter,'صفحهٔ بعد','btn btn-outline');
-        echo '</nav>';
+        $where=$visible.($savedOnly ? " AND EXISTS (SELECT 1 FROM post_reactions r WHERE r.post_id=p.id AND r.user_id=? AND r.kind='save')" : '');
+        $params=$savedOnly ? [(int)$me['id']] : [];
+        $total=(int)q('SELECT COUNT(*) FROM community_posts p WHERE '.$where,$params)->fetchColumn();
+        $pages=max(1,(int)ceil($total/$perPage));
+        $page=min(max(1,(int)($_GET['page'] ?? 1)),$pages);
+        $rows=q('SELECT p.id,p.user_id,p.title,p.created_at,p.kind,p.category,u.name,
+            (SELECT COUNT(*) FROM community_replies cr WHERE cr.post_id=p.id AND cr.deleted_at IS NULL) AS replies
+            FROM community_posts p JOIN users u ON u.id=p.user_id
+            WHERE '.$where.' ORDER BY p.created_at DESC, p.id DESC LIMIT '.$perPage.' OFFSET '.min($page-1,10000)*$perPage,$params)->fetchAll();
+        echo community_panel_list_view($rows,$savedOnly ? 'saved' : 'all',$page,$pages,$total);
     } elseif ($sub==='payments') {
         panel_head('پرداخت‌ها','تاریخچه تراکنش‌های تأییدشده');
         payment_history($me,$role==='admin');

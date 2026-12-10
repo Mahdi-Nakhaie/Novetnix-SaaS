@@ -277,6 +277,33 @@ echo "\nthe empty and missing states are real screens\n";
     ok(str_contains($missing,'href="/community/feed"'),'with a way back to the feed');
 }
 
+echo "\nthe content controls are the requested ones\n";
+{
+    $followPost=make_post($author,'پست با دنبال کردن');
+    $reader=make_user('خوانندهٔ پست');
+    $view=community_post_view(community_post_detail($followPost,viewer($reader)),community_thread_comments($followPost,viewer($reader),null,10),viewer($reader),0);
+    ok(str_contains($view,'cp-post__follow'),'the post page offers the follow control for another account');
+    ok(str_contains($view,'data-follow-form'),'and it is the real follow form');
+    $ownView=community_post_view(community_post_detail($followPost,viewer($author)),community_thread_comments($followPost,viewer($author),null,10),viewer($author),0);
+    ok(!str_contains($ownView,'cp-post__follow'),'the author is not offered to follow themselves');
+
+    $comment=make_comment($followPost,$author,'نظر برای حذف از پاپ‌آپ');
+    $html=community_post_view(community_post_detail($followPost,viewer($author)),community_thread_comments($followPost,viewer($author),null,10),viewer($author),community_thread_comment_count($followPost));
+    ok(str_contains($html,'data-cp-delete-comment="'.$comment.'"'),'a comment delete opens the dialog instead of a page');
+    ok(str_contains($html,'data-cp-comment-dialog'),'the page carries one shared confirmation dialog for comments');
+    ok(str_contains($html,'>حذف محتوا</h2>'),'the dialog is titled "delete content"');
+    ok(str_contains($html,'از حذف این محتوا مطمئن هستید؟'),'and asks the exact confirmation question');
+    ok(str_contains($html,'cp-btn--danger cp-btn--block'),'the red action fills the dialog');
+    ok(str_contains($html,'data-cp-delete-cancel'),'and a cancel control closes it');
+    ok(str_contains($html,'<noscript>'),'a no-script path still posts the comment delete');
+
+    $css=(string)file_get_contents(ROOT.'/public/assets/community-post.css');
+    ok(preg_match('~\.cp-compose__foot\s*\{[^}]*flex-direction:\s*row-reverse~',$css)===1,'the character counter sits on the left');
+    ok(str_contains($css,'.cp-compose__avatar { display: none; }'),'the avatar above the comment field is gone on a phone');
+    ok(str_contains($css,'.cp-compose textarea { inline-size: 100%; text-align: center; }'),'the field is full width and its text centred on a phone');
+    ok(str_contains($css,'.cp-dialog__body { display: grid; gap: 0.9rem; padding: clamp(1.5rem, 4vw, 2.2rem); text-align: center; }'),'the dialog is centred with equal padding');
+}
+
 echo "\nthe stylesheet keeps the bubble hierarchy and the mobile column\n";
 {
     $css=(string)file_get_contents(ROOT.'/public/assets/community-post.css');

@@ -81,10 +81,10 @@ function community_compose_fields(array $values, array $errors, bool $edit, ?arr
         .'<span class="cq-upload__hint">JPG، PNG یا WebP · حداکثر '.fa((int)round(COMMUNITY_POST_IMAGE_BYTES/1048576*10)/10).' مگابایت</span></span>'
         .'<span class="cq-upload__action">انتخاب فایل</span></label>'
         .'<div class="cq-upload__file" data-cq-image-preview hidden>'
-        .'<img alt="" width="72" height="54" data-cq-image-thumb>'
+        .'<span class="cq-upload__file-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" focusable="false"><rect x="3.5" y="4.5" width="17" height="15" rx="2.4"/><circle cx="9" cy="10" r="1.6"/><path d="m5 17 4.6-4.4 3.4 3.2 2.4-2.2L20 17.2"/></svg></span>'
         .'<span class="cq-upload__meta"><strong data-cq-image-name></strong><small data-cq-image-size></small></span>'
         .'<button type="button" class="cq-upload__clear" data-cq-image-clear aria-label="برداشتن تصویر انتخاب‌شده">×</button></div>'
-        .'<span class="cq-field__hint">یک تصویر در هر پست. پس از انتخاب، پیش‌نمایش همین‌جا نمایش داده می‌شود.</span>'
+        .'<span class="cq-field__hint">یک تصویر در هر پست؛ فقط نام و حجم فایل نمایش داده می‌شود.</span>'
         .$error('image').'</div>';
 
     return $html;
@@ -106,7 +106,11 @@ function community_compose_view(?array $post, ?array $viewer, array $values, arr
     $html=$panel ? '<div class="cq-page cq-page--panel">' : '<main class="cq-page"><div class="container cq-shell">';
     $html.='<nav class="cq-crumb" aria-label="مسیر صفحه"><a href="'.h(url($panel ? 'dashboard/community' : 'community/feed')).'">'.($panel ? 'انجمن' : 'فید انجمن').'</a>'
         .'<span aria-hidden="true">/</span><span aria-current="page">'.($edit ? 'ویرایش پست' : 'ایجاد پست جدید').'</span></nav>';
-    if (!$panel) {
+    if ($panel) {
+        // Inside the panel the breadcrumb sits above the title, and the title
+        // is the only line under it: no second description repeats the page.
+        $html.='<header class="cq-panel-head"><h1>'.($edit ? 'ویرایش پست' : 'ایجاد پست جدید').'</h1></header>';
+    } else {
         $html.='<header class="cq-head"><span class="cq-eyebrow">'.($edit ? 'مدیریت پست' : 'انجمن Noventix').'</span>'
             .'<h1>'.($edit ? 'ویرایش پست' : 'ایجاد پست جدید').'</h1>'
             .'<p>'.($edit ? 'تغییرات پس از ذخیره در فید، پروفایل و صفحهٔ پست دیده می‌شوند.' : 'تجربه، پرسش یا ایده‌ات را با جامعهٔ یادگیرندگان به اشتراک بگذار.').'</p></header>';

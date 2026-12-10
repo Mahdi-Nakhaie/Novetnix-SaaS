@@ -38,6 +38,7 @@ require_once __DIR__.'/community_feed.php';
 require_once __DIR__.'/community_post.php';
 require_once __DIR__.'/community_compose.php';
 require_once __DIR__.'/community_compose_views.php';
+require_once __DIR__.'/community_panel_views.php';
 require_once __DIR__.'/community_follow.php';
 require_once __DIR__.'/community_profile.php';
 require_once __DIR__.'/profile_views.php';
@@ -1096,19 +1097,37 @@ function handle_post(string $path): void {
     }
     if ($path==='community/react') {
         $id=filter_var($_POST['post_id'] ?? '',FILTER_VALIDATE_INT); $kind=(string)($_POST['kind'] ?? '');
-        if (!$id || !in_array($kind,['like','save'],true) || !q("SELECT id FROM community_posts WHERE id=? AND status='published'",[$id])->fetch()) { http_response_code(404); exit; }
+        if (!$id || !in_array($kind,['like','save'],true) || !q("SELECT id FROM community_posts WHERE id=? AND status='published' AND deleted_at IS NULL",[$id])->fetch()) { http_response_code(404); exit; }
+        // The post page's own script asks for the new state; a plain form keeps
+        // the redirect, so both paths work and neither needs the other.
+        $ajax=(($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '')==='community-thread');
         $active=(string)($_POST['active'] ?? '1');
         if (!in_array($active,['0','1'],true)) { http_response_code(422); exit; }
         // Liking is a new interaction; removing one's own like stays allowed.
         if ($active==='1') {
             try { community_user_require_active((int)$u['id'],'پسندیدن محتوا'); }
-            catch (CommunityModerationError $e) { flash($e->getMessage(),'error'); redirect(community_return_path($_POST['return_to'] ?? 'community/feed')); }
+            catch (CommunityModerationError $e) {
+                if ($ajax) {
+                    http_response_code(403);
+                    header('Content-Type: application/json; charset=utf-8');
+                    echo json_encode(['ok'=>false,'error'=>$e->getMessage()],JSON_UNESCAPED_UNICODE);
+                    exit;
+                }
+                flash($e->getMessage(),'error'); redirect(community_return_path($_POST['return_to'] ?? 'community/feed'));
+            }
         }
         if ($active==='0') q('DELETE FROM post_reactions WHERE post_id=? AND user_id=? AND kind=?',[$id,$u['id'],$kind]);
         elseif (db()->getAttribute(PDO::ATTR_DRIVER_NAME)==='mysql') q('INSERT IGNORE INTO post_reactions(post_id,user_id,kind) VALUES (?,?,?)',[$id,$u['id'],$kind]);
         else q('INSERT OR IGNORE INTO post_reactions(post_id,user_id,kind) VALUES (?,?,?)',[$id,$u['id'],$kind]);
         // A like is one row per member per post: the primary key refuses a
         // second one, and pressing it again is the same request in reverse.
+        if ($ajax) {
+            $count=(int)q('SELECT COUNT(*) FROM post_reactions WHERE post_id=? AND kind=?',[$id,$kind])->fetchColumn();
+            header('Content-Type: application/json; charset=utf-8');
+            header('Cache-Control: private, no-store');
+            echo json_encode(['ok'=>true,'active'=>$active==='1','count'=>$count],JSON_UNESCAPED_UNICODE);
+            exit;
+        }
         redirect(community_return_path($_POST['return_to'] ?? ''));
     }
     // Gamification. The claim request names an achievement and nothing else:
