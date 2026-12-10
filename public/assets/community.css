@@ -3,7 +3,7 @@
    BEM: .cm-*  |  Loaded only on /community, after landing.css and style.css
    The page is built from the home page's landing components (.lp-*): the same
    container, section rhythm, buttons, code editor and WebGL scene. This file
-   adds only what the community page needs — a dark hero panel, the purpose
+   adds only what the community page needs — the hero section, the purpose
    list, the feature cards and the five-step timeline — plus the washed
    surface the home page and the learners directory share.
    ========================================================================== */
@@ -17,8 +17,8 @@
   background: #ffffff;
 }
 
-/* The same two soft glows the home page leans on: brand purple from the top
-   corner, a whisper of gold from the opposite edge. */
+/* One whisper of gold at the closing edge. The top of the page stays plain so
+   the hero reads as part of the sheet, with no wash behind it. */
 .cm-page::before {
   content: "";
   position: absolute;
@@ -26,48 +26,22 @@
   z-index: -2;
   pointer-events: none;
   background:
-    radial-gradient(ellipse 58% 34% at 88% 0%, rgba(106, 13, 173, 0.10), transparent 66%),
     radial-gradient(ellipse 46% 30% at 6% 92%, rgba(184, 134, 11, 0.06), transparent 66%);
 }
 
 /* ---- Hero ---------------------------------------------------------------
-   One dark panel, the same object the learners directory uses, holding the
-   copy on one side and the code editor on the other. The rotating wireframe
-   sits behind the editor, so the page's only 3D element has a job. */
+   The hero sits straight on the page: no panel, no fill, no frame. The copy
+   keeps the home page's light type and the code editor carries the only dark
+   surface, so the section reads as part of the page rather than a card. */
 .cm-hero {
-  padding-block: clamp(1.1rem, 2.6vw, 2rem) clamp(2.4rem, 5vw, 3.8rem);
+  padding-block: clamp(2.2rem, 5vw, 4rem) clamp(2.4rem, 5vw, 3.8rem);
 }
 
 .cm-hero::before { content: none; }
 
 .cm-hero > .lp__container {
   position: relative;
-  isolation: isolate;
-  overflow: hidden;
-  padding-inline: clamp(1.4rem, 4vw, 2.6rem);
-  padding-block: clamp(2rem, 4.6vw, 3.6rem);
-  border-radius: clamp(20px, 3vw, 30px);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  background:
-    radial-gradient(120% 140% at 88% 0%, rgba(124, 31, 209, 0.40), transparent 58%),
-    radial-gradient(90% 120% at 8% 100%, rgba(184, 134, 11, 0.14), transparent 62%),
-    linear-gradient(140deg, #1a0f2b 0%, #2a1443 52%, #1d1030 100%);
-  box-shadow:
-    0 40px 80px -48px rgba(26, 15, 43, 0.9),
-    0 0 0 1px rgba(255, 255, 255, 0.03) inset;
-  color: #f5effc;
-}
-
-/* A hairline of gold along the bottom edge, the same accent the home page
-   uses to close its dark band. */
-.cm-hero > .lp__container::after {
-  content: "";
-  position: absolute;
-  inset-inline: 0;
-  inset-block-end: 0;
-  height: 1px;
-  background: linear-gradient(90deg, transparent, rgba(184, 134, 11, 0.75), transparent);
-  pointer-events: none;
+  padding-block: 0;
 }
 
 .cm-eyebrow {
@@ -76,10 +50,10 @@
   gap: 0.55rem;
   margin-block-end: 1rem;
   padding: 0.42rem 0.95rem;
-  border: 1px solid rgba(255, 255, 255, 0.16);
+  border: 1px solid var(--brand-line);
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.06);
-  color: #e6d6fb;
+  background: var(--brand-soft);
+  color: var(--brand-2);
   font-size: 0.9rem;
   font-weight: 700;
 }
@@ -93,56 +67,21 @@
 }
 
 .cm-hero .lp-hero__title {
-  color: #ffffff;
   font-size: clamp(2.05rem, 4.4vw, 3.45rem);
   line-height: 1.32;
 }
 
-.cm-hero .lp-hero__title em { color: #cfa9f2; }
-
 .cm-hero .lp-hero__lede {
   max-inline-size: 42ch;
-  color: rgba(238, 229, 250, 0.84);
   font-size: clamp(1rem, 1.45vw, 1.12rem);
-}
-
-/* On a dark panel the primary action takes a lighter purple, so it stays
-   readable against the surface instead of sinking into it. */
-.cm-hero .lp__btn--primary {
-  background: linear-gradient(135deg, #8b2fd8, var(--brand));
-  box-shadow: 0 14px 30px -14px rgba(168, 85, 247, 0.7);
-}
-
-.cm-hero .lp__btn--primary:hover {
-  background: linear-gradient(135deg, #9b47e4, #7c1fd1);
-}
-
-.cm-hero .lp__btn--ghost {
-  border-color: rgba(255, 255, 255, 0.32);
-  color: #ffffff;
-}
-
-.cm-hero .lp__btn--ghost:hover {
-  border-color: #ffffff;
-  background: rgba(255, 255, 255, 0.1);
-  color: #ffffff;
-}
-
-.cm-hero .lp-hero__proof { color: rgba(238, 229, 250, 0.8); }
-
-.cm-hero .lp-hero__proof li {
-  border-color: rgba(255, 255, 255, 0.14);
-  background: rgba(255, 255, 255, 0.06);
 }
 
 .cm-proof b {
   margin-inline-end: 0.3rem;
-  color: #ffffff;
+  color: var(--brand-2);
   font-weight: 800;
 }
 
-/* The editor on the dark panel needs its own edge: the two surfaces are both
-   dark, so a soft ring and a deeper shadow keep them apart. */
 .cm-hero__visual { align-self: center; }
 
 .cm-code {
@@ -416,7 +355,7 @@
 }
 
 @media (max-width: 640px) {
-  .cm-hero > .lp__container { padding-inline: 1.25rem; padding-block: 1.6rem 2.2rem; }
+  .cm-hero { padding-block: 1.6rem 2.2rem; }
   .cm-hero .lp-hero__title { font-size: 1.78rem; }
   .cm-hero .lp-hero__lede { font-size: 0.98rem; }
   .cm-hero .lp-hero__actions .lp__btn { flex: 1 1 100%; }
