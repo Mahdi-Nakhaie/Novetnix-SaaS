@@ -44,8 +44,16 @@
    is pinned to one screen so the shell — not a guessed viewport offset — decides
    where the editor ends: the header keeps its own height and the workbench takes
    everything under it, down to the bottom edge. */
-body.is-panel .panel-body:has(> .ws-shell){height:100dvh;min-height:0;overflow:hidden}
+body.is-panel .panel-body:has(> .ws-shell){height:100vh;height:100dvh;height:var(--ws-visible,100dvh);min-height:0;overflow:hidden;overscroll-behavior:none}
 body.is-panel .panel-body:has(> .ws-shell)>.ws-shell{flex:1 1 auto;min-height:0}
+/* While the phone keyboard is open the frame ends where the keys begin. The
+   script publishes the height the keyboard leaves (workspace.js); without it the
+   frame keeps the layout viewport's height and its last rows sit behind the
+   keys. The bar steps aside while the reader is typing, so it reserves nothing. */
+body.is-panel.ws-typing .panel-body:has(> .ws-shell){height:var(--ws-visible,100dvh)}
+body.is-panel.ws-typing .ws-mobilebar{display:none}
+body.is-panel.ws-typing .ws-shell{--ws-bar:0px}
+body.is-panel.ws-typing .ws-sidebar,body.is-panel.ws-typing .ws-bottom{padding-bottom:0;height:var(--ws-visible,100%);inset-block-end:auto}
 .ws-shell :is(button,input,select,textarea,a,summary):focus-visible{outline:2px solid var(--ws-primary);outline-offset:2px;border-radius:6px}
 .ws-shell [hidden]{display:none!important}
 .ws-shell :is(h2,h3){color:var(--ws-text);margin:0;line-height:1.5}
@@ -194,7 +202,7 @@ body.is-panel .panel-body:has(> .ws-shell)>.ws-shell{flex:1 1 auto;min-height:0}
 .ws-sidebar__title{flex:1;min-width:0;font-size:1.0625rem;font-weight:700;letter-spacing:.02em;color:var(--ws-text);margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}
 .ws-sidebar__collapse{display:grid;place-items:center;width:26px;height:26px;padding:0;border:0;background:transparent;color:var(--ws-muted);border-radius:var(--ws-radius-sm);cursor:pointer}
 .ws-sidebar__collapse:hover{background:var(--ws-secondary-soft);color:var(--ws-text)}
-.ws-side-view{display:flex;flex-direction:column;gap:var(--ws-space-2);flex:1 1 auto;min-height:0;overflow:auto;padding:var(--ws-space-2) var(--ws-space-3) var(--ws-space-3)}
+.ws-side-view{display:flex;flex-direction:column;gap:var(--ws-space-2);flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;padding:var(--ws-space-2) var(--ws-space-3) var(--ws-space-3);scroll-padding-block:var(--ws-space-2)}
 .ws-side-view[hidden]{display:none}
 .ws-side-view .ws-pane--side{flex:1 1 auto;padding:0;overflow:visible;gap:var(--ws-space-3)}
 /* The panel headings opened from the rail are short labels, not prose: they
@@ -384,7 +392,7 @@ body.is-panel .panel-body:has(> .ws-shell)>.ws-shell{flex:1 1 auto;min-height:0}
 /* The scroller takes whatever height the host has left after the toolbar and
    the runbar. A fixed floor here used to make the code surface taller than its
    own row on short viewports, so it grew over the controls below it. */
-.ws-editor-scroll{position:relative;display:flex;flex:1 1 auto;min-height:0;overflow:auto;background:var(--ws-code-bg);color:var(--ws-code-text);--ws-code-size:15px;--ws-line-height:1.75}
+.ws-editor-scroll{position:relative;display:flex;flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;background:var(--ws-code-bg);color:var(--ws-code-text);--ws-code-size:15px;--ws-line-height:1.75}
 .ws-editor-scroll[data-theme=dark]{--ws-code-bg:#1A1620;--ws-code-text:#E9E4EF;--ws-code-muted:#8C8199;--ws-code-line:#2A2433}
 .ws-gutter{position:sticky;inset-inline-start:0;z-index:2;flex:0 0 auto;background:var(--ws-code-bg);border-inline-end:1px solid var(--ws-code-line);user-select:none}
 .ws-gutter pre{margin:0;padding:12px 8px 12px 10px;color:var(--ws-code-muted);font:var(--ws-code-size)/var(--ws-line-height) ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;text-align:end;white-space:pre;min-width:3.2rem}
@@ -474,7 +482,7 @@ body.is-panel .panel-body:has(> .ws-shell)>.ws-shell{flex:1 1 auto;min-height:0}
 .ws-bottom__size[data-size=minimized]{transform:rotate(180deg)}
 .ws-bottom__size:hover,.ws-bottom__close:hover,.ws-bottom__icon:hover{background:var(--ws-secondary-soft);color:var(--ws-text)}
 .ws-bottom__body{flex:1 1 auto;min-height:0;position:relative;display:flex}
-.ws-pane{flex:1 1 auto;min-width:0;min-height:0;display:flex;flex-direction:column;gap:.4rem;padding:.5rem .65rem;overflow:auto}
+.ws-pane{flex:1 1 auto;min-width:0;min-height:0;display:flex;flex-direction:column;gap:.4rem;padding:.5rem .65rem;overflow:auto;overscroll-behavior:contain}
 .ws-pane__lead{margin:0;font-size:0.875rem;color:var(--ws-muted)}
 /* Terminal pane. A focused dark surface inside the light workspace: one header
    that answers "where am I, which project, what state", then the log, then the
@@ -1099,26 +1107,39 @@ body.nv-js.is-panel .ws-toolbar .nv-select__caret svg{width:14px;height:14px}
   .ws-icon-btn__text{display:inline}
 }
 @media(max-width:900px){
-  .ws-shell{position:relative;gap:0;font-size:1.0625rem;min-height:0}
-  .ws-ide{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);flex:1 1 auto;height:auto;min-height:0;margin-bottom:calc(58px + env(safe-area-inset-bottom));--ws-dock-h:0px}
+  /* One bar height for everything that has to clear the mobile navigation: the
+     workbench's bottom margin, the explorer's last row and the dock's own feet
+     all read the same number, so none of them drifts under the bar. */
+  .ws-shell{position:relative;gap:0;font-size:1.0625rem;min-height:0;--ws-bar:calc(62px + env(safe-area-inset-bottom))}
+  .ws-ide{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);flex:1 1 auto;height:auto;min-height:0;margin-bottom:var(--ws-bar);--ws-dock-h:0px}
   .ws-activity{grid-column:1/-1;grid-row:1/2;flex-direction:row;align-items:stretch;gap:2px;padding:var(--ws-space-1);border-inline-end:0;border-bottom:1px solid var(--ws-line);overflow-x:auto}
   .ws-activity__item{flex:0 0 auto;min-width:56px;min-height:46px}
   .ws-activity__item[aria-pressed=true]::before{inset-block:auto;inset-inline:10px;bottom:-4px;width:auto;height:3px;border-radius:3px 3px 0 0}
   .ws-activity__spacer{display:none}
   .ws-activity__item--quiet{border-top:0;margin:0;padding-top:var(--ws-space-1);border-inline-start:1px solid var(--ws-line);border-radius:0}
   .ws-main{grid-column:1/-1;grid-row:2/3}
-  /* A phone keyboard or a landscape viewport can leave the workbench shorter
-     than its own controls. The code surface keeps a floor so it never collapses
-     to an empty frame while the reader is typing. */
-  .ws-editor-scroll{min-height:240px}
+  /* The code surface takes exactly what the workbench has left. It used to keep
+     a 240px floor, which is taller than a phone's workbench once the keyboard is
+     open: the overflow pushed the run bar out of the clipped frame. With no
+     floor the editor shrinks instead of hiding the controls under it. */
+  .ws-editor-scroll{min-height:0}
   .ws-resizer{display:none}
-  .ws-sidebar{position:fixed;inset:0;z-index:40;width:100%;max-width:none;border:0}
+  .ws-sidebar{position:fixed;inset:0;z-index:40;width:100%;max-width:none;border:0;padding-bottom:var(--ws-bar)}
+  /* One scroller in the sidebar on a phone: the list grows inside the view that
+     scrolls, instead of being a second scroller inside it. The nested pair made
+     a touch gesture stop at the inner edge, and the inner box ended under the
+     bar. The desktop column keeps its own tree scroll so the upload panel stays
+     in view beside it. */
+  .ws-tree{flex:0 0 auto;min-height:0;overflow:visible}
+  /* The file tools ride the top of that scroller, so a long list never hides
+     the control that filters it. */
+  .ws-explorer__tools{position:sticky;top:calc(var(--ws-space-2) * -1);z-index:3;background:var(--ws-sunken);padding-block:var(--ws-space-2)}
   .ws-sidebar__head{padding-top:calc(var(--ws-space-3) + env(safe-area-inset-top))}
   .ws-ide[data-sidebar=open]::after{display:none}
   /* On a phone the dock is a full view, not a strip pinned to the bottom of a
      panel that may itself be off-screen. It covers the workbench, keeps the
      tab strip at the top, and leaves the mobile bar reachable at the bottom. */
-  .ws-bottom{position:fixed;inset:0;z-index:44;grid-column:auto;height:100%;max-height:none;border:0;display:none;padding-bottom:calc(58px + env(safe-area-inset-bottom))}
+  .ws-bottom{position:fixed;inset:0;z-index:44;grid-column:auto;height:100%;max-height:none;border:0;display:none;padding-bottom:var(--ws-bar)}
   .ws-bottom__tabs{position:sticky;top:0;z-index:1;padding-top:env(safe-area-inset-top)}
   .ws-shell[data-mobile=bottom] .ws-bottom{display:flex}
   .ws-mobilebar{display:flex}
@@ -1130,14 +1151,23 @@ body.nv-js.is-panel .ws-toolbar .nv-select__caret svg{width:14px;height:14px}
 .ws-mobilebar .ws-icon{font-size:1rem}
 @media(max-width:760px){
   .ws-shell{gap:var(--ws-space-2);font-size:1.0625rem}
-  .ws-topbar{gap:.5rem;padding:.45rem .6rem}
-  .ws-brand{padding-inline-end:.6rem}
+  .ws-topbar{gap:.35rem .5rem;padding:.3rem .55rem}
+  .ws-brand{padding-inline-end:.5rem}
   .ws-brand__sub{display:none}
-  .ws-project{flex-basis:100%;order:3;padding-top:.3rem;border-top:1px solid var(--ws-line)}
-  .ws-topbar__states{order:4;flex-basis:100%}
-  .ws-state{font-size:0.875rem;max-width:100%}
-  .ws-topbar__actions{margin-inline-start:auto}
-  .ws-ide{border-radius:0;margin-bottom:62px}
+  /* Two rows, not three: identity and actions, then the project and its save
+     state on one line. The bar used to spend a whole row on each of the last
+     two, and every row it took came straight out of the editor. */
+  .ws-project{order:3;flex:1 1 auto;flex-basis:auto;padding-top:0;border-top:0;min-height:30px}
+  .ws-project__label{display:none}
+  .ws-topbar__states{order:4;flex:0 0 auto;max-width:46%}
+  .ws-state{font-size:0.8125rem;max-width:100%;padding:.12rem .5rem}
+  .ws-topbar__actions{margin-inline-start:auto;gap:.15rem}
+  /* A phone has no room for a word beside every top-bar icon, and the labels
+     alone were wider than the screen once the browser ran the buttons into a
+     row. The icons keep their aria-labels and grow to a 44px touch target. */
+  .ws-topbar__actions .ws-icon-btn{padding:0;width:42px;min-width:42px;height:42px;min-height:42px;justify-content:center}
+  .ws-topbar__actions .ws-icon-btn__text{display:none}
+  .ws-ide{border-radius:0}
   /* One row on a phone. The icon rail is a horizontal strip that scrolls, so
      every action stays reachable at a 44px target instead of wrapping into a
      second ragged line; the pickers and the ⋯ menu hold the far end. */
@@ -1152,6 +1182,19 @@ body.nv-js.is-panel .ws-toolbar .nv-select__caret svg{width:14px;height:14px}
   body.nv-js.is-panel .ws-toolbar .nv-select__trigger{min-height:44px;padding:.3rem .6rem;font-size:1rem}
   .ws-tool{min-height:40px}
   .ws-run-target__file{max-width:18ch}
+  /* The plan note is a paragraph; on a phone it keeps two lines of the same
+     sentence and the full text stays on its title. It used to take four lines
+     of the editor's height on every free account. */
+  .ws-main .ws-toolbar__lock{padding:.2rem .55rem;font-size:.8125rem;line-height:1.7;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  /* The status row and the run bar carry what a phone reader acts on — the
+     caret position and the run controls — and nothing they cannot use. */
+  .ws-editor-status{padding-block:.12rem;font-size:.8125rem;flex-wrap:nowrap;overflow:hidden}
+  .ws-cursor{white-space:nowrap}
+  .ws-status-hint{display:none}
+  .ws-runbar{padding-block:.25rem;gap:.35rem;flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none}
+  .ws-runbar::-webkit-scrollbar{display:none}
+  .ws-entry-note{display:none}
+  .ws-sidebar .ws-tree-search input{min-height:44px;font-size:1rem}
   .ws-versions__body{grid-template-columns:minmax(0,1fr)}
   .ws-commits__body{grid-template-columns:minmax(0,1fr)}
   .ws-diff-row{grid-template-columns:1fr}

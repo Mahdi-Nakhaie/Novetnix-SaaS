@@ -4239,7 +4239,23 @@
     setDockSize(next);
     if (next === 'normal') store('wsBottomHeight', Math.round(parseFloat(getComputedStyle(root).getPropertyValue('--ws-dock-h')) || 420));
   });
-  window.addEventListener('resize', () => { syncMobile(); editorPainted(); }, {passive: true});
+  window.addEventListener('resize', () => { syncMobile(); syncVisibleHeight(); editorPainted(); }, {passive: true});
+  /* A phone keyboard shrinks only the visual viewport: the layout viewport keeps
+     its height, so a frame measured in dvh keeps its lower rows behind the keys.
+     The height the keyboard leaves is published on the page, where the shell
+     reads it (see .ws-typing in workspace.css). Without a visual viewport — or
+     with no keyboard — the property is removed and the frame is its own height. */
+  function syncVisibleHeight() {
+    const view = window.visualViewport;
+    if (!view) return;
+    const covered = window.innerHeight - view.height;
+    const typing = window.innerWidth <= 900 && view.height > 0 && covered > 120;
+    document.body.classList.toggle('ws-typing', typing);
+    if (typing) document.body.style.setProperty('--ws-visible', Math.round(view.height) + 'px');
+    else document.body.style.removeProperty('--ws-visible');
+  }
+  window.visualViewport?.addEventListener('resize', () => { syncVisibleHeight(); editorPainted(); }, {passive: true});
+  syncVisibleHeight();
   /* ---------------------------------------------------------------------
      Editor capabilities. The page receives its tier, every granted capability
      name and the saved settings from the server; Standard features are always

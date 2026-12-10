@@ -307,6 +307,70 @@ ok($titleRule === 'center', "the library title is centred ({$titleRule})");
 ok(str_contains($css, '@media (min-width:901px){') && str_contains($css, '[data-dock-size=maximized]'), 'the dock size states are a desktop contract');
 ok(!str_contains($css, 'height:min(84vh'), 'the old fixed-height phone sheet is gone');
 
+
+// ── 4. The height and scroll contract on a phone ────────────────────────────
+// A browser is still not available, so these cases read the shipped rules the
+// way a phone would apply them: which box is the scroller, which value bounds
+// it, and whether the chrome above it can take the space it needs.
+echo "\nthe frame ends where the visible screen ends\n";
+{
+    ok(preg_match('~body\.is-panel \.panel-body:has\(> \.ws-shell\)\{height:100vh;height:100dvh;height:var\(--ws-visible,100dvh\)~',$css)===1,
+        'the panel body is one screen tall, with a fallback for browsers without dvh');
+    ok(str_contains($css,'body.is-panel.ws-typing .panel-body:has(> .ws-shell){height:var(--ws-visible,100dvh)}'),
+        'an open phone keyboard shortens the frame to the height the keys leave');
+    ok(str_contains($css,'body.is-panel.ws-typing .ws-mobilebar{display:none}'),'and the bar steps aside while the reader types');
+    ok(str_contains($css,'overscroll-behavior:none'),'the frame never chains its scroll to the page behind it');
+    ok(str_contains((string)@file_get_contents(ROOT.'/public/assets/workspace.js'),'visualViewport'),
+        'the script publishes the visible height the keyboard leaves');
+    ok(str_contains((string)@file_get_contents(ROOT.'/public/assets/workspace.js'),"classList.toggle('ws-typing'"),
+        'and marks the page while a keyboard is open');
+}
+
+echo "\nthe explorer is one scroller, and its last file clears the bar\n";
+{
+    // The file list used to be its own scroller inside a scrolling view: two
+    // bars for one list, and a touch gesture that stopped at the inner edge.
+    ok(effective($rules,'.ws-side-view','overflow',390)==='auto','the sidebar view is the scroller');
+    ok(effective($rules,'.ws-side-view','overscroll-behavior',390)==='contain','a finished gesture does not move the page behind it');
+    ok(effective($rules,'.ws-tree','overflow',390)==='visible','the file list grows with its files instead of scrolling itself');
+    ok(effective($rules,'.ws-tree','flex',390)==='0 0 auto','and is not squeezed to a fixed share of the column');
+    ok(effective($rules,'.ws-tree','min-height',390)==='0','nothing floors it at a height a phone cannot give it');
+    ok(effective($rules,'.ws-tree','overflow',1440)==='auto','the desktop column keeps its own tree scroll, with the upload panel beside it');
+    ok(effective($rules,'.ws-side-view','overflow',1440)==='auto','and its view still scrolls for the rest of the panel');
+    ok(effective($rules,'.ws-sidebar','padding-bottom',390)==='var(--ws-bar)','the explorer reserves the mobile bar under its last row');
+    ok(str_contains((string)effective($rules,'.ws-shell','--ws-bar',390),'62px'),'the bar height is one token for the whole shell');
+    ok(str_contains((string)effective($rules,'.ws-ide','margin-bottom',390),'var(--ws-bar)'),'the workbench clears the same bar');
+    ok(str_contains((string)effective($rules,'.ws-bottom','padding-bottom',390),'var(--ws-bar)'),'and so does the dock');
+    ok(effective($rules,'.ws-explorer__tools','position',390)==='sticky','the file tools ride the top of the scrolling list');
+    ok(effective($rules,'.ws-explorer__tools','position',1440)===null,'the desktop column keeps its spacing; the sticky row is a phone rule');
+}
+
+echo "\nthe editor shrinks instead of hiding its controls\n";
+foreach ([900,768,430,390,360] as $w) {
+    ok(effective($rules,'.ws-editor-scroll','min-height',$w)==='0',"{$w}px: the code surface has no floor taller than the frame");
+    ok(effective($rules,'.ws-editor-scroll','overflow',$w)==='auto',"{$w}px: it keeps its own scroller");
+    ok(effective($rules,'.ws-editor-scroll','overscroll-behavior',$w)==='contain',"{$w}px: and stops the gesture at its edge");
+    ok(effective($rules,'.ws-pane','overscroll-behavior',$w)==='contain',"{$w}px: a dock pane does the same");
+}
+ok(!str_contains($css,'min-height:240px'),'the 240px editor floor that pushed the run bar out of frame is gone');
+ok(str_contains($css,'.ws-runbar{'),'the run bar is still on the page');
+ok(effective($rules,'.ws-status-hint','display',390)==='none','a phone hides a keyboard-shortcut hint it cannot use');
+ok(str_contains((string)effective($rules,'.ws-runbar','overflow-x',390),'auto'),'a narrow run bar scrolls sideways instead of wrapping higher');
+ok(effective($rules,'.ws-guide','overflow',390)==='auto','the project guide scrolls inside its own box');
+ok(str_contains((string)effective($rules,'.ws-guide','max-height',390),'13.5rem'),'and cannot push the editor out of the frame');
+
+echo "\nthe top bar keeps two rows and its controls fit the width\n";
+{
+    ok(effective($rules,'.ws-project','order',390)==='3','the project moves under the identity row');
+    ok(effective($rules,'.ws-project','flex',390)==='1 1 auto','and shares that row instead of claiming one of its own');
+    ok(effective($rules,'.ws-topbar__states','flex',390)==='0 0 auto','the save state sits beside it, at its own width');
+    ok(effective($rules,'.ws-project__label','display',390)==='none','the label above the project name is dropped on a phone');
+    ok(effective($rules,'.ws-topbar__actions .ws-icon-btn__text','display',390)==='none','the action labels are dropped for their icons');
+    ok(effective($rules,'.ws-topbar__actions .ws-icon-btn','width',390)==='42px','so every action can be a touch target');
+    ok(effective($rules,'.ws-sidebar .ws-tree-search input','min-height',390)==='44px','the file search is a touch target too');
+    ok(effective($rules,'.ws-main .ws-toolbar__lock','overflow',390)==='hidden','the plan note is clamped instead of taking four rows');
+}
+
 echo "\n----------------------------------------\n";
 echo ($pass + $fail) . " checks, {$pass} passed, {$fail} failed\n";
 exit($fail === 0 ? 0 : 1);
