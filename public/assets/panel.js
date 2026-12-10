@@ -881,40 +881,51 @@
     var tipDay = tip.querySelector("[data-act-tip-day]");
     var current = null;
 
+    /* The card sits on the tip of the day's own bar, centred on it, and is
+       pushed back inside the screen when a column is near an edge. All the
+       numbers here are physical (left/top), matching the CSS: a logical inset
+       resolves to the opposite edge under RTL and throws the card off. */
     function place(col) {
-      var box = col.getBoundingClientRect();
-      var gap = 12;
+      var bar = col.querySelector(".act-col__bar") || col;
+      var anchor = bar.getBoundingClientRect();
+      var plotBox = plot.getBoundingClientRect();
       var width = tip.offsetWidth;
       var height = tip.offsetHeight;
-      var center = box.left + box.width / 2;
-      var left = center - width / 2;
-      var maxLeft = Math.max(gap, window.innerWidth - width - gap);
-      left = Math.min(Math.max(left, gap), maxLeft);
+      var gap = 10;
+      var edge = 8;
+      var center = anchor.left + anchor.width / 2;
 
-      var above = box.top - height - gap;
-      var below = above < gap;
-      var top = below ? box.bottom + gap : above;
+      var left = center - width / 2;
+      var maxLeft = Math.max(edge, window.innerWidth - width - edge);
+      left = Math.min(Math.max(left, edge), maxLeft);
+
+      var top = anchor.top - height - gap;
+      var below = false;
+      if (top < edge) {
+        top = plotBox.top - height - gap;
+      }
+      if (top < edge) {
+        below = true;
+        top = anchor.bottom + gap;
+      }
 
       tip.style.left = Math.round(left) + "px";
       tip.style.top = Math.round(top) + "px";
       tip.classList.toggle("is-below", below);
-      /* The arrow keeps pointing at the column even when the card is nudged. */
-      var arrow = Math.min(Math.max(center - left, 16), width - 16);
+      var arrow = Math.min(Math.max(center - left, 14), width - 14);
       tip.style.setProperty("--act-arrow", Math.round(arrow) + "px");
     }
 
     function show(col) {
-      if (current === col) {
-        place(col);
-        return;
+      if (current !== col) {
+        if (current) current.classList.remove("is-open");
+        current = col;
+        tipCount.textContent = col.getAttribute("data-act-count") || "";
+        tipDay.textContent = col.getAttribute("data-act-day") || "";
+        col.classList.add("is-open");
+        tip.classList.add("is-on");
+        tip.setAttribute("aria-hidden", "false");
       }
-      hide();
-      current = col;
-      tipCount.textContent = col.getAttribute("data-act-count") || "";
-      tipDay.textContent = col.getAttribute("data-act-day") || "";
-      col.classList.add("is-open");
-      tip.classList.add("is-on");
-      tip.setAttribute("aria-hidden", "false");
       place(col);
     }
 
@@ -934,17 +945,22 @@
       var col = columnOf(event);
       if (col) show(col);
     });
-    plot.addEventListener("pointerleave", hide);
+    /* Touch has no hover, and a tap fires leave events too; only a real
+       pointer leaving the chart closes the card. */
+    plot.addEventListener("pointerleave", function (event) {
+      if (event.pointerType === "touch") return;
+      hide();
+    });
     plot.addEventListener("focusin", function (event) {
       var col = columnOf(event);
       if (col) show(col);
     });
     plot.addEventListener("focusout", hide);
+    /* A tap always opens the day it lands on. It never toggles the card off
+       again, because the focus that a tap raises has already opened it. */
     plot.addEventListener("click", function (event) {
       var col = columnOf(event);
-      if (!col) return;
-      if (current === col && col.classList.contains("is-open")) hide();
-      else show(col);
+      if (col) show(col);
     });
     plot.addEventListener("keydown", function (event) {
       if (event.key === "Escape") hide();

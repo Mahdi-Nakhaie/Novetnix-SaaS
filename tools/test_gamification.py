@@ -482,6 +482,28 @@ class ActivityPageTest(unittest.TestCase):
         self.assertIn('type="button"', self.page)
         self.assertIn("aria-label=", self.page)
 
+    def test_the_tooltip_stays_small_and_lands_on_its_column(self):
+        tip = PANEL_CSS[PANEL_CSS.index("body.is-panel:not(.is-admin) .act-tip {"):]
+        tip = tip[: tip.index("}")]
+        self.assertIn("inline-size: max-content", tip)
+        self.assertIn("max-inline-size: 9rem", tip)
+        count = PANEL_CSS[PANEL_CSS.index("body.is-panel:not(.is-admin) .act-tip__count {"):]
+        count = count[: count.index("}")]
+        self.assertIn("font-size: var(--pn-text-body)", count)
+        # The card is centred on the bar it describes.
+        self.assertIn("getBoundingClientRect", PANEL_JS)
+        self.assertIn("anchor.left + anchor.width / 2", PANEL_JS)
+        self.assertIn("tip.style.left", PANEL_JS)
+        self.assertIn("tip.style.top", PANEL_JS)
+
+    def test_a_tap_opens_the_day_it_lands_on(self):
+        body = PANEL_JS[PANEL_JS.index("function initActivityChart"):]
+        body = body[: body.index("function initCommunityRows")]
+        # Touch never closes the card through a hover-leave or a second click.
+        self.assertIn('if (event.pointerType === "touch") return;', body)
+        self.assertIn("if (col) show(col);", body)
+        self.assertNotIn("else hide();", body)
+
     def test_the_tooltip_lives_outside_the_scrolling_chart(self):
         # The chart clips its overflow, so a tooltip inside it is invisible.
         self.assertNotIn('class="act-col"><span class="act-col__bar', self.page)
@@ -565,6 +587,12 @@ class ActivityPageTest(unittest.TestCase):
         # A fixed layer escapes the scroller's clip; anything in flow is cut.
         self.assertIn("position: fixed", tip)
         self.assertIn("z-index: 95", tip)
+        # Physical coordinates only: a logical inset flips under RTL, leaves
+        # both edges set, and the card stretches across the screen.
+        self.assertIn("left: 0;", tip)
+        self.assertIn("top: 0;", tip)
+        self.assertNotIn("inset-inline-start", tip)
+        self.assertNotIn("inset-block-start", tip)
         self.assertIn("border-radius", tip)
         self.assertIn("box-shadow", tip)
         self.assertIn("opacity: 0", tip)

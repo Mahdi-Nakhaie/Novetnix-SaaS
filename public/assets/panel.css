@@ -7975,26 +7975,30 @@ body.is-panel:not(.is-admin) .act-col:focus-visible {
    scrolls sideways and clips its overflow, and a tooltip inside it was clipped
    away with the rest. The script places it against the column's real position,
    so it is never cut by the scroller, the card or the edge of the screen. */
+/* Physical left/top only: the script writes physical coordinates, and a logical
+   inset would resolve to the opposite edge under RTL and stretch the card
+   across the screen instead of sitting on its column. */
 body.is-panel:not(.is-admin) .act-tip {
   position: fixed;
-  inset-block-start: 0;
-  inset-inline-start: 0;
+  top: 0;
+  left: 0;
   z-index: 95;
   display: grid;
   justify-items: center;
-  gap: 0.05rem;
-  min-inline-size: 6rem;
-  padding: 0.55rem 0.85rem 0.6rem;
+  gap: 0;
+  inline-size: max-content;
+  max-inline-size: 9rem;
+  padding: 0.4rem 0.6rem 0.45rem;
   border: 1px solid var(--pn-line);
-  border-radius: 12px;
+  border-radius: 10px;
   background: var(--pn-surface);
-  box-shadow: 0 18px 36px -22px rgb(28 20 48 / 0.6), 0 3px 10px rgb(28 20 48 / 0.1);
+  box-shadow: 0 12px 24px -18px rgb(28 20 48 / 0.55), 0 2px 6px rgb(28 20 48 / 0.08);
   color: var(--pn-ink);
   text-align: center;
   opacity: 0;
   visibility: hidden;
-  transform: translateY(6px) scale(0.96);
-  transition: opacity 0.16s ease, transform 0.16s var(--pn-ease), visibility 0.16s;
+  transform: translateY(4px) scale(0.96);
+  transition: opacity 0.14s ease, transform 0.14s var(--pn-ease), visibility 0.14s;
   pointer-events: none;
   will-change: transform, opacity;
 }
@@ -8011,9 +8015,9 @@ body.is-panel:not(.is-admin) .act-tip::after {
   content: "";
   position: absolute;
   inset-block-start: 100%;
-  inset-inline-start: var(--act-arrow, 50%);
-  inline-size: 10px;
-  block-size: 10px;
+  left: var(--act-arrow, 50%);
+  inline-size: 8px;
+  block-size: 8px;
   border: 1px solid var(--pn-line);
   border-block-start: 0;
   border-inline-start: 0;
@@ -8031,26 +8035,29 @@ body.is-panel:not(.is-admin) .act-tip.is-below::after {
 }
 
 body.is-panel:not(.is-admin) .act-tip__count {
-  font-size: var(--pn-text-head);
+  font-size: var(--pn-text-body);
   font-weight: 800;
-  line-height: 1.2;
+  line-height: 1.3;
   font-variant-numeric: tabular-nums;
 }
 
 body.is-panel:not(.is-admin) .act-tip__unit {
   font-size: var(--pn-text-micro);
-  font-weight: 700;
+  font-weight: 600;
+  line-height: 1.4;
   color: var(--pn-muted);
 }
 
 body.is-panel:not(.is-admin) .act-tip__day {
-  margin-block-start: 0.15rem;
-  padding-block-start: 0.25rem;
+  margin-block-start: 0.2rem;
+  padding-block-start: 0.2rem;
   border-block-start: 1px solid var(--pn-line-soft);
   inline-size: 100%;
   font-size: var(--pn-text-micro);
   font-weight: 700;
+  line-height: 1.5;
   color: var(--pn-brand);
+  white-space: nowrap;
 }
 
 /* The bar is a mark, not a control: the column itself is the target. */
