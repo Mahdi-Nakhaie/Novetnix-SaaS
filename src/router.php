@@ -155,6 +155,11 @@ function route(): void {
         // An id the account does not own is the site's own 404, not the API's
         // JSON refusal: this is a page a reader navigates to.
         if ($foundationProject>0 && $ownedProject===0) { page_not_found(); return; }
+        // The shell needs a project to show, and a link cannot be expected to
+        // carry an id. Only the shell resolves a default, and only when the URL
+        // named none — an id that was named and refused has already answered 404
+        // above, so this can never turn a refusal into a success.
+        if ($view==='shell' && $ownedProject===0) $ownedProject=ws_foundation_default_project((int)$u['id']);
         $titles=['showcase'=>'سیستم طراحی میزکار','shell'=>'میزکار (پیش‌نمایش)','foundation'=>'زیرساخت میزکار'];
         head_page($titles[$view],'',true);
         notice(); ws_foundation_page($u,$ownedProject,$view); foot_page(true);

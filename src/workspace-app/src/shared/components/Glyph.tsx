@@ -22,6 +22,16 @@ const PATHS = {
   refresh: 'M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5',
   inbox: 'M3 12h5l2 3h4l2-3h5M5 5h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z',
   chevron: 'm9 6 6 6-6 6',
+  // The explorer's own five. Each is a single path with subpaths, the same
+  // shape the rest of this list uses, so the icon set stays one file and one
+  // stroke weight instead of growing an icon dependency.
+  upload: 'M12 16V4m0 0L7 9m5-5 5 5M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2',
+  download: 'M12 4v12m0 0 5-5m-5 5-5-5M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2',
+  trash: 'M4 7h16M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M10 11v6M14 11v6',
+  pencil: 'M4 20h4L20 8a2.83 2.83 0 0 0-4-4L4 16Zm10-14 4 4',
+  more: 'M12 6h.01M12 12h.01M12 18h.01',
+  move: 'M5 12h14m0 0-5-5m5 5-5 5',
+  copy: 'M8 8h12v12H8zM4 16V4h12',
   eye: 'M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z',
   eyeOff: 'M3 3l18 18M10.6 6.2A9.9 9.9 0 0 1 12 6c6.4 0 10 7 10 7a17 17 0 0 1-3 3.9M6.1 8.6A17 17 0 0 0 2 13s3.6 7 10 7a9.7 9.7 0 0 0 3.4-.6',
 } as const;

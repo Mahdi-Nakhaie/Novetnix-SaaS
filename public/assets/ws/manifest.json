@@ -1,23 +1,45 @@
 {
-  "src/app/showcase/ShowcasePage.tsx": {
-    "file": "chunk-Dr4SD57o.js",
-    "name": "ShowcasePage",
-    "src": "src/app/showcase/ShowcasePage.tsx",
-    "isDynamicEntry": true,
+  "_chunk-B94GyBoo.js": {
+    "file": "chunk-B94GyBoo.js",
+    "name": "dialogs",
     "imports": [
       "src/main.tsx"
     ]
   },
+  "src/app/showcase/ShowcasePage.tsx": {
+    "file": "chunk-B9NYt2tR.js",
+    "name": "ShowcasePage",
+    "src": "src/app/showcase/ShowcasePage.tsx",
+    "isDynamicEntry": true,
+    "imports": [
+      "src/main.tsx",
+      "_chunk-B94GyBoo.js"
+    ]
+  },
+  "src/explorer/index.ts": {
+    "file": "chunk-Cv2GcOhI.js",
+    "name": "explorer",
+    "src": "src/explorer/index.ts",
+    "isDynamicEntry": true,
+    "imports": [
+      "src/main.tsx",
+      "_chunk-B94GyBoo.js"
+    ],
+    "css": [
+      "ws-BEVPUrkh.css"
+    ]
+  },
   "src/main.tsx": {
-    "file": "ws-iRDOQW5S.js",
+    "file": "ws-DSElNo1-.js",
     "name": "main",
     "src": "src/main.tsx",
     "isEntry": true,
     "dynamicImports": [
+      "src/explorer/index.ts",
       "src/app/showcase/ShowcasePage.tsx"
     ],
     "css": [
-      "ws-Bkh_N1x2.css"
+      "ws-DIYyt9Rg.css"
     ]
   }
 }

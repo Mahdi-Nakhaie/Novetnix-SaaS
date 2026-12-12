@@ -23,6 +23,10 @@ const suites = [
   'layout-state.test',
   'shell-css.test',
   'shell.test',
+  'explorer-tree.test',
+  'explorer-api.test',
+  'explorer-css.test',
+  'explorer-panel.test',
 ];
 
 rmSync(outputDir, { recursive: true, force: true });

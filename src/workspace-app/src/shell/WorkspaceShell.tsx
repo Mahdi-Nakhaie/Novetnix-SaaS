@@ -14,7 +14,7 @@ import { WorkspaceTabs, WorkspaceToolbar } from './WorkspaceChrome';
 import { useKeyboardViewport, useLayout } from './layout/useLayout';
 import { LAYOUT_LIMITS, type MobileView } from './layout/layout-state';
 import { ModuleSlot } from './ModuleSlot';
-import { sideView } from './panels';
+import { EDITOR_SLOT } from './panels';
 import type { WorkspaceBootstrap } from '../shared/bootstrap';
 import './shell.css';
 
@@ -55,7 +55,6 @@ export function WorkspaceShell({ bootstrap }: { bootstrap: WorkspaceBootstrap })
     return () => window.removeEventListener('keydown', onKey);
   }, [layout]);
 
-  const panel = sideView(state.sideView);
   const mobileView: MobileView = narrow ? state.mobileView : 'editor';
 
   return (
@@ -145,7 +144,7 @@ export function WorkspaceShell({ bootstrap }: { bootstrap: WorkspaceBootstrap })
 
       <div className="nvws-body">
         <ActivityRail layout={layout} />
-        {state.sidebarOpen && <ShellSidebar layout={layout} />}
+        {state.sidebarOpen && <ShellSidebar layout={layout} projectId={bootstrap.projectId} />}
         <Resizer
           orientation="vertical"
           label="تغییر عرض نوار کناری"
@@ -165,7 +164,10 @@ export function WorkspaceShell({ bootstrap }: { bootstrap: WorkspaceBootstrap })
             onToggleDock={layout.toggleDock}
           />
           <div className="nvws-content" id="nvws-content">
-            <ModuleSlot panel={panel} />
+            {/* The main column belongs to the editor, which arrives in its own
+                task. It is not the sidebar's panel repeated: the shell's own
+                geometry would be wrong if the two regions showed one thing. */}
+            <ModuleSlot panel={EDITOR_SLOT} />
           </div>
           {state.dockOpen && <WorkspaceDock layout={layout} />}
           <WorkspaceStatusBar layout={layout} bootstrap={bootstrap} />

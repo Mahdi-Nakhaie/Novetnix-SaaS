@@ -1,9 +1,21 @@
+import { Suspense, lazy } from 'react';
 import IconButton from '@mui/material/IconButton';
 import Typography from '@mui/material/Typography';
-import { Glyph } from '../shared/components';
+import { Glyph, LoadingState } from '../shared/components';
 import { ModuleSlot } from './ModuleSlot';
 import { sideView } from './panels';
 import type { LayoutApi } from './layout/useLayout';
+
+/**
+ * The explorer is loaded as its own chunk.
+ *
+ * The shell route is the only page that shows it, and the two other surfaces
+ * that share this bundle — the infrastructure check and the design sheet — do
+ * not need a file tree. Splitting it keeps those pages from paying for it, and
+ * the shell pays one parallel request it would have spent on the same bytes
+ * anyway.
+ */
+const ExplorerPanel = lazy(() => import('../explorer').then((module) => ({ default: module.ExplorerPanel })));
 
 /**
  * The sidebar.
@@ -12,8 +24,13 @@ import type { LayoutApi } from './layout/useLayout';
  * closes it. Its body is the single scroller for whatever the panel renders —
  * a module mounted here must not bring a second vertical scrollbar, which is the
  * nesting the legacy page had between the file tree and the panel around it.
+ *
+ * The explorer is the exception, and it is the exception in the stylesheet
+ * rather than here: it needs a fixed toolbar over a scrolling tree, so it takes
+ * the body's scroll for itself (`shell.css`, the `:has()` rule). Either way there
+ * is exactly one scroller in this panel, never two.
  */
-export function ShellSidebar({ layout }: { layout: LayoutApi }) {
+export function ShellSidebar({ layout, projectId }: { layout: LayoutApi; projectId: number | null }) {
   const panel = sideView(layout.state.sideView);
 
   return (
@@ -27,7 +44,13 @@ export function ShellSidebar({ layout }: { layout: LayoutApi }) {
         </IconButton>
       </div>
       <div className="nvws-sidebar__body">
-        <ModuleSlot panel={panel} compact />
+        {panel.id === 'explorer' ? (
+          <Suspense fallback={<LoadingState compact rows={6} label="در حال آماده‌سازی فهرست فایل‌ها…" />}>
+            <ExplorerPanel projectId={projectId} />
+          </Suspense>
+        ) : (
+          <ModuleSlot panel={panel} compact />
+        )}
       </div>
     </aside>
   );

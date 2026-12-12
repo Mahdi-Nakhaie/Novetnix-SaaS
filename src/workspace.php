@@ -712,9 +712,9 @@ function ws_lifecycle_reply(string $message,string $kind): never {
     flash($message,$kind); redirect('dashboard/projects');
 }
 function ws_rename(int $userId): never {
-    $message='نام پروژه ذخیره شد.'; $kind='success';
+    $message='نام پروژه ذخیره شد.'; $kind='success'; $status=200; $stale=false; $newRevision=null;
     try {
-        if (array_diff(array_keys($_POST),['csrf','id','revision','title'])) throw new InvalidArgumentException('فیلد ناشناخته در درخواست وجود دارد.');
+        if (array_diff(array_keys($_POST),['csrf','id','revision','title','async'])) throw new InvalidArgumentException('فیلد ناشناخته در درخواست وجود دارد.');
         $projectId=(int)($_POST['id'] ?? 0); $revision=(int)($_POST['revision'] ?? 0);
         $title=ws_title($_POST['title'] ?? null);
         $pdo=db(); $pdo->beginTransaction();
@@ -725,12 +725,28 @@ function ws_rename(int $userId): never {
             $row=q('SELECT w.title FROM project_workspaces w JOIN projects p ON p.id=w.project_id WHERE p.id=? AND p.user_id=? AND w.deleted_at IS NULL',[$projectId,$userId])->fetch();
             if (!$row) throw new InvalidArgumentException('پروژه پیدا نشد یا در سطل بازیافت است؛ ابتدا آن را بازیابی کنید.');
             if ($row['title']!==$title) {
-                if (q('UPDATE project_workspaces SET title=?,revision=revision+1,updated_at=CURRENT_TIMESTAMP WHERE project_id=? AND revision=? AND deleted_at IS NULL',[$title,$projectId,$revision])->rowCount()!==1) throw new InvalidArgumentException('پروژه در جای دیگری تغییر کرده؛ صفحه را تازه کنید و دوباره تلاش کنید.');
+                if (q('UPDATE project_workspaces SET title=?,revision=revision+1,updated_at=CURRENT_TIMESTAMP WHERE project_id=? AND revision=? AND deleted_at IS NULL',[$title,$projectId,$revision])->rowCount()!==1) { $stale=true; throw new InvalidArgumentException('پروژه در جای دیگری تغییر کرده؛ صفحه را تازه کنید و دوباره تلاش کنید.'); }
             }
             $pdo->commit();
         } catch (Throwable $e) { if ($pdo->inTransaction()) $pdo->rollBack(); throw $e; }
-    } catch (InvalidArgumentException $e) { $message=$e->getMessage(); $kind='error'; }
-    catch (Throwable $e) { $message='تغییر نام انجام نشد؛ نام قبلی حفظ شد.'; $kind='error'; }
+        // A rename that changes nothing does not move the revision, so the
+        // figure is read back instead of being assumed to be $revision+1.
+        $newRevision=(int)q('SELECT revision FROM project_workspaces WHERE project_id=?',[$projectId])->fetchColumn();
+    } catch (InvalidArgumentException $e) { $message=$e->getMessage(); $kind='error'; $status=$stale?409:422; }
+    catch (Throwable $e) { $message='تغییر نام انجام نشد؛ نام قبلی حفظ شد.'; $kind='error'; $status=500; }
+    // A JSON client cannot read a redirect-plus-flash, so it asks for the same
+    // validated operation as JSON with `async=1` — the convention this codebase
+    // already uses for exactly this case (pp_wants_json() in
+    // project_productivity.php). A browser form that does not send the field
+    // keeps the redirect it has always had, unchanged.
+    if (($_POST['async'] ?? '')==='1') {
+        if ($status===200) ws_reply(200,['saved'=>true,'title'=>$title,'revision'=>$newRevision]);
+        // A lost compare-and-swap answers with the revision the server holds,
+        // like every other revision-guarded endpoint, so the client can tell
+        // "someone else changed this" from "this request was wrong".
+        if ($stale) ws_conflict($message,$projectId);
+        ws_reply($status,['error'=>$message]);
+    }
     ws_lifecycle_reply($message,$kind);
 }
 // Erasing is the one irreversible transition, so it starts only from the

@@ -150,7 +150,13 @@ export class ApiClient {
       // A redirect to the login page, or the plain-text CSRF refusal: the
       // session failed, not the data. Saying so keeps a save from claiming its
       // content was rejected.
-      const auth = response.status === 401 || response.status === 403 || response.status === 419;
+      //
+      // The redirect is the case a status alone cannot catch: PHP answers an
+      // expired session with a 303 to /login, `fetch` follows it, and what
+      // arrives is the login page with a 200. Every JSON endpoint of this API
+      // answers its own path directly, so a redirect here means the guard ran.
+      const redirectedToLogin = response.redirected && response.status === 200;
+      const auth = response.status === 401 || response.status === 403 || response.status === 419 || redirectedToLogin;
       throw new ApiError({
         message: auth
           ? 'نشست شما منقضی شده است؛ پس از ورود دوباره همین تغییرات را ذخیره کنید.'

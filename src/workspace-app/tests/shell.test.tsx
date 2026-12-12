@@ -5,6 +5,10 @@ import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { CacheProvider } from '@emotion/react';
 import { ThemeProvider } from '@mui/material/styles';
+import { QueryClientProvider, type QueryClient } from '@tanstack/react-query';
+import { ApiClient } from '../src/api/client';
+import { ApiClientProvider } from '../src/api/context';
+import { createWorkspaceQueryClient } from '../src/api/queries';
 import { createWorkspaceEmotionCache } from '../src/design/rtl';
 import { createWorkspaceTheme } from '../src/design/theme';
 import { ToastProvider } from '../src/shared/components';
@@ -46,20 +50,51 @@ const BOOTSTRAP: WorkspaceBootstrap = {
   assetBase: '/assets/ws/',
 };
 
-function mount(): { root: Root; container: HTMLElement; shell: () => HTMLElement } {
+/** The project the shell is attached to, as `GET /workspace/data` answers it. */
+const SNAPSHOT = {
+  id: 12,
+  revision: 3,
+  title: 'پروژهٔ آزمون',
+  files: { 'main.py': { kind: 'file', data: '' } },
+  dataset_paths: [],
+};
+
+function stubClient(): ApiClient {
+  const fetchImpl = (async () =>
+    new Response(JSON.stringify(SNAPSHOT), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json; charset=utf-8' },
+    })) as unknown as typeof fetch;
+  return new ApiClient({ csrfToken: 'token', fetchImpl });
+}
+
+function mount(): {
+  root: Root;
+  container: HTMLElement;
+  shell: () => HTMLElement;
+  queryClient: QueryClient;
+} {
   // The shell remembers its layout; a test that closes a panel must not decide
   // what the next test opens with.
   window.localStorage.clear();
   const container = document.createElement('div');
   document.body.appendChild(container);
   const root = createRoot(container);
+  // The shell mounts the real explorer, which reads the project through the
+  // shared client — so the test provides the same providers the page does
+  // instead of a shell that only works when its sidebar is empty.
+  const queryClient = createWorkspaceQueryClient();
   act(() => {
     root.render(
       <CacheProvider value={cache}>
         <ThemeProvider theme={theme}>
-          <ToastProvider>
-            <WorkspaceShell bootstrap={BOOTSTRAP} />
-          </ToastProvider>
+          <QueryClientProvider client={queryClient}>
+            <ApiClientProvider value={stubClient()}>
+              <ToastProvider>
+                <WorkspaceShell bootstrap={BOOTSTRAP} />
+              </ToastProvider>
+            </ApiClientProvider>
+          </QueryClientProvider>
         </ThemeProvider>
       </CacheProvider>,
     );
@@ -69,11 +104,12 @@ function mount(): { root: Root; container: HTMLElement; shell: () => HTMLElement
     assert.ok(node instanceof HTMLElement, 'the shell rendered');
     return node;
   };
-  return { root, container, shell };
+  return { root, container, shell, queryClient };
 }
 
-function unmount(root: Root, container: HTMLElement): void {
+function unmount(root: Root, container: HTMLElement, queryClient?: QueryClient): void {
   act(() => root.unmount());
+  queryClient?.clear();
   container.remove();
 }
 
@@ -91,7 +127,7 @@ function press(key: string, ctrl = true): void {
 }
 
 test('the shell renders every region the layout is made of', () => {
-  const { root, container, shell } = mount();
+  const { root, container, shell, queryClient } = mount();
   const node = shell();
   for (const region of ['.nvws-header', '.nvws-body', '.nvws-rail', '.nvws-sidebar', '.nvws-main', '.nvws-tabs', '.nvws-toolbar', '.nvws-content', '.nvws-status']) {
     assert.ok(node.querySelector(region), `missing region: ${region}`);
@@ -100,31 +136,31 @@ test('the shell renders every region the layout is made of', () => {
   // removes it, and the state attribute is what the stylesheet reads.
   assert.equal(node.getAttribute('data-dock'), 'closed');
   assert.equal(node.getAttribute('data-sidebar'), 'open');
-  unmount(root, container);
+  unmount(root, container, queryClient);
 });
 
 test('the toolbar toggle closes the sidebar and its attribute follows', () => {
-  const { root, container, shell } = mount();
+  const { root, container, shell, queryClient } = mount();
   const toggle = container.querySelector('[aria-label="بستن نوار کناری"]');
   click(toggle);
   assert.equal(shell().getAttribute('data-sidebar'), 'closed');
   assert.equal(container.querySelector('.nvws-sidebar'), null, 'a closed sidebar is not in the layout');
-  unmount(root, container);
+  unmount(root, container, queryClient);
 });
 
 test('opening the dock gives it a row and its tab strip', () => {
-  const { root, container, shell } = mount();
+  const { root, container, shell, queryClient } = mount();
   click(container.querySelector('[aria-label="باز کردن پنل پایین"]'));
   assert.equal(shell().getAttribute('data-dock'), 'open');
   const dock = container.querySelector('.nvws-dock');
   assert.ok(dock, 'the dock is rendered once it is open');
   const tabs = dock.querySelectorAll('[role="tab"]');
   assert.equal(tabs.length, 3, 'the three dock panes are listed');
-  unmount(root, container);
+  unmount(root, container, queryClient);
 });
 
 test('the rail moves the sidebar between panels and reports which is pressed', () => {
-  const { root, container } = mount();
+  const { root, container, queryClient } = mount();
   const search = container.querySelector('.nvws-rail [aria-label="جست‌وجو"]');
   click(search);
   assert.equal(search?.getAttribute('aria-pressed'), 'true');
@@ -132,29 +168,29 @@ test('the rail moves the sidebar between panels and reports which is pressed', (
   assert.match(title?.textContent ?? '', /جست‌وجو در پروژه/);
   // The panel body is a slot, not a mock: it names the task that brings it.
   assert.match(container.querySelector('.nvws-sidebar__body')?.textContent ?? '', /Task 06/);
-  unmount(root, container);
+  unmount(root, container, queryClient);
 });
 
 test('Ctrl+B toggles the sidebar and Ctrl+` the dock', () => {
-  const { root, container, shell } = mount();
+  const { root, container, shell, queryClient } = mount();
   press('b');
   assert.equal(shell().getAttribute('data-sidebar'), 'closed');
   press('b');
   assert.equal(shell().getAttribute('data-sidebar'), 'open');
   press('`');
   assert.equal(shell().getAttribute('data-dock'), 'open');
-  unmount(root, container);
+  unmount(root, container, queryClient);
 });
 
 test('a shortcut without the modifier is left alone', () => {
-  const { root, container, shell } = mount();
+  const { root, container, shell, queryClient } = mount();
   press('b', false);
   assert.equal(shell().getAttribute('data-sidebar'), 'open');
-  unmount(root, container);
+  unmount(root, container, queryClient);
 });
 
 test('the dock pane follows the tab that is chosen', () => {
-  const { root, container } = mount();
+  const { root, container, queryClient } = mount();
   click(container.querySelector('[aria-label="باز کردن پنل پایین"]'));
   const problems = Array.from(container.querySelectorAll('.nvws-dock [role="tab"]')).find(
     (tab) => tab.textContent === 'مشکلات',
@@ -162,29 +198,29 @@ test('the dock pane follows the tab that is chosen', () => {
   click(problems ?? null);
   const body = container.querySelector('.nvws-dock__body');
   assert.match(body?.textContent ?? '', /Task 06/);
-  unmount(root, container);
+  unmount(root, container, queryClient);
 });
 
 test('the status bar reports the dimensions the layout actually holds', () => {
-  const { root, container } = mount();
+  const { root, container, queryClient } = mount();
   const text = container.querySelector('.nvws-status')?.textContent ?? '';
   assert.match(text, /dock closed/);
   assert.match(text, /sidebar 300px/);
   click(container.querySelector('[aria-label="باز کردن پنل پایین"]'));
   assert.match(container.querySelector('.nvws-status')?.textContent ?? '', /dock 300px/);
-  unmount(root, container);
+  unmount(root, container, queryClient);
 });
 
 test('a closed panel is not in the tree, so nothing inside it can take focus', () => {
-  const { root, container, shell } = mount();
+  const { root, container, shell, queryClient } = mount();
   click(container.querySelector('[aria-label="بستن نوار کناری"]'));
   assert.equal(shell().getAttribute('data-sidebar'), 'closed');
   assert.equal(container.querySelectorAll('.nvws-sidebar').length, 0);
-  unmount(root, container);
+  unmount(root, container, queryClient);
 });
 
 test('the sidebar handle is a keyboard control with a stated range', () => {
-  const { root, container } = mount();
+  const { root, container, queryClient } = mount();
   const handle = container.querySelector('[role="separator"]');
   assert.ok(handle);
   assert.equal(handle.getAttribute('aria-valuemin'), '200');
@@ -194,5 +230,5 @@ test('the sidebar handle is a keyboard control with a stated range', () => {
     handle.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
   });
   assert.equal(container.querySelector('[role="separator"]')?.getAttribute('aria-valuenow'), '316');
-  unmount(root, container);
+  unmount(root, container, queryClient);
 });

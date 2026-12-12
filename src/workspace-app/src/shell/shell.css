@@ -136,6 +136,18 @@ body.is-panel .panel-body:has(> .nvws-shell) {
   overscroll-behavior: contain;
 }
 
+/* A panel that needs a fixed toolbar above a scrolling body takes the scroll
+   itself, and the body stops scrolling — still exactly one scroller in the
+   panel, never two. The explorer is the first such panel; the rule is written
+   for the class, not for the module, so the next one gets the same behaviour
+   without a second special case. */
+.nvws-sidebar__body:has(> .nvex) {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  overscroll-behavior: auto;
+}
+
 /* --- main column ----------------------------------------------------------- */
 .nvws-main {
   display: grid;

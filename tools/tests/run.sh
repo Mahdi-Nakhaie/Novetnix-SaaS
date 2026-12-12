@@ -124,6 +124,7 @@ db_suites=(
     "editor-capabilities|tests-editor-capabilities.php|EDITOR_DB"
     "workspace-ide|tests-workspace-ide.php|IDE_DB"
     "workspace-foundation|tests-workspace-foundation.php|FOUNDATION_DB"
+    "workspace-explorer|tests-workspace-explorer.php|EXPLORER_DB"
     "support|tests-support-tickets.php|SUPPORT_DB"
     "support-ui|tests-support-ui.php|SUPPORT_UI_DB"
     "admin-auth|tests-admin-auth.php|ADMIN_DB"

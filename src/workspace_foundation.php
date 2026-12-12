@@ -30,6 +30,21 @@ function ws_foundation_owned_project(int $userId, int $projectId): int {
 }
 
 /**
+ * The project the shell opens on when its URL names none.
+ *
+ * The shell is a page a reader can link to, and a link that has to carry an id
+ * would be a link only its author can write. So the surface resolves the
+ * account's most recently changed active project itself. It is a read of a row
+ * the account already owns, filtered by owner in the query — the same check
+ * `ws_foundation_owned_project()` makes — and it decides nothing about access:
+ * a project the account does not own is still the site's 404.
+ */
+function ws_foundation_default_project(int $userId): int {
+    $row = q('SELECT w.project_id FROM project_workspaces w JOIN projects p ON p.id=w.project_id WHERE p.user_id=? AND w.deleted_at IS NULL ORDER BY w.updated_at DESC, w.project_id DESC LIMIT 1', [$userId])->fetchColumn();
+    return $row === false ? 0 : (int)$row;
+}
+
+/**
  * The bootstrap the client reads from its mount node.
  *
  * Deliberately small. It carries what the first render needs and what a form post
