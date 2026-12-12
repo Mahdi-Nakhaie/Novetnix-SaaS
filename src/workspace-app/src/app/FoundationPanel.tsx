@@ -9,9 +9,9 @@ import Paper from '@mui/material/Paper';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import { version as reactVersion } from 'react';
-import { isApiError } from '../api/errors';
 import { useRuntimeHealth, useVersionPanel } from '../api/queries';
-import { codeTextStyle } from '../design/theme';
+import { codeTextStyle } from '../design/direction';
+import { describeError } from '../shared/describe-error';
 import type { WorkspaceBootstrap } from '../shared/bootstrap';
 
 /**
@@ -23,34 +23,6 @@ import type { WorkspaceBootstrap } from '../shared/bootstrap';
  * infrastructure can be proven on the server before a single feature moves.
  * It is retired when the shell lands.
  */
-
-function describeFailure(error: unknown): string {
-  if (!isApiError(error)) return 'خطای پیش‌بینی‌نشده رخ داد.';
-  switch (error.kind) {
-    case 'auth':
-      return 'نشست یا توکن امنیتی معتبر نیست؛ صفحه را دوباره بارگذاری کنید.';
-    case 'capability':
-      return 'این قابلیت در پلن فعلی حساب فعال نیست.';
-    case 'limit':
-      return 'سقف پلن برای این عملیات تکمیل شده است.';
-    case 'capacity':
-      return 'ظرفیت اجرا در این لحظه تکمیل است؛ چند لحظه بعد دوباره تلاش کنید.';
-    case 'unavailable':
-      return 'سرویس اجرا در دسترس نیست.';
-    case 'conflict':
-      return 'نسخهٔ روی سرور تغییر کرده است؛ بازخوانی لازم است.';
-    case 'invalid':
-      return 'سرور این درخواست را نپذیرفت.';
-    case 'not_found':
-      return 'مورد درخواستی پیدا نشد.';
-    case 'unreadable':
-      return 'پاسخ سرور قابل خواندن نبود.';
-    case 'transport':
-      return error.timedOut ? 'پاسخ در زمان مجاز نرسید.' : 'ارتباط با سرور برقرار نشد.';
-    case 'server':
-      return 'سرور نتوانست درخواست را پردازش کند.';
-  }
-}
 
 function Fact({ label, value, code = false }: { label: string; value: string; code?: boolean }) {
   return (
@@ -101,7 +73,7 @@ function Probe({ title, hint, loading, error, onRetry, children }: ProbeProps) {
           </Stack>
         ) : error ? (
           <Alert severity="error" variant="outlined">
-            {describeFailure(error)}
+            {describeError(error)}
           </Alert>
         ) : (
           children

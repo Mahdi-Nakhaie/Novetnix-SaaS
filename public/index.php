@@ -42,7 +42,7 @@ $seoNonce=base64_encode(random_bytes(18));
 // The value is the nonce this response already carries for its scripts — one
 // generator, one value per response, nothing stored anywhere. Every other page
 // keeps exactly the policy it had: `style-src 'self'`, with no inline allowance.
-$styleNonce=$path==='dashboard/workspace-foundation' ? " 'nonce-".$seoNonce."'" : '';
+$styleNonce=($path==='dashboard/workspace-foundation' || $path==='dashboard/workspace-foundation/showcase') ? " 'nonce-".$seoNonce."'" : '';
 header("Content-Security-Policy: default-src 'self'; img-src 'self' data: https://trustseal.enamad.ir; style-src 'self'".$styleNonce."; script-src 'self' 'nonce-".$seoNonce."'".$aparatPolicy."; frame-src 'self'".$aparatPolicy."; font-src 'self'; form-action 'self'; base-uri 'self'; frame-ancestors 'none'");
 require_once dirname(__DIR__).'/src/app.php';
 require_once dirname(__DIR__).'/src/views.php';

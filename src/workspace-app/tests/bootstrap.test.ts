@@ -10,6 +10,7 @@ import { BootstrapError, readBootstrap } from '../src/shared/bootstrap';
  */
 
 const VALID = {
+  view: 'foundation',
   projectId: 12,
   csrf: 'token',
   nonce: 'nonce-value',
@@ -70,6 +71,13 @@ test('a missing required field is refused rather than defaulted', () => {
 test('a field of the wrong type is refused', () => {
   const wrongCapabilities = { ...VALID, capabilities: { ...VALID.capabilities, terminal: 'yes' } };
   assert.throws(() => readBootstrap(node(wrongCapabilities)), BootstrapError);
+});
+
+test('the view decides which surface mounts, and an unknown one is refused', () => {
+  assert.equal(readBootstrap(node({ ...VALID, view: 'showcase' })).view, 'showcase');
+  assert.throws(() => readBootstrap(node({ ...VALID, view: 'editor' })), BootstrapError);
+  const { view: _view, ...withoutView } = VALID;
+  assert.throws(() => readBootstrap(node(withoutView)), BootstrapError);
 });
 
 test('a project id that is not a positive integer is refused', () => {

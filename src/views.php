@@ -97,7 +97,9 @@ function head_page(string $title,string $description='',bool $panel=false,bool $
     // filename is the cache key, so a build never needs a `?v=` bump. An empty
     // string means the build is not deployable, and that page says so in its own
     // body rather than emitting a script that could only answer 404.
-    $workspaceAppAssets=$path==='dashboard/workspace-foundation' ? ws_app_head_tags() : '';
+    // Both test surfaces of the new frontend live under the same route; the
+    // design sheet is the same bundle, so it needs the same tags.
+    $workspaceAppAssets=($path==='dashboard/workspace-foundation' || $path==='dashboard/workspace-foundation/showcase') ? ws_app_head_tags() : '';
     // The community pages are one white surface from the header to the footer:
     // no grey band under the header or above the footer. The body carries that
     // surface, so the colour cannot stop halfway down the page.

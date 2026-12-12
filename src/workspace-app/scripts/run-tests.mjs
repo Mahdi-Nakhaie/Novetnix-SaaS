@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, rmSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 
@@ -14,7 +14,7 @@ import { build } from 'esbuild';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const outputDir = fileURLToPath(new URL('../.tmp-tests', import.meta.url));
-const suites = ['api-client.test', 'bootstrap.test'];
+const suites = ['api-client.test', 'bootstrap.test', 'tokens.test', 'theme.test', 'components.test'];
 
 rmSync(outputDir, { recursive: true, force: true });
 mkdirSync(outputDir, { recursive: true });
@@ -24,15 +24,25 @@ for (const suite of suites) {
   const outfile = fileURLToPath(new URL(`../.tmp-tests/${suite}.mjs`, import.meta.url));
   await build({
     absWorkingDir: root,
-    entryPoints: [`tests/${suite}.ts`],
+    entryPoints: [`tests/${suite}.ts`, `tests/${suite}.tsx`].filter((candidate) => existsSync(fileURLToPath(new URL(`../${candidate}`, import.meta.url)))),
     outfile,
     bundle: true,
     format: 'esm',
     platform: 'node',
     target: 'node20',
+    // The component suite renders JSX; esbuild compiles it with the automatic
+    // runtime so a test file needs no React import just to return markup.
+    jsx: 'automatic',
+    // Resolve the way the browser build does. Several packages here (stylis-plugin-rtl
+    // among them) ship an ESM file and a CommonJS file whose default export is an
+    // object; resolving the CJS one under Node would hand the cache an object where
+    // it expects a middleware function, and the test would fail on something the
+    // deployed browser bundle does not do.
+    mainFields: ['module', 'main'],
+    conditions: ['import', 'module', 'browser', 'default'],
     // The suite imports Node's own modules; they must stay requires, not be
     // resolved into the bundle.
-    external: ['node:*'],
+    external: ['node:*', 'jsdom'],
     logLevel: 'warning',
   });
   const result = spawnSync(process.execPath, [outfile], { stdio: 'inherit' });

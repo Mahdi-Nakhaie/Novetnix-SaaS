@@ -1,9 +1,21 @@
 {
+  "src/app/showcase/ShowcasePage.tsx": {
+    "file": "chunk-gInAXy3-.js",
+    "name": "ShowcasePage",
+    "src": "src/app/showcase/ShowcasePage.tsx",
+    "isDynamicEntry": true,
+    "imports": [
+      "src/main.tsx"
+    ]
+  },
   "src/main.tsx": {
-    "file": "ws-DsA92oP_.js",
+    "file": "ws-RiMp1diZ.js",
     "name": "main",
     "src": "src/main.tsx",
     "isEntry": true,
+    "dynamicImports": [
+      "src/app/showcase/ShowcasePage.tsx"
+    ],
     "css": [
       "ws-BbNvt12H.css"
     ]

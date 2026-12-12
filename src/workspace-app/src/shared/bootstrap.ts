@@ -34,7 +34,11 @@ export interface WorkspaceLimits {
   readonly projects: number;
 }
 
+export type WorkspaceView = 'foundation' | 'showcase';
+
 export interface WorkspaceBootstrap {
+  /** Which surface this page mounts: the infrastructure check or the design sheet. */
+  readonly view: WorkspaceView;
   readonly projectId: number | null;
   readonly csrf: string;
   readonly nonce: string;
@@ -124,6 +128,12 @@ function parseLimits(raw: Record<string, unknown>): WorkspaceLimits {
   };
 }
 
+function parseView(raw: Record<string, unknown>): WorkspaceView {
+  const value = raw['view'];
+  if (value === 'foundation' || value === 'showcase') return value;
+  throw new BootstrapError('نوع صفحه در اطلاعات راه‌اندازی معتبر نیست.');
+}
+
 function parseBootstrap(value: unknown): WorkspaceBootstrap {
   const root = asRecord(value);
   if (!root) throw new BootstrapError('اطلاعات راه‌اندازی صفحه معتبر نیست.');
@@ -132,6 +142,7 @@ function parseBootstrap(value: unknown): WorkspaceBootstrap {
     throw new BootstrapError('شناسهٔ پروژه در اطلاعات راه‌اندازی معتبر نیست.');
   }
   return {
+    view: parseView(root),
     projectId,
     csrf: readString(root, 'csrf'),
     nonce: readString(root, 'nonce'),

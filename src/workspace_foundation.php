@@ -38,10 +38,13 @@ function ws_foundation_owned_project(int $userId, int $projectId): int {
  * project's files. Everything else is fetched through the API, where the server
  * can check ownership again.
  */
-function ws_foundation_bootstrap(array $u, int $projectId): array {
+function ws_foundation_bootstrap(array $u, int $projectId, string $view = 'foundation'): array {
     $limits = ws_limits($u);
     $editor = editor_bundle($u);
     return [
+        // Which surface the client mounts. Both are test surfaces of the same
+        // app, so they share one bootstrap rather than two payload shapes.
+        'view' => $view === 'showcase' ? 'showcase' : 'foundation',
         'projectId' => $projectId > 0 ? $projectId : null,
         'csrf' => csrf(),
         'nonce' => (string)($GLOBALS['seoNonce'] ?? ''),
@@ -62,9 +65,9 @@ function ws_foundation_bootstrap(array $u, int $projectId): array {
     ];
 }
 
-function ws_foundation_page(array $u, int $projectId): void {
+function ws_foundation_page(array $u, int $projectId, string $view = 'foundation'): void {
     $ready = ws_app_ready();
-    $bootstrap = ws_foundation_bootstrap($u, $projectId);
+    $bootstrap = ws_foundation_bootstrap($u, $projectId, $view);
     // The attribute is JSON, and JSON inside an attribute is still HTML: every
     // quote and angle bracket is escaped before it reaches the parser, then
     // escaped again by h(). Neither layer is redundant.

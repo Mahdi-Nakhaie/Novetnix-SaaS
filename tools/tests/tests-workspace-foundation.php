@@ -35,10 +35,10 @@ function foundation_user(string $phone, string $plan='pro'): array {
 }
 
 /** Renders the page the way the route does, with a fixed nonce. */
-function render_foundation(array $user, int $projectId): string {
+function render_foundation(array $user, int $projectId, string $view = 'foundation'): string {
     $GLOBALS['seoNonce'] = 'test-nonce-value';
     ob_start();
-    ws_foundation_page($user, $projectId);
+    ws_foundation_page($user, $projectId, $view);
     return (string)ob_get_clean();
 }
 
@@ -65,8 +65,9 @@ $bootstrap = read_bootstrap($html);
 ok(is_array($bootstrap), 'the bootstrap is valid JSON once the attribute is decoded');
 
 if (is_array($bootstrap)) {
-    $expected = ['projectId','csrf','nonce','plan','capabilities','editor','limits','assetBase'];
+    $expected = ['view','projectId','csrf','nonce','plan','capabilities','editor','limits','assetBase'];
     ok(array_keys($bootstrap) === $expected, 'the bootstrap carries exactly the agreed keys');
+    ok($bootstrap['view'] === 'foundation', 'the infrastructure page asks for the foundation view');
     ok($bootstrap['projectId'] === null, 'without a project the id is null, not zero');
     ok($bootstrap['nonce'] === 'test-nonce-value', 'the request nonce is handed to the client');
     ok($bootstrap['csrf'] === csrf(), 'the CSRF token is the session token, not a copy');
@@ -98,6 +99,16 @@ $withProject = read_bootstrap($htmlWithProject);
 ok(is_array($withProject) && $withProject['projectId'] === $ownedId, 'an owned project id reaches the client');
 ok(str_contains($htmlWithProject, 'id="ws-root"'), 'the page still renders with a project');
 
+// --- The design sheet -----------------------------------------------------
+$showcaseHtml = render_foundation($owner, 0, 'showcase');
+$showcase = read_bootstrap($showcaseHtml);
+ok(is_array($showcase) && $showcase['view'] === 'showcase', 'the design sheet asks for the showcase view');
+ok(str_contains($showcaseHtml, 'id="ws-root"'), 'the design sheet mounts on the same node');
+ok(str_contains($showcaseHtml, 'data-ws-bootstrap='), 'and carries the same bootstrap shape');
+if (is_array($showcase)) {
+    ok(array_keys($showcase) === $expected, 'both views share one payload shape');
+}
+
 // An archived project is not a live project, so it must not be accepted here
 // even though the row still exists.
 ws_archive($ownerId, $ownedId, (int)q('SELECT revision FROM project_workspaces WHERE project_id=?', [$ownedId])->fetchColumn());
@@ -109,6 +120,8 @@ $router = (string)file_get_contents(ROOT.'/src/router.php');
 $index = (string)file_get_contents(ROOT.'/public/index.php');
 ok(str_contains($views, "\$path==='dashboard/workspace-foundation'"), 'the app assets are attached to this route only');
 ok(str_contains($router, "\$path==='dashboard/workspace-foundation'"), 'the route is registered');
+ok(str_contains($router, "dashboard/workspace-foundation/showcase"), 'the design sheet has its own path under the same route');
+ok(str_contains($router, "\$showcase ? require_admin() : require_user()"), 'the design sheet uses the existing admin guard, not a new one');
 ok(str_contains($router, 'page_not_found()'), 'an unknown project answers with the site 404, not JSON');
 ok(!str_contains($index, "style-src 'self' 'unsafe-inline'"), 'no inline style allowance was introduced');
 ok(!str_contains($index, 'unsafe-eval'), 'no eval allowance was introduced');
@@ -116,7 +129,10 @@ ok(!str_contains($index, 'unsafe-eval'), 'no eval allowance was introduced');
 // proved over HTTP after deploy; what is checked here is that the source has not
 // grown a second policy or a second nonce generator.
 ok(substr_count($index, 'Content-Security-Policy') === 1, 'the policy is emitted once, not duplicated per route');
-ok(str_contains($index, '$styleNonce=') && str_contains($index, "dashboard/workspace-foundation' ?"), 'the style nonce is derived from the route');
+// The nonce is scoped to the two test routes and to nothing else.
+ok(preg_match("~\\$styleNonce=.*dashboard/workspace-foundation.*dashboard/workspace-foundation/showcase.*\\?~", $index) === 1,
+    'the style nonce is scoped to the app routes only');
+ok(str_contains($index, "style-src 'self'\".\$styleNonce"), 'the scoped nonce is interpolated into style-src, not bolted on');
 ok(substr_count($index, 'random_bytes(18)') === 1, 'the nonce is still generated once per response');
 
 echo "\n".($fail === 0 ? 'workspace-foundation: '.$pass." passed, 0 failed\n" : 'workspace-foundation: '.$pass." passed, ".$fail." failed\n");

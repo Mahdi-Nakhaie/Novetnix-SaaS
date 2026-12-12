@@ -140,15 +140,19 @@ function route(): void {
     // The new workspace frontend's own entry point. It is a page of its own, not
     // a second face of the editor: the legacy workspace keeps its route, its
     // scripts and its behaviour untouched while the React stack is proven here.
-    if ($path==='dashboard/workspace-foundation') {
-        $u=require_user();
+    // The design sheet under it is a specimen page, so it uses the same admin
+    // gate the console's own design-system route already uses — no second login
+    // and no second route system.
+    if ($path==='dashboard/workspace-foundation' || $path==='dashboard/workspace-foundation/showcase') {
+        $showcase=$path==='dashboard/workspace-foundation/showcase';
+        $u=$showcase ? require_admin() : require_user();
         $foundationProject=filter_var($_GET['project'] ?? null,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]) ?: 0;
         $ownedProject=ws_foundation_owned_project((int)$u['id'],$foundationProject);
         // An id the account does not own is the site's own 404, not the API's
         // JSON refusal: this is a page a reader navigates to.
         if ($foundationProject>0 && $ownedProject===0) { page_not_found(); return; }
-        head_page('زیرساخت میزکار','',true);
-        notice(); ws_foundation_page($u,$ownedProject); foot_page(true);
+        head_page($showcase?'سیستم طراحی میزکار':'زیرساخت میزکار','',true);
+        notice(); ws_foundation_page($u,$ownedProject,$showcase?'showcase':'foundation'); foot_page(true);
         return;
     }
     if ($path==='dashboard/workspace' || preg_match('~^dashboard/workspace/([1-9][0-9]*)$~D',$path,$workspaceMatch)) {
