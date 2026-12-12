@@ -123,6 +123,7 @@ db_suites=(
     "workspace-restore|tests-workspace-restore.php|RESTORE_DB"
     "editor-capabilities|tests-editor-capabilities.php|EDITOR_DB"
     "workspace-ide|tests-workspace-ide.php|IDE_DB"
+    "workspace-foundation|tests-workspace-foundation.php|FOUNDATION_DB"
     "support|tests-support-tickets.php|SUPPORT_DB"
     "support-ui|tests-support-ui.php|SUPPORT_UI_DB"
     "admin-auth|tests-admin-auth.php|ADMIN_DB"
@@ -262,6 +263,13 @@ fi
 # hooks the dock, the library and the problems panel are driven through.
 if wanted workspace-responsive; then
     run_suite workspace-responsive "$TESTS/tests-workspace-responsive.php" ""
+fi
+
+# The workspace app's asset loader: the deployed manifest has to name files that
+# are actually there, and every broken-manifest case has to be refused instead of
+# linked into a page. No database, no browser.
+if wanted workspace-assets; then
+    run_suite workspace-assets "$TESTS/tests-workspace-assets.php" ""
 fi
 
 # The exclusive-FAQ behaviour is a plain unit test of the shipped script, run

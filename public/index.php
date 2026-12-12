@@ -37,7 +37,13 @@ header('X-Frame-Options: DENY');
 // the workspace may frame it; no other page needs the origin.
 $aparatPolicy=preg_match('~^(?:course|dashboard/course)/[a-z0-9-]+$~D',$path) ? ' https://www.aparat.com' : '';
 $seoNonce=base64_encode(random_bytes(18));
-header("Content-Security-Policy: default-src 'self'; img-src 'self' data: https://trustseal.enamad.ir; style-src 'self'; script-src 'self' 'nonce-".$seoNonce."'".$aparatPolicy."; frame-src 'self'".$aparatPolicy."; font-src 'self'; form-action 'self'; base-uri 'self'; frame-ancestors 'none'");
+// The workspace app is the only surface that builds styles at run time (MUI
+// emits them through Emotion), so it is the only page that needs a style nonce.
+// The value is the nonce this response already carries for its scripts — one
+// generator, one value per response, nothing stored anywhere. Every other page
+// keeps exactly the policy it had: `style-src 'self'`, with no inline allowance.
+$styleNonce=$path==='dashboard/workspace-foundation' ? " 'nonce-".$seoNonce."'" : '';
+header("Content-Security-Policy: default-src 'self'; img-src 'self' data: https://trustseal.enamad.ir; style-src 'self'".$styleNonce."; script-src 'self' 'nonce-".$seoNonce."'".$aparatPolicy."; frame-src 'self'".$aparatPolicy."; font-src 'self'; form-action 'self'; base-uri 'self'; frame-ancestors 'none'");
 require_once dirname(__DIR__).'/src/app.php';
 require_once dirname(__DIR__).'/src/views.php';
 require_once dirname(__DIR__).'/src/router.php';

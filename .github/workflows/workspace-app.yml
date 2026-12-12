@@ -1,0 +1,61 @@
+name: Workspace app
+
+# The workspace frontend is built outside production and committed, the same way
+# this repository already treats every other asset: the server has no Node, and a
+# deploy must never depend on one. This workflow is the gate that keeps the
+# committed bundle honest — it fails when the source and the built output in
+# public/assets/ws disagree, so a stale build cannot reach the server.
+
+on:
+  push:
+    branches: [dev, main]
+    paths:
+      - 'src/workspace-app/**'
+      - 'public/assets/ws/**'
+      - '.github/workflows/workspace-app.yml'
+  pull_request:
+    paths:
+      - 'src/workspace-app/**'
+      - 'public/assets/ws/**'
+      - '.github/workflows/workspace-app.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: src/workspace-app
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          # Pinned in .nvmrc and in package.json engines; the build must not
+          # change shape because the runner's default Node moved.
+          node-version-file: src/workspace-app/.nvmrc
+          cache: npm
+          cache-dependency-path: src/workspace-app/package-lock.json
+
+      # `npm ci` installs exactly the locked tree, so a build is reproducible.
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Type check
+        run: npm run typecheck
+
+      - name: Unit tests
+        run: npm test
+
+      - name: Build
+        run: npm run build
+
+      # The manifest and the hashed files are committed, so a build that changes
+      # them has to be committed too. This is the same gate pages.yml uses for
+      # the generated static site.
+      - name: Fail if the committed build is stale
+        working-directory: .
+        run: git diff --exit-code -- public/assets/ws

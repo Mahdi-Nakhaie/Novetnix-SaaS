@@ -1,0 +1,28 @@
+/* Scoped to the mount node and nothing else.
+   The workspace shares its document with the panel shell, the sidebar and the
+   legacy workspace stylesheet, so this file may not contain a bare element
+   selector, a reset, or a rule that could match outside #ws-root. Everything
+   visual belongs to the MUI theme; this is only the box the app is drawn in. */
+#ws-root {
+  display: block;
+  inline-size: 100%;
+  min-inline-size: 0;
+  /* The panel content column is a flex item; without this a wide child would
+     push the whole page sideways instead of scrolling inside itself. */
+  max-inline-size: 100%;
+  min-block-size: 12rem;
+}
+
+/* Shown only when the app could not start at all — a missing or malformed
+   bootstrap, or a browser that cannot run the bundle. It is plain markup so it
+   still reads when React never ran. */
+#ws-root .wsf-fallback {
+  margin: 0;
+  padding: 1rem 1.25rem;
+  border: 1px solid var(--nv-danger-line, #f3c4bf);
+  border-radius: var(--nv-r-md, 10px);
+  background: var(--nv-danger-soft, #fdecea);
+  color: var(--nv-text, #28123e);
+  font-size: 1rem;
+  line-height: 1.9;
+}

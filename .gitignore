@@ -7,3 +7,7 @@ uploads/
 .DS_Store
 __pycache__/
 *.pyc
+# The workspace frontend's own toolchain: dependencies and test output are local,
+# the built bundle in public/assets/ws is committed on purpose.
+node_modules/
+src/workspace-app/.tmp-tests/

@@ -1,0 +1,84 @@
+<?php
+declare(strict_types=1);
+
+require_once __DIR__.'/workspace_assets.php';
+
+/**
+ * The controlled mount point for the new workspace frontend.
+ *
+ * This page exists so the React stack can be proven on a real server — served by
+ * PHP, styled by MUI under the page's CSP, laid out right-to-left, and talking to
+ * the same API the legacy workspace uses — without moving a single feature. The
+ * legacy workspace keeps its own page and its own scripts; nothing here replaces
+ * or duplicates one of its surfaces.
+ *
+ * The page renders one element and the data that element needs. Everything else
+ * is React's.
+ */
+
+/**
+ * The project id when the account owns it, otherwise 0.
+ *
+ * The HTML route answers a foreign or unknown id with the site's own 404 page
+ * instead of the API's JSON refusal: this is a page a reader navigates to, not a
+ * request a script parses.
+ */
+function ws_foundation_owned_project(int $userId, int $projectId): int {
+    if ($projectId < 1) return 0;
+    $owned = q('SELECT w.project_id FROM project_workspaces w JOIN projects p ON p.id=w.project_id WHERE p.id=? AND p.user_id=? AND w.deleted_at IS NULL', [$projectId, $userId])->fetchColumn();
+    return $owned === false ? 0 : (int)$owned;
+}
+
+/**
+ * The bootstrap the client reads from its mount node.
+ *
+ * Deliberately small. It carries what the first render needs and what a form post
+ * cannot proceed without — the CSRF token is already delivered this way by the
+ * legacy workspace — and nothing else: no session id, no secrets, no copy of the
+ * project's files. Everything else is fetched through the API, where the server
+ * can check ownership again.
+ */
+function ws_foundation_bootstrap(array $u, int $projectId): array {
+    $limits = ws_limits($u);
+    $editor = editor_bundle($u);
+    return [
+        'projectId' => $projectId > 0 ? $projectId : null,
+        'csrf' => csrf(),
+        'nonce' => (string)($GLOBALS['seoNonce'] ?? ''),
+        'plan' => entitlement_effective_plan($u),
+        'capabilities' => entitlement_workspace_capabilities($u),
+        'editor' => [
+            'plan' => (string)$editor['plan'],
+            'tier' => (string)$editor['tier'],
+            'features' => array_values($editor['features']),
+            'unavailable' => array_values($editor['unavailable']),
+        ],
+        'limits' => [
+            'file' => (int)$limits['file'],
+            'project' => (int)$limits['project'],
+            'projects' => (int)$limits['projects'],
+        ],
+        'assetBase' => WS_APP_PUBLIC_DIR.'/',
+    ];
+}
+
+function ws_foundation_page(array $u, int $projectId): void {
+    $ready = ws_app_ready();
+    $bootstrap = ws_foundation_bootstrap($u, $projectId);
+    // The attribute is JSON, and JSON inside an attribute is still HTML: every
+    // quote and angle bracket is escaped before it reaches the parser, then
+    // escaped again by h(). Neither layer is redundant.
+    $payload = json_encode($bootstrap, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
+
+    echo '<main class="panel-content">';
+    if (!$ready) {
+        // The build is not deployable. Say so plainly, in the page, instead of
+        // rendering an empty frame the reader would take for a broken product.
+        echo '<div class="empty-state"><h1>نسخهٔ ساخته‌شدهٔ میزکار در دسترس نیست</h1><p>فایل‌های ساخته‌شدهٔ رابط جدید روی این سرور پیدا نشد. میزکار فعلی بدون تغییر در دسترس است.</p>';
+        linkto('dashboard/workspace', 'بازگشت به میزکار', 'btn btn-primary');
+        echo '</div></main>';
+        return;
+    }
+    echo '<div id="ws-root" data-ws-bootstrap="'.h($payload).'"><p class="wsf-fallback">در حال آماده‌سازی رابط…</p></div>';
+    echo '</main>';
+}

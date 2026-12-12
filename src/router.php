@@ -5,6 +5,7 @@ require_once __DIR__.'/help.php';
 require_once __DIR__.'/help_views.php';
 require_once __DIR__.'/support_views.php';
 require_once __DIR__.'/workspace_views.php';
+require_once __DIR__.'/workspace_foundation.php';
 require_once __DIR__.'/darycheh_views.php';
 require_once __DIR__.'/design_system_views.php';
 require_once __DIR__.'/community_views.php';
@@ -136,6 +137,20 @@ function route(): void {
     // runs for these paths, and a path missing from this list falls through to
     // the HTML 404, which the page can only report as an unreadable answer.
     if (in_array($path,['workspace/project-solution','workspace/data','workspace/download','workspace/run-state','workspace/runtime','workspace/search','workspace/datasets-search','workspace/datasets-detail','workspace/datasets-state','workspace/versions','workspace/version','workspace/version-compare','workspace/commits','workspace/commit-detail','workspace/restore-plan','workspace/compare','workspace/compare-diff','workspace/notebook','workspace/notebook-cell'],true)) ws_get($path);
+    // The new workspace frontend's own entry point. It is a page of its own, not
+    // a second face of the editor: the legacy workspace keeps its route, its
+    // scripts and its behaviour untouched while the React stack is proven here.
+    if ($path==='dashboard/workspace-foundation') {
+        $u=require_user();
+        $foundationProject=filter_var($_GET['project'] ?? null,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]) ?: 0;
+        $ownedProject=ws_foundation_owned_project((int)$u['id'],$foundationProject);
+        // An id the account does not own is the site's own 404, not the API's
+        // JSON refusal: this is a page a reader navigates to.
+        if ($foundationProject>0 && $ownedProject===0) { page_not_found(); return; }
+        head_page('زیرساخت میزکار','',true);
+        notice(); ws_foundation_page($u,$ownedProject); foot_page(true);
+        return;
+    }
     if ($path==='dashboard/workspace' || preg_match('~^dashboard/workspace/([1-9][0-9]*)$~D',$path,$workspaceMatch)) {
         $u=require_user(); $workspaceId=isset($workspaceMatch[1])?(int)$workspaceMatch[1]:0;
         if ($workspaceId) ws_owned((int)$u['id'],$workspaceId);
