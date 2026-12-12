@@ -5,6 +5,7 @@ import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import { FoundationPanel } from './FoundationPanel';
 import { LoadingState, ToastProvider } from '../shared/components';
+import { WorkspaceShell } from '../shell/WorkspaceShell';
 import type { WorkspaceBootstrap } from '../shared/bootstrap';
 
 /**
@@ -28,6 +29,13 @@ export interface WorkspaceAppProps {
  * open them.
  */
 export function WorkspaceApp({ bootstrap }: WorkspaceAppProps) {
+  if (bootstrap.view === 'shell') {
+    return (
+      <ToastProvider>
+        <WorkspaceShell bootstrap={bootstrap} />
+      </ToastProvider>
+    );
+  }
   return (
     <ToastProvider>
       {bootstrap.view === 'showcase' ? (

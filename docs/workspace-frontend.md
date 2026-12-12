@@ -150,6 +150,9 @@ Polling در این تسک عمداً وجود ندارد: حلقهٔ اجرا �
 [`docs/workspace-design-system.md`](workspace-design-system.md). هر تغییر در ظاهر میزکار باید
 از آن مسیر رد شود، نه با CSS پراکنده.
 
+پوستهٔ React، موتور چیدمان و قرارداد اسکرول/Responsive در
+[`docs/workspace-shell.md`](workspace-shell.md) آمده‌اند.
+
 ## ۱۱. آنچه تسک بعدی می‌تواند به آن تکیه کند
 
 - mount یک‌بارهٔ کنترل‌شده + `unmount()` برای بازگرداندن صفحه به PHP

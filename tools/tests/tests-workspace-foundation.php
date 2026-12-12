@@ -109,6 +109,17 @@ if (is_array($showcase)) {
     ok(array_keys($showcase) === $expected, 'both views share one payload shape');
 }
 
+// --- The workspace shell --------------------------------------------------
+$shellHtml = render_foundation($owner, $ownedId, 'shell');
+$shell = read_bootstrap($shellHtml);
+ok(is_array($shell) && $shell['view'] === 'shell', 'the shell asks for the shell view');
+ok(is_array($shell) && $shell['projectId'] === $ownedId, 'the shell carries the owned project');
+ok(str_contains($shellHtml, 'id="ws-root"'), 'the shell mounts on the same node as the other surfaces');
+if (is_array($shell)) {
+    ok(array_keys($shell) === $expected, 'the shell uses the same bootstrap contract');
+    ok($shell['csrf'] === csrf(), 'the shell carries the session CSRF token');
+}
+
 // An archived project is not a live project, so it must not be accepted here
 // even though the row still exists.
 ws_archive($ownerId, $ownedId, (int)q('SELECT revision FROM project_workspaces WHERE project_id=?', [$ownedId])->fetchColumn());
@@ -118,10 +129,18 @@ ok(ws_foundation_owned_project($ownerId, $ownedId) === 0, 'an archived project i
 $views = (string)file_get_contents(ROOT.'/src/views.php');
 $router = (string)file_get_contents(ROOT.'/src/router.php');
 $index = (string)file_get_contents(ROOT.'/public/index.php');
-ok(str_contains($views, "\$path==='dashboard/workspace-foundation'"), 'the app assets are attached to this route only');
-ok(str_contains($router, "\$path==='dashboard/workspace-foundation'"), 'the route is registered');
+// The three surfaces share one bundle, attached by an explicit list rather than
+// by a prefix, so no other page can pick it up.
+ok(str_contains($views, "in_array(\$path,['dashboard/workspace-foundation','dashboard/workspace-foundation/showcase','dashboard/workspace-shell'],true) ? ws_app_head_tags()"),
+    'the app assets are attached to the three app routes and nothing else');
+ok(str_contains($router, "dashboard/workspace-foundation"), 'the route is registered');
 ok(str_contains($router, "dashboard/workspace-foundation/showcase"), 'the design sheet has its own path under the same route');
-ok(str_contains($router, "\$showcase ? require_admin() : require_user()"), 'the design sheet uses the existing admin guard, not a new one');
+ok(str_contains($router, "\$view==='showcase' ? require_admin() : require_user()"), 'the design sheet uses the existing admin guard, not a new one');
+ok(str_contains($router, "dashboard/workspace-shell"), 'the shell has its own route under the same guard block');
+ok(str_contains($router, "in_array(\$path,['dashboard/workspace-foundation','dashboard/workspace-foundation/showcase','dashboard/workspace-shell'],true)"),
+    'all three surfaces are resolved by one guard block');
+// The legacy editor route is still registered and untouched by this block.
+ok(str_contains($router, "\$path==='dashboard/workspace' || preg_match"), 'the legacy workspace route is still served');
 ok(str_contains($router, 'page_not_found()'), 'an unknown project answers with the site 404, not JSON');
 ok(!str_contains($index, "style-src 'self' 'unsafe-inline'"), 'no inline style allowance was introduced');
 ok(!str_contains($index, 'unsafe-eval'), 'no eval allowance was introduced');

@@ -42,9 +42,10 @@ function ws_foundation_bootstrap(array $u, int $projectId, string $view = 'found
     $limits = ws_limits($u);
     $editor = editor_bundle($u);
     return [
-        // Which surface the client mounts. Both are test surfaces of the same
-        // app, so they share one bootstrap rather than two payload shapes.
-        'view' => $view === 'showcase' ? 'showcase' : 'foundation',
+        // Which surface the client mounts: the infrastructure check, the design
+        // sheet, or the workspace shell itself. All three share this one payload
+        // shape rather than each inventing its own.
+        'view' => in_array($view, ['showcase', 'shell'], true) ? $view : 'foundation',
         'projectId' => $projectId > 0 ? $projectId : null,
         'csrf' => csrf(),
         'nonce' => (string)($GLOBALS['seoNonce'] ?? ''),

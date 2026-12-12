@@ -14,7 +14,16 @@ import { build } from 'esbuild';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const outputDir = fileURLToPath(new URL('../.tmp-tests', import.meta.url));
-const suites = ['api-client.test', 'bootstrap.test', 'tokens.test', 'theme.test', 'components.test'];
+const suites = [
+  'api-client.test',
+  'bootstrap.test',
+  'tokens.test',
+  'theme.test',
+  'components.test',
+  'layout-state.test',
+  'shell-css.test',
+  'shell.test',
+];
 
 rmSync(outputDir, { recursive: true, force: true });
 mkdirSync(outputDir, { recursive: true });

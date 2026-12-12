@@ -99,7 +99,7 @@ function head_page(string $title,string $description='',bool $panel=false,bool $
     // body rather than emitting a script that could only answer 404.
     // Both test surfaces of the new frontend live under the same route; the
     // design sheet is the same bundle, so it needs the same tags.
-    $workspaceAppAssets=($path==='dashboard/workspace-foundation' || $path==='dashboard/workspace-foundation/showcase') ? ws_app_head_tags() : '';
+    $workspaceAppAssets=in_array($path,['dashboard/workspace-foundation','dashboard/workspace-foundation/showcase','dashboard/workspace-shell'],true) ? ws_app_head_tags() : '';
     // The community pages are one white surface from the header to the footer:
     // no grey band under the header or above the footer. The body carries that
     // surface, so the colour cannot stop halfway down the page.

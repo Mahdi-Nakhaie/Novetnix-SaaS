@@ -1,0 +1,348 @@
+/* The workspace shell's geometry.
+   ---------------------------------------------------------------------------
+   Every dimension in the shell is decided here, from four custom properties that
+   the layout state writes. No component sets a height, a width or a scroll
+   behaviour of its own: if a panel needs to be taller, it is the row that
+   changes, not a rule inside the panel.
+
+   The one contract this file exists to keep: the dock is a ROW of the main
+   column. It is not positioned, not floated and not given a negative margin, so
+   it cannot paint over the editor, and closing it hands its height back to the
+   code instead of leaving a gap. The legacy stylesheet did the opposite
+   (`grid-row:1/2` plus `align-self:end`), which is why the last lines of a file
+   and the run bar could end up behind the terminal.
+
+   Scoped to `.nvws-*` names, so nothing here can reach the panel shell, the
+   public site or the legacy workspace page.
+   --------------------------------------------------------------------------- */
+
+.nvws-shell {
+  /* Written by the layout state. The fallbacks are the values it starts with. */
+  --nvws-rail-w: 48px;
+  --nvws-sidebar-w: 300px;
+  --nvws-dock-h: 0px;
+  --nvws-resizer: 5px;
+  --nvws-bar: calc(56px + env(safe-area-inset-bottom, 0px));
+
+  /* The frame is one screen tall, measured from the space PHP gives it — not
+     from `100vh`, which on a phone includes the browser's own chrome and on a
+     keyboard-open phone includes the keys. `--nvws-visible` is published by the
+     keyboard watcher; without it the dynamic viewport height is the best
+     estimate and is correct on every desktop browser. */
+  display: flex;
+  flex-direction: column;
+  inline-size: 100%;
+  max-inline-size: 100%;
+  block-size: var(--nvws-visible, 100dvh);
+  min-block-size: 0;
+  overflow: hidden;
+  /* A shell is a grid of boxes, not a page: nothing inside may push the
+     document sideways. */
+  overflow-x: clip;
+  background: var(--nv-bg, #f5f5f5);
+  color: var(--nv-text, #211b2a);
+  font-family: var(--nv-font-fa, 'Vazirmatn', system-ui, sans-serif);
+}
+
+/* The panel body hands the shell its height. This is the same shape the legacy
+   page uses, expressed on this shell's own class so the two pages cannot fight
+   over one selector. */
+body.is-panel .panel-body:has(> .nvws-shell) {
+  block-size: var(--nvws-visible, 100dvh);
+  min-block-size: 0;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+/* --- header ---------------------------------------------------------------- */
+.nvws-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 0 auto;
+  min-block-size: 56px;
+  padding-inline: 12px;
+  background: var(--nv-surface-1, #fff);
+  border-block-end: 1px solid var(--nv-border, #e4dfea);
+}
+
+/* --- body: rail | sidebar | handle | main --------------------------------- */
+.nvws-body {
+  display: grid;
+  grid-template-columns: var(--nvws-rail-w) var(--nvws-sidebar-w) var(--nvws-resizer) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  flex: 1 1 auto;
+  min-block-size: 0;
+  min-inline-size: 0;
+  overflow: hidden;
+}
+
+.nvws-shell[data-sidebar='closed'] {
+  --nvws-sidebar-w: 0px;
+  --nvws-resizer: 0px;
+}
+
+.nvws-shell[data-sidebar='closed'] .nvws-sidebar,
+.nvws-shell[data-sidebar='closed'] .nvws-resizer--side {
+  display: none;
+}
+
+/* --- activity rail --------------------------------------------------------- */
+.nvws-rail {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
+  min-block-size: 0;
+  padding: 4px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: none;
+  background: var(--nv-surface-2, #f1eef5);
+  border-inline-end: 1px solid var(--nv-border, #e4dfea);
+}
+
+.nvws-rail::-webkit-scrollbar {
+  display: none;
+}
+
+/* --- sidebar --------------------------------------------------------------- */
+.nvws-sidebar {
+  display: flex;
+  flex-direction: column;
+  min-block-size: 0;
+  min-inline-size: 0;
+  overflow: hidden;
+  background: var(--nv-surface-2, #f1eef5);
+}
+
+.nvws-sidebar__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 0 auto;
+  min-block-size: 40px;
+  padding-inline: 12px;
+  border-block-end: 1px solid var(--nv-border, #e4dfea);
+}
+
+/* The one scroller of the sidebar. Its content grows inside it; nothing inside
+   gets a second vertical scrollbar of its own. */
+.nvws-sidebar__body {
+  flex: 1 1 auto;
+  min-block-size: 0;
+  min-inline-size: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+/* --- main column ----------------------------------------------------------- */
+.nvws-main {
+  display: grid;
+  /* tabs · toolbar · content · dock · status
+     The dock is this row. It is `0px` when closed, so the content row above it
+     takes the space back — no overlay, no gap, no hidden run bar. */
+  grid-template-rows: auto auto minmax(0, 1fr) var(--nvws-dock-h) auto;
+  min-block-size: 0;
+  min-inline-size: 0;
+  overflow: hidden;
+  background: var(--nv-surface-1, #fff);
+}
+
+.nvws-shell[data-dock='closed'] .nvws-dock,
+.nvws-shell[data-dock='closed'] .nvws-resizer--dock {
+  display: none;
+}
+
+.nvws-tabs {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-inline-size: 0;
+  min-block-size: 40px;
+  padding-inline: 6px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+  background: var(--nv-surface-2, #f1eef5);
+  border-block-end: 1px solid var(--nv-border, #e4dfea);
+}
+
+.nvws-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding: 4px 8px;
+  border-block-end: 1px solid var(--nv-border, #e4dfea);
+}
+
+/* The content region owns exactly one scroll. A module mounted here may bring
+   its own scroller, but it will be given `min-height: 0` and the region will not
+   also scroll — that is the nesting the legacy page suffered from. */
+.nvws-content {
+  position: relative;
+  min-block-size: 0;
+  min-inline-size: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+.nvws-dock {
+  display: flex;
+  flex-direction: column;
+  min-block-size: 0;
+  min-inline-size: 0;
+  overflow: hidden;
+  border-block-start: 1px solid var(--nv-border, #e4dfea);
+  background: var(--nv-surface-1, #fff);
+}
+
+.nvws-dock__body {
+  flex: 1 1 auto;
+  min-block-size: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.nvws-status {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: nowrap;
+  min-block-size: 26px;
+  padding-inline: 10px;
+  overflow: hidden;
+  font-size: 0.8125rem;
+  color: var(--nv-text-2, #62596d);
+  background: var(--nv-surface-2, #f1eef5);
+  border-block-start: 1px solid var(--nv-border, #e4dfea);
+}
+
+/* --- drag handles ---------------------------------------------------------- */
+.nvws-resizer {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  touch-action: none;
+}
+
+.nvws-resizer--side {
+  cursor: col-resize;
+  border-inline: 1px solid var(--nv-border, #e4dfea);
+}
+
+.nvws-resizer--dock {
+  /* A dock handle is a hairline above the dock; it does not take a grid row of
+     its own, so it cannot change the height it is dragging. */
+  display: none;
+}
+
+/* The phone's own navigation between surfaces. Hidden on desktop, where both
+   the rail and the header already toggle the same panels. */
+.nvws-mobilebar {
+  display: none;
+  flex: 0 0 auto;
+  background: var(--nv-surface-1, #fff);
+  border-block-start: 1px solid var(--nv-border, #e4dfea);
+  padding-block-end: env(safe-area-inset-bottom, 0px);
+}
+
+/* --- narrow screens: one surface at a time --------------------------------- */
+@media (max-width: 899px) {
+  .nvws-body {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  .nvws-rail {
+    flex-direction: row;
+    align-items: center;
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding-block-end: calc(4px + env(safe-area-inset-bottom, 0px));
+    border-inline-end: 0;
+    border-block-end: 1px solid var(--nv-border, #e4dfea);
+  }
+
+  .nvws-rail [role='toolbar'] {
+    display: flex;
+    flex-direction: row;
+    gap: 2px;
+  }
+
+  /* The sidebar becomes a sheet over the editor. It is a whole surface here, not
+     a squeezed column, and it keeps its own scroller. */
+  .nvws-sidebar {
+    position: fixed;
+    inset-block: 0;
+    inset-inline: 0;
+    z-index: 40;
+    inline-size: 100%;
+    max-inline-size: none;
+    padding-block-start: env(safe-area-inset-top, 0px);
+    border: 0;
+  }
+
+  .nvws-shell[data-mobile='editor'] .nvws-sidebar,
+  .nvws-shell[data-mobile='dock'] .nvws-sidebar {
+    display: none;
+  }
+
+  /* The dock is a sheet too, not a strip pinned to the bottom of a column that
+     may itself be off screen. */
+  .nvws-dock {
+    position: fixed;
+    inset: 0;
+    z-index: 44;
+    block-size: 100%;
+    max-block-size: none;
+    border: 0;
+    padding-block-end: env(safe-area-inset-bottom, 0px);
+  }
+
+  .nvws-shell[data-mobile='editor'] .nvws-dock,
+  .nvws-shell[data-mobile='sidebar'] .nvws-dock {
+    display: none;
+  }
+
+  .nvws-shell[data-mobile='sidebar'] .nvws-main,
+  .nvws-shell[data-mobile='dock'] .nvws-main {
+    display: none;
+  }
+
+  .nvws-shell[data-dock='closed'] .nvws-mobilebar [data-mobile-view='dock'],
+  .nvws-shell[data-sidebar='closed'] .nvws-mobilebar [data-mobile-view='sidebar'] {
+    display: none;
+  }
+
+  .nvws-mobilebar {
+    display: flex;
+  }
+
+  .nvws-resizer {
+    display: none;
+  }
+
+  /* While the keys are up, the bottom bar is not there: it would sit on the
+     keyboard and take the space the editor just lost. */
+  .nvws-shell[data-keyboard='open'] .nvws-mobilebar {
+    display: none;
+  }
+
+  .nvws-shell[data-keyboard='open'] {
+    block-size: var(--nvws-visible, 100dvh);
+  }
+}
+
+/* --- motion ---------------------------------------------------------------- */
+@media (prefers-reduced-motion: reduce) {
+  .nvws-shell *,
+  .nvws-shell *::before,
+  .nvws-shell *::after {
+    transition: none !important;
+    animation: none !important;
+    scroll-behavior: auto !important;
+  }
+}

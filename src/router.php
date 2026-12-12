@@ -143,16 +143,21 @@ function route(): void {
     // The design sheet under it is a specimen page, so it uses the same admin
     // gate the console's own design-system route already uses — no second login
     // and no second route system.
-    if ($path==='dashboard/workspace-foundation' || $path==='dashboard/workspace-foundation/showcase') {
-        $showcase=$path==='dashboard/workspace-foundation/showcase';
-        $u=$showcase ? require_admin() : require_user();
+    // Three surfaces share one bundle and one guard: the infrastructure check, the
+    // design sheet (admin-only, like the console's own specimen page) and the
+    // workspace shell. The shell is the migration target; the legacy workspace
+    // route below is untouched and keeps every capability while the modules move.
+    if (in_array($path,['dashboard/workspace-foundation','dashboard/workspace-foundation/showcase','dashboard/workspace-shell'],true)) {
+        $view=$path==='dashboard/workspace-foundation/showcase' ? 'showcase' : ($path==='dashboard/workspace-shell' ? 'shell' : 'foundation');
+        $u=$view==='showcase' ? require_admin() : require_user();
         $foundationProject=filter_var($_GET['project'] ?? null,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]) ?: 0;
         $ownedProject=ws_foundation_owned_project((int)$u['id'],$foundationProject);
         // An id the account does not own is the site's own 404, not the API's
         // JSON refusal: this is a page a reader navigates to.
         if ($foundationProject>0 && $ownedProject===0) { page_not_found(); return; }
-        head_page($showcase?'سیستم طراحی میزکار':'زیرساخت میزکار','',true);
-        notice(); ws_foundation_page($u,$ownedProject,$showcase?'showcase':'foundation'); foot_page(true);
+        $titles=['showcase'=>'سیستم طراحی میزکار','shell'=>'میزکار (پیش‌نمایش)','foundation'=>'زیرساخت میزکار'];
+        head_page($titles[$view],'',true);
+        notice(); ws_foundation_page($u,$ownedProject,$view); foot_page(true);
         return;
     }
     if ($path==='dashboard/workspace' || preg_match('~^dashboard/workspace/([1-9][0-9]*)$~D',$path,$workspaceMatch)) {

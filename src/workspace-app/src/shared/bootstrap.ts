@@ -34,7 +34,7 @@ export interface WorkspaceLimits {
   readonly projects: number;
 }
 
-export type WorkspaceView = 'foundation' | 'showcase';
+export type WorkspaceView = 'foundation' | 'showcase' | 'shell';
 
 export interface WorkspaceBootstrap {
   /** Which surface this page mounts: the infrastructure check or the design sheet. */
@@ -130,7 +130,7 @@ function parseLimits(raw: Record<string, unknown>): WorkspaceLimits {
 
 function parseView(raw: Record<string, unknown>): WorkspaceView {
   const value = raw['view'];
-  if (value === 'foundation' || value === 'showcase') return value;
+  if (value === 'foundation' || value === 'showcase' || value === 'shell') return value;
   throw new BootstrapError('نوع صفحه در اطلاعات راه‌اندازی معتبر نیست.');
 }
 

@@ -1,6 +1,6 @@
 {
   "src/app/showcase/ShowcasePage.tsx": {
-    "file": "chunk-gInAXy3-.js",
+    "file": "chunk-Dr4SD57o.js",
     "name": "ShowcasePage",
     "src": "src/app/showcase/ShowcasePage.tsx",
     "isDynamicEntry": true,
@@ -9,7 +9,7 @@
     ]
   },
   "src/main.tsx": {
-    "file": "ws-RiMp1diZ.js",
+    "file": "ws-iRDOQW5S.js",
     "name": "main",
     "src": "src/main.tsx",
     "isEntry": true,
@@ -17,7 +17,7 @@
       "src/app/showcase/ShowcasePage.tsx"
     ],
     "css": [
-      "ws-BbNvt12H.css"
+      "ws-Bkh_N1x2.css"
     ]
   }
 }
