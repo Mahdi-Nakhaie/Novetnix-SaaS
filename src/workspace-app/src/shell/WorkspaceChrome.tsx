@@ -1,88 +1,76 @@
-import Box from '@mui/material/Box';
-import IconButton from '@mui/material/IconButton';
-import Stack from '@mui/material/Stack';
-import Tab from '@mui/material/Tab';
-import Tabs from '@mui/material/Tabs';
-import Tooltip from '@mui/material/Tooltip';
+import { useState } from 'react';
 import Typography from '@mui/material/Typography';
-import { Glyph } from '../shared/components';
+import { ConfirmDialog, Glyph } from '../shared/components';
+import { useDocuments } from '../workspace/documents';
 
 /**
- * The tab strip and the toolbar.
+ * The document tabs.
  *
- * The strip scrolls sideways rather than wrapping: a second row of tabs takes
- * its height out of the code, and the whole point of the layout is that the code
- * keeps its space. The toolbar carries only the controls that work today —
- * panel toggles and a way back to the working workspace — because a button that
- * does nothing is worse than an absent one.
+ * One strip for the whole workspace, not one per module: a notebook and a
+ * Python file are open in the same place, and a reader switching between them
+ * should not have to look in a different row depending on which kind of file it
+ * is.
+ *
+ * Closing a tab that holds unsaved text asks first, and the question names the
+ * file. That is the only reason this component holds state at all.
  */
-export interface WorkspaceChromeProps {
-  readonly sidebarOpen: boolean;
-  readonly dockOpen: boolean;
-  readonly onToggleSidebar: () => void;
-  readonly onToggleDock: () => void;
-}
-
 export function WorkspaceTabs() {
+  const documents = useDocuments();
+  const { tabs, active, dirty } = documents.state;
+  const [pendingClose, setPendingClose] = useState<string | null>(null);
+
+  if (tabs.length === 0) return null;
+
+  const requestClose = (path: string): void => {
+    if (dirty.has(path)) {
+      setPendingClose(path);
+      return;
+    }
+    documents.close(path);
+  };
+
   return (
     <div className="nvws-tabs">
-      {/* A real Tabs container, not a lone Tab: MUI's tab is a roving-tabindex
-          item and only works inside the list that owns the keyboard roving. */}
-      <Tabs
-        value="shell"
-        aria-label="فایل‌های باز"
-        variant="scrollable"
-        scrollButtons={false}
-        sx={{ minHeight: 40, minWidth: 0 }}
-      >
-        {/* The shell hosts no documents yet; this tab is the page itself, and it
-            is honest about that rather than naming a file that is not open. */}
-        <Tab value="shell" label="پیش‌نمایش پوسته" sx={{ minHeight: 38, fontSize: '0.85rem' }} />
-      </Tabs>
-    </div>
-  );
-}
+      <div className="nvws-tabs__list" role="tablist" aria-label="فایل‌های باز">
+        {tabs.map((tab) => {
+          const isActive = tab.path === active;
+          const isDirty = dirty.has(tab.path);
+          const name = tab.path.slice(tab.path.lastIndexOf('/') + 1);
+          return (
+            <div key={tab.path} className="nvws-tab" data-active={isActive ? 'true' : 'false'} data-missing={tab.missing ? 'true' : 'false'}>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={isActive}
+                className="nvws-tab__label"
+                title={tab.path}
+                onClick={() => documents.activate(tab.path)}
+              >
+                {isDirty && <span className="nvws-tab__dot" aria-label="ذخیره‌نشده" />}
+                <Typography component="span" variant="caption" className="nvws-tab__name">
+                  {name}
+                </Typography>
+              </button>
+              <button type="button" className="nvws-tab__close" aria-label={`بستن ${name}`} onClick={() => requestClose(tab.path)}>
+                <Glyph name="close" size={12} />
+              </button>
+            </div>
+          );
+        })}
+      </div>
 
-export function WorkspaceToolbar({ sidebarOpen, dockOpen, onToggleSidebar, onToggleDock }: WorkspaceChromeProps) {
-  return (
-    <div className="nvws-toolbar" role="toolbar" aria-label="ابزارهای میزکار">
-      <Stack direction="row" spacing={0.5} sx={{ alignItems: 'center' }}>
-        <Tooltip title={sidebarOpen ? 'بستن نوار کناری (Ctrl+B)' : 'باز کردن نوار کناری (Ctrl+B)'}>
-          <IconButton
-            size="small"
-            aria-label={sidebarOpen ? 'بستن نوار کناری' : 'باز کردن نوار کناری'}
-            aria-pressed={sidebarOpen}
-            aria-controls="nvws-sidebar"
-            onClick={onToggleSidebar}
-          >
-            <Glyph name="folder" size={18} />
-          </IconButton>
-        </Tooltip>
-        <Tooltip title={dockOpen ? 'بستن پنل پایین (Ctrl+`)' : 'باز کردن پنل پایین (Ctrl+`)'}>
-          <IconButton
-            size="small"
-            aria-label={dockOpen ? 'بستن پنل پایین' : 'باز کردن پنل پایین'}
-            aria-pressed={dockOpen}
-            aria-controls="nvws-dock"
-            onClick={onToggleDock}
-          >
-            <Glyph name="terminal" size={18} />
-          </IconButton>
-        </Tooltip>
-      </Stack>
-
-      <Box sx={{ flex: '1 1 auto' }} />
-
-      <Stack direction="row" spacing={1} sx={{ alignItems: 'center', minWidth: 0 }}>
-        <Typography variant="caption" color="text.secondary" sx={{ whiteSpace: 'nowrap' }}>
-          ماژول‌ها به‌تدریج به این پوسته اضافه می‌شوند
-        </Typography>
-        <Tooltip title="نسخهٔ فعلی میزکار">
-          <IconButton size="small" aria-label="نسخهٔ فعلی میزکار" component="a" href="/dashboard/workspace">
-            <Glyph name="chevron" size={16} />
-          </IconButton>
-        </Tooltip>
-      </Stack>
+      <ConfirmDialog
+        open={pendingClose !== null}
+        onClose={() => setPendingClose(null)}
+        title="بستن تب"
+        message={`«${pendingClose ?? ''}» تغییر ذخیره‌نشده دارد. با بستن، این تغییرها از دست می‌روند.`}
+        confirmLabel="بستن بدون ذخیره"
+        tone="danger"
+        onConfirm={() => {
+          if (pendingClose !== null) documents.close(pendingClose);
+          setPendingClose(null);
+        }}
+      />
     </div>
   );
 }

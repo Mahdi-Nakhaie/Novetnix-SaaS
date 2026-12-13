@@ -1,20 +1,21 @@
-import { useEffect, useRef } from 'react';
+import { Suspense, lazy, useEffect, useRef } from 'react';
 import Box from '@mui/material/Box';
 import IconButton from '@mui/material/IconButton';
 import Stack from '@mui/material/Stack';
 import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
-import { Glyph, MetaChip } from '../shared/components';
+import { Glyph, LoadingState, MetaChip } from '../shared/components';
 import { ActivityRail } from './ActivityRail';
 import { Resizer } from './Resizer';
 import { ShellSidebar } from './ShellSidebar';
 import { WorkspaceDock } from './WorkspaceDock';
 import { WorkspaceStatusBar } from './WorkspaceStatusBar';
-import { WorkspaceTabs, WorkspaceToolbar } from './WorkspaceChrome';
+import { WorkspaceTabs } from './WorkspaceChrome';
 import { useKeyboardViewport, useLayout } from './layout/useLayout';
 import { LAYOUT_LIMITS, type MobileView } from './layout/layout-state';
-import { ModuleSlot } from './ModuleSlot';
-import { EDITOR_SLOT } from './panels';
+import { EditorPane } from '../editor/EditorPane';
+import { DocumentsProvider, useDocuments } from '../workspace/documents';
+import { RunProvider } from '../workspace/run-controller';
 import type { WorkspaceBootstrap } from '../shared/bootstrap';
 import './shell.css';
 
@@ -31,6 +32,34 @@ import './shell.css';
  * of the screen, so the dock cannot overlap the editor and closing a panel hands
  * its space back instead of leaving a gap.
  */
+/**
+ * The notebook is a dynamic import: the editor is the surface a project opens
+ * on, and a reader who never opens an ipynb never downloads the cell model,
+ * the markdown renderer or the kernel client.
+ */
+const NotebookPane = lazy(() => import('../notebook/NotebookPane').then((module) => ({ default: module.NotebookPane })));
+
+/**
+ * The main column.
+ *
+ * Which surface it shows is decided by the document that is active, not by a
+ * mode switch: a `.ipynb` is a notebook, anything else is a file in the editor.
+ * With nothing open the editor renders its own empty state, which is the same
+ * invitation the legacy page gives.
+ */
+function WorkspaceContent({ projectId }: { projectId: number | null }) {
+  const documents = useDocuments();
+  const active = documents.state.active;
+  if (active !== null && active.toLowerCase().endsWith('.ipynb')) {
+    return (
+      <Suspense fallback={<LoadingState rows={6} label="در حال آماده‌سازی نوتبوک…" />}>
+        <NotebookPane projectId={projectId} path={active} />
+      </Suspense>
+    );
+  }
+  return <EditorPane projectId={projectId} />;
+}
+
 export function WorkspaceShell({ bootstrap }: { bootstrap: WorkspaceBootstrap }) {
   const layout = useLayout();
   const { state, narrow } = layout;
@@ -58,6 +87,8 @@ export function WorkspaceShell({ bootstrap }: { bootstrap: WorkspaceBootstrap })
   const mobileView: MobileView = narrow ? state.mobileView : 'editor';
 
   return (
+    <DocumentsProvider>
+      <RunProvider projectId={bootstrap.projectId}>
     <div
       className="nvws-shell"
       ref={rootRef}
@@ -157,19 +188,10 @@ export function WorkspaceShell({ bootstrap }: { bootstrap: WorkspaceBootstrap })
 
         <main className="nvws-main" ref={layout.mainRef} aria-label="ناحیهٔ اصلی میزکار">
           <WorkspaceTabs />
-          <WorkspaceToolbar
-            sidebarOpen={state.sidebarOpen}
-            dockOpen={state.dockOpen}
-            onToggleSidebar={layout.toggleSidebar}
-            onToggleDock={layout.toggleDock}
-          />
           <div className="nvws-content" id="nvws-content">
-            {/* The main column belongs to the editor, which arrives in its own
-                task. It is not the sidebar's panel repeated: the shell's own
-                geometry would be wrong if the two regions showed one thing. */}
-            <ModuleSlot panel={EDITOR_SLOT} />
+            <WorkspaceContent projectId={bootstrap.projectId} />
           </div>
-          {state.dockOpen && <WorkspaceDock layout={layout} />}
+          {state.dockOpen && <WorkspaceDock layout={layout} projectId={bootstrap.projectId} />}
           <WorkspaceStatusBar layout={layout} bootstrap={bootstrap} />
         </main>
       </div>
@@ -206,5 +228,7 @@ export function WorkspaceShell({ bootstrap }: { bootstrap: WorkspaceBootstrap })
         </Stack>
       </nav>
     </div>
+      </RunProvider>
+    </DocumentsProvider>
   );
 }

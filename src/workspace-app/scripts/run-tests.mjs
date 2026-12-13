@@ -27,6 +27,14 @@ const suites = [
   'explorer-api.test',
   'explorer-css.test',
   'explorer-panel.test',
+  'editor-tokenize.test',
+  'workspace-documents.test',
+  'notebook-cells.test',
+  'notebook-markdown.test',
+  'editor-pane.test',
+  'notebook-pane.test',
+  'terminal-pane.test',
+  'run-panes.test',
 ];
 
 rmSync(outputDir, { recursive: true, force: true });

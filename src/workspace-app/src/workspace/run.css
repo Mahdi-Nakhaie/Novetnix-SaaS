@@ -1,0 +1,138 @@
+/* The run panes: output and problems.
+   Scoped to `.nvrun-*`. Both live inside the dock body, which is already the
+   one scroller of that region, so neither adds a second one. */
+
+.nvrun {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  min-block-size: 0;
+  font-size: 0.8rem;
+}
+
+.nvrun__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-block-size: 24px;
+}
+
+.nvrun__state {
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: 0.7rem;
+  white-space: nowrap;
+  color: var(--nv-text-2, #62596d);
+  background: var(--nv-surface-3, #e9e4f0);
+}
+
+.nvrun__state[data-active='true'] {
+  color: var(--nv-warn, #a06b1f);
+  background: var(--nv-warn-soft, #fbf0da);
+}
+
+.nvrun__entry {
+  font-family: var(--nv-font-mono, ui-monospace, monospace);
+  font-size: 0.72rem;
+  direction: ltr;
+  color: var(--nv-text-2, #62596d);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nvrun__waiting {
+  margin: 0;
+  color: var(--nv-text-2, #62596d);
+}
+
+.nvrun__block {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.nvrun__label {
+  font-size: 0.66rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--nv-text-3, #a9a1b5);
+}
+
+.nvrun__text {
+  margin: 0;
+  padding: 6px 8px;
+  border-radius: 4px;
+  font-family: var(--nv-font-mono, ui-monospace, monospace);
+  font-size: 12.5px;
+  line-height: 18px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: var(--nv-surface-2, #f6f4f9);
+  direction: ltr;
+  unicode-bidi: plaintext;
+}
+
+.nvrun__text--err {
+  color: var(--nv-danger, #b23b3b);
+  background: var(--nv-danger-soft, #fbe6e6);
+}
+
+.nvrun__text--value {
+  color: var(--nv-ok, #2f8f5b);
+}
+
+.nvrun__note {
+  margin: 0;
+  font-size: 0.74rem;
+  color: var(--nv-text-2, #62596d);
+}
+
+.nvrun__checks {
+  margin: 0;
+  padding-inline-start: 18px;
+}
+
+.nvrun__checks li[data-passed='true'] {
+  color: var(--nv-ok, #2f8f5b);
+}
+
+.nvrun__checks li[data-passed='false'] {
+  color: var(--nv-danger, #b23b3b);
+}
+
+.nvrun__problems {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.nvrun__problem {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 6px 8px;
+  border-inline-start: 3px solid var(--nv-danger, #b23b3b);
+  border-radius: 4px;
+  background: var(--nv-surface-2, #f6f4f9);
+}
+
+.nvrun__problem-where {
+  font-family: var(--nv-font-mono, ui-monospace, monospace);
+  font-size: 0.7rem;
+  direction: ltr;
+  color: var(--nv-text-2, #62596d);
+}
+
+.nvrun__problem-text {
+  font-family: var(--nv-font-mono, ui-monospace, monospace);
+  font-size: 0.76rem;
+  direction: ltr;
+  unicode-bidi: plaintext;
+  color: var(--nv-danger, #b23b3b);
+}

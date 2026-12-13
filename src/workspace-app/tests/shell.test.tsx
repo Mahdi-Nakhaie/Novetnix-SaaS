@@ -129,7 +129,9 @@ function press(key: string, ctrl = true): void {
 test('the shell renders every region the layout is made of', () => {
   const { root, container, shell, queryClient } = mount();
   const node = shell();
-  for (const region of ['.nvws-header', '.nvws-body', '.nvws-rail', '.nvws-sidebar', '.nvws-main', '.nvws-tabs', '.nvws-toolbar', '.nvws-content', '.nvws-status']) {
+  // The tab strip appears with the first document; with nothing open the
+  // content region is what carries the frame's second row.
+  for (const region of ['.nvws-header', '.nvws-body', '.nvws-rail', '.nvws-sidebar', '.nvws-main', '.nvws-content', '.nvws-status']) {
     assert.ok(node.querySelector(region), `missing region: ${region}`);
   }
   // The dock exists in the tree but its row is closed; the stylesheet is what
@@ -166,7 +168,7 @@ test('the rail moves the sidebar between panels and reports which is pressed', (
   assert.equal(search?.getAttribute('aria-pressed'), 'true');
   const title = container.querySelector('.nvws-sidebar__head h2');
   assert.match(title?.textContent ?? '', /جست‌وجو در پروژه/);
-  // The panel body is a slot, not a mock: it names the task that brings it.
+  // The search panel is still a slot: it names the task that brings it.
   assert.match(container.querySelector('.nvws-sidebar__body')?.textContent ?? '', /Task 06/);
   unmount(root, container, queryClient);
 });
@@ -196,8 +198,10 @@ test('the dock pane follows the tab that is chosen', () => {
     (tab) => tab.textContent === 'مشکلات',
   );
   click(problems ?? null);
+  // The problems pane reports the run the workspace is following; with no run
+  // it says so instead of showing an empty box.
   const body = container.querySelector('.nvws-dock__body');
-  assert.match(body?.textContent ?? '', /Task 06/);
+  assert.match(body?.textContent ?? '', /مشکلی گزارش نشد/);
   unmount(root, container, queryClient);
 });
 

@@ -1,13 +1,15 @@
+import { Suspense, lazy } from 'react';
 import IconButton from '@mui/material/IconButton';
 import Stack from '@mui/material/Stack';
 import Tab from '@mui/material/Tab';
 import Tabs from '@mui/material/Tabs';
 import Tooltip from '@mui/material/Tooltip';
-import { Glyph } from '../shared/components';
-import { ModuleSlot } from './ModuleSlot';
-import { DOCK_TABS, dockTab } from './panels';
+import { Glyph, LoadingState } from '../shared/components';
+import { DOCK_TABS } from './panels';
+import { OutputPane, ProblemsPane } from '../workspace/RunPanes';
 import type { LayoutApi } from './layout/useLayout';
 import type { DockTab } from './layout/layout-state';
+import '../workspace/run.css';
 
 /**
  * The dock.
@@ -17,23 +19,34 @@ import type { DockTab } from './layout/layout-state';
  * that was the legacy defect, and the fix is structural rather than a z-index
  * argument. The body is the dock's own scroller, separate from the content
  * above it, so a long terminal log cannot move the editor.
+ *
+ * Each tab is a real module now: the terminal talks to the runner's session
+ * API, and the other two report the run the editor or notebook started.
  */
-export function WorkspaceDock({ layout }: { layout: LayoutApi }) {
-  const active = dockTab(layout.state.dockTab);
+
+/**
+ * The terminal is its own chunk. It is only reachable from the dock, which
+ * starts closed, so a reader who never opens it never downloads it.
+ */
+const TerminalPane = lazy(() => import('../terminal/TerminalPane').then((module) => ({ default: module.TerminalPane })));
+
+export function WorkspaceDock({ layout, projectId }: { layout: LayoutApi; projectId: number | null }) {
+  const tab = layout.state.dockTab;
+  const active = DOCK_TABS.find((candidate) => candidate.id === tab) ?? DOCK_TABS[0];
 
   return (
     <section id="nvws-dock" className="nvws-dock" aria-label="پنل پایین">
       <Stack direction="row" sx={{ alignItems: 'center', minBlockSize: 40, paddingInline: '6px' }}>
         <Tabs
-          value={layout.state.dockTab}
+          value={tab}
           onChange={(_, value: DockTab) => layout.selectDockTab(value)}
           aria-label="پنل‌های پایین"
           variant="scrollable"
           scrollButtons={false}
           sx={{ minHeight: 40, flex: '1 1 auto', minWidth: 0 }}
         >
-          {DOCK_TABS.map((tab) => (
-            <Tab key={tab.id} value={tab.id} label={tab.label} sx={{ minHeight: 40, fontSize: '0.85rem' }} />
+          {DOCK_TABS.map((entry) => (
+            <Tab key={entry.id} value={entry.id} label={entry.label} sx={{ minHeight: 40, fontSize: '0.85rem' }} />
           ))}
         </Tabs>
         <Tooltip title="بستن پنل پایین">
@@ -42,8 +55,16 @@ export function WorkspaceDock({ layout }: { layout: LayoutApi }) {
           </IconButton>
         </Tooltip>
       </Stack>
-      <div className="nvws-dock__body" role="tabpanel" aria-label={active.label}>
-        <ModuleSlot panel={active} compact />
+      <div className="nvws-dock__body" role="tabpanel" aria-label={active?.label ?? 'پنل پایین'}>
+        {tab === 'terminal' ? (
+          <Suspense fallback={<LoadingState compact rows={4} label="در حال آماده‌سازی ترمینال…" />}>
+            <TerminalPane projectId={projectId} />
+          </Suspense>
+        ) : tab === 'output' ? (
+          <OutputPane />
+        ) : (
+          <ProblemsPane />
+        )}
       </div>
     </section>
   );

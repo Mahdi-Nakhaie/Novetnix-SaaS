@@ -1,0 +1,308 @@
+/* The code editor.
+   ---------------------------------------------------------------------------
+   A textarea on top, a coloured <pre> behind it. The two layers must share
+   every metric that decides where a glyph sits — font, size, line height,
+   letter spacing, padding, tab width, white-space — or the caret drifts from
+   the text. They are declared once here, on a custom property block, and both
+   layers inherit them; that is the whole contract of this file.
+
+   Scoped to `.nved-*`, so nothing here reaches the shell, the explorer or the
+   legacy workspace page.
+   --------------------------------------------------------------------------- */
+
+.nved-pane {
+  --nved-font: var(--nv-font-mono, ui-monospace, 'JetBrains Mono', Menlo, Consolas, monospace);
+  --nved-size: 13.5px;
+  --nved-line: 21px;
+  --nved-pad: 10px;
+  --nved-tab: 4;
+
+  display: flex;
+  flex-direction: column;
+  block-size: 100%;
+  min-block-size: 0;
+  min-inline-size: 0;
+  overflow: hidden;
+}
+
+/* --- tabs ------------------------------------------------------------------ */
+.nved-tabs {
+  display: flex;
+  align-items: stretch;
+  gap: 1px;
+  flex: 0 0 auto;
+  min-block-size: 34px;
+  padding-inline: 6px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+  background: var(--nv-surface-2, #f1eef5);
+  border-block-end: 1px solid var(--nv-border, #e4dfea);
+}
+
+.nved-tab {
+  display: flex;
+  align-items: center;
+  flex: 0 0 auto;
+  max-inline-size: 220px;
+  border-block-end: 2px solid transparent;
+}
+
+.nved-tab[data-active='true'] {
+  background: var(--nv-surface-1, #fff);
+  border-block-end-color: var(--nv-primary, #7a3fbf);
+}
+
+.nved-tab[data-missing='true'] .nved-tab__name {
+  text-decoration: line-through;
+  opacity: 0.7;
+}
+
+.nved-tab__label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-inline-size: 0;
+  padding: 6px 4px 6px 10px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 0.8rem;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.nved-tab__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  unicode-bidi: plaintext;
+}
+
+.nved-tab__dot {
+  inline-size: 7px;
+  block-size: 7px;
+  border-radius: 50%;
+  background: var(--nv-warn, #c98a1a);
+  flex: 0 0 auto;
+}
+
+.nved-tab__close {
+  display: grid;
+  place-items: center;
+  inline-size: 20px;
+  block-size: 20px;
+  margin-inline-end: 4px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--nv-text-2, #62596d);
+  cursor: pointer;
+}
+
+.nved-tab__close:hover {
+  background: var(--nv-surface-3, #e9e4f0);
+}
+
+/* --- toolbar --------------------------------------------------------------- */
+.nved-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex: 0 0 auto;
+  min-block-size: 36px;
+  padding-inline: 6px;
+  border-block-end: 1px solid var(--nv-border, #e4dfea);
+}
+
+.nved-find {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+  padding: 6px 10px;
+  border-block-end: 1px solid var(--nv-border, #e4dfea);
+  background: var(--nv-surface-2, #f1eef5);
+}
+
+/* --- the editor itself ----------------------------------------------------- */
+.nved-body {
+  flex: 1 1 auto;
+  min-block-size: 0;
+  min-inline-size: 0;
+  overflow: hidden;
+  background: var(--nv-surface-1, #fff);
+}
+
+.nved {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  block-size: 100%;
+  min-block-size: 0;
+  min-inline-size: 0;
+  overflow: hidden;
+}
+
+.nved__gutter {
+  margin: 0;
+  padding: var(--nved-pad) 8px var(--nved-pad) 10px;
+  overflow: hidden;
+  font-family: var(--nved-font);
+  font-size: var(--nved-size);
+  line-height: var(--nved-line);
+  text-align: end;
+  color: var(--nv-text-3, #948ba3);
+  background: var(--nv-surface-2, #f1eef5);
+  border-inline-end: 1px solid var(--nv-border, #e4dfea);
+  user-select: none;
+  /* The gutter scrolls with the textarea by transform, never by itself. */
+  white-space: pre;
+}
+
+.nved__gutter-inner {
+  display: block;
+  will-change: transform;
+}
+
+.nved__surface {
+  position: relative;
+  min-inline-size: 0;
+  min-block-size: 0;
+  overflow: hidden;
+}
+
+/* Both layers: identical metrics. */
+.nved__paint,
+.nved__area {
+  margin: 0;
+  padding: var(--nved-pad);
+  border: 0;
+  font-family: var(--nved-font);
+  font-size: var(--nved-size);
+  line-height: var(--nved-line);
+  letter-spacing: 0;
+  tab-size: var(--nved-tab);
+  white-space: pre;
+  overflow-wrap: normal;
+  word-break: normal;
+  box-sizing: border-box;
+}
+
+.nved__paint {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  color: var(--nv-text, #211b2a);
+  background: transparent;
+}
+
+.nved__paint-inner {
+  display: block;
+  will-change: transform;
+}
+
+.nved__area {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  resize: none;
+  overflow: auto;
+  /* The glyphs are the paint's; the textarea only contributes the caret,
+     the selection and the IME. */
+  color: transparent;
+  caret-color: var(--nv-text, #211b2a);
+  background: transparent;
+  outline: none;
+}
+
+.nved__area::selection {
+  background: var(--nv-selection, #c9b6e6);
+  color: transparent;
+}
+
+.nved__area:focus-visible {
+  outline: 2px solid var(--nv-focus, #7a3fbf);
+  outline-offset: -2px;
+}
+
+.nved[data-readonly='true'] .nved__area {
+  caret-color: transparent;
+}
+
+/* --- tokens ---------------------------------------------------------------- */
+.nved-tok--comment {
+  color: var(--nv-code-comment, #6d7f6d);
+  font-style: italic;
+}
+
+.nved-tok--string {
+  color: var(--nv-code-string, #9a4b1f);
+}
+
+.nved-tok--keyword {
+  color: var(--nv-code-keyword, #7a3fbf);
+  font-weight: 600;
+}
+
+.nved-tok--builtin {
+  color: var(--nv-code-builtin, #1f6f8b);
+}
+
+.nved-tok--number {
+  color: var(--nv-code-number, #2f7d4f);
+}
+
+.nved-tok--decorator {
+  color: var(--nv-code-decorator, #b45a1f);
+}
+
+.nved-tok--br1 {
+  color: var(--nv-code-br1, #7a3fbf);
+}
+
+.nved-tok--br2 {
+  color: var(--nv-code-br2, #1f6f8b);
+}
+
+.nved-tok--br3 {
+  color: var(--nv-code-br3, #2f7d4f);
+}
+
+.nved-tok--br4 {
+  color: var(--nv-code-br4, #b45a1f);
+}
+
+/* --- status ---------------------------------------------------------------- */
+.nved-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 0 auto;
+  min-block-size: 24px;
+  padding-inline: 10px;
+  overflow: hidden;
+  font-size: 0.72rem;
+  color: var(--nv-text-2, #62596d);
+  background: var(--nv-surface-2, #f1eef5);
+  border-block-start: 1px solid var(--nv-border, #e4dfea);
+  white-space: nowrap;
+}
+
+.nved-status__path {
+  margin-inline-start: auto;
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  unicode-bidi: plaintext;
+  direction: ltr;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nved__paint-inner,
+  .nved__gutter-inner {
+    will-change: auto;
+  }
+}

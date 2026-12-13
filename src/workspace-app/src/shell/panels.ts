@@ -62,9 +62,9 @@ export const SIDE_VIEWS: readonly SideViewDefinition[] = [
 
 /** Dock panes. Order is the dock's tab order, at the reading start. */
 export const DOCK_TABS: readonly DockTabDefinition[] = [
-  { id: 'terminal', label: 'ترمینال', icon: 'terminal', arrivesIn: 'Task 07', status: 'pending' },
-  { id: 'output', label: 'خروجی', icon: 'file', arrivesIn: 'Task 06', status: 'pending' },
-  { id: 'problems', label: 'مشکلات', icon: 'alert', arrivesIn: 'Task 06', status: 'pending' },
+  { id: 'terminal', label: 'ترمینال', icon: 'terminal', arrivesIn: 'Task 06', status: 'migrated' },
+  { id: 'output', label: 'خروجی', icon: 'file', arrivesIn: 'Task 06', status: 'migrated' },
+  { id: 'problems', label: 'مشکلات', icon: 'alert', arrivesIn: 'Task 06', status: 'migrated' },
 ];
 
 /**
@@ -79,21 +79,6 @@ export const QUEUED_PANELS: readonly PanelDefinition[] = [
   { id: 'datasets', label: 'دیتاست', icon: 'inbox', arrivesIn: 'Task 08', status: 'pending' },
   { id: 'charts', label: 'نمودارها', icon: 'eye', arrivesIn: 'Task 08', status: 'pending' },
 ];
-
-/**
- * The main column.
- *
- * It is a slot rather than an entry in `SIDE_VIEWS`: the editor is not a sidebar
- * panel, and the shell's geometry treats the two regions differently. It names
- * the task that brings it, like every other unmigrated surface.
- */
-export const EDITOR_SLOT: PanelDefinition = {
-  id: 'editor',
-  label: 'ویرایشگر',
-  icon: 'file',
-  arrivesIn: 'Task 06',
-  status: 'pending',
-};
 
 export function sideView(id: SideView): SideViewDefinition {
   const found = SIDE_VIEWS.find((view) => view.id === id);

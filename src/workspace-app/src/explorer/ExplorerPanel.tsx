@@ -11,6 +11,7 @@ import { FileMenu, ProjectMenu } from './ExplorerMenus';
 import { FileTree, type MenuAnchor } from './FileTree';
 import { itemRights, quotaNotice } from './permissions';
 import { useExplorerMutations, useProjectSnapshot } from './queries';
+import { useDocuments } from '../workspace/documents';
 import { baseName, buildTree, descendantCount, folderPaths, isUnder, joinPath, parentPath, type SortMode } from './tree';
 import './explorer.css';
 
@@ -47,8 +48,9 @@ export function ExplorerPanel({ projectId }: ExplorerPanelProps) {
   const data = snapshot.data;
   const mutations = useExplorerMutations(projectId, data?.revision ?? null);
 
+  const documents = useDocuments();
+  const selected = documents.state.selected;
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => new Set<string>());
-  const [selected, setSelected] = useState<string | null>(null);
   const [sortMode, setSortMode] = useState<SortMode>('name');
   const [menu, setMenu] = useState<MenuAnchor | null>(null);
   const [projectMenuAnchor, setProjectMenuAnchor] = useState<HTMLElement | null>(null);
@@ -99,13 +101,18 @@ export function ExplorerPanel({ projectId }: ExplorerPanelProps) {
 
   const activate = useCallback(
     (path: string): void => {
-      setSelected(path);
       const entry = data?.files[path];
-      // A folder opens where it is; a file is selected and nothing else happens
-      // yet, because the editor that would open it arrives with its own task.
-      if (entry?.kind === 'directory') toggleFolder(path);
+      // A folder opens where it is. A file opens in the editor: that is the
+      // whole point of the shared document layer — the tree and the editor are
+      // two views of one selection, not two selections.
+      if (entry?.kind === 'directory') {
+        documents.select(path);
+        toggleFolder(path);
+        return;
+      }
+      documents.open(path);
     },
-    [data?.files, toggleFolder],
+    [data?.files, documents, toggleFolder],
   );
 
   const submitName = async (name: string): Promise<void> => {
@@ -125,7 +132,8 @@ export function ExplorerPanel({ projectId }: ExplorerPanelProps) {
           parent: dialog.parent,
           path: name,
         });
-        setSelected(path);
+        if (dialog.mode === 'file') documents.open(path);
+        else documents.select(path);
         // A folder that was just created opens, so the next entry can go in it.
         if (dialog.mode === 'folder') setCollapsed((current) => {
           const next = new Set(current);
@@ -146,7 +154,11 @@ export function ExplorerPanel({ projectId }: ExplorerPanelProps) {
           path: dialog.path,
           target,
         });
-        setSelected(target);
+        // The tab follows the file it is showing, and so does every tab under a
+        // renamed folder. That is the one case the shell can know for certain;
+        // a file that vanished without a rename is reconciled from the manifest.
+        documents.renamePrefix(dialog.path, target);
+        documents.select(target);
         toast.notify('نام ذخیره شد.', 'success');
         setDialog(null);
       }
@@ -166,7 +178,7 @@ export function ExplorerPanel({ projectId }: ExplorerPanelProps) {
         path: dialog.path,
         recursive: children > 0,
       });
-      setSelected(null);
+      documents.select(null);
       toast.notify('حذف شد.', 'success');
       setDialog(null);
     } catch {
@@ -184,7 +196,9 @@ export function ExplorerPanel({ projectId }: ExplorerPanelProps) {
         parent: folder,
         path: source,
       });
-      setSelected(folder === '' ? name : `${folder}/${name}`);
+      const destination = folder === '' ? name : `${folder}/${name}`;
+      documents.renamePrefix(source, destination);
+      documents.select(destination);
       toast.notify('منتقل شد.', 'success');
       setDialog(null);
     } catch (error) {
@@ -362,7 +376,7 @@ export function ExplorerPanel({ projectId }: ExplorerPanelProps) {
             activePath={selected}
             onActivate={activate}
             onToggle={toggleFolder}
-            onFocusRow={setSelected}
+            onFocusRow={(path) => documents.select(path)}
             onOpenMenu={(anchor) => {
               resetOperation();
               setMenu(anchor);

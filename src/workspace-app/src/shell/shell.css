@@ -168,16 +168,90 @@ body.is-panel .panel-body:has(> .nvws-shell) {
 
 .nvws-tabs {
   display: flex;
-  align-items: center;
-  gap: 2px;
+  align-items: stretch;
+  gap: 1px;
   min-inline-size: 0;
-  min-block-size: 40px;
+  min-block-size: 36px;
   padding-inline: 6px;
+  background: var(--nv-surface-2, #f1eef5);
+  border-block-end: 1px solid var(--nv-border, #e4dfea);
+}
+
+/* The strip scrolls sideways rather than wrapping: a second row of tabs takes
+   its height out of the code. */
+.nvws-tabs__list {
+  display: flex;
+  align-items: stretch;
+  gap: 1px;
+  min-inline-size: 0;
+  flex: 1 1 auto;
   overflow-x: auto;
   overflow-y: hidden;
   scrollbar-width: thin;
-  background: var(--nv-surface-2, #f1eef5);
-  border-block-end: 1px solid var(--nv-border, #e4dfea);
+}
+
+.nvws-tab {
+  display: flex;
+  align-items: center;
+  flex: 0 0 auto;
+  max-inline-size: 220px;
+  border-block-end: 2px solid transparent;
+}
+
+.nvws-tab[data-active='true'] {
+  background: var(--nv-surface-1, #fff);
+  border-block-end-color: var(--nv-primary, #7a3fbf);
+}
+
+.nvws-tab[data-missing='true'] .nvws-tab__name {
+  text-decoration: line-through;
+  opacity: 0.7;
+}
+
+.nvws-tab__label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-inline-size: 0;
+  padding: 4px 4px 4px 10px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.nvws-tab__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  unicode-bidi: plaintext;
+}
+
+.nvws-tab__dot {
+  inline-size: 7px;
+  block-size: 7px;
+  border-radius: 50%;
+  flex: 0 0 auto;
+  background: var(--nv-warn, #c98a1a);
+}
+
+.nvws-tab__close {
+  display: grid;
+  place-items: center;
+  inline-size: 18px;
+  block-size: 18px;
+  margin-inline-end: 4px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--nv-text-2, #62596d);
+  cursor: pointer;
+}
+
+.nvws-tab__close:hover {
+  background: var(--nv-surface-3, #e9e4f0);
 }
 
 .nvws-toolbar {
@@ -199,6 +273,17 @@ body.is-panel .panel-body:has(> .nvws-shell) {
   overflow: auto;
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
+}
+
+/* A module that owns its own scroller takes the region's scroll for itself —
+   still exactly one scroller in this area, never two. The editor and the
+   notebook are written for the class, so the next such module gets the same
+   behaviour without a second special case. */
+.nvws-content:has(> .nved-pane),
+.nvws-content:has(> .nvnb) {
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
 }
 
 .nvws-dock {

@@ -14,6 +14,7 @@ import { createWorkspaceEmotionCache } from '../src/design/rtl';
 import { createWorkspaceTheme } from '../src/design/theme';
 import { ExplorerPanel } from '../src/explorer';
 import { ToastProvider } from '../src/shared/components';
+import { DocumentsProvider } from '../src/workspace/documents';
 
 /**
  * The explorer, driven the way a reader drives it.
@@ -147,7 +148,9 @@ function mount(stub: Stub, projectId: number | null = 12): Mounted {
             <QueryClientProvider client={queryClient}>
               <ApiClientProvider value={client}>
                 <ToastProvider>
-                  <ExplorerPanel projectId={id} />
+                  <DocumentsProvider>
+                    <ExplorerPanel projectId={id} />
+                  </DocumentsProvider>
                 </ToastProvider>
               </ApiClientProvider>
             </QueryClientProvider>

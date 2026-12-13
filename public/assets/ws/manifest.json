@@ -1,45 +1,62 @@
 {
-  "_chunk-DBsC4uEN.js": {
-    "file": "chunk-DBsC4uEN.js",
-    "name": "dialogs",
-    "imports": [
-      "src/main.tsx"
-    ]
-  },
   "src/app/showcase/ShowcasePage.tsx": {
-    "file": "chunk-CZBXuJz3.js",
+    "file": "chunk-BYeFb7d1.js",
     "name": "ShowcasePage",
     "src": "src/app/showcase/ShowcasePage.tsx",
     "isDynamicEntry": true,
     "imports": [
-      "src/main.tsx",
-      "_chunk-DBsC4uEN.js"
+      "src/main.tsx"
     ]
   },
   "src/explorer/index.ts": {
-    "file": "chunk-h_N-UxB4.js",
+    "file": "chunk-DSmQmdTv.js",
     "name": "explorer",
     "src": "src/explorer/index.ts",
     "isDynamicEntry": true,
     "imports": [
-      "src/main.tsx",
-      "_chunk-DBsC4uEN.js"
+      "src/main.tsx"
     ],
     "css": [
       "ws-BEVPUrkh.css"
     ]
   },
   "src/main.tsx": {
-    "file": "ws-BEbH-lw7.js",
+    "file": "ws-DmQMvktL.js",
     "name": "main",
     "src": "src/main.tsx",
     "isEntry": true,
     "dynamicImports": [
       "src/explorer/index.ts",
+      "src/terminal/TerminalPane.tsx",
+      "src/notebook/NotebookPane.tsx",
       "src/app/showcase/ShowcasePage.tsx"
     ],
     "css": [
-      "ws-DIYyt9Rg.css"
+      "ws-1o9gsfQP.css"
+    ]
+  },
+  "src/notebook/NotebookPane.tsx": {
+    "file": "chunk-YVg_Idfq.js",
+    "name": "NotebookPane",
+    "src": "src/notebook/NotebookPane.tsx",
+    "isDynamicEntry": true,
+    "imports": [
+      "src/main.tsx"
+    ],
+    "css": [
+      "ws-B8C97P-X.css"
+    ]
+  },
+  "src/terminal/TerminalPane.tsx": {
+    "file": "chunk--A0VqjGo.js",
+    "name": "TerminalPane",
+    "src": "src/terminal/TerminalPane.tsx",
+    "isDynamicEntry": true,
+    "imports": [
+      "src/main.tsx"
+    ],
+    "css": [
+      "ws-CZhY_QP9.css"
     ]
   }
 }
