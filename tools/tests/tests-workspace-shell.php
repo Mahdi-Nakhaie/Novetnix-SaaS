@@ -626,7 +626,9 @@ ok(str_contains($settingsPane, 'data-ws-project-projects'), 'the active project 
 ok(str_contains($settingsPane, 'data-ws-project-filelimit'), 'the per-file ceiling is shown');
 ok(str_contains($settingsPane, 'data-ws-project-runner') && str_contains($settingsPane, 'data-ws-project-python'),
     'the runtime and Python version are shown');
-ok(str_contains($settingsPane, 'data-ws-project-packages'), 'the installed libraries are reachable');
+ok(!str_contains($settingsPane, 'data-ws-project-packages') && !str_contains($settingsPane, 'ws-settings-libs'),
+    'the installed libraries are not a separate section in the project dialog');
+ok(str_contains($html, 'data-ws-runtime'), 'the runtime line in Output is where the libraries are listed');
 ok(str_contains($settingsPane, 'تاریخ ایجاد') && str_contains($settingsPane, 'آخرین ویرایش'),
     'the creation and last-edit dates are shown');
 ok(!preg_match('~data-ws-project-dialog.*?<(?:a|button)[^>]*(?:courses#plans|upgrade|ارتقا)~s', $settingsPane),
