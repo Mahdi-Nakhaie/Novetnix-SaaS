@@ -10,6 +10,12 @@ const outDir = fileURLToPath(new URL('../../public/assets/ws', import.meta.url))
 
 export default defineConfig({
   root: projectRoot,
+  // The public path every emitted file is served from. Without it Vite assumes
+  // the document root, and the runtime preload helper — which fetches a lazily
+  // loaded chunk's stylesheet — would ask for `/ws-…css` instead of
+  // `/assets/ws/ws-…css`. The entry itself is linked by PHP from the manifest
+  // and is unaffected; this is what makes the *second* chunk resolve.
+  base: '/assets/ws/',
   plugins: [react()],
   // No environment file is read. Anything Vite inlined into the bundle would be
   // public by definition, and this app needs no build-time configuration: the

@@ -1,36 +1,36 @@
 {
-  "_chunk-B94GyBoo.js": {
-    "file": "chunk-B94GyBoo.js",
+  "_chunk-DBsC4uEN.js": {
+    "file": "chunk-DBsC4uEN.js",
     "name": "dialogs",
     "imports": [
       "src/main.tsx"
     ]
   },
   "src/app/showcase/ShowcasePage.tsx": {
-    "file": "chunk-B9NYt2tR.js",
+    "file": "chunk-CZBXuJz3.js",
     "name": "ShowcasePage",
     "src": "src/app/showcase/ShowcasePage.tsx",
     "isDynamicEntry": true,
     "imports": [
       "src/main.tsx",
-      "_chunk-B94GyBoo.js"
+      "_chunk-DBsC4uEN.js"
     ]
   },
   "src/explorer/index.ts": {
-    "file": "chunk-Cv2GcOhI.js",
+    "file": "chunk-h_N-UxB4.js",
     "name": "explorer",
     "src": "src/explorer/index.ts",
     "isDynamicEntry": true,
     "imports": [
       "src/main.tsx",
-      "_chunk-B94GyBoo.js"
+      "_chunk-DBsC4uEN.js"
     ],
     "css": [
       "ws-BEVPUrkh.css"
     ]
   },
   "src/main.tsx": {
-    "file": "ws-DSElNo1-.js",
+    "file": "ws-BEbH-lw7.js",
     "name": "main",
     "src": "src/main.tsx",
     "isEntry": true,

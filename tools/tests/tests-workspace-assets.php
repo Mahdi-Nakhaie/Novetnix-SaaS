@@ -73,6 +73,33 @@ if (is_array($files)) {
     }
 }
 
+// --- The lazily loaded chunk --------------------------------------------
+// The explorer is its own chunk, and a chunk brings its own stylesheet. The
+// runtime helper that fetches that stylesheet resolves the name against the
+// build's base — with the default base of `/` it would ask for `/ws-….css`, a
+// 404 that renders a working tree with none of its own layout. So the base and
+// the files it names are checked on the artefact that is actually deployed.
+$manifestAll = is_array($manifest) ? $manifest : [];
+$entryName = is_array($entry) ? ($entry['file'] ?? null) : null;
+$entryScript = is_string($entryName) && is_file(ROOT.'/public/assets/ws/'.$entryName)
+    ? (string)file_get_contents(ROOT.'/public/assets/ws/'.$entryName)
+    : '';
+ok($entryScript !== '', 'the deployed entry script is readable');
+ok(str_contains($entryScript, 'return"'.WS_APP_PUBLIC_DIR.'/"'), 'the preload helper resolves against the app directory, not the document root');
+foreach ($manifestAll as $name => $info) {
+    if (!is_array($info)) continue;
+    foreach (($info['css'] ?? []) as $css) {
+        if (!is_string($css)) continue;
+        ok(is_file(ROOT.'/public/assets/ws/'.$css), 'a stylesheet named by the manifest exists: '.$css.' ('.$name.')');
+    }
+    $chunk = $info['file'] ?? null;
+    if (is_string($chunk)) ok(is_file(ROOT.'/public/assets/ws/'.$chunk), 'a chunk named by the manifest exists: '.$chunk);
+}
+// A dynamic entry is what the browser fetches after the page has loaded; it has
+// to be named in the manifest, or the deploy has no way to know it is needed.
+$dynamic = array_filter($manifestAll, static fn($info): bool => is_array($info) && ($info['isDynamicEntry'] ?? false) === true);
+ok(count($dynamic) >= 1, 'the build declares at least one lazily loaded entry');
+
 // --- Refusal paths --------------------------------------------------------
 // Each case gets its own process: the loader caches the manifest per request,
 // which is the behaviour a deploy depends on and therefore the behaviour that
