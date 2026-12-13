@@ -1,0 +1,174 @@
+/* The project guide.
+   Scoped to `.nvgd-*`. Head fixed, body the one scroller; long prose is read
+   inside the panel and never widens it. */
+
+.nvgd {
+  display: flex;
+  flex-direction: column;
+  block-size: 100%;
+  min-block-size: 0;
+  min-inline-size: 0;
+  overflow: hidden;
+}
+
+.nvgd__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 0 auto;
+  min-block-size: 38px;
+  padding-inline: 10px;
+  border-block-end: 1px solid var(--nv-border, #e4dfea);
+}
+
+.nvgd__state {
+  flex: 0 0 auto;
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: 0.68rem;
+  white-space: nowrap;
+  color: var(--nv-text-2, #62596d);
+  background: var(--nv-surface-3, #e9e4f0);
+}
+
+.nvgd__state[data-done='true'] {
+  color: var(--nv-ok, #2f8f5b);
+  background: var(--nv-ok-soft, #e3f4ea);
+}
+
+.nvgd__body {
+  flex: 1 1 auto;
+  min-block-size: 0;
+  min-inline-size: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 10px 12px 24px;
+  line-height: 1.9;
+}
+
+.nvgd__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-block-end: 8px;
+}
+
+.nvgd__chip {
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: 0.66rem;
+  white-space: nowrap;
+  color: var(--nv-text-2, #62596d);
+  background: var(--nv-surface-3, #e9e4f0);
+}
+
+.nvgd__lead {
+  margin: 0 0 12px;
+  font-size: 0.82rem;
+  color: var(--nv-text, #211b2a);
+}
+
+.nvgd__section {
+  margin-block-end: 14px;
+}
+
+.nvgd__title {
+  margin: 0 0 4px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--nv-text-2, #62596d);
+  letter-spacing: 0.01em;
+}
+
+.nvgd__text {
+  margin: 0;
+  font-size: 0.8rem;
+  overflow-wrap: anywhere;
+}
+
+.nvgd__text--note {
+  padding: 6px 8px;
+  border-inline-start: 3px solid var(--nv-warn, #c98a1a);
+  border-radius: 4px;
+  background: var(--nv-warn-soft, #fbf0da);
+}
+
+.nvgd__label {
+  display: inline-block;
+  margin-inline-end: 6px;
+  font-size: 0.66rem;
+  color: var(--nv-text-3, #a9a1b5);
+}
+
+.nvgd__steps,
+.nvgd__criteria,
+.nvgd__files {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.nvgd__step {
+  display: flex;
+  gap: 8px;
+  padding-block: 3px;
+  font-size: 0.8rem;
+}
+
+.nvgd__step-index {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  inline-size: 20px;
+  block-size: 20px;
+  margin-block-start: 2px;
+  border-radius: 50%;
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: var(--nv-primary, #7a3fbf);
+  background: var(--nv-surface-3, #e9e4f0);
+}
+
+.nvgd__step-text {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.nvgd__criterion {
+  position: relative;
+  padding-inline-start: 16px;
+  font-size: 0.78rem;
+  overflow-wrap: anywhere;
+}
+
+.nvgd__criterion::before {
+  content: '';
+  position: absolute;
+  inset-inline-start: 4px;
+  inset-block-start: 0.62em;
+  inline-size: 6px;
+  block-size: 6px;
+  border-radius: 50%;
+  background: var(--nv-primary, #7a3fbf);
+}
+
+.nvgd__file {
+  font-family: var(--nv-font-mono, ui-monospace, monospace);
+  font-size: 0.74rem;
+  overflow-wrap: anywhere;
+}
+
+.nvgd__hint {
+  margin: 4px 0 0;
+  font-size: 0.72rem;
+  color: var(--nv-text-3, #a9a1b5);
+}
+
+.nvgd__done {
+  margin: 0;
+  padding: 6px 8px;
+  border-radius: 4px;
+  font-size: 0.76rem;
+  color: var(--nv-ok, #2f8f5b);
+  background: var(--nv-ok-soft, #e3f4ea);
+}

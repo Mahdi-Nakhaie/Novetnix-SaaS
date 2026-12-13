@@ -30,6 +30,12 @@ import '../workspace/run.css';
  */
 const TerminalPane = lazy(() => import('../terminal/TerminalPane').then((module) => ({ default: module.TerminalPane })));
 
+/**
+ * The chart gallery is its own chunk as well: it reads the project manifest and
+ * draws pictures, and a reader who never opens it pays for neither.
+ */
+const ChartsPane = lazy(() => import('../charts/ChartsPane').then((module) => ({ default: module.ChartsPane })));
+
 export function WorkspaceDock({ layout, projectId }: { layout: LayoutApi; projectId: number | null }) {
   const tab = layout.state.dockTab;
   const active = DOCK_TABS.find((candidate) => candidate.id === tab) ?? DOCK_TABS[0];
@@ -62,6 +68,10 @@ export function WorkspaceDock({ layout, projectId }: { layout: LayoutApi; projec
           </Suspense>
         ) : tab === 'output' ? (
           <OutputPane />
+        ) : tab === 'charts' ? (
+          <Suspense fallback={<LoadingState compact rows={4} label="در حال خواندن نمودارها…" />}>
+            <ChartsPane projectId={projectId} />
+          </Suspense>
         ) : (
           <ProblemsPane />
         )}

@@ -51,6 +51,15 @@ test('a complete payload is read into the typed shape', () => {
   assert.equal(bootstrap.assetBase, '/assets/ws/');
 });
 
+test('the account’s editor settings travel with the bootstrap', () => {
+  const settings = { font_size: 16, tab_size: 2, word_wrap: true };
+  assert.deepEqual(readBootstrap(node({ ...VALID, editor: { ...VALID.editor, settings } })).editor.settings, settings);
+});
+
+test('a page served without settings reads them as absent, not as an error', () => {
+  assert.equal(readBootstrap(node(VALID)).editor.settings, null);
+});
+
 test('no project is null, and stays null', () => {
   assert.equal(readBootstrap(node({ ...VALID, projectId: null })).projectId, null);
 });

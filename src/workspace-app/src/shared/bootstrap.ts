@@ -26,6 +26,8 @@ export interface EditorBundle {
   readonly tier: string;
   readonly features: readonly string[];
   readonly unavailable: readonly string[];
+  /** The account's stored editor settings, as `workspace/editor-settings` returns them. */
+  readonly settings: unknown;
 }
 
 export interface WorkspaceLimits {
@@ -117,6 +119,10 @@ function parseEditor(raw: Record<string, unknown>): EditorBundle {
     tier: readString(raw, 'tier'),
     features: readStringList(raw, 'features'),
     unavailable: readStringList(raw, 'unavailable'),
+    // Settings are read leniently and sanitized by the client's own reader: a
+    // page served by an older build simply has no settings, and the editor then
+    // uses the documented defaults rather than refusing to mount.
+    settings: raw['settings'] ?? null,
   };
 }
 

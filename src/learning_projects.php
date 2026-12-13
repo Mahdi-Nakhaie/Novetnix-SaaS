@@ -170,8 +170,26 @@ function lp_challenge(?array $definition,int $userId): ?array {
     $criteria=[];
     foreach (array_values($definition['criteria']) as $index=>$title) $criteria[]=['id'=>'c'.($index+1),'order'=>$index+1,'title'=>(string)$title];
     $completion=lp_completion($userId,(string)$definition['key']);
+    // The guide a reader works from is the catalogue's own text, so it travels
+    // with the challenge instead of being written a second time in the client.
+    // Only fields the catalogue actually carries are included: a project with no
+    // notes sends no notes, and the panel then shows nothing for it rather than
+    // an empty heading.
+    $guide=[];
+    foreach (['description','goal','notes','input','output','skills','level','topic'] as $field) {
+        $value=$definition[$field] ?? null;
+        if (is_string($value) && trim($value)!=='') $guide[$field]=$value;
+    }
+    foreach (['steps','datasets','prerequisites','dependencies'] as $field) {
+        $value=$definition[$field] ?? null;
+        if (!is_array($value)) continue;
+        $list=array_values(array_filter(array_map(static fn($item): ?string => is_string($item) && trim($item)!=='' ? $item : null,$value)));
+        if ($list) $guide[$field]=$list;
+    }
+    if (isset($definition['minutes']) && is_int($definition['minutes'])) $guide['minutes']=$definition['minutes'];
     return ['key'=>(string)$definition['key'],'title'=>(string)$definition['title'],'xp'=>(int)$definition['xp'],'criteria'=>$criteria,
-        'completed'=>$completion!==false,'collected_xp'=>$completion!==false?(int)$completion['xp']:0,'total_xp'=>lp_xp($userId)];
+        'completed'=>$completion!==false,'collected_xp'=>$completion!==false?(int)$completion['xp']:0,'total_xp'=>lp_xp($userId),
+        'guide'=>$guide];
 }
 function lp_grant(array $run,array $result,int $userId): bool {
     $definition=lp_definition((int)q('SELECT catalog_index FROM projects WHERE id=? AND user_id=?',[$run['project_id'],$userId])->fetchColumn());

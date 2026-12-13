@@ -18,6 +18,14 @@ import type { LayoutApi } from './layout/useLayout';
 const ExplorerPanel = lazy(() => import('../explorer').then((module) => ({ default: module.ExplorerPanel })));
 
 /**
+ * The guide and the dataset library are their own chunks too. A reader who
+ * never opens the guide should not download the catalogue reader, and the
+ * dataset library carries the Hub client, which the explorer never needs.
+ */
+const GuidePane = lazy(() => import('../guide/GuidePane').then((module) => ({ default: module.GuidePane })));
+const DatasetPane = lazy(() => import('../datasets/DatasetPane').then((module) => ({ default: module.DatasetPane })));
+
+/**
  * The sidebar.
  *
  * Its head names the panel that is showing and offers the one control that
@@ -47,6 +55,14 @@ export function ShellSidebar({ layout, projectId }: { layout: LayoutApi; project
         {panel.id === 'explorer' ? (
           <Suspense fallback={<LoadingState compact rows={6} label="در حال آماده‌سازی فهرست فایل‌ها…" />}>
             <ExplorerPanel projectId={projectId} />
+          </Suspense>
+        ) : panel.id === 'guide' ? (
+          <Suspense fallback={<LoadingState compact rows={6} label="در حال آماده‌سازی راهنمای پروژه…" />}>
+            <GuidePane projectId={projectId} />
+          </Suspense>
+        ) : panel.id === 'datasets' ? (
+          <Suspense fallback={<LoadingState compact rows={6} label="در حال آماده‌سازی کتابخانهٔ دیتاست…" />}>
+            <DatasetPane projectId={projectId} />
           </Suspense>
         ) : (
           <ModuleSlot panel={panel} compact />

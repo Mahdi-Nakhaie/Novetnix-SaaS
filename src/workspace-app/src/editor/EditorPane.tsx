@@ -16,6 +16,7 @@ import { explorerKeys, useProjectSnapshot } from '../explorer/queries';
 import type { ProjectSnapshot } from '../explorer/types';
 import { useDocuments } from '../workspace/documents';
 import { useRun } from '../workspace/run-controller';
+import { useSettings } from '../settings/SettingsProvider';
 import { CodeEditor } from './CodeEditor';
 import { decodeText, saveManifest, withFileText } from './api';
 import './editor.css';
@@ -66,6 +67,7 @@ export function EditorPane({ projectId }: EditorPaneProps) {
   const data = snapshot.data;
   const documents = useDocuments();
   const run = useRun();
+  const { settings } = useSettings();
   const state = documents.state;
   const active = state.active;
 
@@ -349,7 +351,7 @@ export function EditorPane({ projectId }: EditorPaneProps) {
             onSave={saveActive}
             onFind={() => setFindOpen(true)}
             label={`ویرایشگر ${active}`}
-            tabSize={4}
+            settings={settings}
           />
         )}
       </div>

@@ -51,6 +51,22 @@ export const SIDE_VIEWS: readonly SideViewDefinition[] = [
     status: 'pending',
   },
   {
+    id: 'guide',
+    label: 'راهنما',
+    title: 'راهنمای پروژه',
+    icon: 'info',
+    arrivesIn: 'Task 07',
+    status: 'migrated',
+  },
+  {
+    id: 'datasets',
+    label: 'دیتاست',
+    title: 'کتابخانهٔ دیتاست',
+    icon: 'inbox',
+    arrivesIn: 'Task 07',
+    status: 'migrated',
+  },
+  {
     id: 'resources',
     label: 'منابع',
     title: 'مصرف منابع',
@@ -64,6 +80,7 @@ export const SIDE_VIEWS: readonly SideViewDefinition[] = [
 export const DOCK_TABS: readonly DockTabDefinition[] = [
   { id: 'terminal', label: 'ترمینال', icon: 'terminal', arrivesIn: 'Task 06', status: 'migrated' },
   { id: 'output', label: 'خروجی', icon: 'file', arrivesIn: 'Task 06', status: 'migrated' },
+  { id: 'charts', label: 'نمودارها', icon: 'eye', arrivesIn: 'Task 07', status: 'migrated' },
   { id: 'problems', label: 'مشکلات', icon: 'alert', arrivesIn: 'Task 06', status: 'migrated' },
 ];
 
@@ -76,8 +93,6 @@ export const DOCK_TABS: readonly DockTabDefinition[] = [
  */
 export const QUEUED_PANELS: readonly PanelDefinition[] = [
   { id: 'versions', label: 'تاریخچه', icon: 'refresh', arrivesIn: 'Task 08', status: 'pending' },
-  { id: 'datasets', label: 'دیتاست', icon: 'inbox', arrivesIn: 'Task 08', status: 'pending' },
-  { id: 'charts', label: 'نمودارها', icon: 'eye', arrivesIn: 'Task 08', status: 'pending' },
 ];
 
 export function sideView(id: SideView): SideViewDefinition {

@@ -199,8 +199,36 @@
 }
 
 .nved__paint-inner {
+  position: relative;
   display: block;
   will-change: transform;
+}
+
+/* The current line, drawn under the text and inside the layer that already
+   follows the scroll, so it needs no scroll listener of its own. It is only
+   painted when the account asks for it. */
+.nved__active-line {
+  display: none;
+}
+
+.nved[data-line-highlight='true'] .nved__active-line {
+  position: absolute;
+  inset-block-start: calc(var(--nved-line-index) * var(--nved-line));
+  inset-inline-start: 0;
+  display: block;
+  inline-size: 100vw;
+  block-size: var(--nved-line);
+  background: color-mix(in srgb, var(--nv-focus, #7a3fbf) 8%, transparent);
+  pointer-events: none;
+}
+
+/* Word wrap has to reach both layers at once: the textarea is what wraps the
+   caret, and the paint is what the reader sees, so they change together. */
+.nved[data-wrap='true'] .nved__paint,
+.nved[data-wrap='true'] .nved__area {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .nved__area {

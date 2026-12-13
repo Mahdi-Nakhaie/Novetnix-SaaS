@@ -16,6 +16,7 @@ import { ExplorerPanel } from '../src/explorer';
 import { EditorPane } from '../src/editor/EditorPane';
 import { DocumentsProvider } from '../src/workspace/documents';
 import { RunProvider } from '../src/workspace/run-controller';
+import { SettingsProvider } from '../src/settings/SettingsProvider';
 import { ToastProvider } from '../src/shared/components';
 
 after(() => {
@@ -128,6 +129,7 @@ function mount(stub: Stub): Mounted {
           <QueryClientProvider client={queryClient}>
             <ApiClientProvider value={client}>
               <ToastProvider>
+                <SettingsProvider initial={null}>
                 <DocumentsProvider>
                   <RunProvider projectId={12}>
                     <div style={{ display: 'grid', gridTemplateColumns: '260px 1fr' }}>
@@ -140,6 +142,7 @@ function mount(stub: Stub): Mounted {
                     </div>
                   </RunProvider>
                 </DocumentsProvider>
+                </SettingsProvider>
               </ToastProvider>
             </ApiClientProvider>
           </QueryClientProvider>

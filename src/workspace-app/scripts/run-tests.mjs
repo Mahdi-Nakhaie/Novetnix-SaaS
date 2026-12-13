@@ -35,6 +35,10 @@ const suites = [
   'notebook-pane.test',
   'terminal-pane.test',
   'run-panes.test',
+  'datasets-pane.test',
+  'guide-pane.test',
+  'charts-pane.test',
+  'workspace-settings.test',
 ];
 
 rmSync(outputDir, { recursive: true, force: true });

@@ -45,7 +45,7 @@ const BOOTSTRAP: WorkspaceBootstrap = {
     concurrency: 4,
     run_per_5h: 2000,
   },
-  editor: { plan: 'pro', tier: 'professional', features: [], unavailable: [] },
+  editor: { plan: 'pro', tier: 'professional', features: [], unavailable: [], settings: null },
   limits: { file: 1048576, project: 5242880, projects: 50 },
   assetBase: '/assets/ws/',
 };
@@ -157,7 +157,9 @@ test('opening the dock gives it a row and its tab strip', () => {
   const dock = container.querySelector('.nvws-dock');
   assert.ok(dock, 'the dock is rendered once it is open');
   const tabs = dock.querySelectorAll('[role="tab"]');
-  assert.equal(tabs.length, 3, 'the three dock panes are listed');
+  assert.equal(tabs.length, 4, 'the four dock panes are listed');
+  const labels = [...tabs].map((tab) => tab.textContent);
+  assert.ok(labels.includes('نمودارها'), 'the chart gallery is one of them');
   unmount(root, container, queryClient);
 });
 

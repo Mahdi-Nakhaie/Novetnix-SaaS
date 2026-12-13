@@ -11,8 +11,8 @@
  * contract can be tested without rendering anything.
  */
 
-export type SideView = 'explorer' | 'search' | 'resources';
-export type DockTab = 'terminal' | 'output' | 'problems';
+export type SideView = 'explorer' | 'search' | 'guide' | 'datasets' | 'resources';
+export type DockTab = 'terminal' | 'output' | 'charts' | 'problems';
 export type MobileView = 'editor' | 'sidebar' | 'dock';
 
 export interface LayoutState {
@@ -139,8 +139,8 @@ export function sidebarColumnWidth(state: LayoutState): string {
   return state.sidebarOpen ? `${state.sidebarWidth}px` : '0px';
 }
 
-const SIDE_VIEWS: readonly SideView[] = ['explorer', 'search', 'resources'];
-const DOCK_TABS: readonly DockTab[] = ['terminal', 'output', 'problems'];
+const SIDE_VIEWS: readonly SideView[] = ['explorer', 'search', 'guide', 'datasets', 'resources'];
+const DOCK_TABS: readonly DockTab[] = ['terminal', 'output', 'charts', 'problems'];
 const MOBILE_VIEWS: readonly MobileView[] = ['editor', 'sidebar', 'dock'];
 
 /**

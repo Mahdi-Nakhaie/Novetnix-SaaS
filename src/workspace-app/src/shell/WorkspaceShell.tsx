@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useRef } from 'react';
+import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import Box from '@mui/material/Box';
 import IconButton from '@mui/material/IconButton';
 import Stack from '@mui/material/Stack';
@@ -16,6 +16,8 @@ import { LAYOUT_LIMITS, type MobileView } from './layout/layout-state';
 import { EditorPane } from '../editor/EditorPane';
 import { DocumentsProvider, useDocuments } from '../workspace/documents';
 import { RunProvider } from '../workspace/run-controller';
+import { SettingsProvider } from '../settings/SettingsProvider';
+import { SettingsDialog } from '../settings/SettingsDialog';
 import type { WorkspaceBootstrap } from '../shared/bootstrap';
 import './shell.css';
 
@@ -66,6 +68,13 @@ export function WorkspaceShell({ bootstrap }: { bootstrap: WorkspaceBootstrap })
   const rootRef = useRef<HTMLDivElement | null>(null);
   useKeyboardViewport(rootRef);
 
+  // The settings dialog is mounted once, beside the shell, and opened from the
+  // header. Whether it can save is the plan's answer, taken from the same
+  // capability list the server enforces — the dialog is still readable on a
+  // plan without it, it simply cannot be changed.
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const settingsAvailable = bootstrap.editor.features.includes('editor.advanced_settings');
+
   // Two shortcuts, the same two the legacy page documents. They are bound here
   // rather than in each panel so they keep working whichever panel is focused.
   useEffect(() => {
@@ -87,8 +96,9 @@ export function WorkspaceShell({ bootstrap }: { bootstrap: WorkspaceBootstrap })
   const mobileView: MobileView = narrow ? state.mobileView : 'editor';
 
   return (
-    <DocumentsProvider>
-      <RunProvider projectId={bootstrap.projectId}>
+    <SettingsProvider initial={bootstrap.editor.settings}>
+      <DocumentsProvider>
+        <RunProvider projectId={bootstrap.projectId}>
     <div
       className="nvws-shell"
       ref={rootRef}
@@ -154,6 +164,11 @@ export function WorkspaceShell({ bootstrap }: { bootstrap: WorkspaceBootstrap })
               onClick={layout.toggleDock}
             >
               <Glyph name="terminal" size={18} />
+            </IconButton>
+          </Tooltip>
+          <Tooltip title="تنظیمات ویرایشگر">
+            <IconButton aria-label="تنظیمات ویرایشگر" aria-haspopup="dialog" onClick={() => setSettingsOpen(true)}>
+              <Glyph name="pencil" size={18} />
             </IconButton>
           </Tooltip>
           <Tooltip title="راهنمای میزکار">
@@ -228,7 +243,9 @@ export function WorkspaceShell({ bootstrap }: { bootstrap: WorkspaceBootstrap })
         </Stack>
       </nav>
     </div>
+        <SettingsDialog open={settingsOpen} onClose={() => setSettingsOpen(false)} available={settingsAvailable} />
       </RunProvider>
     </DocumentsProvider>
+    </SettingsProvider>
   );
 }

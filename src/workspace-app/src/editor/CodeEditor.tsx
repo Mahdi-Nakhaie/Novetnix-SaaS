@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, type ChangeEvent, type KeyboardEvent, type UIEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type ChangeEvent, type CSSProperties, type KeyboardEvent, type UIEvent } from 'react';
+import type { EditorSettings } from '../settings/api';
 import { countLines, gutter, indentFor, outdentFor, tokenize, type TokenClass } from './tokenize';
 
 /**
@@ -43,18 +44,25 @@ export interface CodeEditorProps {
   /** Ctrl/Cmd+F. */
   readonly onFind: () => void;
   readonly label: string;
-  readonly tabSize: number;
+  /**
+   * The account's editor settings. They are applied here rather than in the
+   * panel because both layers of the editor — the paint and the textarea —
+   * must receive the same metrics, or the caret drifts from its glyphs.
+   */
+  readonly settings: EditorSettings;
 }
 
-export function CodeEditor({ savedText, value, onChange, readOnly, onSave, onFind, label, tabSize }: CodeEditorProps) {
+export function CodeEditor({ savedText, value, onChange, readOnly, onSave, onFind, label, settings }: CodeEditorProps) {
   const areaRef = useRef<HTMLTextAreaElement | null>(null);
   const paintRef = useRef<HTMLPreElement | null>(null);
   const gutterRef = useRef<HTMLPreElement | null>(null);
+  const [caretLine, setCaretLine] = useState(0);
+  const tabSize = settings.tab_size;
 
   // The paint is derived, not stored: the same text always produces the same
   // tokens, so a keystroke re-tokenizes once and nothing else has to be kept in
   // step with the textarea.
-  const tokens = useMemo(() => tokenize(value, { brackets: true }), [value]);
+  const tokens = useMemo(() => tokenize(value, { brackets: settings.bracket_colors }), [value, settings.bracket_colors]);
   const lines = useMemo(() => gutter(countLines(value)), [value]);
 
   // A new document (another tab, or a reload from the server) moves the caret
@@ -69,6 +77,15 @@ export function CodeEditor({ savedText, value, onChange, readOnly, onSave, onFin
       area.scrollLeft = 0;
     }
   }, [value, savedText]);
+
+  // The current line is read from the textarea itself: the browser owns the
+  // caret, so this follows every move without re-implementing selection.
+  const trackCaret = (): void => {
+    const area = areaRef.current;
+    if (area === null) return;
+    const line = area.value.slice(0, area.selectionStart).split('\n').length - 1;
+    setCaretLine((current) => (current === line ? current : line));
+  };
 
   const syncScroll = (event: UIEvent<HTMLTextAreaElement>): void => {
     const area = event.currentTarget;
@@ -145,8 +162,26 @@ export function CodeEditor({ savedText, value, onChange, readOnly, onSave, onFin
     onChange(event.target.value);
   };
 
+  // A space drawn as a middle dot is the only way a `<pre>` can show
+  // whitespace; the textarea underneath still holds the real characters, so
+  // copying and saving are unaffected.
+  const paintText = (text: string): string => (settings.whitespace ? text.replace(/ /g, '·') : text);
+
+  const metrics = {
+    '--nved-size': `${settings.font_size}px`,
+    '--nved-line': `${Math.round(settings.font_size * 1.55)}px`,
+    '--nved-tab': String(tabSize),
+    '--nved-line-index': String(caretLine),
+  } as CSSProperties;
+
   return (
-    <div className="nved" data-readonly={readOnly ? 'true' : 'false'}>
+    <div
+      className="nved"
+      style={metrics}
+      data-readonly={readOnly ? 'true' : 'false'}
+      data-wrap={settings.word_wrap ? 'true' : 'false'}
+      data-line-highlight={settings.line_highlight ? 'true' : 'false'}
+    >
       <pre className="nved__gutter" aria-hidden="true">
         <span ref={gutterRef} className="nved__gutter-inner">
           {lines.join('\n')}
@@ -155,12 +190,13 @@ export function CodeEditor({ savedText, value, onChange, readOnly, onSave, onFin
       <div className="nved__surface">
         <pre className="nved__paint" aria-hidden="true">
           <span ref={paintRef} className="nved__paint-inner">
+            <span className="nved__active-line" aria-hidden="true" />
             {tokens.map((token, index) =>
               token.cls === 'plain' ? (
-                token.text
+                paintText(token.text)
               ) : (
                 <span key={index} className={TOKEN_CLASS[token.cls]}>
-                  {token.text}
+                  {paintText(token.text)}
                 </span>
               ),
             )}
@@ -178,12 +214,13 @@ export function CodeEditor({ savedText, value, onChange, readOnly, onSave, onFin
           onChange={onInput}
           onScroll={syncScroll}
           onKeyDown={onKeyDown}
+          onSelect={trackCaret}
           readOnly={readOnly}
           spellCheck={false}
           autoCapitalize="off"
           autoComplete="off"
           autoCorrect="off"
-          wrap="off"
+          wrap={settings.word_wrap ? 'soft' : 'off'}
           dir="ltr"
           aria-label={label}
           aria-readonly={readOnly}

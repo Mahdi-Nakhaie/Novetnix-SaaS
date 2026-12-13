@@ -1,0 +1,36 @@
+/* The settings dialog body.
+   Scoped to `.nvset-*`; the dialog frame and its actions come from the shared
+   FormDialog, so focus, Escape and the phone layout are already decided. */
+
+.nvset {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.nvset__row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.nvset__flags {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.nvset__flag {
+  display: flex;
+  flex-direction: column;
+}
+
+.nvset__hint {
+  margin: -4px 0 4px 30px;
+}
+
+@media (max-width: 479px) {
+  .nvset__row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

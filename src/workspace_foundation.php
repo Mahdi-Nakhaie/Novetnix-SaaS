@@ -71,6 +71,12 @@ function ws_foundation_bootstrap(array $u, int $projectId, string $view = 'found
             'tier' => (string)$editor['tier'],
             'features' => array_values($editor['features']),
             'unavailable' => array_values($editor['unavailable']),
+            // The account's stored editor settings travel with the page so the
+            // first paint already uses them. They are the same values
+            // `workspace/editor-settings` returns, read through the same
+            // sanitizer, so the panel never shows a value the server would not
+            // have saved.
+            'settings' => $editor['settings'],
         ],
         'limits' => [
             'file' => (int)$limits['file'],
