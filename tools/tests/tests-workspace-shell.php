@@ -333,14 +333,14 @@ foreach ($widths as $width) {
 // The height is the parent's to give: the panel body is pinned to one screen and
 // the shell takes what the header leaves, so the workbench ends on the bottom
 // edge instead of under a guessed offset or a band of empty page.
-ok(str_contains($css, 'body.is-panel .panel-body:has(> .ws-shell){height:100dvh;min-height:0;overflow:hidden}'),
-    'the workspace page body is exactly one screen tall');
+ok(str_contains($css, 'body.is-panel .panel-body:has(> .ws-shell){height:100vh;height:100dvh;height:var(--ws-visible,100dvh)'),
+    'the workspace page body is exactly one screen tall, with a dvh fallback');
 ok(!str_contains($css, '100dvh - 5.5rem - var(--ws-gutter))'), 'the shell no longer guesses the height above it');
 ok(!str_contains($css, '--ws-gutter:'), 'the old shell gutter variable is gone, so no rule can reintroduce it');
 ok(!str_contains($css, '100dvh - 204px'), 'the old hard-coded 204px offset is gone, so a taller header cannot push the dock off screen');
 $radius = effective($rules, '.ws-ide', 'border-radius', 1440) ?? '';
 ok($radius === '0', 'the main container is square, with no rounding ('.$radius.')');
-ok(str_contains($css, '.ws-ide{border-radius:0;margin-bottom:62px}'), 'the phone layout keeps the container square as well');
+ok(str_contains($css, '.ws-ide{border-radius:0}') && str_contains($css, 'margin-bottom:var(--ws-bar)'), 'the phone layout keeps the container square and clears the mobile bar');
 
 // ── 6b. nothing is painted over the editable code ───────────────────────────
 echo "\nno control is painted over the editable code\n";
@@ -680,8 +680,10 @@ foreach (['add-code' => '+ سلول کد', 'add-markdown' => '+ سلول متن'
 foreach ($widths as $width) {
     ok(effective($rules, '.ws-nb-toolbar__group--tools', 'margin-inline-start', $width) === 'auto',
         "{$width}px: the named buttons hold the reading end of the toolbar");
+    // A wide cell output is reachable sideways, so the list scrolls on both
+    // axes while it stays the only scroller in the notebook.
     ok(effective($rules, '.ws-nb-cells', 'overflow-y', $width) === 'auto'
-        && effective($rules, '.ws-nb-cells', 'overflow-x', $width) === 'hidden'
+        && effective($rules, '.ws-nb-cells', 'overflow-x', $width) === 'auto'
         && effective($rules, '.ws-nb-cells', 'min-height', $width) === '0',
         "{$width}px: the cell list is the one scroller, so many cells never stretch the page");
     ok(effective($rules, '.ws-notebook', 'overflow', $width) === 'hidden'

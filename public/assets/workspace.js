@@ -1201,10 +1201,23 @@
     if (['py','ipynb','csv','json','md','png','txt','pkl','joblib','npy','npz'].includes(ext)) return ext;
     return String(name).includes('.') ? 'file' : 'text';
   }
-  function treeMark(name) {
-    const kind = treeKind(name);
-    const marks = {py: 'py', ipynb: 'nb', csv: 'cs', json: '{}', md: 'md', png: '▧', txt: 'tx', pkl: 'pk', joblib: 'pk', npy: 'np', npz: 'np'};
-    return marks[kind] || '•';
+  // One stroke set for the tree: the same 24px grid and weight as the rail, so
+  // a folder and a file read as siblings rather than as a pictogram beside a
+  // word. The type decides the glyph, and the folder glyph follows its state.
+  const TREE_GLYPHS = {
+    folder: '<path d="M3 7.5A2.5 2.5 0 0 1 5.5 5h3.2l2 2.2h7.8A2.5 2.5 0 0 1 21 9.7v7.8A2.5 2.5 0 0 1 18.5 20h-13A2.5 2.5 0 0 1 3 17.5z"/>',
+    folderOpen: '<path d="M3 17.5V7.5A2.5 2.5 0 0 1 5.5 5h3.2l2 2.2h7.8A2.5 2.5 0 0 1 21 9.7v1.1"/><path d="M3 17.5 5.3 11a1.6 1.6 0 0 1 1.5-1h14a1 1 0 0 1 .96 1.3L19 17.6A2.5 2.5 0 0 1 16.6 20H5.5A2.5 2.5 0 0 1 3 17.5Z"/>',
+    code: '<path d="m9 7-5 5 5 5"/><path d="m15 7 5 5-5 5"/>',
+    notebook: '<rect x="4" y="4" width="16" height="16" rx="2.5"/><path d="M9 4v16"/><path d="M12.5 9h4M12.5 13h4"/>',
+    table: '<rect x="3.5" y="5" width="17" height="14" rx="2"/><path d="M3.5 10h17M3.5 14.5h17M9.5 10v9"/>',
+    image: '<rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><circle cx="8.6" cy="9.6" r="1.6"/><path d="m4.5 17 4.7-4.6 3.1 3 2.6-2.5 4.6 4.4"/>',
+    doc: '<path d="M14 3.5H7A2 2 0 0 0 5 5.5v13A2 2 0 0 0 7 20.5h10a2 2 0 0 0 2-2V8.5z"/><path d="M14 3.5V8.5h5"/><path d="M8.5 12.5h7M8.5 16h4.5"/>'
+  };
+  const TREE_KIND_GLYPH = {py: 'code', ipynb: 'notebook', csv: 'table', json: 'table', npy: 'table', npz: 'table', png: 'image'};
+  function treeIcon(name, isDir, open) {
+    const kind = isDir ? 'folder' : treeKind(name);
+    const glyph = TREE_GLYPHS[isDir ? (open ? 'folderOpen' : 'folder') : (TREE_KIND_GLYPH[kind] || 'doc')];
+    return '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' + glyph + '</svg>';
   }
   function treeSortMode() { try { return localStorage.getItem('wsTreeSort') || 'name'; } catch (_) { return 'name'; } }
   function treeCompare(mode) {
@@ -1285,10 +1298,10 @@
         button.setAttribute('aria-pressed', String(selected === name));
         button.dataset.name = name; button.setAttribute('data-name', name);
         const icon = document.createElement('span'); icon.className = 'ws-tree-icon'; icon.setAttribute('aria-hidden', 'true');
-        // The caret for a folder, a type mark for a file. The extension drives
-        // the colour through data-kind so a notebook reads differently from a
-        // module or a dataset at a glance.
-        icon.textContent = isDir ? (open ? '▾' : '▸') : treeMark(name);
+        // A folder icon that opens and closes, and a glyph for the file type.
+        // The extension still drives the colour through data-kind, so a
+        // notebook reads differently from a module at a glance.
+        icon.innerHTML = treeIcon(name, isDir, open);
         icon.dataset.kind = isDir ? 'folder' : treeKind(name);
         const path = document.createElement('span'); path.className = 'ws-file-path'; path.textContent = name.split('/').pop();
         button.append(icon, path);
@@ -1453,6 +1466,7 @@
     const chip = root.querySelector('[data-ws-kernel]');
     if (!chip || !kernel) return;
     const value = String(kernel.state || 'stopped');
+    chip.hidden = false;
     chip.textContent = KERNEL_LABELS[value] || KERNEL_LABELS.stopped;
     chip.dataset.state = value;
     chip.title = kernel.error ? String(kernel.error) : 'هستهٔ پایتون این پروژه';
@@ -1467,13 +1481,47 @@
     node.textContent = label || '';
     node.dataset.state = 'ready';
   }
+  /* The ready line is built from elements rather than one string: a package
+     list is a list, and a reader can scan names and versions as two columns
+     instead of parsing a run of pipes. */
+  function renderRuntime(runtime) {
+    const node = root.querySelector('[data-ws-runtime]');
+    if (!node) return;
+    node.replaceChildren();
+    node.dataset.state = 'ready';
+    const python = document.createElement('span');
+    python.className = 'ws-runtime__python';
+    python.dir = 'ltr';
+    python.textContent = 'Python ' + runtime.python;
+    node.append(python);
+    const packages = Object.entries(runtime.packages || {});
+    if (!packages.length) return;
+    const list = document.createElement('ul');
+    list.className = 'ws-runtime__packages';
+    list.setAttribute('aria-label', 'کتابخانه‌های محیط اجرا');
+    for (const [name, version] of packages) {
+      const item = document.createElement('li');
+      item.className = 'ws-runtime__package';
+      const label = document.createElement('span');
+      label.className = 'ws-runtime__name';
+      label.dir = 'ltr';
+      label.textContent = name;
+      const value = document.createElement('span');
+      value.className = 'ws-runtime__version';
+      value.dir = 'ltr';
+      value.textContent = String(version);
+      item.append(label, value);
+      list.append(item);
+    }
+    node.append(list);
+  }
   function probeRuntime() {
     if (!runner) { renderRuntimeState('', 'offline'); return; }
     renderRuntimeState('', 'checking');
     request('/workspace/runtime').then(runtime => {
       runtimeInfo = runtime;
       if (projectDialog && projectDialog.open) renderProjectSettings();
-      renderRuntimeState('Python ' + runtime.python + ' | ' + Object.entries(runtime.packages).map(([name, version]) => name + '==' + version).join(' | '), 'ready');
+      renderRuntime(runtime);
     }).catch(error => {
       runner = false; renderRuntimeState('', 'offline'); refreshButtons();
       message(error.message + ' ذخیره فایل‌ها همچنان در دسترس است.');
@@ -1518,9 +1566,9 @@
   function setSync(state, note) {
     const node = root.querySelector('[data-ws-sync]');
     if (!node) return;
-    const labels = {dirty: 'تغییرات ذخیره‌نشده — Ctrl/Cmd+S', conflict: 'تعارض نسخه — تغییرات این تب روی سرور نیست', offline: 'ارتباط قطع است — تغییرات این تب محفوظ است', error: 'آخرین ذخیره انجام نشد'};
+    const labels = {saved: 'ذخیره‌شده روی سرور', dirty: 'تغییرات ذخیره‌نشده — Ctrl/Cmd+S', conflict: 'تعارض نسخه — تغییرات این تب روی سرور نیست', offline: 'ارتباط قطع است — تغییرات این تب محفوظ است', error: 'آخرین ذخیره انجام نشد'};
     node.dataset.state = state;
-    node.textContent = state === 'saved' ? '' : (labels[state] || '');
+    node.textContent = labels[state] || '';
     node.title = note || '';
   }
   const labels = {queued: 'در صف', running: 'در حال اجرا', cancelling: 'در حال توقف', cancelled: 'متوقف‌شده', succeeded: 'موفق', program_error: 'خطای برنامه', dependency_error: 'وابستگی غیرمجاز یا نسخه ناسازگار', memory_limit: 'پایان سهمیه حافظه', cpu_limit: 'پایان سهمیه پردازنده', artifact_limit: 'محدودیت فایل خروجی', timeout: 'پایان مهلت اجرا', output_limit: 'خروجی بیش از حد مجاز', infrastructure_error: 'خطای زیرساخت اجرا'};
@@ -2346,8 +2394,9 @@
   const bytesLabel = bytes => bytes === null ? 'نامشخص' : Number(bytes).toLocaleString('fa-IR') + ' بایت';
   function hfMetadata(dataset, container, options = {}) {
     const head = hfNode('div', ''); head.className = 'ws-dataset-head';
-    const title = hfNode('h3', dataset.id); title.dir = 'ltr'; title.className = 'ws-dataset-title'; head.append(title);
-    const source = hfNode('a', 'منبع و شرایط استفاده'); source.className = 'ws-dataset-source'; source.href = dataset.source; source.target = '_blank'; source.rel = 'noopener noreferrer'; head.append(source);
+    const source = hfNode('a', 'شرایط استفاده و منبع'); source.className = 'ws-dataset-source'; source.href = dataset.source; source.target = '_blank'; source.rel = 'noopener noreferrer';
+    const title = hfNode('h3', dataset.id); title.dir = 'ltr'; title.className = 'ws-dataset-title';
+    head.append(source, title);
     container.append(head);
     if (options.compact) return;
     const described = Boolean(dataset.description);
@@ -3339,7 +3388,7 @@
     async function openCompare() {
       if (!current) return;
       compareOpen.disabled = true;
-      compareOpen.textContent = 'در حال مقایسه…';
+      compareOpen.textContent = 'در حال خواندن وضعیت فعلی…';
       try {
         const data = await request('/workspace/version-compare?id=' + project + '&version=' + current.id + '&to=0');
         diffBox.replaceChildren();
@@ -3375,7 +3424,7 @@
         diffBox.hidden = false;
       } finally {
         compareOpen.disabled = !current || !policy.enabled || !!(current && current.current);
-        compareOpen.textContent = 'مقایسه با وضعیت فعلی';
+        compareOpen.textContent = 'مشاهدهٔ وضعیت فعلی';
       }
     }
     async function openVersion(id, button) {
@@ -3390,6 +3439,7 @@
         badge.textContent = data.current ? 'هم‌اکنون فعال' : 'نسخهٔ قبلی';
         badge.dataset.current = String(!!data.current);
         const pickable = data.files.filter(file => file.kind === 'file');
+        fileList.style.setProperty('--ws-version-rows', String(pickable.length));
         if (!pickable.length) preview.textContent = 'این نسخه فایلی ندارد.';
         pickable.forEach((file, index) => {
           const item = document.createElement('button'); item.type = 'button'; item.className = 'ws-version-file';
@@ -5419,7 +5469,6 @@
     set('[data-ws-project-filelimit]', Number.isFinite(file.limit) ? bytesLabel(file.limit) : '—');
     set('[data-ws-project-runner]', runner ? 'در دسترس' : 'در دسترس نیست');
     set('[data-ws-project-python]', runtimeInfo && runtimeInfo.python ? String(runtimeInfo.python) : '—');
-    set('[data-ws-project-packages]', runtimeInfo && runtimeInfo.packages ? Object.entries(runtimeInfo.packages).map(([name, version]) => name + '==' + version).join(' · ') : 'در دسترس نیست');
     const kernelNode = projectDialog.querySelector('[data-ws-project-kernel]');
     if (kernelNode) kernelNode.textContent = lastKernelState ? (KERNEL_LABELS[lastKernelState] || lastKernelState).replace('هسته: ', '') : '—';
   }

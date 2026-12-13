@@ -363,7 +363,7 @@ echo "\nthe top bar keeps two rows and its controls fit the width\n";
 {
     ok(effective($rules,'.ws-project','order',390)==='3','the project moves under the identity row');
     ok(effective($rules,'.ws-project','flex',390)==='1 1 auto','and shares that row instead of claiming one of its own');
-    ok(effective($rules,'.ws-topbar__states','flex',390)==='0 0 auto','the save state sits beside it, at its own width');
+    ok(str_contains((string)effective($rules,'.ws-statusbar__sync','max-width',390),'vw'),'the save state sits in the one status row, at a bounded width');
     ok(effective($rules,'.ws-project__label','display',390)==='none','the label above the project name is dropped on a phone');
     ok(effective($rules,'.ws-topbar__actions .ws-icon-btn__text','display',390)==='none','the action labels are dropped for their icons');
     ok(effective($rules,'.ws-topbar__actions .ws-icon-btn','width',390)==='42px','so every action can be a touch target');
