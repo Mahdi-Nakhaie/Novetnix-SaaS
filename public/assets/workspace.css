@@ -268,9 +268,12 @@ body.is-panel.ws-typing .ws-sidebar,body.is-panel.ws-typing .ws-bottom{padding-b
 .ws-tree-icon{display:grid;place-items:center;flex:0 0 auto;min-width:24px;min-height:20px;padding:0;border-radius:4px;color:var(--ws-muted);white-space:nowrap;overflow-wrap:normal;word-break:keep-all}
 .ws-tree-icon svg{display:block;flex:none}
 .ws-tree-icon[data-kind=folder]{min-width:24px;min-height:20px;background:transparent;color:var(--ws-accent)}
-.ws-tree-icon[data-kind=py]{background:var(--ws-primary-soft);color:var(--ws-primary-strong)}
-.ws-tree-icon[data-kind=ipynb]{background:var(--ws-accent-soft);color:var(--ws-accent)}
-.ws-tree-icon[data-kind=csv],.ws-tree-icon[data-kind=json],.ws-tree-icon[data-kind=npy],.ws-tree-icon[data-kind=npz]{background:var(--ws-sunken);color:var(--ws-text-2)}
+/* The glyph carries the type on its own. A tinted square behind it read as a
+   grey chip sitting in every row, so the background is gone for every kind and
+   only the ink changes colour. */
+.ws-tree-icon[data-kind=py]{background:transparent;color:var(--ws-primary-strong)}
+.ws-tree-icon[data-kind=ipynb]{background:transparent;color:var(--ws-accent)}
+.ws-tree-icon[data-kind=csv],.ws-tree-icon[data-kind=json],.ws-tree-icon[data-kind=npy],.ws-tree-icon[data-kind=npz]{background:transparent;color:var(--ws-text-2)}
 .ws-file-path{min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ws-tree button small{flex:0 0 auto;color:var(--ws-accent);font:600 0.875rem var(--font-body,inherit)}
 .ws-tree-caret{flex:0 0 1rem}
@@ -1199,12 +1202,15 @@ body.nv-js.is-panel .ws-toolbar .nv-select__caret svg{width:14px;height:14px}
      usable scroller. The host therefore keeps a real working height, and the
      column itself becomes the scroll container when the screen cannot hold the
      bars and that height together — so nothing is ever clipped away. */
-  .ws-main{overflow-y:auto;overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch}
+  /* The column is one screen tall and does not scroll. The code surface and the
+     notebook cell list are the only scrollers, so a gesture never has to fight
+     an outer scroller to reach the end of a file. */
+  .ws-main{overflow:hidden;min-height:0}
   /* The editing tools stay under the thumb while the column scrolls; the tab
      strip above them rides out of the way. */
   .ws-toolbar{position:sticky;top:0;z-index:6}
-  .ws-editor-host{min-height:clamp(240px,56vh,520px)}
-  .ws-main[data-ws-mode=notebook] .ws-notebook{min-height:clamp(240px,56vh,520px)}
+  .ws-editor-host{min-height:0;flex:1 1 auto}
+  .ws-main[data-ws-mode=notebook] .ws-notebook{min-height:0;flex:1 1 auto}
   .ws-editor-scroll{min-height:0}
   .ws-resizer{display:none}
   .ws-sidebar{position:fixed;inset:0;z-index:40;width:100%;max-width:none;border:0;padding-bottom:var(--ws-bar)}
@@ -1762,17 +1768,50 @@ body.nv-js.is-panel .ws-toolbar .nv-select__caret svg{width:14px;height:14px}
   /* The mobile bar: one row of real icons with their labels under them. */
   .ws-mobilebar__label{font-size:0.9375rem;line-height:1.3}
 
-  /* Notebook (Jupyter) tools: the run group and the cell group share one
-     centred row each, at a real touch size, instead of hugging opposite ends. */
-  .ws-nb-head{flex-direction:column;align-items:center;text-align:center;gap:.5rem;padding-block:var(--ws-space-2)}
-  .ws-nb-side{justify-content:center;width:100%}
-  .ws-nb-title{flex:1 1 100%;text-align:center}
-  .ws-nb-toolbar{justify-content:center;gap:.45rem;padding-block:var(--ws-space-2)}
-  .ws-nb-toolbar__group{justify-content:center}
+  /* Notebook header: the kernel state, the save state and the interrupt sit on
+     one line. The file's name is not repeated here — the open tab above already
+     names it — so the row carries state only. */
+  .ws-nb-head{flex-direction:row;align-items:center;flex-wrap:wrap;justify-content:space-between;gap:.35rem .5rem;padding:.4rem .55rem}
+  .ws-nb-side{flex:1 1 auto;width:auto;flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:flex-start;gap:.35rem .5rem}
+  .ws-nb-title{display:none}
+  .ws-nb-kernel{padding:.15rem .5rem;font-size:0.9375rem;gap:.35rem}
+  .ws-nb-kernel__meta{display:none}
+  .ws-nb-save{margin:0;max-width:none;text-align:start;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:0.9375rem}
+  .ws-nb-head .ws-tool{min-height:34px;font-size:0.9375rem;padding-inline:.6rem}
+
+  /* The notebook's help line is desktop guidance: a phone has no room for a
+     paragraph of shortcuts above its cells. */
+  .ws-nb-hint{display:none}
+
+  /* Notebook (Jupyter) tools: two columns, right-aligned, every control the
+     full width of its cell. Each cell action carries its own icon, so the
+     buttons read as a grid instead of a ragged row of labels. */
+  .ws-nb-toolbar{display:flex;flex-direction:column;align-items:stretch;gap:.4rem;padding:.5rem .55rem}
+  .ws-nb-toolbar__group{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.4rem;margin-inline-start:0;justify-items:stretch}
   .ws-nb-toolbar__group--tools{margin-inline-start:0}
-  .ws-nb-toolbar .ws-tool{min-height:44px}
-  .ws-nb-toolbar .ws-tool--icon{width:44px;height:44px;min-height:44px}
-  .ws-nb-save{text-align:center;max-width:none}
+  .ws-nb-toolbar__group--run{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .ws-nb-toolbar .ws-tool{width:100%;min-height:44px;justify-content:flex-start;padding-inline:.55rem;font-size:0.9375rem;gap:.35rem;text-align:start}
+  .ws-nb-toolbar .ws-tool--icon{width:100%;height:44px;min-height:44px;justify-content:center;padding-inline:0}
+  .ws-nb-btn__icon{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto}
+  .ws-nb-btn__text{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .ws-nb-toolbar [data-ws-nb="up"] .ws-nb-btn__icon svg{transform:rotate(90deg)}
+  .ws-nb-toolbar [data-ws-nb="down"] .ws-nb-btn__icon svg{transform:rotate(-90deg)}
+
+  /* File tab strip: the three-dot menu, the close control and the reopen
+     control belong to one group, so they sit closer than the default ramp. */
+  .ws-tabbar__tools{gap:.1rem;padding-inline:.35rem}
+  .ws-tabbar__tools .ws-tool{min-width:34px;min-height:34px;padding-inline:.25rem}
+  .ws-filetab{min-height:40px;padding-inline-start:.55rem}
+  .ws-filetab__close{width:24px;height:24px}
+
+  /* Save and Stop share one run: the gap between the editing tools is halved so
+     the row fits without a sideways gesture. */
+  .ws-toolbar__group--tools{gap:2px}
+  .ws-toolbar .ws-tool--icon{width:42px;height:42px;min-height:42px}
+
+  /* Dropdowns are a compact list on a phone, not a full-height sheet. */
+  .ws-nv-menu{max-height:min(15rem,44vh);padding:3px}
+  .ws-nv-menu .nv-select__option{min-height:34px;padding:0 .55rem;font-size:0.9375rem}
 
   /* Terminal: the title first, then the session and the process state centred
      under it, then the actions. The run control is an icon inside the field,
@@ -1795,10 +1834,15 @@ body.nv-js.is-panel .ws-toolbar .nv-select__caret svg{width:14px;height:14px}
   .ws-outbar__actions{width:100%;flex-wrap:nowrap;gap:.4rem;margin-inline-start:0;padding-inline:.1rem}
   .ws-outbar__actions .ws-tool{flex:1 1 0;min-width:0;justify-content:center;padding-inline:.35rem;font-size:0.9375rem;line-height:1.4;white-space:normal;text-align:center}
 
-  /* The run bar wraps instead of scrolling sideways, so «ارزیابی چالش» and
-     «بازخوانی از سرور» are on screen without a sideways gesture. */
-  .ws-runbar{flex-wrap:wrap;overflow-x:visible;gap:.4rem;padding:.5rem .7rem}
-  .ws-runbar .ws-tool{flex:1 1 auto;justify-content:center;min-height:40px}
+  /* The run bar is a two-column grid: «ارزیابی چالش» and «بازخوانی از سرور» each
+     take a full cell at a real touch size, so both are always on screen. */
+  .ws-runbar{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));flex-wrap:nowrap;overflow-x:visible;overflow-y:visible;gap:.4rem;padding:.45rem .55rem}
+  .ws-runbar .ws-run-target{grid-column:1/-1;margin:0;max-width:none}
+  .ws-runbar .ws-tool{width:100%;justify-content:center;min-height:42px;padding-inline:.4rem;font-size:0.9375rem;text-align:center;white-space:normal;line-height:1.35}
+  /* The challenge guide keeps a short box of its own, so its summary and the
+     run bar are both reachable and the cells keep the rest of the height. */
+  .ws-guide{max-height:min(9rem,26vh);padding:.5rem .7rem;font-size:0.9375rem}
+  .ws-guide summary{min-height:32px;display:flex;align-items:center;gap:.35rem}
 
   /* Version history: the title and its description are centred, and the
      refresh control takes the whole width under them with real padding. */

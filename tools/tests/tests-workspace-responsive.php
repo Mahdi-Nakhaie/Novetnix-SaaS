@@ -408,10 +408,11 @@ ok(effective($rules,'.ws-status-hint','display',390)==='none','a phone hides a k
 // The run bar wraps on a phone: a sideways scroller hid «ارزیابی چالش» and
 // «بازخوانی از سرور» behind a gesture, and the brief asks for both to stay on
 // screen.
-ok(effective($rules,'.ws-runbar','flex-wrap',390)==='wrap','a phone wraps the run bar so both actions stay on screen');
-ok(effective($rules,'.ws-runbar','overflow-x',390)!=='auto','and no longer hides an action behind a sideways scroll');
+ok(str_contains((string)effective($rules,'.ws-runbar','grid-template-columns',390),'repeat(2'),
+    'a phone lays the run bar out in two columns, so both actions are full size');
+ok(effective($rules,'.ws-runbar','overflow-x',390)!=='auto','and no action hides behind a sideways scroll');
 ok(effective($rules,'.ws-guide','overflow',390)==='auto','the project guide scrolls inside its own box');
-ok(str_contains((string)effective($rules,'.ws-guide','max-height',390),'13.5rem'),'and cannot push the editor out of the frame');
+ok(str_contains((string)effective($rules,'.ws-guide','max-height',390),'26vh'),'and keeps a short box, so the cells keep the rest of the screen');
 
 echo "\nthe top bar keeps two rows and its controls fit the width\n";
 {
@@ -440,12 +441,21 @@ echo "\nthe code area grows with the file, so every line is reachable\n";
     ok($height==='100%','the field that receives clicks is as tall as that area');
 }
 
-echo "\nthe editor never collapses to a strip, and the column scrolls instead\n";
+echo "\nthe phone keeps one scroller per region\n";
+// The column used to be a scroller *and* hold the code surface and the
+// notebook list, each a scroller of its own: a gesture moved the column first
+// and only then the file, so reaching the end of a long file took two flicks.
+// The column is now bounded and does not scroll; the surface inside it does.
 foreach ([900,768,430,390,360] as $w) {
+    ok(effective($rules,'.ws-main','overflow-y',$w)!=='auto',
+        "{$w}px: the editor column is not a second scroller ({$w}px)");
     $floor = (string)effective($rules,'.ws-editor-host','min-height',$w);
-    ok(str_contains($floor,'clamp(240px'),"{$w}px: the editor keeps a working height ({$floor})");
-    ok(effective($rules,'.ws-main','overflow-y',$w)==='auto',"{$w}px: when the bars and that height cannot fit, the column scrolls ({$w}px)");
-    ok(effective($rules,'.ws-toolbar','position',$w)==='sticky',"{$w}px: the editing tools stay in reach while it scrolls");
+    ok(!str_contains($floor,'clamp(240px'),
+        "{$w}px: no floor forces the column to overflow ({$floor})");
+    ok(effective($rules,'.ws-editor-scroll','overflow',$w)==='auto',
+        "{$w}px: the code surface is the one scroller");
+    ok(effective($rules,'.ws-nb-cells','overflow-y',$w)==='auto',
+        "{$w}px: and the notebook's cell list scrolls in the same way");
 }
 ok(effective($rules,'.ws-editor-host','min-height',1440)==='0','the desktop column keeps the whole frame for the editor, with no floor');
 ok(effective($rules,'.ws-main','overflow-y',1440)===null,'and does not scroll as a column');
@@ -458,7 +468,8 @@ echo "\nreading surfaces keep their own scroller\n";
         ok(effective($rules,'.ws-nb-cells','overflow-x',$w)==='auto',"{$w}px: and a wide output is reachable sideways");
     }
     ok(str_contains((string)effective($rules,'.ws-editor-scroll','-webkit-overflow-scrolling',390),'touch'),'a phone keeps its momentum scrolling');
-    ok(str_contains($css,'min-height:clamp(240px,56vh,520px)'),'the notebook keeps the same floor when it fills the editor');
+    ok(str_contains($css,'.ws-main[data-ws-mode=notebook] .ws-notebook{min-height:0;flex:1 1 auto}'),
+        'the notebook fills the column instead of claiming a floor taller than it');
     ok(str_contains((string)@file_get_contents(ROOT.'/public/assets/workspace.js'),"touchPan"),'a touch pan scrolls the code or a notebook instead of selecting text');
     ok(str_contains((string)@file_get_contents(ROOT.'/public/assets/workspace.js'),'Math.abs(dy) <= Math.abs(dx)'),'a sideways drag is still left to the browser for selection');
     $js=(string)@file_get_contents(ROOT.'/public/assets/workspace.js');

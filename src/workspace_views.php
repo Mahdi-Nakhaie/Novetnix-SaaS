@@ -12,7 +12,7 @@ require_once __DIR__.'/project_productivity_views.php';
 require_once __DIR__.'/icons.php';
 
 function ws_assets(): void {
-    echo '<link rel="stylesheet" href="/assets/workspace.css?v=73"><script src="/assets/workspace.js?v=80" defer></script><script src="/assets/notebook.js?v=6" defer></script>';
+    echo '<link rel="stylesheet" href="/assets/workspace.css?v=74"><script src="/assets/workspace.js?v=80" defer></script><script src="/assets/notebook.js?v=6" defer></script>';
 }
 
 // The notebook is a way of editing a .ipynb file, not a second workspace: it
@@ -25,8 +25,11 @@ function ws_assets(): void {
 // icons with Persian tooltips, the document controls on the left as buttons a
 // reader can name without hovering.
 function ws_notebook_view(int $id,?array $definition=null): void {
-    $action=static fn(string $name,string $label,string $title,string $extra=''): string =>
-        '<button type="button" class="ws-tool'.$extra.'" data-ws-nb="'.$name.'" data-ws-nb-needs="cell" title="'.h($title).'">'.$label.'</button>';
+    // Each cell action carries its own glyph beside its label. On a phone the
+    // toolbar is a two-column grid of these, so the glyph is what lets a reader
+    // scan the row; the label stays for the desktop bar and for assistive tech.
+    $action=static fn(string $name,string $label,string $title,string $icon,string $extra=''): string =>
+        '<button type="button" class="ws-tool'.$extra.'" data-ws-nb="'.$name.'" data-ws-nb-needs="cell" title="'.h($title).'"><span class="ws-nb-btn__icon" aria-hidden="true">'.panel_icon($icon,18).'</span><span class="ws-nb-btn__text">'.$label.'</span></button>';
     $icon=static fn(string $name,string $title,string $iconName,string $extra=''): string =>
         '<button type="button" class="ws-tool ws-tool--icon'.$extra.'" data-ws-nb="'.$name.'" data-tip="'.h($title).'" aria-label="'.h($title).'" title="'.h($title).'">'.panel_icon($iconName,20).'</button>';
     echo '<section class="ws-notebook" id="ws-notebook" data-ws-notebook data-ws-nb-project="'.$id.'" aria-labelledby="ws-notebook-title" hidden>';
@@ -48,13 +51,13 @@ function ws_notebook_view(int $id,?array $definition=null): void {
         .$icon('restart','راه‌اندازی دوبارهٔ هسته','refresh')
         .'</div>'
         .'<div class="ws-nb-toolbar__group ws-nb-toolbar__group--tools">'
-        .$action('add-code','+ سلول کد','افزودن سلول کد بعد از سلول انتخاب‌شده')
-        .$action('add-markdown','+ سلول متن','افزودن سلول متن بعد از سلول انتخاب‌شده')
-        .$action('up','↑ بالا','انتقال سلول انتخاب‌شده به بالا')
-        .$action('down','↓ پایین','انتقال سلول انتخاب‌شده به پایین')
-        .$action('type','تبدیل نوع','تغییر سلول انتخاب‌شده بین کد و متن')
-        .$action('remove','حذف سلول','حذف سلول انتخاب‌شده',' ws-tool--danger')
-        .$action('clear','پاک‌کردن خروجی','پاک‌کردن خروجی سلول انتخاب‌شده')
+        .$action('add-code','+ سلول کد','افزودن سلول کد بعد از سلول انتخاب‌شده','plus')
+        .$action('add-markdown','+ سلول متن','افزودن سلول متن بعد از سلول انتخاب‌شده','note')
+        .$action('up','↑ بالا','انتقال سلول انتخاب‌شده به بالا','chevron')
+        .$action('down','↓ پایین','انتقال سلول انتخاب‌شده به پایین','chevron')
+        .$action('type','تبدیل نوع','تغییر سلول انتخاب‌شده بین کد و متن','refresh')
+        .$action('remove','حذف سلول','حذف سلول انتخاب‌شده','trash',' ws-tool--danger')
+        .$action('clear','پاک‌کردن خروجی','پاک‌کردن خروجی سلول انتخاب‌شده','close')
         .'</div>'
         // The assessment button has exactly one home: the runbar, beside «بازخوانی
         // از سرور», for both plain Python projects and notebooks. Repeating it in

@@ -679,7 +679,9 @@ foreach (['run' => 'اجرای سلول', 'run-next' => 'اجرای سلول و 
         "{$action} is an icon with the Persian tooltip «{$label}»");
 }
 foreach (['add-code' => '+ سلول کد', 'add-markdown' => '+ سلول متن', 'up' => '↑ بالا', 'down' => '↓ پایین', 'type' => 'تبدیل نوع', 'remove' => 'حذف سلول', 'clear' => 'پاک‌کردن خروجی'] as $action => $label) {
-    ok((bool)preg_match('~data-ws-nb="'.$action.'"[^>]*>'.preg_quote($label, '~').'</button>~u', $nbToolbar),
+    // The label now sits in its own span beside the action's glyph, so the
+    // button still reads as a name for assistive tech and for the desktop bar.
+    ok((bool)preg_match('~data-ws-nb="'.$action.'"[^>]*>.*?ws-nb-btn__text">'.preg_quote($label, '~').'</span>~su', $nbToolbar),
         "{$action} is a labelled button the reader can name ({$label})");
 }
 foreach ($widths as $width) {
@@ -710,8 +712,11 @@ foreach ($widths as $width) {
         "{$width}px: a long output scrolls inside its own block");
     ok((px(effective($rules, '.ws-nb-toolbar .ws-tool', 'min-height', $width)) ?? 0) >= 36.0,
         "{$width}px: a notebook control is a real touch target");
-    ok((px(effective($rules, '.ws-nb-toolbar .ws-tool--icon', 'width', $width)) ?? 0) >= 38.0,
-        "{$width}px: an icon control keeps its square box");
+    // Above the phone width an icon control is a square; on a phone it is a
+    // cell of the two-column grid, so its width is the cell's.
+    $iconWidth = (string)effective($rules, '.ws-nb-toolbar .ws-tool--icon', 'width', $width);
+    ok($width <= 900 ? $iconWidth === '100%' : (px($iconWidth) ?? 0) >= 38.0,
+        "{$width}px: an icon control fills its cell on a phone and keeps its square box above it ({$iconWidth})");
 }
 
 echo "\ngallery — charts are a real dock view, and the image library is gone\n";
