@@ -49,6 +49,8 @@ Repository state audited: branch `dev`, commit `147c904`, 2026-12-13.
 - `users`: `id`, `phone` (unique), `name`, `password_hash`, `role` (`student|owner|admin`), `status` (`active|suspended`), `profile_image`, `bio`, timestamps, suspension fields.
 - Registration is phone-first; SMS OTP is currently **off** (`SMS_VERIFICATION_ENABLED=false`), so accounts are created immediately and `phone_verified_at` stays null until a later verification pass.
 - Account deletion (`delete_account`) cascades through user-owned tables.
+- Profile: `name`, `bio`, `profile_image` (a 32-hex file name under `/uploads/profiles/`); the public skill profile is derived from completions and the XP ledger.
+- Preferences: there is **no** dedicated preferences table. Editor preferences live in `workspace_editor_settings`; notification or display preferences do not exist. Whether they are planned is **UNKNOWN**.
 - `admin_accounts` has exactly one role, `owner` (`CHECK(role IN ('owner'))`). The student `role='admin'` is a separate, legacy admin surface guarded by `require_admin()`.
 - Plan is resolved by `plan_for()` from an active `subscriptions` row; `entitlement_effective_plan()` may raise it with a temporary grant stored in `entitlement_settings` (`grant:<user id>`).
 
@@ -94,6 +96,7 @@ Two naming traps to avoid:
 | Domain | Source of truth | Where a verified fact is written |
 | --- | --- | --- |
 | Lesson completion | `lesson_progress` (`completed=1`, `status='completed'`, `quiz_version` = hash of the published quiz) | `exam_record_lesson_progress()` |
+| Video playback | `lesson_progress.watched_seconds/last_position/percentage` via `POST /progress/save` | `save_lesson_progress()` |
 | Quiz attempts | `quiz_attempts`, `quiz_attempt_answers` | `exam_start_attempt()`, `exam_submit_answer()`, `exam_finalize()` |
 | Course completion | Derived: every published lesson of an enrolled course is verified | `dashboard_course_progress_for_course()`, `course_lessons_complete()` |
 | Project/challenge completion | `project_completions` + `workspace_runs` (assessment result) | `lp_grant()` |
@@ -103,6 +106,11 @@ Two naming traps to avoid:
 | Community | `community_posts`, `community_replies`, reactions, follows | `community_*.php` |
 | Subscription | `subscriptions` (`status='active'`, `starts_at<=now<expires_at`) | `plan_for()`, `payment_grant()` |
 | Activity stream | `activities(user_id, event_name, metadata, created_at)` | `record_activity_event()`, `record_learning_event_once()` |
+
+Terminology: the flagship course's copy calls a lesson a “session”; in the
+schema it is a `lessons` row. There is no separate learning-session table, and
+no video-completion record beyond `lesson_progress` — completion is verified by
+the quiz, not by watch time.
 
 `activities` already carries the platform's event vocabulary:
 `user_registered`, `user_verified`, `user_logged_in`, `course_started`,
@@ -122,6 +130,7 @@ events → integration change → missing capability.
 | --- | --- | --- | --- | --- | --- | --- |
 | Registration | `src/auth.php` | `users`, `otp_codes` | `POST register` | `user.registered` | Emit event after commit | — |
 | Lesson completion | `src/app.php`, `src/exam.php` | `lesson_progress`, `quiz_attempts` | `POST progress/quiz` | `learning.lesson_completed`, `learning.quiz_passed` | Emit only on the verified transition | Idempotent event identity |
+| Video playback | `src/app.php` | `lesson_progress` | `POST progress/save` | `learning.lesson_started` (telemetry) | No reward on watch alone | Watch time is not a verified completion |
 | Course completion | `src/app.php` | `courses`, `lessons`, `lesson_progress`, `enrollments` | course page | `learning.course_completed` | Derive once per course | No completion receipt row |
 | Project/challenge | `src/learning_projects.php`, `src/workspace*.php` | `projects`, `workspace_runs`, `project_completions` | workspace endpoints, `lp_claim` | `project.completed`, `challenge.passed` | Wrap existing award with event emission | XP `source` enum has no challenge value |
 | Workspace run | `src/workspace*.php` | `workspace_runs`, `workspace_usage` | workspace JSON API | `workspace.run_succeeded` | Emit on terminal `succeeded` | Event may be retried by runner callback |
