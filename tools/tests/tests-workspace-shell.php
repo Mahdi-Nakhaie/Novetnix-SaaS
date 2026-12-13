@@ -577,12 +577,14 @@ ok(str_contains($html, 'data-hf-search') && str_contains($html, 'data-hf-query')
 ok(str_contains($html, 'data-hf-clear'), 'and a control that clears what it found');
 ok(str_contains($html, 'data-hf-results'), 'results are rendered into their own region');
 ok(str_contains($html, 'data-hf-refresh'), 'the project\'s imported datasets can be re-read');
-ok(effective($rules, '.ws-pane--library', 'overflow', 1440) === 'auto',
+ok(effective($rules, '.ws-pane--library', 'overflow', 1440) === 'hidden',
+    'the library pane frames its bands instead of scrolling them');
+ok(effective($rules, '.ws-library-body', 'overflow-y', 1440) === 'auto',
     'the list scrolls inside the dock, so the last dataset is always reachable');
-// One rule now owns the search row (the older compound copy was removed when
-// the disclosure wrapper went), so the assertion reads the rule that ships.
-ok(effective($rules, '.ws-dataset-searchrow', 'position', 1440) === 'sticky',
-    'the search stays in view while the list scrolls under it');
+// The search row is a fixed band. A sticky row let cards slide underneath it,
+// so a card could be read halfway behind the input.
+ok(effective($rules, '.ws-dataset-searchrow', 'position', 1440) === 'static',
+    'the search row is fixed above the list, so no card passes under it');
 $libraryPane = '';
 if (preg_match('~<div[^>]*data-ws-pane="datasets"[^>]*>.*?data-hf-search~s', $html, $m)) $libraryPane = $m[0];
 ok($libraryPane !== '', 'and that row is the one inside the library pane, not a stray rule');

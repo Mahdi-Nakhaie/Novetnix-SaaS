@@ -163,12 +163,6 @@ body.is-panel.ws-typing .ws-sidebar,body.is-panel.ws-typing .ws-bottom{padding-b
   .ws-ide[data-dock-size=maximized]{--ws-dock-now:100%}
   .ws-ide[data-dock-size=maximized]>.ws-resizer[data-ws-resize=bottom]{display:none}
   .ws-ide[data-dock-size=maximized]>.ws-main{overflow:hidden}
-  /* The dock covers the bottom of the editor column, so the column reserves
-     exactly that much: the spacer is the panel's height plus the handle's own
-     row, and the editor, the status row and the run bar end above both. */
-  .ws-ide[data-bottom=open]:not([data-dock-size=maximized])>.ws-main::after{
-    content:'';flex:0 0 auto;block-size:calc(var(--ws-dock-now) + 9px)
-  }
 }
 .ws-shell[data-dragging=true] iframe,.ws-shell[data-dragging=true] textarea{pointer-events:none}
 
@@ -678,6 +672,7 @@ body.is-panel.ws-typing .ws-sidebar,body.is-panel.ws-typing .ws-bottom{padding-b
 @media(max-width:600px){.ws-gallery{padding:.7rem}.ws-gallery-card img,.ws-gallery-card__file{height:120px}}
 
 
+
 /* Problems --------------------------------------------------------------- */
 /* The head is a summary first: one count per severity and a total, so a run
    that leaves thirty frames is readable before any list is expanded. The list
@@ -1040,12 +1035,19 @@ body.nv-js.is-panel .ws-toolbar .nv-select__caret svg{width:14px;height:14px}
 /* Dataset library: the dock's own pane. One centred header, one sticky search
    row, and a single scroll container for the cards — no fold that hides its own
    contents, and no second viewport inside the panel. */
-.ws-pane--library{padding:0;gap:0;overflow:auto;scrollbar-width:thin}
-.ws-library-head{display:grid;justify-items:center;gap:var(--ws-space-2);padding:var(--ws-space-4) var(--ws-space-4) var(--ws-space-3);border-bottom:1px solid var(--ws-line);background:var(--ws-surface);text-align:center}
+.ws-pane--library{padding:0;gap:0;overflow:hidden;scrollbar-width:thin}
+/* The title and the source/format chips share one centred row, and the lead
+   takes a line of its own underneath. The header is a fixed band now that the
+   search is, so it spends two rows instead of three and leaves the rest of
+   the dock to the list. */
+.ws-library-head{flex:0 0 auto;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:var(--ws-space-1) var(--ws-space-3);padding:var(--ws-space-2) var(--ws-space-4);border-bottom:1px solid var(--ws-line);background:var(--ws-surface);text-align:center}
 .ws-library-title{margin:0;font-size:1.25rem;line-height:1.5;color:var(--ws-text);text-align:center}
-.ws-library-lead{margin:0;max-width:52ch;font-size:0.9375rem;line-height:1.7;color:var(--ws-muted);text-align:center}
-.ws-library-body{padding:var(--ws-space-3) var(--ws-space-4) var(--ws-space-4)}
-.ws-dataset-searchrow{position:sticky;top:0;z-index:3;display:flex;align-items:center;gap:var(--ws-space-2);margin:0;padding:var(--ws-space-2) var(--ws-space-4);background:var(--ws-surface);border-bottom:1px solid var(--ws-line);box-shadow:0 8px 16px -18px rgba(40,18,62,.55);min-width:0}
+.ws-library-lead{flex:1 1 100%;margin:0;max-width:52ch;font-size:0.9375rem;line-height:1.7;color:var(--ws-muted);text-align:center}
+/* The body is the library's only scroller, and it starts below the search
+   row: the row is a fixed band, not a sticky layer, so a card can never slide
+   under the input and be read through it. */
+.ws-library-body{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:var(--ws-space-3) var(--ws-space-4) var(--ws-space-4)}
+.ws-dataset-searchrow{position:static;flex:0 0 auto;display:flex;align-items:center;gap:var(--ws-space-2);margin:0;padding:var(--ws-space-2) var(--ws-space-4);background:var(--ws-surface);border-bottom:1px solid var(--ws-line);min-width:0}
 .ws-dataset-search{flex:1 1 auto;display:flex;align-items:center;gap:.6rem;padding:0;background:transparent;border:0;border-radius:0;min-width:0}
 .ws-dataset-search label{flex:1;display:grid;gap:.4rem;font-size:0.9375rem;font-weight:600;color:var(--ws-text-2);min-width:0}
 /* A label a screen reader reads and the eye does not: the field explains

@@ -203,7 +203,11 @@ foreach ($widths as $w) {
     $scroll = effective($rules, '.ws-editor-scroll', 'overflow', $w);
     ok($scroll === 'auto', "{$w}px: the code scrolls in its own box, both axes ({$scroll})");
     $lib = effective($rules, '.ws-pane--library', 'overflow', $w);
-    ok($lib === 'auto', "{$w}px: the dataset library scrolls inside the dock ({$lib})");
+    ok($lib === 'hidden', "{$w}px: the library pane frames its two bands instead of scrolling ({$lib})");
+    $libBody = effective($rules, '.ws-library-body', 'overflow-y', $w);
+    ok($libBody === 'auto', "{$w}px: the library body is the one scroller ({$libBody})");
+    ok(effective($rules, '.ws-dataset-searchrow', 'position', $w) === 'static',
+        "{$w}px: the search row is a fixed band, not a sticky layer over the cards");
     $diff = effective($rules, '.ws-diff-view', 'max-height', $w);
     ok($diff === 'none', "{$w}px: a long diff is not cut to a fixed height ({$diff})");
 }
@@ -420,14 +424,14 @@ echo "\nthe workbench sits flush against both edges\n";
     ok(effective($rules,'.ws-shell','padding-block',390)==='0','the shell keeps no vertical padding of its own');
 }
 
-// ── 6. the dock, its handle and the space reserved for it ───────────────────
+// ── 6. the dock and its handle ──────────────────────────────────────────────
 // A percentage in a block margin resolves against the container's *width*,
 // while a percentage height resolves against its *height*. The handle used a
 // margin and the panel a height, so on any workbench shorter than 58% of the
 // window's width the handle floated above the panel — 21px at 1440x744, 104px
-// at 1024x600. Both now read the same denominator, and the column reserves the
-// panel's height so its last rows are not painted over.
-echo "\nthe dock, its handle and the reserved space agree\n";
+// at 1024x600. Both read the same denominator now, and the panel stays the
+// layer it was: opening it does not resize the editor column.
+echo "\nthe dock and its handle agree\n";
 {
     foreach ([1440,1280,1024,390] as $w) {
         $offset = effective($rules,'.ws-resizer[data-ws-resize=bottom]','bottom',$w);
@@ -435,14 +439,10 @@ echo "\nthe dock, its handle and the reserved space agree\n";
         $margin = effective($rules,'.ws-resizer[data-ws-resize=bottom]','margin-block-end',$w);
         ok($margin===null, "{$w}px: and no longer by a block margin, whose percentage is a width ({$margin})");
     }
-    ok(str_contains($css,'.ws-ide[data-bottom=open]:not([data-dock-size=maximized])>.ws-main::after'),
-        'an open dock reserves its height inside the editor column');
-    ok(str_contains($css,'block-size:calc(var(--ws-dock-now) + 9px)'),
-        'the reserve is the panel plus the handle, so the run bar and status row end above both');
-    ok(str_contains($css,'flex:0 0 auto;block-size:calc(var(--ws-dock-now) + 9px)'),
-        'the reserve is a flex spacer, so a percentage resolves against the height');
-    ok(!str_contains($css,'>.ws-main{padding-block-end:var(--ws-dock-now)}'),
-        'the reserve is not a padding: a block padding percentage is a width too');
+    ok(!str_contains($css,'>.ws-main::after'),
+        'the open dock is a layer again: nothing reserves its height inside the editor column');
+    ok(!str_contains($css,'block-size:calc(var(--ws-dock-now) + 9px)'),
+        'and no spacer recomputes the column height when the window is resized');
     $js = (string)@file_get_contents(ROOT.'/public/assets/workspace.js');
     ok(str_contains($js, 'const basis = measured > 0 ? measured : window.innerHeight - 56;'),
         'the drag ceiling is measured on the workbench, the element the stylesheet measures');
