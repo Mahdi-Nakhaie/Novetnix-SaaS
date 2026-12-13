@@ -3865,7 +3865,7 @@
   // Six rows are enough to see what a run left behind; past that the summary is
   // the answer and the list opens on request. The CSS hides from the seventh
   // row under the same number.
-  const PROBLEM_PREVIEW = 6;
+  const PROBLEM_PREVIEW = 10;
   const problemTally = problems => problems.reduce((tally, problem) => {
     const key = problem.severity === 'warning' ? 'warning' : problem.severity === 'info' ? 'info' : 'error';
     tally[key] += 1;
@@ -3885,6 +3885,10 @@
       rail.textContent = fa(problems.length);
       rail.title = fa(errors) + ' خطا · ' + fa(warnings) + ' هشدار';
     }
+    // The counters band only exists while there is something to count: an
+    // empty bordered strip before the first error read as a stray field.
+    const head = root.querySelector('[data-ws-problems-head]');
+    if (head) head.hidden = problems.length === 0;
     // The head counts each severity once, and a severity with nothing in it is
     // not printed as a zero.
     const counts = root.querySelector('[data-ws-problem-counts]');
@@ -3900,9 +3904,12 @@
       });
     }
     const summary = root.querySelector('[data-ws-problems-summary]');
-    if (summary) summary.textContent = problems.length
-      ? fa(errors) + ' خطا و ' + fa(warnings) + ' هشدار از اجرای آخر و ویرایشگر'
-      : 'شمارش خطاها و هشدارها';
+    if (summary) {
+      summary.hidden = problems.length === 0;
+      summary.textContent = problems.length
+        ? fa(errors) + ' خطا و ' + fa(warnings) + ' هشدار · ' + fa(problems.length) + ' مورد از اجرای آخر و ویرایشگر'
+        : '';
+    }
     // The toggle exists only when there is something left to open, and its
     // label says how many rows that is.
     const toggle = root.querySelector('[data-ws-problems-toggle]');
@@ -3911,7 +3918,7 @@
       const collapsible = problems.length > PROBLEM_PREVIEW;
       toggle.hidden = !collapsible;
       const expanded = list ? list.dataset.collapsed === 'false' : false;
-      toggle.textContent = expanded ? 'نمایش کمتر' : 'نمایش همهٔ ' + fa(problems.length) + ' مورد';
+      toggle.textContent = expanded ? 'نمایش کمتر' : 'نمایش ' + fa(PROBLEM_PREVIEW) + ' مورد';
       toggle.setAttribute('aria-expanded', String(collapsible && expanded));
     }
   }

@@ -311,10 +311,28 @@ $headPad = (string)effective($rules, '.ws-library-head', 'padding', 1440);
 ok(str_contains($headPad, 'var(--ws-space-4)'), "and the heading keeps space between itself and the search ({$headPad})");
 ok(!str_contains($html, 'ws-library-lead') && !str_contains($html, 'ws-dataset-hints'),
     'no description and no source/format badges sit under the library title');
-ok(effective($rules, '.ws-dataset-search input', 'border', 1440) === '0',
-    'the search field draws no border of its own');
+ok(str_contains((string)effective($rules, '.ws-dataset-search input', 'border', 1440), '1px solid'),
+    'the search field draws its own border');
+ok(effective($rules, '.ws-dataset-search input', 'text-align', 1440) === 'start',
+    'and its placeholder reads from the right edge like the panel');
 ok(str_contains((string)effective($rules, '.ws-dataset-search input:focus-visible', 'outline', 1440), '2px'),
-    'and shows a ring only while it is focused');
+    'and adds a ring while it is focused');
+ok(effective($rules, '.ws-dataset-clear', 'position', 1440) === 'absolute',
+    'the clear control sits inside the field');
+ok(effective($rules, '.ws-dataset-clear', 'border', 1440) === '0',
+    'as a borderless ×');
+ok(str_contains((string)effective($rules, '.ws-dataset-clear', 'color', 1440), 'var(--ws-primary)'),
+    'in the brand purple');
+ok(str_contains((string)effective($rules, '.ws-runtime__packages', 'grid-template-columns', 1440), 'repeat(5'),
+    'the runtime libraries sit five to a row');
+ok(effective($rules, '.ws-runtime', 'direction', 1440) === 'ltr',
+    'and read left to right');
+ok(str_contains((string)effective($rules, '.ws-runtime__package', 'border-radius', 1440), '8px'),
+    'each library is a rounded rectangle, not a pill');
+ok(str_contains((string)effective($rules, '.ws-timeline-button', 'border-radius', 1440), '10px'),
+    'each version is a rounded box');
+ok(effective($rules, '.ws-timeline', 'gap', 1440) === '.5rem',
+    'with space between the boxes');
 ok(effective($rules, '.ws-guide', 'flex', 1440) === '0 0 auto',
     'the challenge guide keeps its own height when the dock opens or closes');
 ok(str_contains((string)effective($rules, '.ws-guide', 'max-height', 1440), '32vh'),

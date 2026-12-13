@@ -297,24 +297,37 @@ const sideOpen = h => q(h, '[data-ws-workbench]').dataset.sidebar === 'open';
     assert.strictEqual(q(h, '[data-ws-pane="datasets"]').hidden, false, 'and the library is the visible pane');
   });
 
-  await test('a long problem list is summarised, folded, and opens on request', async () => {
+  await test('problems stay quiet until there is something to count', async () => {
+    const h = boot();
+    await drain();
+    q(h, '[data-ws-view="problems"]').click();
+    await drain();
+    assert.strictEqual(q(h, '[data-ws-problems-head]').hidden, true, 'no empty bordered band sits there before the first error');
+    assert.strictEqual(q(h, '[data-ws-problems-summary]').hidden, true, 'and no status strip reads as a stray field');
+  });
+
+  await test('a long problem list is counted, folded to ten, and opens on request', async () => {
     const h = boot();
     await drain();
     const code = q(h, '[data-ws-code]');
-    // Nine lines that each open a block and never close it: nine real warnings
+    // Twelve lines that each open a block and never close it: real warnings
     // from the editor's own check, not invented rows.
-    code.value = Array.from({length: 9}, (_, i) => 'if x' + i).join('\n');
+    code.value = Array.from({length: 12}, (_, i) => 'if x' + i).join('\n');
     code.dispatch('input');
     q(h, '[data-ws-view="problems"]').click();
     await drain();
     const list = q(h, '[data-ws-problems]');
+    assert.strictEqual(q(h, '[data-ws-problems-head]').hidden, false, 'the counters band appears with the first error');
     assert.strictEqual(q(h, '[data-ws-problem-counts]').hidden, false, 'the head counts are shown');
-    assert.ok(q(h, '[data-ws-problem-counts]').textContent.includes('۹'), 'the total is the real count');
+    assert.ok(q(h, '[data-ws-problem-counts]').textContent.includes('۱۲'), 'the total is the real count');
+    const summary = q(h, '[data-ws-problems-summary]');
+    assert.strictEqual(summary.hidden, false, 'the summary states how many there are');
+    assert.ok(summary.textContent.includes('۱۲'), 'with the same number as the counters');
     const toggle = q(h, '[data-ws-problems-toggle]');
-    assert.strictEqual(toggle.hidden, false, 'a long list offers the show-all control');
-    assert.ok(toggle.textContent.includes('نمایش همهٔ'), 'the control says what it will show: ' + toggle.textContent);
+    assert.strictEqual(toggle.hidden, false, 'a long list offers the show-more control');
+    assert.ok(toggle.textContent.includes('۱۰'), 'the control offers ten rows: ' + toggle.textContent);
     assert.strictEqual(list.dataset.collapsed, 'true', 'and the list starts folded');
-    assert.strictEqual(list.querySelectorAll('li').length, 9, 'every problem is in the list, not just the visible ones');
+    assert.strictEqual(list.querySelectorAll('li').length, 12, 'every problem is in the list, not just the visible ones');
     toggle.click();
     assert.strictEqual(list.dataset.collapsed, 'false', 'pressing it opens the list');
     assert.strictEqual(toggle.getAttribute('aria-expanded'), 'true', 'and says so to assistive tech');

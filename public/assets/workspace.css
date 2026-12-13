@@ -618,12 +618,17 @@ body.is-panel.ws-typing .ws-sidebar,body.is-panel.ws-typing .ws-bottom{padding-b
 /* The runtime line names the interpreter, then lists the libraries as items:
    each package is its own chip with the name and the version in two columns,
    instead of one sentence joined by pipes. */
-.ws-runtime{margin:0;padding:.35rem .6rem;border:1px solid var(--ws-line);border-radius:6px;background:var(--ws-sunken);color:var(--ws-muted);font:0.9375rem/1.7 var(--ws-font-ui);display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;overflow-wrap:anywhere;max-height:6.5rem;overflow:auto;scrollbar-width:thin}
-.ws-runtime__python{flex:0 0 auto;font:600 0.9375rem/1.6 var(--ws-font-code);direction:ltr;color:var(--ws-text-2)}
-.ws-runtime__packages{display:flex;flex-wrap:wrap;gap:.3rem;list-style:none;margin:0;padding:0;min-width:0}
-.ws-runtime__package{display:inline-flex;align-items:baseline;gap:.35rem;padding:.05rem .5rem;border:1px solid var(--ws-line);border-radius:999px;background:var(--ws-surface);line-height:1.6;max-width:100%}
-.ws-runtime__name{font:500 0.9375rem/1.6 var(--ws-font-code);direction:ltr;color:var(--ws-text-2);overflow-wrap:anywhere}
-.ws-runtime__version{font:400 0.9375rem/1.6 var(--ws-font-code);direction:ltr;color:var(--ws-muted)}
+/* The interpreter and its libraries read left to right, like the code they
+   describe: the label sits at the left edge and the packages fill a grid five
+   to a row, each a rounded rectangle rather than a pill. */
+.ws-runtime{margin:0;padding:.45rem .65rem;border:1px solid var(--ws-line);border-radius:8px;background:var(--ws-sunken);color:var(--ws-muted);font:0.9375rem/1.7 var(--ws-font-ui);display:flex;flex-direction:column;align-items:stretch;gap:.5rem;overflow-wrap:anywhere;max-height:9rem;overflow:auto;scrollbar-width:thin;direction:ltr;text-align:left}
+.ws-runtime__python{align-self:flex-start;font:600 0.9375rem/1.6 var(--ws-font-code);direction:ltr;color:var(--ws-text-2)}
+.ws-runtime__packages{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:.45rem .55rem;list-style:none;margin:0;padding:0;min-width:0}
+.ws-runtime__package{display:flex;align-items:baseline;justify-content:space-between;gap:.5rem;min-width:0;padding:.35rem .6rem;border:1px solid var(--ws-line);border-radius:8px;background:var(--ws-surface);line-height:1.6}
+.ws-runtime__name{font:500 0.9375rem/1.6 var(--ws-font-code);direction:ltr;color:var(--ws-text-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.ws-runtime__version{flex:0 0 auto;font:400 0.9375rem/1.6 var(--ws-font-code);direction:ltr;color:var(--ws-muted)}
+@media (max-width:1100px){.ws-runtime__packages{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:600px){.ws-runtime__packages{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .ws-runtime[data-state=ready]{color:var(--ws-ok)}
 .ws-runtime[data-state=offline]{color:#6B4C00;border-color:var(--ws-accent-line);background:var(--ws-accent-soft)}
 .ws-subtabs{display:flex;gap:.2rem;border-bottom:1px solid var(--ws-line)}
@@ -678,6 +683,7 @@ body.is-panel.ws-typing .ws-sidebar,body.is-panel.ws-typing .ws-bottom{padding-b
    that leaves thirty frames is readable before any list is expanded. The list
    itself can collapse to its first rows and open on request. */
 .ws-problems__head{display:flex;align-items:center;justify-content:space-between;gap:var(--ws-space-2);flex-wrap:wrap;padding:var(--ws-space-2) var(--ws-space-3);border:1px solid var(--ws-line);border-radius:8px;background:var(--ws-sunken)}
+.ws-problems__head[hidden],.ws-problems__summary[hidden]{display:none}
 .ws-problems__counts{list-style:none;margin:0;padding:0;display:flex;align-items:center;flex-wrap:wrap;gap:.4rem}
 .ws-problem-count{display:inline-flex;align-items:center;gap:.35rem;padding:.15rem .6rem;border:1px solid var(--ws-line);border-radius:999px;background:var(--ws-surface);color:var(--ws-text-2);font-size:0.875rem;line-height:1.7}
 .ws-problem-count[data-severity=error]{color:var(--ws-danger);border-color:var(--ws-danger-line);background:var(--ws-danger-soft)}
@@ -689,7 +695,7 @@ body.is-panel.ws-typing .ws-sidebar,body.is-panel.ws-typing .ws-bottom{padding-b
 /* Collapsed shows the first six rows; the toggle opens the rest. The number is
    the same one the script uses for PROBLEM_PREVIEW, so the button and the list
    cannot disagree about what "all" means. */
-.ws-problems[data-collapsed=true] li:nth-child(n+7){display:none}
+.ws-problems[data-collapsed=true] li:nth-child(n+11){display:none}
 .ws-problems{list-style:none;margin:0;padding:0;display:grid;gap:.15rem;overflow:auto}
 .ws-problem{display:flex;align-items:flex-start;gap:.55rem;width:100%;padding:.35rem .5rem;border:1px solid transparent;border-radius:6px;background:transparent;color:var(--ws-text-2);font:inherit;font-size:0.875rem;text-align:start;cursor:default}
 button.ws-problem{cursor:pointer}
@@ -721,7 +727,7 @@ button.ws-problem:hover,button.ws-problem:focus-visible{background:var(--ws-seco
 .ws-versions-status{margin:0;font-size:.9375rem;line-height:1.7;color:var(--ws-muted);flex:1 1 12rem;min-height:1.4em}
 .ws-versions-status[data-state=error]{color:var(--ws-danger)}
 .ws-versions-status[data-state=loading]::before{content:'';display:inline-block;width:.6em;height:.6em;margin-inline-end:.45em;border-radius:50%;border:2px solid var(--ws-line-strong);border-top-color:var(--ws-primary);animation:ws-spin .8s linear infinite;vertical-align:-1px}
-.ws-versions__body{display:grid;grid-template-columns:minmax(15rem,19rem) minmax(0,1fr);gap:.9rem;min-height:0;align-items:start}
+.ws-versions__body{display:grid;grid-template-columns:minmax(16rem,20.5rem) minmax(0,1fr);gap:.9rem;min-height:0;align-items:start}
 .ws-history-tabs{display:inline-flex;gap:.25rem;padding:.25rem;border:1px solid var(--ws-line);border-radius:10px;background:var(--ws-sunken);align-self:flex-start;max-width:100%;overflow:auto;scrollbar-width:thin}
 .ws-history-tab{min-height:40px;padding:.35rem 1rem;border:1px solid transparent;border-radius:7px;background:transparent;color:var(--ws-text-2);font:inherit;font-size:1rem;font-weight:600;cursor:pointer;white-space:nowrap;transition:background-color .14s ease,color .14s ease,border-color .14s ease}
 .ws-history-tab:hover{background:var(--ws-secondary-soft);color:var(--ws-text)}
@@ -887,12 +893,11 @@ body.nv-js.is-panel .ws-toolbar .nv-select__caret svg{width:14px;height:14px}
 /* The version list is a list: no rail, no dots, no connecting line. Rows are
    separated by one hairline and the selected row is marked by its own surface,
    so the decoration is gone and the information stays. */
-.ws-timeline{list-style:none;margin:0;padding:0;display:grid;gap:0;overflow:visible;scrollbar-width:thin}
+.ws-timeline{list-style:none;margin:0;margin-inline-start:var(--ws-space-2);padding:0;display:grid;gap:.5rem;overflow:visible;scrollbar-width:thin}
 .ws-timeline-item{margin:0}
-.ws-timeline-button{display:grid;gap:.25rem;width:100%;text-align:start;background:transparent;border:0;border-bottom:1px solid var(--ws-line);padding:.6rem .35rem;cursor:pointer;font:inherit;min-height:56px;color:var(--ws-text-2);transition:background-color .14s ease}
-.ws-timeline-item:first-child .ws-timeline-button{border-top:1px solid var(--ws-line)}
-.ws-timeline-button:hover{background:var(--ws-sunken)}
-.ws-timeline-button[aria-pressed=true]{background:var(--ws-primary-soft)}
+.ws-timeline-button{display:grid;gap:.25rem;width:100%;text-align:start;background:var(--ws-surface);border:1px solid var(--ws-line);border-radius:10px;padding:.65rem .8rem;cursor:pointer;font:inherit;min-height:60px;color:var(--ws-text-2);box-shadow:var(--ws-shadow-1);transition:border-color .14s ease,background-color .14s ease,box-shadow .14s ease}
+.ws-timeline-button:hover{border-color:var(--ws-line-strong);background:var(--ws-sunken)}
+.ws-timeline-button[aria-pressed=true]{border-color:var(--ws-primary-line);background:var(--ws-primary-soft);box-shadow:0 0 0 2px var(--ws-primary-soft)}
 .ws-timeline-button:focus-visible{outline:2px solid var(--ws-primary);outline-offset:-2px}
 .ws-timeline-head{display:flex;align-items:center;gap:.45rem;flex-wrap:wrap}
 .ws-timeline-head strong{font-size:1.0625rem;font-weight:600;color:var(--ws-text)}
@@ -1050,8 +1055,10 @@ body.nv-js.is-panel .ws-toolbar .nv-select__caret svg{width:14px;height:14px}
 /* A label a screen reader reads and the eye does not: the field explains
    itself through its placeholder, so a caption above it only costs a row. */
 .ws-visually-hidden{position:absolute;width:1px;height:1px;margin:-1px;padding:0;border:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-.ws-dataset-search input{width:100%;padding:.7rem .9rem;border:0;border-radius:8px;background:var(--ws-surface);color:var(--ws-text);font:inherit;font-size:1rem;min-height:48px}
-.ws-dataset-search input:focus-visible{outline:2px solid var(--ws-primary);outline-offset:1px}
+.ws-dataset-field{position:relative;display:flex;flex:1 1 auto;min-width:0}
+.ws-dataset-search input{width:100%;padding:.7rem 2.4rem .7rem .9rem;border:1px solid var(--ws-line-strong);border-radius:8px;background:var(--ws-surface);color:var(--ws-text);font:inherit;font-size:1rem;min-height:48px;text-align:start}
+.ws-dataset-search input:focus-visible{outline:2px solid var(--ws-primary);outline-offset:1px;border-color:var(--ws-primary-line)}
+.ws-dataset-search input::placeholder{text-align:start;color:var(--ws-muted);opacity:1}
 .ws-dataset-search input[type=search]::-webkit-search-cancel-button{display:none}
 .ws-dataset-search input[type=search]{-webkit-appearance:none;appearance:none}
 .ws-dataset-more{display:flex;justify-content:center;margin-block:.6rem}
@@ -1062,11 +1069,12 @@ body.nv-js.is-panel .ws-toolbar .nv-select__caret svg{width:14px;height:14px}
    carries the limits, the licence note and how to use the files. */
 .ws-dataset-guide{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;padding:.7rem 1.1rem;border:1px solid var(--ws-line-strong);border-radius:10px;background:var(--ws-surface);color:var(--ws-primary);font-size:1rem;font-weight:600;text-decoration:none;white-space:nowrap}
 .ws-dataset-guide:hover{background:var(--ws-primary-soft);border-color:var(--ws-primary)}
-/* Clearing sits beside the field it clears, at the same height, and only while
-   there is something to clear. */
-.ws-dataset-clear{display:inline-grid;place-items:center;flex:0 0 auto;width:48px;height:48px;min-height:48px;padding:0;border:1px solid var(--ws-line-strong);border-radius:8px;background:var(--ws-surface);color:var(--ws-muted);cursor:pointer;align-self:end}
+/* Clearing sits inside the field it clears: a borderless × in the brand purple,
+   only while there is something to clear. */
+.ws-dataset-clear{position:absolute;inset-inline-end:.45rem;top:50%;translate:0 -50%;display:inline-grid;place-items:center;width:30px;height:30px;padding:0;border:0;border-radius:50%;background:transparent;color:var(--ws-primary);cursor:pointer}
 .ws-dataset-clear[hidden]{display:none}
-.ws-dataset-clear:hover{background:var(--ws-danger-soft);border-color:var(--ws-danger-line);color:var(--ws-danger)}
+.ws-dataset-clear:hover{background:var(--ws-primary-soft);color:var(--ws-primary-strong)}
+.ws-dataset-clear:focus-visible{outline:2px solid var(--ws-primary);outline-offset:1px}
 .ws-dataset-tags{display:flex;flex-wrap:wrap;gap:.45rem}
 /* One chip shape for the library's source, format, size, licence and access
    labels. The colour is carried by the tone, not by a raw default-looking span.
@@ -1698,7 +1706,7 @@ body.nv-js.is-panel .ws-toolbar .nv-select__caret svg{width:14px;height:14px}
 .ws-plot-card-button{display:block;width:100%;padding:0;border:0;background:transparent;cursor:zoom-in}
 .ws-plot-card-button img{display:block;width:100%;height:auto}
 .ws-plot-grid figcaption .ws-plot-zoom{border:0;background:transparent;cursor:pointer;font:inherit;font-size:0.875rem;padding:0}
-.ws-problems__summary{margin:0 0 var(--ws-space-2);padding:var(--ws-space-2) var(--ws-space-3);border:1px solid var(--ws-line);border-radius:var(--ws-radius-sm);background:var(--ws-sunken);font-size:0.875rem;color:var(--ws-text-2)}
+.ws-problems__summary{margin:0 0 var(--ws-space-1);padding:0 var(--ws-space-1);border:0;background:transparent;font-size:0.9375rem;color:var(--ws-muted)}
 /* A notebook file opened in the text editor: the bar states what the file is
    and offers the two real actions that connect it to the notebook surface. */
 .ws-ipynb-bar{display:flex;align-items:center;justify-content:space-between;gap:var(--ws-space-3);flex-wrap:wrap;padding:.5rem var(--ws-space-3);border-bottom:1px solid var(--ws-accent-line);background:var(--ws-accent-soft);color:#5A3F00;font-size:0.875rem;line-height:1.8}
