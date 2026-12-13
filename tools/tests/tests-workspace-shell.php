@@ -703,7 +703,8 @@ foreach ($widths as $width) {
     ok(effective($rules, '.ws-nb-cells>*', 'flex', $width) === '0 0 auto',
         "{$width}px: a cell keeps its own height instead of being squeezed");
     $source = effective($rules, '.ws-nb-source', 'max-height', $width) ?? '';
-    ok(str_ends_with($source, 'vh') || px($source) !== null,
+    // A bound may be a fluid clamp; what matters is that a bound exists.
+    ok(str_ends_with($source, 'vh') || px($source) !== null || str_starts_with($source, 'min('),
         "{$width}px: a long cell is bounded ({$source})");
     ok(effective($rules, '.ws-nb-source', 'resize', $width) === 'vertical',
         "{$width}px: the reader can still enlarge a cell by hand");

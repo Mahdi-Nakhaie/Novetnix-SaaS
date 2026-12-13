@@ -334,6 +334,12 @@ async function test(name, fn) {
     assert.ok(problems.includes('main.py:2'), 'the failing line is named: ' + problems.slice(0, 80));
     const row = h.hook('problems').querySelector('.ws-problem');
     assert.ok(row, 'the entry is clickable, so it can be jumped to');
+    // The kind and the location are the title; the message under it is the
+    // explanation, and the two sit in one group instead of at opposite ends.
+    const title = row.querySelector('.ws-problem__title');
+    assert.ok(title && title.textContent.includes('خطا'), 'the row names what failed: ' + (title ? title.textContent : 'no title'));
+    assert.ok(title.textContent.includes('main.py:2'), 'and where, beside the kind');
+    assert.ok(row.querySelector('.ws-problem__body .ws-problem__text'), 'the explanation is grouped under the title');
     row.click();
     assert.strictEqual(h.hook('code').selectionStart, "print('a')\n".length, 'the caret moved to the reported line');
   });

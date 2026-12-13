@@ -226,6 +226,12 @@ foreach ($widths as $w) {
     ok($input >= 44, "{$w}px: the dataset search field is a touch target ({$input}px)");
     $problem = $font($rules, '.ws-problem__text', $w);
     ok($problem >= 14, "{$w}px: a problem line is at least 14px ({$problem}px)");
+    $step = $font($rules, '.ws-step__detail', $w);
+    ok($step >= 14, "{$w}px: an evaluation detail is at least 14px ({$step}px)");
+    if ($w <= 900) {
+        $evalName = $font($rules, '.ws-step__name', $w);
+        ok($evalName >= 16, "{$w}px: a criterion's name is a heading, not a caption ({$evalName}px)");
+    }
     $description = $font($rules, '.ws-dataset-description', $w);
     ok($description >= 14, "{$w}px: a dataset description is at least 14px ({$description}px)");
 }
@@ -411,8 +417,28 @@ ok(effective($rules,'.ws-status-hint','display',390)==='none','a phone hides a k
 ok(str_contains((string)effective($rules,'.ws-runbar','grid-template-columns',390),'repeat(2'),
     'a phone lays the run bar out in two columns, so both actions are full size');
 ok(effective($rules,'.ws-runbar','overflow-x',390)!=='auto','and no action hides behind a sideways scroll');
-ok(effective($rules,'.ws-guide','overflow',390)==='auto','the project guide scrolls inside its own box');
-ok(str_contains((string)effective($rules,'.ws-guide','max-height',390),'26vh'),'and keeps a short box, so the cells keep the rest of the screen');
+// The guide is a sheet on a phone: the closed row costs one line, and the open
+// body takes its own screen instead of stacking a second scroller over the
+// cells. The column therefore keeps its full height whatever the guide does.
+ok(effective($rules,'.ws-guide','overflow',390)==='visible','the closed guide is a row, not a box of its own');
+ok(effective($rules,'.ws-guide[open]','position',390)==='fixed','opening it raises a sheet instead of squeezing the cells');
+ok(str_contains((string)effective($rules,'.ws-guide[open]','max-height',390),'72dvh'),'the sheet is bounded by the screen, with a vh fallback');
+ok(effective($rules,'.ws-guide[open]','overflow',390)==='auto','its body scrolls to the end');
+ok(effective($rules,'.ws-guide[open]','position',1440)===null,'the desktop guide stays in its own column');
+
+// While the keyboard is open the run bar and the guide give their height to the
+// code; the project row and the rail do too, so a phone still shows lines.
+foreach (['.ws-runbar','.ws-guide','.ws-activity','.ws-project'] as $chrome) {
+    ok(str_contains($css, 'body.is-panel.ws-typing '.$chrome),
+        'a phone keyboard takes the '.$chrome.' out of the code pane');
+}
+
+// The two bands above the code are the editor's surface, not stacked grey
+// strips, and the tab strip belongs to the same surface as the toolbar.
+ok(str_contains((string)effective($rules,'.ws-activity','background',390),'--ws-surface'),
+    'the rail is drawn on the editor surface instead of a grey band');
+ok(str_contains((string)effective($rules,'.ws-tabstrip','background',390),'--ws-surface'),
+    'and so is the tab strip');
 
 echo "\nthe top bar keeps two rows and its controls fit the width\n";
 {
@@ -471,7 +497,7 @@ echo "\nreading surfaces keep their own scroller\n";
     ok(str_contains($css,'.ws-main[data-ws-mode=notebook] .ws-notebook{min-height:0;flex:1 1 auto}'),
         'the notebook fills the column instead of claiming a floor taller than it');
     ok(str_contains((string)@file_get_contents(ROOT.'/public/assets/workspace.js'),"touchPan"),'a touch pan scrolls the code or a notebook instead of selecting text');
-    ok(str_contains((string)@file_get_contents(ROOT.'/public/assets/workspace.js'),'Math.abs(dy) <= Math.abs(dx)'),'a sideways drag is still left to the browser for selection');
+    ok(str_contains((string)@file_get_contents(ROOT.'/public/assets/workspace.js'),'Math.abs(dy) < Math.abs(dx) * 0.85'),'a clearly sideways drag is still left to the browser for selection');
     $js=(string)@file_get_contents(ROOT.'/public/assets/workspace.js');
     ok(str_contains($js,'function keepCaretInView()'),'typing keeps the caret row inside the frame');
     ok(str_contains($js,'keepCaretInView(); });'),'and the input handler calls it');

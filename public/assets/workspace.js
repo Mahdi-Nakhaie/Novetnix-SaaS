@@ -3943,10 +3943,19 @@
       row.dataset.severity = problem.severity || 'error';
       const icon = document.createElement('span'); icon.className = 'ws-problem__icon'; icon.setAttribute('aria-hidden', 'true');
       icon.textContent = problem.severity === 'warning' ? '!' : problem.severity === 'info' ? 'i' : '×';
-      const text = document.createElement('span'); text.className = 'ws-problem__text'; text.textContent = problem.text;
+      // A problem reads as a title and its explanation in one group: the kind
+      // and the location name what failed, the message says why. Splitting them
+      // across the row made a reader pair them up by eye.
+      const body = document.createElement('span'); body.className = 'ws-problem__body';
+      const title = document.createElement('span'); title.className = 'ws-problem__title';
+      const kind = document.createElement('span'); kind.className = 'ws-problem__kind';
+      kind.textContent = problem.severity === 'warning' ? 'هشدار' : problem.severity === 'info' ? 'اطلاع' : 'خطا';
       const where = document.createElement('span'); where.className = 'ws-problem__where';
       where.textContent = problem.file + ':' + problem.line;
-      row.append(icon, text, where);
+      title.append(kind, where);
+      const text = document.createElement('span'); text.className = 'ws-problem__text'; text.textContent = problem.text;
+      body.append(title, text);
+      row.append(icon, body);
       // A frame in a file this project holds opens that file at that line; a
       // sandbox frame has nowhere to jump and is shown as plain text.
       const target = files[problem.file] ? problem.file : Object.keys(files).find(name => name.endsWith('/' + problem.file));
@@ -4325,7 +4334,13 @@
     if (typing) document.body.style.setProperty('--ws-visible', Math.round(view.height) + 'px');
     else document.body.style.removeProperty('--ws-visible');
   }
-  window.visualViewport?.addEventListener('resize', () => { syncVisibleHeight(); editorPainted(); }, {passive: true});
+  window.visualViewport?.addEventListener('resize', () => {
+    syncVisibleHeight();
+    editorPainted();
+    // The keyboard just took a share of the screen; the row being typed must
+    // still be inside the frame, not behind the keys.
+    keepCaretInView();
+  }, {passive: true});
   syncVisibleHeight();
   /* A touch drag that starts inside a text field belongs to the reader's
      scrolling, not to the browser's caret: a phone has no scrollbar to grab, and
@@ -4351,8 +4366,11 @@
     const dx = touch.clientX - touchPan.x;
     const dy = touch.clientY - touchPan.y;
     if (!touchPan.active) {
-      // A pan is vertical; a sideways drag is a text selection and stays native.
-      if (Math.abs(dy) < 8 || Math.abs(dy) <= Math.abs(dx)) return;
+      // A pan is a mostly vertical drag; a clearly sideways drag is a text
+      // selection and stays native. The threshold is small and the ratio loose
+      // because a thumb rarely travels straight: an angled swipe that leaned
+      // 15% sideways used to be read as a selection, so the frame never moved.
+      if (Math.abs(dy) < 6 || Math.abs(dy) < Math.abs(dx) * 0.85) return;
       touchPan.active = true;
     }
     if (event.cancelable) event.preventDefault();
