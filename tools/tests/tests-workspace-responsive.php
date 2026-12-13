@@ -359,6 +359,16 @@ echo "\nthe frame ends where the visible screen ends\n";
     ok(str_contains($css,'body.is-panel.ws-typing .panel-body:has(> .ws-shell){height:var(--ws-visible,100dvh)}'),
         'an open phone keyboard shortens the frame to the height the keys leave');
     ok(str_contains($css,'body.is-panel.ws-typing .ws-mobilebar{display:none}'),'and the bar steps aside while the reader types');
+    // The base rule used to sit after the 900px block, so its display:none beat
+    // the block's display:flex and the bar never appeared while the shell still
+    // reserved its height. The order is the fix; this pins it.
+    $baseAt = strpos($css, '.ws-mobilebar{display:none');
+    $mobileAt = strpos($css, '@media(max-width:900px){' . "\n  /* One bar height");
+    ok($baseAt !== false && $mobileAt !== false && $baseAt < $mobileAt,
+        'the bar is declared before the phone block, so display:flex wins there');
+    ok(str_contains($css, '.ws-mobilebar{display:flex}'), 'and the phone block does show it');
+    ok(str_contains((string)effective($rules, '.ws-mobilebar', 'min-height', 390), 'var(--ws-bar'),
+        'the bar is exactly as tall as the space the shell reserves for it');
     ok(str_contains($css,'overscroll-behavior:none'),'the frame never chains its scroll to the page behind it');
     ok(str_contains((string)@file_get_contents(ROOT.'/public/assets/workspace.js'),'visualViewport'),
         'the script publishes the visible height the keyboard leaves');
@@ -395,16 +405,21 @@ foreach ([900,768,430,390,360] as $w) {
 ok(!str_contains($css,'min-height:240px'),'the 240px editor floor that pushed the run bar out of frame is gone');
 ok(str_contains($css,'.ws-runbar{'),'the run bar is still on the page');
 ok(effective($rules,'.ws-status-hint','display',390)==='none','a phone hides a keyboard-shortcut hint it cannot use');
-ok(str_contains((string)effective($rules,'.ws-runbar','overflow-x',390),'auto'),'a narrow run bar scrolls sideways instead of wrapping higher');
+// The run bar wraps on a phone: a sideways scroller hid «ارزیابی چالش» and
+// «بازخوانی از سرور» behind a gesture, and the brief asks for both to stay on
+// screen.
+ok(effective($rules,'.ws-runbar','flex-wrap',390)==='wrap','a phone wraps the run bar so both actions stay on screen');
+ok(effective($rules,'.ws-runbar','overflow-x',390)!=='auto','and no longer hides an action behind a sideways scroll');
 ok(effective($rules,'.ws-guide','overflow',390)==='auto','the project guide scrolls inside its own box');
 ok(str_contains((string)effective($rules,'.ws-guide','max-height',390),'13.5rem'),'and cannot push the editor out of the frame');
 
 echo "\nthe top bar keeps two rows and its controls fit the width\n";
 {
-    ok(effective($rules,'.ws-project','order',390)==='3','the project moves under the identity row');
-    ok(effective($rules,'.ws-project','flex',390)==='1 1 auto','and shares that row instead of claiming one of its own');
+    ok(effective($rules,'.ws-project','order',390)==='4','the project takes its own row under the bar');
+    ok(effective($rules,'.ws-project','flex',390)==='1 1 100%','and spans it instead of sharing it with the actions');
+    ok(str_contains((string)effective($rules,'.ws-project','justify-content',390),'center'),'the project identity is centred');
     ok(str_contains((string)effective($rules,'.ws-statusbar__sync','max-width',390),'vw'),'the save state sits in the one status row, at a bounded width');
-    ok(effective($rules,'.ws-project__label','display',390)==='none','the label above the project name is dropped on a phone');
+    ok(effective($rules,'.ws-project__label','display',390)==='inline','the label sits beside the project name, as the reader asked');
     ok(effective($rules,'.ws-topbar__actions .ws-icon-btn__text','display',390)==='none','the action labels are dropped for their icons');
     ok(effective($rules,'.ws-topbar__actions .ws-icon-btn','width',390)==='42px','so every action can be a touch target');
     ok(effective($rules,'.ws-sidebar .ws-tree-search input','min-height',390)==='44px','the file search is a touch target too');

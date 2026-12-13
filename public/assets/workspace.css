@@ -1056,7 +1056,7 @@ body.nv-js.is-panel .ws-toolbar .nv-select__caret svg{width:14px;height:14px}
    itself through its placeholder, so a caption above it only costs a row. */
 .ws-visually-hidden{position:absolute;width:1px;height:1px;margin:-1px;padding:0;border:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .ws-dataset-field{position:relative;display:flex;flex:1 1 auto;min-width:0}
-.ws-dataset-search input{width:100%;padding:.7rem 2.4rem .7rem .9rem;border:1px solid var(--ws-line-strong);border-radius:8px;background:var(--ws-surface);color:var(--ws-text);font:inherit;font-size:1rem;min-height:48px;text-align:start}
+.ws-dataset-search input{width:100%;padding-block:.7rem;padding-inline-start:2.4rem;padding-inline-end:.9rem;border:1px solid var(--ws-line-strong);border-radius:8px;background:var(--ws-surface);color:var(--ws-text);font:inherit;font-size:1rem;min-height:48px;text-align:start}
 .ws-dataset-search input:focus-visible{outline:2px solid var(--ws-primary);outline-offset:1px;border-color:var(--ws-primary-line)}
 .ws-dataset-search input::placeholder{text-align:start;color:var(--ws-muted);opacity:1}
 .ws-dataset-search input[type=search]::-webkit-search-cancel-button{display:none}
@@ -1071,7 +1071,9 @@ body.nv-js.is-panel .ws-toolbar .nv-select__caret svg{width:14px;height:14px}
 .ws-dataset-guide:hover{background:var(--ws-primary-soft);border-color:var(--ws-primary)}
 /* Clearing sits inside the field it clears: a borderless × in the brand purple,
    only while there is something to clear. */
-.ws-dataset-clear{position:absolute;inset-inline-end:.45rem;top:50%;translate:0 -50%;display:inline-grid;place-items:center;width:30px;height:30px;padding:0;border:0;border-radius:50%;background:transparent;color:var(--ws-primary);cursor:pointer}
+/* The × sits at the reading start — the right edge in this direction — on
+   every screen, not only on a phone. */
+.ws-dataset-clear{position:absolute;inset-inline-start:.45rem;top:50%;translate:0 -50%;display:inline-grid;place-items:center;width:30px;height:30px;padding:0;border:0;border-radius:50%;background:transparent;color:var(--ws-primary);cursor:pointer}
 .ws-dataset-clear[hidden]{display:none}
 .ws-dataset-clear:hover{background:var(--ws-primary-soft);color:var(--ws-primary-strong)}
 .ws-dataset-clear:focus-visible{outline:2px solid var(--ws-primary);outline-offset:1px}
@@ -1169,6 +1171,16 @@ body.nv-js.is-panel .ws-toolbar .nv-select__caret svg{width:14px;height:14px}
   .ws-ide[data-sidebar=closed]>.ws-sidebar{display:none}
   .ws-icon-btn__text{display:inline}
 }
+/* The phone's own navigation. It is declared before the 900px block so the
+   block's `display:flex` wins: a base rule placed after a media query with the
+   same selector would override it, which is what left the bar invisible on a
+   phone while the shell still reserved its height. */
+.ws-mobilebar{display:none;position:fixed;inset-inline:0;bottom:0;z-index:45;justify-content:space-around;align-items:stretch;gap:2px;min-height:var(--ws-bar,62px);padding:var(--ws-space-1) var(--ws-space-2) calc(var(--ws-space-1) + env(safe-area-inset-bottom));background:var(--ws-surface);border-top:1px solid var(--ws-line);box-shadow:0 -6px 18px -14px #28123E}
+.ws-mobilebar button{flex:1;display:grid;justify-items:center;align-content:center;gap:2px;padding:var(--ws-space-1) 2px;border:0;border-radius:var(--ws-radius-sm);background:transparent;color:var(--ws-muted);font:inherit;font-size:0.875rem;cursor:pointer;min-height:44px}
+.ws-mobilebar button:hover{background:var(--ws-secondary-soft);color:var(--ws-text-2)}
+.ws-mobilebar button[aria-pressed=true]{background:var(--ws-primary-soft);color:var(--ws-primary-strong);font-weight:700}
+.ws-mobilebar .ws-icon{font-size:1rem;display:inline-flex;align-items:center;justify-content:center}
+.ws-mobilebar .ws-icon svg{width:20px;height:20px}
 @media(max-width:900px){
   /* One bar height for everything that has to clear the mobile navigation: the
      workbench's bottom margin, the explorer's last row and the dock's own feet
@@ -1216,10 +1228,6 @@ body.nv-js.is-panel .ws-toolbar .nv-select__caret svg{width:14px;height:14px}
   .ws-mobilebar{display:flex}
   .ws-shell[data-mobile=explorer] .ws-main{display:none}
 }
-.ws-mobilebar{display:none;position:fixed;inset-inline:0;bottom:0;z-index:45;justify-content:space-around;gap:2px;padding:var(--ws-space-1) var(--ws-space-2) calc(var(--ws-space-1) + env(safe-area-inset-bottom));background:var(--ws-surface);border-top:1px solid var(--ws-line);box-shadow:0 -6px 18px -14px #28123E}
-.ws-mobilebar button{flex:1;display:grid;justify-items:center;gap:1px;padding:var(--ws-space-1) 2px;border:0;border-radius:var(--ws-radius-sm);background:transparent;color:var(--ws-muted);font:inherit;font-size:0.875rem;cursor:pointer;min-height:46px}
-.ws-mobilebar button[aria-pressed=true]{background:var(--ws-primary-soft);color:var(--ws-primary-strong);font-weight:700}
-.ws-mobilebar .ws-icon{font-size:1rem}
 @media(max-width:760px){
   /* The top bar and the workbench touch: a gap there read as white space
      between two halves of one screen. */
@@ -1729,3 +1737,89 @@ body.nv-js.is-panel .ws-toolbar .nv-select__caret svg{width:14px;height:14px}
 .ws-tree-search__clear{position:absolute;inset-inline-end:.35rem;display:grid;place-items:center;width:24px;height:24px;padding:0;border:0;border-radius:50%;background:transparent;color:var(--ws-muted);font:inherit;font-size:0.875rem;line-height:1;cursor:pointer}
 .ws-tree-search__clear:hover{background:var(--ws-secondary-soft);color:var(--ws-text)}
 .ws-tree-search__clear[hidden]{display:none}
+
+/* ---------------------------------------------------------------------------
+   Phone refinements (Task 01 mobile pass)
+   Everything below is scoped to ≤900px. The desktop rules above are untouched;
+   this block is the single place a phone-specific decision lives, so the same
+   surface is not restyled from three different media queries.
+   --------------------------------------------------------------------------- */
+@media (max-width:900px){
+  /* The top bar keeps the identity, then the actions, then the project on its
+     own centred row: the name is the one thing a reader checks first, and a
+     centred line under the icons is where the eye lands. */
+  .ws-topbar{justify-content:center;row-gap:.4rem}
+  .ws-brand{margin-inline-end:auto}
+  .ws-project{order:4;flex:1 1 100%;justify-content:center;text-align:center;gap:.4rem;min-height:0;padding-block:2px 4px}
+  .ws-project__label{display:inline;font-size:0.9375rem}
+  .ws-project__name{max-width:100%;text-align:center}
+
+  /* The workbench sits flush: no gap above it and none below, so the editor
+     starts right under the bar and ends right above the phone's own bar. */
+  .ws-ide{margin-block-start:0;margin-block-end:var(--ws-bar)}
+  .ws-shell{padding-block:0}
+
+  /* The mobile bar: one row of real icons with their labels under them. */
+  .ws-mobilebar__label{font-size:0.9375rem;line-height:1.3}
+
+  /* Notebook (Jupyter) tools: the run group and the cell group share one
+     centred row each, at a real touch size, instead of hugging opposite ends. */
+  .ws-nb-head{flex-direction:column;align-items:center;text-align:center;gap:.5rem;padding-block:var(--ws-space-2)}
+  .ws-nb-side{justify-content:center;width:100%}
+  .ws-nb-title{flex:1 1 100%;text-align:center}
+  .ws-nb-toolbar{justify-content:center;gap:.45rem;padding-block:var(--ws-space-2)}
+  .ws-nb-toolbar__group{justify-content:center}
+  .ws-nb-toolbar__group--tools{margin-inline-start:0}
+  .ws-nb-toolbar .ws-tool{min-height:44px}
+  .ws-nb-toolbar .ws-tool--icon{width:44px;height:44px;min-height:44px}
+  .ws-nb-save{text-align:center;max-width:none}
+
+  /* Terminal: the title first, then the session and the process state centred
+     under it, then the actions. The run control is an icon inside the field,
+     so the field keeps the whole width and the action is where the thumb is. */
+  .ws-termbar{flex-direction:column;align-items:center;text-align:center;gap:.45rem;padding:.55rem .7rem}
+  .ws-term-id{justify-content:center;width:100%}
+  .ws-term-id__text{align-items:center;text-align:center}
+  .ws-term-badge{order:2;justify-content:center}
+  .ws-term-meta-line{order:3;width:100%;justify-content:center}
+  .ws-term-actions{order:4;width:100%;justify-content:center;margin-inline-start:0;gap:.35rem}
+  .ws-term-actions .ws-tool{flex:1 1 auto;justify-content:center;min-height:40px}
+  .ws-term-form{position:relative;padding:.45rem .6rem}
+  .ws-term-form input{min-height:44px;font-size:16px;padding-inline-end:3.1rem}
+  .ws-pane--term .ws-term-run{position:absolute;inset-inline-end:.85rem;top:50%;translate:0 -50%;width:36px;height:36px;min-height:36px;padding:0;justify-content:center;border-radius:9px;flex:0 0 auto}
+  .ws-term-run__label{position:absolute;width:1px;height:1px;margin:-1px;padding:0;border:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+  .ws-term-run__icon{display:inline-flex;align-items:center;justify-content:center}
+
+  /* Output: the three actions share one row, inset from both edges. */
+  .ws-outbar{gap:.5rem;padding:.55rem .7rem}
+  .ws-outbar__actions{width:100%;flex-wrap:nowrap;gap:.4rem;margin-inline-start:0;padding-inline:.1rem}
+  .ws-outbar__actions .ws-tool{flex:1 1 0;min-width:0;justify-content:center;padding-inline:.35rem;font-size:0.9375rem;line-height:1.4;white-space:normal;text-align:center}
+
+  /* The run bar wraps instead of scrolling sideways, so «ارزیابی چالش» and
+     «بازخوانی از سرور» are on screen without a sideways gesture. */
+  .ws-runbar{flex-wrap:wrap;overflow-x:visible;gap:.4rem;padding:.5rem .7rem}
+  .ws-runbar .ws-tool{flex:1 1 auto;justify-content:center;min-height:40px}
+
+  /* Version history: the title and its description are centred, and the
+     refresh control takes the whole width under them with real padding. */
+  .ws-versions__head{flex-direction:column;align-items:center;text-align:center;gap:.55rem}
+  .ws-versions__title{justify-items:center;text-align:center}
+  .ws-versions__lead{text-align:center;max-width:48ch}
+  .ws-versions__tools{width:100%;justify-content:center}
+  .ws-versions__tools .ws-tool{width:100%;padding-block:.6rem;justify-content:center}
+
+  /* Dataset library: the title is centred, and the clear × sits at the right
+     edge inside the field (the reading start in this direction), with the text
+     kept clear of it. */
+  .ws-library-head{justify-content:center;text-align:center}
+  .ws-library-title{text-align:center}
+
+  /* Charts: the heading and its explanation are centred, and a chart fills the
+     card at 100% of its width so a small screen is not wasted. */
+  .ws-gallery__head{flex-direction:column;align-items:center;text-align:center;gap:.6rem}
+  .ws-gallery__title{text-align:center}
+  .ws-gallery__title h2{font-size:1.1875rem}
+  .ws-gallery__title p{text-align:center;margin-inline:auto;max-width:46ch;font-size:0.9375rem}
+  .ws-gallery__tools{width:100%;justify-content:center}
+  .ws-gallery-card img,.ws-gallery-card__file{width:100%}
+}

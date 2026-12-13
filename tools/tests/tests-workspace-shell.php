@@ -683,8 +683,12 @@ foreach (['add-code' => '+ سلول کد', 'add-markdown' => '+ سلول متن'
         "{$action} is a labelled button the reader can name ({$label})");
 }
 foreach ($widths as $width) {
-    ok(effective($rules, '.ws-nb-toolbar__group--tools', 'margin-inline-start', $width) === 'auto',
-        "{$width}px: the named buttons hold the reading end of the toolbar");
+    // On a phone the notebook's two groups share one centred row, because the
+    // screen cannot hold a bar with both ends used; above that the cell group
+    // holds the reading end.
+    $toolsMargin = effective($rules, '.ws-nb-toolbar__group--tools', 'margin-inline-start', $width);
+    ok($width <= 900 ? $toolsMargin === '0' : $toolsMargin === 'auto',
+        "{$width}px: the named buttons " . ($width <= 900 ? 'join the centred row' : 'hold the reading end') . " ({$toolsMargin})");
     // A wide cell output is reachable sideways, so the list scrolls on both
     // axes while it stays the only scroller in the notebook.
     ok(effective($rules, '.ws-nb-cells', 'overflow-y', $width) === 'auto'
