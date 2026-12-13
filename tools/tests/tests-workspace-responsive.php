@@ -170,7 +170,7 @@ $css = (string)file_get_contents(ROOT.'/public/assets/workspace.css');
 $rules = css_scan($css);
 $html = (string)@file_get_contents(ROOT.'/tools/tests/editor-fixture.html');
 
-$widths = [1920, 1440, 1366, 1024, 900, 768, 430, 390, 360];
+$widths = [1920, 1440, 1366, 1280, 1024, 900, 768, 430, 390, 360];
 $px = static function (?string $value): ?float {
     if ($value === null) return null;
     if (preg_match('~^(-?[0-9.]+)px$~', trim($value), $m)) return (float)$m[1];
