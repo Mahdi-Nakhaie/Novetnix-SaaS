@@ -304,7 +304,25 @@ ok(!preg_match('~<details[^>]*class="[^"]*ws-dataset~', $html), 'the dataset lib
 ok(substr_count($html, 'ws-library-title') === 1, 'the library title is printed once, not twice');
 ok(substr_count($html, '>کتابخانهٔ دیتاست<') === 1, 'and only one visible heading carries it');
 $titleRule = (string)effective($rules, '.ws-library-title', 'text-align', 1440);
-ok($titleRule === 'center', "the library title is centred ({$titleRule})");
+ok($titleRule === 'start', "the library title is right-aligned, above the search ({$titleRule})");
+$titleSize = px(effective($rules, '.ws-library-title', 'font-size', 1440)) ?? 0.0;
+ok($titleSize >= 21.0, "the library title is set a little larger than the panel type ({$titleSize}px)");
+$headPad = (string)effective($rules, '.ws-library-head', 'padding', 1440);
+ok(str_contains($headPad, 'var(--ws-space-4)'), "and the heading keeps space between itself and the search ({$headPad})");
+ok(!str_contains($html, 'ws-library-lead') && !str_contains($html, 'ws-dataset-hints'),
+    'no description and no source/format badges sit under the library title');
+ok(effective($rules, '.ws-dataset-search input', 'border', 1440) === '0',
+    'the search field draws no border of its own');
+ok(str_contains((string)effective($rules, '.ws-dataset-search input:focus-visible', 'outline', 1440), '2px'),
+    'and shows a ring only while it is focused');
+ok(effective($rules, '.ws-guide', 'flex', 1440) === '0 0 auto',
+    'the challenge guide keeps its own height when the dock opens or closes');
+ok(str_contains((string)effective($rules, '.ws-guide', 'max-height', 1440), '32vh'),
+    'its ceiling follows the screen, so a short window still leaves the editor room');
+ok(effective($rules, '.ws-statusbar__sync', 'text-overflow', 1440) === 'clip',
+    'the save badge shows its whole sentence instead of an ellipsis');
+ok(effective($rules, '.ws-statusbar__sync', 'flex', 1440) === '0 0 auto',
+    'and keeps its width when the file name beside it is long');
 
 // The dock's three sizes are row contracts, and they are desktop-only: on a
 // phone the sheet is already the full screen.
@@ -480,9 +498,9 @@ echo "\nthe status row fits the narrowest phone\n";
 {
     ok(effective($rules,'.ws-cursor','display',360)!=='none',
         '360px: the caret readout keeps its place on the row');
-    ok(str_contains((string)effective($rules,'.ws-statusbar__sync','max-width',500),'42vw'),
+    ok(str_contains((string)effective($rules,'.ws-statusbar__sync','max-width',500),'48vw'),
         'the save state is capped as a share of the screen');
-    ok(str_contains((string)effective($rules,'.ws-statusbar__sync','max-width',360),'38vw'),
+    ok(str_contains((string)effective($rules,'.ws-statusbar__sync','max-width',360),'44vw'),
         'and gives up more width on the narrowest phone');
     ok(str_contains((string)effective($rules,'.ws-statusbar__kernel','max-width',360),'26vw'),
         'so does the kernel state, so no readout has to be dropped');

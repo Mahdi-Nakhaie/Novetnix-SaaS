@@ -1566,7 +1566,9 @@
   function setSync(state, note) {
     const node = root.querySelector('[data-ws-sync]');
     if (!node) return;
-    const labels = {saved: 'ذخیره‌شده روی سرور', dirty: 'تغییرات ذخیره‌نشده — Ctrl/Cmd+S', conflict: 'تعارض نسخه — تغییرات این تب روی سرور نیست', offline: 'ارتباط قطع است — تغییرات این تب محفوظ است', error: 'آخرین ذخیره انجام نشد'};
+    // The shortcut has its own place next to the badge, so the dirty label no
+    // longer repeats it; the badge has to stay readable at a glance.
+    const labels = {saved: 'ذخیره‌شده روی سرور', dirty: 'ذخیره نشده', conflict: 'تعارض نسخه — تغییرات این تب روی سرور نیست', offline: 'ارتباط قطع است — تغییرات این تب محفوظ است', error: 'آخرین ذخیره انجام نشد'};
     node.dataset.state = state;
     node.textContent = labels[state] || '';
     node.title = note || '';
@@ -2505,17 +2507,25 @@
     state.imports.forEach(job => {
       const card = hfNode('article', ''); card.className = 'ws-dataset-import';
       const label = {downloading: 'در حال دریافت', succeeded: 'ذخیره و checksum تأیید شد', failed: 'ناموفق', cancelled: 'لغوشده'}[job.state] || job.state;
-      card.append(hfNode('p', job.dataset_id + ' · ' + label + ' · ' + job.completed_files.toLocaleString('fa-IR') + '/' + job.file_count.toLocaleString('fa-IR')));
-      card.append(hfNode('p', 'مجوز: ' + (Array.isArray(job.metadata.license) ? job.metadata.license.join('، ') : job.metadata.license || 'نامشخص')));
-      const source = hfNode('a', 'منبع دیتاست'); source.href = job.metadata.source; source.target = '_blank'; source.rel = 'noopener noreferrer'; card.append(source);
-      if (job.error) card.append(hfNode('p', job.error));
+      // The head states the dataset and its outcome; the rest of the card is
+      // one fact per line, so a reader can scan a list of imports.
+      const head = hfNode('div', ''); head.className = 'ws-dataset-import__head';
+      const id = hfNode('strong', job.dataset_id); id.className = 'ws-dataset-import__id'; id.dir = 'ltr';
+      const state = hfNode('span', label); state.className = 'ws-dataset-import__state'; state.dataset.state = job.state;
+      head.append(id, state); card.append(head);
+      const license = Array.isArray(job.metadata.license) ? job.metadata.license.join('، ') : job.metadata.license || 'نامشخص';
+      const meta = hfNode('p', 'مجوز: ' + license + ' · ' + job.completed_files.toLocaleString('fa-IR') + ' از ' + job.file_count.toLocaleString('fa-IR') + ' فایل');
+      meta.className = 'ws-dataset-import__meta'; card.append(meta);
+      const source = hfNode('a', 'منبع دیتاست'); source.className = 'ws-dataset-import__source'; source.href = job.metadata.source; source.target = '_blank'; source.rel = 'noopener noreferrer'; card.append(source);
+      if (job.error) { const error = hfNode('p', job.error); error.className = 'ws-dataset-import__error'; card.append(error); }
       if (job.state === 'succeeded') { const path = hfNode('code', job.directory); path.dir = 'ltr'; card.append(path); }
       if (job.state === 'downloading') {
+        const actions = hfNode('div', ''); actions.className = 'ws-dataset-import__actions';
         const resume = hfNode('button', downloading === job.id ? 'در حال دریافت…' : 'ادامه دریافت / بررسی وضعیت'); resume.type = 'button'; resume.disabled = downloading !== null;
         resume.addEventListener('click', () => { if (busy || !ready) { hfText('ابتدا عملیات میزکار را پایان دهید.'); return; } hfContinue(job).then(hfRefresh).catch(error => hfText(error.message)); });
         const cancel = hfNode('button', 'لغو دریافت'); cancel.type = 'button';
         cancel.addEventListener('click', async () => { cancel.disabled = true; try { await request('/workspace/datasets-cancel', form({import_id: job.id})); await hfRefresh(); hfText('درخواست لغو ثبت شد.'); } catch (error) { hfText(error.message); cancel.disabled = false; } });
-        resume.className = 'btn btn-outline'; cancel.className = 'btn btn-outline'; card.append(resume, cancel);
+        resume.className = 'btn btn-outline'; cancel.className = 'btn btn-outline'; actions.append(resume, cancel); card.append(actions);
       }
       hfImports.append(card);
     });

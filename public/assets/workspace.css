@@ -453,7 +453,7 @@ body.is-panel.ws-typing .ws-sidebar,body.is-panel.ws-typing .ws-bottom{padding-b
 .ws-statusbar__side{display:flex;align-items:center;gap:.75rem;min-width:0;overflow:hidden}
 .ws-statusbar__side:last-child{flex:0 0 auto;justify-content:flex-end;gap:.5rem}
 .ws-statusbar__file{direction:ltr;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
-.ws-statusbar__sync{max-width:24ch;overflow:hidden;text-overflow:ellipsis}
+.ws-statusbar__sync{flex:0 0 auto;max-width:none;padding:.22rem .7rem;font-size:0.9375rem;font-weight:600;overflow:visible;text-overflow:clip}
 .ws-statusbar__kernel{display:inline-flex;align-items:center;gap:.35rem;padding:.1rem .5rem;border:1px solid var(--ws-line);border-radius:999px;background:var(--ws-surface);color:var(--ws-text-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:20ch}
 .ws-statusbar__kernel[hidden]{display:none}
 .ws-statusbar__kernel[data-state=starting],.ws-statusbar__kernel[data-state=busy]{color:#6B4C00;border-color:var(--ws-accent-line);background:var(--ws-accent-soft)}
@@ -471,7 +471,7 @@ body.is-panel.ws-typing .ws-sidebar,body.is-panel.ws-typing .ws-bottom{padding-b
 .ws-entry-note{flex:1 1 16rem;min-width:0;margin:0;font-size:0.875rem;line-height:1.7;color:var(--ws-muted)}
 .ws-entry-note[data-state=ready]{color:var(--ws-ok)}
 .ws-entry-note[data-state=limited]{color:#6B4C00}
-.ws-guide{padding:.6rem .95rem;border-top:1px solid var(--ws-line);background:var(--ws-accent-soft);font-size:0.875rem;line-height:1.9;color:var(--ws-text-2);max-height:13.5rem;overflow:auto}
+.ws-guide{flex:0 0 auto;padding:.6rem .95rem;border-top:1px solid var(--ws-line);background:var(--ws-accent-soft);font-size:0.9375rem;line-height:1.9;color:var(--ws-text-2);max-height:min(13.5rem,32vh);overflow:auto}
 .ws-shell .ws-guide summary{cursor:pointer;font-weight:700;color:#5A3F00;min-height:24px}
 .ws-guide ul{margin:.4rem 0;padding-inline-start:1.2rem}
 .ws-guide p{margin:.3rem 0}
@@ -1036,13 +1036,10 @@ body.nv-js.is-panel .ws-toolbar .nv-select__caret svg{width:14px;height:14px}
    row, and a single scroll container for the cards — no fold that hides its own
    contents, and no second viewport inside the panel. */
 .ws-pane--library{padding:0;gap:0;overflow:hidden;scrollbar-width:thin}
-/* The title and the source/format chips share one centred row, and the lead
-   takes a line of its own underneath. The header is a fixed band now that the
-   search is, so it spends two rows instead of three and leaves the rest of
-   the dock to the list. */
-.ws-library-head{flex:0 0 auto;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:var(--ws-space-1) var(--ws-space-3);padding:var(--ws-space-2) var(--ws-space-4);border-bottom:1px solid var(--ws-line);background:var(--ws-surface);text-align:center}
-.ws-library-title{margin:0;font-size:1.25rem;line-height:1.5;color:var(--ws-text);text-align:center}
-.ws-library-lead{flex:1 1 100%;margin:0;max-width:52ch;font-size:0.9375rem;line-height:1.7;color:var(--ws-muted);text-align:center}
+/* The heading is the title alone: right-aligned, a little larger than the
+   panel type, and kept apart from the search field by the padding under it. */
+.ws-library-head{flex:0 0 auto;display:flex;align-items:center;padding:var(--ws-space-3) var(--ws-space-4) var(--ws-space-2);background:var(--ws-surface);text-align:start}
+.ws-library-title{margin:0;font-size:1.375rem;font-weight:700;line-height:1.5;color:var(--ws-text);text-align:start}
 /* The body is the library's only scroller, and it starts below the search
    row: the row is a fixed band, not a sticky layer, so a card can never slide
    under the input and be read through it. */
@@ -1053,7 +1050,8 @@ body.nv-js.is-panel .ws-toolbar .nv-select__caret svg{width:14px;height:14px}
 /* A label a screen reader reads and the eye does not: the field explains
    itself through its placeholder, so a caption above it only costs a row. */
 .ws-visually-hidden{position:absolute;width:1px;height:1px;margin:-1px;padding:0;border:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-.ws-dataset-search input{width:100%;padding:.7rem .9rem;border:1px solid var(--ws-line-strong);border-radius:8px;background:var(--ws-surface);color:var(--ws-text);font:inherit;font-size:1rem;min-height:48px}
+.ws-dataset-search input{width:100%;padding:.7rem .9rem;border:0;border-radius:8px;background:var(--ws-surface);color:var(--ws-text);font:inherit;font-size:1rem;min-height:48px}
+.ws-dataset-search input:focus-visible{outline:2px solid var(--ws-primary);outline-offset:1px}
 .ws-dataset-search input[type=search]::-webkit-search-cancel-button{display:none}
 .ws-dataset-search input[type=search]{-webkit-appearance:none;appearance:none}
 .ws-dataset-more{display:flex;justify-content:center;margin-block:.6rem}
@@ -1069,13 +1067,12 @@ body.nv-js.is-panel .ws-toolbar .nv-select__caret svg{width:14px;height:14px}
 .ws-dataset-clear{display:inline-grid;place-items:center;flex:0 0 auto;width:48px;height:48px;min-height:48px;padding:0;border:1px solid var(--ws-line-strong);border-radius:8px;background:var(--ws-surface);color:var(--ws-muted);cursor:pointer;align-self:end}
 .ws-dataset-clear[hidden]{display:none}
 .ws-dataset-clear:hover{background:var(--ws-danger-soft);border-color:var(--ws-danger-line);color:var(--ws-danger)}
-.ws-dataset-hints,.ws-dataset-tags{display:flex;flex-wrap:wrap;gap:.45rem}
-.ws-dataset-hints{justify-content:center}
+.ws-dataset-tags{display:flex;flex-wrap:wrap;gap:.45rem}
 /* One chip shape for the library's source, format, size, licence and access
    labels. The colour is carried by the tone, not by a raw default-looking span.
    It is deliberately not .ws-badge: that one is the dock's small counter, and
    sharing the name left the pills at the counter's 18px height. */
-.ws-chip,.ws-dataset-hints span,.ws-dataset-tags span{display:inline-flex;align-items:center;gap:.3rem;font-size:0.875rem;line-height:1.6;color:var(--ws-text-2);background:var(--ws-secondary-soft);border:1px solid var(--ws-line);padding:.15rem .6rem;border-radius:999px;overflow-wrap:anywhere;white-space:normal;max-width:100%}
+.ws-chip,.ws-dataset-tags span{display:inline-flex;align-items:center;gap:.3rem;font-size:0.875rem;line-height:1.6;color:var(--ws-text-2);background:var(--ws-secondary-soft);border:1px solid var(--ws-line);padding:.15rem .6rem;border-radius:999px;overflow-wrap:anywhere;white-space:normal;max-width:100%}
 .ws-chip--ok{color:var(--ws-ok);border-color:var(--ws-ok-line);background:var(--ws-ok-soft)}
 .ws-chip--warn{color:#6B4C00;border-color:var(--ws-accent-line);background:var(--ws-accent-soft)}
 .ws-chip--info{color:var(--ws-primary-strong);border-color:var(--ws-primary-line);background:var(--ws-primary-soft)}
@@ -1111,13 +1108,27 @@ body.nv-js.is-panel .ws-toolbar .nv-select__caret svg{width:14px;height:14px}
 .ws-dataset-files .ws-dataset-file-size{font-size:0.9375rem;color:var(--ws-muted);text-align:right;white-space:nowrap}
 [data-hf-detail]{background:var(--ws-primary-soft);border-color:var(--ws-primary-line);margin-block:.6rem}
 .ws-dataset-file-heading{font-size:1rem;color:var(--ws-text-2);margin-block:.6rem .3rem}
-.ws-section-heading{display:flex;justify-content:space-between;align-items:center;gap:.6rem;flex-wrap:wrap;margin-block:.9rem .4rem}
-.ws-section-heading h3{margin:0;font-size:1.1875rem}
-.ws-dataset-empty{margin:0;padding:.9rem;border:1px dashed var(--ws-line-strong);border-radius:8px;color:var(--ws-muted);font-size:0.9375rem;line-height:1.8;text-align:center;grid-column:1/-1}
-.ws-dataset-import{padding:.6rem .7rem;border:1px solid var(--ws-line);border-radius:8px;background:var(--ws-surface);margin-block:.4rem;font-size:0.9375rem;line-height:1.8}
-.ws-dataset-import p{margin:.15rem 0;color:var(--ws-text-2)}
-.ws-dataset-import code{display:block;padding:.3rem .5rem;background:var(--ws-sunken);border-radius:5px;direction:ltr;text-align:left;overflow-wrap:anywhere;color:var(--ws-text)}
-.ws-dataset-import button{margin-inline-end:.4rem;margin-top:.4rem;min-height:34px;font-size:0.9375rem}
+/* The project's own datasets: a titled band over a list of cards. Each card
+   states what arrived, whether its checksum passed, and the folder it landed
+   in, so the section reads as a record rather than a run of sentences. */
+.ws-section-heading{display:flex;justify-content:space-between;align-items:center;gap:.6rem;flex-wrap:wrap;margin-block:1.1rem .5rem;padding-block-end:.45rem;border-bottom:1px solid var(--ws-line)}
+.ws-section-heading h3{margin:0;font-size:1.1875rem;font-weight:700;color:var(--ws-text)}
+.ws-dataset-imports{display:grid;gap:.55rem}
+.ws-dataset-empty{margin:0;padding:1rem;border:1px dashed var(--ws-line-strong);border-radius:10px;background:var(--ws-sunken);color:var(--ws-muted);font-size:0.9375rem;line-height:1.8;text-align:center;grid-column:1/-1}
+.ws-dataset-import{display:grid;gap:.45rem;padding:.75rem .85rem;border:1px solid var(--ws-line);border-radius:10px;background:var(--ws-surface);box-shadow:var(--ws-shadow-1);font-size:0.9375rem;line-height:1.7;min-width:0}
+.ws-dataset-import__head{display:flex;align-items:center;justify-content:space-between;gap:.5rem;flex-wrap:wrap;min-width:0}
+.ws-dataset-import__id{font:600 0.9375rem/1.6 var(--ws-font-code);direction:ltr;color:var(--ws-text);overflow-wrap:anywhere;min-width:0}
+.ws-dataset-import__state{flex:0 0 auto;padding:.04rem .55rem;border-radius:999px;border:1px solid var(--ws-line);background:var(--ws-sunken);color:var(--ws-muted);font-size:0.9375rem;font-weight:600;white-space:nowrap}
+.ws-dataset-import__state[data-state=succeeded]{color:var(--ws-ok);border-color:var(--ws-ok-line);background:var(--ws-ok-soft)}
+.ws-dataset-import__state[data-state=downloading]{color:var(--ws-primary-strong);border-color:var(--ws-primary-line);background:var(--ws-primary-soft)}
+.ws-dataset-import__state[data-state=failed]{color:var(--ws-danger);border-color:var(--ws-danger-line);background:var(--ws-danger-soft)}
+.ws-dataset-import__meta{margin:0;color:var(--ws-muted);font-size:0.9375rem}
+.ws-dataset-import__source{justify-self:start;font-size:0.9375rem;font-weight:600;color:var(--ws-primary);text-decoration:underline;text-underline-offset:3px}
+.ws-dataset-import__source:hover{color:var(--ws-primary-strong)}
+.ws-dataset-import__error{margin:0;color:var(--ws-danger);font-size:0.9375rem}
+.ws-dataset-import code{display:block;padding:.35rem .55rem;border:1px solid var(--ws-line);border-radius:6px;background:var(--ws-sunken);font:0.9375rem/1.6 var(--ws-font-code);direction:ltr;text-align:left;overflow-wrap:anywhere;color:var(--ws-text)}
+.ws-dataset-import__actions{display:flex;gap:.4rem;flex-wrap:wrap}
+.ws-dataset-import__actions .btn{min-height:36px;font-size:0.9375rem;margin:0}
 .ws-danger{border:1px solid var(--ws-line);border-radius:12px;background:var(--ws-surface);padding:.2rem .9rem}
 .ws-shell .ws-danger>summary{display:flex;align-items:center;justify-content:space-between;list-style:none;padding:.6rem 0;font-weight:600;color:var(--ws-text-2);cursor:pointer}
 .ws-danger>summary::-webkit-details-marker{display:none}
@@ -1243,7 +1254,7 @@ body.nv-js.is-panel .ws-toolbar .nv-select__caret svg{width:14px;height:14px}
      caret position and the run controls — and nothing they cannot use. */
   .ws-editor-status{padding-block:.12rem;font-size:0.9375rem;flex-wrap:nowrap;overflow:hidden;gap:.5rem}
   .ws-statusbar__side{gap:.5rem}
-  .ws-statusbar__sync{max-width:42vw}
+  .ws-statusbar__sync{max-width:48vw}
   .ws-statusbar__kernel{max-width:30vw}
   .ws-cursor{white-space:nowrap}
   .ws-status-hint{display:none}
@@ -1288,7 +1299,7 @@ body.nv-js.is-panel .ws-toolbar .nv-select__caret svg{width:14px;height:14px}
   /* The narrowest phone keeps every readout — file, caret, kernel and save
      state — on the one row; the two chips give up width instead of a message
      giving up its place. */
-  .ws-statusbar__sync{max-width:38vw}
+  .ws-statusbar__sync{max-width:44vw}
   .ws-statusbar__kernel{max-width:26vw}
   .ws-pane--versions{padding:.55rem .5rem .8rem}
   .ws-versions__head{padding-bottom:.6rem}

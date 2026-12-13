@@ -592,7 +592,8 @@ ok(effective($rules, '.ws-dataset-results', 'grid-template-columns', 1440) !== '
     'the cards lay themselves out in a grid, not a row that can overflow');
 ok(str_contains($html, 'ws-dataset-guide') && str_contains($html, 'help/workspace-datasets'),
     'the quota and terms are a button that opens their guide, not a paragraph in the panel');
-ok(str_contains($html, 'ws-dataset-hints'), 'the source and format badges sit with the library title');
+ok(!str_contains($html, 'ws-dataset-hints') && !str_contains($html, 'ws-library-lead'),
+    'the library header is the title alone, with no description and no badges');
 ok((px(effective($rules, '.ws-dataset-search input', 'min-height', 1440)) ?? 0) >= 44.0,
     'the search field is a comfortable target, not a cramped one');
 ok((px(effective($rules, '.ws-dataset-guide', 'font-size', 1440)) ?? 0) >= 16.0,
