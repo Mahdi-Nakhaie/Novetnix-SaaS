@@ -176,7 +176,12 @@ class Node {
   setCustomValidity() {}
   checkValidity() { return true; }
   reportValidity() {}
-  getBoundingClientRect() { return {height: 260, width: 280, top: 0, left: 0}; }
+  getBoundingClientRect() {
+    // The workbench is the element the dock's ceiling is measured against, so a
+    // case about panel heights has to be able to say how tall it is.
+    const height = 'data-ws-workbench' in this.attributes ? harnessWorkbenchHeight : 260;
+    return {height, width: 280, top: 0, left: 0, bottom: height, right: 280};
+  }
   get scrollLeft() { return 0; } set scrollLeft(v) {}
   matches(selector) { return matches(this, selector); }
   closest(selector) { let node = this; while (node) { if (node.matches && node.matches(selector)) return node; node = node.parentNode; } return null; }
@@ -264,6 +269,9 @@ function parse(sourceHtml) {
 }
 function text(value) { const n = new Node('#text'); n._text = value; return n; }
 
+// The workbench height a case wants; `boot` sets it and resets it each time.
+let harnessWorkbenchHeight = 260;
+
 // ---- Harness -------------------------------------------------------------
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const pending = new Set();
@@ -273,6 +281,7 @@ async function drain() {
 const fa = n => Number(n).toLocaleString('fa-IR');
 
 function boot(opts = {}) {
+  harnessWorkbenchHeight = Number(opts.workbenchHeight) || 260;
   const dom = parse(html);
   const calls = [];
   const storage = new Map(Object.entries(opts.storage || {}));

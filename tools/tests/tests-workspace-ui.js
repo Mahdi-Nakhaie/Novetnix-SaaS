@@ -353,7 +353,15 @@ async function test(name, fn) {
     assert.strictEqual(h.storage.get('wsCodeSize'), '17', 'the font size is stored');
     const resizer = h.dom.querySelector('[data-ws-resize="bottom"]');
     resizer.dispatch('keydown', {key: 'Home'});
-    assert.strictEqual(h.storage.get('wsBottomHeight'), '420', 'Home returns the panel to the height it opens at, and keeps it for the next visit');
+    assert.strictEqual(h.storage.get('wsBottomHeight'), '180', 'Home returns the panel to its opening height, capped by the 260px workbench');
+  });
+
+  await test('Home restores the default panel height when the workbench can show it', async () => {
+    const h = boot({workbenchHeight: 900});
+    await drain();
+    const resizer = h.dom.querySelector('[data-ws-resize="bottom"]');
+    resizer.dispatch('keydown', {key: 'Home'});
+    assert.strictEqual(h.storage.get('wsBottomHeight'), '420', 'a tall workbench restores the documented default');
   });
 
   await test('a plan without terminal shows the locked panel instead of a working prompt', async () => {

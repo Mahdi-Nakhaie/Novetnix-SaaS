@@ -137,7 +137,7 @@ body.is-panel.ws-typing .ws-sidebar,body.is-panel.ws-typing .ws-bottom{padding-b
 .ws-resizer::after{content:'';position:absolute;inset:0;margin:auto;width:2px;height:22px;background:var(--ws-line-strong);border-radius:2px;transition:background var(--ws-fast) var(--ws-ease)}
 .ws-resizer:hover,.ws-resizer:focus-visible,.ws-resizer[data-active=true]{background:var(--ws-primary-soft);outline:none}
 .ws-resizer:hover::after,.ws-resizer:focus-visible::after,.ws-resizer[data-active=true]::after{background:var(--ws-primary)}
-.ws-resizer[data-ws-resize=bottom]{grid-column:4/5;grid-row:1/2;align-self:end;margin-block-end:var(--ws-dock-now);z-index:9;height:9px;cursor:ns-resize;border:0;background:var(--ws-surface);border-block:1px solid var(--ws-line)}
+.ws-resizer[data-ws-resize=bottom]{grid-column:4/5;grid-row:1/2;align-self:end;position:relative;bottom:var(--ws-dock-now);z-index:9;height:9px;cursor:ns-resize;border:0;background:var(--ws-surface);border-block:1px solid var(--ws-line)}
 .ws-resizer[data-ws-resize=bottom]::after{width:44px;height:3px;border-radius:3px}
 .ws-resizer[data-ws-resize=sidebar]{grid-column:3/4;grid-row:1/2}
 .ws-ide[data-sidebar=closed]{grid-template-columns:var(--ws-activity-w) 0 0 minmax(0,1fr)}
@@ -152,12 +152,23 @@ body.is-panel.ws-typing .ws-sidebar,body.is-panel.ws-typing .ws-bottom{padding-b
 /* The three sizes are a desktop contract. On a phone the dock is already a
    full-height sheet, so the attribute is ignored there instead of collapsing
    the editor behind a panel that covers the screen anyway. */
+@media (min-width:901px) and (max-height:560px){
+  /* A short desktop window cannot show seven 48px entries plus the settings
+     row; the rail scrolls there instead of hiding its last entry. */
+  .ws-activity{overflow-y:auto}
+}
 @media (min-width:901px){
   .ws-ide[data-dock-size=minimized]{--ws-dock-now:42px}
   .ws-ide[data-dock-size=minimized] .ws-bottom__body{display:none}
   .ws-ide[data-dock-size=maximized]{--ws-dock-now:100%}
   .ws-ide[data-dock-size=maximized]>.ws-resizer[data-ws-resize=bottom]{display:none}
   .ws-ide[data-dock-size=maximized]>.ws-main{overflow:hidden}
+  /* The dock covers the bottom of the editor column, so the column reserves
+     exactly that much: the spacer is the panel's height plus the handle's own
+     row, and the editor, the status row and the run bar end above both. */
+  .ws-ide[data-bottom=open]:not([data-dock-size=maximized])>.ws-main::after{
+    content:'';flex:0 0 auto;block-size:calc(var(--ws-dock-now) + 9px)
+  }
 }
 .ws-shell[data-dragging=true] iframe,.ws-shell[data-dragging=true] textarea{pointer-events:none}
 
@@ -899,18 +910,19 @@ body.nv-js.is-panel .ws-toolbar .nv-select__caret svg{width:14px;height:14px}
 .ws-version-badge{font-size:.9375rem;font-weight:600;line-height:1.6;padding:.05rem .55rem;border-radius:999px;border:1px solid var(--ws-line);background:var(--ws-sunken);color:var(--ws-muted)}
 .ws-version-badge:empty{display:none}
 .ws-version-badge[data-current=true]{color:var(--ws-ok);border-color:var(--ws-ok-line);background:var(--ws-ok-soft)}
-.ws-version-files{display:flex;flex-direction:column;gap:0;height:min(calc(clamp(3,var(--ws-version-rows,3),8) * 2.6rem),45vh);overflow:auto;overscroll-behavior:contain;padding:.15rem;border:1px solid var(--ws-line);border-radius:8px;background:var(--ws-surface);scrollbar-width:thin}
+.ws-version-files{display:flex;flex-direction:column;gap:0;height:min(calc(clamp(3,var(--ws-version-rows,3),8) * 2.6rem),34vh);overflow:auto;overscroll-behavior:contain;padding:.15rem;border:1px solid var(--ws-line);border-radius:8px;background:var(--ws-surface);scrollbar-width:thin}
 .ws-version-files:empty{display:none}
 .ws-version-files button{display:flex;align-items:center;justify-content:space-between;gap:.6rem;flex:0 0 auto;width:100%;min-width:0;min-height:2.1rem;padding:.2rem .6rem;border:1px solid transparent;border-radius:6px;background:transparent;color:var(--ws-text-2);font:400 0.9375rem/1.6 var(--ws-font-code);cursor:pointer;text-align:start}
 .ws-version-files button:hover{background:var(--ws-sunken)}
 .ws-version-files button[aria-pressed=true]{border-color:var(--ws-primary-line);background:var(--ws-primary-soft);color:var(--ws-primary-strong)}
+.ws-version-file-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ws-version-files small{flex:0 0 auto;font-size:0.9375rem;color:var(--ws-muted)}
-.ws-version-preview{margin:0;min-height:80px;max-height:16rem;overflow:auto;padding:.6rem .75rem;border:1px solid var(--ws-line);border-radius:8px;background:var(--ws-sunken);color:var(--ws-text);font:400 .875rem/1.7 ui-monospace,SFMono-Regular,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere;text-align:left;direction:ltr;scrollbar-width:thin}
+.ws-version-preview{margin:0;min-height:80px;max-height:min(16rem,34vh);overflow:auto;padding:.6rem .75rem;border:1px solid var(--ws-line);border-radius:8px;background:var(--ws-sunken);color:var(--ws-text);font:400 .875rem/1.7 ui-monospace,SFMono-Regular,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere;text-align:left;direction:ltr;scrollbar-width:thin}
 /* One row, one height, one type size: viewing the current state and restoring
    the version are siblings, not a link beside a primary button. */
 .ws-version-actions{display:flex;align-items:stretch;gap:.5rem;flex-wrap:nowrap;min-width:0}
 .ws-version-actions .ws-version-action{flex:1 1 0;min-width:0;min-height:40px;padding-inline:.75rem;font-size:1rem;line-height:1.5;white-space:normal;text-align:center;justify-content:center}
-.ws-version-diff{max-height:18rem;overflow:auto;border:1px solid var(--ws-line);border-radius:8px;padding:.5rem;background:var(--ws-sunken);font:400 .875rem/1.7 ui-monospace,SFMono-Regular,Consolas,monospace;direction:ltr;scrollbar-width:thin}
+.ws-version-diff{max-height:min(18rem,40vh);overflow:auto;border:1px solid var(--ws-line);border-radius:8px;padding:.5rem;background:var(--ws-sunken);font:400 .875rem/1.7 ui-monospace,SFMono-Regular,Consolas,monospace;direction:ltr;scrollbar-width:thin}
 .ws-diff-file{margin:.35rem 0 .15rem;color:var(--ws-text-2);font-weight:600;font-family:inherit}
 .ws-diff-pairs{display:flex;flex-direction:column;gap:1px}
 .ws-diff-row{display:grid;grid-template-columns:1fr 1fr;gap:1px}
@@ -1229,8 +1241,8 @@ body.nv-js.is-panel .ws-toolbar .nv-select__caret svg{width:14px;height:14px}
      caret position and the run controls — and nothing they cannot use. */
   .ws-editor-status{padding-block:.12rem;font-size:0.9375rem;flex-wrap:nowrap;overflow:hidden;gap:.5rem}
   .ws-statusbar__side{gap:.5rem}
-  .ws-statusbar__sync{max-width:46vw}
-  .ws-statusbar__kernel{max-width:34vw}
+  .ws-statusbar__sync{max-width:42vw}
+  .ws-statusbar__kernel{max-width:30vw}
   .ws-cursor{white-space:nowrap}
   .ws-status-hint{display:none}
   .ws-runbar{padding-block:.25rem;gap:.35rem;flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none}
@@ -1271,6 +1283,11 @@ body.nv-js.is-panel .ws-toolbar .nv-select__caret svg{width:14px;height:14px}
   .ws-editor-status{padding-block:.05rem}
 }
 @media(max-width:430px){
+  /* The narrowest phone keeps every readout — file, caret, kernel and save
+     state — on the one row; the two chips give up width instead of a message
+     giving up its place. */
+  .ws-statusbar__sync{max-width:38vw}
+  .ws-statusbar__kernel{max-width:26vw}
   .ws-pane--versions{padding:.55rem .5rem .8rem}
   .ws-versions__head{padding-bottom:.6rem}
   .ws-versions__tools{width:100%;justify-content:space-between}

@@ -365,6 +365,23 @@ const sideOpen = h => q(h, '[data-ws-workbench]').dataset.sidebar === 'open';
     assert.strictEqual(more.hidden, true, 'the control goes when the Hub has no more');
   });
 
+  await test('the resize handle stops where the panel stops', async () => {
+    // The panel is capped at 58% of the workbench, and the drag used to allow
+    // 72% of the window. On the harness's 260px workbench that ceiling is
+    // max(180, 151) = 180px; the old code would have reached 550px for the same
+    // gesture, so the handle travelled while the panel had already stopped.
+    const h = boot({storage: {wsBottomOpen: '1', wsBottomHeight: '150'}});
+    await drain();
+    const handle = q(h, '[data-ws-resize="bottom"]');
+    assert.ok(handle, 'the handle is rendered');
+    handle.dispatch('pointerdown', {button: 0, pointerId: 1, clientY: 400});
+    handle.dispatch('pointermove', {clientY: 0});
+    handle.dispatch('pointerup', {});
+    const height = parseFloat(h.root.style.getPropertyValue('--ws-dock-h'));
+    assert.strictEqual(height, 180, 'the drag stops at the panel’s own ceiling, not the window’s');
+    assert.strictEqual(h.storage.get('wsBottomHeight'), '180', 'and the stored height is the one on screen');
+  });
+
   await test('a fresh workspace starts with the dock closed and the editor in place', async () => {
     const h = boot();
     await drain();

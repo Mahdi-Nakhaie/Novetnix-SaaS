@@ -420,6 +420,78 @@ echo "\nthe workbench sits flush against both edges\n";
     ok(effective($rules,'.ws-shell','padding-block',390)==='0','the shell keeps no vertical padding of its own');
 }
 
+// ── 6. the dock, its handle and the space reserved for it ───────────────────
+// A percentage in a block margin resolves against the container's *width*,
+// while a percentage height resolves against its *height*. The handle used a
+// margin and the panel a height, so on any workbench shorter than 58% of the
+// window's width the handle floated above the panel — 21px at 1440x744, 104px
+// at 1024x600. Both now read the same denominator, and the column reserves the
+// panel's height so its last rows are not painted over.
+echo "\nthe dock, its handle and the reserved space agree\n";
+{
+    foreach ([1440,1280,1024,390] as $w) {
+        $offset = effective($rules,'.ws-resizer[data-ws-resize=bottom]','bottom',$w);
+        ok($offset==='var(--ws-dock-now)', "{$w}px: the handle is offset by the panel's own height ({$offset})");
+        $margin = effective($rules,'.ws-resizer[data-ws-resize=bottom]','margin-block-end',$w);
+        ok($margin===null, "{$w}px: and no longer by a block margin, whose percentage is a width ({$margin})");
+    }
+    ok(str_contains($css,'.ws-ide[data-bottom=open]:not([data-dock-size=maximized])>.ws-main::after'),
+        'an open dock reserves its height inside the editor column');
+    ok(str_contains($css,'block-size:calc(var(--ws-dock-now) + 9px)'),
+        'the reserve is the panel plus the handle, so the run bar and status row end above both');
+    ok(str_contains($css,'flex:0 0 auto;block-size:calc(var(--ws-dock-now) + 9px)'),
+        'the reserve is a flex spacer, so a percentage resolves against the height');
+    ok(!str_contains($css,'>.ws-main{padding-block-end:var(--ws-dock-now)}'),
+        'the reserve is not a padding: a block padding percentage is a width too');
+    $js = (string)@file_get_contents(ROOT.'/public/assets/workspace.js');
+    ok(str_contains($js, 'const basis = measured > 0 ? measured : window.innerHeight - 56;'),
+        'the drag ceiling is measured on the workbench, the element the stylesheet measures');
+    ok(str_contains($js, 'return Math.max(180, Math.round(basis * 0.58));'),
+        'and it is the same 58% the stylesheet caps the panel at');
+    ok(!str_contains($js, 'window.innerHeight * 0.72'),
+        'the old viewport ceiling that let the handle run ahead of the panel is gone');
+    ok(str_contains($js, 'return Math.min(stored, dockCeiling());'),
+        'a drag starts from the height that is actually painted');
+}
+
+// ── 7. the version changes panel stays a panel ──────────────────────────────
+echo "\nthe version changes list grows, caps, and scrolls in place\n";
+{
+    foreach ([1440,768,390] as $w) {
+        $height = (string)effective($rules,'.ws-version-files','height',$w);
+        ok(str_contains($height,'clamp(3,var(--ws-version-rows,3),8)'),
+            "{$w}px: three rows by default, one more per row, eight at most ({$height})");
+        ok(str_contains($height,'34vh'),
+            "{$w}px: the cap is a share of the screen, so a short dock keeps its actions in reach ({$height})");
+        ok(effective($rules,'.ws-version-files','overflow',$w)==='auto',
+            "{$w}px: past the cap the list scrolls inside itself");
+    }
+    ok(effective($rules,'.ws-version-files','flex-direction',1440)==='column',
+        'the rows stack, so the count drives the height');
+    ok(str_contains((string)effective($rules,'.ws-version-preview','max-height',1440),'34vh'),
+        'the preview is bounded by the screen as well');
+    ok(str_contains((string)effective($rules,'.ws-version-diff','max-height',1440),'40vh'),
+        'and so is a long diff');
+    ok(effective($rules,'.ws-version-file-name','text-overflow',1440)==='ellipsis',
+        'a long path gives way instead of scrolling the list sideways');
+}
+
+echo "\nthe status row fits the narrowest phone\n";
+{
+    ok(effective($rules,'.ws-cursor','display',360)!=='none',
+        '360px: the caret readout keeps its place on the row');
+    ok(str_contains((string)effective($rules,'.ws-statusbar__sync','max-width',500),'42vw'),
+        'the save state is capped as a share of the screen');
+    ok(str_contains((string)effective($rules,'.ws-statusbar__sync','max-width',360),'38vw'),
+        'and gives up more width on the narrowest phone');
+    ok(str_contains((string)effective($rules,'.ws-statusbar__kernel','max-width',360),'26vw'),
+        'so does the kernel state, so no readout has to be dropped');
+    ok(effective($rules,'.ws-editor-status','flex-wrap',390)==='nowrap',
+        'the row stays one line rather than growing a second');
+    ok(str_contains($css,'@media (min-width:901px) and (max-height:560px)'),
+        'a short desktop window lets the rail scroll instead of hiding its last entry');
+}
+
 echo "\n----------------------------------------\n";
 echo ($pass + $fail) . " checks, {$pass} passed, {$fail} failed\n";
 exit($fail === 0 ? 0 : 1);

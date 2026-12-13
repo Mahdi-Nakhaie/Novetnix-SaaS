@@ -3443,7 +3443,7 @@
         if (!pickable.length) preview.textContent = 'این نسخه فایلی ندارد.';
         pickable.forEach((file, index) => {
           const item = document.createElement('button'); item.type = 'button'; item.className = 'ws-version-file';
-          const name = document.createElement('span'); name.textContent = file.path; name.dir = 'ltr';
+          const name = document.createElement('span'); name.textContent = file.path; name.dir = 'ltr'; name.className = 'ws-version-file-name';
           const size = document.createElement('small'); size.textContent = termNum(file.bytes) + ' بایت';
           item.append(name, size);
           item.addEventListener('click', () => {
@@ -4097,13 +4097,16 @@
      --------------------------------------------------------------------- */
   const stored = key => { try { return localStorage.getItem(key); } catch (_) { return null; } };
   const store = (key, value) => { try { localStorage.setItem(key, String(value)); } catch (_) {} };
-  // The dock's real ceiling is the CSS row contract — `max(180px, min(var(
-  // --ws-dock-h), 58%))` of the workbench — so the script only keeps an
-  // absolute bound on what a stored or dragged height may be. Measuring the
-  // workbench here would tie the stored value to when the gesture happened
-  // (before or after layout settled) and could shrink a preference for good.
+  // The dock's ceiling is the stylesheet's own: `max(180px, min(var(--ws-dock-h),
+  // 58%))` of the workbench. The script reads the same element the stylesheet
+  // measures, so the handle stops exactly where the panel stops and the stored
+  // height is the height on screen. The workbench's height does not change
+  // during a dock drag — the panel is a layer, not a row — so measuring it here
+  // cannot make a stored preference depend on when the gesture happened.
   function dockCeiling() {
-    return Math.max(180, Math.round(window.innerHeight * 0.72));
+    const measured = workbench ? workbench.getBoundingClientRect().height : 0;
+    const basis = measured > 0 ? measured : window.innerHeight - 56;
+    return Math.max(180, Math.round(basis * 0.58));
   }
   function applyStoredLayout() {
     const width = Number(stored('wsSidebarWidth') || stored('wsExplorerWidth'));
@@ -4173,7 +4176,8 @@
     };
     const current = () => {
       if (horizontal) return parseFloat(getComputedStyle(root).getPropertyValue('--ws-side-w')) || 292;
-      return parseFloat(getComputedStyle(root).getPropertyValue('--ws-dock-h')) || 420;
+      const stored = parseFloat(getComputedStyle(root).getPropertyValue('--ws-dock-h')) || 420;
+      return Math.min(stored, dockCeiling());
     };
     const persist = () => store(horizontal ? 'wsSidebarWidth' : 'wsBottomHeight', Math.round(current()));
     node.addEventListener('pointerdown', event => {
