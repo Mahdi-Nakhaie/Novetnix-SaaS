@@ -1,8 +1,9 @@
 # Gamification
 
 Task 01 produced the blueprint, task 02 built the event engine, task 03 built
-the XP domain and the unlimited level curve on top of it, and task 04-A built
-the badge and medal backend. The documents marked
+the XP domain and the unlimited level curve on top of it, task 04-A built the
+first badge backend, and task 04-A.1 added badge tiers, the separate medal
+module and the approved catalogs. The documents marked
 "Built in task …" describe code; the rest is still design.
 
 | Document | Contents |
@@ -18,7 +19,9 @@ the badge and medal backend. The documents marked
 | [gamification-level-progression.md](gamification-level-progression.md) | **Built in task 03**: the versioned curve, the level inverse and the level history |
 | [gamification-xp-reward-rules.md](gamification-xp-reward-rules.md) | **Built in task 03**: the rule table, the event mapping and the values still awaiting approval |
 | [gamification-xp-event-integration.md](gamification-xp-event-integration.md) | **Built in task 03**: handlers, emitters, transaction boundaries and duplicate protection |
-| [gamification-badges.md](gamification-badges.md) | **Built in task 04-A**: badge and medal definitions, the event evaluator, the read API, security and the catalogue still awaiting approval |
+| [gamification-badges.md](gamification-badges.md) | **Built in task 04-A**: the first badge backend (single-tier). Its schema section is superseded by the architecture evolution document |
+| [gamification-architecture-evolution.md](gamification-architecture-evolution.md) | **Built in task 04-A.1**: the final four-system architecture, badge and tier catalogs, tier configuration, progression policy, schema, migration and seed procedures, API contracts, security and test results |
+| [gamification-medal.md](gamification-medal.md) | **Built in task 04-A.1**: the global Skill Medal, the seven ranks, no-rank state, the assignment service and its API |
 | [gamification-open-decisions.md](gamification-open-decisions.md) | Decisions that need product approval, with options and consequences |
 
 Labels used throughout: **VERIFIED**, **PROPOSED**, **UNKNOWN**,

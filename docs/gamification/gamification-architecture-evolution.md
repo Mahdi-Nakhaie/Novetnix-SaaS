@@ -1,441 +1,485 @@
-# Gamification architecture evolution — audit and proposal
+# Gamification architecture — final implementation
 
-Task 04-A.1, phases 0–2. **Status: proposal only. Nothing in this document has
-been implemented yet.** The task's execution gate requires an explicit approval
-before phase 3.
+Task 04-A.1. This document describes **what is implemented**, not what was
+proposed. The proposal it replaces (commit `519bc87`) is summarised in §1; the
+three decisions approved from it are marked as such.
 
-Repository audited: branch `dev`, `cd4c12e`, 2026-12-14. Staging
-`http://62.60.191.247:8080`; production `noventix.ir`.
+Repository: branch `dev`. Staging: `http://62.60.191.247:8080`. Production is
+unchanged and has no badge, tier or medal table.
 
-Labels: **VERIFIED** (read from the repository or a running system),
-**PROPOSED** (design, not implemented), **REQUIRES APPROVAL** (product decision
-that is not final).
-
----
-
-## 1. Audit of what exists today
-
-### 1.1 The four systems as they stand
-
-| System | Implementation | Status |
-| --- | --- | --- |
-| XP & levels | `src/xp.php` (`xp_transactions`, `reward_rules`, `xp_config_value`), `src/levels.php` (versioned curve, `xp_level_history`) | Built in task 03. Stable. |
-| Achievements | `src/gamification.php`: 20 code-defined entries in `const ACHIEVEMENTS`, claim-based (`achievement_claim()`), writes `user_achievements` + one ledger row in one transaction | Built before task 01, preserved unchanged. |
-| Badges | `src/badges.php` (task 04-A): `badge_definitions` with one `criteria_json`, `user_badges` with PK `(user_id, badge_key)`, evaluator `badge_event_handler()` | Built, **single-tier**. |
-| Medals | **Nothing.** No table, route, constant or module. The only "medal" in the codebase is a decorative trophy icon in `src/gamification_views.php:173`. | Missing. |
-
-Shared infrastructure, all reusable: the event engine and its additive handler
-registry (`gamification_handler_register` holds a list since task 04-A), the
-audit table `gamification_audit_logs`, the structured logger with correlation
-ids (task 03.5), `gamification_config` for feature switches, the migration
-pipeline (`db()` applies every file once, idempotently), the operator CLI
-pattern, the throwaway-database test runner, and the staging environment.
-
-### 1.2 Verified state of the running systems
-
-| Fact | Evidence |
-| --- | --- |
-| Staging has `badge_definitions` and `user_badges`, one definition (`staging-first-lesson`, active) and four award rows | `sqlite3` on the staging database |
-| Production has **no** badge table; the site answers 200 | `sqlite3` on `/var/www/noventix/storage/noventix.sqlite`, `curl` |
-| MySQL is not installed on either host (`mysqladmin ping` fails) | CLI on the server |
-| The badge API is read-only: `GET /gamification/badges` and `.../summary`, no write route | `src/router.php:298` |
-| The handler registry runs a list per event type; XP and badges already share `learning.lesson_completed` | `src/gamification_engine.php` (task 04-A) |
-
-### 1.3 Gaps against the approved specification
-
-1. **Badge identities.** The seven approved badges exist nowhere. A badge row
-   has one Persian `title`, no English name, no stable catalog entry.
-2. **Tiers.** There is no tier catalog, no per-badge tier assignment, no earned
-   tier record, no current tier and no tier history.
-3. **Medal.** The entire module is missing: ranks, current rank, history,
-   assignment service, no-rank state.
-4. **Bilingual names.** Every gamification definition is Persian-only. The
-   approved specification requires Persian *and* English names for badges,
-   tiers and medal ranks.
-5. **Separated responsibilities.** `badge_definitions.kind` accepts
-   `'badge' | 'medal'`, which mixes the two systems in one table — the exact
-   thing rule 4 forbids.
-6. **Catalog vs earnability.** The specification distinguishes an approved
-   *identity* from an approved *condition*. The current `active` flag conflates
-   them.
-
-### 1.4 Architectural problems worth naming
-
-* **`kind` conflation.** A medal is a single global rank derived from verified
-  skill; a badge is a specialized recognition with tiers. Sharing one table
-  forces one lifecycle on two different concepts.
-* **No place for a per-tier condition.** `criteria_json` on the badge is one
-  rule for the whole badge; the specification requires an independent condition
-  per tier.
-* **Current tier has no representation.** With one award row per badge there is
-  no answer to "which tier is this learner at?" and nowhere to keep earlier
-  tiers.
-
-### 1.5 Duplicate responsibilities already handled
-
-Achievements and badges both listen to nothing shared: achievements are
-**claim-based** (the learner asks, the server re-checks), badges are
-**event-driven** (the engine awards). That distinction is correct and stays.
-The audit confirms no achievement logic leaks into the badge module.
-
-### 1.6 Regression and compatibility risks
-
-| Risk | Detail | Mitigation (proposed) |
-| --- | --- | --- |
-| Existing staging awards | Four `user_badges` rows would be orphaned by a table rewrite | Additive migration; existing rows keep their meaning |
-| Existing API shape | Frontend may already read `title`, `kind`, `progress` | Keep every current field; add new ones alongside |
-| Slug collision | The achievement catalog already has a key `data-explorer` (`src/gamification.php:47`) and the approved badge list also includes `data-explorer` | They live in different tables and never meet; documented so a shared UI key is built with a prefix. No code change needed. |
-| `kind='medal'` rows | The staging definition is `kind='badge'`; no medal row exists, but the column permits one | Keep the column for compatibility, stop using it for medals, and document it as deprecated |
+Labels: **VERIFIED** (confirmed by a test or by reading the running system),
+**IMPLEMENTED** (built, not fully verified), **NOT VERIFIED**, **REQUIRES
+PRODUCT APPROVAL**.
 
 ---
 
-## 2. Proposal
+## 1. What the audit found, and what was approved
 
-### 2.1 Module boundaries
+| Finding (verified before implementation) | Outcome |
+| --- | --- |
+| Badges were single-tier with one Persian name | Tiers added; bilingual fields added |
+| `badge_definitions.kind` mixed badges and medals | Medal moved to its own module and tables; the column is preserved for compatibility |
+| No medal module existed | `src/medals.php` implemented |
+| The handler registry ran a list per event type (task 04-A) | Reused as-is; XP and badges already coexist |
+| MySQL is not installed on the host | Static review only, reported as NOT VERIFIED |
 
-```
-src/badges.php      badges, tiers, tier catalog, the evaluator, the read model
-src/medals.php      medal ranks, current rank, rank history, the assignment service
-src/gamification.php  achievements  (unchanged)
-src/xp.php, src/levels.php  XP and levels  (unchanged)
-shared: gamification_engine.php, gamification_events.php, logger.php,
-        gamification_audit_logs, gamification_config
-```
+Approved decisions implemented:
 
-One file per domain, the project's existing convention. No interfaces, no
-repositories, no service container: three modules and one shared engine is the
-whole architecture. `src/medals.php` is new because the specification makes the
-medal independent of badges; it imports nothing from `src/badges.php`.
+1. **Medal separation** — dedicated module and tables, never a badge kind.
+2. **Bilingual contract** — `title` = Persian, `title_en` = English, with
+   `description` / `description_en`; slugs never depend on display names.
+3. **Computed current tier** — highest `tier_order` in the earned-tier ledger,
+   never stored a second time.
 
-### 2.2 Database schema
+---
 
-Migration `040_badges_tiers_medals.{sqlite,mysql}.sql`, additive only. Existing
-tables and rows are untouched apart from new nullable columns.
+## 2. Four independent systems
 
-**Evolved: `badge_definitions`**
+| System | Module | Storage | Behaviour |
+| --- | --- | --- | --- |
+| Achievements | `src/gamification.php` | `user_achievements` | **Claim-based**: the learner asks, the server re-checks the metric. 20 catalogue entries. Unchanged. |
+| Badges | `src/badges.php` | `badge_definitions`, `badge_tiers`, `user_badges`, `user_badge_tiers` | **Event-driven**: earned from verified events, with tiers. |
+| Medal | `src/medals.php` | `medal_ranks`, `user_medals`, `user_medal_history` | **Assignment service only**: no event handler, no formula. |
+| XP & levels | `src/xp.php`, `src/levels.php` | `xp_transactions`, `xp_level_history` | Ledger sum and a versioned curve. Unchanged. |
 
-| Column | Change | Purpose |
+Boundaries that hold in the code:
+
+* `src/medals.php` does not reference `src/badges.php`, XP or achievements.
+* `src/badges.php` does not write XP and does not read the medal tables.
+* Achievements and badges differ in kind: an achievement is *claimed*, a badge
+  is *awarded*. They were not merged.
+* The shared layer is the event engine, the audit table, the logger and the
+  configuration table — nothing else.
+
+---
+
+## 3. Badge catalog — seven approved identities
+
+Stored in `badge_definitions` by the seed (`database/seeds/gamification/catalog.php`),
+never hardcoded in logic.
+
+| Slug | Persian title | English title |
 | --- | --- | --- |
-| `badge_key` | unchanged PK | stable identity |
-| `title` | unchanged | Persian name (existing contract) |
-| `title_en` | **new**, `TEXT NOT NULL DEFAULT ''` | English name |
-| `description` | unchanged | Persian description |
-| `description_en` | **new**, default `''` | English description |
-| `category` | unchanged | grouping |
-| `criteria_json` | unchanged (legacy single-tier rule) | kept readable, no longer used once tiers exist |
-| `rules_version`, `sort_order`, `created_at`, `updated_at` | unchanged | |
-| `active` | unchanged meaning: participates in evaluation | earnability |
-| `catalog_active` | **new**, default 1 | the approved identity is listed |
-| `kind` | unchanged, deprecated | ignored for medals from now on |
+| `python-alchemist` | افسونگر پایتون | Python Alchemist |
+| `neural-architect` | معمار هوشمند | Neural Architect |
+| `data-explorer` | کاوشگر داده | Data Explorer |
+| `bug-hunter` | شکارچی باگ | Bug Hunter |
+| `analytical-mind` | ذهن تحلیل‌گر | Analytical Mind |
+| `future-builder` | سازنده آینده | Future Builder |
+| `challenge-conqueror` | فاتح چالش | Challenge Conqueror |
 
-**New: `badge_tier_catalog`** — the six approved identities.
+Every seeded identity is `catalog_active = 1`, `active = 0`,
+`rule_approved = 0` and has an empty condition. It is listed and cannot be
+earned until a product decision approves a condition.
 
-| Column | Notes |
+The pre-existing operator definition `staging-first-lesson` is **not** in the
+catalog file and is never touched by the seed; it keeps its own row, its award
+and its `active`/`rule_approved` values.
+
+### 3.1 The five statuses are distinct
+
+| Status | Column | Meaning |
+| --- | --- | --- |
+| created | row exists | a definition has been written |
+| catalog identity approved | `catalog_active` | the identity may be listed to learners |
+| earning rule approved | `rule_approved` | product has approved the condition |
+| earning rule active | `active` | the operator has switched it on |
+| evaluated | all three, plus an active tier | the evaluator will consider it |
+
+One flag cannot express this, so `active` was not overloaded: the migration adds
+`catalog_active` and `rule_approved` and leaves `active` doing exactly what it
+did before.
+
+---
+
+## 4. Tier catalog — six approved identities
+
+Stored in `badge_tier_catalog`. Descriptions are empty because no official copy
+has been approved.
+
+| Order | Slug | Persian title | English title |
+| --- | --- | --- | --- |
+| 1 | `initiate` | نوآموز | Initiate |
+| 2 | `apprentice` | جوینده | Apprentice |
+| 3 | `adept` | پیشرو | Adept |
+| 4 | `expert` | چیره‌دست | Expert |
+| 5 | `master` | استاد | Master |
+| 6 | `grandmaster` | اسطوره | Grandmaster |
+
+The catalog is independent of any badge. The order is unique, so two tiers
+cannot share a position.
+
+---
+
+## 5. Badge tier configuration
+
+`badge_tiers` associates one badge with one tier and carries **that tier's**
+condition:
+
+| Column | Purpose |
 | --- | --- |
-| `tier_key` TEXT PK | `initiate … grandmaster` |
-| `tier_order` INT UNIQUE | 1…6, approved order |
-| `name_fa`, `name_en` | approved bilingual names |
-
-**New: `badge_tiers`** — which tiers a badge uses, each with its own rule.
-
-| Column | Notes |
-| --- | --- |
-| `badge_key`, `tier_key` | composite PK; FK to both catalogs |
-| `criteria_json` | that tier's own condition (event type, metric, threshold) |
-| `rules_version` | bumped when the condition changes |
-| `active` | a tier can be switched off independently |
+| `badge_key`, `tier_key` | primary key, foreign keys to both catalogs |
+| `criteria_json` | the tier's own condition (`event_type`, `metric`, `threshold`) |
+| `rule_approved` | product approval of this condition |
+| `active` | operator switch |
+| `rules_version` | bumped whenever the condition changes |
 | `sort_order` | display order |
 
-A badge that uses three tiers has three rows. A badge that uses all six has
-six. Nothing assumes the full set — requirement 9 of §3.3 is enforced by the
-absence of rows, not by a flag.
+The names are **not** copied here; they are joined from the catalog, so renaming
+a tier never leaves a stale copy behind.
 
-**New: `user_badge_tiers`** — earned tiers, append-only.
+A badge may use any subset. Three tiers is a valid configuration; six is not
+required. **No `badge_tiers` row ships**, because the assignment of tiers to
+badges is not approved.
 
-| Column | Notes |
+---
+
+## 6. Progression
+
+### 6.1 Award service
+
+`badge_tier_award($userId, $badgeKey, $tierKey, $metric, $eventId, $correlationId)`
+is the only writer of `user_badge_tiers`. It checks, in order:
+
+| Check | Reason returned |
 | --- | --- |
-| `user_id`, `badge_key`, `tier_key` | PK — the duplicate and concurrency guard |
-| `awarded_at`, `event_id`, `rule_version`, `awarded_by` | source and audit |
+| learner exists | `user_not_found` |
+| definition exists | `badge_not_found` |
+| definition is a catalog identity | `badge_inactive` |
+| rule approved | `earning_rule_unapproved` |
+| rule switched on | `earning_rule_inactive` |
+| tier configured for this badge | `tier_not_assigned` |
+| tier active in the catalog | `tier_not_found` |
+| tier rule approved | `tier_rule_unapproved` |
+| tier rule switched on | `tier_inactive` |
+| progression policy allows it | `progression_policy_unapproved` / `tier_not_earned` |
+| condition met | `criteria_not_met` |
+| not already earned | `already_earned` |
 
-An upgrade inserts a row; it never updates or deletes one. That is why a
-separate history table is **not** added: the earned table is immutable, so it
-*is* the history (see §2.4).
+It writes the badge-level row (`user_badges`) and the tier row
+(`user_badge_tiers`) in one transaction, both with a duplicate-ignoring insert,
+then audits. The service is not reachable from any HTTP route.
 
-**New: `medal_ranks`** — the seven approved ranks.
+### 6.2 Progression policy
 
-| Column | Notes |
+`badge_progression_policy` ships as `unset`. Both approved shapes are
+implemented and selectable:
+
+| Value | Behaviour |
 | --- | --- |
-| `rank_key` TEXT PK | `copper … titanium` |
-| `rank_order` INT UNIQUE | 1…7, approved order |
-| `name_fa`, `name_en` | approved bilingual names |
-| `active` | a rank can be retired without erasing history |
-| `artwork_ref` | **nullable, no default, no invented path**; optional metadata for the owner's artwork |
+| `unset` | the badge's **entry** tier (lowest configured order) may be awarded; any higher tier is refused with `progression_policy_unapproved` |
+| `sequential` | a higher tier needs the previous configured tier to be earned, else `tier_not_earned` |
+| `direct` | a higher tier may be earned without the ones below it |
 
-**New: `user_medals`** — the current rank, one row per learner.
+The entry-tier rule is the honest reading of "do not evaluate a tier that needs
+a progression decision": reaching the first tier decides nothing about skipping.
+Both non-default values are exercised in tests and are **not** active in any
+deployed environment.
 
-| Column | Notes |
+### 6.3 Current tier
+
+Computed from the ledger:
+
+```php
+badge_current_tier($userId, $badgeKey)
+// highest tier_order among the learner's user_badge_tiers rows, or null
+```
+
+`user_badge_tiers.tier_order` is a snapshot taken at award time, so changing the
+catalog order later cannot rewrite what an old award meant. There is no stored
+"current tier" column.
+
+### 6.4 History and idempotency
+
+* `user_badge_tiers` is insert-only. An upgrade adds a row; nothing updates or
+  deletes one, so the table *is* the history.
+* The primary key `(user_id, badge_key, tier_key)` refuses a second award.
+* Concurrency: the engine's claim is exclusive, and the primary key is the final
+  guard. A four-process test awards exactly one row.
+
+### 6.5 Revocation
+
+Not implemented. Removing an earned tier would be a new, auditable record; no
+destructive path exists. The policy is **REQUIRES PRODUCT APPROVAL**.
+
+---
+
+## 7. Medal
+
+Full detail in `gamification-medal.md`. Summary: seven ranks, one row per
+learner (`user_medals.user_id` primary key), append-only `user_medal_history`,
+an internal assignment service plus an admin-gated CLI, no HTTP write route, no
+automatic calculation (`medal_auto_enabled = 0`), and no Copper default.
+
+---
+
+## 8. Database
+
+Migration `040_badges_tiers_medals.{sqlite,mysql}.sql`; both base schemas are
+updated so a fresh install gets the full shape in one step.
+
+### 8.1 `badge_definitions` — widened, additive
+
+| Column | Change |
 | --- | --- |
-| `user_id` PK | one global medal per user |
-| `rank_key` | FK to `medal_ranks` |
-| `assigned_at`, `reason`, `source`, `rule_version` | why and on whose authority |
-| `assigned_by` | `system` \| `admin` |
+| `title_en TEXT NOT NULL DEFAULT ''` | new |
+| `description_en TEXT NOT NULL DEFAULT ''` | new |
+| `catalog_active INTEGER NOT NULL DEFAULT 1` | new |
+| `rule_approved INTEGER NOT NULL DEFAULT 0` | new |
 
-No row means "no earned rank". That is the explicit no-rank state; no
-placeholder `copper` row is ever written.
+The migration then sets `rule_approved = 1 WHERE active = 1`: an existing
+definition was switched on by an operator, which is the approved activation act,
+so its behaviour does not change. Everything else (primary key, `title`,
+`kind`, `criteria_json`, timestamps, foreign keys, rows) is untouched.
 
-**New: `user_medal_history`** — append-only.
+### 8.2 New tables
 
-`id`, `user_id`, `previous_rank` (nullable), `new_rank`, `reason`, `source`,
-`rule_version`, `assigned_by`, `actor_id`, `created_at`. Every assignment writes
-one row in the same transaction as `user_medals`.
-
-**Config keys** in the existing `gamification_config`:
-
-| Key | Value | Meaning |
+| Table | Key | Purpose |
 | --- | --- | --- |
-| `badge_progression_policy` | `unset` | neither "all previous tiers required" nor "direct qualification" is active |
-| `medal_auto_enabled` | `0` | automatic rank calculation is off |
-| `medal_rules_version` | `1` | names the rule set an assignment was made under |
+| `badge_tier_catalog` | `tier_key`, unique `tier_order` | six tier identities |
+| `badge_tiers` | `(badge_key,tier_key)` | per-badge tier rules |
+| `user_badge_tiers` | `(user_id,badge_key,tier_key)` | earned-tier ledger |
+| `medal_ranks` | `rank_key`, unique `rank_order` | seven medal ranks |
+| `user_medals` | `user_id` | the current global medal |
+| `user_medal_history` | `id` | append-only rank history |
 
-### 2.3 Badge and tier relationship
+Indexes: `user_badge_tiers(badge_key,tier_key,awarded_at)`,
+`user_badge_tiers(user_id,badge_key,tier_order)`,
+`user_medal_history(user_id,id)`, plus the unique order keys above.
 
-```
-badge_tier_catalog (6 approved identities)
-        │
-        └── badge_tiers (badge_key, tier_key, criteria, active)
-                    │
-                    └── user_badge_tiers (who earned which tier)
-badge_definitions (7 approved identities)
-        │
-        └── user_badges (who earned the badge at all)
-```
+Foreign keys: users (cascade on delete), the two catalogs, `gamification_events`
+for the source event, and `badge_tiers` for the composite tier reference.
 
-A learner earns the **badge** (`user_badges`) the first time any active tier's
-condition is met. Each met tier adds a row to `user_badge_tiers`. The current
-tier is the highest `tier_order` among the learner's earned tiers — computed on
-read, never stored twice.
+### 8.3 Configuration
 
-### 2.4 Progression model, and why there is no separate history table
+| Key | Initial value |
+| --- | --- |
+| `badge_progression_policy` | `unset` |
+| `medal_auto_enabled` | `0` |
 
-The specification lists "Earned Tiers" and "Tier History" as separate
-conceptual entities. This proposal keeps one immutable table:
+---
 
-* a tier row is written once and never changed or deleted;
-* it already carries `awarded_at`, `event_id` and `rule_version`;
-* therefore an ordered read of `user_badge_tiers` *is* the tier history.
+## 9. Migration procedure
 
-A second history table would duplicate the same facts and could drift from
-them. The specification itself permits this: "These are conceptual entities,
-not mandatory table names" and "Avoid duplicating current state unnecessarily".
+1. Inspect the target database and record table/row counts.
+2. Create a verified backup (`sqlite3 .backup`, then read it back).
+3. Apply the code, then let `db()` run the widening on the first connection.
+   The readiness mark is the **column** `badge_definitions.rule_approved`, not a
+   table: the base schema already creates the new tables with `CREATE TABLE IF
+   NOT EXISTS`, so a table-based mark would skip the widening on the one
+   database that needs it. (This defect was found by the upgrade test and
+   fixed.)
+4. Re-open the database; the block is a no-op.
+5. Verify existing rows, awards and constraints.
 
-**Progression policy.** `badge_progression_policy` ships as `unset`. While it is
-`unset`, tier evaluation refuses to run and records the skip reason
-`progression_policy_unapproved`. Both policies are implemented as selectable
-values, neither is activated. That is how "support configurable progression
-policies" and "do not activate either without approval" coexist.
+A rollback against real staging data is not performed. The upgrade path is
+verified on an isolated copy rebuilt in the pre-040 shape (suite section L).
 
-### 2.5 Medal definition and assignment model
+---
 
-* `medal_ranks` is the catalog; the seven approved names ship as data, not as
-  constants in code.
-* `medal_assign(int $userId, string $rankKey, string $reason, string $source,
-  ?int $adminId): array` is the only writer. It validates the learner and the
-  rank, reads the current row, returns `unchanged` when the rank is the same,
-  and otherwise updates `user_medals` and inserts `user_medal_history` in one
-  transaction.
-* It is reachable from two places only: a trusted backend call and the operator
-  CLI `tools/gamification_medals.php assign <user> <rank> --admin=<id>
-  --reason=…`, which requires an active administrator exactly like
-  `gamification_event_retry()`. **No HTTP route exists.**
-* `medal_auto_enabled = 0`: no scoring, no threshold, no evaluation loop. XP is
-  never read by this module.
+## 10. Seed procedure
 
-### 2.6 Rank history model
-
-`user_medal_history` is append-only and never pruned. A future downgrade policy
-would write a row with a lower `new_rank`; nothing in the current design
-prevents it and nothing performs it. Revocation and demotion stay **REQUIRES
-APPROVAL**.
-
-### 2.7 Event processing flow
-
-```
-verified event
-  └─ engine (one transaction)
-      ├─ xp_event_handler        (unchanged)
-      ├─ badge_event_handler     badges: earn the badge, then each met tier
-      └─ (no medal handler)      medals are not event-driven until approved
+```bash
+php tools/gamification_catalog.php seed --dry-run   # report only
+php tools/gamification_catalog.php seed             # write
+php tools/gamification_catalog.php status           # what is in the database
 ```
 
-Medal evaluation is deliberately **not** attached to the engine. With
-`medal_auto_enabled = 0` and no scoring rule, attaching it would create a
-consumer that can only skip — a misleading surface. The module exposes an
-assignment service instead, which is what the specification asks for.
+Output names every row as `inserted`, `updated`, `unchanged` or `failed`. The
+seed is idempotent by key, never deletes a row, never touches a definition the
+catalog does not know, and never switches a rule on.
 
-Skip reasons the badge evaluator adds: `tier_not_met`, `tier_inactive`,
-`progression_policy_unapproved`. They join the existing `no_badge_rule` and
-`criteria_not_met` and are recorded per consumer in the audit detail
-(`handler_outcomes`).
+---
 
-### 2.8 API contracts (additive only)
+## 11. API contracts
 
-**`GET /gamification/badges`** — every current field stays; new fields are
-added:
+All responses are `{"ok":true,"data":…}` on success and
+`{"ok":false,"error":{"code":…,"message":…}}` on failure, with
+`Cache-Control: private, no-store`. The learner is resolved from the session;
+no endpoint accepts a user id.
 
-```json
-{
-  "ok": true,
-  "data": {
-    "items": [{
-      "key": "python-alchemist",
-      "title": "افسونگر پایتون",
-      "title_en": "Python Alchemist",
-      "description": "…",
-      "description_en": "…",
-      "category": "engineering",
-      "earned": true,
-      "awarded_at": "2026-12-14 09:12:44",
-      "current_tier": {"key": "adept", "order": 3, "name_fa": "پیشرو", "name_en": "Adept"},
-      "earned_tiers": [
-        {"key": "initiate", "order": 1, "name_fa": "نوآموز", "name_en": "Initiate", "awarded_at": "…"},
-        {"key": "adept", "order": 3, "name_fa": "پیشرو", "name_en": "Adept", "awarded_at": "…"}
-      ],
-      "available_tiers": [
-        {"key": "initiate", "order": 1, "name_fa": "نوآموز", "name_en": "Initiate", "earned": true},
-        {"key": "apprentice", "order": 2, "name_fa": "جوینده", "name_en": "Apprentice", "earned": false}
-      ],
-      "progress": null
-    }],
-    "counts": {"total": 7, "earned": 1, "locked": 6},
-    "page": 1, "pages": 1, "per_page": 20
-  }
-}
-```
+### 11.1 `GET /gamification/badges`
 
-`progress` is `null` while no approved measurable rule exists for the next tier.
-The specification forbids inventing a percentage; `null` states that honestly
-and is different from `0`.
-
-**`GET /gamification/medal`** — new, read-only:
+Filters: `status=all|earned|locked`, `kind=badge|medal`, `key=<slug>`,
+`page`, `per_page` (max 50). An invalid filter returns 422.
 
 ```json
 {"ok":true,"data":{
-  "earned": false,
-  "rank": null,
-  "history": [],
-  "ranks": [
-    {"key":"copper","order":1,"name_fa":"کارآموز","name_en":"Copper","earned":false},
-    {"key":"titanium","order":7,"name_fa":"استثنایی","name_en":"Titanium","earned":false}
-  ]
+  "items":[{
+    "key":"python-alchemist",
+    "title":"افسونگر پایتون",
+    "title_en":"Python Alchemist",
+    "description":"",
+    "description_en":"",
+    "kind":"badge",
+    "category":"general",
+    "rules_version":1,
+    "catalog_active":true,
+    "earned":false,
+    "awarded_at":null,
+    "current_tier":null,
+    "earned_tiers":[],
+    "available_tiers":[],
+    "progress":null
+  }],
+  "counts":{"total":7,"earned":0,"locked":7},
+  "page":1,"pages":1,"per_page":20
 }}
 ```
 
-When a rank is earned, `earned:true`, `rank` carries
-`{key, order, name_fa, name_en, assigned_at, reason, source, rule_version}` and
-`history` is the ordered list of changes. `reason` and `source` are included
-because the specification requires them to be retained; they are operator text,
-never secrets.
+With tiers configured, `current_tier`, `earned_tiers` and `available_tiers` are
+populated:
 
-**`GET /gamification/badges/summary`** gains `by_tier` counts; every existing
-field stays.
+```json
+{
+  "key":"tier-probe","title":"نشان tier-probe","title_en":"Badge tier-probe",
+  "earned":true,"awarded_at":"2026-12-14 10:00:00",
+  "current_tier":{"key":"adept","order":3,"title":"پیشرو","title_en":"Adept",
+                  "awarded_at":"2026-12-14 10:00:00","rule_version":1},
+  "earned_tiers":[
+    {"key":"initiate","order":1,"title":"نوآموز","title_en":"Initiate","awarded_at":"…","rule_version":1},
+    {"key":"adept","order":3,"title":"پیشرو","title_en":"Adept","awarded_at":"…","rule_version":1}
+  ],
+  "available_tiers":[
+    {"key":"initiate","order":1,"title":"نوآموز","title_en":"Initiate","earned":true},
+    {"key":"adept","order":3,"title":"پیشرو","title_en":"Adept","earned":true},
+    {"key":"expert","order":4,"title":"چیره‌دست","title_en":"Expert","earned":false}
+  ],
+  "progress":null
+}
+```
 
-### 2.9 Security boundaries
+`progress` keeps its meaning for a badge with a single legacy condition
+(`{current,target,percent}`) and is `null` once tiers exist: no tier threshold
+is approved, so a percentage would be invented.
 
-| Threat | Control |
+**Backward compatibility:** every field the task 04-A API returned (`title`,
+`kind`, `progress`, `earned`, `awarded_at`, `counts`, pagination) is still
+present with the same meaning. All additions are new keys.
+
+### 11.2 `GET /gamification/badges/summary`
+
+```json
+{"ok":true,"data":{
+  "total":7,"earned":1,"locked":6,
+  "by_kind":{"badge":7,"medal":0},
+  "by_tier":{"initiate":0,"apprentice":0,"adept":1,"expert":0,"master":0,"grandmaster":0,"none":0},
+  "latest":{"key":"tier-probe","title":"نشان tier-probe","awarded_at":"2026-12-14 10:00:00"}
+}}
+```
+
+`by_tier` counts earned badges by their current tier, with `none` for an earned
+badge that holds no tier.
+
+### 11.3 `GET /gamification/medal`
+
+See `gamification-medal.md` §8 for both the no-rank and the earned response.
+
+### 11.4 Status codes
+
+| Code | When |
 | --- | --- |
-| Client awards a badge or a tier | No write route exists; the only writer is the event handler |
-| Client changes a medal rank | No HTTP route; the service requires an active administrator |
-| IDOR | Every read is scoped to the session user; no user parameter |
-| Duplicate or concurrent tier | PK `(user_id, badge_key, tier_key)` plus the engine claim |
-| Rewrite of history | `user_badge_tiers` and `user_medal_history` are insert-only in code |
-| Invalid definition | Validated on write: order, slug, bilingual names, known event type |
-| Reward manipulation | No XP/NEXA column anywhere in badges or medals |
-
-### 2.10 Migration strategy
-
-1. Verified backup of the staging SQLite file first (the task requires it).
-2. `040_badges_tiers_medals.{sqlite,mysql}.sql`: `CREATE TABLE IF NOT EXISTS`
-   plus `ALTER TABLE … ADD COLUMN` guarded by a column-exists check in `db()`,
-   the same pattern the XP widening already uses.
-3. Catalog seeding is **not** in the migration. A separate
-   `database/seeds/gamification_catalog.sql` (idempotent `INSERT OR IGNORE`)
-   is applied by `tools/gamification_catalog.php install`, so a migration never
-   writes product data and a production analyst can see exactly what was seeded.
-4. Existing `badge_definitions` rows get `title_en=''`, `description_en=''`,
-   `catalog_active=1`; existing `user_badges` rows keep their meaning.
-5. The migration is applied to staging only.
-
-### 2.11 Backward compatibility
-
-* Every existing JSON field is preserved with its current meaning.
-* `kind` keeps its column and its values; the badges module stops offering
-  `medal` as a new value. The legacy value is documented, not deleted.
-* `criteria_json` on the badge stays readable for definitions that have no
-  tiers yet; the evaluator prefers tiers when they exist.
-* Achievements, XP, levels and the event engine are untouched.
-
-### 2.12 Test strategy
-
-New sections in `tools/tests/tests-badges.php` and a new
-`tools/tests/tests-medals.php`:
-
-* tier catalog order and bilingual names; a badge with fewer than six tiers;
-* tier activation and deactivation;
-* badge award, tier upgrade, earlier tiers preserved;
-* duplicate and concurrent tier award (real processes, as the existing suite
-  does);
-* invalid tier, inactive tier, unapproved progression policy;
-* medal: definitions and order, no-rank state, assignment, redundant
-  assignment, history, invalid rank, unauthorised assignment, rollback;
-* migration on a populated database built before migration 040;
-* API: session scoping, error shapes, filter validation;
-* regression: achievements, XP, levels, engine, existing badge behaviour.
-
-MySQL: **static review only** — no server is available, so the MySQL file is
-reviewed for reserved words, types and constraint syntax but not executed. The
-report states this rather than claiming a pass.
+| 200 | success |
+| 401 | no session (JSON error body) |
+| 422 | an invalid filter value |
 
 ---
 
-## 3. What changes, and what does not
+## 12. CLI
 
-| Item | Change |
+| Command | Purpose |
 | --- | --- |
-| `src/badges.php` | Extended with tiers and bilingual fields; evaluator gains a tier step |
-| `src/medals.php` | **New** |
-| `src/router.php` | One new read route; the badge routes gain fields, not paths |
-| `src/gamification_engine.php` | Unchanged |
-| `src/gamification.php`, `src/xp.php`, `src/levels.php` | Unchanged |
-| Database | One additive migration; one separate catalog seed |
-| `tools/gamification_badges.php` | Gains tier commands |
-| `tools/gamification_medals.php` | **New** |
-| Docs | Badge doc extended; medal doc and catalogs added |
+| `tools/gamification_catalog.php seed [--dry-run]` | write the approved catalogs |
+| `tools/gamification_catalog.php status` | what is seeded and what is active |
+| `tools/gamification_badges.php list` | definitions with status, awards and tier count |
+| `tools/gamification_badges.php define/update/enable/disable` | definition management |
+| `tools/gamification_badges.php tiers [<badge>]` | tier catalog, or one badge's configuration |
+| `tools/gamification_badges.php tier-set <badge> <tier> --event= --threshold= [--approved] [--active]` | configure one tier |
+| `tools/gamification_badges.php history <user>` | a learner's earned badges and tiers |
+| `tools/gamification_badges.php summary [--user=]` | counts, with the progression policy |
+| `tools/gamification_medals.php ranks/user/history/assign/summary` | the medal module |
+| `tools/gamification_events.php diagnose` | health, including badge and medal counts |
 
-## 4. Decisions still requiring approval
+`assign` is the only rank-changing command and requires `--admin=<active id>`.
 
-| # | Decision | Status |
+---
+
+## 13. Security model
+
+| Threat | Control | Verified by |
 | --- | --- | --- |
-| B-01 | Badge earning conditions | **REQUIRES APPROVAL** — catalog exists, every badge stays non-earnable |
-| B-02 | Per-badge tier assignment (which tiers each badge uses) | **REQUIRES APPROVAL** — no `badge_tiers` row ships |
-| B-03 | Tier thresholds | **REQUIRES APPROVAL** |
-| B-04 | Whether tiers may be skipped | **REQUIRES APPROVAL** — `badge_progression_policy = unset` |
-| B-05 | Automatic vs manual verification | **REQUIRES APPROVAL** |
-| M-01 | Medal scoring formula and thresholds | **REQUIRES APPROVAL** — `medal_auto_enabled = 0` |
-| M-02 | Promotion, demotion and re-evaluation | **REQUIRES APPROVAL** |
-| R-01 | Badge revocation | **REQUIRES APPROVAL** — nothing revokes |
-| R-02 | XP/NEXA rewards | **REQUIRES APPROVAL** — no reward column exists |
+| Client awards a badge or tier | no write route; only `badges.php` writes awards | suite §N + task 04-A §M |
+| Client assigns a medal | no write route; admin-gated service | suite §N, §J |
+| Forged user id on a read | identity comes from the session; no user parameter | router review, task 04-A §L |
+| Replayed event | event idempotency key + award primary keys | suite §G, task 04-A §G |
+| Concurrent award | engine claim + primary keys, four-process test | suite §G |
+| Unapproved rule awarding | `rule_approved` gate on definition and tier | suite §D |
+| Lost history | insert-only tables, same-transaction history | suite §F, §K |
+| Sensitive data in logs | ids, keys and versions only; the logger's redaction applies | observability suite |
 
-## 5. Execution gate — what this proposal needs
+---
 
-Approval of this proposal is needed before phase 3 begins. The three points
-that are genuinely irreversible once implemented are:
+## 14. Event integration
 
-1. **Splitting medals out of `badge_definitions`.** It changes where a medal
-   lives. Reverting later would mean moving data back.
-2. **`title` as the Persian name and `title_en` as the English one.** It fixes
-   a naming contract the frontend will build against.
-3. **The tier model: `badge_tiers` per badge, current tier computed rather than
-   stored.** It decides whether "current tier" is a column or a query.
+No engine change was needed: task 04-A already widened the registry to a list
+per event type. Badges register through `badge_register_event_type()` for every
+event type an eligible definition targets — through its legacy condition or
+through a configured tier — and the evaluator runs inside the processing
+transaction.
 
-The rest — an additive migration, a read-only route, a CLI, tests and docs —
-is reversible without data loss.
+The evaluator returns `['badges'=>…]` and, when it awarded tiers,
+`['tiers'=>[{badge_key,tier_key,tier_order}, …]]`. The engine logs badge awards
+and tier promotions after the commit, never inside it.
+
+Medal registers **no** handler. Attaching one would create a consumer that can
+only skip, because no evaluation rule exists.
+
+---
+
+## 15. Testing results
+
+Executed with `tools/tests/run.sh` against a throwaway SQLite database built
+from the schema and every migration.
+
+| Suite | Result |
+| --- | --- |
+| `tiers-medals` (new) | all checks passed — catalog, tiers, progression policies, concurrency, medal assignment/history/rollback, migration upgrade, read model, no-write-route, diagnostics |
+| `badges` | all checks passed (backward compatibility of the task 04-A suite) |
+| `observability` | all checks passed |
+| `gamification-events` | all checks passed |
+| `xp` | all checks passed |
+| Full regression | recorded in the task report |
+
+**MySQL: NOT VERIFIED.** No MySQL server exists on the host; the SQL is reviewed
+statically (reserved words, types, constraint syntax) and not executed.
+
+---
+
+## 16. Product decision register
+
+### APPROVED
+
+* Four independent systems; achievements separate from badges.
+* Seven badge identities and their bilingual names.
+* Six tier identities and their bilingual names.
+* Each badge configures its own tier set.
+* One overall medal per learner; seven ranks and their bilingual names.
+* Medal independent of XP and of badge count.
+* Current tier computed from earned-tier history.
+* `title` Persian, `title_en` English.
+* Medal in a dedicated module and tables.
+* Backend-only; staging-only deployment.
+
+### PENDING — must remain inactive
+
+| Decision | Current state |
+| --- | --- |
+| Badge earning conditions | no definition is earnable |
+| Badge-to-tier assignments | `badge_tiers` is empty |
+| Tier-specific thresholds | none seeded |
+| Sequential vs direct progression | `badge_progression_policy = unset` |
+| Automatic vs manual verification | manual only |
+| Medal scoring formula and thresholds | `medal_auto_enabled = 0`, no formula |
+| Medal promotion / demotion / frequency | only manual assignment |
+| Badge revocation | nothing revokes |
+| XP or NEXA reward values | no reward column exists |
