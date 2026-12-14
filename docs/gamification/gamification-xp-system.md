@@ -209,7 +209,52 @@ This is a per-operation figure, not a throughput claim.
 
 ---
 
-## 9. Limitations
+## 9. Production
+
+Deployed 2026-12-14 08:07 UTC to `/var/www/noventix` by
+`outputs/deploy/deploy_xp_domain.py`:
+
+- backup: `/var/backups/noventix/xp-domain-20261214-080723` — a consistent
+  `sqlite3 .backup` of the live database plus the previous version of every
+  replaced file under `previous/`;
+- dry run before install: the staged code, loaded against a copy of the live
+  database, applied the schema and the migrations and called the domain
+  without throwing;
+- `php -l` clean; `php8.2-fpm` reloaded;
+- the ledger is unchanged: 11 rows, 810 XP, and both learners keep their level
+  (640 XP → level 2, 170 XP → level 1);
+- the new columns exist, the three tables exist, the config is seeded and
+  `xp_rules_enabled=0`;
+- the curve reports level 10 at 16 000 and level 11 at 19 500;
+- smoke: `/`, `/courses`, `/login`, `/projects`, `/glossary` → 200;
+  `/dashboard/gamification` → 303; `/gamification/summary` → 401 (anonymous);
+- no `PHP Fatal`, `Warning` or `Uncaught` in the FPM log, no 5xx in nginx;
+- a residue-free probe recorded an event, processed it (`skipped`,
+  `ineligible`), confirmed the total did not move, then deleted the event and
+  its audit rows: zero events, zero audit rows, eleven ledger rows.
+
+### 9.1 The first attempt took the site down
+
+The first deployment at 08:02 UTC answered 503 on every page. The base schema
+declared `CREATE UNIQUE INDEX … ON xp_transactions(event_id)` beside the table.
+On an existing database `CREATE TABLE IF NOT EXISTS` is a no-op, so the index
+ran against a column the old table did not have; `db()` threw and every request
+failed.
+
+The files were rolled back from `previous/`, FPM was reloaded, and the site
+answered 200 before any further change. The database was never modified: the
+failure happened before the migration ran, and the ledger still held its 11
+rows.
+
+The fix moved both new indexes into `db()`, after the widening check and each in
+its own `try/catch`, because a missing index is a performance problem while a
+failed schema is an outage. `tools/test_core_schema.py` now builds a
+pre-task-03 database and applies the current schema to it — the exact shape of
+the regression.
+
+---
+
+## 10. Limitations
 
 - **No reward value is active.** XP from lessons, quizzes, courses, challenges,
   datasets, darycheh and community is recorded as an event and skipped. This is
