@@ -79,6 +79,12 @@ function gamification_event_process(int $eventId,string $actorType='system',?int
     $event=gamification_event_by_id($eventId);
     if ($event===null) return gamification_processing_result(false,'unknown_event','این رویداد وجود ندارد.',null);
 
+    // From here on every line this process writes — the handler's, the XP
+    // ledger's, the failure record's — carries the event's own correlation id,
+    // which is the id the emitting request wrote. That is the link that makes a
+    // failed award traceable back to the operation that produced it.
+    log_correlation_adopt((string)($event['correlation_id'] ?? ''));
+
     $pdo->beginTransaction();
     try {
         $claimed=q("UPDATE gamification_events SET status='processing',attempts=attempts+1,locked_at=?,locked_by=? WHERE id=? AND status='pending' AND attempts<? AND available_at<=?",[
@@ -99,6 +105,9 @@ function gamification_event_process(int $eventId,string $actorType='system',?int
             gamification_event_finish($eventId,'skipped','no_handler',null);
             gamification_event_audit_processed($event,'skipped','success','no_handler',$actorType,$actorId);
             $pdo->commit();
+            // Not an error: a declared type that no module consumes yet. It is
+            // logged so the diagnostics can list the types waiting for a handler.
+            log_debug('gamification','event_process','Event skipped: no handler',['event_id'=>$eventId,'event_type'=>$event['event_type'],'skip_reason'=>'no_handler']);
             return gamification_processing_result(true,'skipped','هیچ پردازنده‌ای برای این نوع رویداد ثبت نشده است.',gamification_event_by_id($eventId));
         }
         $outcome=$handler($event);
@@ -107,11 +116,16 @@ function gamification_event_process(int $eventId,string $actorType='system',?int
             gamification_event_finish($eventId,'skipped','ineligible',null);
             gamification_event_audit_processed($event,'skipped','success','ineligible',$actorType,$actorId);
             $pdo->commit();
+            // A validation-style skip from the handler: the event is well formed
+            // but this learner does not qualify. Kept apart from a handler that
+            // threw, which is a defect and is recorded as a failure.
+            log_debug('gamification','event_process','Event skipped: ineligible',['event_id'=>$eventId,'event_type'=>$event['event_type'],'skip_reason'=>$skipReason]);
             return gamification_processing_result(true,'skipped','این رویداد برای پردازش واجد شرایط نیست.',gamification_event_by_id($eventId));
         }
         gamification_event_finish($eventId,'processed',null,null);
         gamification_event_audit_processed($event,'processed','success',null,$actorType,$actorId);
         $pdo->commit();
+        log_debug('gamification','event_process','Event processed',['event_id'=>$eventId,'event_type'=>$event['event_type']]);
         return gamification_processing_result(true,'processed','رویداد پردازش شد.',gamification_event_by_id($eventId));
     } catch (Throwable $error) {
         if ($pdo->inTransaction()) $pdo->rollBack();
@@ -193,9 +207,35 @@ function gamification_event_record_failure(int $eventId,bool $retryable,Throwabl
             'detail_json'=>['event_type'=>(string)$event['event_type'],'attempts'=>$attempts,'retryable'=>$retryable,'error'=>$message],
         ]);
         $pdo->commit();
+        // The failure is logged only after it has been persisted, so the log
+        // line never claims a state the database did not reach. A retryable
+        // failure is a warning — the engine has already scheduled the next
+        // attempt; a terminal one is an error and needs a person.
+        log_exception($error,'gamification','handler_failure',[
+            'event_id'=>$eventId,
+            'event_type'=>(string)$event['event_type'],
+            'source_module'=>(string)$event['source_module'],
+            'source_event_id'=>(string)$event['source_event_id'],
+            'user_id'=>(int)$event['user_id'],
+            'attempts'=>$attempts,
+            'max_attempts'=>GAMIFICATION_MAX_ATTEMPTS,
+            'retryable'=>$retryable,
+            'retry_scheduled'=>$retryAgain,
+            'failure_category'=>$category,
+            'next_attempt_at'=>$retryAgain ? $availableAt : null,
+        ],$retryAgain ? 'warning' : 'error');
     } catch (Throwable $writeError) {
         if ($pdo->inTransaction()) $pdo->rollBack();
-        error_log('Gamification failure record could not be written: '.get_class($writeError));
+        // The failure record itself could not be written. The event is still
+        // in the table in its previous state, but nothing now explains why, so
+        // this is the one case that deserves a critical line of its own.
+        log_exception($writeError,'gamification','failure_record',[
+            'event_id'=>$eventId,
+            'event_key'=>(string)($event['event_key'] ?? ''),
+            'event_type'=>(string)($event['event_type'] ?? ''),
+            'attempts'=>$attempts,
+            'original_failure'=>$category,
+        ],'critical');
     }
     return gamification_processing_result(false,$category,'پردازش رویداد ناموفق بود.',gamification_event_by_id($eventId));
 }
@@ -255,6 +295,14 @@ function gamification_events_recover_stale(int $olderThanSeconds=GAMIFICATION_ST
         $updated=q("UPDATE gamification_events SET status='pending',locked_at=NULL,locked_by=NULL,failure_category='stale_lock' WHERE id=? AND status='processing'",[(int)$eventId])->rowCount();
         if ($updated!==1) continue;
         $recovered++;
+        // A stale claim means a worker died mid-handler. The event is safely
+        // back in `pending`, but the fact that it happened is worth a line: a
+        // pattern of these points at the process that keeps dying.
+        log_warning('gamification','event_recover','Stale processing lock reclaimed',[
+            'event_id'=>(int)$eventId,
+            'cutoff'=>$cutoff,
+            'failure_category'=>'stale_lock',
+        ]);
         gamification_audit_log([
             'subject_type'=>'event','subject_id'=>(int)$eventId,
             'action'=>'recovered','outcome'=>'success','actor_type'=>'system',
@@ -330,4 +378,62 @@ function gamification_event_status_counts(): array {
         if (isset($counts[(string)$row['status']])) $counts[(string)$row['status']]=(int)$row['total'];
     }
     return $counts;
+}
+
+/* One read-only answer to "is anything wrong right now?", assembled from the
+   same tables the engine already writes. It exists so an operator does not have
+   to remember four queries, and it deliberately reports counts and identifiers
+   rather than payloads: this is a diagnostic, not a data export. */
+function gamification_event_diagnostics(int $limit=20): array {
+    $limit=max(1,min(100,$limit));
+    $now=time();
+    $counts=gamification_event_status_counts();
+
+    $due=(int)q("SELECT COUNT(*) FROM gamification_events WHERE status='pending' AND available_at<=?",[gamification_event_now()])->fetchColumn();
+    $scheduled=(int)q("SELECT COUNT(*) FROM gamification_events WHERE status='pending' AND available_at>?",[gamification_event_now()])->fetchColumn();
+    $oldestPending=q("SELECT MIN(created_at) FROM gamification_events WHERE status='pending'")->fetchColumn();
+    $oldestAge=$oldestPending ? max(0,$now-(int)strtotime((string)$oldestPending.' UTC')) : null;
+
+    // A claim whose lock has passed the recovery bound is a worker that died.
+    // It is reported separately from an ordinary in-flight claim because only
+    // the first one is a fault.
+    $staleCutoff=gmdate('Y-m-d H:i:s',$now-GAMIFICATION_STALE_LOCK_SECONDS);
+    $stale=q("SELECT id,event_type,locked_at,locked_by FROM gamification_events WHERE status='processing' AND locked_at IS NOT NULL AND locked_at<? ORDER BY id ASC LIMIT ".$limit,[$staleCutoff])->fetchAll();
+
+    $withoutHandler=[];
+    $handlerTypes=array_flip(gamification_handler_types());
+    foreach (q("SELECT event_type,status,COUNT(*) AS total FROM gamification_events WHERE status IN ('pending','failed') GROUP BY event_type,status")->fetchAll() as $row) {
+        if (isset($handlerTypes[(string)$row['event_type']])) continue;
+        $withoutHandler[(string)$row['event_type']][(string)$row['status']]=(int)$row['total'];
+    }
+
+    // An event that has failed more than once is the one worth reading first:
+    // it is either a handler defect or a data problem that will not heal.
+    $repeated=q("SELECT id,event_type,source_module,attempts,failure_category,last_error FROM gamification_events WHERE attempts>=2 AND status IN ('pending','failed') ORDER BY attempts DESC,id DESC LIMIT ".$limit)->fetchAll();
+
+    $xpFailures=[];
+    if (function_exists('gamification_handler_types') && defined('XP_HANDLED_EVENT_SOURCES')) {
+        $xpTypes=array_keys(XP_HANDLED_EVENT_SOURCES);
+        if ($xpTypes) {
+            $placeholders=implode(',',array_fill(0,count($xpTypes),'?'));
+            $xpFailures=q("SELECT id,event_type,user_id,source_event_id,attempts,failure_category,last_error FROM gamification_events WHERE status='failed' AND event_type IN (".$placeholders.") ORDER BY id DESC LIMIT ".$limit,$xpTypes)->fetchAll();
+        }
+    }
+
+    $recentFailures=gamification_event_recent_failures($limit);
+
+    return [
+        'generated_at'=>gmdate('Y-m-d\TH:i:s\Z'),
+        'counts'=>$counts,
+        'pending_due'=>$due,
+        'pending_scheduled'=>$scheduled,
+        'oldest_pending_age_seconds'=>$oldestAge,
+        'stale_processing'=>$stale,
+        'stale_processing_count'=>count($stale),
+        'without_handler'=>$withoutHandler,
+        'repeated_failures'=>$repeated,
+        'xp_failures'=>$xpFailures,
+        'recent_failures'=>$recentFailures,
+        'healthy'=>$counts['failed']===0 && count($stale)===0 && $due<=0,
+    ];
 }

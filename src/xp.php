@@ -201,10 +201,23 @@ function xp_event_handler(array $event): array {
     ]);
     // A zero-row write means the ledger already holds this award — the second
     // guard doing its job. It is not an error and must not fail the event.
-    if (!$awarded) return ['skip'=>'already_awarded'];
+    if (!$awarded) {
+        log_debug('xp','award','XP award already present',['event_id'=>(int)$event['id'],'event_type'=>$eventType,'user_id'=>$userId]);
+        return ['skip'=>'already_awarded'];
+    }
     $xpAfter=$xpBefore+$rule['xp_amount'];
     $transition=xp_level_history_record($userId,$xpBefore,$xpAfter,(int)$event['id']);
     record_activity_event($userId,'xp_awarded',['event_type'=>$eventType,'amount'=>$rule['xp_amount'],'rule_id'=>$rule['id'],'level'=>$transition['to'] ?? null]);
+    log_info('xp','award','XP awarded',[
+        'event_id'=>(int)$event['id'],
+        'event_type'=>$eventType,
+        'user_id'=>$userId,
+        'amount'=>$rule['xp_amount'],
+        'rule_id'=>$rule['id'],
+        'xp_after'=>$xpAfter,
+        'level_up'=>$transition!==[],
+        'level'=>(int)($transition['to'] ?? 0),
+    ]);
     return ['xp'=>$rule['xp_amount'],'rule_id'=>$rule['id'],'level_up'=>$transition!==[] ,'levels'=>$transition['levels'] ?? []];
 }
 

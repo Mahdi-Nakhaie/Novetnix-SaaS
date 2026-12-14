@@ -24,6 +24,11 @@ declare(strict_types=1);
  *   php tools/gamification_events.php failures [--limit=50]
  *       Events that ended failed or skipped, with their reason.
  *
+ *   php tools/gamification_events.php diagnose [--limit=20]
+ *       Everything an operator checks first: counts by status, events that are
+ *       due or scheduled, stale claims, types with no handler, repeated
+ *       failures and XP-linked failures. Read-only.
+ *
  *   php tools/gamification_events.php retry <event-id> --admin=<account-id>
  *       Resets a failed event to pending and records who asked. An existing,
  *       active administrator account is required, exactly as an admin page
@@ -94,6 +99,42 @@ switch ($command) {
         ]);
         if (!$rows) { echo 'no events match.'.PHP_EOL; break; }
         foreach ($rows as $row) gm_tool_print_event($row);
+        break;
+
+    case 'diagnose':
+        $report=gamification_event_diagnostics(gm_tool_int_option($argv,'limit',20,1,100));
+        echo 'gamification diagnostics at '.$report['generated_at'].PHP_EOL;
+        echo ($report['healthy'] ? '  state: healthy' : '  state: needs attention').PHP_EOL;
+        echo '  counts by status:'.PHP_EOL;
+        foreach ($report['counts'] as $status=>$total) printf("    %-12s %d\n",$status,$total);
+        printf("  pending due now      %d\n  pending scheduled    %d\n  stale processing     %d\n",$report['pending_due'],$report['pending_scheduled'],$report['stale_processing_count']);
+        if ($report['oldest_pending_age_seconds']!==null) printf("  oldest pending       %d min\n",(int)floor($report['oldest_pending_age_seconds']/60));
+        if ($report['without_handler']) {
+            echo '  types with no handler and work waiting:'.PHP_EOL;
+            foreach ($report['without_handler'] as $type=>$byStatus) {
+                $parts=[];
+                foreach ($byStatus as $status=>$total) $parts[]=$status.'='.$total;
+                printf("    %-32s %s\n",$type,implode(' ',$parts));
+            }
+        }
+        if ($report['stale_processing']) {
+            echo '  stale claims:'.PHP_EOL;
+            foreach ($report['stale_processing'] as $row) printf("    #%d %s locked %s by %s\n",(int)$row['id'],(string)$row['event_type'],(string)$row['locked_at'],(string)($row['locked_by'] ?? '-'));
+        }
+        if ($report['repeated_failures']) {
+            echo '  repeated failures:'.PHP_EOL;
+            foreach ($report['repeated_failures'] as $row) {
+                printf("    #%d %-28s try=%d %s\n",(int)$row['id'],(string)$row['event_type'],(int)$row['attempts'],(string)($row['failure_category'] ?? '-'));
+                if ((string)($row['last_error'] ?? '')!=='') echo '        '.mb_substr((string)$row['last_error'],0,140).PHP_EOL;
+            }
+        }
+        if ($report['xp_failures']) {
+            echo '  XP-linked failures:'.PHP_EOL;
+            foreach ($report['xp_failures'] as $row) {
+                printf("    #%d %-28s user=%d source=%s %s\n",(int)$row['id'],(string)$row['event_type'],(int)$row['user_id'],(string)$row['source_event_id'],(string)($row['failure_category'] ?? '-'));
+            }
+        }
+        if (!$report['recent_failures']) echo '  no failed or skipped events.'.PHP_EOL;
         break;
 
     case 'failures':

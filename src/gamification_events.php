@@ -96,7 +96,15 @@ function gamification_event_now(): string {
     return gmdate('Y-m-d H:i:s');
 }
 
+/* The event's own correlation id. When the event is recorded during an HTTP
+   request the request's id is reused, so the event row and the request log line
+   carry the same value and either one leads to the other. A CLI or background
+   caller has no request id and gets a fresh random one. */
 function gamification_event_correlation_id(): string {
+    if (function_exists('log_correlation_id')) {
+        $existing=log_correlation_id();
+        if (preg_match('/^[A-Za-z0-9._-]{8,64}$/D',$existing)) return $existing;
+    }
     return bin2hex(random_bytes(16));
 }
 
@@ -282,6 +290,17 @@ function gamification_event_record(array $spec): array {
                 'detail_json'=>['event_type'=>$event['event_type'],'source_module'=>$event['source_module'],'status'=>$existing['status']],
             ]);
             if ($ownTransaction) $pdo->commit();
+            // A duplicate is the engine working as designed — a retried request
+            // or a re-delivered callback. It is recorded at debug so it can be
+            // counted, and never at error, because it is not a failure.
+            log_debug('gamification','event_record','Duplicate event ignored',[
+                'event_id'=>(int)$existing['id'],
+                'event_type'=>$event['event_type'],
+                'source_module'=>$event['source_module'],
+                'source_event_id'=>$event['source_event_id'],
+                'duplicate'=>true,
+                'existing_status'=>$existing['status'],
+            ]);
             return ['ok'=>true,'verification_status'=>'verified','duplicate'=>true,'event_id'=>$existing['id'],'event_key'=>$existing['event_key'],'status'=>$existing['status'],'correlation_id'=>$existing['correlation_id']];
         }
         $eventId=(int)$pdo->lastInsertId();
@@ -293,6 +312,18 @@ function gamification_event_record(array $spec): array {
             'detail_json'=>['event_type'=>$event['event_type'],'source_module'=>$event['source_module']],
         ]);
         if ($ownTransaction) $pdo->commit();
+        // The line says which transaction the row belongs to. When the caller
+        // owns it, this line is a staging notice, not proof of a committed
+        // fact: the row can still be rolled back, and the log must not claim
+        // otherwise.
+        log_debug('gamification','event_record',$ownTransaction ? 'Event recorded' : 'Event staged in caller transaction',[
+            'event_id'=>$eventId,
+            'event_type'=>$event['event_type'],
+            'source_module'=>$event['source_module'],
+            'source_event_id'=>$event['source_event_id'],
+            'user_id'=>$event['user_id'],
+            'committed'=>$ownTransaction,
+        ]);
         return ['ok'=>true,'verification_status'=>'verified','duplicate'=>false,'event_id'=>$eventId,'event_key'=>$eventKey,'status'=>'pending','correlation_id'=>$correlationId];
     } catch (Throwable $e) {
         if ($ownTransaction && $pdo->inTransaction()) $pdo->rollBack();
@@ -324,6 +355,17 @@ function gamification_event_actor_id(array $spec): ?int {
    row keeps the identifiers and the reason — never the payload — so a module
    that sends malformed events can be found and fixed. */
 function gamification_event_audit_rejection(array $spec,array $validated): void {
+    $context=[
+        'event_type'=>is_string($spec['event_type'] ?? null) ? mb_substr((string)$spec['event_type'],0,64) : '',
+        'source_module'=>is_string($spec['source_module'] ?? null) ? mb_substr((string)$spec['source_module'],0,32) : '',
+        'source_entity_type'=>is_string($spec['source_entity_type'] ?? null) ? mb_substr((string)$spec['source_entity_type'],0,32) : '',
+        'reason'=>$validated['reason'],
+        'rejected'=>true,
+    ];
+    // A refusal is a caller defect, not an engine outage: it is logged as a
+    // warning with the reason code so a module that sends malformed events can
+    // be found, and it never looks like a processing failure in the log.
+    log_warning('gamification','event_reject','Event refused by validation',$context);
     gamification_audit_log([
         'subject_type'=>'event','subject_id'=>null,'event_key'=>null,
         'action'=>'rejected','outcome'=>'denied',
@@ -400,14 +442,43 @@ function gamification_event_error_text(Throwable $error): string {
 
    The call is deliberately forgiving: a learner's lesson, project or post has
    already been saved, and an engine problem must not turn a successful action
-   into an error page. A failure is logged with the event type and the class of
-   the error — never the payload — and the action continues. The engine's own
-   audit trail records everything that did reach it. */
+   into an error page. What is no longer silent is the failure itself: it is
+   written to the application log with the event type, the source entity, the
+   learner and the correlation id, so a lost event can be found and explained
+   instead of disappearing.
+
+   The limit is stated rather than hidden: without a durable outbox the event is
+   lost. The log is how an operator learns that it happened, and the fact that
+   the learner's own record still exists is what makes a manual re-emit
+   possible. See docs/observability/event-tracing.md. */
 function gamification_emit_safe(array $spec): void {
+    if (db()->inTransaction()) {
+        // The caller is inside its own transaction, where dispatch cannot run.
+        // The event is dropped, not queued, so this is the one case where the
+        // operator has to be told rather than left to wonder why nothing was
+        // recorded. The fix is in the caller: record inside the transaction,
+        // process after it commits.
+        log_warning('gamification','event_emit','Event emission skipped inside an open transaction',[
+            'event_type'=>mb_substr((string)($spec['event_type'] ?? ''),0,64),
+            'source_module'=>mb_substr((string)($spec['source_module'] ?? ''),0,32),
+            'source_event_id'=>mb_substr((string)($spec['source_event_id'] ?? ''),0,128),
+            'user_id'=>$spec['user_id'] ?? null,
+            'lost_event'=>true,
+            'reason'=>'caller_in_transaction',
+        ]);
+        return;
+    }
     try {
-        if (db()->inTransaction()) return;
         gamification_event_dispatch($spec);
     } catch (Throwable $error) {
-        error_log('Gamification emit failed for '.mb_substr((string)($spec['event_type'] ?? '?'),0,64).': '.get_class($error));
+        log_exception($error,'gamification','event_emit',[
+            'event_type'=>mb_substr((string)($spec['event_type'] ?? ''),0,64),
+            'source_module'=>mb_substr((string)($spec['source_module'] ?? ''),0,32),
+            'source_entity_type'=>mb_substr((string)($spec['source_entity_type'] ?? ''),0,32),
+            'source_entity_id'=>$spec['source_entity_id'] ?? null,
+            'source_event_id'=>mb_substr((string)($spec['source_event_id'] ?? ''),0,128),
+            'user_id'=>$spec['user_id'] ?? null,
+            'lost_event'=>true,
+        ],'error');
     }
 }
