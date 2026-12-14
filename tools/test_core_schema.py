@@ -38,6 +38,26 @@ class CoreSchemaTest(unittest.TestCase):
         # Every table the schema declares, counted in both engines above.
         self.assertEqual(len(tables(SQLITE_SCHEMA)), 56)
 
+    def test_schema_applies_to_a_database_with_the_old_xp_table(self):
+        # The base schema is executed on every connection. On an existing
+        # database CREATE TABLE IF NOT EXISTS is a no-op, so a statement in the
+        # schema that references a column the old table lacks throws — and a
+        # throw inside db() is an outage. This reproduces the real regression:
+        # an index on xp_transactions(event_id) declared beside the table.
+        old_table = "CREATE TABLE IF NOT EXISTS xp_transactions (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, source TEXT NOT NULL CHECK(source IN ('project','achievement')), source_key TEXT NOT NULL, amount INTEGER NOT NULL, label TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, UNIQUE(user_id,source,source_key), FOREIGN KEY(user_id) REFERENCES users(id));"
+        new_block = re.search(r"CREATE TABLE IF NOT EXISTS xp_transactions \(.*?\);\n", SQLITE_SCHEMA, re.S).group(0)
+        legacy = sqlite3.connect(":memory:")
+        try:
+            legacy.execute('PRAGMA foreign_keys=ON')
+            legacy.executescript(SQLITE_SCHEMA.replace(new_block, old_table + "\n"))
+            legacy.execute("INSERT INTO users(phone) VALUES ('09120000000')")
+            legacy.execute("INSERT INTO xp_transactions(user_id,source,source_key,amount) VALUES (1,'project','k',50)")
+            self.assertEqual({row[1] for row in legacy.execute('PRAGMA table_info(xp_transactions)')} & {'event_id','rule_id'}, set())
+            legacy.executescript(SQLITE_SCHEMA)
+            self.assertEqual(legacy.execute('SELECT SUM(amount) FROM xp_transactions').fetchone(), (50,))
+        finally:
+            legacy.close()
+
     def test_quiz_schema_links_each_lesson_to_one_valid_threshold(self):
         self.db.execute("INSERT INTO courses(slug,title,description) VALUES ('main','Main','')")
         self.db.executemany("INSERT INTO lessons(course_id,title,content,position,status) VALUES (1,?,'',?,'published')", [("One", 1), ("Two", 2), ("Three", 3), ("Four", 4), ("Five", 5)])

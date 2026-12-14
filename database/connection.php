@@ -740,6 +740,24 @@ function db(): PDO {
                 error_log('XP ledger widening failed: '.get_class($e));
             }
         }
+        // The two indexes on the new columns are created here, after the
+        // column is known to exist, and never from the schema file: on an
+        // existing database CREATE TABLE IF NOT EXISTS is a no-op, so an index
+        // declared beside it would run against a column that is not there yet
+        // and take the whole request down. Each is its own try/catch for the
+        // same reason — a missing index is a performance problem, a failed
+        // schema is an outage.
+        foreach ([
+            'CREATE UNIQUE INDEX IF NOT EXISTS uq_xp_transactions_event ON xp_transactions(event_id) WHERE event_id IS NOT NULL',
+            'CREATE INDEX IF NOT EXISTS idx_xp_transactions_rule ON xp_transactions(rule_id)',
+        ] as $xpLedgerIndex) {
+            try {
+                $db->exec($driver==='mysql' ? str_replace(['IF NOT EXISTS ',' WHERE event_id IS NOT NULL'],'',$xpLedgerIndex) : $xpLedgerIndex);
+            } catch (Throwable $e) {
+                $message=$e->getMessage();
+                if (stripos($message,'already exists')===false && stripos($message,'Duplicate key name')===false) error_log('XP ledger index failed: '.$message);
+            }
+        }
         // Task 03: reward rules, the level formula version and level history.
         // All three are created together; reward_rules is the mark.
         $xpConfigReady=false;

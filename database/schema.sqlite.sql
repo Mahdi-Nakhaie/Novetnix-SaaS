@@ -94,8 +94,6 @@ CREATE INDEX IF NOT EXISTS idx_gm_audit_created ON gamification_audit_logs(creat
 CREATE TABLE IF NOT EXISTS xp_transactions (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, source TEXT NOT NULL CHECK(source IN ('project','achievement','lesson','quiz','course','challenge','dataset','darycheh','community','admin','backfill')), source_key TEXT NOT NULL CHECK(length(trim(source_key))>0), amount INTEGER NOT NULL CHECK(amount>0), label TEXT NOT NULL DEFAULT '', event_id INTEGER, rule_id INTEGER, rule_version INTEGER, formula_version INTEGER, reversal_of INTEGER, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, UNIQUE(user_id,source,source_key), FOREIGN KEY(user_id) REFERENCES users(id), FOREIGN KEY(event_id) REFERENCES gamification_events(id), FOREIGN KEY(reversal_of) REFERENCES xp_transactions(id));
 CREATE INDEX IF NOT EXISTS idx_xp_transactions_user ON xp_transactions(user_id,created_at);
 CREATE INDEX IF NOT EXISTS idx_xp_transactions_created ON xp_transactions(created_at);
-CREATE UNIQUE INDEX IF NOT EXISTS uq_xp_transactions_event ON xp_transactions(event_id) WHERE event_id IS NOT NULL;
-CREATE INDEX IF NOT EXISTS idx_xp_transactions_rule ON xp_transactions(rule_id);
 -- XP reward configuration, the level formula version and level history
 -- (task 03). Every row ships inactive: no per-event XP value is approved yet,
 -- so the handlers record a skip and pay nothing until a product owner
