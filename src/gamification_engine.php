@@ -126,6 +126,19 @@ function gamification_event_process(int $eventId,string $actorType='system',?int
         gamification_event_audit_processed($event,'processed','success',null,$actorType,$actorId);
         $pdo->commit();
         log_debug('gamification','event_process','Event processed',['event_id'=>$eventId,'event_type'=>$event['event_type']]);
+        // The handler's effect is logged after the commit, never before it: a
+        // line written inside the transaction would survive a rollback and
+        // claim an award that does not exist.
+        if (is_array($outcome) && isset($outcome['xp'])) {
+            log_info('xp','award','XP awarded',[
+                'event_id'=>$eventId,
+                'event_type'=>$event['event_type'],
+                'user_id'=>(int)$event['user_id'],
+                'amount'=>(int)$outcome['xp'],
+                'rule_id'=>isset($outcome['rule_id']) ? (int)$outcome['rule_id'] : null,
+                'level_up'=>(bool)($outcome['level_up'] ?? false),
+            ]);
+        }
         return gamification_processing_result(true,'processed','رویداد پردازش شد.',gamification_event_by_id($eventId));
     } catch (Throwable $error) {
         if ($pdo->inTransaction()) $pdo->rollBack();

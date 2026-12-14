@@ -35,6 +35,10 @@ Every arrow is a stored column, not a convention:
 So a correlation id is enough to answer "what did this operation do?", and an
 `event_id` is enough to answer "where did this award come from?".
 
+The XP award line is written **after** the engine commits, from the value the
+handler returned. A handler runs inside the engine's transaction, so a line
+written there would survive a rollback and claim an award that does not exist.
+
 ## 2. Correlation id lifecycle
 
 1. `public/index.php` calls `log_request_begin()` and

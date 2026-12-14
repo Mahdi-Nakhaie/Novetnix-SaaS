@@ -279,6 +279,19 @@ same($line['source_event_id'],'lesson:502:user:'.$user2,'the line names the sour
 same($line['correlation_id'],'obs-fail-0001','the failure line carries the correlation id');
 same(obs_count('SELECT COUNT(*) FROM xp_transactions WHERE user_id=?',[$user2]),0,'a failed handler writes no XP row');
 
+echo "\nK2. A rolled-back award is not logged as an award\n";
+$user6=obs_user('09130000016');
+gamification_handler_register('learning.lesson_completed',static function(array $event): array {
+    // A partial effect, then a failure: the engine rolls the award back, and
+    // the log must not claim an award that no longer exists.
+    xp_ledger_award((int)$event['user_id'],'lesson',(string)$event['source_event_id'],15,['event_id'=>(int)$event['id'],'label'=>'partial']);
+    throw new RuntimeException('failed after the award');
+});
+$rolled=gamification_event_dispatch(obs_spec($user6,506));
+same(obs_count('SELECT COUNT(*) FROM xp_transactions WHERE user_id=?',[$user6]),0,'the partial award is rolled back');
+same(obs_count_lines(['module'=>'xp','operation'=>'award','event_id'=>(int)$rolled['event_id']]),0,'no award line is written for a rolled-back award');
+truthy(obs_find(['operation'=>'handler_failure','event_id'=>(int)$rolled['event_id']])!==null,'the failure itself is still logged');
+
 echo "\nL. Retryable failures are distinguishable\n";
 $user3=obs_user('09130000013');
 gamification_handler_register('learning.lesson_completed',static function(array $event): array {

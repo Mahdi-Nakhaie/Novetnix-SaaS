@@ -208,16 +208,9 @@ function xp_event_handler(array $event): array {
     $xpAfter=$xpBefore+$rule['xp_amount'];
     $transition=xp_level_history_record($userId,$xpBefore,$xpAfter,(int)$event['id']);
     record_activity_event($userId,'xp_awarded',['event_type'=>$eventType,'amount'=>$rule['xp_amount'],'rule_id'=>$rule['id'],'level'=>$transition['to'] ?? null]);
-    log_info('xp','award','XP awarded',[
-        'event_id'=>(int)$event['id'],
-        'event_type'=>$eventType,
-        'user_id'=>$userId,
-        'amount'=>$rule['xp_amount'],
-        'rule_id'=>$rule['id'],
-        'xp_after'=>$xpAfter,
-        'level_up'=>$transition!==[],
-        'level'=>(int)($transition['to'] ?? 0),
-    ]);
+    // The award is not logged here. The handler runs inside the engine's
+    // transaction, so a line written now would still be there if the commit
+    // failed; the engine writes it after the commit, from this return value.
     return ['xp'=>$rule['xp_amount'],'rule_id'=>$rule['id'],'level_up'=>$transition!==[] ,'levels'=>$transition['levels'] ?? []];
 }
 
