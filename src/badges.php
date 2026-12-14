@@ -695,6 +695,59 @@ function badge_list_filters(array $query): array {
     return $filters;
 }
 
+/* Every configured tier, grouped by badge, for the whole page. */
+function badge_tiers_by_badge(): array {
+    $tiers=[];
+    foreach (q('SELECT t.badge_key,t.tier_key,t.criteria_json,t.rule_approved,t.active,t.rules_version,c.tier_order,c.title,c.title_en,c.active AS catalog_active'
+        .' FROM badge_tiers t JOIN badge_tier_catalog c ON c.tier_key=t.tier_key ORDER BY c.tier_order ASC')->fetchAll() as $row) {
+        $criteria=json_decode((string)$row['criteria_json'],true);
+        $tiers[(string)$row['badge_key']][]=[
+            'key'=>(string)$row['tier_key'],
+            'order'=>(int)$row['tier_order'],
+            'title'=>(string)$row['title'],
+            'title_en'=>(string)($row['title_en'] ?? ''),
+            'catalog_active'=>(int)$row['catalog_active']===1,
+            'rule_approved'=>(int)$row['rule_approved']===1,
+            'active'=>(int)$row['active']===1,
+            'criteria'=>is_array($criteria) ? $criteria : [],
+        ];
+    }
+    return $tiers;
+}
+
+/* One learner's earned tiers, grouped by badge, lowest order first. */
+function badge_earned_tiers_by_badge(int $userId): array {
+    $tiers=[];
+    foreach (q('SELECT h.badge_key,h.tier_key,h.tier_order,h.awarded_at,h.rule_version,c.title,c.title_en'
+        .' FROM user_badge_tiers h LEFT JOIN badge_tier_catalog c ON c.tier_key=h.tier_key'
+        .' WHERE h.user_id=? ORDER BY h.tier_order ASC',[$userId])->fetchAll() as $row) {
+        $tiers[(string)$row['badge_key']][]=[
+            'key'=>(string)$row['tier_key'],
+            'order'=>(int)$row['tier_order'],
+            'title'=>(string)($row['title'] ?? ''),
+            'title_en'=>(string)($row['title_en'] ?? ''),
+            'awarded_at'=>(string)$row['awarded_at'],
+            'rule_version'=>(int)$row['rule_version'],
+        ];
+    }
+    return $tiers;
+}
+
+/* The learner's event count per event type any listed badge cares about. One
+   query per distinct type, shared by every badge that targets it. */
+function badge_event_counts(int $userId,array $definitions,array $tiersByBadge): array {
+    $counts=[];
+    foreach ($definitions as $definition) {
+        $eventTypes=[(string)($definition['criteria']['event_type'] ?? '')];
+        foreach ($tiersByBadge[$definition['key']] ?? [] as $tier) $eventTypes[]=(string)($tier['criteria']['event_type'] ?? '');
+        foreach ($eventTypes as $eventType) {
+            if ($eventType==='' || array_key_exists($eventType,$counts)) continue;
+            $counts[$eventType]=badge_metric_count($userId,$eventType);
+        }
+    }
+    return $counts;
+}
+
 /* The learner's own list. A definition is visible when its identity is in the
    catalog, when it is switched on, or when the learner already earned it: a
    disabled badge a learner holds is still theirs. */
@@ -716,46 +769,11 @@ function badge_list(int $userId,array $filters=[]): array {
     $awardedAt=[];
     foreach ($rows as $row) if (($row['awarded_at'] ?? null)!==null) $awardedAt[(string)$row['badge_key']]=(string)$row['awarded_at'];
 
-    // Tiers and earned tiers are loaded once for the page, not once per badge.
-    $tiersByBadge=[];
-    foreach (q('SELECT t.badge_key,t.tier_key,t.criteria_json,t.rule_approved,t.active,t.rules_version,c.tier_order,c.title,c.title_en,c.active AS catalog_active'
-        .' FROM badge_tiers t JOIN badge_tier_catalog c ON c.tier_key=t.tier_key ORDER BY c.tier_order ASC')->fetchAll() as $row) {
-        $criteria=json_decode((string)$row['criteria_json'],true);
-        $tiersByBadge[(string)$row['badge_key']][]=[
-            'key'=>(string)$row['tier_key'],
-            'order'=>(int)$row['tier_order'],
-            'title'=>(string)$row['title'],
-            'title_en'=>(string)($row['title_en'] ?? ''),
-            'catalog_active'=>(int)$row['catalog_active']===1,
-            'rule_approved'=>(int)$row['rule_approved']===1,
-            'active'=>(int)$row['active']===1,
-            'criteria'=>is_array($criteria) ? $criteria : [],
-        ];
-    }
-    $earnedTiersByBadge=[];
-    foreach (q('SELECT h.badge_key,h.tier_key,h.tier_order,h.awarded_at,h.rule_version,c.title,c.title_en'
-        .' FROM user_badge_tiers h LEFT JOIN badge_tier_catalog c ON c.tier_key=h.tier_key'
-        .' WHERE h.user_id=? ORDER BY h.tier_order ASC',[$userId])->fetchAll() as $row) {
-        $earnedTiersByBadge[(string)$row['badge_key']][]=[
-            'key'=>(string)$row['tier_key'],
-            'order'=>(int)$row['tier_order'],
-            'title'=>(string)($row['title'] ?? ''),
-            'title_en'=>(string)($row['title_en'] ?? ''),
-            'awarded_at'=>(string)$row['awarded_at'],
-            'rule_version'=>(int)$row['rule_version'],
-        ];
-    }
-
-    // One count per event type, not one per badge.
-    $counts=[];
-    foreach ($definitions as $definition) {
-        $eventTypes=[(string)($definition['criteria']['event_type'] ?? '')];
-        foreach ($tiersByBadge[$definition['key']] ?? [] as $tier) $eventTypes[]=(string)($tier['criteria']['event_type'] ?? '');
-        foreach ($eventTypes as $eventType) {
-            if ($eventType==='' || array_key_exists($eventType,$counts)) continue;
-            $counts[$eventType]=badge_metric_count($userId,$eventType);
-        }
-    }
+    // Tiers, earned tiers and counts are loaded once for the page, not once
+    // per badge, and each by its own function.
+    $tiersByBadge=badge_tiers_by_badge();
+    $earnedTiersByBadge=badge_earned_tiers_by_badge($userId);
+    $counts=badge_event_counts($userId,$definitions,$tiersByBadge);
 
     $items=[];
     $earnedTotal=0;
