@@ -267,7 +267,7 @@ Read-only except `retry`, `process` and `recover`, each of which is idempotent.
 
 `tools/tests/tests-gamification-events.php`, run by `tools/tests/run.sh
 gamification-events` against a database built from the deployed schema and
-every migration. 119 checks in eight sections:
+every migration. 123 checks in nine sections:
 
 | Section | Covers |
 | --- | --- |
@@ -279,6 +279,7 @@ every migration. 119 checks in eight sections:
 | F. concurrency | four processes, same event: one winner, three duplicates, one row |
 | G. audit | trail contents; status counts; filtered diagnostics; no payload in the list |
 | H. integration | `dispatch()`; duplicate never processed; dispatch refuses a caller transaction; stale-lock recovery; pending scan |
+| I. concurrent processing | four processes claim one event: one runs the handler, three are refused, the handler ran once, the event ends processed |
 
 The concurrency test uses real processes against the real database, not a
 mock.

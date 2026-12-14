@@ -299,4 +299,48 @@ $pending=gamification_events_process_pending(50);
 truthy(count($pending)>=1,'the pending scan processes eligible events');
 same(gamification_event_by_id((int)$abandoned['event_id'])['status'],'skipped','a processed pending event is no longer pending');
 
+echo "I. concurrent processing\n";
+// Four processes claim the same pending event at the same instant. The claim
+// is a conditional UPDATE, so exactly one may run the handler; the handler
+// appends one activity row per run, which is what makes "how many times did it
+// actually run" measurable rather than inferred.
+$raceEvent=gamification_event_record(gm_event($otherUser,['event_type'=>'learning.course_completed','source_module'=>'course','source_entity_type'=>'course','source_entity_id'=>900,'source_event_id'=>'course:900:user:'.$otherUser,'payload'=>['course_id'=>900]]));
+$processPath=$work.'/gm-process-worker.php';
+file_put_contents($processPath,<<<'PHP'
+<?php
+define('ROOT',getenv('APP_ROOT'));
+putenv('DB_DSN=sqlite:'.getenv('GMEV_DB'));
+require ROOT.'/src/app.php';
+db()->exec('PRAGMA busy_timeout=20000');
+gamification_handler_register('learning.course_completed',static function (array $event): array {
+    q('INSERT INTO activities(user_id,event_name,metadata) VALUES (?,?,?)',[(int)$event['user_id'],'gm_race_process',json_encode(['pid'=>getmypid()])]);
+    return [];
+});
+$result=gamification_event_process((int)getenv('GMEV_EVENT'));
+echo json_encode(['ok'=>$result['ok'],'reason'=>$result['reason'],'status'=>$result['status']]);
+PHP);
+$env=array_merge(getenv(),['APP_ROOT'=>ROOT,'GMEV_DB'=>$dbPath,'GMEV_EVENT'=>(string)$raceEvent['event_id']]);
+$handles=[];
+$pipes=[];
+for ($i=0; $i<4; $i++) $handles[]=proc_open([PHP_BINARY,$processPath], [1=>['pipe','w'],2=>['pipe','w']], $pipes[$i], null, $env);
+$answers=[];
+foreach ($handles as $index=>$handle) {
+    $answers[]=trim(stream_get_contents($pipes[$index][1]));
+    $errors[]=trim(stream_get_contents($pipes[$index][2]));
+    fclose($pipes[$index][1]);
+    fclose($pipes[$index][2]);
+    proc_close($handle);
+}
+$processedBy=0;
+$refusedBy=0;
+foreach ($answers as $answer) {
+    $decoded=json_decode($answer,true);
+    if (!is_array($decoded)) bad('a concurrent processing attempt returned nothing usable: '.$answer.' '.implode(' ',$errors));
+    if ($decoded['ok']===true) $processedBy++; else $refusedBy++;
+}
+same($processedBy,1,'exactly one concurrent processing attempt wins');
+same($refusedBy,3,'the other three are refused');
+same(gm_count("SELECT COUNT(*) FROM activities WHERE event_name='gm_race_process'"),1,'the handler ran exactly once');
+same(gamification_event_by_id((int)$raceEvent['event_id'])['status'],'processed','the event ends processed once');
+
 echo "\nALL GAMIFICATION EVENT TESTS PASSED\n";
