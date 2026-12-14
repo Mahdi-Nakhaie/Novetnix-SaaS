@@ -151,6 +151,9 @@ db_suites=(
     # Badges and medals: definitions, the evaluator, idempotency, concurrency
     # and the read model.
     "badges|tests-badges.php|BADGES_DB"
+    # Badge tiers, the medal module, the approved catalog and the migration
+    # upgrade from the pre-tier shape.
+    "tiers-medals|tests-tiers-medals.php|TM_DB"
 )
 for entry in "${db_suites[@]}"; do
     IFS='|' read -r name file var <<<"$entry"
