@@ -1,6 +1,6 @@
 # Centralized logging and observability
 
-Date: 2026-12-14. Branch: `dev` (`0b1afa0`). Hosts: production `noventix.ir`
+Date: 2026-12-14. Branch: `dev` (`e6c0f38`). Hosts: production `noventix.ir`
 (`/var/www/noventix`, untouched by this task) and staging
 `http://62.60.191.247:8080` (`/var/www/noventix-staging`).
 
@@ -99,8 +99,8 @@ staging log directories. The file mode is `0640`, the directory `0750`, and
 | Check | Result |
 | --- | --- |
 | `php -l` on every changed file | pass |
-| `tools/tests/tests-observability.php` | **125 checks, 0 failures** |
-| Full regression from a clean git tree | see below |
+| `tools/tests/tests-observability.php` | **127 checks, 0 failures** |
+| Full regression from a clean git tree | **59 of 60 suites pass** (see below) |
 | Staging landing / courses / admin | 200 / 200 / 200 |
 | Staging admin login (CSRF, POST, session) | 303 → dashboard 200, login form gone |
 | Staging `logs.php trace` on a real event | log line, event, audit and XP row under one correlation id |
@@ -109,10 +109,22 @@ staging log directories. The file mode is `0640`, the directory `0750`, and
 | Log not web-reachable | `/storage/...` 404, `../` 400, `.env` 403 |
 | Production vhost, pool and database | unchanged; `/`, `/courses`, `/community`, `/admin` all 200 |
 
-The regression run covers all suites in `tools/tests/run.sh` (including the new
-`observability` suite) against a throwaway SQLite database per suite. The only
-failure is `editor-capabilities` (two plans-page catalogue checks), which fails
-identically on the pristine `e0fcf16` tree and is unrelated to this task.
+The regression run covers every suite in `tools/tests/run.sh` except the two
+`terminal` suites, which hang on this host (no working runner endpoint from the
+test context) and are unrelated to logging; each suite builds its own throwaway
+SQLite database. Result: 59 suites passed, 1 failed.
+
+The one failure is `editor-capabilities` (two plans-page catalogue checks), which
+fails identically on the pristine `e0fcf16` tree and is unrelated to this task.
+
+Two defects in the new code were found by that run and fixed:
+
+* `workspace-assets` caught a real regression: modules loaded standalone by
+  their tests now require the logger themselves, and the asset loader — which
+  its test copies into a throwaway root — guards the call with
+  `function_exists()`.
+* The suite's own rollback case proved the award line had to move after the
+  commit, which it did.
 
 ## Not done, and why
 
