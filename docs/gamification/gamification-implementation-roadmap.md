@@ -54,23 +54,24 @@ their data exists.
 
 ## 2. Tasks
 
-### T02 — Core gamification foundation
+### T02 — Core gamification foundation — **IMPLEMENTED**
 
 | Field | Detail |
 | --- | --- |
 | **Task ID** | T02 |
 | **Name** | Event engine, reward rules, configuration, audit |
+| **Status** | Built 2026-12-14. See [gamification-event-engine.md](gamification-event-engine.md) for what shipped. |
 | **Objective** | Create the one path through which every future reward is decided, without changing any existing user-visible behaviour. |
-| **Scope** | `gamification_config`, `reward_rules`, `gamification_events`, `gamification_audit_logs`; emitter and reward engine services; typed config accessors; feature flags (all off by default). |
-| **Required modules** | `src/gamification_events.php`, `src/rewards.php`, `src/gamification_config.php`, migrations 035–038, both schemas. |
+| **Scope as built** | `gamification_events`, `gamification_audit_logs`; the contract, validation, idempotency, processing, retry and audit services; an operator CLI. `reward_rules`, `gamification_config` and feature flags were deferred to the task that needs them: they are reward policy, and Task 02 explicitly forbids reward implementation. |
+| **Required modules** | `src/gamification_events.php`, `src/gamification_engine.php`, migrations 035–036, both schemas, `tools/gamification_events.php`. |
 | **Dependencies** | T01. |
-| **DB changes** | Four new tables; no change to existing tables. |
-| **API changes** | None public. Internal functions only. |
+| **DB changes** | Two new tables; no change to existing tables. |
+| **API changes** | None public, by design: no HTTP route. |
 | **Frontend changes** | None. |
-| **Security requirements** | Engine is the only writer of ledgers; every insert idempotent; user id from domain row; audit every decision; no endpoint yet. |
-| **Testing requirements** | Unit: rule lookup, cap, duplicate, invalid type. Integration: emit inside a transaction rolls back with the domain write; a replayed emit writes nothing. Schema test: both engines create the tables; migration is idempotent. |
-| **Acceptance criteria** | An event can be emitted and processed in a test DB; a duplicate is refused; no existing page changes; all flags off; `tools/test_core_schema.py` table count updated and green. |
-| **Deliverables** | Migration pair, two schemas, services, tests, short doc update. |
+| **Security requirements** | Unique keys on both identities; user id from the domain row; a blocked account refused; every decision audited; retry requires an active admin. |
+| **Testing requirements** | 119 checks across validation, idempotency, processing, rollback, security, concurrency, audit and integration. |
+| **Acceptance criteria** | Met: an event is recorded and processed; a duplicate is refused by the database; four concurrent deliveries produce one row; a failed handler leaves no partial write; no existing page changes. |
+| **Deliverables** | Migration pair, two schemas, two services, CLI, suite, doc. |
 
 ### T03 — Integrate existing sources
 

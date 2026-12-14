@@ -140,6 +140,9 @@ db_suites=(
     "darycheh|tests-darycheh.php|DARYCHEH_DB"
     "darycheh-render|tests-darycheh-render.php|DARYCHEH_DB"
     "darycheh-content|tests-darycheh-content.php|"
+    # The gamification event engine: contract, idempotency, processing,
+    # rollback and the four-process duplicate race.
+    "gamification-events|tests-gamification-events.php|GMEV_DB"
 )
 for entry in "${db_suites[@]}"; do
     IFS='|' read -r name file var <<<"$entry"

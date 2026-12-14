@@ -22,6 +22,11 @@ require_once __DIR__.'/skill_profile.php';
 // XP, its ledger, the achievement catalogue and the notification feed. Loaded
 // here because the header, the profile page and the progress page all read it.
 require_once __DIR__.'/gamification.php';
+// Task 02: the gamification event engine. A module records a verified fact and
+// the engine deduplicates it; what the fact is worth is decided elsewhere, so
+// these load before any reward module and depend on nothing above them.
+require_once __DIR__.'/gamification_events.php';
+require_once __DIR__.'/gamification_engine.php';
 require_once __DIR__.'/notifications.php';
 require_once __DIR__.'/gamification_views.php';
 require_once __DIR__.'/subscription_views.php';

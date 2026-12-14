@@ -29,8 +29,11 @@ class CoreSchemaTest(unittest.TestCase):
         self.assertTrue({'direct_messages', 'message_requests'} <= tables(SQLITE_SCHEMA))
         self.assertIn('auth_tokens', tables(SQLITE_SCHEMA))
         self.assertTrue({'course_purchases', 'project_access', 'entitlement_settings'} <= tables(SQLITE_SCHEMA))
+        # The gamification event engine (task 02): the fact table and its audit
+        # trail. Rejected events are audited, never stored as facts.
+        self.assertTrue({'gamification_events', 'gamification_audit_logs'} <= tables(SQLITE_SCHEMA))
         # Every table the schema declares, counted in both engines above.
-        self.assertEqual(len(tables(SQLITE_SCHEMA)), 50)
+        self.assertEqual(len(tables(SQLITE_SCHEMA)), 53)
 
     def test_quiz_schema_links_each_lesson_to_one_valid_threshold(self):
         self.db.execute("INSERT INTO courses(slug,title,description) VALUES ('main','Main','')")

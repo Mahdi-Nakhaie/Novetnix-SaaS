@@ -1,0 +1,40 @@
+-- Gamification event engine, task 02 (MySQL).
+--
+-- Mirrors 035_gamification_events.sqlite.sql. InnoDB is explicit because the
+-- engine relies on a row lock and on transaction rollback of a failed handler.
+CREATE TABLE IF NOT EXISTS gamification_events (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    event_key VARCHAR(40) NOT NULL,
+    event_type VARCHAR(64) NOT NULL,
+    user_id BIGINT UNSIGNED NOT NULL,
+    source_module VARCHAR(32) NOT NULL,
+    source_entity_type VARCHAR(32) NOT NULL,
+    source_entity_id BIGINT UNSIGNED NULL,
+    source_event_id VARCHAR(128) NOT NULL,
+    idempotency_key VARCHAR(191) NOT NULL,
+    occurred_at DATETIME NOT NULL,
+    payload_json JSON NOT NULL,
+    status VARCHAR(16) NOT NULL DEFAULT 'pending',
+    attempts INT UNSIGNED NOT NULL DEFAULT 0,
+    available_at DATETIME NOT NULL,
+    locked_at DATETIME NULL,
+    locked_by VARCHAR(64) NULL,
+    last_error VARCHAR(500) NULL,
+    failure_category VARCHAR(40) NULL,
+    processed_at DATETIME NULL,
+    correlation_id VARCHAR(40) NOT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY(id),
+    UNIQUE KEY uq_gm_events_key (event_key),
+    UNIQUE KEY uq_gm_events_idempotency (idempotency_key),
+    UNIQUE KEY uq_gm_events_source (source_module,source_entity_type,source_event_id),
+    KEY idx_gm_events_user (user_id,occurred_at),
+    KEY idx_gm_events_type (event_type,occurred_at),
+    KEY idx_gm_events_status (status,available_at),
+    KEY idx_gm_events_created (created_at),
+    CONSTRAINT fk_gm_events_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+    CONSTRAINT chk_gm_events_status CHECK (status IN ('pending','processing','processed','failed','skipped')),
+    CONSTRAINT chk_gm_events_attempts CHECK (attempts>=0),
+    CONSTRAINT chk_gm_events_source_entity CHECK (source_entity_id IS NULL OR source_entity_id>0),
+    CONSTRAINT chk_gm_events_processed CHECK ((status IN ('processed','skipped','failed') AND processed_at IS NOT NULL) OR (status IN ('pending','processing') AND processed_at IS NULL))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
