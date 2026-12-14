@@ -9,7 +9,7 @@ change from.
 
 | Surface | Mechanism | Destination | Usable? |
 | --- | --- | --- | --- |
-| Application code | `error_log()` in 56 places | PHP's SAPI logger | **No** |
+| Application code | `error_log()` in 54 places | PHP's SAPI logger | **No** |
 | Request failures | none — the router had no outer catch in the entry point | — | **No** |
 | PHP-FPM | `php8.2-fpm.log` | `/var/log/php8.2-fpm.log` | Yes, but nothing was written to it |
 | Nginx | `access.log`, `error.log` | `/var/log/nginx/` | Yes |
@@ -31,8 +31,8 @@ anywhere: not the FPM log, not the journal, not syslog. This was confirmed with 
 temporary probe page that called `error_log()` and then checked every candidate
 destination; the message appeared in none of them. The probe was removed.
 
-The consequence is that every one of the 56 application `error_log()` calls, and
-all 22 database warnings, were **dead code from an observability point of
+The consequence is that every one of the 54 application `error_log()` calls,
+and all 22 database warnings, were **dead code from an observability point of
 view**. A failed support notification, a failed community detection pass, a
 failed admin audit write — all silent.
 
@@ -115,7 +115,7 @@ failed admin audit write — all silent.
 The audit produced four concrete objectives:
 
 1. Give the application a logger that actually writes, with structured fields
-   and redaction — and route the 56 existing calls through it.
+   and redaction — and route the 54 existing calls through it.
 2. Carry one correlation id from the request through the event into the XP row,
    and make the existing `correlation_id` columns the join key.
 3. Make every failure the event engine can produce visible and classifiable

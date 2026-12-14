@@ -10,7 +10,7 @@ The audit is `docs/observability/audit.md`. The one finding that shaped
 everything else:
 
 > `error_log()` from a web request wrote nowhere on this host. The FPM pool had
-> no `error_log` destination and did not capture worker output, so all 56
+> no `error_log` destination and did not capture worker output, so all 54
 > application calls and all 22 database warnings were silent.
 
 Alongside it: no request-level catch in the entry point, no correlation between
