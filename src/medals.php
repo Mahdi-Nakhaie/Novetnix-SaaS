@@ -24,7 +24,9 @@ declare(strict_types=1);
 const MEDAL_RULES_VERSION = 1;
 const MEDAL_REASON_MIN = 8;
 const MEDAL_REASON_MAX = 500;
-const MEDAL_SOURCE_PATTERN = '/^[a-z0-9]+(-[a-z0-9]+)*$/D';
+/* One slug shape for a rank key and for an assignment source: both are
+   stable machine identifiers, never display text. */
+const MEDAL_SLUG_PATTERN = '/^[a-z0-9]+(-[a-z0-9]+)*$/D';
 
 // ------------------------------------------------------------------ reading
 
@@ -37,7 +39,7 @@ function medal_ranks_active(): array {
 }
 
 function medal_rank_by_key(string $key): ?array {
-    if (!preg_match(MEDAL_SOURCE_PATTERN,$key)) return null;
+    if (!preg_match(MEDAL_SLUG_PATTERN,$key)) return null;
     $row=q('SELECT * FROM medal_ranks WHERE rank_key=?',[$key])->fetch();
     return $row ? medal_rank_decode($row) : null;
 }
@@ -133,7 +135,7 @@ function medal_assign(int $userId,string $rankKey,string $reason,string $source,
         return medal_result(false,'invalid_reason','دلیل تغییر رتبه باید بین ۸ تا ۵۰۰ نویسه باشد.');
     }
     $source=trim($source);
-    if ($source==='' || strlen($source)>64 || !preg_match(MEDAL_SOURCE_PATTERN,$source)) {
+    if ($source==='' || strlen($source)>64 || !preg_match(MEDAL_SLUG_PATTERN,$source)) {
         return medal_result(false,'invalid_source','منبع تخصیص رتبه معتبر نیست.');
     }
     if (!in_array($assignedBy,['system','admin'],true)) {
