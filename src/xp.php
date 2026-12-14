@@ -36,6 +36,9 @@ const XP_HANDLED_EVENT_SOURCES = [
     'darycheh.completed'=>'darycheh',
     'community.post_published'=>'community',
     'community.reply_published'=>'community',
+    // Registered so the handler can answer "the module already paid" instead of
+    // the engine reporting a missing handler for a type we know about.
+    'project.completed'=>'project',
 ];
 
 /* The cache lives for one request, and a write bumps the generation so the
@@ -143,13 +146,19 @@ function xp_history(int $userId,int $page=1,int $perPage=20): array {
     return ['items'=>$rows,'total'=>$total,'xp_total'=>xp_total($userId),'page'=>$page,'pages'=>max(1,(int)ceil($total/$perPage))];
 }
 
-/* The consistency check the brief asks for. It returns the learners whose
-   ledger disagrees with itself; with a derived total that can only happen if a
-   row was written outside this module, which is exactly what an operator needs
-   to know. */
+/* The consistency check the brief asks for.
+
+   The total is derived, so a balance cannot disagree with its own history. What
+   can still go wrong is a row that cannot explain itself: an award that claims
+   to come from an event but carries no event id, or an amount the constraints
+   should have refused. Both are returned; an empty result is the healthy
+   state. */
 function xp_consistency_report(int $limit=50): array {
     $limit=max(1,min(500,$limit));
-    return q('SELECT user_id,SUM(amount) AS ledger_total,COUNT(*) AS rows FROM xp_transactions GROUP BY user_id HAVING SUM(amount)<=0 OR COUNT(*)=0 ORDER BY user_id LIMIT '.$limit)->fetchAll();
+    $sources=implode(',',array_map(static fn(string $s): string => "'".$s."'",XP_LEGACY_DIRECT_SOURCES));
+    return q('SELECT id,user_id,source,source_key,amount,event_id FROM xp_transactions'
+        .' WHERE amount<=0 OR (event_id IS NULL AND source NOT IN ('.$sources.",'admin','backfill'))"
+        .' ORDER BY id LIMIT '.$limit)->fetchAll();
 }
 
 // ------------------------------------------------------------ event handler

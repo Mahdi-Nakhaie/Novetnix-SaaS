@@ -108,9 +108,10 @@ function xp_level_history_record(int $userId,int $xpBefore,int $xpAfter,?int $ev
     if ($to<=$from) return [];
     $version=xp_level_formula_version();
     $recorded=[];
-    $insert=$userId>0 && db()->getAttribute(PDO::ATTR_DRIVER_NAME)==='mysql'
-        ? 'INSERT IGNORE INTO xp_level_history(user_id,level,xp_before,xp_after,event_id,formula_version) VALUES (?,?,?,?,?,?)'
-        : 'INSERT OR IGNORE INTO xp_level_history(user_id,level,xp_before,xp_after,event_id,formula_version) VALUES (?,?,?,?,?,?)';
+    // Both engines support an insert that ignores the unique collision, which
+    // is what turns a replayed award into a zero-row write.
+    $insert=(db()->getAttribute(PDO::ATTR_DRIVER_NAME)==='mysql' ? 'INSERT IGNORE' : 'INSERT OR IGNORE')
+        .' INTO xp_level_history(user_id,level,xp_before,xp_after,event_id,formula_version) VALUES (?,?,?,?,?,?)';
     for ($level=$from+1;$level<=$to;$level++) {
         $inserted=q($insert,[$userId,$level,$xpBefore,$xpAfter,$eventId,$version])->rowCount()===1;
         if ($inserted) $recorded[]=$level;

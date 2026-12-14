@@ -71,16 +71,16 @@ $admin=xp_admin('owner-xp','09130000009');
 
 echo "A. XP ledger\n";
 same(xp_total($user),0,'a new learner starts at zero');
-same(xp_ledger_award($user,'lesson','lesson:1',30,['label'=>'lesson','formula_version'=>1]),true,'the first award is written');
+same(xp_ledger_award($user,'backfill','lesson:1',30,['label'=>'lesson','formula_version'=>1]),true,'the first award is written');
 same(xp_total($user),30,'the total is the ledger sum');
-same(xp_ledger_award($user,'lesson','lesson:1',30),false,'the same source key cannot be awarded twice');
+same(xp_ledger_award($user,'backfill','lesson:1',30),false,'the same source key cannot be awarded twice');
 same(xp_total($user),30,'a duplicate award changes nothing');
-same(xp_ledger_award($user,'lesson','lesson:2',20),true,'a second, different award is written');
+same(xp_ledger_award($user,'backfill','lesson:2',20),true,'a second, different award is written');
 same(xp_total($user),50,'two awards sum');
-same(xp_ledger_award($user,'lesson','lesson:3',0),false,'a zero amount is refused');
-same(xp_ledger_award($user,'lesson','lesson:3',-10),false,'a negative amount is refused');
+same(xp_ledger_award($user,'backfill','lesson:3',0),false,'a zero amount is refused');
+same(xp_ledger_award($user,'backfill','lesson:3',-10),false,'a negative amount is refused');
 same(xp_ledger_award($user,'nonsense','x:1',10),false,'an unknown source is refused');
-same(xp_ledger_award($user,'lesson','',10),false,'an empty source key is refused');
+same(xp_ledger_award($user,'backfill','',10),false,'an empty source key is refused');
 throws(fn()=>q("INSERT INTO xp_transactions(user_id,source,source_key,amount) VALUES (?, 'lesson', 'db:1', 0)",[$user]),'the database refuses a zero amount on its own');
 throws(fn()=>q("INSERT INTO xp_transactions(user_id,source,source_key,amount) VALUES (?, 'lesson', 'db:2', -5)",[$user]),'the database refuses a negative amount on its own');
 
@@ -90,15 +90,27 @@ same($history['total'],2,'the history reports how many rows it pages through');
 same(count($history['items']),2,'the history lists both awards');
 truthy(array_key_exists('event_id',$history['items'][0]),'a history row names its event column');
 
+// The mechanics above use the backfill source on purpose: it is the one source
+// that legitimately exists without an event, so the consistency check below is
+// measuring the ledger, not the test's own fixtures.
+
 // A rolled-back transaction leaves no row behind.
 $pdo=db();
 $pdo->beginTransaction();
-xp_ledger_award($user,'lesson','rollback:1',99);
+xp_ledger_award($user,'backfill','rollback:1',99);
 $pdo->rollBack();
 same(xp_count("SELECT COUNT(*) FROM xp_transactions WHERE source_key='rollback:1'"),0,'a rolled-back award leaves no row');
 same(xp_total($user),50,'a rolled-back award leaves the total unchanged');
 
 same(xp_consistency_report(),[],'the ledger is consistent');
+// A row that cannot explain itself is exactly what the report exists to find.
+// The schema allows it (event_id is nullable for the legacy sources), so this
+// is a reachable state, not a hypothetical one.
+q("INSERT INTO xp_transactions(user_id,source,source_key,amount) VALUES (?,'lesson','unexplained:1',10)",[$user]);
+$unexplained=xp_consistency_report();
+same(count($unexplained),1,'an award with no event and a non-legacy source is reported');
+same((string)$unexplained[0]['source_key'],'unexplained:1','the report names the row');
+q("DELETE FROM xp_transactions WHERE source_key='unexplained:1'");
 
 echo "B. event integration\n";
 xp_switch(false);
@@ -137,6 +149,7 @@ $legacySpec=['event_type'=>'project.completed','user_id'=>$user,'source_module'=
 xp_rule('project.completed',60);
 $legacy=gamification_event_dispatch($legacySpec);
 same($legacy['processing']['reason'],'skipped','a legacy direct payer is skipped by the XP handler');
+same(gamification_event_by_id((int)$legacy['event_id'])['failure_category'],'ineligible','the project skip is recorded as ineligible, not as a missing handler');
 same(xp_count("SELECT COUNT(*) FROM xp_transactions WHERE source='project'"),0,'the handler does not pay a project twice');
 
 // An event type the XP domain does not handle is skipped, not silently paid.
