@@ -182,6 +182,16 @@ function gamification_event_process(int $eventId,string $actorType='system',?int
                     'badge_key'=>(string)$badgeKey,
                 ]);
             }
+            foreach ((array)($outcome['tiers'] ?? []) as $tier) {
+                log_info('badges','tier_promotion','Badge tier awarded',[
+                    'event_id'=>$eventId,
+                    'event_type'=>$event['event_type'],
+                    'user_id'=>(int)$event['user_id'],
+                    'badge_key'=>(string)($tier['badge_key'] ?? ''),
+                    'tier_key'=>(string)($tier['tier_key'] ?? ''),
+                    'tier_order'=>(int)($tier['tier_order'] ?? 0),
+                ]);
+            }
         }
         return gamification_processing_result(true,'processed','رویداد پردازش شد.',gamification_event_by_id($eventId));
     } catch (Throwable $error) {

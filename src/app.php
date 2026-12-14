@@ -44,6 +44,13 @@ xp_register_handlers();
 // meaning) untouched.
 require_once __DIR__.'/badges.php';
 badge_register_handlers();
+// The medal module is separate on purpose: it has no event handler and no
+// scoring function, because no evaluation rule is approved. Only the internal
+// assignment service and the operator CLI can change a rank.
+require_once __DIR__.'/medals.php';
+// The approved identity catalog and its idempotent seed. Loading it has no
+// side effect; seeding runs only from tools/gamification_catalog.php.
+require_once __DIR__.'/gamification_catalog.php';
 require_once __DIR__.'/notifications.php';
 require_once __DIR__.'/gamification_views.php';
 require_once __DIR__.'/subscription_views.php';

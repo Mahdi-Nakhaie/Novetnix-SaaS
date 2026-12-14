@@ -319,6 +319,21 @@ function route(): void {
         echo json_encode(['ok'=>true,'data'=>$data],JSON_UNESCAPED_UNICODE|JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT);
         return;
     }
+    // The medal read interface. Read-only: no route can assign a rank, which is
+    // what makes "the client cannot change a medal" a property of the routing
+    // table rather than a permission check someone might forget.
+    if ($path==='gamification/medal') {
+        header('Content-Type: application/json; charset=utf-8');
+        header('Cache-Control: private, no-store');
+        $u=user();
+        if (!$u || empty($u['id'])) {
+            http_response_code(401);
+            echo json_encode(['ok'=>false,'error'=>['code'=>'unauthenticated','message'=>'ورود لازم است.']],JSON_UNESCAPED_UNICODE);
+            return;
+        }
+        echo json_encode(['ok'=>true,'data'=>medal_read((int)$u['id'])],JSON_UNESCAPED_UNICODE|JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT);
+        return;
+    }
     // Live search for the courses page. Both endpoints read the same rows the
     // listing renders, so a suggestion or a result fragment can never name a
     // course the page would not show.
