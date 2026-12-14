@@ -97,9 +97,12 @@ diagnostics and migration repeatability. It runs against a real SQLite database
 built from schema plus migrations and drives the real engine; the concurrency
 case uses four real processes.
 
-Result: **all badge checks passed** (see the executed log for the count).
+Result: **all badge checks passed** (42 assertions across 15 sections).
 
-Full regression: see §12.
+Full regression: 61 suites (every suite except the two `terminal` suites, which
+hang on this host): **60 passed, 1 failed**. The failure is `editor-capabilities`
+(two plans-page catalogue checks), which fails identically on the pristine
+`7066a9b` tree and is unrelated to this task.
 
 ## 10. Files
 
@@ -128,8 +131,8 @@ Production was not touched.
 
 ## 12. Regression and remaining work
 
-* Full regression: 61 suites (all but the two `terminal` suites, which hang on
-  this host), result recorded below.
+* Full regression: 61 suites, 60 passed, 1 pre-existing failure
+  (`editor-capabilities`).
 * **REQUIRES APPROVAL:** B-01 catalogue, B-02 taxonomy, B-03 rewards, B-04
   revocation, B-05 admin surface.
 * **Limitation:** one metric (`count`); no notification when a badge is earned;

@@ -372,5 +372,8 @@ Staging: `http://62.60.191.247:8080`, after defining `staging-first-lesson`
 the earned badge at 100 percent and `GET /gamification/badges/summary` reports
 `earned: 1`.
 
+Full regression: 61 suites, 60 passed; the only failure is the pre-existing
+`editor-capabilities` plans-page check.
+
 Production is unchanged: no table, route or definition exists there until the
 production step is approved.
