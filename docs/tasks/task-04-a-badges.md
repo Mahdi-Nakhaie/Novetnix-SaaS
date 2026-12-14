@@ -97,7 +97,7 @@ diagnostics and migration repeatability. It runs against a real SQLite database
 built from schema plus migrations and drives the real engine; the concurrency
 case uses four real processes.
 
-Result: **all badge checks passed** (42 assertions across 15 sections).
+Result: **all badge checks passed** (86 assertions across 15 sections).
 
 Full regression: 61 suites (every suite except the two `terminal` suites, which
 hang on this host): **60 passed, 1 failed**. The failure is `editor-capabilities`
