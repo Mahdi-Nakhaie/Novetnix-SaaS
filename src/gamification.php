@@ -304,6 +304,10 @@ function achievement_claim(int $userId,string $key): array {
         }
         learner_xp_award($userId,'achievement',$key,$amount);
         $total=learner_xp($userId);
+        // The claim already knows the level before and after, so the level
+        // history stays complete even though an achievement claim is not an
+        // engine event.
+        xp_level_history_record($userId,(int)$metrics['xp'],$total,null);
         $level=skill_level($total);
         record_activity_event($userId,'achievement_claimed',['key'=>$key,'xp'=>$amount]);
         $pdo->commit();

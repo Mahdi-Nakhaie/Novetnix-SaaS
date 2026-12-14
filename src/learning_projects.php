@@ -207,7 +207,11 @@ function lp_grant(array $run,array $result,int $userId): bool {
         q('INSERT INTO project_completions(user_id,learning_key,project_id,run_id,revision,snapshot_hash,assessment_version,xp) VALUES (?,?,?,?,?,?,?,?)',[$userId,$definition['key'],$stored['project_id'],$stored['id'],$stored['revision'],hash('sha256',$stored['snapshot_json']),lp_version(),$definition['xp']]);
         // The ledger row is written in the same transaction as the receipt, so a
         // total and the history behind it can never disagree.
+        $xpBefore=xp_total($userId);
         learner_xp_award($userId,'project',(string)$definition['key'],(int)$definition['xp']);
+        // The project award can cross a level too; the history records it here
+        // because this path does not go through the XP handler.
+        xp_level_history_record($userId,$xpBefore,$xpBefore+(int)$definition['xp'],null);
         record_activity_event($userId,'project_completed',['key'=>$definition['key'],'run_id'=>(int)$stored['id'],'xp'=>$definition['xp']]);
         // Whether this was the learner's first assessment run for the project.
         // Read inside the transaction, so the flag describes the same moment as

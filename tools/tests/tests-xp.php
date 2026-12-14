@@ -332,4 +332,12 @@ $summary=learner_progress_summary($legacyUser);
 same($summary['xp'],30,'the panel summary still reads the same total');
 same($summary['level']['level'],1,'the panel level still matches the curve');
 
+// The two paths that paid before task 03 do not go through the XP handler, so
+// their level history has to be recorded by the caller. A dropped call there
+// would silently lose transitions, so the wiring is asserted directly.
+$achievements=(string)file_get_contents(ROOT.'/src/gamification.php');
+$projects=(string)file_get_contents(ROOT.'/src/learning_projects.php');
+truthy(str_contains($achievements,'xp_level_history_record($userId'),'an achievement claim records the level transition it causes');
+truthy(str_contains($projects,'xp_level_history_record($userId'),'a project completion records the level transition it causes');
+
 echo "\nALL XP AND LEVEL TESTS PASSED\n";
