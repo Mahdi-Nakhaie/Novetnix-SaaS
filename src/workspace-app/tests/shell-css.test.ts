@@ -150,6 +150,12 @@ test('the rail is a horizontal strip on a phone and a column on desktop', () => 
   assert.match(rule('.nvws-rail'), /flex-direction:\s*column/);
 });
 
+test('the desktop header is hidden only on a narrow screen', () => {
+  const narrow = css.slice(css.indexOf('@media (max-width: 899px)'));
+  assert.match(narrow, /\.nvws-header\s*\{[^}]*display:\s*none/);
+  assert.match(rule('.nvws-header'), /display:\s*flex/);
+});
+
 test('motion is removed for anyone who asks', () => {
   assert.match(css, /prefers-reduced-motion: reduce/);
 });

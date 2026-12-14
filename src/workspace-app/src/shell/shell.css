@@ -348,6 +348,13 @@ body.is-panel .panel-body:has(> .nvws-shell) {
 
 /* --- narrow screens: one surface at a time --------------------------------- */
 @media (max-width: 899px) {
+  /* The desktop chrome steps aside: the horizontal rail and the bottom bar
+     already carry its two panel toggles, so keeping it here only stacked a
+     second navigation row above the editor. Desktop keeps it unchanged. */
+  .nvws-header {
+    display: none;
+  }
+
   .nvws-body {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto minmax(0, 1fr);
