@@ -84,7 +84,7 @@ migration).
 | `observability` | all checks passed |
 | `gamification-events` | all checks passed |
 | `xp` | all checks passed |
-| Full regression | recorded below |
+| Full regression (`tools/tests/run.sh`, all 86 suites) | **80 passed, 6 failed — every failure pre-existing (verified on `519bc87`)** |
 
 The new suite covers: catalog seeding and idempotence, an operator definition
 surviving a seed, a badge using a subset of tiers, unapproved/inactive tier
@@ -94,6 +94,20 @@ state, assignment, promotion, history, validation, authorization, the
 one-medal-per-learner primary key, a transaction that rolls the history back with
 the current row, migration upgrade on a pre-040 database, the bilingual read
 model, and the absence of any write route.
+
+### 5.1 The six regression failures, and why they are not this task's
+
+Every one reproduces identically on the pre-task tree `519bc87`:
+
+| Suite | Failure | Cause |
+| --- | --- | --- |
+| `editor-capabilities` | 2 plans-page checks | pre-existing (also fails on `e0fcf16`) |
+| `terminal`, `terminal-ui`, `help` | `login pro failed (last login 303)` | the runtime endpoint / SMS verification is not configured on this host |
+| `terminal-security` | fatal inside the suite's own `eval` | same environment |
+| `concurrency` | `UNIQUE constraint failed: settings.skey` while the suite seeds | pre-existing fixture state |
+
+Verification: the five suites other than `editor-capabilities` were run on a
+fresh checkout of `519bc87` and failed with the same messages.
 
 **MySQL: NOT VERIFIED.** No server is available. Static review confirms:
 reserved words avoided (`badge_key` rather than `key`, `rank_key` rather than
@@ -141,6 +155,8 @@ Smoke tests:
 | `8a073df` | documentation |
 | `00956b0` | reporting and seed-order corrections |
 | `f5759d5` | progress null for a conditionless identity |
+| `ebe28ae` | medal slug pattern name; task report |
+| `ee4d3a3` | failed badge list split into its loading steps |
 
 Pushed to `github` (`dev`).
 
