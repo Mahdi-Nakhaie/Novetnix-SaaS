@@ -486,7 +486,7 @@ function badge_tier_award(int $userId,string $badgeKey,string $tierKey,int $metr
         // also holds the badge. Both inserts ignore a duplicate.
         $badgeSql=($pdo->getAttribute(PDO::ATTR_DRIVER_NAME)==='mysql' ? 'INSERT IGNORE' : 'INSERT OR IGNORE')
             .' INTO user_badges(user_id,badge_key,event_id,rule_version,awarded_by) VALUES (?,?,?,?,?)';
-        q($badgeSql,[$userId,$badgeKey,$eventId,(int)$definition['rules_version'],'system']);
+        $badgeCreated=q($badgeSql,[$userId,$badgeKey,$eventId,(int)$definition['rules_version'],'system'])->rowCount()===1;
         $tierSql=($pdo->getAttribute(PDO::ATTR_DRIVER_NAME)==='mysql' ? 'INSERT IGNORE' : 'INSERT OR IGNORE')
             .' INTO user_badge_tiers(user_id,badge_key,tier_key,tier_order,event_id,rule_version,awarded_by) VALUES (?,?,?,?,?,?,?)';
         $awarded=q($tierSql,[$userId,$badgeKey,$tierKey,(int)$tier['order'],$eventId,(int)$tier['rules_version'],'system'])->rowCount()===1;
@@ -503,7 +503,13 @@ function badge_tier_award(int $userId,string $badgeKey,string $tierKey,int $metr
         log_debug('badges','tier_award','Tier recorded in the processing transaction',[
             'badge_key'=>$badgeKey,'tier_key'=>$tierKey,'tier_order'=>(int)$tier['order'],'event_id'=>$eventId,'user_id'=>$userId,'rules_version'=>(int)$tier['rules_version'],
         ]);
-        return badge_award_result(true,'awarded','این سطح کسب شد.',['tier_order'=>(int)$tier['order'],'rule_version'=>(int)$tier['rules_version']]);
+        return badge_award_result(true,'awarded','این سطح کسب شد.',[
+            'tier_order'=>(int)$tier['order'],
+            'rule_version'=>(int)$tier['rules_version'],
+            // The badge-level row is new only the first time; a later tier must
+            // not be reported as "the badge was awarded" again.
+            'badge_created'=>$badgeCreated,
+        ]);
     } catch (Throwable $error) {
         if ($ownTransaction && $pdo->inTransaction()) $pdo->rollBack();
         throw $error;
@@ -595,7 +601,7 @@ function badge_event_handler(array $event): array {
                 $result=badge_tier_award($userId,(string)$definition['key'],(string)$tier['key'],$current,$eventId,$correlationId);
                 if ($result['ok']) {
                     $awardedTiers[]=['badge_key'=>(string)$definition['key'],'tier_key'=>(string)$tier['key'],'tier_order'=>(int)$tier['order']];
-                    $awardedBadges[(string)$definition['key']]=true;
+                    if (!empty($result['badge_created'])) $awardedBadges[(string)$definition['key']]=true;
                 } elseif ($result['reason']!=='already_earned') {
                     $skips[(string)$result['reason']]=true;
                 }

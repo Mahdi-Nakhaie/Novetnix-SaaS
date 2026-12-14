@@ -110,9 +110,17 @@ function gamification_catalog_seed_ordered(array $rows,bool $apply,array &$repor
                 $report['inserted'][]=['catalog'=>$kind,'key'=>$key];
                 continue;
             }
-            $changed=(string)$existing['title']!==$title || (string)$existing['title_en']!==$titleEn || (int)$existing['o']!==$order;
+            $changed=(string)$existing['title']!==$title || (string)$existing['title_en']!==$titleEn;
+            if ((int)$existing['o']!==$order) {
+                $report['failed'][]=['catalog'=>$kind,'key'=>$key,'reason'=>'order_differs'];
+                continue;
+            }
             if (!$changed) { $report['unchanged'][]=['catalog'=>$kind,'key'=>$key]; continue; }
             if ($apply) q('UPDATE '.$shape['table'].' SET title=?,title_en=?,updated_at=CURRENT_TIMESTAMP WHERE '.$keyColumn.'=?',[$title,$titleEn,$key]);
+            // The order is part of the catalog, but it is deliberately not
+            // rewritten by a seed: changing an approved order is a product
+            // change, and an earned tier already stores the order it was
+            // granted under. A difference is reported, not applied.
             $report['updated'][]=['catalog'=>$kind,'key'=>$key];
         } catch (Throwable $error) {
             $report['failed'][]=['catalog'=>$kind,'key'=>$key,'reason'=>'database'];
