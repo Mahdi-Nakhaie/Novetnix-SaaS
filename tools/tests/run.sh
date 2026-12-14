@@ -145,6 +145,9 @@ db_suites=(
     "gamification-events|tests-gamification-events.php|GMEV_DB"
     # The XP domain and the unlimited level curve built on that engine.
     "xp|tests-xp.php|XP_DB"
+    # The centralized logger, the correlation chain and the event engine's
+    # failure visibility.
+    "observability|tests-observability.php|OBS_DB"
 )
 for entry in "${db_suites[@]}"; do
     IFS='|' read -r name file var <<<"$entry"
