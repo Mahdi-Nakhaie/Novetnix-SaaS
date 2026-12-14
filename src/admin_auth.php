@@ -1,6 +1,11 @@
 <?php
 declare(strict_types=1);
 
+// public/index.php loads this file before src/app.php, and its catch blocks
+// report through the shared logger, so the logger is loaded here rather than
+// assumed.
+require_once __DIR__.'/logger.php';
+
 /*
  * Admin authentication services.
  *
