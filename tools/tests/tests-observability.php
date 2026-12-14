@@ -347,6 +347,9 @@ truthy(is_string($record['handle']),'a resource is recorded as text');
 $threw=false;
 try { log_error('probe','safe','Invalid UTF-8 in the message: '."\xC3\x28"); } catch (Throwable $e) { $threw=true; }
 same($threw,false,'an invalid UTF-8 message never throws');
+$broken=obs_find(['operation'=>'safe','level'=>'error']);
+truthy($broken!==null,'the record with invalid bytes is still written');
+truthy(mb_strlen((string)$broken['message'])>0,'its message survives rather than vanishing');
 
 echo "\nP. Diagnostics\n";
 $diagnostics=gamification_event_diagnostics(10);

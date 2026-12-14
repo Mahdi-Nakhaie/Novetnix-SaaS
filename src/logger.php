@@ -137,8 +137,17 @@ function log_value_is_secret(string $value): bool {
 /* Control characters are removed and the length is bounded, so a value cannot
    break the one-line-per-record contract or forge a second record. */
 function log_sanitize(string $value,int $max=LOG_FIELD_MAX): string {
-    $clean=preg_replace('/[\x00-\x1F\x7F]/u',' ',$value) ?? '';
-    $clean=preg_replace('/\s+/u',' ',trim($clean)) ?? '';
+    $clean=preg_replace('/[\x00-\x1F\x7F]/u',' ',$value);
+    if ($clean===null) {
+        // The bytes are not valid UTF-8. Replacing the invalid sequences is
+        // better than losing the whole record to a failed json_encode: the rest
+        // of the line still explains what happened.
+        $value=mb_convert_encoding($value,'UTF-8','UTF-8');
+        $clean=preg_replace('/[\x00-\x1F\x7F]/u',' ',$value);
+        if ($clean===null) $clean=preg_replace('/[^\x20-\x7E]/','?',preg_replace('/[\x00-\x1F\x7F]/',' ',$value) ?? '');
+    }
+    $collapsed=preg_replace('/\s+/u',' ',trim((string)$clean));
+    $clean=$collapsed ?? (string)$clean;
     return mb_strlen($clean)>$max ? mb_substr($clean,0,$max).'…' : $clean;
 }
 
@@ -203,6 +212,10 @@ function log_write(string $level,string $module,string $operation,string $messag
     $record+=log_scrub($context);
 
     $line=json_encode($record,JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES);
+    // A field the sanitiser could not clean — an invalid key, an unusual
+    // encoding — must not cost the whole record. The substitute flag keeps the
+    // line, marks the bad bytes, and leaves everything else readable.
+    if ($line===false) $line=json_encode($record,JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES|JSON_INVALID_UTF8_SUBSTITUTE);
     if ($line===false) return;
     log_append($line);
 }
