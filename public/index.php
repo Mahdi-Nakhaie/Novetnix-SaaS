@@ -47,6 +47,11 @@ header("Content-Security-Policy: default-src 'self'; img-src 'self' data: https:
 require_once dirname(__DIR__).'/src/app.php';
 require_once dirname(__DIR__).'/src/views.php';
 require_once dirname(__DIR__).'/src/router.php';
+// One request id and one correlation id for the whole request, before any work
+// can fail. A client-supplied correlation id is accepted only in a strict shape
+// and never trusted beyond that.
+log_request_begin();
+log_correlation_begin($_SERVER['HTTP_X_REQUEST_ID'] ?? null);
 ob_start();
 try {
     db();
@@ -70,7 +75,10 @@ try {
     ob_end_flush();
 } catch (Throwable $e) {
     ob_end_clean();
-    error_log('Noventix request failed: '.get_class($e));
+    // The exception is logged once, here, with the request and the path that
+    // failed. This is the only place a request-level failure is recorded, so a
+    // database outage or a fatal error leaves a trace instead of a bare 503.
+    log_exception($e,'http','request',['path'=>mb_substr($path,0,120),'method'=>(string)($_SERVER['REQUEST_METHOD'] ?? 'GET')],'critical');
     http_response_code(503);
     header('Content-Type: text/plain; charset=utf-8');
     echo 'سرویس موقتاً در دسترس نیست. کمی بعد دوباره تلاش کنید.';

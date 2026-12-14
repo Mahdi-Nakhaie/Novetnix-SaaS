@@ -1,5 +1,8 @@
 <?php
 declare(strict_types=1);
+// The logger loads first: everything below may report a failure through it, and
+// it depends on nothing but the filesystem.
+require_once __DIR__.'/logger.php';
 require_once __DIR__.'/data.php';
 require_once dirname(__DIR__).'/database/connection.php';
 require_once __DIR__.'/auth.php';

@@ -269,7 +269,7 @@ function db_upgrade_support_columns(PDO $db,string $driver): void {
         foreach ($columns as $column=>$definition) {
             if (isset($existing[$column])) continue;
             try { $db->exec('ALTER TABLE '.$table.' ADD COLUMN '.$column.' '.$definition); }
-            catch (Throwable $e) { error_log('Support schema column '.$table.'.'.$column.' failed: '.$e->getMessage()); }
+            catch (Throwable $e) { db_schema_warning('Support schema column '.$table.'.'.$column.' failed',$e); }
         }
     }
 }
@@ -283,7 +283,7 @@ function db_upgrade_support_tickets(PDO $db,string $driver): void {
     $attachments=$mysql
         ? 'CREATE TABLE IF NOT EXISTS ticket_attachments (id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY, ticket_id BIGINT UNSIGNED NOT NULL, message_id BIGINT UNSIGNED NULL, uploaded_by BIGINT UNSIGNED NULL, storage_path VARCHAR(255) NOT NULL, original_name VARCHAR(255) NOT NULL, mime_type VARCHAR(100) NOT NULL DEFAULT \'application/octet-stream\', size_bytes BIGINT UNSIGNED NOT NULL, created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, INDEX idx_ticket_attachments_ticket (ticket_id,id), CONSTRAINT fk_ticket_attachments_ticket FOREIGN KEY (ticket_id) REFERENCES tickets(id) ON DELETE CASCADE, CONSTRAINT fk_ticket_attachments_message FOREIGN KEY (message_id) REFERENCES ticket_replies(id) ON DELETE CASCADE, CONSTRAINT fk_ticket_attachments_user FOREIGN KEY (uploaded_by) REFERENCES users(id) ON DELETE SET NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci'
         : 'CREATE TABLE IF NOT EXISTS ticket_attachments (id INTEGER PRIMARY KEY AUTOINCREMENT, ticket_id INTEGER NOT NULL, message_id INTEGER, uploaded_by INTEGER, storage_path TEXT NOT NULL, original_name TEXT NOT NULL, mime_type TEXT NOT NULL DEFAULT \'application/octet-stream\', size_bytes INTEGER NOT NULL CHECK(size_bytes>0), created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, FOREIGN KEY(ticket_id) REFERENCES tickets(id) ON DELETE CASCADE, FOREIGN KEY(message_id) REFERENCES ticket_replies(id) ON DELETE CASCADE, FOREIGN KEY(uploaded_by) REFERENCES users(id) ON DELETE SET NULL)';
-    try { $db->exec($attachments); } catch (Throwable $e) { error_log('Support attachments table failed: '.get_class($e)); }
+    try { $db->exec($attachments); } catch (Throwable $e) { db_schema_warning('Support attachments table failed: ',$e); }
     $indexes=[
         ['tickets','uniq_tickets_public','CREATE UNIQUE INDEX uniq_tickets_public ON tickets(public_id)',true],
         ['tickets','uniq_tickets_request','CREATE UNIQUE INDEX uniq_tickets_request ON tickets(user_id,request_key)',true],
@@ -304,7 +304,7 @@ function db_upgrade_support_tickets(PDO $db,string $driver): void {
         // index cannot exist yet; the next connect retries both, so this is
         // reported with its reason instead of hidden behind a class name.
         try { $db->exec($sql); }
-        catch (Throwable $e) { error_log('Support schema index '.$index.' failed: '.$e->getMessage()); }
+        catch (Throwable $e) { db_schema_warning('Support schema index '.$index.' failed',$e); }
     }
     $backfilled=(int)$db->query("SELECT COUNT(*) FROM settings WHERE skey='support_tickets_backfilled'")->fetchColumn();
     if ($backfilled===0) {
@@ -317,7 +317,7 @@ function db_upgrade_support_tickets(PDO $db,string $driver): void {
             // One-time: a legacy reply written by an admin account is the
             // support side. Later promotions never relabel old student messages.
             $db->exec("UPDATE ticket_replies SET sender_type='admin' WHERE sender_type='student' AND EXISTS (SELECT 1 FROM users WHERE users.id=ticket_replies.user_id AND users.role='admin')");
-        } catch (Throwable $e) { $backfillOk=false; error_log('Support backfill failed: '.get_class($e)); }
+        } catch (Throwable $e) { $backfillOk=false; db_schema_warning('Support backfill failed: ',$e); }
         // The marker is only written after a complete backfill, so a failed
         // attempt is retried on the next connect instead of being forgotten.
         if ($backfillOk) {
@@ -333,8 +333,18 @@ function db_upgrade_support_tickets(PDO $db,string $driver): void {
     $pending=$statement ? $statement->fetchAll() : [];
     foreach ($pending as $row) {
         try { $db->prepare('UPDATE tickets SET public_id=? WHERE id=?')->execute([db_support_public_id($db),(int)$row['id']]); }
-        catch (Throwable $e) { error_log('Support public id backfill failed: '.get_class($e)); }
+        catch (Throwable $e) { db_schema_warning('Support public id backfill failed: ',$e); }
     }
+}
+
+/* A schema step that could not run. Before this helper these were written with
+   error_log, which has no destination under this FPM pool, so a failed
+   migration left no trace at all. The message names the step; the exception
+   supplies the class and the category. */
+function db_schema_warning(string $message,?Throwable $error=null): void {
+    if (!function_exists('log_warning')) { error_log($message); return; }
+    if ($error!==null) { log_exception($error,'database','schema',['detail'=>$message],'warning'); return; }
+    log_warning('database','schema',$message);
 }
 
 function db(): PDO {
@@ -516,7 +526,7 @@ function db(): PDO {
         } catch (Throwable $e) { }
         if (!$replyAdminReady) {
             $replyAdminMigration=$driver==='mysql' ? '/database/migrations/027_support_admin_author.mysql.sql' : '/database/migrations/027_support_admin_author.sqlite.sql';
-            try { $db->exec(file_get_contents(dirname(__DIR__).$replyAdminMigration)); } catch (Throwable $e) { error_log('Support reply author migration failed: '.get_class($e)); }
+            try { $db->exec(file_get_contents(dirname(__DIR__).$replyAdminMigration)); } catch (Throwable $e) { db_schema_warning('Support reply author migration failed: ',$e); }
         }
         // The indexes are created after the column exists, never from the schema
         // file: on an existing database the table is not re-created, so an index
@@ -542,7 +552,7 @@ function db(): PDO {
         } catch (Throwable $e) { }
         if (!$datasetIndexReady) {
             $datasetIndexMigration=$driver==='mysql' ? '/database/migrations/028_dataset_index.mysql.sql' : '/database/migrations/028_dataset_index.sqlite.sql';
-            try { $db->exec(file_get_contents(dirname(__DIR__).$datasetIndexMigration)); } catch (Throwable $e) { error_log('Dataset index migration failed: '.get_class($e)); }
+            try { $db->exec(file_get_contents(dirname(__DIR__).$datasetIndexMigration)); } catch (Throwable $e) { db_schema_warning('Dataset index migration failed: ',$e); }
         }
         // Gamification: the XP ledger, the collected achievements and the read
         // state of comment notifications. The schema file above already creates
@@ -558,7 +568,7 @@ function db(): PDO {
         } catch (Throwable $e) { }
         if (!$gamificationReady) {
             $gamificationMigration=$driver==='mysql' ? '/database/migrations/029_gamification.mysql.sql' : '/database/migrations/029_gamification.sqlite.sql';
-            try { $db->exec(file_get_contents(dirname(__DIR__).$gamificationMigration)); } catch (Throwable $e) { error_log('Gamification migration failed: '.get_class($e)); }
+            try { $db->exec(file_get_contents(dirname(__DIR__).$gamificationMigration)); } catch (Throwable $e) { db_schema_warning('Gamification migration failed: ',$e); }
         }
         // Community feed: a post now carries its own kind (question or
         // discussion), its topic and its visibility, and the popular ranking
@@ -576,7 +586,7 @@ function db(): PDO {
             ] as $column=>$definition) {
                 if (in_array($column,$postNames,true)) continue;
                 try { $db->exec('ALTER TABLE community_posts ADD COLUMN '.$column.' '.$definition); }
-                catch (Throwable $e) { error_log('Community feed column '.$column.' failed: '.get_class($e)); }
+                catch (Throwable $e) { db_schema_warning('Community feed column '.$column.' failed',$e); }
             }
             $db->exec($driver==='mysql'
                 ? 'CREATE TABLE IF NOT EXISTS community_post_views (post_id BIGINT UNSIGNED NOT NULL, viewer_id BIGINT UNSIGNED NOT NULL, first_viewed_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY (post_id,viewer_id), INDEX idx_post_views_post (post_id), CONSTRAINT fk_post_views_post FOREIGN KEY (post_id) REFERENCES community_posts(id), CONSTRAINT fk_post_views_viewer FOREIGN KEY (viewer_id) REFERENCES users(id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci'
@@ -597,7 +607,7 @@ function db(): PDO {
                     'CREATE INDEX IF NOT EXISTS idx_post_views_post ON community_post_views(post_id)',
                 ] as $communityIndex) { try { $db->exec($communityIndex); } catch (Throwable $e) { } }
             }
-        } catch (Throwable $e) { error_log('Community feed schema failed: '.get_class($e)); }
+        } catch (Throwable $e) { db_schema_warning('Community feed schema failed: ',$e); }
         // Community threads: a reply points at its top-level comment, an edit
         // records when it happened, and a deletion that still has replies is a
         // soft one so the thread keeps its shape. Each column is added once;
@@ -613,14 +623,14 @@ function db(): PDO {
             ] as $column=>$definition) {
                 if (in_array($column,$replyNames,true)) continue;
                 try { $db->exec('ALTER TABLE community_replies ADD COLUMN '.$column.' '.$definition); }
-                catch (Throwable $e) { error_log('Community thread column '.$column.' failed: '.get_class($e)); }
+                catch (Throwable $e) { db_schema_warning('Community thread column '.$column.' failed',$e); }
             }
             if ($driver==='mysql') {
                 try { $db->exec('ALTER TABLE community_replies ADD INDEX idx_replies_thread (post_id,parent_id,id)'); } catch (Throwable $e) { }
             } else {
                 try { $db->exec('CREATE INDEX IF NOT EXISTS idx_replies_thread ON community_replies(post_id,parent_id,id)'); } catch (Throwable $e) { }
             }
-        } catch (Throwable $e) { error_log('Community thread schema failed: '.get_class($e)); }
+        } catch (Throwable $e) { db_schema_warning('Community thread schema failed: ',$e); }
         // Post management: an author can attach one picture, edit their post
         // and remove it. A removed post keeps its row so its comments never
         // lose their parent; every public read filters deleted_at out. Each
@@ -637,14 +647,14 @@ function db(): PDO {
             ] as $column=>$definition) {
                 if (in_array($column,$postNames,true)) continue;
                 try { $db->exec('ALTER TABLE community_posts ADD COLUMN '.$column.' '.$definition); }
-                catch (Throwable $e) { error_log('Community post column '.$column.' failed: '.get_class($e)); }
+                catch (Throwable $e) { db_schema_warning('Community post column '.$column.' failed',$e); }
             }
             if ($driver==='mysql') {
                 try { $db->exec('ALTER TABLE community_posts ADD INDEX idx_posts_author_visible (user_id,status,deleted_at,id)'); } catch (Throwable $e) { }
             } else {
                 try { $db->exec('CREATE INDEX IF NOT EXISTS idx_posts_author_visible ON community_posts(user_id,status,deleted_at,id)'); } catch (Throwable $e) { }
             }
-        } catch (Throwable $e) { error_log('Community post schema failed: '.get_class($e)); }
+        } catch (Throwable $e) { db_schema_warning('Community post schema failed: ',$e); }
         // Community administration: a post or a comment may be written by the
         // panel owner, who is an admin_accounts row rather than a users row.
         // user_id becomes nullable and admin_account_id names the owner, exactly
@@ -662,7 +672,7 @@ function db(): PDO {
         } catch (Throwable $e) { }
         if (!$communityAdminReady) {
             $communityAdminMigration=$driver==='mysql' ? '/database/migrations/033_community_admin_author.mysql.sql' : '/database/migrations/033_community_admin_author.sqlite.sql';
-            try { $db->exec(file_get_contents(dirname(__DIR__).$communityAdminMigration)); } catch (Throwable $e) { error_log('Community admin author migration failed: '.get_class($e)); }
+            try { $db->exec(file_get_contents(dirname(__DIR__).$communityAdminMigration)); } catch (Throwable $e) { db_schema_warning('Community admin author migration failed: ',$e); }
         }
         // Community moderation: reports, the detection queue, violation records,
         // warnings and suspension history. The presence of community_reports is
@@ -690,11 +700,11 @@ function db(): PDO {
                     catch (Throwable $e) {
                         $message=$e->getMessage();
                         if (stripos($message,'duplicate column')===false && stripos($message,'already exists')===false) {
-                            error_log('Community moderation statement failed: '.$message);
+                            db_schema_warning('Community moderation statement failed: '.$message);
                         }
                     }
                 }
-            } catch (Throwable $e) { error_log('Community moderation migration failed: '.get_class($e)); }
+            } catch (Throwable $e) { db_schema_warning('Community moderation migration failed: ',$e); }
         }
         // Comment notifications read the replies of the viewer's own posts, so
         // the lookup by post is an index rather than a scan. MySQL has no
@@ -737,7 +747,7 @@ function db(): PDO {
                 if ($driver==='sqlite' && $db->inTransaction()) $db->commit();
             } catch (Throwable $e) {
                 if ($driver==='sqlite' && $db->inTransaction()) $db->rollBack();
-                error_log('XP ledger widening failed: '.get_class($e));
+                db_schema_warning('XP ledger widening failed: ',$e);
             }
         }
         // The two indexes on the new columns are created here, after the
@@ -755,7 +765,7 @@ function db(): PDO {
                 $db->exec($driver==='mysql' ? str_replace(['IF NOT EXISTS ',' WHERE event_id IS NOT NULL'],'',$xpLedgerIndex) : $xpLedgerIndex);
             } catch (Throwable $e) {
                 $message=$e->getMessage();
-                if (stripos($message,'already exists')===false && stripos($message,'Duplicate key name')===false) error_log('XP ledger index failed: '.$message);
+                if (stripos($message,'already exists')===false && stripos($message,'Duplicate key name')===false) db_schema_warning('XP ledger index failed: '.$message);
             }
         }
         // Task 03: reward rules, the level formula version and level history.
@@ -777,10 +787,10 @@ function db(): PDO {
                     try { $db->exec($statement); }
                     catch (Throwable $e) {
                         $message=$e->getMessage();
-                        if (stripos($message,'already exists')===false && stripos($message,'Duplicate')===false) error_log('XP configuration statement failed: '.$message);
+                        if (stripos($message,'already exists')===false && stripos($message,'Duplicate')===false) db_schema_warning('XP configuration statement failed: '.$message);
                     }
                 }
-            } catch (Throwable $e) { error_log('XP configuration migration failed: '.get_class($e)); }
+            } catch (Throwable $e) { db_schema_warning('XP configuration migration failed: ',$e); }
         }
         // A learner's total is the sum of the ledger, and the ledger arrived
         // after project completions did. The unique (user, source, source_key)
@@ -794,7 +804,7 @@ function db(): PDO {
                     ? "INSERT IGNORE INTO xp_transactions(user_id,source,source_key,amount,label,created_at) SELECT user_id,'project',learning_key,xp,'project_completion',completed_at FROM project_completions"
                     : "INSERT OR IGNORE INTO xp_transactions(user_id,source,source_key,amount,label,created_at) SELECT user_id,'project',learning_key,xp,'project_completion',completed_at FROM project_completions");
             }
-        } catch (Throwable $e) { error_log('XP ledger backfill failed: '.get_class($e)); }
+        } catch (Throwable $e) { db_schema_warning('XP ledger backfill failed: ',$e); }
         db_widen_version_sources($db,$driver);
         glossary_backfill_legacy($db);
         glossary_seed_initial_drafts($db);
@@ -881,6 +891,12 @@ function db(): PDO {
         foreach (['assessment_key','assessment_version'] as $column) if (!in_array($column,$runNames,true)) $db->exec('ALTER TABLE workspace_runs ADD COLUMN '.$column.' '.($driver==='mysql'?'VARCHAR(64) NULL':'TEXT'));
         return $db;
     } catch (Throwable $e) {
+        // The database could not be opened or brought up to date. Every request
+        // will fail from here, so the cause is written before the exception
+        // leaves: without this line the only symptom is a 503 with no reason.
+        if (function_exists('log_exception')) {
+            log_exception($e,'database','initialize',['driver'=>(string)($driver ?? 'unknown')],'critical');
+        }
         throw new RuntimeException('Database initialization failed.', 0, $e);
     }
 }
