@@ -404,6 +404,7 @@ $catalogOnly=badge_list($userM,['key'=>'python-alchemist']);
 same(count($catalogOnly['items']),1,'an approved but idle identity is listed');
 same($catalogOnly['items'][0]['earned'],false,'it is not earned');
 same($catalogOnly['items'][0]['current_tier'],null,'it has no current tier');
+same($catalogOnly['items'][0]['progress'],null,'a catalog identity with no approved condition reports no progress');
 tm_policy('unset');
 
 // ----------------------------------------------------------- N. no write route

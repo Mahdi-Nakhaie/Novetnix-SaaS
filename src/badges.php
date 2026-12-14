@@ -799,7 +799,11 @@ function badge_list_item(array $definition,bool $earned,?string $awardedAt,array
         ];
     }
     $progress=null;
-    if (!$tiers) {
+    // A figure is returned only when a condition exists to measure. A catalog
+    // identity whose rule is not approved has no target, so it reports null
+    // rather than a misleading zero out of zero.
+    $conditionMet=$tiers || (string)($definition['criteria']['event_type'] ?? '')!=='';
+    if ($conditionMet && !$tiers) {
         $target=(int)($definition['criteria']['threshold'] ?? 0);
         $current=$earned ? $target : min($target,$counts[(string)($definition['criteria']['event_type'] ?? '')] ?? 0);
         $progress=['current'=>$current,'target'=>$target,'percent'=>$target>0 ? (int)min(100,floor($current*100/$target)) : 0];
