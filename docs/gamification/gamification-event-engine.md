@@ -267,7 +267,7 @@ Read-only except `retry`, `process` and `recover`, each of which is idempotent.
 
 `tools/tests/tests-gamification-events.php`, run by `tools/tests/run.sh
 gamification-events` against a database built from the deployed schema and
-every migration. 123 checks in nine sections:
+every migration. 125 checks in nine sections:
 
 | Section | Covers |
 | --- | --- |

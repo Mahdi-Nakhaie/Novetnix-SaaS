@@ -181,7 +181,35 @@ it is a product decision, not a technical one.
 
 ---
 
-## 8. Limitations
+## 8. Measured performance
+
+`outputs/bench/xp_bench.php`, on the production host against a local SQLite
+file:
+
+| Operation | Average |
+| --- | --- |
+| level lookup, low total | 7 µs |
+| level lookup, high total (10⁸) | 4 µs |
+| threshold, closed form | < 1 µs |
+| one ledger award (one commit) | 35 ms |
+| total (`SUM`), 200 rows | 0.13 ms |
+| history page of 20 | 0.26 ms |
+
+The award cost is the database commit, not the domain: a single-row transaction
+on this host costs ~35 ms because the live file uses SQLite's `delete` journal,
+so every commit is an `fsync`. The level lookup is pure integer arithmetic and
+is measurably *faster* at a high total than a low one, because the binary search
+over the closed form does not depend on how many levels were passed.
+
+Reads are cheap and indexed: the history query uses
+`idx_xp_transactions_user (user_id, created_at)`, so a learner's history is a
+range scan of their own rows, never a table scan.
+
+This is a per-operation figure, not a throughput claim.
+
+---
+
+## 9. Limitations
 
 - **No reward value is active.** XP from lessons, quizzes, courses, challenges,
   datasets, darycheh and community is recorded as an event and skipped. This is

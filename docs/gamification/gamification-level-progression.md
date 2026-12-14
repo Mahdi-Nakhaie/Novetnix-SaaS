@@ -138,7 +138,23 @@ a total.
 
 ---
 
-## 7. Verification
+## 7. Cost
+
+Measured with `outputs/bench/xp_bench.php` on the production host:
+
+| Call | Average |
+| --- | --- |
+| `xp_level_for()` at a low total | 7 µs |
+| `xp_level_for()` at 10⁸ XP | 4 µs |
+| `xp_level_threshold()` | under 1 µs |
+
+A high total is not slower than a low one: the binary search over the closed
+form takes the same ~20 steps regardless of the level, and the closed form is
+integer multiplication. There is no loop over the levels a learner has passed.
+
+---
+
+## 8. Verification
 
 `tools/tests/tests-xp.php`, sections C and D:
 
