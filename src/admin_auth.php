@@ -196,7 +196,7 @@ function admin_bootstrap_create(string $usernameRaw,string $phoneRaw,string $pas
             admin_audit('admin.bootstrap.failed','failure',null,['reason'=>'duplicate']);
             return ['ok'=>false,'code'=>'duplicate','error'=>'این نام کاربری یا شماره موبایل قبلاً ثبت شده است.','field'=>null];
         }
-        error_log('Admin bootstrap failed: '.$e->getCode());
+        app_error_log('Admin bootstrap failed',$e);
         return ['ok'=>false,'code'=>'busy','error'=>'ثبت حساب کامل نشد؛ کمی بعد دوباره تلاش کنید.','field'=>null];
     }
     admin_throttle_clear('bootstrap:'.admin_client_hash());
@@ -375,7 +375,7 @@ function admin_audit(string $event,string $outcome,?int $accountId=null,array $d
         q('INSERT INTO admin_audit_log(account_id,event,outcome,ip_hash,user_agent_hash,detail,created_at) VALUES (?,?,?,?,?,?,?)',[$accountId,$event,$outcome,admin_client_hash(),admin_user_agent_hash(),$encoded,time()]);
     } catch (Throwable $e) {
         // An audit write must never turn a login into a 503.
-        error_log('Admin audit write failed: '.get_class($e));
+        app_error_log('Admin audit write failed',$e);
     }
 }
 

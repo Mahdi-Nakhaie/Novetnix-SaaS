@@ -18,7 +18,7 @@ function admin_page_users(array $owner,array $query): void {
     try {
         $list=admin_users_list($filters);
     } catch (Throwable $e) {
-        error_log('Admin users list failed: '.get_class($e));
+        app_error_log('Admin users list failed',$e);
         echo adm_error_state('فهرست کاربران بارگذاری نشد','داده‌های کاربران در این لحظه خوانده نشد. چند لحظه بعد دوباره تلاش کنید.',adm_url('admin/users'));
         admin_panel_foot();
         return;
@@ -140,7 +140,7 @@ function admin_page_user_detail(array $owner,int $userId,array $query): void {
     try {
         $detail=admin_user_detail($userId);
     } catch (Throwable $e) {
-        error_log('Admin user detail failed: '.get_class($e));
+        app_error_log('Admin user detail failed',$e);
         admin_panel_head('admin/users',$owner,'جزئیات حساب کاربر.');
         echo adm_error_state('اطلاعات کاربر بارگذاری نشد','داده‌های این حساب در این لحظه خوانده نشد. چند لحظه بعد دوباره تلاش کنید.',adm_url('admin/users'));
         admin_panel_foot();

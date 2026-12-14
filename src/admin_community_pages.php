@@ -27,7 +27,7 @@ function admin_page_community_posts(array $owner,array $query): void {
         $stats=admin_community_stats($filters);
         $list=admin_community_posts_list($filters);
     } catch (Throwable $e) {
-        error_log('Admin community list failed: '.get_class($e));
+        app_error_log('Admin community list failed',$e);
         echo adm_error_state('فهرست پست‌های انجمن بارگذاری نشد','داده‌های انجمن در این لحظه خوانده نشد. چند لحظه بعد دوباره تلاش کنید.',adm_url('admin/community'));
         admin_panel_foot();
         return;
@@ -184,7 +184,7 @@ function admin_page_community_post(array $owner,int $postId,array $query): void 
         $detail=admin_community_post_detail($postId);
         $thread=admin_community_thread($postId,max(1,(int)($query['cpage'] ?? 1)));
     } catch (Throwable $e) {
-        error_log('Admin community post failed: '.get_class($e));
+        app_error_log('Admin community post failed',$e);
         admin_panel_head('admin/community',$owner,'جزئیات پست انجمن.');
         echo adm_error_state('اطلاعات پست بارگذاری نشد','داده‌های این پست در این لحظه خوانده نشد. چند لحظه بعد دوباره تلاش کنید.',adm_url('admin/community'));
         admin_panel_foot();
@@ -457,7 +457,7 @@ function admin_page_community_post_edit(array $owner,int $postId,array $query): 
     try {
         $post=community_post_row($postId);
     } catch (Throwable $e) {
-        error_log('Admin community edit load failed: '.get_class($e));
+        app_error_log('Admin community edit load failed',$e);
         $post=null;
     }
     if ($post===null) {

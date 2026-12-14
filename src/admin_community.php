@@ -318,7 +318,7 @@ function admin_community_audit_history(string $type,int $objectId,int $limit=ADM
     try {
         $rows=q($sql,[$objectId])->fetchAll();
     } catch (Throwable $e) {
-        error_log('Admin community audit read failed: '.get_class($e));
+        app_error_log('Admin community audit read failed',$e);
         return [];
     }
     $accounts=[];
@@ -400,7 +400,7 @@ function admin_community_post_create(int $adminId,array $source,?array $image=nu
     } catch (Throwable $e) {
         if ($db->inTransaction()) $db->rollBack();
         if ($stored!=='') community_post_image_remove($stored);
-        error_log('Admin community post create failed: '.get_class($e));
+        app_error_log('Admin community post create failed',$e);
         return ['ok'=>false,'code'=>'failed','error'=>'انتشار پست انجام نشد. دوباره تلاش کنید.'];
     }
     return ['ok'=>true,'code'=>'created','id'=>$postId];
@@ -455,7 +455,7 @@ function admin_community_post_update(int $adminId,int $postId,array $source,?arr
     } catch (Throwable $e) {
         if ($db->inTransaction()) $db->rollBack();
         if ($newFile!==null) community_post_image_remove($newFile);
-        error_log('Admin community post update failed: '.get_class($e));
+        app_error_log('Admin community post update failed',$e);
         return ['ok'=>false,'code'=>'failed','error'=>'ذخیرهٔ تغییرات انجام نشد. دوباره تلاش کنید.'];
     }
     if ($previous!=='' && $previous!==$stored) community_post_image_remove($previous);
@@ -488,7 +488,7 @@ function admin_community_post_set_status(int $adminId,int $postId,string $status
         $db->commit();
     } catch (Throwable $e) {
         if ($db->inTransaction()) $db->rollBack();
-        error_log('Admin community post status failed: '.get_class($e));
+        app_error_log('Admin community post status failed',$e);
         return ['ok'=>false,'code'=>'failed','error'=>'تغییر وضعیت پست انجام نشد. دوباره تلاش کنید.'];
     }
     return ['ok'=>true,'code'=>$status==='hidden' ? 'hidden' : 'published','id'=>$postId];
@@ -517,7 +517,7 @@ function admin_community_post_delete(int $adminId,int $postId): array {
         $db->commit();
     } catch (Throwable $e) {
         if ($db->inTransaction()) $db->rollBack();
-        error_log('Admin community post delete failed: '.get_class($e));
+        app_error_log('Admin community post delete failed',$e);
         return ['ok'=>false,'code'=>'failed','error'=>'حذف پست انجام نشد. دوباره تلاش کنید.'];
     }
     return ['ok'=>true,'code'=>'deleted','id'=>$postId];
@@ -541,7 +541,7 @@ function admin_community_post_restore(int $adminId,int $postId): array {
         $db->commit();
     } catch (Throwable $e) {
         if ($db->inTransaction()) $db->rollBack();
-        error_log('Admin community post restore failed: '.get_class($e));
+        app_error_log('Admin community post restore failed',$e);
         return ['ok'=>false,'code'=>'failed','error'=>'بازگردانی پست انجام نشد. دوباره تلاش کنید.'];
     }
     return ['ok'=>true,'code'=>'restored','id'=>$postId];
@@ -582,7 +582,7 @@ function admin_community_comment_delete(int $adminId,int $postId,int $commentId)
         $db->commit();
     } catch (Throwable $e) {
         if ($db->inTransaction()) $db->rollBack();
-        error_log('Admin community comment delete failed: '.get_class($e));
+        app_error_log('Admin community comment delete failed',$e);
         return ['ok'=>false,'code'=>'failed','error'=>'حذف نظر انجام نشد. دوباره تلاش کنید.'];
     }
     return ['ok'=>true,'code'=>$mode==='removed' ? 'removed' : 'hidden','id'=>$commentId];
@@ -614,7 +614,7 @@ function admin_community_reply(int $adminId,int $postId,int $parentId,string $bo
         $db->commit();
     } catch (Throwable $e) {
         if ($db->inTransaction()) $db->rollBack();
-        error_log('Admin community reply failed: '.get_class($e));
+        app_error_log('Admin community reply failed',$e);
         return ['ok'=>false,'code'=>'failed','error'=>'ارسال پاسخ انجام نشد. دوباره تلاش کنید.'];
     }
     return ['ok'=>true,'code'=>'replied','id'=>$commentId,'post'=>$post];

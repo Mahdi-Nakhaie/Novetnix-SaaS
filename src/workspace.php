@@ -794,7 +794,7 @@ function ws_purge(int $userId): never {
     nb_kernels_stop($userId,$notebookKernels ?? []);
     // The private dataset files belong to the project too. They are removed
     // only once the rows are committed, so a rollback never loses them.
-    foreach ($imports as $job) { try { hf_erase($job); } catch (Throwable $e) { error_log('dataset erase failed: '.$e->getMessage()); } }
+    foreach ($imports as $job) { try { hf_erase($job); } catch (Throwable $e) { app_error_log('dataset erase failed',$e); } }
     ws_lifecycle_reply($message,$kind);
 }
 function ws_post(string $path): never {

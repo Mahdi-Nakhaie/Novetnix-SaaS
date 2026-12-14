@@ -22,7 +22,7 @@ function admin_page_dashboard(array $owner,array $query): void {
     try {
         $payload=admin_dashboard_payload($range);
     } catch (Throwable $e) {
-        error_log('Admin dashboard data failed: '.get_class($e));
+        app_error_log('Admin dashboard data failed',$e);
         $loadError='داده‌های داشبورد در این لحظه خوانده نشد. چند لحظه بعد دوباره تلاش کنید.';
     }
 
@@ -236,7 +236,7 @@ function admin_api_dashboard(): void {
     try {
         $payload=admin_dashboard_payload($range);
     } catch (Throwable $e) {
-        error_log('Admin dashboard API failed: '.get_class($e));
+        app_error_log('Admin dashboard API failed',$e);
         http_response_code(503);
         echo json_encode(['error'=>'unavailable','message'=>'داده‌های داشبورد در این لحظه خوانده نشد.'],JSON_UNESCAPED_UNICODE);
         return;

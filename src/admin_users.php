@@ -332,7 +332,7 @@ function admin_user_suspend(int $userId,string $reason,int $ownerId): array {
         $db->commit();
     } catch (Throwable $e) {
         if ($db->inTransaction()) $db->rollBack();
-        error_log('Admin user suspend failed: '.get_class($e));
+        app_error_log('Admin user suspend failed',$e);
         return ['ok'=>false,'code'=>'failed','error'=>'تعلیق حساب انجام نشد. دوباره تلاش کنید.'];
     }
     return ['ok'=>true,'code'=>'suspended','message'=>'حساب کاربر تعلیق شد و نشست‌های باز آن بسته شد.'];
@@ -359,7 +359,7 @@ function admin_user_reactivate(int $userId,int $ownerId): array {
         $db->commit();
     } catch (Throwable $e) {
         if ($db->inTransaction()) $db->rollBack();
-        error_log('Admin user reactivate failed: '.get_class($e));
+        app_error_log('Admin user reactivate failed',$e);
         return ['ok'=>false,'code'=>'failed','error'=>'فعال‌سازی حساب انجام نشد. دوباره تلاش کنید.'];
     }
     return ['ok'=>true,'code'=>'active','message'=>'حساب کاربر فعال شد و می‌تواند دوباره وارد شود.'];

@@ -34,7 +34,7 @@ function admin_page_revenue(array $owner,array $query): void {
             admin_finance_overview($range,$query);
         }
     } catch (Throwable $e) {
-        error_log('Admin revenue page failed: '.get_class($e));
+        app_error_log('Admin revenue page failed',$e);
         echo adm_error_state('گزارش مالی بارگذاری نشد','داده‌های مالی در این لحظه خوانده نشد. چند لحظه بعد دوباره تلاش کنید.',adm_url('admin/revenue',['range'=>$range['key']]));
     }
 
@@ -253,7 +253,7 @@ function admin_page_transaction_detail(array $owner,int $orderId,array $query): 
     try {
         $detail=finance_order_detail($orderId);
     } catch (Throwable $e) {
-        error_log('Admin transaction detail failed: '.get_class($e));
+        app_error_log('Admin transaction detail failed',$e);
         admin_panel_head('admin/revenue',$owner,'جزئیات تراکنش.');
         echo adm_error_state('تراکنش بارگذاری نشد','اطلاعات این سفارش در این لحظه خوانده نشد.',adm_url('admin/revenue',['tab'=>'transactions']));
         admin_panel_foot();
@@ -357,7 +357,7 @@ function admin_page_subscriptions(array $owner,array $query): void {
     try {
         $list=finance_subscriptions_list($filters);
     } catch (Throwable $e) {
-        error_log('Admin subscriptions list failed: '.get_class($e));
+        app_error_log('Admin subscriptions list failed',$e);
         echo adm_error_state('فهرست اشتراک‌ها بارگذاری نشد','داده‌های اشتراک در این لحظه خوانده نشد.',adm_url('admin/subscriptions'));
         admin_panel_foot();
         return;
@@ -468,7 +468,7 @@ function admin_page_subscription_detail(array $owner,int $subscriptionId,array $
     try {
         $detail=finance_subscription_detail($subscriptionId);
     } catch (Throwable $e) {
-        error_log('Admin subscription detail failed: '.get_class($e));
+        app_error_log('Admin subscription detail failed',$e);
         admin_panel_head('admin/subscriptions',$owner,'جزئیات اشتراک.');
         echo adm_error_state('اشتراک بارگذاری نشد','اطلاعات این اشتراک در این لحظه خوانده نشد.',adm_url('admin/subscriptions'));
         admin_panel_foot();
@@ -600,7 +600,7 @@ function admin_api_revenue(): void {
     try {
         admin_api_json(200,finance_payload($range));
     } catch (Throwable $e) {
-        error_log('Admin revenue API failed: '.get_class($e));
+        app_error_log('Admin revenue API failed',$e);
         admin_api_json(503,['error'=>'unavailable']);
     }
 }

@@ -61,7 +61,7 @@ function course_admin_save(string $path): never {
         flash('اطلاعات معتبر نیست؛ شناسه‌ها، متن، ترتیب یکتای جلسه و JSON آزمون را بررسی کنید.','error');
     } catch (Throwable $e) {
         if ($pdo->inTransaction()) $pdo->rollBack();
-        error_log('Course authoring failed: '.get_class($e));
+        app_error_log('Course authoring failed',$e);
         flash('ذخیره انجام نشد؛ داده تکراری یا خطای پایگاه‌داده را بررسی کنید.','error');
     }
     redirect('dashboard/courses');

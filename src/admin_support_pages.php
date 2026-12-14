@@ -18,7 +18,7 @@ function admin_page_support(array $owner,array $query): void {
         $counts=admin_support_counts();
         $list=admin_support_list($owner,$filters);
     } catch (Throwable $e) {
-        error_log('Admin support list failed: '.get_class($e));
+        app_error_log('Admin support list failed',$e);
         echo adm_error_state('مرکز پشتیبانی بارگذاری نشد','داده‌های پشتیبانی در این لحظه خوانده نشد. چند لحظه بعد دوباره تلاش کنید.',adm_url('admin/support'));
         admin_panel_foot();
         return;
@@ -210,7 +210,7 @@ function admin_page_support_ticket(array $owner,string $publicId,array $query): 
     try {
         $detail=admin_support_detail($owner,$publicId);
     } catch (Throwable $e) {
-        error_log('Admin support detail failed: '.get_class($e));
+        app_error_log('Admin support detail failed',$e);
         admin_panel_head('admin/support',$owner,'جزئیات تیکت پشتیبانی.');
         echo adm_error_state('تیکت بارگذاری نشد','این تیکت در این لحظه خوانده نشد. چند لحظه بعد دوباره تلاش کنید.',adm_url('admin/support'));
         admin_panel_foot();

@@ -73,7 +73,7 @@ function support_center_page(array $u): void {
         $list=ticket_list($u,['status'=>$status,'sort'=>$sort],$page,SUPPORT_PAGE_DEFAULT);
     } catch (Throwable $e) {
         $failed=true;
-        error_log('Support list failed: '.get_class($e));
+        app_error_log('Support list failed',$e);
     }
 
     echo '<main class="panel-content nv-sup" data-sup-root>';

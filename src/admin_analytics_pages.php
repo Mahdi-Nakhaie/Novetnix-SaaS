@@ -24,7 +24,7 @@ function admin_page_analytics(array $owner,array $query): void {
     try {
         $payload=analytics_payload($range);
     } catch (Throwable $e) {
-        error_log('Admin analytics data failed: '.get_class($e));
+        app_error_log('Admin analytics data failed',$e);
         echo adm_error_state('تحلیل و آمار بارگذاری نشد','داده‌های تحلیلی در این لحظه خوانده نشد. چند لحظه بعد دوباره تلاش کنید.',adm_url('admin/analytics',['range'=>$range['key']]));
         admin_panel_foot();
         return;
@@ -153,7 +153,7 @@ function admin_page_cohort(array $owner,array $query): void {
     try {
         $payload=analytics_cohort_payload($options);
     } catch (Throwable $e) {
-        error_log('Admin cohort data failed: '.get_class($e));
+        app_error_log('Admin cohort data failed',$e);
         echo adm_error_state('تحلیل Cohort بارگذاری نشد','داده‌های ماندگاری در این لحظه خوانده نشد. چند لحظه بعد دوباره تلاش کنید.',adm_url('admin/cohort',['granularity'=>$options['granularity']]));
         admin_panel_foot();
         return;
@@ -292,7 +292,7 @@ function admin_api_analytics(): void {
     try {
         admin_api_json(200,analytics_payload($range));
     } catch (Throwable $e) {
-        error_log('Admin analytics API failed: '.get_class($e));
+        app_error_log('Admin analytics API failed',$e);
         admin_api_json(503,['error'=>'unavailable']);
     }
 }
@@ -304,7 +304,7 @@ function admin_api_cohort(): void {
     try {
         admin_api_json(200,analytics_cohort_payload($options));
     } catch (Throwable $e) {
-        error_log('Admin cohort API failed: '.get_class($e));
+        app_error_log('Admin cohort API failed',$e);
         admin_api_json(503,['error'=>'unavailable']);
     }
 }

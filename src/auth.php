@@ -93,7 +93,7 @@ function user_is_suspended(int $userId): bool {
         $row=q('SELECT status,suspended_until FROM users WHERE id=?',[$userId])->fetch();
         return $row ? user_blocked_by_suspension($row) : false;
     } catch (Throwable $e) {
-        error_log('User status check failed: '.get_class($e));
+        app_error_log('User status check failed',$e);
         return false;
     }
 }
@@ -107,7 +107,7 @@ function user_suspension_reason(int $userId): ?string {
         $reason=trim($reason);
         return $reason!=='' ? $reason : null;
     } catch (Throwable $e) {
-        error_log('User suspension reason failed: '.get_class($e));
+        app_error_log('User suspension reason failed',$e);
         return null;
     }
 }
@@ -200,7 +200,13 @@ function send_verification_code(string $phone, string $code): bool {
     curl_close($ch);
     $body=is_string($result) ? json_decode($result,true) : null;
     if ($status===200 && is_array($body) && (int)($body['status'] ?? 0)===1) return true;
-    error_log('SMS.ir verify send failed: HTTP '.$status.', status '.(is_array($body) ? (string)($body['status'] ?? 'unknown') : 'invalid-response'));
+    // The provider's answer, never the phone number or the code that was sent:
+    // this line exists to explain a delivery failure, not to record a login.
+    log_warning('auth','sms_verify','SMS.ir verify send failed',[
+        'http_status'=>$status,
+        'provider_status'=>is_array($body) ? (string)($body['status'] ?? 'unknown') : 'invalid-response',
+        'provider_message'=>is_array($body) && isset($body['message']) && is_string($body['message']) ? $body['message'] : null,
+    ]);
     return false;
 }
 function delete_account(int $userId): bool {

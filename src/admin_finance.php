@@ -576,7 +576,7 @@ function finance_subscription_renew(int $subscriptionId,string $reason,int $owne
         $db->commit();
     } catch (Throwable $e) {
         if ($db->inTransaction()) $db->rollBack();
-        error_log('Admin subscription renew failed: '.get_class($e));
+        app_error_log('Admin subscription renew failed',$e);
         return ['ok'=>false,'code'=>'failed','error'=>'تمدید اشتراک انجام نشد. دوباره تلاش کنید.'];
     }
     return ['ok'=>true,'code'=>'renewed','message'=>'اشتراک '.fa(BILLING_PERIOD_DAYS).' روز تمدید شد و در گزارش پنل ثبت شد.','expires_at'=>$newExpiry];

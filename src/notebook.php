@@ -656,7 +656,7 @@ function nb_kernel_stop(int $userId,?string $identifier): void {
     if ($identifier===null) return;
     try { ws_runner('DELETE','/kernels/'.$identifier.'?owner='.$userId,null,KERNEL_CALL_TIMEOUT,'kernel'); }
     catch (WsRunnerMissing $e) { /* already gone: the state the caller wanted */ }
-    catch (Throwable $e) { error_log('notebook kernel stop failed: '.$e->getMessage()); }
+    catch (Throwable $e) { app_error_log('notebook kernel stop failed',$e); }
 }
 function nb_kernels_stop(int $userId,array $identifiers): void {
     foreach ($identifiers as $identifier) nb_kernel_stop($userId,(string)$identifier);
@@ -670,7 +670,7 @@ function nb_archive_stop(int $userId,int $projectId): void {
     foreach ($rows as $row) {
         if ($row['state']==='stopped') continue;
         try { ws_runner('DELETE','/kernels/'.$row['kernel_id'].'?owner='.$userId,null,KERNEL_CALL_TIMEOUT,'kernel'); }
-        catch (Throwable $e) { error_log('notebook kernel stop failed: '.$e->getMessage()); }
+        catch (Throwable $e) { app_error_log('notebook kernel stop failed',$e); }
         q("UPDATE workspace_kernels SET state='stopped',pending_json=NULL,updated_at=CURRENT_TIMESTAMP WHERE project_id=? AND user_id=?",[$projectId,$userId]);
     }
 }

@@ -45,7 +45,7 @@ function ws_app_manifest(): ?array {
     } catch (JsonException $e) {
         // A broken manifest is a deployment problem, not a visitor's; it is
         // logged once and reported to the caller as "not available".
-        error_log('Workspace app manifest is not valid JSON: '.$path);
+        log_exception($e,'workspace_assets','manifest_parse',['manifest'=>basename($path)],'warning');
         return null;
     }
     if (!is_array($decoded)) return null;

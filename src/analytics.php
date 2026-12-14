@@ -556,7 +556,7 @@ function analytics_payload(array $range): array {
     } catch (Throwable $e) {
         // A missing comparison window must not take the current numbers down;
         // the cards then say the change is not comparable.
-        error_log('Analytics comparison failed: '.get_class($e));
+        app_error_log('Analytics comparison failed',$e);
     }
     $metrics=analytics_user_metrics($range,$daily,$previousDaily);
 

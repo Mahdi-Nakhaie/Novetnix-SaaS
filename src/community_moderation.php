@@ -194,7 +194,7 @@ function community_moderation_flag_content(string $contentType,int $contentId): 
         ]);
         return $flagId;
     } catch (Throwable $e) {
-        error_log('Community detection failed: '.get_class($e));
+        app_error_log('Community detection failed',$e);
         return null;
     }
 }
@@ -347,7 +347,7 @@ function community_suspension_sweep(): int {
         }
         return $closed;
     } catch (Throwable $e) {
-        error_log('Suspension sweep failed: '.get_class($e));
+        app_error_log('Suspension sweep failed',$e);
         return 0;
     }
 }
@@ -388,7 +388,7 @@ function community_moderation_audit(?int $adminId,string $event,string $outcome,
             is_string($json) ? mb_substr($json,0,500) : null,time(),
         ]);
     } catch (Throwable $e) {
-        error_log('Moderation audit write failed: '.get_class($e));
+        app_error_log('Moderation audit write failed',$e);
     }
 }
 
@@ -453,7 +453,7 @@ function community_report_decide(int $adminId,int $reportId,string $decision,str
         $db->commit();
     } catch (Throwable $e) {
         if ($db->inTransaction()) $db->rollBack();
-        error_log('Report decision failed: '.get_class($e));
+        app_error_log('Report decision failed',$e);
         return ['ok'=>false,'code'=>'failed','error'=>'ثبت تصمیم انجام نشد. دوباره تلاش کنید.'];
     }
     return ['ok'=>true,'code'=>$decision,'violation_id'=>$violationId];
@@ -489,7 +489,7 @@ function community_flag_decide(int $adminId,int $flagId,string $decision,string 
         $db->commit();
     } catch (Throwable $e) {
         if ($db->inTransaction()) $db->rollBack();
-        error_log('Flag decision failed: '.get_class($e));
+        app_error_log('Flag decision failed',$e);
         return ['ok'=>false,'code'=>'failed','error'=>'ثبت تصمیم انجام نشد. دوباره تلاش کنید.'];
     }
     return ['ok'=>true,'code'=>$decision,'violation_id'=>$violationId];
@@ -551,7 +551,7 @@ function community_suspension_start(int $adminId,int $userId,string $category,st
         $db->commit();
     } catch (Throwable $e) {
         if ($db->inTransaction()) $db->rollBack();
-        error_log('Suspension start failed: '.get_class($e));
+        app_error_log('Suspension start failed',$e);
         return ['ok'=>false,'code'=>'failed','error'=>'تعلیق حساب انجام نشد. دوباره تلاش کنید.'];
     }
     return ['ok'=>true,'code'=>'suspended','suspension_id'=>$suspensionId,'ends_at'=>$ends];
@@ -583,7 +583,7 @@ function community_suspension_lift(int $adminId,int $suspensionId,string $reason
         $db->commit();
     } catch (Throwable $e) {
         if ($db->inTransaction()) $db->rollBack();
-        error_log('Suspension lift failed: '.get_class($e));
+        app_error_log('Suspension lift failed',$e);
         return ['ok'=>false,'code'=>'failed','error'=>'رفع تعلیق انجام نشد. دوباره تلاش کنید.'];
     }
     return ['ok'=>true,'code'=>'lifted'];

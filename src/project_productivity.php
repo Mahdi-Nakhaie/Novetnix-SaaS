@@ -512,7 +512,7 @@ function pp_post(string $path): never {
         if (!preg_match('~^dashboard/projects(?:/[1-9][0-9]*)?$~D', $back)) $back = 'dashboard/projects';
         redirect($back);
     } catch (Throwable $e) {
-        error_log('productivity write failed: ' . $e->getMessage());
+        app_error_log('productivity write failed',$e);
         if ($json) pp_reply(['ok' => false, 'error' => 'ذخیره انجام نشد؛ دادهٔ قبلی حفظ شد.'], 500);
         flash('ذخیره انجام نشد؛ دادهٔ قبلی حفظ شد.', 'error');
         if (!preg_match('~^dashboard/projects(?:/[1-9][0-9]*)?$~D', $back)) $back = 'dashboard/projects';

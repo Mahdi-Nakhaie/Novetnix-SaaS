@@ -167,7 +167,7 @@ function admin_route(string $path): void {
         try {
             admin_export_dispatch($what,$_GET,$owner);
         } catch (Throwable $e) {
-            error_log('Admin export failed: '.get_class($e));
+            app_error_log('Admin export failed',$e);
             http_response_code(503);
             header('Content-Type: text/plain; charset=utf-8');
             echo 'خروجی در این لحظه ساخته نشد. چند لحظه بعد دوباره تلاش کنید.';

@@ -42,7 +42,7 @@ function support_api_run(string $path,string $method): void {
         support_api_json($e->status,['ok'=>false,'error'=>$error],$e->retryAfter);
     } catch (Throwable $e) {
         // The class is logged; the response never carries SQL, paths or a trace.
-        error_log('Support API failed: '.get_class($e));
+        app_error_log('Support API failed',$e);
         support_api_json(500,['ok'=>false,'error'=>['code'=>'server_error','message'=>'سرویس پشتیبانی موقتاً در دسترس نیست. کمی بعد دوباره تلاش کنید.']]);
     }
 }

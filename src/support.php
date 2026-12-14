@@ -206,7 +206,7 @@ function ticket_notify(int $userId,string $event,array $ticket,array $extra=[]):
         ],$extra));
     } catch (Throwable $e) {
         // A failed audit row must not undo a ticket that was already committed.
-        error_log('Support notification failed: '.get_class($e));
+        app_error_log('Support notification failed',$e);
     }
 }
 

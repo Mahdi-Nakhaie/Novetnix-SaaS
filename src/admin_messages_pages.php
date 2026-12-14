@@ -18,7 +18,7 @@ function admin_page_messages(array $owner,array $query): void {
         $counts=admin_messages_counts();
         $list=admin_messages_list($filters);
     } catch (Throwable $e) {
-        error_log('Admin messages list failed: '.get_class($e));
+        app_error_log('Admin messages list failed',$e);
         echo adm_error_state('پیام‌ها بارگذاری نشد','پیام‌های کاربران در این لحظه خوانده نشد. چند لحظه بعد دوباره تلاش کنید.',adm_url('admin/messages'));
         admin_panel_foot();
         return;
@@ -155,7 +155,7 @@ function admin_page_message_thread(array $owner,int $firstId,int $secondId,array
     try {
         $thread=admin_messages_thread($firstId,$secondId);
     } catch (Throwable $e) {
-        error_log('Admin message thread failed: '.get_class($e));
+        app_error_log('Admin message thread failed',$e);
         admin_panel_head('admin/messages',$owner,'گفت‌وگوی دو کاربر.');
         echo adm_error_state('گفت‌وگو بارگذاری نشد','این گفت‌وگو در این لحظه خوانده نشد. چند لحظه بعد دوباره تلاش کنید.',adm_url('admin/messages'));
         admin_panel_foot();
