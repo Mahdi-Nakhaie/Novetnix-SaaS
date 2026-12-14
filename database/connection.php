@@ -792,6 +792,43 @@ function db(): PDO {
                 }
             } catch (Throwable $e) { db_schema_warning('XP configuration migration failed: ',$e); }
         }
+        // Task 04-A.1: badge tiers and the separate medal system.
+        //
+        // The mark is a *column*, not a table. The base schema above already
+        // creates every new table with CREATE TABLE IF NOT EXISTS, so on an
+        // existing database those tables appear on the first connection — but
+        // `CREATE TABLE IF NOT EXISTS` cannot widen a table that already
+        // exists, which is exactly what this migration has to do. Checking for
+        // medal_ranks would therefore skip the ALTERs on the one database that
+        // needs them. Each statement is tried on its own, because the ALTERs
+        // report "duplicate column" on a database the schema file has already
+        // widened.
+        $medalSchemaReady=false;
+        try {
+            if ($driver==='sqlite') {
+                foreach ($db->query('PRAGMA table_info(badge_definitions)')->fetchAll(PDO::FETCH_ASSOC) as $column) {
+                    if ((string)$column['name']==='rule_approved') { $medalSchemaReady=true; break; }
+                }
+            } else {
+                $medalSchemaReady=(bool)$db->query("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='badge_definitions' AND COLUMN_NAME='rule_approved'")->fetchColumn();
+            }
+        } catch (Throwable $e) { }
+        if (!$medalSchemaReady) {
+            $badgeTierMigration=$driver==='mysql' ? '/database/migrations/040_badges_tiers_medals.mysql.sql' : '/database/migrations/040_badges_tiers_medals.sqlite.sql';
+            try {
+                foreach (preg_split('/;\s*\n/',(string)file_get_contents(dirname(__DIR__).$badgeTierMigration)) as $statement) {
+                    $statement=trim($statement);
+                    if ($statement==='') continue;
+                    try { $db->exec($statement); }
+                    catch (Throwable $e) {
+                        $message=$e->getMessage();
+                        if (stripos($message,'duplicate column')===false && stripos($message,'already exists')===false && stripos($message,'Duplicate')===false) {
+                            db_schema_warning('Badge tier migration statement failed: '.$message);
+                        }
+                    }
+                }
+            } catch (Throwable $e) { db_schema_warning('Badge tier migration failed: ',$e); }
+        }
         // A learner's total is the sum of the ledger, and the ledger arrived
         // after project completions did. The unique (user, source, source_key)
         // key makes the backfill idempotent; the two counts are what keep it
