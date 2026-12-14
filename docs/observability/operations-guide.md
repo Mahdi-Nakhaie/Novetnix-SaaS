@@ -6,12 +6,17 @@ Every command here is read-only unless it says otherwise.
 ## 1. The two tools
 
 ```bash
-php tools/logs.php <command>
-php tools/gamification_events.php <command>
+sudo -u www-data php tools/logs.php <command>
+sudo -u www-data php tools/gamification_events.php <command>
 ```
 
 They are shell-only on the server. There is no web page for either, and adding
 one would be a new admin surface nobody asked for.
+
+**Run them as the FPM user.** A tool run as root creates a root-owned log file,
+and from that moment the web application cannot append to it — the logger counts
+the failures and the lines are lost. `logs.php where` prints the file's owner and
+the current user so the mismatch is visible before it costs anything.
 
 ## 2. Daily check
 

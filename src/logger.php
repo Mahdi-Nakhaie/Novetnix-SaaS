@@ -246,7 +246,9 @@ function log_critical(string $module,string $operation,string $message,array $co
    argument values that belong in a debugger, not in an operational log. */
 function log_exception(Throwable $error,string $module,string $operation,array $context=[],string $level='error'): void {
     $context['exception']=get_class($error);
-    $context['error_category']=log_error_category($error);
+    // A caller that knows more than the exception's type may name the category;
+    // otherwise it is derived from the type, never from the message.
+    $context['error_category']??=log_error_category($error);
     if (isset($context['event_id'])) $context['event_id']=(int)$context['event_id'];
     log_write($level,$module,$operation,$error->getMessage(),$context);
 }

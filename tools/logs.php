@@ -143,6 +143,16 @@ switch ($command) {
     case 'where':
         echo 'directory '.log_directory().PHP_EOL;
         echo 'file      '.log_path().PHP_EOL;
+        // The owner matters: a tool run as root creates a root-owned file that
+        // the FPM user can no longer append to. Run the operator tools as the
+        // FPM user — see docs/observability/operations-guide.md.
+        $owner=@fileowner(log_path());
+        $group=@filegroup(log_path());
+        if ($owner!==false && $group!==false) {
+            echo 'owner     '.(function_exists('posix_getpwuid') ? (posix_getpwuid($owner)['name'] ?? (string)$owner) : (string)$owner)
+                .':'.(function_exists('posix_getgrgid') ? (posix_getgrgid($group)['name'] ?? (string)$group) : (string)$group).PHP_EOL;
+            echo 'this user '.trim((string)@shell_exec('id -un')).PHP_EOL;
+        }
         foreach (glob(log_directory().'/app-*.log*') ?: [] as $file) {
             printf("  %-40s %s bytes  %s\n",basename($file),(string)@filesize($file),gmdate('Y-m-d\TH:i:s\Z',(int)@filemtime($file)));
         }

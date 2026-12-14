@@ -895,7 +895,10 @@ function db(): PDO {
         // will fail from here, so the cause is written before the exception
         // leaves: without this line the only symptom is a 503 with no reason.
         if (function_exists('log_exception')) {
-            log_exception($e,'database','initialize',['driver'=>(string)($driver ?? 'unknown')],'critical');
+            // The wrapper is a RuntimeException, but the cause is a database
+            // failure; the category is named here so the log groups it with the
+            // rest of them instead of with generic runtime errors.
+            log_exception($e,'database','initialize',['driver'=>(string)($driver ?? 'unknown'),'error_category'=>'database'],'critical');
         }
         throw new RuntimeException('Database initialization failed.', 0, $e);
     }
