@@ -37,8 +37,20 @@ declare(strict_types=1);
  *       The event types a definition may target, with the ones that already
  *       have a handler.
  *
- * Every command is read-only except define, update, enable and disable, and
- * each of those is idempotent.
+ *   php tools/gamification_badges.php tiers [<badge-key>]
+ *       The six approved tier identities, and the tiers one badge uses.
+ *
+ *   php tools/gamification_badges.php tier-set <badge-key> <tier-key>
+ *                                     --event=<type> --threshold=<n>
+ *                                     [--approved] [--active]
+ *       Configures one tier of one badge. Without --approved and --active the
+ *       association exists but can award nothing.
+ *
+ *   php tools/gamification_badges.php history <user-id>
+ *       The learner's earned badges and earned tiers, oldest order first.
+ *
+ * Every command is read-only except define, update, enable, disable and
+ * tier-set, and each of those is idempotent.
  */
 
 define('ROOT',getenv('APP_ROOT') ?: dirname(__DIR__));
@@ -64,16 +76,17 @@ function badge_tool_int(array $argv,string $name,?int $default=null): ?int {
     return (int)$raw;
 }
 
-function badge_tool_print(array $definition,int $awards=0): void {
-    printf("%-24s %-6s %-9s %-30s %-6s %s\n",
+function badge_tool_print(array $definition,int $awards=0,int $tiers=0): void {
+    $state=!$definition['catalog_active'] ? 'not-catalog' : (!$definition['active'] ? 'inactive' : ($definition['rule_approved'] ? 'earnable' : 'unapproved'));
+    printf("%-22s %-6s %-12s %-26s %-6s %d award(s) %d tier(s)\n",
         $definition['key'],
         $definition['kind'],
-        $definition['active'] ? 'active' : 'inactive',
+        $state,
         (string)($definition['criteria']['event_type'] ?? '-').' × '.($definition['criteria']['threshold'] ?? 0),
         'v'.(string)$definition['rules_version'],
-        $awards.' award(s)'
+        $awards,$tiers
     );
-    printf("    %s\n",(string)$definition['title']);
+    printf("    %s%s\n",(string)$definition['title'],$definition['title_en']!=='' ? ' / '.$definition['title_en'] : '');
 }
 
 $command=$argv[1] ?? 'list';
@@ -81,14 +94,18 @@ $command=$argv[1] ?? 'list';
 switch ($command) {
     case 'list':
         $stats=[];
-        foreach (badge_stats(100)['items'] as $item) $stats[$item['key']]=$item['awards'];
+        foreach (badge_stats(100)['items'] as $item) $stats[$item['key']]=$item;
         $definitions=badge_definitions_all();
         if (!$definitions) {
             echo 'no badge definitions.'.PHP_EOL;
-            echo 'A badge is a product decision: add one with `define` once it is approved.'.PHP_EOL;
+            echo 'A badge is a product decision: add one with `define` once it is approved,'.PHP_EOL;
+            echo 'or seed the approved identities with tools/gamification_catalog.php seed.'.PHP_EOL;
             break;
         }
-        foreach ($definitions as $definition) badge_tool_print($definition,$stats[$definition['key']] ?? 0);
+        foreach ($definitions as $definition) {
+            $row=$stats[$definition['key']] ?? null;
+            badge_tool_print($definition,$row['awards'] ?? 0,$row['tiers'] ?? 0);
+        }
         break;
 
     case 'define':
@@ -97,7 +114,9 @@ switch ($command) {
         $result=badge_definition_create([
             'key'=>$key,
             'title'=>(string)(badge_tool_option($argv,'title','') ?? ''),
+            'title_en'=>(string)(badge_tool_option($argv,'title-en','') ?? ''),
             'description'=>(string)(badge_tool_option($argv,'description','') ?? ''),
+            'description_en'=>(string)(badge_tool_option($argv,'description-en','') ?? ''),
             'kind'=>(string)(badge_tool_option($argv,'kind','badge') ?? 'badge'),
             'category'=>(string)(badge_tool_option($argv,'category','general') ?? 'general'),
             'criteria'=>[
@@ -120,6 +139,12 @@ switch ($command) {
             $value=badge_tool_option($argv,$field);
             if ($value!==null) $changes[$field]=$value;
         }
+        // The bilingual pair is written with the dash spelling the other tools
+        // already use for multi-word options.
+        $titleEn=badge_tool_option($argv,'title-en');
+        if ($titleEn!==null) $changes['title_en']=$titleEn;
+        $descriptionEn=badge_tool_option($argv,'description-en');
+        if ($descriptionEn!==null) $changes['description_en']=$descriptionEn;
         $order=badge_tool_int($argv,'order');
         if ($order!==null) $changes['sort_order']=$order;
         $eventType=badge_tool_option($argv,'event');
@@ -160,7 +185,7 @@ switch ($command) {
         $userId=badge_tool_int($argv,'user');
         if ($userId!==null) {
             $summary=badge_summary($userId);
-            printf("user %d: %d of %d earned (badge %d, medal %d)\n",$userId,$summary['earned'],$summary['total'],$summary['by_kind']['badge'] ?? 0,$summary['by_kind']['medal'] ?? 0);
+            printf("user %d: %d of %d earned (badge %d, medal %d), progression policy %s\n",$userId,$summary['earned'],$summary['total'],$summary['by_kind']['badge'] ?? 0,$summary['by_kind']['medal'] ?? 0,$stats['progression_policy']);
         }
         break;
 
@@ -168,6 +193,59 @@ switch ($command) {
         $handled=array_flip(gamification_handler_types());
         foreach (gamification_event_types() as $eventType) {
             printf("%-32s %s\n",$eventType,isset($handled[$eventType]) ? 'handled' : '-');
+        }
+        break;
+
+    case 'tiers':
+        $badgeKey=trim((string)($argv[2] ?? ''));
+        if ($badgeKey==='') {
+            echo 'tier catalog:'.PHP_EOL;
+            foreach (badge_tier_catalog_all() as $tier) {
+                printf("  %d %-12s %-10s %-12s %s\n",$tier['order'],$tier['key'],$tier['title_en'],$tier['title'],$tier['active'] ? 'active' : 'inactive');
+            }
+            break;
+        }
+        if (badge_definition_by_key($badgeKey)===null) badge_tool_fail('badge not found.');
+        $tiers=badge_tiers_for($badgeKey);
+        if (!$tiers) { echo 'no tiers configured for '.$badgeKey.'.'.PHP_EOL; break; }
+        foreach ($tiers as $tier) {
+            printf("  %d %-12s %-12s %-26s v%d %d award(s)\n",
+                $tier['order'],$tier['key'],$tier['title_en'],
+                (string)($tier['criteria']['event_type'] ?? '-').' × '.($tier['criteria']['threshold'] ?? 0),
+                $tier['rules_version'],
+                (int)q('SELECT COUNT(*) FROM user_badge_tiers WHERE badge_key=? AND tier_key=?',[$badgeKey,$tier['key']])->fetchColumn());
+        }
+        break;
+
+    case 'tier-set':
+        $badgeKey=trim((string)($argv[2] ?? ''));
+        $tierKey=trim((string)($argv[3] ?? ''));
+        if ($badgeKey==='' || $tierKey==='') badge_tool_fail('usage: tier-set <badge-key> <tier-key> --event=... --threshold=...');
+        $result=badge_tier_save($badgeKey,$tierKey,[
+            'criteria'=>[
+                'event_type'=>(string)(badge_tool_option($argv,'event','') ?? ''),
+                'metric'=>'count',
+                'threshold'=>(int)(badge_tool_int($argv,'threshold') ?? 0),
+            ],
+            'rule_approved'=>badge_tool_option($argv,'approved')!==null,
+            'active'=>badge_tool_option($argv,'active')!==null,
+        ]);
+        if (!$result['ok']) badge_tool_fail($result['message']);
+        echo ($result['created'] ? 'created' : 'updated').' '.$badgeKey.' / '.$tierKey.'.'.PHP_EOL;
+        break;
+
+    case 'history':
+        $userId=(int)($argv[2] ?? 0);
+        if ($userId<=0) badge_tool_fail('a user id is required: history <user-id>');
+        $earned=[];
+        foreach (q('SELECT badge_key,awarded_at FROM user_badges WHERE user_id=? ORDER BY awarded_at ASC',[$userId])->fetchAll() as $row) $earned[(string)$row['badge_key']]=(string)$row['awarded_at'];
+        if (!$earned) { echo 'no badges earned.'.PHP_EOL; break; }
+        foreach ($earned as $badgeKey=>$awardedAt) {
+            $current=badge_current_tier($userId,$badgeKey);
+            printf("%-24s %s  current tier: %s\n",$badgeKey,$awardedAt,$current===null ? '-' : $current['key'].' (#'.$current['order'].')');
+            foreach (badge_earned_tiers($userId,$badgeKey) as $tier) {
+                printf("    %d %-12s %s\n",$tier['order'],$tier['key'],$tier['awarded_at']);
+            }
         }
         break;
 

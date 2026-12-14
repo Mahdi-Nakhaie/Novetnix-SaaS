@@ -136,11 +136,16 @@ switch ($command) {
         }
         if (function_exists('badge_stats')) {
             $badges=badge_stats(20);
-            printf("  badges               %d definition(s), %d active, %d award(s)\n",$badges['definitions'],$badges['active'],$badges['awards']);
+            printf("  badges               %d definition(s), %d active, %d award(s), %d earned tier(s), policy %s\n",
+                $badges['definitions'],$badges['active'],$badges['awards'],$badges['earned_tiers'],$badges['progression_policy']);
             foreach ($badges['items'] as $item) {
-                if ($item['has_handler']) continue;
-                printf("    no handler for %-28s (badge %s)\n",$item['event_type'],$item['key']);
+                if (!$item['has_handler'] && $item['event_type']!=='') printf("    no handler for %-28s (badge %s)\n",$item['event_type'],$item['key']);
+                if ($item['active'] && !$item['rule_approved']) printf("    active but unapproved %-20s (badge %s)\n",'',$item['key']);
             }
+        }
+        if (function_exists('medal_stats')) {
+            $medals=medal_stats(20);
+            printf("  medals               %d rank(s), %d active, %d assigned, automatic %s\n",$medals['ranks'],$medals['active'],$medals['assigned'],$medals['auto_enabled'] ? 'ON' : 'off');
         }
         if (!$report['recent_failures']) echo '  no failed or skipped events.'.PHP_EOL;
         break;
