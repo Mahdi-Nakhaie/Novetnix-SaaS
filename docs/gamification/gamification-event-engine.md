@@ -334,7 +334,33 @@ write.
 
 ---
 
-## 12. Readiness for Task 03
+## 12. Production
+
+Deployed 2026-12-14 06:49 UTC to `/var/www/noventix` by
+`outputs/deploy/deploy_gamification_engine.py`:
+
+- backup: `/var/backups/noventix/gamification-engine-20261214-064933`
+  (a consistent `sqlite3 .backup` of the live database plus a copy of every
+  replaced file under `previous/`);
+- the two tables were created by the first request after the reload, which runs
+  the schema file; the deployed files are byte-identical to the commit
+  (`md5sum` compared);
+- `php -l` clean on every deployed PHP file; `php8.2-fpm` reloaded;
+- smoke: `/`, `/courses`, `/projects`, `/glossary`, `/articles`, `/about`,
+  `/login`, `/assets/panel.css` → 200; `/dashboard`, `/dashboard/gamification`,
+  `/admin-login` → 303 (login redirect, expected for an anonymous request);
+- no `PHP Fatal`, `Warning` or `Uncaught` in the FPM log after the reload;
+- a residue-free probe on the live database recorded an event, saw the repeat
+  refused as a duplicate with the same id, rolled back, then recorded and
+  processed a second event (skipped, `no_handler`), and deleted its own rows:
+  zero event rows and zero audit rows remained.
+
+Rollback is a copy back from `previous/` plus a database restore from the
+staged `.backup`, then another FPM reload.
+
+---
+
+## 13. Readiness for Task 03
 
 A producing module needs three lines:
 
