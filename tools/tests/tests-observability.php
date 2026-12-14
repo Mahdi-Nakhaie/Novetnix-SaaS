@@ -360,4 +360,14 @@ same(count(log_recent(['module'=>'probe'],500))>0,true,'the module filter works'
 $counts=log_level_counts(2000);
 truthy($counts['debug']>0 && $counts['error']>0,'level counts see both ends of the scale');
 
+// A rotated file is older than the file it came from, so the reader must order
+// by time rather than by name; otherwise `.5` would be read first.
+$rotated=log_path().'.1';
+file_put_contents($rotated,json_encode(['ts'=>'2000-01-01T00:00:00Z','level'=>'error','env'=>'test','module'=>'probe','operation'=>'old','message'=>'older record','correlation_id'=>'old-correlation'])."\n");
+touch($rotated,time()-3600);
+$newest=log_recent(['module'=>'probe'],1);
+truthy(($newest[0]['operation'] ?? '')!=='old','the newest file is read before a rotated one');
+same(obs_count_lines(['operation'=>'old']),0,'a rotated record is not reported as recent');
+unlink($rotated);
+
 echo "\nALL OBSERVABILITY CHECKS PASSED\n";

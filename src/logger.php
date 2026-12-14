@@ -295,7 +295,10 @@ function log_error_category(Throwable $error): string {
 function log_recent(array $filters=[],int $limit=100): array {
     $limit=max(1,min(1000,$limit));
     $files=glob(log_directory().'/app-*.log*') ?: [];
-    rsort($files);
+    // Newest file first, by modification time: a rotated `.1` is older than the
+    // file it came from, and a lexical sort would put `.5` ahead of both and
+    // return yesterday's oldest lines as if they were the latest.
+    usort($files,static fn(string $a,string $b): int => (int)@filemtime($b) <=> (int)@filemtime($a));
     $records=[];
     $wantedLevel=isset($filters['level']) ? log_level_rank((string)$filters['level']) : null;
     $wantedModule=isset($filters['module']) && $filters['module']!=='' ? (string)$filters['module'] : null;
