@@ -1,6 +1,10 @@
 <?php
 declare(strict_types=1);
 
+// Reached through workspace_views.php, which tests load on its own, so the
+// logger is loaded here rather than assumed.
+require_once __DIR__.'/logger.php';
+
 // Project organisation and productivity: tags, sticky notes and tasks.
 //
 // Every function takes the account id first and puts it in the WHERE clause, so

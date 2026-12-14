@@ -2,6 +2,9 @@
 declare(strict_types=1);
 
 require_once __DIR__.'/entitlements.php';
+// Loaded on its own by the terminal tests; the kernel-stop failure below is
+// logged through the shared logger, so it has to exist.
+require_once __DIR__.'/logger.php';
 
 // A notebook is one document per project: an ordered list of code and markdown
 // cells, plus the outputs those cells produced. The document is durable; the

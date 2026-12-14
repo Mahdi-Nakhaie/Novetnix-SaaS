@@ -45,7 +45,9 @@ function ws_app_manifest(): ?array {
     } catch (JsonException $e) {
         // A broken manifest is a deployment problem, not a visitor's; it is
         // logged once and reported to the caller as "not available".
-        log_exception($e,'workspace_assets','manifest_parse',['manifest'=>basename($path)],'warning');
+        // The loader is also loaded on its own by its test, so the logger is
+        // used only when the application has loaded it.
+        if (function_exists('log_exception')) log_exception($e,'workspace_assets','manifest_parse',['manifest'=>basename($path)],'warning');
         return null;
     }
     if (!is_array($decoded)) return null;

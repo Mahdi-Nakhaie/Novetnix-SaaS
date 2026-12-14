@@ -1,6 +1,11 @@
 <?php
 declare(strict_types=1);
 
+// This module reports a failed list through the shared logger. It is also
+// loaded on its own by its test, so it loads the logger itself rather than
+// assuming the bootstrap already did.
+require_once __DIR__.'/logger.php';
+
 // Student Support Center: the list, the new-ticket form and the conversation.
 //
 // The pages are server-rendered from the same services the JSON API exposes, so

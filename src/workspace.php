@@ -1,6 +1,10 @@
 <?php
 declare(strict_types=1);
 
+// Loaded on its own by several tests, so the logger is loaded here too: a
+// failed dataset erase must not become a fatal "undefined function".
+require_once __DIR__.'/logger.php';
+
 const WS_FILE_COUNT = 100;
 // Fixed ceiling for ingested dataset files, which are capped independently of
 // the account's plan because the Hub importer validates them before any owner
