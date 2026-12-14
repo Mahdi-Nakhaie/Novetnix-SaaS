@@ -134,6 +134,14 @@ switch ($command) {
                 printf("    #%d %-28s user=%d source=%s %s\n",(int)$row['id'],(string)$row['event_type'],(int)$row['user_id'],(string)$row['source_event_id'],(string)($row['failure_category'] ?? '-'));
             }
         }
+        if (function_exists('badge_stats')) {
+            $badges=badge_stats(20);
+            printf("  badges               %d definition(s), %d active, %d award(s)\n",$badges['definitions'],$badges['active'],$badges['awards']);
+            foreach ($badges['items'] as $item) {
+                if ($item['has_handler']) continue;
+                printf("    no handler for %-28s (badge %s)\n",$item['event_type'],$item['key']);
+            }
+        }
         if (!$report['recent_failures']) echo '  no failed or skipped events.'.PHP_EOL;
         break;
 

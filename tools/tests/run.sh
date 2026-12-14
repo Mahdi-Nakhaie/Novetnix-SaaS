@@ -148,6 +148,9 @@ db_suites=(
     # The centralized logger, the correlation chain and the event engine's
     # failure visibility.
     "observability|tests-observability.php|OBS_DB"
+    # Badges and medals: definitions, the evaluator, idempotency, concurrency
+    # and the read model.
+    "badges|tests-badges.php|BADGES_DB"
 )
 for entry in "${db_suites[@]}"; do
     IFS='|' read -r name file var <<<"$entry"

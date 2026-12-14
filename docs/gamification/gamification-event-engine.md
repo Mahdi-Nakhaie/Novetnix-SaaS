@@ -176,6 +176,31 @@ gamification_handler_register('learning.lesson_completed', function (array $even
 `skipped` with the reason `no_handler` — an honest terminal state, not a
 pretend success and not a placeholder reward.
 
+### 5.4 Multiple consumers (added in task 04-A)
+
+A type holds a **list** of handlers, in registration order, not a single
+callable. Task 03 registered XP for nine types; a second consumer that assigned
+the slot would have silently removed XP, which is why the registry was widened
+before badges attached.
+
+- `gamification_handlers_for($type)` returns the list;
+  `gamification_handler_for($type)` still returns the first, for callers that
+  only ask whether a type is consumed.
+- Registering the same **named function** twice is a no-op, so a bootstrap that
+  runs twice cannot double-pay. A closure is always appended; tests that swap a
+  handler call `gamification_handler_clear($type)` first.
+- Every handler runs in the same processing transaction, in order.
+- One consumer skipping does not stop the next: XP may be ineligible while the
+  badge condition is met, or the reverse.
+- The event ends `processed` if at least one consumer acted, and `skipped`
+  (`ineligible`) only when every consumer skipped. The audit detail records
+  `handler_outcomes`, one short reason per consumer.
+- A throw from any consumer fails the whole event and rolls back every write,
+  including the ones an earlier consumer made. A partial effect is never
+  committed.
+- Effects a handler returns (`xp`, `badges`) are logged by the engine **after**
+  the commit, so a rolled-back effect is never announced as an award.
+
 ---
 
 ## 6. Retry and failure

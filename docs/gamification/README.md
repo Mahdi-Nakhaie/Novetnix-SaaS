@@ -1,7 +1,8 @@
 # Gamification
 
-Task 01 produced the blueprint, task 02 built the event engine and task 03 built
-the XP domain and the unlimited level curve on top of it. The documents marked
+Task 01 produced the blueprint, task 02 built the event engine, task 03 built
+the XP domain and the unlimited level curve on top of it, and task 04-A built
+the badge and medal backend. The documents marked
 "Built in task …" describe code; the rest is still design.
 
 | Document | Contents |
@@ -17,6 +18,7 @@ the XP domain and the unlimited level curve on top of it. The documents marked
 | [gamification-level-progression.md](gamification-level-progression.md) | **Built in task 03**: the versioned curve, the level inverse and the level history |
 | [gamification-xp-reward-rules.md](gamification-xp-reward-rules.md) | **Built in task 03**: the rule table, the event mapping and the values still awaiting approval |
 | [gamification-xp-event-integration.md](gamification-xp-event-integration.md) | **Built in task 03**: handlers, emitters, transaction boundaries and duplicate protection |
+| [gamification-badges.md](gamification-badges.md) | **Built in task 04-A**: badge and medal definitions, the event evaluator, the read API, security and the catalogue still awaiting approval |
 | [gamification-open-decisions.md](gamification-open-decisions.md) | Decisions that need product approval, with options and consequences |
 
 Labels used throughout: **VERIFIED**, **PROPOSED**, **UNKNOWN**,

@@ -261,6 +261,9 @@ same(obs_find(['operation'=>'event_record','duplicate'=>true])['level'],'debug',
 same(obs_count_lines(['level'=>'error','operation'=>'event_record']),0,'no error line is written for a duplicate');
 
 echo "\nK. Handler failure is visible and terminal failures are distinct\n";
+// The registry is additive now, so a test that swaps a handler clears the type
+// first; otherwise the earlier handler would still run.
+gamification_handler_clear('learning.lesson_completed');
 gamification_handler_register('learning.lesson_completed',static function(array $event): array {
     throw new RuntimeException('handler exploded');
 });
@@ -281,6 +284,7 @@ same(obs_count('SELECT COUNT(*) FROM xp_transactions WHERE user_id=?',[$user2]),
 
 echo "\nK2. A rolled-back award is not logged as an award\n";
 $user6=obs_user('09130000016');
+gamification_handler_clear('learning.lesson_completed');
 gamification_handler_register('learning.lesson_completed',static function(array $event): array {
     // A partial effect, then a failure: the engine rolls the award back, and
     // the log must not claim an award that no longer exists.
@@ -294,6 +298,7 @@ truthy(obs_find(['operation'=>'handler_failure','event_id'=>(int)$rolled['event_
 
 echo "\nL. Retryable failures are distinguishable\n";
 $user3=obs_user('09130000013');
+gamification_handler_clear('learning.lesson_completed');
 gamification_handler_register('learning.lesson_completed',static function(array $event): array {
     throw new GamificationEventRetryable('provider busy');
 });
@@ -308,6 +313,7 @@ truthy($line['next_attempt_at']!==null,'the line says when the retry is due');
 same((string)q('SELECT status FROM gamification_events WHERE id=?',[(int)$retry['event_id']])->fetchColumn(),'pending','the event returns to pending');
 
 echo "\nM. Skips are not failures\n";
+gamification_handler_clear('learning.lesson_completed');
 xp_register_handlers();
 obs_switch(false);
 $user4=obs_user('09130000014');
@@ -315,7 +321,10 @@ $GLOBALS['log_correlation_id']='obs-skip-0001';
 $skipped=gamification_event_dispatch(obs_spec($user4,504));
 same($skipped['processing']['status'],'skipped','an ineligible event is skipped');
 same($skipped['processing']['failure_category'],'ineligible','the skip carries its own reason');
-same(obs_find(['operation'=>'event_process','event_id'=>(int)$skipped['event_id'],'skip_reason'=>'rules_disabled'])['level'],'debug','a skip is logged at debug, not as an error');
+$skipLine=obs_find(['operation'=>'event_process','event_id'=>(int)$skipped['event_id']]);
+truthy($skipLine!==null,'the skip is logged');
+same($skipLine['level'],'debug','a skip is logged at debug, not as an error');
+truthy(in_array('rules_disabled',$skipLine['skip_reasons'] ?? [],true),'the skip line records why each consumer skipped');
 same(obs_count_lines(['level'=>'error','event_id'=>(int)$skipped['event_id']]),0,'a skip writes no error line');
 
 echo "\nN. Transaction rollback survives logging\n";
