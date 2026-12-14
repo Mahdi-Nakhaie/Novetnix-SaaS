@@ -291,6 +291,34 @@ function route(): void {
         echo json_encode(entitlement_subscription_state($u),JSON_UNESCAPED_UNICODE|JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT);
         return;
     }
+    // The badge read interface. Both endpoints answer for the signed-in account
+    // only: there is no user parameter, so a crafted id cannot read another
+    // learner's badges. There is no write endpoint at all — a badge is awarded
+    // by the event engine, never by a request.
+    if ($path==='gamification/badges' || $path==='gamification/badges/summary') {
+        header('Content-Type: application/json; charset=utf-8');
+        header('Cache-Control: private, no-store');
+        $u=user();
+        if (!$u || empty($u['id'])) {
+            http_response_code(401);
+            echo json_encode(['ok'=>false,'error'=>['code'=>'unauthenticated','message'=>'ورود لازم است.']],JSON_UNESCAPED_UNICODE);
+            return;
+        }
+        $userId=(int)$u['id'];
+        try {
+            if ($path==='gamification/badges/summary') {
+                $data=badge_summary($userId);
+            } else {
+                $data=badge_list($userId,badge_list_filters($_GET));
+            }
+        } catch (InvalidArgumentException $e) {
+            http_response_code(422);
+            echo json_encode(['ok'=>false,'error'=>['code'=>'invalid_filter','message'=>$e->getMessage()]],JSON_UNESCAPED_UNICODE);
+            return;
+        }
+        echo json_encode(['ok'=>true,'data'=>$data],JSON_UNESCAPED_UNICODE|JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT);
+        return;
+    }
     // Live search for the courses page. Both endpoints read the same rows the
     // listing renders, so a suggestion or a result fragment can never name a
     // course the page would not show.

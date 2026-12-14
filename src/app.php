@@ -38,6 +38,12 @@ require_once __DIR__.'/gamification_engine.php';
 // first real handler on the event engine.
 require_once __DIR__.'/xp.php';
 xp_register_handlers();
+// Badges attach to the same engine after XP, so the award order is XP first and
+// badges second. Registration is driven by the active definitions, which is why
+// a type with no badge keeps its existing handler set (and its `no_handler`
+// meaning) untouched.
+require_once __DIR__.'/badges.php';
+badge_register_handlers();
 require_once __DIR__.'/notifications.php';
 require_once __DIR__.'/gamification_views.php';
 require_once __DIR__.'/subscription_views.php';

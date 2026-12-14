@@ -108,6 +108,15 @@ CREATE INDEX IF NOT EXISTS idx_xp_level_history_user ON xp_level_history(user_id
 CREATE TABLE IF NOT EXISTS user_achievements (user_id INTEGER NOT NULL, achievement_key TEXT NOT NULL CHECK(length(trim(achievement_key))>0), xp_awarded INTEGER NOT NULL CHECK(xp_awarded>0), claimed_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(user_id,achievement_key), FOREIGN KEY(user_id) REFERENCES users(id));
 CREATE INDEX IF NOT EXISTS idx_user_achievements_claimed ON user_achievements(claimed_at);
 CREATE TABLE IF NOT EXISTS notification_reads (user_id INTEGER NOT NULL, kind TEXT NOT NULL CHECK(kind='comment'), object_id INTEGER NOT NULL CHECK(object_id>0), read_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(user_id,kind,object_id), FOREIGN KEY(user_id) REFERENCES users(id));
+-- Badges and medals (task 04-A). Definitions ship empty and inactive: a badge
+-- is a product decision, not a fixture. See database/migrations/039_badges.sqlite.sql.
+CREATE TABLE IF NOT EXISTS badge_definitions (badge_key TEXT PRIMARY KEY, title TEXT NOT NULL, description TEXT NOT NULL DEFAULT '', kind TEXT NOT NULL DEFAULT 'badge' CHECK(kind IN ('badge','medal')), category TEXT NOT NULL DEFAULT 'general', criteria_json TEXT NOT NULL CHECK(json_valid(criteria_json)), rules_version INTEGER NOT NULL DEFAULT 1 CHECK(rules_version>=1), active INTEGER NOT NULL DEFAULT 0 CHECK(active IN (0,1)), sort_order INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, CHECK(length(trim(badge_key))>0), CHECK(length(trim(title))>0));
+CREATE INDEX IF NOT EXISTS idx_badge_definitions_active ON badge_definitions(active,sort_order);
+-- The primary key is the duplicate guard: one row per learner and badge.
+CREATE TABLE IF NOT EXISTS user_badges (user_id INTEGER NOT NULL, badge_key TEXT NOT NULL, awarded_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, event_id INTEGER, rule_version INTEGER NOT NULL CHECK(rule_version>=1), awarded_by TEXT NOT NULL DEFAULT 'system' CHECK(awarded_by IN ('system','admin')), PRIMARY KEY(user_id,badge_key), FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE, FOREIGN KEY(badge_key) REFERENCES badge_definitions(badge_key), FOREIGN KEY(event_id) REFERENCES gamification_events(id));
+CREATE INDEX IF NOT EXISTS idx_user_badges_badge ON user_badges(badge_key,awarded_at);
+CREATE INDEX IF NOT EXISTS idx_user_badges_user ON user_badges(user_id,awarded_at);
+
 CREATE INDEX IF NOT EXISTS idx_community_replies_post ON community_replies(post_id,id);
 CREATE INDEX IF NOT EXISTS idx_replies_thread ON community_replies(post_id,parent_id,id);
 CREATE INDEX IF NOT EXISTS idx_workspace_runs_project ON workspace_runs(project_id,id);

@@ -34,20 +34,44 @@ const GAMIFICATION_STALE_LOCK_SECONDS = 300;
    registered by the file that owns it during bootstrap. Nothing is loaded from
    a string supplied by a request, so an untrusted payload can never name the
    function that runs. A type that is not in the declared catalogue cannot be
-   registered at all. */
+   registered at all.
+
+   A type holds a list, not a single callable. Task 03 registered the XP handler
+   for nine types; a second consumer that assigned the slot would have silently
+   removed XP. Registering the same named function twice is a no-op, so a
+   bootstrap that runs twice cannot double-pay. */
 function gamification_handler_register(string $eventType,callable $handler): void {
     if (gamification_event_definition($eventType)===null) throw new InvalidArgumentException('Cannot register a handler for an undeclared event type.');
-    $GLOBALS['gamification_event_handlers'][$eventType]=$handler;
+    $current=$GLOBALS['gamification_event_handlers'][$eventType] ?? [];
+    if (is_string($handler)) {
+        foreach ($current as $registered) if ($registered===$handler) return;
+    }
+    $current[]=$handler;
+    $GLOBALS['gamification_event_handlers'][$eventType]=$current;
 }
 
+function gamification_handlers_for(string $eventType): array {
+    return $GLOBALS['gamification_event_handlers'][$eventType] ?? [];
+}
+
+/* The first handler for a type. Kept because a caller that only wants to know
+   whether a type is consumed does not need the whole chain. */
 function gamification_handler_for(string $eventType): ?callable {
-    return $GLOBALS['gamification_event_handlers'][$eventType] ?? null;
+    return gamification_handlers_for($eventType)[0] ?? null;
 }
 
 function gamification_handler_types(): array {
     $types=array_keys($GLOBALS['gamification_event_handlers'] ?? []);
     sort($types);
     return $types;
+}
+
+/* Removes a type's handlers, or all of them. It exists for tests that swap a
+   handler to simulate a failure: with an additive registry, leaving the earlier
+   handler in place would run both. Nothing in the application calls it. */
+function gamification_handler_clear(?string $eventType=null): void {
+    if ($eventType===null) { $GLOBALS['gamification_event_handlers']=[]; return; }
+    unset($GLOBALS['gamification_event_handlers'][$eventType]);
 }
 
 /* ------------------------------------------------------------------ record */
@@ -100,8 +124,8 @@ function gamification_event_process(int $eventId,string $actorType='system',?int
             return gamification_processing_result(false,gamification_processing_refusal($current),'این رویداد در وضعیت قابل پردازش نیست.',$current);
         }
         $event=gamification_event_by_id($eventId) ?? $event;
-        $handler=gamification_handler_for((string)$event['event_type']);
-        if ($handler===null) {
+        $handlers=gamification_handlers_for((string)$event['event_type']);
+        if (!$handlers) {
             gamification_event_finish($eventId,'skipped','no_handler',null);
             gamification_event_audit_processed($event,'skipped','success','no_handler',$actorType,$actorId);
             $pdo->commit();
@@ -110,34 +134,54 @@ function gamification_event_process(int $eventId,string $actorType='system',?int
             log_debug('gamification','event_process','Event skipped: no handler',['event_id'=>$eventId,'event_type'=>$event['event_type'],'skip_reason'=>'no_handler']);
             return gamification_processing_result(true,'skipped','هیچ پردازنده‌ای برای این نوع رویداد ثبت نشده است.',gamification_event_by_id($eventId));
         }
-        $outcome=$handler($event);
-        $skipReason=is_array($outcome) && isset($outcome['skip']) ? (string)$outcome['skip'] : null;
-        if ($skipReason!==null) {
+        // Every consumer runs in this transaction, in registration order. One
+        // that skips does not stop the next: XP may be ineligible while the
+        // badge condition is met, or the reverse. A throw from any of them fails
+        // the whole event, so a partial effect is never committed.
+        $outcomes=[];
+        $handled=[];
+        foreach ($handlers as $handler) {
+            $outcome=$handler($event);
+            $skipReason=is_array($outcome) && isset($outcome['skip']) ? (string)$outcome['skip'] : null;
+            $outcomes[]=$skipReason ?? 'ok';
+            if ($skipReason===null) $handled[]=is_array($outcome) ? $outcome : [];
+        }
+        if (!$handled) {
             gamification_event_finish($eventId,'skipped','ineligible',null);
-            gamification_event_audit_processed($event,'skipped','success','ineligible',$actorType,$actorId);
+            gamification_event_audit_processed($event,'skipped','success','ineligible',$actorType,$actorId,['handler_outcomes'=>$outcomes]);
             $pdo->commit();
-            // A validation-style skip from the handler: the event is well formed
-            // but this learner does not qualify. Kept apart from a handler that
-            // threw, which is a defect and is recorded as a failure.
-            log_debug('gamification','event_process','Event skipped: ineligible',['event_id'=>$eventId,'event_type'=>$event['event_type'],'skip_reason'=>$skipReason]);
+            // A validation-style skip from every handler: the event is well
+            // formed but this learner does not qualify. Kept apart from a
+            // handler that threw, which is a defect and is a failure.
+            log_debug('gamification','event_process','Event skipped: ineligible',['event_id'=>$eventId,'event_type'=>$event['event_type'],'skip_reasons'=>$outcomes]);
             return gamification_processing_result(true,'skipped','این رویداد برای پردازش واجد شرایط نیست.',gamification_event_by_id($eventId));
         }
         gamification_event_finish($eventId,'processed',null,null);
-        gamification_event_audit_processed($event,'processed','success',null,$actorType,$actorId);
+        gamification_event_audit_processed($event,'processed','success',null,$actorType,$actorId,['handler_outcomes'=>$outcomes]);
         $pdo->commit();
-        log_debug('gamification','event_process','Event processed',['event_id'=>$eventId,'event_type'=>$event['event_type']]);
-        // The handler's effect is logged after the commit, never before it: a
+        log_debug('gamification','event_process','Event processed',['event_id'=>$eventId,'event_type'=>$event['event_type'],'handler_outcomes'=>$outcomes]);
+        // The handlers' effects are logged after the commit, never before it: a
         // line written inside the transaction would survive a rollback and
         // claim an award that does not exist.
-        if (is_array($outcome) && isset($outcome['xp'])) {
-            log_info('xp','award','XP awarded',[
-                'event_id'=>$eventId,
-                'event_type'=>$event['event_type'],
-                'user_id'=>(int)$event['user_id'],
-                'amount'=>(int)$outcome['xp'],
-                'rule_id'=>isset($outcome['rule_id']) ? (int)$outcome['rule_id'] : null,
-                'level_up'=>(bool)($outcome['level_up'] ?? false),
-            ]);
+        foreach ($handled as $outcome) {
+            if (isset($outcome['xp'])) {
+                log_info('xp','award','XP awarded',[
+                    'event_id'=>$eventId,
+                    'event_type'=>$event['event_type'],
+                    'user_id'=>(int)$event['user_id'],
+                    'amount'=>(int)$outcome['xp'],
+                    'rule_id'=>isset($outcome['rule_id']) ? (int)$outcome['rule_id'] : null,
+                    'level_up'=>(bool)($outcome['level_up'] ?? false),
+                ]);
+            }
+            foreach ((array)($outcome['badges'] ?? []) as $badgeKey) {
+                log_info('badges','award','Badge awarded',[
+                    'event_id'=>$eventId,
+                    'event_type'=>$event['event_type'],
+                    'user_id'=>(int)$event['user_id'],
+                    'badge_key'=>(string)$badgeKey,
+                ]);
+            }
         }
         return gamification_processing_result(true,'processed','رویداد پردازش شد.',gamification_event_by_id($eventId));
     } catch (Throwable $error) {
@@ -171,14 +215,14 @@ function gamification_event_finish(int $eventId,string $status,?string $failureC
     ]);
 }
 
-function gamification_event_audit_processed(array $event,string $action,string $outcome,?string $failureCategory,string $actorType,?int $actorId): void {
+function gamification_event_audit_processed(array $event,string $action,string $outcome,?string $failureCategory,string $actorType,?int $actorId,array $extra=[]): void {
     gamification_audit_log([
         'subject_type'=>'event','subject_id'=>(int)$event['id'],'event_key'=>(string)$event['event_key'],
         'action'=>$action,'outcome'=>$outcome,
         'actor_type'=>$actorType,'actor_id'=>$actorId,
         'correlation_id'=>(string)$event['correlation_id'],
         'failure_category'=>$failureCategory,
-        'detail_json'=>['event_type'=>(string)$event['event_type'],'source_module'=>(string)$event['source_module'],'attempts'=>(int)$event['attempts']],
+        'detail_json'=>['event_type'=>(string)$event['event_type'],'source_module'=>(string)$event['source_module'],'attempts'=>(int)$event['attempts']]+$extra,
     ]);
 }
 
