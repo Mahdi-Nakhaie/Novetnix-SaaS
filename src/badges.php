@@ -315,7 +315,9 @@ function badge_award(int $userId,array $definition,array $event): bool {
         : 'INSERT OR IGNORE INTO user_badges(user_id,badge_key,event_id,rule_version,awarded_by) VALUES (?,?,?,?,?)';
     $awarded=q($sql,[$userId,(string)$definition['key'],$eventId,(int)$definition['rules_version'],'system'])->rowCount()===1;
     gamification_audit_log([
-        'subject_type'=>'badge','subject_id'=>$eventId,'event_key'=>null,
+        // A badge has no numeric id; the event that earned it is in the detail.
+        // Putting the event id in subject_id made the trail read "badge 7".
+        'subject_type'=>'badge','subject_id'=>null,'event_key'=>null,
         'action'=>$awarded ? 'accepted' : 'duplicate',
         'outcome'=>$awarded ? 'success' : 'duplicate',
         'actor_type'=>'system','actor_id'=>null,

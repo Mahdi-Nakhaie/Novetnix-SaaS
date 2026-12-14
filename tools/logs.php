@@ -116,13 +116,17 @@ switch ($command) {
         }
 
         echo PHP_EOL.'audit trail:'.PHP_EOL;
-        $audit=q('SELECT subject_type,subject_id,action,outcome,actor_type,actor_id,failure_category,created_at FROM gamification_audit_logs WHERE correlation_id=? ORDER BY id ASC',[$correlation])->fetchAll();
+        $audit=q('SELECT subject_type,subject_id,action,outcome,actor_type,actor_id,failure_category,detail_json,created_at FROM gamification_audit_logs WHERE correlation_id=? ORDER BY id ASC',[$correlation])->fetchAll();
         if (!$audit) echo '  (none)'.PHP_EOL;
         foreach ($audit as $row) {
             printf("  %s %-10s %-10s %s/%s %s\n",
                 (string)$row['created_at'],(string)$row['action'],(string)$row['outcome'],
                 (string)$row['subject_type'],(string)($row['subject_id'] ?? '-'),
                 (string)($row['failure_category'] ?? ''));
+            // The detail is identifiers and reason codes; it is what names a
+            // badge or a rule in a row whose subject has no numeric id.
+            $detail=json_decode((string)($row['detail_json'] ?? ''),true);
+            if (is_array($detail) && $detail) echo '      '.json_encode($detail,JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES).PHP_EOL;
         }
 
         echo PHP_EOL.'xp rows:'.PHP_EOL;

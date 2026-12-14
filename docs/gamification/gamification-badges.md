@@ -350,4 +350,27 @@ See §10 for the executed results.
 
 ## 10. Results
 
-Recorded after the suite runs; see the task report for the executed evidence.
+| Check | Status | Evidence |
+| --- | --- | --- |
+| Definition create, retrieve, update, enable/disable | VERIFIED | `tools/tests/tests-badges.php` §A–D |
+| Award when the condition is met | VERIFIED | §E: third lesson awards, row names the event and the rule version |
+| No award when the condition is not met | VERIFIED | §E, §H: threshold not reached, higher threshold does not fire early |
+| Duplicate prevention | VERIFIED | §G: second write refused, replayed event awards nothing |
+| Concurrent identical events | VERIFIED | §I: four processes, exactly one award |
+| Different events for one learner | VERIFIED | §H: two definitions on one event type award independently |
+| Own data only | VERIFIED | §L: another learner sees none of it |
+| No client award | VERIFIED | §M: no POST route, only `badges.php` writes `user_badges` |
+| Handler failure | VERIFIED | §K: event fails, nothing committed, failure logged |
+| Rollback | VERIFIED | §K: no badge row and no XP row survive |
+| Migration on an existing database | VERIFIED | §N: re-applied on a populated database, no change |
+| Event engine compatibility | VERIFIED | §J: XP and badges both run on one event |
+| API and error responses | VERIFIED | staging: 200 with a session, 401 without, 422 on an invalid filter |
+| Logging and correlation | VERIFIED | staging `logs.php trace`: badge and XP lines under one correlation id |
+
+Staging: `http://62.60.191.247:8080`, after defining `staging-first-lesson`
+(threshold 1) and emitting one lesson event, `GET /gamification/badges` returns
+the earned badge at 100 percent and `GET /gamification/badges/summary` reports
+`earned: 1`.
+
+Production is unchanged: no table, route or definition exists there until the
+production step is approved.
