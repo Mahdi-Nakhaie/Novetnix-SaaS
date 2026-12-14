@@ -225,6 +225,10 @@ function community_post_create(int $userId, array $source, ?array $image=null): 
     community_post_rate_mark();
     // Detection only queues the post for a human; it never hides it.
     community_moderation_flag_content('post',$id);
+    // The post is published and stored; the fact is reported once, so a repeat
+    // of the same request (which the key above already answers as a duplicate)
+    // cannot report it twice.
+    gamification_emit_safe(['event_type'=>'community.post_published','user_id'=>$userId,'source_module'=>'community','source_entity_type'=>'post','source_entity_id'=>$id,'source_event_id'=>'post:'.$id,'payload'=>['post_id'=>$id]]);
     return ['id'=>$id,'duplicate'=>false,'key'=>$key,'post'=>community_post_row($id)];
 }
 

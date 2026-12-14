@@ -264,6 +264,24 @@ function route(): void {
         catch (Throwable $e) { http_response_code(503); echo json_encode(['error'=>'اطلاعات پلن‌ها موقتاً در دسترس نیست.'],JSON_UNESCAPED_UNICODE); }
         return;
     }
+    // The XP read interface. Both endpoints answer for the signed-in account
+    // only: there is no user parameter to trust, so a crafted id cannot read
+    // another learner's total or history. They are reads, so they need no CSRF
+    // token and never change a row.
+    if ($path==='gamification/summary' || $path==='gamification/history') {
+        header('Content-Type: application/json; charset=utf-8');
+        header('Cache-Control: private, no-store');
+        $u=user();
+        if (!$u || empty($u['id'])) { http_response_code(401); echo json_encode(['error'=>'ورود لازم است.'],JSON_UNESCAPED_UNICODE); return; }
+        $userId=(int)$u['id'];
+        if ($path==='gamification/summary') {
+            echo json_encode(['summary'=>xp_summary($userId),'level_history'=>xp_level_history($userId,10)],JSON_UNESCAPED_UNICODE|JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT);
+            return;
+        }
+        $page=(int)(filter_var($_GET['page'] ?? '',FILTER_VALIDATE_INT) ?: 1);
+        echo json_encode(xp_history($userId,$page,20),JSON_UNESCAPED_UNICODE|JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT);
+        return;
+    }
     if ($path==='api/subscription') {
         header('Content-Type: application/json; charset=utf-8');
         header('Cache-Control: private, no-store');

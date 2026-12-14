@@ -73,7 +73,7 @@ their data exists.
 | **Acceptance criteria** | Met: an event is recorded and processed; a duplicate is refused by the database; four concurrent deliveries produce one row; a failed handler leaves no partial write; no existing page changes. |
 | **Deliverables** | Migration pair, two schemas, two services, CLI, suite, doc. |
 
-### T03 — Integrate existing sources
+### T03 — Integrate existing sources — **IMPLEMENTED**
 
 | Field | Detail |
 | --- | --- |
@@ -82,8 +82,9 @@ their data exists.
 | **Objective** | Make every existing verified fact visible to the engine without changing what the learner earns today. |
 | **Scope** | Lesson/quiz/course completion, project/challenge completion, dataset import, darycheh completion, community post/reply. Emit only on the verified transition. |
 | **Required modules** | `src/app.php` (learning), `src/exam.php`, `src/learning_projects.php`, `src/datasets.php`, `src/darycheh_engine*.php`, `src/community_post.php`. |
+| **Status** | Built 2026-12-14 together with T04, because a consumer and its sources are one review. See [gamification-xp-event-integration.md](gamification-xp-event-integration.md). |
 | **Dependencies** | T02. |
-| **DB changes** | None beyond T02. Backfill rows for history (`reward_status='none'`). |
+| **DB changes** | None beyond T02. No backfill was run: replaying history needs an approved policy. |
 | **API changes** | None. |
 | **Frontend changes** | None. |
 | **Security requirements** | Emit after the domain write commits inside the same transaction; no event from a request body; no event for deleted/hidden content. |
@@ -91,7 +92,7 @@ their data exists.
 | **Acceptance criteria** | Every catalogue event is emitted once per real fact; existing XP totals unchanged (compare before/after on a production copy); no new user-visible behaviour. |
 | **Deliverables** | Emitter calls, backfill CLI, tests, event-count report. |
 
-### T04 — XP ledger widening and unlimited levels
+### T04 — XP ledger widening and unlimited levels — **IMPLEMENTED**
 
 | Field | Detail |
 | --- | --- |
@@ -108,7 +109,8 @@ their data exists.
 | **Testing requirements** | Row-count and checksum equality before/after; totals unchanged for every user; curve unit tests at boundaries; `tools/test_gamification.py` updated for unlimited levels. |
 | **Acceptance criteria** | Existing XP totals identical; a synthetic high XP yields level > 10; the old table is gone; both engines pass. |
 | **Deliverables** | Migration pair, curve config, tests, rollback note. |
-| **Approval** | The curve formula is **REQUIRES APPROVAL** (D-01). Implement the chosen formula, not a guessed one. |
+| **Status** | Built 2026-12-14. The curve is `legacy_continuation` v1: the shipped nine thresholds verbatim, then the same arithmetic continued past level 10. No existing learner's level changes, and there is no ceiling. See [gamification-level-progression.md](gamification-level-progression.md). |
+| **Approval** | A different curve family (quadratic, exponential, hybrid) is still **REQUIRES APPROVAL** (D-01). Changing it is a new `level_model_version`, not a code rewrite. |
 
 ### T05 — Achievements as data
 

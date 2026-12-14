@@ -704,6 +704,66 @@ function db(): PDO {
         } else {
             try { $db->exec('CREATE INDEX IF NOT EXISTS idx_community_replies_post ON community_replies(post_id,id)'); } catch (Throwable $e) { }
         }
+        // Task 03: the XP ledger gains the event that caused each award, the
+        // rule version that set it and the row a correction compensates. The
+        // presence of event_id is the mark that the widening already ran, so a
+        // database that has it never rebuilds the table again.
+        $ledgerWidened=false;
+        try {
+            if ($driver==='sqlite') {
+                foreach ($db->query('PRAGMA table_info(xp_transactions)') as $column) {
+                    if (($column['name'] ?? '')==='event_id') { $ledgerWidened=true; break; }
+                }
+            } else {
+                $ledgerWidened=(bool)$db->query("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='xp_transactions' AND COLUMN_NAME='event_id'")->fetchColumn();
+            }
+        } catch (Throwable $e) { }
+        if (!$ledgerWidened) {
+            $ledgerMigration=$driver==='mysql' ? '/database/migrations/037_xp_ledger_widen.mysql.sql' : '/database/migrations/037_xp_ledger_widen.sqlite.sql';
+            try {
+                // The SQLite rebuild drops and renames inside one transaction;
+                // running it statement by statement is what lets the DDL commit
+                // as a unit instead of leaving a half-renamed table.
+                if ($driver==='sqlite') $db->beginTransaction();
+                foreach (preg_split('/;\s*\n/',(string)file_get_contents(dirname(__DIR__).$ledgerMigration)) as $statement) {
+                    $statement=trim($statement);
+                    if ($statement==='') continue;
+                    try { $db->exec($statement); }
+                    catch (Throwable $e) {
+                        $message=$e->getMessage();
+                        if (stripos($message,'duplicate column')===false && stripos($message,'already exists')===false && stripos($message,'Duplicate key name')===false) throw $e;
+                    }
+                }
+                if ($driver==='sqlite' && $db->inTransaction()) $db->commit();
+            } catch (Throwable $e) {
+                if ($driver==='sqlite' && $db->inTransaction()) $db->rollBack();
+                error_log('XP ledger widening failed: '.get_class($e));
+            }
+        }
+        // Task 03: reward rules, the level formula version and level history.
+        // All three are created together; reward_rules is the mark.
+        $xpConfigReady=false;
+        try {
+            if ($driver==='sqlite') {
+                $xpConfigReady=(bool)$db->query("SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='reward_rules'")->fetchColumn();
+            } else {
+                $xpConfigReady=(bool)$db->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='reward_rules'")->fetchColumn();
+            }
+        } catch (Throwable $e) { }
+        if (!$xpConfigReady) {
+            $xpConfigMigration=$driver==='mysql' ? '/database/migrations/038_xp_rules_and_levels.mysql.sql' : '/database/migrations/038_xp_rules_and_levels.sqlite.sql';
+            try {
+                foreach (preg_split('/;\s*\n/',(string)file_get_contents(dirname(__DIR__).$xpConfigMigration)) as $statement) {
+                    $statement=trim($statement);
+                    if ($statement==='') continue;
+                    try { $db->exec($statement); }
+                    catch (Throwable $e) {
+                        $message=$e->getMessage();
+                        if (stripos($message,'already exists')===false && stripos($message,'Duplicate')===false) error_log('XP configuration statement failed: '.$message);
+                    }
+                }
+            } catch (Throwable $e) { error_log('XP configuration migration failed: '.get_class($e)); }
+        }
         // A learner's total is the sum of the ledger, and the ledger arrived
         // after project completions did. The unique (user, source, source_key)
         // key makes the backfill idempotent; the two counts are what keep it

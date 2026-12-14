@@ -1,7 +1,8 @@
 # Gamification
 
-Task 01 produced the blueprint; task 02 built the event engine described in it.
-Everything else in these documents is still design, not code.
+Task 01 produced the blueprint, task 02 built the event engine and task 03 built
+the XP domain and the unlimited level curve on top of it. The documents marked
+"Built in task …" describe code; the rest is still design.
 
 | Document | Contents |
 | --- | --- |
@@ -12,6 +13,10 @@ Everything else in these documents is still design, not code.
 | [gamification-security.md](gamification-security.md) | Threat model and controls mapped to the existing code |
 | [gamification-implementation-roadmap.md](gamification-implementation-roadmap.md) | Tasks T02–T17 with dependencies, scope and acceptance criteria |
 | [gamification-event-engine.md](gamification-event-engine.md) | **Built in task 02**: the event engine's contract, lifecycle, idempotency, audit and operator CLI |
+| [gamification-xp-system.md](gamification-xp-system.md) | **Built in task 03**: the XP ledger, the domain service, the read API and the admin grant |
+| [gamification-level-progression.md](gamification-level-progression.md) | **Built in task 03**: the versioned curve, the level inverse and the level history |
+| [gamification-xp-reward-rules.md](gamification-xp-reward-rules.md) | **Built in task 03**: the rule table, the event mapping and the values still awaiting approval |
+| [gamification-xp-event-integration.md](gamification-xp-event-integration.md) | **Built in task 03**: handlers, emitters, transaction boundaries and duplicate protection |
 | [gamification-open-decisions.md](gamification-open-decisions.md) | Decisions that need product approval, with options and consequences |
 
 Labels used throughout: **VERIFIED**, **PROPOSED**, **UNKNOWN**,
@@ -19,5 +24,6 @@ Labels used throughout: **VERIFIED**, **PROPOSED**, **UNKNOWN**,
 route is named for it.
 
 Read in this order: architecture → open decisions → database → events → API →
-security → roadmap. The open decisions block T04 and T12; nothing else should
-start before they are answered.
+security → roadmap. The remaining open decisions block the reward values (D-02),
+the reversal policy (D-05) and the season model (D-08, D-12); everything built so
+far works without them and pays nothing until they are answered.

@@ -62,12 +62,13 @@ function learner_xp(int $userId): int {
 // replayed award — a double click, a retried request, two open tabs — write
 // nothing the second time. Callers keep it inside their own transaction so the
 // ledger row and the receipt it describes commit or roll back together.
+//
+// Task 03 moved the write itself into the XP domain (src/xp.php), which also
+// records the event, the rule version and the formula version on the row. The
+// signature is unchanged because the project and achievement paths were already
+// correct and are not being rewritten.
 function learner_xp_award(int $userId,string $source,string $sourceKey,int $amount,string $label=''): bool {
-    if ($amount<=0 || $sourceKey==='') return false;
-    if (db()->getAttribute(PDO::ATTR_DRIVER_NAME)==='mysql') {
-        return q('INSERT IGNORE INTO xp_transactions(user_id,source,source_key,amount,label) VALUES (?,?,?,?,?)',[$userId,$source,$sourceKey,$amount,$label])->rowCount()===1;
-    }
-    return q('INSERT OR IGNORE INTO xp_transactions(user_id,source,source_key,amount,label) VALUES (?,?,?,?,?)',[$userId,$source,$sourceKey,$amount,$label])->rowCount()===1;
+    return xp_ledger_award($userId,$source,$sourceKey,$amount,['label'=>$label]);
 }
 
 function learner_achievement_count(int $userId): int {

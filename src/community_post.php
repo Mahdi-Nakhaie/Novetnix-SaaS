@@ -240,6 +240,14 @@ function community_comment_add(int $userId, int $postId, ?int $parentId, string 
     q('INSERT INTO community_replies(post_id,user_id,body,parent_id) VALUES (?,?,?,?)',[$postId,$userId,$body,$parent!==null ? (int)$parent['id'] : null]);
     $id=(int)db()->lastInsertId();
     community_moderation_flag_content('comment',$id);
+    // A reply to another member's post is the fact the gamification layer may
+    // later reward; a reply under one's own post is conversation, not
+    // contribution, so it is not reported. The rule, not this line, decides
+    // what the fact is worth.
+    $postAuthorId=(int)($post['user_id'] ?? 0);
+    if ($postAuthorId>0 && $postAuthorId!==$userId) {
+        gamification_emit_safe(['event_type'=>'community.reply_published','user_id'=>$userId,'source_module'=>'community','source_entity_type'=>'reply','source_entity_id'=>$id,'source_event_id'=>'reply:'.$id,'payload'=>['reply_id'=>$id,'post_id'=>$postId]]);
+    }
     $row=q('SELECT r.id,r.parent_id,r.user_id,r.admin_account_id,r.body,r.created_at,r.updated_at,r.deleted_at,u.name,u.profile_image FROM community_replies r LEFT JOIN users u ON u.id=r.user_id WHERE r.id=?',[$id])->fetch();
     $shaped=$parent!==null
         ? community_thread_reply_shape($row,$userId,false)

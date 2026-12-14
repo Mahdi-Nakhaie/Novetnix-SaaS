@@ -76,14 +76,6 @@ CREATE TABLE IF NOT EXISTS workspace_usage (id INTEGER PRIMARY KEY AUTOINCREMENT
 CREATE INDEX IF NOT EXISTS idx_workspace_usage_month ON workspace_usage(owner_id,created_at);
 CREATE INDEX IF NOT EXISTS idx_workspace_usage_open ON workspace_usage(state,created_at);
 CREATE TABLE IF NOT EXISTS project_completions (user_id INTEGER NOT NULL, learning_key TEXT NOT NULL, project_id INTEGER NOT NULL, run_id INTEGER NOT NULL UNIQUE, revision INTEGER NOT NULL, snapshot_hash TEXT NOT NULL, assessment_version TEXT NOT NULL, xp INTEGER NOT NULL CHECK(xp>0), completed_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(user_id,learning_key), FOREIGN KEY(user_id) REFERENCES users(id), FOREIGN KEY(project_id) REFERENCES projects(id), FOREIGN KEY(run_id) REFERENCES workspace_runs(id));
-CREATE TABLE IF NOT EXISTS xp_transactions (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, source TEXT NOT NULL CHECK(source IN ('project','achievement')), source_key TEXT NOT NULL CHECK(length(trim(source_key))>0), amount INTEGER NOT NULL CHECK(amount>0), label TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, UNIQUE(user_id,source,source_key), FOREIGN KEY(user_id) REFERENCES users(id));
-CREATE INDEX IF NOT EXISTS idx_xp_transactions_user ON xp_transactions(user_id,created_at);
-CREATE INDEX IF NOT EXISTS idx_xp_transactions_created ON xp_transactions(created_at);
-CREATE TABLE IF NOT EXISTS user_achievements (user_id INTEGER NOT NULL, achievement_key TEXT NOT NULL CHECK(length(trim(achievement_key))>0), xp_awarded INTEGER NOT NULL CHECK(xp_awarded>0), claimed_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(user_id,achievement_key), FOREIGN KEY(user_id) REFERENCES users(id));
-CREATE INDEX IF NOT EXISTS idx_user_achievements_claimed ON user_achievements(claimed_at);
-CREATE TABLE IF NOT EXISTS notification_reads (user_id INTEGER NOT NULL, kind TEXT NOT NULL CHECK(kind='comment'), object_id INTEGER NOT NULL CHECK(object_id>0), read_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(user_id,kind,object_id), FOREIGN KEY(user_id) REFERENCES users(id));
-CREATE INDEX IF NOT EXISTS idx_community_replies_post ON community_replies(post_id,id);
-CREATE INDEX IF NOT EXISTS idx_replies_thread ON community_replies(post_id,parent_id,id);
 -- Gamification event engine (task 02). A row is a verified fact; rejected
 -- events live in the audit log so every row here can be counted without a
 -- status filter. The two unique keys are what make repeated delivery safe.
@@ -99,6 +91,27 @@ CREATE INDEX IF NOT EXISTS idx_gm_audit_subject ON gamification_audit_logs(subje
 CREATE INDEX IF NOT EXISTS idx_gm_audit_action ON gamification_audit_logs(action,created_at);
 CREATE INDEX IF NOT EXISTS idx_gm_audit_correlation ON gamification_audit_logs(correlation_id);
 CREATE INDEX IF NOT EXISTS idx_gm_audit_created ON gamification_audit_logs(created_at);
+CREATE TABLE IF NOT EXISTS xp_transactions (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, source TEXT NOT NULL CHECK(source IN ('project','achievement','lesson','quiz','course','challenge','dataset','darycheh','community','admin','backfill')), source_key TEXT NOT NULL CHECK(length(trim(source_key))>0), amount INTEGER NOT NULL CHECK(amount>0), label TEXT NOT NULL DEFAULT '', event_id INTEGER, rule_id INTEGER, rule_version INTEGER, formula_version INTEGER, reversal_of INTEGER, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, UNIQUE(user_id,source,source_key), FOREIGN KEY(user_id) REFERENCES users(id), FOREIGN KEY(event_id) REFERENCES gamification_events(id), FOREIGN KEY(reversal_of) REFERENCES xp_transactions(id));
+CREATE INDEX IF NOT EXISTS idx_xp_transactions_user ON xp_transactions(user_id,created_at);
+CREATE INDEX IF NOT EXISTS idx_xp_transactions_created ON xp_transactions(created_at);
+CREATE UNIQUE INDEX IF NOT EXISTS uq_xp_transactions_event ON xp_transactions(event_id) WHERE event_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_xp_transactions_rule ON xp_transactions(rule_id);
+-- XP reward configuration, the level formula version and level history
+-- (task 03). Every row ships inactive: no per-event XP value is approved yet,
+-- so the handlers record a skip and pay nothing until a product owner
+-- activates a rule.
+CREATE TABLE IF NOT EXISTS gamification_config (skey TEXT PRIMARY KEY, svalue TEXT NOT NULL, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
+INSERT OR IGNORE INTO gamification_config(skey,svalue) VALUES ('level_model','legacy_continuation'),('level_model_version','1'),('xp_rules_enabled','0');
+CREATE TABLE IF NOT EXISTS reward_rules (id INTEGER PRIMARY KEY AUTOINCREMENT, event_type TEXT NOT NULL CHECK(length(trim(event_type))>0), variant_key TEXT NOT NULL DEFAULT '', xp_amount INTEGER NOT NULL CHECK(xp_amount>=0), active INTEGER NOT NULL DEFAULT 0 CHECK(active IN (0,1)), rule_version INTEGER NOT NULL DEFAULT 1 CHECK(rule_version>=1), daily_cap INTEGER CHECK(daily_cap IS NULL OR daily_cap>0), conditions_json TEXT CHECK(conditions_json IS NULL OR json_valid(conditions_json)), effective_from TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, note TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, UNIQUE(event_type,variant_key,rule_version));
+CREATE UNIQUE INDEX IF NOT EXISTS uq_reward_rules_active ON reward_rules(event_type,variant_key) WHERE active=1;
+CREATE INDEX IF NOT EXISTS idx_reward_rules_type ON reward_rules(event_type,active);
+CREATE TABLE IF NOT EXISTS xp_level_history (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, level INTEGER NOT NULL CHECK(level>=2), xp_before INTEGER NOT NULL CHECK(xp_before>=0), xp_after INTEGER NOT NULL CHECK(xp_after>=xp_before), event_id INTEGER, formula_version INTEGER NOT NULL CHECK(formula_version>=1), created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, UNIQUE(user_id,level), FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE, FOREIGN KEY(event_id) REFERENCES gamification_events(id));
+CREATE INDEX IF NOT EXISTS idx_xp_level_history_user ON xp_level_history(user_id,created_at);
+CREATE TABLE IF NOT EXISTS user_achievements (user_id INTEGER NOT NULL, achievement_key TEXT NOT NULL CHECK(length(trim(achievement_key))>0), xp_awarded INTEGER NOT NULL CHECK(xp_awarded>0), claimed_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(user_id,achievement_key), FOREIGN KEY(user_id) REFERENCES users(id));
+CREATE INDEX IF NOT EXISTS idx_user_achievements_claimed ON user_achievements(claimed_at);
+CREATE TABLE IF NOT EXISTS notification_reads (user_id INTEGER NOT NULL, kind TEXT NOT NULL CHECK(kind='comment'), object_id INTEGER NOT NULL CHECK(object_id>0), read_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(user_id,kind,object_id), FOREIGN KEY(user_id) REFERENCES users(id));
+CREATE INDEX IF NOT EXISTS idx_community_replies_post ON community_replies(post_id,id);
+CREATE INDEX IF NOT EXISTS idx_replies_thread ON community_replies(post_id,parent_id,id);
 CREATE INDEX IF NOT EXISTS idx_workspace_runs_project ON workspace_runs(project_id,id);
 CREATE INDEX IF NOT EXISTS idx_project_completions_completed ON project_completions(completed_at);
 CREATE TABLE IF NOT EXISTS workspace_dataset_imports (id TEXT PRIMARY KEY, project_id INTEGER NOT NULL, owner INTEGER NOT NULL, dataset_id TEXT NOT NULL, revision TEXT NOT NULL, fingerprint TEXT NOT NULL, state TEXT NOT NULL CHECK(state IN ('downloading','succeeded','cancelled','failed')), files_json TEXT NOT NULL, metadata_json TEXT NOT NULL, bytes INTEGER NOT NULL CHECK(bytes BETWEEN 1 AND 2097152), completed_files INTEGER NOT NULL DEFAULT 0, created INTEGER NOT NULL, error TEXT, FOREIGN KEY(project_id) REFERENCES projects(id), FOREIGN KEY(owner) REFERENCES users(id));

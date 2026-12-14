@@ -236,6 +236,10 @@ function exam_finalize(int $userId,int $attemptId): array {
     $pdo=db();
     $ownsTransaction=!$pdo->inTransaction();
     if ($ownsTransaction) $pdo->beginTransaction();
+    // Facts to report to the event engine once the attempt has committed. They
+    // are collected here and dispatched after the transaction, because an event
+    // must describe a committed fact.
+    $emit=[];
     try {
         if ($pdo->getAttribute(PDO::ATTR_DRIVER_NAME)==='mysql') q('SELECT id FROM users WHERE id=? FOR UPDATE',[$userId]);
         $attempt=exam_attempt_for_user($userId,$attemptId);
@@ -260,12 +264,22 @@ function exam_finalize(int $userId,int $attemptId): array {
             // The lesson's own progress row records the best verified result, so
             // the course path keeps unlocking the next session as before.
             exam_record_lesson_progress($userId,(int)$attempt['lesson_id'],$score,$passed===1,$attemptId);
+            if ($passed===1) {
+                $lessonId=(int)$attempt['lesson_id'];
+                $courseId=(int)q('SELECT course_id FROM lessons WHERE id=?',[$lessonId])->fetchColumn();
+                $emit[]=['event_type'=>'learning.quiz_passed','user_id'=>$userId,'source_module'=>'quiz','source_entity_type'=>'attempt','source_entity_id'=>$attemptId,'source_event_id'=>'attempt:'.$attemptId,'payload'=>['lesson_id'=>$lessonId,'attempt_id'=>$attemptId,'score_percent'=>$score,'attempt_no'=>(int)$attempt['attempt_no']]];
+                $emit[]=['event_type'=>'learning.lesson_completed','user_id'=>$userId,'source_module'=>'learning','source_entity_type'=>'lesson','source_entity_id'=>$lessonId,'source_event_id'=>'lesson:'.$lessonId.':user:'.$userId,'payload'=>['course_id'=>$courseId,'lesson_id'=>$lessonId,'quiz_score'=>$score]];
+                if ($courseId>0 && course_lessons_complete($userId,$courseId)) {
+                    $emit[]=['event_type'=>'learning.course_completed','user_id'=>$userId,'source_module'=>'course','source_entity_type'=>'course','source_entity_id'=>$courseId,'source_event_id'=>'course:'.$courseId.':user:'.$userId,'payload'=>['course_id'=>$courseId]];
+                }
+            }
             if ($ownsTransaction) $pdo->commit();
         } elseif ($ownsTransaction) $pdo->commit();
     } catch (Throwable $e) {
         if ($ownsTransaction && $pdo->inTransaction()) $pdo->rollBack();
         throw $e;
     }
+    foreach ($emit as $spec) gamification_emit_safe($spec);
     return exam_state_payload($userId,$attemptId);
 }
 

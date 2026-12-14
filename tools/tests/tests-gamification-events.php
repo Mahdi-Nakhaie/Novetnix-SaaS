@@ -138,12 +138,19 @@ same($second['ok'],false,'a processed event cannot be processed again');
 same($second['reason'],'not_processable','the refusal names the reason');
 same(gm_count("SELECT COUNT(*) FROM settings WHERE skey='gm-handled-".$recorded['event_id']."'"),1,'a repeated processing attempt runs no side effect');
 
-$noHandler=gamification_event_record(gm_event($user,['event_type'=>'community.post_published','source_module'=>'community','source_entity_type'=>'post','source_entity_id'=>5,'source_event_id'=>'post:5','payload'=>['post_id'=>5]]));
+// A type with no handler at all: the engine answers no_handler. A type the XP
+// domain handles but has no active rule for answers ineligible instead, which
+// is a different, equally honest answer — both are asserted below.
+$noHandler=gamification_event_record(gm_event($user,['event_type'=>'community.post_hidden','source_module'=>'community','source_entity_type'=>'post','source_entity_id'=>5,'source_event_id'=>'post:hidden:5','payload'=>['post_id'=>5]]));
 $skipped=gamification_event_process((int)$noHandler['event_id']);
 same($skipped['reason'],'skipped','an event with no handler is skipped');
 $skippedRow=gamification_event_by_id((int)$noHandler['event_id']);
 same($skippedRow['failure_category'],'no_handler','the skip names its reason');
 same($skippedRow['status'],'skipped','a skipped event is terminal');
+$handled=gamification_event_record(gm_event($user,['event_type'=>'community.post_published','source_module'=>'community','source_entity_type'=>'post','source_entity_id'=>6,'source_event_id'=>'post:6','payload'=>['post_id'=>6]]));
+$ineligible=gamification_event_process((int)$handled['event_id']);
+same($ineligible['reason'],'skipped','an event with a handler but no active rule is skipped');
+same(gamification_event_by_id((int)$handled['event_id'])['failure_category'],'ineligible','the skip says the rule, not the handler, is why');
 
 gamification_handler_register('darycheh.completed',static function (array $event): array { throw new RuntimeException('boom'); });
 $failing=gamification_event_record(gm_event($user,['event_type'=>'darycheh.completed','source_module'=>'darycheh','source_entity_type'=>'attempt','source_entity_id'=>9,'source_event_id'=>'attempt:9','payload'=>['attempt_id'=>9,'scenario_key'=>'s1','independent'=>true]]));

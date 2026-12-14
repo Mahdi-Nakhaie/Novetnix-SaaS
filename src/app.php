@@ -18,6 +18,9 @@ require_once __DIR__.'/payments.php';
 require_once __DIR__.'/seo.php';
 require_once __DIR__.'/course_admin.php';
 require_once __DIR__.'/lesson_video.php';
+// The level curve loads before the skill profile, which names its shipped
+// thresholds as a constant.
+require_once __DIR__.'/levels.php';
 require_once __DIR__.'/skill_profile.php';
 // XP, its ledger, the achievement catalogue and the notification feed. Loaded
 // here because the header, the profile page and the progress page all read it.
@@ -27,6 +30,11 @@ require_once __DIR__.'/gamification.php';
 // these load before any reward module and depend on nothing above them.
 require_once __DIR__.'/gamification_events.php';
 require_once __DIR__.'/gamification_engine.php';
+// Task 03: the level curve and the XP domain. The curve is loaded before
+// skill_profile.php, which delegates to it, and the XP domain registers the
+// first real handler on the event engine.
+require_once __DIR__.'/xp.php';
+xp_register_handlers();
 require_once __DIR__.'/notifications.php';
 require_once __DIR__.'/gamification_views.php';
 require_once __DIR__.'/subscription_views.php';
@@ -562,6 +570,10 @@ function submit_lesson_quiz(array $u): void {
     foreach ($quiz['questions'] as $i=>$question) if ((int)($answers[$i] ?? -1)===$question['correct']) $score++;
     $scorePercent=(int)round($score*100/count($quiz['questions']));
     $answersJson=json_encode(array_map('intval',$answers),JSON_THROW_ON_ERROR);
+    // A verified completion is reported to the event engine after the learning
+    // write has committed, never inside its transaction: the fact has to exist
+    // before anything may act on it.
+    $emitLesson=$emitCourse=false;
     $pdo=db();
     try {
         $pdo->beginTransaction();
@@ -577,7 +589,8 @@ function submit_lesson_quiz(array $u): void {
             $progress=q('SELECT completed,status,completed_at,quiz_version FROM lesson_progress WHERE user_id=? AND lesson_id=?',[$userId,$lessonId])->fetch();
             if (verified_lesson_completion($progress ?: null,lesson_quiz_for_lesson($lessonId))) {
                 record_learning_event_once($userId,'lesson_completed','lesson_id',$lessonId,['course_id'=>$courseId,'lesson_id'=>$lessonId]);
-                if (course_lessons_complete($userId,$courseId)) record_learning_event_once($userId,'course_completed','course_id',$courseId,['course_id'=>$courseId]);
+                $emitLesson=true;
+                if (course_lessons_complete($userId,$courseId)) { record_learning_event_once($userId,'course_completed','course_id',$courseId,['course_id'=>$courseId]); $emitCourse=true; }
             }
         } else {
             // A failed attempt still records the score and answers so the learner
@@ -589,6 +602,12 @@ function submit_lesson_quiz(array $u): void {
     } catch (Throwable $e) {
         if ($pdo->inTransaction()) $pdo->rollBack();
         progress_response(500,['error'=>'ثبت وضعیت یادگیری انجام نشد.']);
+    }
+    if ($emitLesson) {
+        gamification_emit_safe(['event_type'=>'learning.lesson_completed','user_id'=>$userId,'source_module'=>'learning','source_entity_type'=>'lesson','source_entity_id'=>$lessonId,'source_event_id'=>'lesson:'.$lessonId.':user:'.$userId,'payload'=>['course_id'=>$courseId,'lesson_id'=>$lessonId,'quiz_score'=>$scorePercent]]);
+    }
+    if ($emitCourse) {
+        gamification_emit_safe(['event_type'=>'learning.course_completed','user_id'=>$userId,'source_module'=>'course','source_entity_type'=>'course','source_entity_id'=>$courseId,'source_event_id'=>'course:'.$courseId.':user:'.$userId,'payload'=>['course_id'=>$courseId]]);
     }
     if (!$passed) { flash('نمرهٔ شما '.fa($scorePercent).'٪ شد؛ برای قبولی به '.fa((int)$quiz['pass_percent']).'٪ نیاز دارید. می‌توانید دوباره تلاش کنید.','error'); redirect($target); }
     flash('آزمون را با نمرهٔ '.fa($scorePercent).'٪ گذراندید؛ درس تکمیل شد.'); redirect($target);

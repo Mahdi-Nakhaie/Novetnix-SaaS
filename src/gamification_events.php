@@ -394,3 +394,20 @@ function gamification_event_error_text(Throwable $error): string {
     $message=trim($error->getMessage())!=='' ? $error->getMessage() : get_class($error);
     return mb_substr($message,0,500);
 }
+
+/* Emits one event from a domain module, after that module has committed its own
+   write.
+
+   The call is deliberately forgiving: a learner's lesson, project or post has
+   already been saved, and an engine problem must not turn a successful action
+   into an error page. A failure is logged with the event type and the class of
+   the error — never the payload — and the action continues. The engine's own
+   audit trail records everything that did reach it. */
+function gamification_emit_safe(array $spec): void {
+    try {
+        if (db()->inTransaction()) return;
+        gamification_event_dispatch($spec);
+    } catch (Throwable $error) {
+        error_log('Gamification emit failed for '.mb_substr((string)($spec['event_type'] ?? '?'),0,64).': '.get_class($error));
+    }
+}

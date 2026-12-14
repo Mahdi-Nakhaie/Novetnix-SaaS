@@ -401,6 +401,11 @@ function hf_step(int $owner,string $id): array {
             if ($updated->rowCount()!==1) throw new HfError('دریافت هم‌زمان لغو شد یا مهلت آن پایان یافت.');
             $pdo->commit();
         } catch (Throwable $e) { if ($pdo->inTransaction()) $pdo->rollBack(); throw $e; }
+        if ($done) {
+            // The last file landed and the import is committed as succeeded; the
+            // fact is reported now, never from inside the transaction.
+            gamification_emit_safe(['event_type'=>'dataset.imported','user_id'=>$owner,'source_module'=>'dataset','source_entity_type'=>'dataset','source_entity_id'=>(int)$job['project_id'],'source_event_id'=>'import:'.$id,'payload'=>['dataset_id'=>(string)$job['dataset_id'],'project_id'=>(int)$job['project_id']]]);
+        }
         return hf_status(hf_job($owner,$id));
     } catch (Throwable $e) {
         q("UPDATE workspace_dataset_imports SET state='failed',error=? WHERE id=? AND state='downloading'",[$e instanceof InvalidArgumentException || $e instanceof HfError ? $e->getMessage() : 'دریافت انجام نشد؛ شبکه، دسترسی عمومی، checksum، زمان یا فضای ذخیره‌سازی را بررسی کنید.',$id]);

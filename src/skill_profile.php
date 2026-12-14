@@ -3,16 +3,28 @@ declare(strict_types=1);
 
 // Skill profile: progress is derived from stored completions only, so a viewer
 // never sees a number the learner has not actually earned.
-const SKILL_LEVELS = [500, 1200, 2200, 3400, 5000, 7000, 9500, 12500, 16000];
+//
+// The thresholds moved to src/levels.php in task 03, where the curve is
+// versioned and continues past level 10 instead of stopping there. The
+// constants below are kept as the shipped table's name so nothing that reads
+// them breaks; the curve itself is xp_level_for().
+const SKILL_LEVELS = XP_LEGACY_THRESHOLDS;
 
+/* The level of a total. It keeps the shape every caller already reads —
+   level, xp, floor, next, progress — and adds the formula version and the XP
+   remaining, so a page can show the distance to the next level without a
+   second query. */
 function skill_level(int $xp): array {
-    $level=1; $floor=0;
-    foreach (SKILL_LEVELS as $index=>$floorXp) {
-        if ($xp<$floorXp) break;
-        $level=$index+2; $floor=$floorXp;
-    }
-    $next=SKILL_LEVELS[$level-1] ?? null;
-    return ['level'=>$level,'xp'=>$xp,'floor'=>$floor,'next'=>$next,'progress'=>$next===null?100:(int)min(100,floor(($xp-$floor)/max(1,$next-$floor)*100))];
+    $level=xp_level_for($xp);
+    return [
+        'level'=>$level['level'],
+        'xp'=>$level['xp'],
+        'floor'=>$level['floor'],
+        'next'=>$level['next'],
+        'remaining'=>$level['remaining'],
+        'progress'=>$level['progress'],
+        'formula_version'=>$level['formula_version'],
+    ];
 }
 
 function skill_topic_stats(int $userId): array {

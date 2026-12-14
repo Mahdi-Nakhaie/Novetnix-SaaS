@@ -209,7 +209,17 @@ function lp_grant(array $run,array $result,int $userId): bool {
         // total and the history behind it can never disagree.
         learner_xp_award($userId,'project',(string)$definition['key'],(int)$definition['xp']);
         record_activity_event($userId,'project_completed',['key'=>$definition['key'],'run_id'=>(int)$stored['id'],'xp'=>$definition['xp']]);
-        $pdo->commit(); return true;
+        // Whether this was the learner's first assessment run for the project.
+        // Read inside the transaction, so the flag describes the same moment as
+        // the receipt it is reported with.
+        $firstTry=(int)q('SELECT COUNT(*) FROM workspace_runs WHERE project_id=? AND assessment_key IS NOT NULL AND id<?',[(int)$stored['project_id'],(int)$stored['id']])->fetchColumn()===0;
+        $pdo->commit();
+        // The fact is committed; only now may the event engine see it. The XP
+        // this completion is worth was already written above, so the XP handler
+        // treats the project source as a legacy direct payer and never pays twice.
+        gamification_emit_safe(['event_type'=>'project.completed','user_id'=>$userId,'source_module'=>'project','source_entity_type'=>'project','source_entity_id'=>(int)$stored['project_id'],'source_event_id'=>'project:'.(int)$stored['project_id'].':run:'.(int)$stored['id'],'payload'=>['project_id'=>(int)$stored['project_id'],'run_id'=>(int)$stored['id'],'xp'=>(int)$definition['xp']]]);
+        gamification_emit_safe(['event_type'=>'challenge.passed','user_id'=>$userId,'source_module'=>'project','source_entity_type'=>'challenge','source_entity_id'=>(int)$stored['project_id'],'source_event_id'=>'challenge:'.$definition['key'].':user:'.$userId,'payload'=>['run_id'=>(int)$stored['id'],'first_try'=>$firstTry]]);
+        return true;
     } catch (Throwable $e) { if ($pdo->inTransaction()) $pdo->rollBack(); throw $e; }
 }
 // Collecting the reward is its own request, and the only one that writes XP.

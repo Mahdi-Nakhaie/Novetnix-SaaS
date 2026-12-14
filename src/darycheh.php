@@ -168,7 +168,16 @@ function dr_act(int $userId,int $id,int $revision,string $requestKey,string $act
             ]);
         }
         if ($finished) record_activity_event($userId,'darycheh_completed',['attempt_id'=>$id,'scenario_key'=>$attempt['scenario_key'],'ending'=>$s['summary']['ending']]);
-        $db->commit(); return $receipt;
+        // The independence of the final evaluation is a stored fact, not a guess:
+        // the scenario engine already distinguishes an unaided run from one that
+        // used hints or revealed the solution.
+        $independent=$finished ? (int)q('SELECT is_independent FROM darycheh_evaluations WHERE attempt_id=? ORDER BY id DESC LIMIT 1',[$id])->fetchColumn()===1 : false;
+        $scenarioKey=(string)$attempt['scenario_key'];
+        $db->commit();
+        if ($finished) {
+            gamification_emit_safe(['event_type'=>'darycheh.completed','user_id'=>$userId,'source_module'=>'darycheh','source_entity_type'=>'attempt','source_entity_id'=>$id,'source_event_id'=>'attempt:'.$id,'payload'=>['attempt_id'=>$id,'scenario_key'=>$scenarioKey,'independent'=>$independent]]);
+        }
+        return $receipt;
     } catch (Throwable $e) { if ($db->inTransaction()) $db->rollBack(); throw $e; }
 }
 function dr_scenario_card(array $d): array {
