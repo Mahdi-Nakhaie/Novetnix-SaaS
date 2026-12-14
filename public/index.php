@@ -51,7 +51,7 @@ require_once dirname(__DIR__).'/src/router.php';
 // can fail. A client-supplied correlation id is accepted only in a strict shape
 // and never trusted beyond that.
 log_request_begin();
-log_correlation_begin($_SERVER['HTTP_X_REQUEST_ID'] ?? null);
+log_correlation_begin(isset($_SERVER['HTTP_X_REQUEST_ID']) ? (string)$_SERVER['HTTP_X_REQUEST_ID'] : null);
 ob_start();
 try {
     db();
