@@ -160,6 +160,12 @@ db_suites=(
     # The gamification UI: overview, earned-only badge artwork, medal, wallet,
     # preserved achievement surface, assets, routes and stylesheet contracts.
     "gamification-ui|tests-gamification-ui.php|GMUI_DB"
+    # Featured specialist badges on the public profile: the additive column,
+    # earned-only selection, ordering and the request boundary.
+    "badge-selection|tests-badge-selection.php|BADSEL_DB"
+    # The proposed automatic medal evaluation: proposal shape, scoring,
+    # thresholds and the guarantee that nothing is written or active.
+    "medal-proposal|tests-medal-proposal.php|MEDPROP_DB"
 )
 for entry in "${db_suites[@]}"; do
     IFS='|' read -r name file var <<<"$entry"

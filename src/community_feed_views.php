@@ -53,9 +53,11 @@ function community_feed_card(array $post, ?array $viewer, string $returnTo): str
     $avatarHtml=$avatar!==null
         ? '<img src="'.h($avatar).'" alt="" width="56" height="56" loading="lazy" decoding="async">'
         : '<span aria-hidden="true">'.h($initial).'</span>';
+    $authorMedal=!$isAdmin && is_array($post['author_medal'] ?? null) ? $post['author_medal'] : null;
+    $authorMedalHtml=$authorMedal!==null && function_exists('profile_medal_chip') ? profile_medal_chip($authorMedal,'cf-post__medal') : '';
     $authorHtml=$isAdmin
         ? '<span class="cf-post__author">'.h($post['author_name']).'</span><span class="cf-admin-badge">مدیریت</span>'
-        : '<a class="cf-post__author" href="'.h($profile).'">'.h($post['author_name']).'</a>';
+        : $authorMedalHtml.'<a class="cf-post__author" href="'.h($profile).'">'.h($post['author_name']).'</a>';
 
     $html='<article class="cf-post'.($isAdmin ? ' is-admin' : '').'" id="post-'.$id.'" data-cf-post>'
         .($isAdmin

@@ -210,7 +210,7 @@ function profile_member_row(array $member, ?array $viewer, string $returnTo): st
         .'</a>'
         .'<div class="pf-member__body">'
         .'<a class="pf-member__name" href="'.h($profile).'">'.h($member['name']).'</a>'
-        .'<span class="pf-member__meta">سطح '.fa($level['level']).' · '.fa($member['xp']).' XP</span>'
+        .'<span class="pf-member__meta">'.(function_exists('profile_medal_chip') ? profile_medal_chip($member['medal'] ?? null,'pf-medal') : '').'سطح '.fa($level['level']).' · '.fa($member['xp']).' XP</span>'
         .'<p class="pf-member__bio">'.h($bio).'</p>'
         .'</div>'
         .'<div class="pf-member__action">'.($member['is_self'] ? '<span class="pf-member__self">شما</span>' : follow_button($member,$viewer,$returnTo,'sm')).'</div>'
@@ -296,7 +296,7 @@ function suggestions_view(array $suggestions, ?array $viewer, string $returnTo, 
         $html.='<li class="pf-suggest__item"><a class="pf-suggest__avatar" href="'.h(url('member/'.(int)$member['id'])).'" aria-label="پروفایل مهارتی '.h($member['name']).'">'
             .profile_member_avatar($member,48,'pf-suggest__avatar').'</a>'
             .'<a class="pf-suggest__name" href="'.h(url('member/'.(int)$member['id'])).'">'.h($member['name']).'</a>'
-            .'<span class="pf-suggest__meta">سطح '.fa($member['level']['level']).' · '.fa($member['xp']).' XP</span>'
+            .'<span class="pf-suggest__meta">'.(function_exists('profile_medal_chip') ? profile_medal_chip($member['medal'] ?? null,'pf-medal') : '').'سطح '.fa($member['level']['level']).' · '.fa($member['xp']).' XP</span>'
             .follow_button($member,$viewer,$returnTo,'sm').'</li>';
     }
     return $html.'</ul></section>';

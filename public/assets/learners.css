@@ -539,3 +539,35 @@
   .lv-card:focus-visible { transform: none; }
   .lv-card:hover .lv-card__avatar { transform: none; }
 }
+
+/* Global skill medal on a learner card (task 04 final).
+   It sits at the top of the card, above the avatar and name; a learner with no
+   rank renders no element at all. The artwork keeps its aspect ratio. */
+.lv-card__medal {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.15rem;
+  margin-block-end: 0.1rem;
+}
+
+.lv-card__medal-art {
+  inline-size: 60px;
+  block-size: 60px;
+  object-fit: contain;
+  display: block;
+  filter: drop-shadow(0 10px 16px rgba(40, 18, 62, 0.24));
+  transition: transform var(--lv-duration) var(--lv-ease);
+}
+
+.lv-card:hover .lv-card__medal-art { transform: translateZ(16px) scale(1.05); }
+.lv-card__medal-name { font-size: 0.78rem; font-weight: 700; color: var(--brand-2, #4e087f); line-height: 1.5; }
+
+@media (max-width: 560px) {
+  .lv-card__medal-art { inline-size: 52px; block-size: 52px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lv-card__medal-art { transition: none; }
+  .lv-card:hover .lv-card__medal-art { transform: none; }
+}
