@@ -483,3 +483,27 @@ statically (reserved words, types, constraint syntax) and not executed.
 | Medal promotion / demotion / frequency | only manual assignment |
 | Badge revocation | nothing revokes |
 | XP or NEXA reward values | no reward column exists |
+
+---
+
+## 17. Task 04-C — UI integration and NEXA
+
+Task 04-C added the learner-facing surface without changing the four systems'
+boundaries:
+
+* **Overview** — `dashboard/gamification` is now the central overview; the
+  achievement catalogue moved to `dashboard/gamification/achievements` with its
+  markup, claim hook and claim endpoint unchanged; `dashboard/gamification/progress`
+  is unchanged.
+* **Badges in the UI** — single identity, no tiers. The view filters
+  `badge_list()` to the seven approved slugs, exposes no tier field and renders
+  artwork only for earned badges. Tier tables, tier APIs and historical rows are
+  untouched; the UI simply stops reading them (backward compatible).
+* **Medal in the UI** — `medal_read()` drives the current rank, the seven-rank
+  ladder and history; no default rank is shown.
+* **NEXA** — a minimal append-only ledger (`nexa_transactions`, migration 041,
+  `src/nexa.php`, `GET /gamification/nexa`, `tools/gamification_nexa.php`). No
+  earning or spending rule is active and there is no HTTP write route.
+
+See [gamification-ui.md](gamification-ui.md) and
+[gamification-nexa.md](gamification-nexa.md).

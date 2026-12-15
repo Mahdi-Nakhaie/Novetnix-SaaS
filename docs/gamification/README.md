@@ -2,9 +2,10 @@
 
 Task 01 produced the blueprint, task 02 built the event engine, task 03 built
 the XP domain and the unlimited level curve on top of it, task 04-A built the
-first badge backend, and task 04-A.1 added badge tiers, the separate medal
-module and the approved catalogs. The documents marked
-"Built in task …" describe code; the rest is still design.
+first badge backend, task 04-A.1 added badge tiers, the separate medal module
+and the approved catalogs, and task 04-C added the NEXA ledger and the
+complete learner-facing UI (overview, earned-only badges, medal, wallet). The
+documents marked "Built in task …" describe code; the rest is still design.
 
 | Document | Contents |
 | --- | --- |
@@ -22,6 +23,8 @@ module and the approved catalogs. The documents marked
 | [gamification-badges.md](gamification-badges.md) | **Built in task 04-A**: the first badge backend (single-tier). Its schema section is superseded by the architecture evolution document |
 | [gamification-architecture-evolution.md](gamification-architecture-evolution.md) | **Built in task 04-A.1**: the final four-system architecture, badge and tier catalogs, tier configuration, progression policy, schema, migration and seed procedures, API contracts, security and test results |
 | [gamification-medal.md](gamification-medal.md) | **Built in task 04-A.1**: the global Skill Medal, the seven ranks, no-rank state, the assignment service and its API |
+| [gamification-nexa.md](gamification-nexa.md) | **Built in task 04-C**: the NEXA virtual currency — ledger schema, module API, read endpoint, operator CLI, invariants and what stays inactive |
+| [gamification-ui.md](gamification-ui.md) | **Built in task 04-C**: the gamification UI — overview, achievements, progress, earned-only badge artwork, medal and NEXA wallet, assets, motion and responsiveness |
 | [gamification-open-decisions.md](gamification-open-decisions.md) | Decisions that need product approval, with options and consequences |
 
 Labels used throughout: **VERIFIED**, **PROPOSED**, **UNKNOWN**,
