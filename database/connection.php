@@ -829,6 +829,41 @@ function db(): PDO {
                 }
             } catch (Throwable $e) { db_schema_warning('Badge tier migration failed: ',$e); }
         }
+        // Task 04 final: featured_order on the earned-badge ledger. The base
+        // schema declares the column for a fresh database; an existing one is
+        // widened once, detected by the column itself.
+        $badgeSelectionReady=false;
+        try {
+            if ($driver==='sqlite') {
+                foreach ($db->query('PRAGMA table_info(user_badges)')->fetchAll(PDO::FETCH_ASSOC) as $column) {
+                    if ((string)$column['name']==='featured_order') { $badgeSelectionReady=true; break; }
+                }
+            } else {
+                $badgeSelectionReady=(bool)$db->query("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='user_badges' AND COLUMN_NAME='featured_order'")->fetchColumn();
+            }
+        } catch (Throwable $e) { }
+        if (!$badgeSelectionReady) {
+            $badgeSelectionMigration=$driver==='mysql' ? '/database/migrations/042_badge_selection.mysql.sql' : '/database/migrations/042_badge_selection.sqlite.sql';
+            try {
+                foreach (preg_split('/;\s*\n/',(string)file_get_contents(dirname(__DIR__).$badgeSelectionMigration)) as $statement) {
+                    $statement=trim($statement);
+                    if ($statement==='') continue;
+                    try { $db->exec($statement); }
+                    catch (Throwable $e) {
+                        $message=$e->getMessage();
+                        if (stripos($message,'duplicate column')===false && stripos($message,'already exists')===false && stripos($message,'Duplicate')===false) {
+                            db_schema_warning('Badge selection migration statement failed: '.$message);
+                        }
+                    }
+                }
+            } catch (Throwable $e) { db_schema_warning('Badge selection migration failed: ',$e); }
+        }
+        if ($driver==='sqlite') {
+            // The base schema cannot carry this index: on an existing database
+            // the table is not recreated, so the column only arrives with the
+            // migration above and the index has to follow it.
+            try { $db->exec('CREATE INDEX IF NOT EXISTS idx_user_badges_featured ON user_badges(user_id,featured_order)'); } catch (Throwable $e) { }
+        }
         // A learner's total is the sum of the ledger, and the ledger arrived
         // after project completions did. The unique (user, source, source_key)
         // key makes the backfill idempotent; the two counts are what keep it

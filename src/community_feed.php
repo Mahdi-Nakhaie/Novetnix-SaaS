@@ -223,6 +223,8 @@ function community_feed_hydrate(array $rows, int $viewerId, ?array $stats=null):
         }
     }
 
+    $authorMedals=function_exists('medal_map_for_users') ? medal_map_for_users($authorIds) : [];
+
     $liked=[]; $saved=[]; $following=[];
     if ($viewerId>0) {
         foreach (community_feed_id_chunks($ids) as $chunk) {
@@ -259,6 +261,7 @@ function community_feed_hydrate(array $rows, int $viewerId, ?array $stats=null):
             'author_name'=>$authorFields['author_name'],
             'author_image'=>$authorFields['author_image'],
             'author_xp'=>$author!==null ? ($xp[$author] ?? 0) : 0,
+            'author_medal'=>$author!==null ? ($authorMedals[$author] ?? null) : null,
             'likes'=>(int)($stats[$id]['likes'] ?? 0),
             'comments'=>(int)($stats[$id]['comments'] ?? 0),
             'views'=>(int)($stats[$id]['views'] ?? 0),

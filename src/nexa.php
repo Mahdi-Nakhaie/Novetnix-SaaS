@@ -55,24 +55,129 @@ function nexa_kind_direction(string $kind): string {
     };
 }
 
+/* The sign decides the money flow: a positive movement is incoming, a negative
+   one is outgoing. The filter tabs and the two-colour list both read this. */
+function nexa_flow(int $amount): string {
+    return $amount>0 ? 'incoming' : 'outgoing';
+}
+
+/* The category is derived from the ledger's own kind and source, never typed
+   by the browser. It is a code; the view owns the Persian label. */
+function nexa_entry_category(string $kind,string $source): string {
+    if ($kind==='adjust') return 'adjustment';
+    $known=['reward'=>'reward','course'=>'course','challenge'=>'challenge','lesson'=>'lesson','quiz'=>'assessment','assessment'=>'assessment','exam'=>'assessment','system'=>'system','manual'=>'other','admin'=>'other'];
+    return $known[strtolower($source)] ?? 'other';
+}
+
+/* Every ledger row is a committed, immutable movement: the table has no
+   pending or failed state. The status reports exactly that fact. */
+function nexa_entry_status(): string {
+    return 'completed';
+}
+
+function nexa_reference(int $id): string {
+    return 'NEXA-'.str_pad((string)$id,6,'0',STR_PAD_LEFT);
+}
+
+/* Display labels for the three read-model codes. They live beside the codes so
+   the server-rendered page and the JSON detail endpoint can never disagree. */
+function nexa_category_label(string $category): string {
+    return match ($category) {
+        'adjustment'=>'اصلاح موجودی',
+        'reward'=>'پاداش',
+        'course'=>'دوره',
+        'challenge'=>'چالش',
+        'lesson'=>'درس',
+        'assessment'=>'ارزیابی',
+        'system'=>'سیستمی',
+        default=>'سایر',
+    };
+}
+
+function nexa_status_label(string $status): string {
+    return $status==='completed' ? 'موفق' : 'نامشخص';
+}
+
+function nexa_flow_label(string $flow): string {
+    return $flow==='incoming' ? 'دریافتی' : 'مصرف‌شده';
+}
+
 function nexa_decode_entry(array $row): array {
     $kind=(string)$row['kind'];
+    $amount=(int)$row['amount'];
+    $source=(string)$row['source'];
+    $category=nexa_entry_category($kind,$source);
+    $status=nexa_entry_status();
+    $flow=nexa_flow($amount);
     return [
         'id'=>(int)$row['id'],
-        'amount'=>(int)$row['amount'],
+        'amount'=>$amount,
         'kind'=>$kind,
         'direction'=>nexa_kind_direction($kind),
+        'flow'=>$flow,
+        'flow_label'=>nexa_flow_label($flow),
+        'category'=>$category,
+        'category_label'=>nexa_category_label($category),
+        'status'=>$status,
+        'status_label'=>nexa_status_label($status),
+        'reference'=>nexa_reference((int)$row['id']),
+        'title'=>(string)$row['reason'],
         'reason'=>(string)$row['reason'],
-        'source'=>(string)$row['source'],
+        'source'=>$source,
         'created_at'=>(string)$row['created_at'],
     ];
 }
 
-function nexa_history(int $userId,int $page=1,int $perPage=20): array {
+function nexa_date_valid(string $value): bool {
+    if (!preg_match('/^(\d{4})-(\d{2})-(\d{2})$/D',$value,$match)) return false;
+    $year=(int)$match[1]; $month=(int)$match[2]; $day=(int)$match[3];
+    return $year>=2000 && $year<=2100 && checkdate($month,$day,$year);
+}
+
+/* Validates the wallet read query (direction filter, date range, page and
+   page size). An invalid value is refused rather than silently ignored; the
+   API answers 422. */
+function nexa_list_filters(array $query): array {
+    $filter=(string)($query['filter'] ?? 'all');
+    if ($filter==='') $filter='all';
+    if (!in_array($filter,['all','incoming','outgoing'],true)) throw new InvalidArgumentException('فیلتر تراکنش‌های NEXA معتبر نیست.');
+    $from=trim((string)($query['from'] ?? ''));
+    $to=trim((string)($query['to'] ?? ''));
+    if ($from!=='' && !nexa_date_valid($from)) throw new InvalidArgumentException('تاریخ شروع معتبر نیست.');
+    if ($to!=='' && !nexa_date_valid($to)) throw new InvalidArgumentException('تاریخ پایان معتبر نیست.');
+    if ($from!=='' && $to!=='' && $from>$to) throw new InvalidArgumentException('بازهٔ تاریخ معتبر نیست.');
+    $page=1;
+    if (array_key_exists('page',$query) && $query['page']!=='' && $query['page']!==null) {
+        $parsed=filter_var($query['page'],FILTER_VALIDATE_INT);
+        if ($parsed===false || $parsed<1) throw new InvalidArgumentException('شمارهٔ صفحه معتبر نیست.');
+        $page=(int)$parsed;
+    }
+    $perPage=10;
+    if (array_key_exists('per_page',$query) && $query['per_page']!=='' && $query['per_page']!==null) {
+        $parsed=filter_var($query['per_page'],FILTER_VALIDATE_INT);
+        if ($parsed===false || $parsed<1) throw new InvalidArgumentException('اندازهٔ صفحه معتبر نیست.');
+        $perPage=(int)$parsed;
+    }
+    return ['filter'=>$filter,'from'=>$from!=='' ? $from : null,'to'=>$to!=='' ? $to : null,'page'=>max(1,$page),'per_page'=>max(1,min(50,$perPage))];
+}
+
+function nexa_history_where(int $userId,array $filters): array {
+    $where=['user_id=?'];
+    $params=[$userId];
+    $filter=(string)($filters['filter'] ?? 'all');
+    if ($filter==='incoming') $where[]='amount>0';
+    if ($filter==='outgoing') $where[]='amount<0';
+    if (!empty($filters['from'])) { $where[]='created_at>=?'; $params[]=$filters['from'].' 00:00:00'; }
+    if (!empty($filters['to'])) { $where[]='created_at<=?'; $params[]=$filters['to'].' 23:59:59'; }
+    return [implode(' AND ',$where),$params];
+}
+
+function nexa_history(int $userId,int $page=1,int $perPage=20,array $filters=[]): array {
     $perPage=max(1,min(50,$perPage));
     $page=max(1,$page);
-    $total=(int)q('SELECT COUNT(*) FROM nexa_transactions WHERE user_id=?',[$userId])->fetchColumn();
-    $rows=q('SELECT id,amount,kind,reason,source,created_at FROM nexa_transactions WHERE user_id=? ORDER BY id DESC LIMIT '.$perPage.' OFFSET '.min($page-1,10000)*$perPage,[$userId])->fetchAll();
+    [$where,$params]=nexa_history_where($userId,$filters);
+    $total=(int)q('SELECT COUNT(*) FROM nexa_transactions WHERE '.$where,$params)->fetchColumn();
+    $rows=q('SELECT id,user_id,amount,kind,reason,source,created_at FROM nexa_transactions WHERE '.$where.' ORDER BY id DESC LIMIT '.$perPage.' OFFSET '.min($page-1,10000)*$perPage,$params)->fetchAll();
     return [
         'items'=>array_map('nexa_decode_entry',$rows),
         'total'=>$total,
@@ -80,6 +185,14 @@ function nexa_history(int $userId,int $page=1,int $perPage=20): array {
         'pages'=>max(1,(int)ceil($total/$perPage)),
         'per_page'=>$perPage,
     ];
+}
+
+/* One transaction of this learner's own ledger. A foreign id resolves to null
+   and the API answers 404, so another member's entry is never exposed. */
+function nexa_entry(int $userId,int $id): ?array {
+    if ($userId<=0 || $id<=0) return null;
+    $row=q('SELECT id,user_id,amount,kind,reason,source,created_at FROM nexa_transactions WHERE id=? AND user_id=?',[$id,$userId])->fetch();
+    return $row ? nexa_decode_entry($row) : null;
 }
 
 function nexa_summary(int $userId): array {
@@ -93,15 +206,18 @@ function nexa_summary(int $userId): array {
 }
 
 /* The payload GET /gamification/nexa returns: the learner's own balance,
-   lifetime totals and one page of the ledger, newest first. */
-function nexa_read(int $userId,int $page=1,int $perPage=10): array {
-    $history=nexa_history($userId,$page,$perPage);
+   lifetime totals and one filtered page of the ledger, newest first. */
+function nexa_read(int $userId,int $page=1,int $perPage=10,array $filters=[]): array {
+    $history=nexa_history($userId,$page,$perPage,$filters);
     return array_merge(nexa_summary($userId),[
         'transactions'=>$history['items'],
         'total'=>$history['total'],
         'page'=>$history['page'],
         'pages'=>$history['pages'],
         'per_page'=>$history['per_page'],
+        'filter'=>(string)($filters['filter'] ?? 'all'),
+        'from'=>$filters['from'] ?? null,
+        'to'=>$filters['to'] ?? null,
     ]);
 }
 

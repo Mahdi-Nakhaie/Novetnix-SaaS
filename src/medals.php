@@ -210,6 +210,25 @@ function medal_result(bool $ok,string $reason,string $message,array $extra=[]): 
 
 /* The payload GET /gamification/medal returns. A learner without a rank gets
    `earned:false` and `rank:null`, never a Copper fallback. */
+/* Batch read for lists of cards: the current rank of several learners in one
+   query, keyed by user id. A learner with no rank is absent from the map. */
+function medal_map_for_users(array $userIds): array {
+    $ids=array_values(array_unique(array_filter(array_map('intval',$userIds),static fn(int $id): bool=>$id>0)));
+    if (!$ids) return [];
+    $ranks=[];
+    foreach (medal_ranks_all() as $rank) $ranks[$rank['key']]=$rank;
+    $map=[];
+    foreach (array_chunk($ids,300) as $chunk) {
+        $marks=implode(',',array_fill(0,count($chunk),'?'));
+        foreach (q('SELECT user_id,rank_key FROM user_medals WHERE user_id IN ('.$marks.')',$chunk)->fetchAll() as $row) {
+            $rank=$ranks[(string)$row['rank_key']] ?? null;
+            if ($rank===null) continue;
+            $map[(int)$row['user_id']]=['key'=>$rank['key'],'order'=>$rank['order'],'title'=>$rank['title'],'title_en'=>$rank['title_en']];
+        }
+    }
+    return $map;
+}
+
 function medal_read(int $userId): array {
     $current=medal_current($userId);
     $earnedKeys=[];

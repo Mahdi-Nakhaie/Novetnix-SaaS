@@ -77,6 +77,15 @@ function skill_profile_for(int $userId): ?array {
     $followers=follow_counts($userId)['followers'];
     $following=follow_counts($userId)['following'];
     $xp=learner_xp($userId);
+    // The global medal and the featured specialist badges are read from their
+    // own modules; the profile only carries the result, never a copy.
+    $medal=function_exists('medal_current') ? medal_current($userId) : null;
+    $medalView=$medal!==null ? [
+        'key'=>(string)$medal['key'],
+        'order'=>(int)$medal['order'],
+        'title'=>(string)$medal['title'],
+        'title_en'=>(string)($medal['title_en'] ?? ''),
+    ] : null;
     return [
         'id'=>(int)$user['id'],
         'profile_image'=>(string)($user['profile_image'] ?? ''),
@@ -93,6 +102,8 @@ function skill_profile_for(int $userId): ?array {
         'followers'=>$followers,
         'following'=>$following,
         'topics'=>skill_topic_stats((int)$user['id']),
+        'medal'=>$medalView,
+        'selected_badges'=>function_exists('badge_featured_list') ? badge_featured_list((int)$user['id']) : [],
     ];
 }
 
@@ -111,10 +122,13 @@ function learner_directory(string $query,int $page): array {
     $total=(int)q('SELECT COUNT(*) FROM users u WHERE '.$condition,$params)->fetchColumn();
     // No LIMIT/OFFSET placeholders: neither driver accepts them as bound params in this shape.
     $rows=q('SELECT u.id,u.name,u.created_at,u.profile_image,(SELECT COALESCE(SUM(x.amount),0) FROM xp_transactions x WHERE x.user_id=u.id) AS xp,(SELECT COUNT(*) FROM project_completions c WHERE c.user_id=u.id) AS completed FROM users u WHERE '.$condition.' ORDER BY xp DESC,u.id ASC LIMIT '.$perPage.' OFFSET '.min($page-1,10000)*$perPage,$params)->fetchAll();
+    // One grouped read carries the global medal of every card on the page.
+    $ids=array_map(static fn(array $row): int => (int)$row['id'],$rows);
+    $medals=function_exists('medal_map_for_users') ? medal_map_for_users($ids) : [];
     $learners=[];
     foreach ($rows as $row) {
         $xp=(int)$row['xp'];
-        $learners[]=['id'=>(int)$row['id'],'name'=>(string)$row['name'],'profile_image'=>(string)($row['profile_image'] ?? ''),'joined'=>(string)$row['created_at'],'xp'=>$xp,'completed'=>(int)$row['completed'],'level'=>skill_level($xp)];
+        $learners[]=['id'=>(int)$row['id'],'name'=>(string)$row['name'],'profile_image'=>(string)($row['profile_image'] ?? ''),'joined'=>(string)$row['created_at'],'xp'=>$xp,'completed'=>(int)$row['completed'],'level'=>skill_level($xp),'medal'=>$medals[(int)$row['id']] ?? null];
     }
     return ['learners'=>$learners,'total'=>$total,'page'=>$page,'pages'=>max(1,(int)ceil($total/$perPage))];
 }

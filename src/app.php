@@ -51,11 +51,15 @@ require_once __DIR__.'/medals.php';
 // NEXA is the fourth economy on its own: an append-only ledger with a derived
 // balance. No rule and no HTTP write route is active for it.
 require_once __DIR__.'/nexa.php';
+// The automatic medal evaluation is a read-only proposal: no handler and no
+// writer. Only the simulation CLI and the tests read it.
+require_once __DIR__.'/medal_evaluation.php';
 // The approved identity catalog and its idempotent seed. Loading it has no
 // side effect; seeding runs only from tools/gamification_catalog.php.
 require_once __DIR__.'/gamification_catalog.php';
 require_once __DIR__.'/notifications.php';
 require_once __DIR__.'/gamification_views.php';
+require_once __DIR__.'/nexa_views.php';
 require_once __DIR__.'/subscription_views.php';
 require_once __DIR__.'/courses_views.php';
 require_once __DIR__.'/courses_catalog_views.php';
@@ -1220,6 +1224,36 @@ function handle_post(string $path): void {
         header('Cache-Control: no-store');
         echo json_encode(['ok'=>true]+$result,JSON_UNESCAPED_UNICODE);
         exit;
+    }
+    // Featured specialist badges on the skill profile. The account is always
+    // the signed-in one: no user id is read from the request, so a member
+    // cannot select badges for someone else, and the backend accepts only
+    // badges this account has actually earned. The form posts the checked
+    // slugs plus an optional order number for each.
+    if ($path==='badges/selected') {
+        $rawSelected=$_POST['selected'] ?? [];
+        $rawOrder=$_POST['order'] ?? [];
+        $selected=is_array($rawSelected) ? $rawSelected : [$rawSelected];
+        $orderMap=is_array($rawOrder) ? $rawOrder : [];
+        $ordered=[]; $position=0;
+        foreach ($selected as $position=>$key) {
+            if (!is_string($key)) continue;
+            $key=trim($key);
+            if ($key==='') continue;
+            $requested=is_string($orderMap[$key] ?? null) || is_int($orderMap[$key] ?? null) ? (int)$orderMap[$key] : 0;
+            $ordered[]=['key'=>$key,'order'=>$requested>0 ? $requested : 1000+$position,'position'=>$position];
+        }
+        usort($ordered,static fn(array $a,array $b): int=>$a['order']<=>$b['order'] ?: $a['position']<=>$b['position']);
+        $keys=array_map(static fn(array $item): string=>$item['key'],$ordered);
+        try {
+            $result=badge_selection_save((int)$u['id'],$keys);
+        } catch (Throwable $e) {
+            log_exception($e,'badges','selection',['detail'=>'Featured badge save failed']);
+            flash('ذخیرهٔ نشان‌های منتخب ممکن نشد؛ دوباره تلاش کنید.','error');
+            redirect('member/'.(int)$u['id'].'#featured-badges');
+        }
+        flash($result['message'],$result['ok'] ? 'success' : 'error');
+        redirect('member/'.(int)$u['id'].'#featured-badges');
     }
     // Marking a notification read is resolved against the viewer's own rows in
     // notifications.php; a foreign id changes nothing and is not reported.

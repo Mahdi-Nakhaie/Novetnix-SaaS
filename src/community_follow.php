@@ -159,6 +159,7 @@ function follow_members(int $userId, string $direction, ?array $viewer, int $pag
         }
     }
 
+    $medalMap=function_exists('medal_map_for_users') ? medal_map_for_users($ids) : [];
     $members=[];
     foreach ($rows as $row) {
         $xp=(int)$row['xp'];
@@ -173,6 +174,7 @@ function follow_members(int $userId, string $direction, ?array $viewer, int $pag
             'xp'=>$xp,
             'completed'=>(int)$row['completed'],
             'level'=>skill_level($xp),
+            'medal'=>$medalMap[$id] ?? null,
             'following'=>isset($viewerFollows[$id]),
             'is_self'=>$self>0 && $self===$id,
         ];
@@ -205,6 +207,7 @@ function follow_suggestions(?array $viewer, int $limit=6): array {
         (SELECT COUNT(*) FROM community_posts p WHERE p.user_id=u.id AND p.status=\'published\' AND p.deleted_at IS NULL) AS posts
         FROM users u WHERE '.implode(' AND ',$where).'
         ORDER BY xp DESC, posts DESC, u.created_at DESC, u.id DESC LIMIT '.max(1,min(12,$limit)),$params)->fetchAll();
+    $suggestionMedals=function_exists('medal_map_for_users') ? medal_map_for_users(array_map(static fn(array $row): int => (int)$row['id'],$rows)) : [];
     $suggestions=[];
     foreach ($rows as $row) {
         $xp=(int)$row['xp'];
@@ -217,6 +220,7 @@ function follow_suggestions(?array $viewer, int $limit=6): array {
             'completed'=>(int)$row['completed'],
             'posts'=>(int)$row['posts'],
             'level'=>skill_level($xp),
+            'medal'=>$suggestionMedals[(int)$row['id']] ?? null,
             'following'=>false,
             'is_self'=>false,
         ];

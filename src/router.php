@@ -334,10 +334,12 @@ function route(): void {
         echo json_encode(['ok'=>true,'data'=>medal_read((int)$u['id'])],JSON_UNESCAPED_UNICODE|JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT);
         return;
     }
-    // The NEXA wallet read interface. A learner sees only their own balance
-    // and ledger; there is no user parameter and no write route, because a
-    // balance changes only inside the server's ledger functions.
-    if ($path==='gamification/nexa') {
+    // The NEXA wallet read interface. A learner sees only their own balance,
+    // ledger and transaction details; there is no user parameter and no write
+    // route, because a balance changes only inside the server's ledger
+    // functions. `gamification/nexa` lists the ledger (filter, date range,
+    // pagination) and `gamification/nexa/transaction/{id}` returns one entry.
+    if ($path==='gamification/nexa' || preg_match('~^gamification/nexa/transaction/([1-9][0-9]*)$~D',$path,$nexaMatch)) {
         header('Content-Type: application/json; charset=utf-8');
         header('Cache-Control: private, no-store');
         $u=user();
@@ -346,9 +348,25 @@ function route(): void {
             echo json_encode(['ok'=>false,'error'=>['code'=>'unauthenticated','message'=>'ورود لازم است.']],JSON_UNESCAPED_UNICODE);
             return;
         }
-        $page=(int)(filter_var($_GET['page'] ?? '',FILTER_VALIDATE_INT) ?: 1);
-        $perPage=(int)(filter_var($_GET['per_page'] ?? '',FILTER_VALIDATE_INT) ?: 10);
-        echo json_encode(['ok'=>true,'data'=>nexa_read((int)$u['id'],$page,$perPage)],JSON_UNESCAPED_UNICODE|JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT);
+        $userId=(int)$u['id'];
+        if (!empty($nexaMatch[1])) {
+            $entry=nexa_entry($userId,(int)$nexaMatch[1]);
+            if ($entry===null) {
+                http_response_code(404);
+                echo json_encode(['ok'=>false,'error'=>['code'=>'not_found','message'=>'تراکنش پیدا نشد.']],JSON_UNESCAPED_UNICODE);
+                return;
+            }
+            echo json_encode(['ok'=>true,'data'=>$entry],JSON_UNESCAPED_UNICODE|JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT);
+            return;
+        }
+        try {
+            $filters=nexa_list_filters($_GET);
+        } catch (InvalidArgumentException $e) {
+            http_response_code(422);
+            echo json_encode(['ok'=>false,'error'=>['code'=>'invalid_filter','message'=>$e->getMessage()]],JSON_UNESCAPED_UNICODE);
+            return;
+        }
+        echo json_encode(['ok'=>true,'data'=>nexa_read($userId,$filters['page'],$filters['per_page'],$filters)],JSON_UNESCAPED_UNICODE|JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT);
         return;
     }
     // Live search for the courses page. Both endpoints read the same rows the
@@ -501,7 +519,7 @@ function route(): void {
         }
         $u=require_user();
         if ($u['phone']===(config_value('ADMIN_PHONE') ?: '') && $u['role']!=='admin') redirect('admin-login');
-        $allowed=['profile','learning','projects','community','community/new','subscription','users','users-new','courses','catalog','subscriptions','messages','analytics','challenges','payments','support','announcements','gamification','gamification/achievements','gamification/progress','activity','content','settings','glossary','glossary/new','glossary/edit'];
+        $allowed=['profile','learning','projects','community','community/new','subscription','users','users-new','courses','catalog','subscriptions','messages','analytics','challenges','payments','support','announcements','gamification','gamification/achievements','gamification/progress','gamification/nexa','activity','content','settings','glossary','glossary/new','glossary/edit'];
         if (str_starts_with($path,'dashboard/') && !in_array(substr($path,10),$allowed,true)) { page_not_found(); return; }
         if (!COMMERCE_ENABLED && in_array($path,['dashboard/subscription','dashboard/subscriptions','dashboard/payments'],true)) {
             head_page('یادگیری رایگان','',true); notice(); commerce_paused(); foot_page(true); return;

@@ -929,3 +929,111 @@ function badge_stats(int $limit=20): array {
         'items'=>array_slice($items,0,$limit),
     ];
 }
+
+// ------------------------------------------------------- featured badges
+
+/* The approved specialist badges a learner may feature on the public skill
+   profile. Read from the catalog seed, which is the single list of those seven
+   identities; a badge outside it is never selectable. */
+function badge_specialist_keys(): array {
+    $keys=[];
+    foreach ((gamification_catalog_definitions()['badges'] ?? []) as $badge) {
+        $key=(string)($badge['badge_key'] ?? '');
+        if ($key!=='') $keys[]=$key;
+    }
+    return $keys;
+}
+
+/* Earned specialist badges of one learner, with their current featured state.
+   A candidate exists only because the learner already holds the user_badges
+   row, so "only earned badges are selectable" is structural rather than a UI
+   rule. */
+function badge_featured_candidates(int $userId): array {
+    $keys=badge_specialist_keys();
+    if (!$keys || $userId<=0) return [];
+    $marks=implode(',',array_fill(0,count($keys),'?'));
+    $rows=q('SELECT d.badge_key,d.title,d.title_en,d.sort_order,ub.awarded_at,ub.featured_order'
+        .' FROM user_badges ub JOIN badge_definitions d ON d.badge_key=ub.badge_key AND d.kind=\'badge\' AND d.catalog_active=1'
+        .' WHERE ub.user_id=? AND ub.badge_key IN ('.$marks.')'
+        .' ORDER BY CASE WHEN ub.featured_order IS NULL THEN 1 ELSE 0 END,ub.featured_order,d.sort_order,d.badge_key',
+        array_merge([$userId],$keys))->fetchAll();
+    $items=[];
+    foreach ($rows as $row) {
+        $items[]=[
+            'key'=>(string)$row['badge_key'],
+            'title'=>(string)$row['title'],
+            'title_en'=>(string)$row['title_en'],
+            'awarded_at'=>(string)$row['awarded_at'],
+            'featured_order'=>$row['featured_order']===null ? null : (int)$row['featured_order'],
+            'featured'=>$row['featured_order']!==null,
+        ];
+    }
+    return $items;
+}
+
+/* The learner's featured badges in display order — what a public profile shows. */
+function badge_featured_list(int $userId): array {
+    $featured=array_values(array_filter(badge_featured_candidates($userId),static fn(array $item): bool=>$item['featured']));
+    usort($featured,static fn(array $a,array $b): int=>$a['featured_order']<=>$b['featured_order']);
+    return array_map(static fn(array $item): array=>[
+        'key'=>$item['key'],
+        'title'=>$item['title'],
+        'title_en'=>$item['title_en'],
+        'awarded_at'=>$item['awarded_at'],
+        'order'=>$item['featured_order'],
+    ],$featured);
+}
+
+function badge_selection_result(bool $ok,string $reason,string $message,array $extra=[]): array {
+    return array_merge(['ok'=>$ok,'reason'=>$reason,'message'=>$message,'selected'=>[]],$extra);
+}
+
+/* Saves the public selection and its order. `$keys` is the ordered list of
+   badge slugs (first is shown first). Only an earned specialist badge of this
+   learner is accepted; an unearned key is refused rather than ignored. The
+   whole change is one transaction, so the order can never be half-written. */
+function badge_selection_save(int $userId,array $keys): array {
+    if ($userId<=0 || !q('SELECT id FROM users WHERE id=?',[$userId])->fetch()) {
+        return badge_selection_result(false,'user_not_found','کاربر موردنظر وجود ندارد.');
+    }
+    $saved=badge_featured_list($userId);
+    $cleaned=[]; $seen=[];
+    foreach ($keys as $key) {
+        if (!is_string($key)) return badge_selection_result(false,'invalid_key','کلید نشان منتخب معتبر نیست.',['selected'=>$saved]);
+        $key=trim($key);
+        if ($key==='') continue;
+        if (!preg_match(BADGE_KEY_PATTERN,$key)) return badge_selection_result(false,'invalid_key','کلید نشان منتخب معتبر نیست.',['selected'=>$saved]);
+        if (isset($seen[$key])) return badge_selection_result(false,'duplicate_key','یک نشان نمی‌تواند دو بار انتخاب شود.',['selected'=>$saved]);
+        $seen[$key]=true;
+        $cleaned[]=$key;
+    }
+    $specialists=array_flip(badge_specialist_keys());
+    if (count($cleaned)>count($specialists)) {
+        return badge_selection_result(false,'too_many','حداکثر '.fa(count($specialists)).' نشان می‌تواند انتخاب شود.',['selected'=>$saved]);
+    }
+    $earned=[];
+    foreach (badge_featured_candidates($userId) as $candidate) $earned[$candidate['key']]=true;
+    foreach ($cleaned as $key) {
+        if (!isset($specialists[$key])) return badge_selection_result(false,'not_selectable','این نشان قابل انتخاب در پروفایل نیست.',['selected'=>$saved]);
+        if (!isset($earned[$key])) return badge_selection_result(false,'not_earned','فقط نشان‌های کسب‌شده قابل انتخاب هستند.',['selected'=>$saved]);
+    }
+    $pdo=db();
+    $own=!$pdo->inTransaction();
+    if ($own) $pdo->beginTransaction();
+    try {
+        q('UPDATE user_badges SET featured_order=NULL WHERE user_id=? AND featured_order IS NOT NULL',[$userId]);
+        foreach ($cleaned as $index=>$key) {
+            $updated=q('UPDATE user_badges SET featured_order=? WHERE user_id=? AND badge_key=?',[$index+1,$userId,$key]);
+            if ($updated->rowCount()!==1) {
+                if ($own && $pdo->inTransaction()) $pdo->rollBack();
+                return badge_selection_result(false,'not_earned','فقط نشان‌های کسب‌شده قابل انتخاب هستند.',['selected'=>$saved]);
+            }
+        }
+        if ($own) $pdo->commit();
+    } catch (Throwable $error) {
+        if ($own && $pdo->inTransaction()) $pdo->rollBack();
+        throw $error;
+    }
+    log_info('badges','selection','Featured badges saved',['user_id'=>$userId,'count'=>count($cleaned)]);
+    return badge_selection_result(true,'saved','نشان‌های منتخب ذخیره شد.',['selected'=>badge_featured_list($userId)]);
+}
