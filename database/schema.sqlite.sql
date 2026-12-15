@@ -128,6 +128,11 @@ CREATE TABLE IF NOT EXISTS user_medals (user_id INTEGER PRIMARY KEY, rank_key TE
 CREATE TABLE IF NOT EXISTS user_medal_history (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, previous_rank TEXT, new_rank TEXT NOT NULL, reason TEXT NOT NULL, source TEXT NOT NULL, rule_version INTEGER NOT NULL CHECK(rule_version>=1), assigned_by TEXT NOT NULL CHECK(assigned_by IN ('system','admin')), actor_id INTEGER, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE, FOREIGN KEY(previous_rank) REFERENCES medal_ranks(rank_key), FOREIGN KEY(new_rank) REFERENCES medal_ranks(rank_key));
 CREATE INDEX IF NOT EXISTS idx_user_medal_history_user ON user_medal_history(user_id,id);
 
+-- NEXA virtual currency (task 04-C). Append-only ledger: see migration 041.
+CREATE TABLE IF NOT EXISTS nexa_transactions (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, amount INTEGER NOT NULL CHECK(amount<>0), kind TEXT NOT NULL CHECK(kind IN ('earn','spend','adjust')), reason TEXT NOT NULL CHECK(length(trim(reason))>=3), source TEXT NOT NULL DEFAULT 'system' CHECK(length(trim(source))>0), source_key TEXT, actor_id INTEGER, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, CHECK((kind='earn' AND amount>0) OR (kind='spend' AND amount<0) OR (kind='adjust' AND amount<>0)), UNIQUE(user_id,source,source_key), FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE, FOREIGN KEY(actor_id) REFERENCES admin_accounts(id) ON DELETE SET NULL);
+CREATE INDEX IF NOT EXISTS idx_nexa_transactions_user ON nexa_transactions(user_id,id);
+CREATE INDEX IF NOT EXISTS idx_nexa_transactions_created ON nexa_transactions(created_at);
+
 CREATE INDEX IF NOT EXISTS idx_community_replies_post ON community_replies(post_id,id);
 CREATE INDEX IF NOT EXISTS idx_replies_thread ON community_replies(post_id,parent_id,id);
 CREATE INDEX IF NOT EXISTS idx_workspace_runs_project ON workspace_runs(project_id,id);

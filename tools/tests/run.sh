@@ -154,6 +154,12 @@ db_suites=(
     # Badge tiers, the medal module, the approved catalog and the migration
     # upgrade from the pre-tier shape.
     "tiers-medals|tests-tiers-medals.php|TM_DB"
+    # The NEXA wallet: append-only ledger, derived balance, no negative
+    # balance, idempotency, authorization, concurrency and the read boundary.
+    "nexa|tests-nexa.php|NEXA_DB"
+    # The gamification UI: overview, earned-only badge artwork, medal, wallet,
+    # preserved achievement surface, assets, routes and stylesheet contracts.
+    "gamification-ui|tests-gamification-ui.php|GMUI_DB"
 )
 for entry in "${db_suites[@]}"; do
     IFS='|' read -r name file var <<<"$entry"

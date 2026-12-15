@@ -48,6 +48,9 @@ badge_register_handlers();
 // scoring function, because no evaluation rule is approved. Only the internal
 // assignment service and the operator CLI can change a rank.
 require_once __DIR__.'/medals.php';
+// NEXA is the fourth economy on its own: an append-only ledger with a derived
+// balance. No rule and no HTTP write route is active for it.
+require_once __DIR__.'/nexa.php';
 // The approved identity catalog and its idempotent seed. Loading it has no
 // side effect; seeding runs only from tools/gamification_catalog.php.
 require_once __DIR__.'/gamification_catalog.php';
