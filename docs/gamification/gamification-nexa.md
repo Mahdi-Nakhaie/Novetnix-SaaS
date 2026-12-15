@@ -150,3 +150,57 @@ trusted backend code.
 SQLite: verified by `tools/tests/tests-nexa.php`. MySQL: the migration and
 constraints are written in MySQL syntax and reviewed statically, but no MySQL
 server exists on the host — **NOT VERIFIED** for execution.
+
+## Task 04 final — filters, transaction details and the wallet page
+
+The ledger and its read model are unchanged: `nexa_transactions` remains the
+single source of truth and the balance is still `SUM(amount)`.
+
+### Read API
+
+`GET /gamification/nexa` accepts:
+
+| Query | Values | Notes |
+| --- | --- | --- |
+| `filter` | `all` (default), `incoming`, `outgoing` | incoming = positive rows, outgoing = negative rows |
+| `from` / `to` | `YYYY-MM-DD` | inclusive UTC date range; `from <= to` |
+| `page` | integer ≥ 1 | clamped to the last page when too large |
+| `per_page` | 1..50 (default 20) | |
+
+Invalid filters return **422** `invalid_filter` with a Persian message. The
+response keeps `balance`, `earned`, `spent`, `entries` and the current
+`transactions` with the active filters echoed.
+
+`GET /gamification/nexa/transaction/{id}` (authenticated, own wallet only)
+returns one decoded entry or **404** `not_found` «تراکنش پیدا نشد.» when the id
+belongs to another learner or does not exist. Unauthenticated requests get the
+existing **401** JSON envelope.
+
+Each decoded entry (`nexa_decode_entry()`) now carries, alongside the original
+fields:
+
+| Field | Meaning |
+| --- | --- |
+| `flow` / `flow_label` | `incoming`/`outgoing`, «دریافتی»/«مصرف‌شده» |
+| `category` / `category_label` | derived from `kind` + `source`: adjustment, reward, course, challenge, lesson, assessment, system, other |
+| `status` / `status_label` | `completed` / «موفق» — the ledger has no pending or failed state, and none is fabricated |
+| `reference` | `NEXA-000001` (zero-padded id) |
+| `title` | the stored `reason` |
+
+Module functions: `nexa_list_filters()` (validation), `nexa_history()` (now
+filtered), `nexa_entry($userId, $id): ?array`, `nexa_read()` (adds `filter`,
+`from`, `to`). Write functions are unchanged; no HTTP route can credit or
+debit.
+
+### Wallet artwork
+
+`public/assets/gamification/currency/nexa_wallet.jpg` — the supplied 3D wallet
+artwork copied unchanged (original 1193×853). `NEXA_WALLET_ARTWORK` and
+`nexa_wallet_artwork_url()` in `src/nexa_views.php` reference it. The existing
+`nexa_coin.webp` remains the currency icon.
+
+### Page
+
+`src/nexa_views.php` renders `dashboard/gamification/nexa` with
+`public/assets/nexa-wallet.css` and `public/assets/nexa-wallet.js`; see
+`gamification-ui.md` for the layout, filters, details panel and states.

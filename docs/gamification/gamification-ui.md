@@ -139,3 +139,113 @@ the hero clips its scene, so no horizontal overflow is introduced.
 The overview renders the same functions server-side; it makes no extra
 client-side fetch, so there are no duplicate requests and no second source of
 truth.
+
+## Task 04 final — realm, identity and the independent NEXA wallet
+
+The final completion pass kept the four systems independent and turned the
+overview into **قلمرو من** (My Realm) and the wallet card into a standalone page.
+The previous section describes the 04-C baseline; this section supersedes its
+route list, sidebar labels and overview sections.
+
+### Final navigation (three independent experiences)
+
+| Route | Label | Purpose |
+| --- | --- | --- |
+| `dashboard/gamification/progress` | پیشرفت من | Existing progress report — unchanged |
+| `dashboard/gamification` | قلمرو من | Gamification and skill-identity centre |
+| `dashboard/gamification/nexa` | کیف پول NEXA | Independent wallet page |
+| `dashboard/gamification/achievements` | دستاوردهای من | The 20-achievement catalogue and claim flow — unchanged and still reachable, but no longer summarised on قلمرو من |
+
+Sidebar entries and the page tab switch (`gamification_switch()`) use the same
+four labels. Gamification pages remain full page loads, outside
+`PANEL_SPA_SECTIONS`.
+
+### قلمرو من
+
+* **Hero** — `.gmv-hero` with the three.js canvas, the learner's name from
+  `users.name`, level, XP and progress to the next level from
+  `learner_progress_summary()`, and three facts: current medal
+  (`medal_current()`), earned specialist badges out of seven, NEXA balance
+  (`nexa_summary()`). Not a row of tiny stat cards.
+* **«مسیر رشد در یک نگاه»** — `.gmr`: one rail with five nodes (level, XP,
+  medal rank, specialist badges, NEXA) that link to the detailed sections.
+* **XP card** — level, XP progress bar, recent XP ledger entries, link to
+  پیشرفت من. **NEXA card** — coin artwork, real balance, totals, recent
+  movements, link «رفتن به کیف پول NEXA», exact empty text.
+* **Medal progression path** — `.gmp__path` renders all seven approved ranks as
+  connected vertical stages (`.gmp__stage`, `data-gmp-stage`, `data-state`):
+  * earned (`is-earned`) — original coloured artwork, earned status label;
+  * current (`is-current`) — original coloured artwork, brand-purple stage
+    number, current indicator, never a lock;
+  * future (`is-locked`) — rank name and number stay readable, the medal area
+    shows the metallic chain-lock treatment (`gmp__art--lock` with the `chain`
+    and `lock` icons) instead of the full-colour medal.
+  A learner without a medal gets the premium empty state
+  «هنوز رتبه‌ای برای تو ثبت نشده است» and seven locked stages; Copper is never
+  assigned and no medal artwork is rendered. Rank history is shown when present.
+* **«نشان‌های تخصصی من»** — earned approved specialist badges only (original
+  artwork with `object-fit: contain`, Persian/English title, earned date, counter
+  out of seven). Unearned badges render nothing; there are no tiers. The
+  achievements summary was removed from this page while the achievements page,
+  records, claim API and tables stay intact.
+
+### Selected badges in the skill profile
+
+* «نشان‌های منتخب» on the learner's own skill profile (`member/{id}` when signed
+  in as the owner) lists the earned specialist badges as checkboxes plus a
+  display-order input (`selected[]`, `order[KEY]`), posted to
+  `POST /badges/selected` with CSRF.
+* Persistence: `user_badges.featured_order` (migration
+  `042_badge_selection.{sqlite,mysql}.sql`, 1..7 or NULL) — no new table.
+  `badge_selection_save()` validates ownership/earned/specialist membership,
+  rejects duplicates and writes the whole selection in one transaction.
+* Visitors see the «نشان‌های منتخب» section only when the learner selected
+  something; a learner without a selection has no public section.
+* Public profile header: full name on the right, the current global medal on
+  the left (`profile_medal_block()`, `data-profile-medal`). A learner without a
+  medal gets no medal block and no placeholder. Achievements are not shown
+  publicly.
+
+### Community integration
+
+* Learner cards (`/learners`, `.lv-card__medal`) show the user's medal artwork
+  above the card before the avatar when the backend returns a medal
+  (`learner_directory()` / `medal_map_for_users()`); no fake medal otherwise.
+* Feed posts, member rows and follow suggestions show the same `profile_medal_chip()`.
+* Community data carries `medal` / `author_medal` as `{key, order, title,
+  title_en}` or `null`.
+
+### NEXA wallet page (`src/nexa_views.php`, `nexa-wallet.css`, `nexa-wallet.js`)
+
+Header «کیف پول نکسا» + «دارایی دیجیتال شما در اکوسیستم نوونتیکس». Hero
+`.nxw-hero` uses `assets/gamification/currency/nexa_wallet.jpg` (the supplied
+3D artwork, copied unchanged from the upload, original 1193×853, `object-fit:
+contain`), NOVENTIX and NEXA identity, «موجودی قابل استفاده», the server
+balance (`nexa_summary()`) and status «کیف پول فعال». Below it, three cards:
+«موجودی فعلی»، «مجموع دریافتی»، «مجموع مصرف‌شده».
+
+History «تاریخچه تراکنش‌ها» lists `nexa_read()` rows with icon, title (reason),
+date (Jalali + time), category and flow labels, signed amount and backend status
+«موفق». Filters همه/دریافتی‌ها/مصرف‌شده‌ها are links (`?filter=`) and the date
+form (`from`, `to`) plus pagination (`page`) are server-rendered through
+`nexa_list_filters()`; a filtered empty list reads «تراکنشی با این فیلتر پیدا
+نشد», while a truly empty wallet shows the exact «هنوز تراکنشی در کیف پول نکسا
+ثبت نشده است.».
+
+Selecting a row (`?entry=ID`, also via `replaceState` + `fetch` on the detail
+endpoint `GET /gamification/nexa/transaction/{id}`) opens the detail panel
+(side panel on desktop, bottom drawer on ≤720px) with amount, flow, title,
+category, status, date, source, reason and reference
+(`NEXA-000001`). The selected row is highlighted. Close button and Escape
+close it. Loading uses `.nxw-skeleton` placeholders; an API failure renders
+`.nxw-error` and never shows a zero balance as a substitute. All values are
+server-rendered; the script only fills text nodes with `textContent`.
+
+### Styling and responsiveness
+
+`gamification.css` adds the realm rules, `community-profile.css` the profile
+header/featured styles, `learners.css` the card medal, and `nexa-wallet.css`
+the wallet with breakpoints at 1080/900/720/430px, RTL layout throughout,
+reduced-motion support and no `grayscale` rule (locked medals use the chain-lock
+art, not a desaturated image). Assets are versioned by mtime through
+`$assetVer` in `src/views.php`.
