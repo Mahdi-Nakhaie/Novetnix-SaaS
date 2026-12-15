@@ -143,7 +143,7 @@ function notifications_achievements(int $userId,int $limit): array {
             'title'=>'دستاورد «'.(string)$achievement['title'].'» آمادهٔ دریافت است',
             'body'=>'معیار تکمیل این دستاورد کامل شده است؛ پاداش '.fa((int)$achievement['xp']).' XP را از صفحهٔ دستاوردهای من بگیر.',
             'at'=>(string)($achievement['claimed_at'] ?? gmdate('Y-m-d H:i:s')),
-            'href'=>'dashboard/gamification',
+            'href'=>'dashboard/gamification/achievements',
             // Claiming is the read event; a claimable card stays unread until
             // the reward is collected.
             'read'=>false,

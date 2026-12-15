@@ -123,20 +123,25 @@ function gamification_notification_icon(string $kind): string {
 /* The two destinations share one header: a compact title and the switch between
    the achievement list and the progress report. Each page renders only its own
    content underneath. */
-function gamification_switch(string $active,array $summary): void {
-    echo '<nav class="gm-jump" aria-label="بخش‌های صفحه">'
-        .'<a href="'.h(url('dashboard/gamification')).'"'.($active==='achievements'?' aria-current="page"':'').'>'.panel_icon('award',16).'<span>دستاوردهای من</span></a>'
-        .'<a href="'.h(url('dashboard/gamification/progress')).'"'.($active==='progress'?' aria-current="page"':'').'>'.panel_icon('chart',16).'<span>پیشرفت من</span></a>'
-        .'</nav>';
+function gamification_switch(string $active): void {
+    $tabs=[
+        ['overview','dashboard/gamification','grid','نمای کلی'],
+        ['achievements','dashboard/gamification/achievements','award','دستاوردها'],
+        ['progress','dashboard/gamification/progress','chart','پیشرفت من'],
+    ];
+    echo '<nav class="gm-jump" aria-label="بخش‌های صفحه">';
+    foreach ($tabs as [$key,$href,$icon,$label]) {
+        echo '<a href="'.h(url($href)).'"'.($active===$key?' aria-current="page"':'').'>'.panel_icon($icon,16).'<span>'.h($label).'</span></a>';
+    }
+    echo '</nav>';
 }
 
 function gamification_page(int $userId): void {
-    $summary=learner_progress_summary($userId);
     $cards=learner_achievements($userId);
 
     panel_head('دستاوردهای من','','panel-heading--gm');
     echo '<div class="gm" data-gm-page data-gm-endpoint="'.h(url('achievements/claim')).'" data-gm-csrf="'.h(csrf()).'">';
-    gamification_switch('achievements',$summary);
+    gamification_switch('achievements');
 
     $counts=['all'=>count($cards),'claimable'=>0,'claimed'=>0,'in_progress'=>0,'locked'=>0];
     foreach ($cards as $card) $counts[(string)$card['status']]++;
@@ -165,7 +170,7 @@ function gamification_progress_page(int $userId): void {
 
     panel_head('پیشرفت من','','panel-heading--gm');
     echo '<div class="gm">';
-    gamification_switch('progress',$summary);
+    gamification_switch('progress');
 
     echo '<section class="gm-section" aria-label="پیشرفت من">';
 
@@ -230,4 +235,303 @@ function gamification_card(array $card): void {
         echo '<button type="button" class="gm-claim" data-gm-claim="'.h((string)$card['key']).'"'.($claimable?'':' disabled title="پس از تکمیل معیار این دستاورد فعال می‌شود"').'>دریافت XP</button>';
     }
     echo '</div></article>';
+}
+
+// ------------------------------------------------------------- overview
+
+/* The approved artwork each specialist badge owns, keyed by the badge's
+   permanent slug. A badge without its file renders no image at all (never a
+   placeholder or a broken icon); a badge the learner has not earned renders no
+   image either. There are no tiers, levels or locked states here. */
+const GAMIFICATION_SPECIALIST_ARTWORK = [
+    'python-alchemist'=>'badges/python_alchemist.webp',
+    'neural-architect'=>'badges/neural_architect.webp',
+    'data-explorer'=>'badges/data_explorer.webp',
+    'bug-hunter'=>'badges/bug_hunter.webp',
+    'analytical-mind'=>'badges/analytical_mind.webp',
+    'future-builder'=>'badges/future_builder.webp',
+    'challenge-conqueror'=>'badges/challenge_conqueror.webp',
+];
+
+/* The approved artwork for the seven global medal ranks, in rank order. */
+const GAMIFICATION_MEDAL_ARTWORK = [
+    'copper'=>'medals/copper_medal.webp',
+    'bronze'=>'medals/bronze_medal.webp',
+    'silver'=>'medals/silver_medal.webp',
+    'gold'=>'medals/gold_medal.webp',
+    'platinum'=>'medals/platinum_medal.webp',
+    'diamond'=>'medals/diamond_medal.webp',
+    'titanium'=>'medals/titanium_medal.webp',
+];
+
+const GAMIFICATION_NEXA_ARTWORK = 'currency/nexa_coin.webp';
+
+/* Resolves a file under public/assets/gamification/ to its public URL. Returns
+   null when the file is absent, so a missing asset is reported by omission
+   instead of a broken <img>. */
+function gamification_artwork_url(string $relative): ?string {
+    $relative=ltrim($relative,'/');
+    if ($relative==='' || str_contains($relative,'..')) return null;
+    return is_file(dirname(__DIR__).'/public/assets/gamification/'.$relative) ? '/assets/gamification/'.$relative : null;
+}
+
+/* The seven specialist badges and this learner's earned state, read from the
+   existing badge backend. Tier fields returned by the API stay out of this
+   view on purpose: the approved model is one identity per badge. */
+function gamification_specialist_badges(int $userId): array {
+    $list=badge_list($userId,['kind'=>'badge','per_page'=>50]);
+    $items=[];
+    foreach ($list['items'] as $item) {
+        $key=(string)$item['key'];
+        if (!isset(GAMIFICATION_SPECIALIST_ARTWORK[$key])) continue;
+        $earned=(bool)$item['earned'];
+        $items[]=[
+            'key'=>$key,
+            'title'=>(string)$item['title'],
+            'title_en'=>(string)($item['title_en'] ?? ''),
+            'description'=>trim((string)($item['description'] ?? '')),
+            'earned'=>$earned,
+            'awarded_at'=>$earned && ($item['awarded_at'] ?? null)!==null ? (string)$item['awarded_at'] : null,
+            'artwork'=>$earned ? gamification_artwork_url(GAMIFICATION_SPECIALIST_ARTWORK[$key]) : null,
+        ];
+    }
+    return [
+        'items'=>$items,
+        'total'=>count(GAMIFICATION_SPECIALIST_ARTWORK),
+        'earned'=>count(array_filter($items,static fn(array $badge): bool=>$badge['earned'])),
+    ];
+}
+
+/* The global medal view: the current rank with its artwork, the seven ranks in
+   approved order, and the permanent history. Artwork is attached only to ranks
+   the learner has actually held; a learner with no rank keeps `rank` null and
+   never receives a default Copper. */
+function gamification_medal_view(int $userId): array {
+    $medal=medal_read($userId);
+    $current=$medal['rank'];
+    if (is_array($current)) {
+        $current['artwork']=gamification_artwork_url(GAMIFICATION_MEDAL_ARTWORK[(string)$current['key']] ?? '');
+    }
+    $history=[];
+    foreach ($medal['history'] as $entry) {
+        $entry['artwork']=gamification_artwork_url(GAMIFICATION_MEDAL_ARTWORK[(string)($entry['new_rank'] ?? '')] ?? '');
+        $history[]=$entry;
+    }
+    $ranks=[];
+    foreach ($medal['ranks'] as $rank) $ranks[]=$rank;
+    return [
+        'earned'=>(bool)$medal['earned'],
+        'rank'=>is_array($current) ? $current : null,
+        'history'=>$history,
+        'ranks'=>$ranks,
+    ];
+}
+
+function gamification_xp_label(array $entry): string {
+    $source=(string)($entry['source'] ?? '');
+    $label=(string)($entry['label'] ?? '');
+    $known=[
+        'learning.lesson_completed'=>'تکمیل درس',
+        'learning.quiz_passed'=>'قبولی در آزمون',
+        'learning.course_completed'=>'تکمیل دوره',
+        'challenge.passed'=>'پاس‌کردن چالش',
+        'dataset.imported'=>'واردکردن دیتاست',
+        'darycheh.completed'=>'تکمیل دریچه',
+        'community.post_published'=>'انتشار در انجمن',
+        'community.reply_published'=>'پاسخ در انجمن',
+        'project.completed'=>'تکمیل پروژه',
+        'project_completion'=>'تکمیل پروژه',
+        'admin_grant'=>'اعتبار از طرف تیم نونتیکس',
+    ];
+    if (isset($known[$label])) return $known[$label];
+    if (isset($known[$source])) return $known[$source];
+    return match ($source) {
+        'achievement'=>'پاداش دستاورد',
+        'project'=>'تکمیل پروژه',
+        'lesson'=>'تکمیل درس',
+        'quiz'=>'قبولی در آزمون',
+        'course'=>'تکمیل دوره',
+        'challenge'=>'پاس‌کردن چالش',
+        'dataset'=>'واردکردن دیتاست',
+        'darycheh'=>'تکمیل دریچه',
+        'community'=>'فعالیت در انجمن',
+        'admin'=>'اعتبار از طرف تیم نونتیکس',
+        'backfill'=>'تجربهٔ پیشین',
+        default=>'فعالیت یادگیری',
+    };
+}
+
+function gamification_nexa_kind_label(string $kind): string {
+    return match ($kind) {
+        'earn'=>'کسب‌شده',
+        'spend'=>'خرج‌شده',
+        default=>'اصلاح موجودی',
+    };
+}
+
+function gamification_nexa_amount(int $amount): string {
+    return ($amount>0 ? '+' : '−').gamification_number(abs($amount));
+}
+
+function gamification_iso_time(string $utc): string {
+    return str_replace(' ','T',$utc).'Z';
+}
+
+/* The central gamification page. Five independent systems in five clear
+   sections, and every figure arrives here already calculated by its own
+   module: XP/level from learner_progress_summary(), achievements from
+   gamification.php, badges from badge_list(), the medal from medal_read() and
+   NEXA from nexa_read(). Nothing on this page computes a balance, a level or
+   an award. */
+function gamification_overview_page(int $userId): void {
+    $summary=learner_progress_summary($userId);
+    $level=$summary['level'];
+    $report=learner_progress_report($userId);
+    $achievements=(int)$report['stats']['achievements'];
+    $achievementsTotal=(int)$summary['achievements_total'];
+    $claimable=count(learner_claimable_achievements($userId));
+    $xpRecent=xp_history($userId,1,5);
+    $badges=gamification_specialist_badges($userId);
+    $medal=gamification_medal_view($userId);
+    $nexa=nexa_read($userId,1,5);
+    $nexaArtwork=gamification_artwork_url(GAMIFICATION_NEXA_ARTWORK);
+
+    panel_head('سفر یادگیری من','سطح، تجربه، نشان‌ها، رتبهٔ مهارت و کیف پول NEXA؛ همه از داده‌های واقعی و ثبت‌شده در نونتیکس.','panel-heading--gm');
+    echo '<div class="gmv" data-gmv-page>';
+    gamification_switch('overview');
+
+    // Hero — the one dark, dimensional surface on the page, like the home page.
+    $medalTitle=$medal['earned'] && $medal['rank']!==null ? (string)$medal['rank']['title'] : 'بدون رتبه';
+    $medalHint=$medal['earned'] && $medal['rank']!==null ? ((string)($medal['rank']['title_en'] ?? '') ?: 'رتبهٔ فعال') : 'هنوز رتبه‌ای ثبت نشده';
+    $levelHint=$level['next']===null ? 'بالاترین سطح' : gamification_number((int)$summary['remaining_xp']).' XP تا سطح '.fa((int)$level['level']+1);
+    $coinMarkup=$nexaArtwork!==null ? '<img class="gmv-stat__coin" src="'.h($nexaArtwork).'" alt="" width="26" height="26" loading="lazy" decoding="async">' : panel_icon('card',20);
+    echo '<section class="gmv-hero" data-gmv-hero aria-labelledby="gmv-hero-title">';
+    echo '<div class="gmv-hero__scene" aria-hidden="true"><canvas class="gmv-hero__canvas" data-three-scene></canvas><span class="gmv-hero__glow"></span></div>';
+    echo '<div class="gmv-hero__copy"><span class="gmv-hero__eyebrow"><span class="gmv-hero__dot" aria-hidden="true"></span>گیمیفیکیشن نونتیکس</span>'
+        .'<h1 class="gmv-hero__title" id="gmv-hero-title">مسیر پیشرفت تو،<br><em>در یک نگاه</em></h1>'
+        .'<p class="gmv-hero__lead">هر عدد این صفحه از فعالیت واقعی تو در پلتفرم ساخته شده است: تجربه و سطح، دستاوردهای قابل دریافت، نشان‌های تخصصی، رتبهٔ مهارت و موجودی کیف پول NEXA.</p></div>';
+    echo '<dl class="gmv-hero__stats">';
+    echo '<div class="gmv-stat" data-gmv-reveal><dt><span class="gmv-stat__icon" aria-hidden="true">'.panel_icon('trophy',20).'</span>سطح فعلی</dt><dd>'.fa((int)$level['level']).'<span class="gmv-stat__hint">'.h($levelHint).'</span></dd></div>';
+    echo '<div class="gmv-stat" data-gmv-reveal><dt><span class="gmv-stat__icon" aria-hidden="true">'.panel_icon('spark',20).'</span>تجربه (XP)</dt><dd>'.gamification_number((int)$summary['xp']).'<span class="gmv-stat__hint">از دفتر تراکنش‌ها</span></dd></div>';
+    echo '<div class="gmv-stat" data-gmv-reveal><dt><span class="gmv-stat__icon" aria-hidden="true">'.panel_icon('badge',20).'</span>نشان تخصصی</dt><dd>'.fa($badges['earned']).' از '.fa($badges['total']).'<span class="gmv-stat__hint">فقط نشان‌های کسب‌شده</span></dd></div>';
+    echo '<div class="gmv-stat" data-gmv-reveal><dt><span class="gmv-stat__icon" aria-hidden="true">'.panel_icon('award',20).'</span>رتبهٔ مهارت</dt><dd>'.h($medalTitle).'<span class="gmv-stat__hint">'.h($medalHint).'</span></dd></div>';
+    echo '<div class="gmv-stat gmv-stat--nexa" data-gmv-reveal><dt><span class="gmv-stat__icon" aria-hidden="true">'.$coinMarkup.'</span>موجودی NEXA</dt><dd>'.gamification_number((int)$nexa['balance']).'<span class="gmv-stat__hint">واحد NEXA</span></dd></div>';
+    echo '</dl></section>';
+
+    echo '<div class="gmv-grid">';
+
+    // 1 — XP and level.
+    echo '<article class="gmv-card gmv-card--xp" data-gmv-reveal aria-labelledby="gmv-xp-title">';
+    echo '<header class="gmv-card__head"><span class="gmv-card__icon" aria-hidden="true">'.panel_icon('spark',22).'</span><div><h2 id="gmv-xp-title">سطح و تجربه</h2><p>XP از دفتر تراکنش‌های واقعی خوانده می‌شود و سطح با منحنی رسمی پلتفرم محاسبه شده است.</p></div></header>';
+    echo '<div class="gmv-bigs"><div class="gmv-big"><span>سطح فعلی</span><strong>'.fa((int)$level['level']).'</strong></div><div class="gmv-big"><span>مجموع XP</span><strong>'.gamification_number((int)$summary['xp']).'</strong></div></div>';
+    if ($level['next']===null) {
+        echo '<p class="gmv-empty-line">به بالاترین سطح رسیده‌ای.</p>';
+    } else {
+        echo '<div class="gmv-progress"><div class="gmv-progress__top"><strong>پیشرفت تا سطح '.fa((int)$level['level']+1).'</strong><span>'.gamification_number((int)$summary['remaining_xp']).' XP باقی مانده</span></div>'
+            .'<div class="pn-bar" role="progressbar" aria-label="پیشرفت تا سطح بعدی" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'.(int)$level['progress'].'"><span data-gm-bar data-value="'.(int)$level['progress'].'"></span></div>'
+            .'<p>'.fa((int)$level['progress']).'٪ از مسیر طی شده؛ سطح '.fa((int)$level['level']+1).' از '.gamification_number((int)$level['next']).' XP آغاز می‌شود.</p></div>';
+    }
+    echo '<div class="gmv-activity"><h3>آخرین فعالیت‌های XP</h3>';
+    if (!$xpRecent['items']) {
+        echo '<p class="gmv-empty-line">هنوز XP ثبت نشده است. با تکمیل درس‌ها، پروژه‌ها و چالش‌ها اولین تجربه‌هایت را بساز.</p>';
+    } else {
+        echo '<ul class="gmv-list">';
+        foreach ($xpRecent['items'] as $entry) {
+            $amount=(int)$entry['amount'];
+            echo '<li class="gmv-list__item"><span class="gmv-list__icon is-plus" aria-hidden="true">'.panel_icon('spark',16).'</span><span class="gmv-list__body"><strong>'.h(gamification_xp_label($entry)).'</strong><time datetime="'.h(gamification_iso_time((string)$entry['created_at'])).'">'.h(gamification_ago((string)$entry['created_at'])).'</time></span><span class="gmv-list__amount is-plus">'.gamification_nexa_amount($amount).' <small lang="en" dir="ltr">XP</small></span></li>';
+        }
+        echo '</ul>';
+    }
+    echo '</div><footer class="gmv-card__foot"><a class="gmv-link" href="'.h(url('dashboard/gamification/progress')).'">گزارش کامل پیشرفت <span aria-hidden="true">←</span></a></footer></article>';
+
+    // 2 — Global skill medal.
+    echo '<article class="gmv-card gmv-card--medal" data-gmv-reveal aria-labelledby="gmv-medal-title">';
+    echo '<header class="gmv-card__head"><span class="gmv-card__icon is-gold" aria-hidden="true">'.panel_icon('award',22).'</span><div><h2 id="gmv-medal-title">رتبهٔ مهارت (مدال)</h2><p>یک مدال واحد برای کل مهارت فنی تو؛ رتبه‌ها مستقل از نشان‌های تخصصی هستند.</p></div></header>';
+    if ($medal['earned'] && $medal['rank']!==null) {
+        $rank=$medal['rank'];
+        echo '<div class="gmv-medal">';
+        if (($rank['artwork'] ?? null)!==null) echo '<div class="gmv-medal__art"><img src="'.h((string)$rank['artwork']).'" alt="'.h('مدال '.$rank['title']).'" width="160" height="160" loading="lazy" decoding="async"></div>';
+        echo '<div class="gmv-medal__copy"><span class="gmv-pill is-gold">رتبهٔ فعال</span><h3>'.h((string)$rank['title']).'</h3>';
+        if ((string)($rank['title_en'] ?? '')!=='') echo '<span class="gmv-medal__en" lang="en" dir="ltr">'.h((string)$rank['title_en']).'</span>';
+        echo '<p>ثبت‌شده در '.h(jdate((string)$rank['assigned_at'])).'</p></div></div>';
+    } else {
+        echo '<div class="gmv-empty gmv-empty--medal"><span class="gmv-empty__mark" aria-hidden="true">'.panel_icon('award',26).'</span><strong>هنوز رتبه‌ای برای تو ثبت نشده است</strong><p>مدال مهارت پس از ارزیابی توسط تیم نونتیکس ثبت می‌شود. تا آن زمان مدالی نمایش داده نمی‌شود و رتبه‌ای به‌صورت پیش‌فرض در نظر گرفته نمی‌شود.</p></div>';
+    }
+    $currentKey=$medal['earned'] && $medal['rank']!==null ? (string)$medal['rank']['key'] : null;
+    echo '<ol class="gmv-ladder" aria-label="رتبه‌های مدال مهارت به ترتیب">';
+    foreach ($medal['ranks'] as $rank) {
+        $isCurrent=$currentKey!==null && (string)$rank['key']===$currentKey;
+        echo '<li class="gmv-ladder__item'.($isCurrent?' is-current':'').'"'.($isCurrent?' aria-current="true"':'').'><span class="gmv-ladder__order">'.fa((int)$rank['order']).'</span><span class="gmv-ladder__name">'.h((string)$rank['title']).'</span>'.((string)($rank['title_en'] ?? '')!==''?'<span class="gmv-ladder__en" lang="en" dir="ltr">'.h((string)$rank['title_en']).'</span>':'').'</li>';
+    }
+    echo '</ol>';
+    if ($medal['history']) {
+        echo '<div class="gmv-activity"><h3>تاریخچهٔ رتبه‌ها</h3><ul class="gmv-list">';
+        foreach ($medal['history'] as $entry) {
+            $from=(string)($entry['previous_title'] ?? '');
+            $change=$from!=='' ? 'از '.$from.' به '.(string)$entry['new_title'] : (string)$entry['new_title'];
+            echo '<li class="gmv-list__item">';
+            if (($entry['artwork'] ?? null)!==null) echo '<img class="gmv-list__thumb" src="'.h((string)$entry['artwork']).'" alt="" width="34" height="34" loading="lazy" decoding="async">';
+            else echo '<span class="gmv-list__icon is-gold" aria-hidden="true">'.panel_icon('award',16).'</span>';
+            echo '<span class="gmv-list__body"><strong>'.h($change).'</strong><time datetime="'.h(gamification_iso_time((string)$entry['created_at'])).'">'.h(jdate((string)$entry['created_at'])).'</time></span></li>';
+        }
+        echo '</ul></div>';
+    }
+    echo '</article>';
+
+    // 3 — Specialist badges: earned-only artwork, no tiers.
+    echo '<article class="gmv-card gmv-card--badges" data-gmv-reveal aria-labelledby="gmv-badges-title">';
+    echo '<header class="gmv-card__head"><span class="gmv-card__icon" aria-hidden="true">'.panel_icon('badge',22).'</span><div><h2 id="gmv-badges-title">نشان‌های تخصصی</h2><p>هر نشان یک هویت تخصصی مستقل است. فقط نشان‌هایی که کسب کرده‌ای با تصویر اصلی خود نمایش داده می‌شوند.</p></div></header>';
+    echo '<p class="gmv-counter"><strong>'.fa($badges['earned']).'</strong> از '.fa($badges['total']).' نشان تخصصی کسب شده است</p>';
+    $earnedBadges=array_values(array_filter($badges['items'],static fn(array $badge): bool=>$badge['earned']));
+    if (!$earnedBadges) {
+        echo '<div class="gmv-empty"><span class="gmv-empty__mark" aria-hidden="true">'.panel_icon('badge',26).'</span><strong>هنوز نشان تخصصی به دست نیاورده‌ای</strong><p>نشان‌ها بر اساس فعالیت واقعی و تأییدشده در پلتفرم اعطا می‌شوند و پس از کسب، تصویر اصلی‌شان اینجا نمایش داده می‌شود.</p></div>';
+    } else {
+        echo '<ul class="gmv-badges">';
+        foreach ($earnedBadges as $badge) {
+            echo '<li class="gmv-badge" data-gmv-reveal>';
+            if (($badge['artwork'] ?? null)!==null) echo '<div class="gmv-badge__art"><img src="'.h((string)$badge['artwork']).'" alt="'.h('نشان '.$badge['title']).'" width="132" height="132" loading="lazy" decoding="async"></div>';
+            echo '<div class="gmv-badge__copy"><strong class="gmv-badge__title">'.h($badge['title']).'</strong>';
+            if ($badge['title_en']!=='') echo '<span class="gmv-badge__en" lang="en" dir="ltr">'.h($badge['title_en']).'</span>';
+            if ($badge['description']!=='') echo '<p>'.h($badge['description']).'</p>';
+            if ($badge['awarded_at']!==null) echo '<time class="gmv-badge__date" datetime="'.h(gamification_iso_time($badge['awarded_at'])).'">کسب‌شده در '.h(jdate($badge['awarded_at'])).'</time>';
+            echo '</div></li>';
+        }
+        echo '</ul>';
+    }
+    echo '</article>';
+
+    // 4 — NEXA wallet: authoritative balance and recent ledger movements.
+    echo '<article class="gmv-card gmv-card--nexa" data-gmv-reveal aria-labelledby="gmv-nexa-title">';
+    $nexaHeadIcon=$nexaArtwork!==null ? '<img class="gmv-card__coin" src="'.h($nexaArtwork).'" alt="" width="24" height="24" loading="lazy" decoding="async">' : panel_icon('card',22);
+    echo '<header class="gmv-card__head"><span class="gmv-card__icon is-gold" aria-hidden="true">'.$nexaHeadIcon.'</span><div><h2 id="gmv-nexa-title">کیف پول NEXA</h2><p>واحد پول مجازی نونتیکس؛ موجودی از جمع دفتر تراکنش‌ها به دست می‌آید و جدا از XP و مدال است.</p></div></header>';
+    echo '<div class="gmv-wallet"><div class="gmv-wallet__balance">';
+    if ($nexaArtwork!==null) echo '<img class="gmv-wallet__coin" src="'.h($nexaArtwork).'" alt="سکهٔ NEXA" width="64" height="64" loading="lazy" decoding="async">';
+    echo '<div><span class="gmv-wallet__label">موجودی فعلی</span><strong class="gmv-wallet__amount">'.gamification_number((int)$nexa['balance']).'</strong><span class="gmv-wallet__unit" lang="en" dir="ltr">NEXA</span></div></div>';
+    echo '<dl class="gmv-wallet__facts"><div><dt>مجموع اعتبار ثبت‌شده</dt><dd>'.gamification_number((int)$nexa['earned_total']).'</dd></div><div><dt>مجموع برداشت ثبت‌شده</dt><dd>'.gamification_number((int)$nexa['spent_total']).'</dd></div></dl></div>';
+    echo '<div class="gmv-activity"><h3>آخرین تراکنش‌ها</h3>';
+    if (!$nexa['transactions']) {
+        echo '<p class="gmv-empty-line">هنوز تراکنشی در کیف پول تو ثبت نشده است.</p>';
+    } else {
+        echo '<ul class="gmv-list">';
+        foreach ($nexa['transactions'] as $entry) {
+            $amount=(int)$entry['amount'];
+            $isPlus=$amount>=0;
+            echo '<li class="gmv-list__item"><span class="gmv-list__icon '.($isPlus?'is-plus':'is-minus').'" aria-hidden="true">'.panel_icon($isPlus?'plus':'chevron',16).'</span><span class="gmv-list__body"><strong>'.h(gamification_nexa_kind_label((string)$entry['kind'])).'</strong><span>'.h((string)$entry['reason']).'</span><time datetime="'.h(gamification_iso_time((string)$entry['created_at'])).'">'.h(gamification_ago((string)$entry['created_at'])).'</time></span><span class="gmv-list__amount '.($isPlus?'is-plus':'is-minus').'">'.gamification_nexa_amount($amount).' <small lang="en" dir="ltr">NEXA</small></span></li>';
+        }
+        echo '</ul>';
+    }
+    echo '</div></article>';
+
+    // 5 — Achievements summary, with the way to claim from the achievement page.
+    echo '<article class="gmv-card gmv-card--achievements" data-gmv-reveal aria-labelledby="gmv-achievements-title">';
+    echo '<header class="gmv-card__head"><span class="gmv-card__icon" aria-hidden="true">'.panel_icon('trophy',22).'</span><div><h2 id="gmv-achievements-title">دستاوردها</h2><p>دستاوردها هدف‌های مبتنی بر فعالیت‌اند و پاداش هرکدام با دکمهٔ دریافت، پس از بررسی سرور، به XP تو اضافه می‌شود.</p></div></header>';
+    $achPercent=$achievementsTotal>0 ? (int)round($achievements*100/$achievementsTotal) : 0;
+    echo '<div class="gmv-ach"><div class="gmv-big"><span>دستاوردهای دریافت‌شده</span><strong>'.fa($achievements).' از '.fa($achievementsTotal).'</strong></div>';
+    if ($claimable>0) echo '<span class="gmv-pill is-gold">'.fa($claimable).' دستاورد آمادهٔ دریافت</span>';
+    echo '</div>';
+    echo '<div class="pn-bar" role="progressbar" aria-label="پیشرفت دستاوردها" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'.$achPercent.'"><span data-gm-bar data-value="'.$achPercent.'"></span></div>';
+    $achLinkLabel=$claimable>0 ? 'رفتن به دستاوردها و دریافت پاداش‌ها' : 'دیدن همهٔ دستاوردها';
+    echo '<footer class="gmv-card__foot"><a class="gmv-link" href="'.h(url('dashboard/gamification/achievements')).'">'.h($achLinkLabel).' <span aria-hidden="true">←</span></a></footer></article>';
+
+    echo '</div></div>';
 }

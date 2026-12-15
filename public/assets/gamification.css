@@ -1,0 +1,728 @@
+/* NOVENTIX — gamification overview.
+   Loaded only on the gamification panel pages (dashboard/gamification*). The
+   overview uses the brand tokens from design-system.css and panel.css; the
+   dark hero mirrors the home page's surface and its rotating wireframe. All
+   rules live under .gmv / .gmv-* so the achievements and progress pages that
+   share this stylesheet keep their existing .gm-* rules untouched. */
+
+.gmv {
+  --gmv-ink: #171321;
+  --gmv-purple: #6A0DAD;
+  --gmv-purple-hi: #a855f7;
+  --gmv-gold: #B8860B;
+  --gmv-gold-hi: #e0b44c;
+  --gmv-ivory: #F5F5F5;
+  --gmv-radius: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 1.6rem;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  font-size: 1.125rem;
+}
+
+.gmv .gm-jump a { min-height: 48px; font-size: 1.05rem; }
+
+/* ---------------------------------------------------------------- hero --- */
+
+.gmv-hero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: grid;
+  align-content: space-between;
+  gap: clamp(1.4rem, 2.6vw, 2.4rem);
+  min-inline-size: 0;
+  padding: clamp(1.5rem, 3.4vw, 3rem);
+  border-radius: var(--gmv-radius);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  color: var(--gmv-ivory);
+  background:
+    radial-gradient(120% 90% at 12% 0%, rgba(168, 85, 247, 0.32), transparent 55%),
+    radial-gradient(90% 80% at 100% 100%, rgba(184, 134, 11, 0.16), transparent 60%),
+    linear-gradient(155deg, #171321 0%, #1d1531 55%, #171321 100%);
+  box-shadow: 0 30px 60px -36px rgba(23, 17, 33, 0.75), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  transform: perspective(1400px) rotateX(var(--gmv-tx, 0deg)) rotateY(var(--gmv-ty, 0deg));
+  transition: transform 600ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  min-height: clamp(280px, 34vw, 400px);
+}
+
+.gmv-hero__scene {
+  position: absolute;
+  inset-block-start: -12%;
+  inset-inline-end: -10%;
+  inline-size: min(56%, 520px);
+  aspect-ratio: 1;
+  z-index: 0;
+  opacity: 0;
+  transition: opacity 900ms ease;
+  pointer-events: none;
+}
+
+.gmv-hero__scene.scene-ready { opacity: 0.6; }
+
+.gmv-hero__canvas { width: 100%; height: 100%; display: block; }
+
+.gmv-hero__glow {
+  position: absolute;
+  inset: 18%;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(168, 85, 247, 0.3), transparent 68%);
+  filter: blur(18px);
+  pointer-events: none;
+}
+
+.gmv-hero__copy {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  gap: 0.9rem;
+  max-width: 46rem;
+  min-inline-size: 0;
+}
+
+.gmv-hero__eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  font-size: 1.02rem;
+  font-weight: 700;
+  color: #d8b4fe;
+  letter-spacing: 0.01em;
+}
+
+.gmv-hero__dot {
+  inline-size: 9px;
+  block-size: 9px;
+  border-radius: 50%;
+  background: var(--gmv-gold-hi);
+  box-shadow: 0 0 0 4px rgba(224, 180, 76, 0.18);
+}
+
+.gmv-hero__title {
+  margin: 0;
+  font-size: clamp(2.1rem, 4vw, 3.3rem);
+  font-weight: 800;
+  line-height: 1.42;
+  color: #fff;
+  letter-spacing: -0.01em;
+}
+
+.gmv-hero__title em {
+  font-style: normal;
+  background: linear-gradient(90deg, #e0b44c, #f2d58a);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.gmv-hero__lead {
+  margin: 0;
+  font-size: clamp(1.05rem, 1.4vw, 1.28rem);
+  line-height: 2;
+  color: rgba(245, 242, 250, 0.82);
+  max-width: 46rem;
+}
+
+.gmv-hero__stats {
+  position: relative;
+  z-index: 2;
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0.75rem;
+  min-inline-size: 0;
+}
+
+.gmv-stat {
+  margin: 0;
+  min-inline-size: 0;
+  display: grid;
+  gap: 0.35rem;
+  padding: 0.9rem 1rem;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.055);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  transition: transform 300ms cubic-bezier(0.2, 0.8, 0.2, 1), background-color 300ms ease, border-color 300ms ease;
+}
+
+.gmv-stat:hover {
+  transform: translateY(-3px);
+  background: rgba(255, 255, 255, 0.09);
+  border-color: rgba(168, 85, 247, 0.45);
+}
+
+.gmv-stat dt {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.98rem;
+  font-weight: 600;
+  color: rgba(245, 242, 250, 0.78);
+  line-height: 1.6;
+}
+
+.gmv-stat__icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  inline-size: 30px;
+  block-size: 30px;
+  border-radius: 10px;
+  background: rgba(168, 85, 247, 0.2);
+  color: #d8b4fe;
+}
+
+.gmv-stat--nexa .gmv-stat__icon {
+  background: rgba(184, 134, 11, 0.22);
+  color: var(--gmv-gold-hi);
+}
+
+.gmv-stat__coin {
+  inline-size: 26px;
+  block-size: 26px;
+  object-fit: contain;
+  display: block;
+}
+
+.gmv-stat dd {
+  margin: 0;
+  display: grid;
+  gap: 0.15rem;
+  font-size: clamp(1.35rem, 2vw, 1.75rem);
+  font-weight: 800;
+  line-height: 1.35;
+  color: #fff;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.gmv-stat__hint {
+  font-size: 0.9rem;
+  font-weight: 500;
+  line-height: 1.65;
+  color: rgba(245, 242, 250, 0.62);
+}
+
+/* --------------------------------------------------------------- cards --- */
+
+.gmv-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.1rem;
+  min-inline-size: 0;
+}
+
+.gmv-card {
+  display: flex;
+  flex-direction: column;
+  gap: 1.1rem;
+  min-inline-size: 0;
+  padding: clamp(1.15rem, 2vw, 1.7rem);
+  border: 1px solid var(--pn-line);
+  border-radius: var(--gmv-radius);
+  background: var(--pn-surface);
+  box-shadow: 0 10px 30px -26px rgba(40, 18, 62, 0.45);
+  transition: border-color 250ms ease, box-shadow 250ms ease;
+}
+
+.gmv-card:hover { border-color: var(--nv-purple-line, var(--pn-line)); }
+
+.gmv-card--badges { grid-column: 1 / -1; }
+
+.gmv-card__head {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.85rem;
+  min-inline-size: 0;
+}
+
+.gmv-card__icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  inline-size: 48px;
+  block-size: 48px;
+  border-radius: 16px;
+  background: var(--pn-brand-soft);
+  color: var(--pn-brand);
+}
+
+.gmv-card__icon.is-gold {
+  background: var(--pn-gold-soft);
+  color: var(--pn-gold);
+}
+
+.gmv-card__coin {
+  inline-size: 24px;
+  block-size: 24px;
+  object-fit: contain;
+  display: block;
+}
+
+.gmv-card__head h2 {
+  margin: 0;
+  font-size: clamp(1.4rem, 2vw, 1.75rem);
+  font-weight: 800;
+  line-height: 1.5;
+  color: var(--pn-ink);
+}
+
+.gmv-card__head p {
+  margin: 0.25rem 0 0;
+  font-size: 1.08rem;
+  line-height: 1.9;
+  color: var(--pn-ink-2);
+}
+
+.gmv-bigs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.gmv-big {
+  display: grid;
+  gap: 0.15rem;
+  min-inline-size: 0;
+  padding: 0.9rem 1.05rem;
+  border-radius: 18px;
+  background: var(--pn-line-soft);
+}
+
+.gmv-big span {
+  font-size: 0.98rem;
+  font-weight: 600;
+  color: var(--pn-ink-2);
+}
+
+.gmv-big strong {
+  font-size: clamp(1.7rem, 2.6vw, 2.25rem);
+  font-weight: 800;
+  line-height: 1.3;
+  color: var(--pn-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ------------------------------------------------------ XP and progress --- */
+
+.gmv-progress { display: grid; gap: 0.55rem; min-inline-size: 0; }
+
+.gmv-progress__top {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+
+.gmv-progress__top strong { font-size: 1.12rem; font-weight: 800; color: var(--pn-ink); }
+.gmv-progress__top span { font-size: 1rem; font-weight: 700; color: var(--pn-ink-2); }
+.gmv-progress p { margin: 0; font-size: 1rem; line-height: 1.85; color: var(--pn-muted); }
+
+.gmv .pn-bar { height: 12px; border-radius: 999px; background: #ece6f5; }
+
+/* ---------------------------------------------------------------- medal --- */
+
+.gmv-medal {
+  display: flex;
+  align-items: center;
+  gap: clamp(1rem, 2vw, 1.5rem);
+  padding: 1rem 1.1rem;
+  border-radius: 20px;
+  color: var(--gmv-ivory);
+  border: 1px solid rgba(224, 180, 76, 0.28);
+  background: linear-gradient(140deg, #171321 0%, #261a3e 100%);
+}
+
+.gmv-medal__art {
+  flex: none;
+  inline-size: clamp(118px, 16vw, 160px);
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 40%, rgba(224, 180, 76, 0.22), rgba(168, 85, 247, 0.12) 55%, transparent 72%);
+}
+
+.gmv-medal__art img {
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: contain;
+  display: block;
+  filter: drop-shadow(0 12px 22px rgba(0, 0, 0, 0.45));
+}
+
+.gmv-medal__copy { display: grid; gap: 0.2rem; min-inline-size: 0; }
+
+.gmv-medal__copy h3 {
+  margin: 0;
+  font-size: clamp(1.7rem, 2.6vw, 2.2rem);
+  font-weight: 800;
+  line-height: 1.4;
+  color: #fff;
+}
+
+.gmv-medal__en {
+  font-size: 1.05rem;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  color: var(--gmv-gold-hi);
+}
+
+.gmv-medal__copy p { margin: 0.25rem 0 0; font-size: 1rem; color: rgba(245, 242, 250, 0.72); }
+
+.gmv-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  justify-self: start;
+  inline-size: fit-content;
+  padding: 0.25rem 0.75rem;
+  border-radius: 999px;
+  font-size: 0.95rem;
+  font-weight: 700;
+  background: var(--pn-brand-soft);
+  color: var(--pn-brand);
+}
+
+.gmv-pill.is-gold { background: rgba(184, 134, 11, 0.18); color: #e0b44c; }
+
+.gmv-ladder {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.4rem;
+}
+
+.gmv-ladder__item {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-inline-size: 0;
+  padding: 0.5rem 0.75rem;
+  border-radius: 14px;
+  border: 1px solid transparent;
+  background: var(--pn-line-soft);
+  font-size: 1.02rem;
+  color: var(--pn-ink-2);
+}
+
+.gmv-ladder__order {
+  flex: none;
+  display: grid;
+  place-items: center;
+  inline-size: 30px;
+  block-size: 30px;
+  border-radius: 10px;
+  background: var(--pn-surface);
+  border: 1px solid var(--pn-line);
+  font-size: 0.95rem;
+  font-weight: 800;
+  color: var(--pn-muted);
+}
+
+.gmv-ladder__name { font-weight: 700; color: var(--pn-ink); }
+.gmv-ladder__en { margin-inline-start: auto; font-size: 0.92rem; font-weight: 600; letter-spacing: 0.02em; color: var(--pn-muted); }
+
+.gmv-ladder__item.is-current { border-color: var(--nv-gold-line, var(--pn-line)); background: var(--pn-gold-soft); }
+.gmv-ladder__item.is-current .gmv-ladder__order { background: var(--pn-gold); color: #fff; border-color: transparent; }
+
+/* --------------------------------------------------------------- badges --- */
+
+.gmv-counter { margin: 0; font-size: 1.12rem; color: var(--pn-ink-2); }
+.gmv-counter strong { font-size: 1.45rem; font-weight: 800; color: var(--pn-brand); }
+
+.gmv-badges {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 1rem;
+  min-inline-size: 0;
+}
+
+.gmv-badge {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 0.75rem;
+  min-inline-size: 0;
+  padding: 1.1rem 1rem 1.15rem;
+  border-radius: 22px;
+  border: 1px solid var(--pn-line);
+  background: radial-gradient(120% 80% at 50% 0%, rgba(106, 13, 173, 0.08), transparent 60%), var(--pn-surface);
+  transition: transform 350ms cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 350ms ease, border-color 250ms ease;
+}
+
+.gmv-badge:hover {
+  transform: translateY(-4px);
+  border-color: var(--nv-purple-line, var(--pn-line));
+  box-shadow: 0 18px 40px -26px rgba(106, 13, 173, 0.55);
+}
+
+.gmv-badge__art {
+  flex: none;
+  inline-size: clamp(104px, 12vw, 140px);
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+}
+
+.gmv-badge__art img {
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: contain;
+  display: block;
+  filter: drop-shadow(0 16px 24px rgba(23, 17, 33, 0.22));
+  transition: transform 450ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.gmv-badge:hover .gmv-badge__art img { transform: scale(1.06) rotate(-2deg); }
+
+.gmv-badge__copy { display: grid; gap: 0.15rem; justify-items: center; min-inline-size: 0; }
+.gmv-badge__title { font-size: 1.3rem; font-weight: 800; line-height: 1.5; color: var(--pn-ink); }
+.gmv-badge__en { font-size: 0.98rem; font-weight: 600; letter-spacing: 0.02em; color: var(--pn-muted); }
+.gmv-badge__copy p { margin: 0.35rem 0 0; font-size: 1rem; line-height: 1.85; color: var(--pn-ink-2); }
+.gmv-badge__date { margin-top: 0.35rem; font-size: 0.98rem; font-weight: 600; color: var(--nv-gold-strong, #8a6100); }
+
+/* ----------------------------------------------------------------- NEXA --- */
+
+.gmv-wallet {
+  display: grid;
+  gap: 1rem;
+  padding: 1.05rem 1.15rem;
+  border-radius: 20px;
+  color: var(--gmv-ivory);
+  border: 1px solid rgba(184, 134, 11, 0.3);
+  background: linear-gradient(150deg, #171321 0%, #221635 100%);
+}
+
+.gmv-wallet__balance { display: flex; align-items: center; gap: 1rem; min-inline-size: 0; }
+
+.gmv-wallet__coin {
+  flex: none;
+  inline-size: 64px;
+  block-size: 64px;
+  object-fit: contain;
+  filter: drop-shadow(0 8px 16px rgba(0, 0, 0, 0.4));
+}
+
+.gmv-wallet__balance > div { display: grid; gap: 0.05rem; min-inline-size: 0; }
+.gmv-wallet__label { font-size: 1rem; color: rgba(245, 242, 250, 0.72); }
+
+.gmv-wallet__amount {
+  font-size: clamp(2rem, 3vw, 2.6rem);
+  font-weight: 800;
+  line-height: 1.25;
+  color: #fff;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.gmv-wallet__unit { font-size: 1rem; font-weight: 700; letter-spacing: 0.08em; color: var(--gmv-gold-hi); }
+
+.gmv-wallet__facts {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.6rem;
+}
+
+.gmv-wallet__facts div {
+  padding: 0.6rem 0.8rem;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.055);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  min-inline-size: 0;
+}
+
+.gmv-wallet__facts dt { font-size: 0.92rem; color: rgba(245, 242, 250, 0.7); }
+
+.gmv-wallet__facts dd {
+  margin: 0.1rem 0 0;
+  font-size: 1.2rem;
+  font-weight: 800;
+  color: #fff;
+  font-variant-numeric: tabular-nums;
+}
+
+/* --------------------------------------------------------- activity lists --- */
+
+.gmv-activity { display: grid; gap: 0.6rem; min-inline-size: 0; }
+.gmv-activity h3 { margin: 0; font-size: 1.12rem; font-weight: 800; color: var(--pn-ink); }
+
+.gmv-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; min-inline-size: 0; }
+
+.gmv-list__item {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  min-inline-size: 0;
+  padding: 0.55rem 0.7rem;
+  border-radius: 14px;
+  background: var(--pn-line-soft);
+}
+
+.gmv-list__icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  inline-size: 34px;
+  block-size: 34px;
+  border-radius: 10px;
+  background: var(--pn-surface);
+  color: var(--pn-muted);
+}
+
+.gmv-list__icon.is-plus { background: var(--pn-brand-soft); color: var(--pn-brand); }
+.gmv-list__icon.is-minus { background: var(--nv-warning-soft, #fdf4e3); color: var(--nv-warning, #b7791f); }
+.gmv-list__icon.is-gold { background: var(--pn-gold-soft); color: var(--pn-gold); }
+
+.gmv-list__thumb {
+  flex: none;
+  inline-size: 34px;
+  block-size: 34px;
+  object-fit: contain;
+  display: block;
+}
+
+.gmv-list__body { display: grid; gap: 0.05rem; flex: 1 1 auto; min-inline-size: 0; }
+.gmv-list__body strong { font-size: 1.04rem; font-weight: 700; line-height: 1.6; color: var(--pn-ink); overflow-wrap: anywhere; }
+.gmv-list__body span { font-size: 0.96rem; line-height: 1.7; color: var(--pn-ink-2); overflow-wrap: anywhere; }
+.gmv-list__body time { font-size: 0.9rem; color: var(--pn-muted); }
+
+.gmv-list__amount {
+  flex: none;
+  font-size: 1.05rem;
+  font-weight: 800;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.gmv-list__amount.is-plus { color: var(--pn-brand); }
+.gmv-list__amount.is-minus { color: var(--nv-warning, #b7791f); }
+.gmv-list__amount small { font-size: 0.82rem; font-weight: 700; opacity: 0.8; }
+
+/* ------------------------------------------------- achievements summary --- */
+
+.gmv-ach {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+/* ------------------------------------------------------- empty and links --- */
+
+.gmv-empty {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: 0.35rem;
+  padding: 1.4rem 1rem;
+  border-radius: 20px;
+  border: 1px dashed var(--pn-line);
+  background: var(--pn-line-soft);
+}
+
+.gmv-empty__mark {
+  display: grid;
+  place-items: center;
+  inline-size: 52px;
+  block-size: 52px;
+  border-radius: 16px;
+  background: var(--pn-brand-soft);
+  color: var(--pn-brand);
+}
+
+.gmv-empty strong { font-size: 1.18rem; font-weight: 800; color: var(--pn-ink); }
+.gmv-empty p { margin: 0; font-size: 1.02rem; line-height: 1.9; color: var(--pn-ink-2); max-width: 48ch; }
+
+.gmv-empty--medal { border-style: solid; border-color: var(--nv-gold-line, var(--pn-line)); background: var(--pn-gold-soft); }
+.gmv-empty--medal .gmv-empty__mark { background: rgba(184, 134, 11, 0.16); color: var(--nv-gold-strong, #8a6100); }
+
+.gmv-empty-line {
+  margin: 0;
+  padding: 0.9rem 1rem;
+  border-radius: 16px;
+  background: var(--pn-line-soft);
+  font-size: 1.02rem;
+  line-height: 1.85;
+  color: var(--pn-ink-2);
+}
+
+.gmv-card__foot { margin-top: auto; padding-top: 0.2rem; }
+
+.gmv-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 44px;
+  padding: 0.3rem 0.1rem;
+  border-radius: 12px;
+  font-size: 1.08rem;
+  font-weight: 800;
+  color: var(--pn-brand);
+  text-decoration: none;
+}
+
+.gmv-link:hover { text-decoration: underline; }
+.gmv-link span { transition: transform 250ms ease; }
+.gmv-link:hover span { transform: translateX(-4px); }
+
+/* ---------------------------------------------------------------- motion --- */
+
+.gmv-motion [data-gmv-reveal] {
+  opacity: 0;
+  translate: 0 16px;
+  transition: opacity 600ms cubic-bezier(0.2, 0.8, 0.2, 1), translate 600ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  transition-delay: calc(var(--gmv-i, 0) * 70ms);
+}
+
+.gmv-motion [data-gmv-reveal].is-inview { opacity: 1; translate: 0 0; }
+
+/* ------------------------------------------------------------ responsive --- */
+
+@media (max-width: 1080px) {
+  .gmv-hero__stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+@media (max-width: 900px) {
+  .gmv-grid { grid-template-columns: minmax(0, 1fr); }
+  .gmv-card--badges { grid-column: auto; }
+}
+
+@media (max-width: 720px) {
+  .gmv { gap: 1.25rem; }
+  .gmv-hero__stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .gmv-hero__scene { inline-size: 82%; inset-block-start: -14%; inset-inline-end: -22%; }
+  .gmv-medal { flex-direction: column; text-align: center; }
+  .gmv-medal__copy { justify-items: center; }
+  .gmv-medal__copy .gmv-pill { justify-self: center; }
+  .gmv-bigs { grid-template-columns: minmax(0, 1fr); }
+  .gmv-list__item { flex-wrap: wrap; align-items: flex-start; }
+  .gmv-list__amount { margin-inline-start: auto; }
+  .gmv-badges { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); }
+  .gmv-wallet__coin { inline-size: 52px; block-size: 52px; }
+}
+
+@media (max-width: 430px) {
+  .gmv-hero__stats { grid-template-columns: minmax(0, 1fr); }
+  .gmv-badges { grid-template-columns: minmax(0, 1fr); }
+  .gmv-wallet__facts { grid-template-columns: minmax(0, 1fr); }
+  .gmv-card { padding: 1rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gmv-hero { transform: none; transition: none; }
+  .gmv-motion [data-gmv-reveal] { opacity: 1; translate: none; transition: none; }
+  .gmv-badge, .gmv-stat, .gmv-badge__art img, .gmv-hero__scene { transition: none; }
+  .gmv-badge:hover { transform: none; }
+  .gmv-badge:hover .gmv-badge__art img { transform: none; }
+  .gmv-stat:hover { transform: none; }
+}
