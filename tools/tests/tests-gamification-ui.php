@@ -114,7 +114,8 @@ ok(str_contains($htmlEmpty,url('dashboard/gamification/nexa')),'the realm links 
 ok(str_contains($htmlEmpty,url('dashboard/gamification/progress')),'the realm links to the progress page');
 ok(str_contains($htmlEmpty,'data-gm-bar'),'progress bars use the panel paint hook');
 ok(str_contains($htmlEmpty,'هنوز نشان تخصصی به دست نیاورده‌ای'),'an empty badge section shows an honest empty state');
-ok(str_contains($htmlEmpty,'هنوز رتبه‌ای برای تو ثبت نشده است'),'a learner without a medal sees the empty state, never a default rank');
+ok(str_contains($htmlEmpty,'رتبهٔ مهارتی هنوز برای این حساب ثبت نشده است'),'a learner row without a medal sees the neutral fallback state, never a default rank');
+ok(!str_contains($htmlEmpty,'تیم نوونتیکس') && !str_contains($htmlEmpty,'تیم Noventix'),'no manual awarding by the Noventix team is mentioned on the realm page');
 ok(!str_contains($htmlEmpty,'/assets/gamification/medals/'),'no medal artwork is rendered when no rank is held');
 ok(!str_contains($htmlEmpty,'/assets/gamification/badges/'),'no badge artwork is rendered when no badge is earned');
 ok(str_contains($htmlEmpty,'هنوز تراکنشی در کیف پول NEXA ثبت نشده است.'),'an empty NEXA wallet shows an honest empty state');
@@ -144,6 +145,12 @@ q("INSERT INTO user_badges(user_id,badge_key,awarded_at,rule_version,awarded_by)
 q("INSERT INTO user_badges(user_id,badge_key,awarded_at,rule_version,awarded_by) VALUES (?,?,?,1,'admin')",[$active,'legacy-badge',gmdate('Y-m-d H:i:s')]);
 $medalResult=medal_assign($active,'silver','ارزیابی آزمایشی استیجینگ','test','admin',$adminId);
 ok($medalResult['ok'],'the fixture medal is assigned through the medal service');
+// The seeded scoring policy is proposed and inactive by default. Activating
+// it inside this throwaway fixture is what exercises the configured-policy
+// rendering path; activation never enables automatic promotion here.
+same(medal_policy_active(),null,'the seeded scoring policy stays inactive until product approval');
+q('UPDATE medal_evaluation_policies SET active=1 WHERE policy_version=1');
+ok(medal_policy_active()!==null,'the fixture activates policy version 1 for the rendering test');
 $credit=nexa_credit($active,120,'اعتبار آزمایشی','test','credit-1');
 $debit=nexa_debit($active,20,'برداشت آزمایشی','test','debit-1');
 ok($credit['ok'] && $debit['ok'],'the fixture NEXA movements are recorded');
@@ -192,6 +199,17 @@ foreach (['gold','platinum','diamond','titanium'] as $futureRank) {
 ok(!str_contains($medalSection,'medals/gold_medal.webp'),'no future-rank medal artwork is rendered as earned');
 ok(str_contains($medalSection,'تاریخچهٔ رتبه‌ها'),'medal history is rendered when the backend returns it');
 ok(!str_contains($medalSection,'gmp__empty'),'a medal holder does not see the empty state');
+ok(str_contains($medalSection,'data-gmp-summary'),'the automatic evaluation summary is rendered from backend data');
+ok(str_contains($medalSection,'data-gmp-current="silver"'),'the summary names the current rank from medal_read()');
+ok(str_contains($medalSection,'data-gmp-score="0.0"'),'the summary prints the server Skill Score, not a hardcoded number');
+ok(str_contains($medalSection,'رتبه مهارتی شما بر اساس کیفیت پروژه‌ها، نتایج ارزیابی‌های فنی و عملکرد شما در چالش‌ها به‌صورت خودکار تعیین می‌شود.'),'the page explains automatic evaluation with the approved wording');
+ok(!str_contains($medalSection,'تیم نوونتیکس') && !str_contains($medalSection,'تیم Noventix'),'the medal section never mentions manual awarding by the team');
+ok(str_contains($medalSection,'data-gmp-next="gold"') && str_contains($medalSection,'پیشرفت تا رتبهٔ حرفه‌ای'),'progress toward the next rank is shown from medal_progress()');
+ok(str_contains($medalSection,'data-gmp-req="project"') && str_contains($medalSection,'۰ از ۳'),'next-rank project requirements come from the active policy');
+ok(str_contains($medalSection,'data-gmp-req="assessment"') && str_contains($medalSection,'data-gmp-req="challenge"') && str_contains($medalSection,'data-gmp-req="score"'),'assessment, challenge and score requirements are rendered');
+ok(str_contains($medalSection,'data-gmp-req="challenge"') && str_contains(between($medalSection,'data-gmp-req="challenge"','</li>'),'۰ از ۲'),'challenge requirement count uses the approved policy');
+ok(str_contains($medalSection,'data-gmp-awaiting="1"'),'a learner with no verified evidence is told the score is awaiting evidence');
+ok(str_contains($medalSection,'gmp__independence'),'the page states that XP, NEXA and badges do not affect the medal');
 
 ok(str_contains($badgeCard,'نشان‌های تخصصی من'),'the badge section carries the approved title');
 ok(str_contains($badgeCard,'badges/python_alchemist.webp') && str_contains($badgeCard,'badges/data_explorer.webp'),'earned badges show their original artwork');

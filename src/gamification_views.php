@@ -25,6 +25,14 @@ function gamification_number(int $value): string {
     return fa(number_format($value,0,'.','٬'));
 }
 
+/* A Skill Score is a 0..100 number that can carry one decimal. It is printed
+   with Persian digits and separators so it reads like the rest of the panel. */
+function gamification_score(float $value): string {
+    $text=number_format(round($value,1),1,'٫','٬');
+    $text=preg_replace('~٫0$~u','',$text) ?? $text;
+    return fa($text);
+}
+
 function gamification_status_label(string $status): string {
     return match ($status) {
         'claimed'=>'دریافت‌شده',
@@ -114,6 +122,7 @@ function gamification_notification_icon(string $kind): string {
         'suspension'=>'lock',
         'report'=>'flag',
         'achievement'=>'award',
+        'medal'=>'trophy',
         default=>'bell',
     };
 }
@@ -317,10 +326,11 @@ function gamification_specialist_badges(int $userId): array {
     ];
 }
 
-/* The global medal view: the current rank with its artwork, the seven ranks in
-   approved order, and the permanent history. Artwork is attached only to ranks
-   the learner has actually held; a learner with no rank keeps `rank` null and
-   never receives a default Copper. */
+/* The global medal view: the current rank with its artwork, the server-side
+   Skill Score and progress to the next rank, the seven ranks in approved order,
+   and the permanent history. A learner who has not been initialized yet keeps
+   `rank` null; registration and the migration backfill write the initial Copper
+   rank as a real row, never as a display fallback. */
 function gamification_medal_view(int $userId): array {
     $medal=medal_read($userId);
     $current=$medal['rank'];
@@ -339,6 +349,11 @@ function gamification_medal_view(int $userId): array {
         'rank'=>is_array($current) ? $current : null,
         'history'=>$history,
         'ranks'=>$ranks,
+        'score'=>(float)($medal['score'] ?? 0.0),
+        'skill'=>is_array($medal['skill'] ?? null) ? $medal['skill'] : ['score'=>0.0,'components'=>[],'evidence_count'=>0,'policy_version'=>null],
+        'progress'=>is_array($medal['progress'] ?? null) ? $medal['progress'] : null,
+        'auto_enabled'=>(bool)($medal['auto_enabled'] ?? false),
+        'evaluation_status'=>(string)($medal['evaluation_status'] ?? 'awaiting_evidence'),
     ];
 }
 
@@ -534,8 +549,55 @@ function gamification_overview_page(int $userId): void {
     // Medal progression path — a large vertical path with seven connected stages.
     echo '<section class="gmp" data-gmv-reveal aria-labelledby="gmp-title">';
     echo '<header class="gmp__head"><span class="gmp__eyebrow">'.panel_icon('award',18).'مدال مهارت</span><h2 id="gmp-title">مسیر رتبهٔ مهارت</h2><p>هفت مرحله از کارآموز تا استثنایی. رتبه‌ای که فعلاً داری با تصویر رنگی و برجسته مشخص است و مراحل بالاتر تا زمان کسب، با قفل زنجیری بسته می‌مانند.</p></header>';
-    if ($currentRank===null) {
-        echo '<div class="gmp__empty" role="status"><span class="gmp__empty-mark" aria-hidden="true">'.panel_icon('award',28).'</span><div><strong>هنوز رتبه‌ای برای تو ثبت نشده است</strong><p>مدال مهارت پس از ارزیابی توسط تیم نوونتیکس ثبت می‌شود. تا آن زمان هیچ رتبه‌ای به‌صورت پیش‌فرض در نظر گرفته نمی‌شود و هر هفت مرحله در انتظار می‌مانند.</p></div></div>';
+    if ($currentRank!==null) {
+        $progress=is_array($medal['progress'] ?? null) ? $medal['progress'] : [];
+        $nextRank=is_array($progress['next'] ?? null) ? $progress['next'] : null;
+        $skill=$medal['skill'];
+        if ($progress===[]) {
+            echo '<div class="gmp__current" data-gmp-current="'.h((string)$currentRank['key']).'">';
+            if (($currentRank['artwork'] ?? null)!==null) echo '<img class="gmp__current-art" src="'.h((string)$currentRank['artwork']).'" alt="'.h('مدال '.$currentRank['title']).'" width="72" height="72" loading="lazy" decoding="async">';
+            echo '<div class="gmp__current-copy"><span class="gmp__status-label">رتبهٔ فعلی تو</span><strong class="gmp__current-title">'.h((string)$currentRank['title']).'</strong>'.((string)($currentRank['title_en'] ?? '')!==''?'<span class="gmp__current-en" lang="en" dir="ltr">'.h((string)$currentRank['title_en']).'</span>':'').'</div></div>';
+            echo '<p class="gmp__independence" data-gmp-inactive="1">ارزیابی خودکار امتیاز مهارت در حال حاضر فعال نیست؛ رتبهٔ ثبت‌شدهٔ تو محفوظ است.</p>';
+        } else {
+            echo '<div class="gmp__status" data-gmp-summary>';
+            echo '<div class="gmp__status-head">';
+            echo '<div class="gmp__current" data-gmp-current="'.h((string)$currentRank['key']).'">';
+            if (($currentRank['artwork'] ?? null)!==null) echo '<img class="gmp__current-art" src="'.h((string)$currentRank['artwork']).'" alt="'.h('مدال '.$currentRank['title']).'" width="72" height="72" loading="lazy" decoding="async">';
+            echo '<div class="gmp__current-copy"><span class="gmp__status-label">رتبهٔ فعلی تو</span><strong class="gmp__current-title">'.h((string)$currentRank['title']).'</strong>'.((string)($currentRank['title_en'] ?? '')!==''?'<span class="gmp__current-en" lang="en" dir="ltr">'.h((string)$currentRank['title_en']).'</span>':'').'</div></div>';
+            echo '<div class="gmp__score"><span class="gmp__status-label">امتیاز مهارت</span><strong class="gmp__score-num" data-gmp-score="'.h(number_format((float)$medal['score'],1,'.','')).'">'.gamification_score((float)$medal['score']).'</strong><small>از ۱۰۰</small></div>';
+            echo '</div>';
+            echo '<p class="gmp__explain">رتبه مهارتی شما بر اساس کیفیت پروژه‌ها، نتایج ارزیابی‌های فنی و عملکرد شما در چالش‌ها به‌صورت خودکار تعیین می‌شود.</p>';
+            if ((int)$skill['evidence_count']===0) {
+                echo '<p class="gmp__awaiting" data-gmp-awaiting="1">هنوز شواهد تأییدشده‌ای ثبت نشده است؛ با تکمیل پروژه، قبولی در آزمون یا تکمیل مستقل چالش‌های دریچه، امتیاز مهارت محاسبه می‌شود.</p>';
+            }
+            if ($nextRank!==null) {
+                $percent=max(0,min(100,(int)($progress['percent'] ?? 0)));
+                $required=is_array($progress['required'] ?? null) ? $progress['required'] : [];
+                $counts=is_array($progress['counts'] ?? null) ? $progress['counts'] : [];
+                echo '<div class="gmp__next" data-gmp-next="'.h((string)$nextRank['key']).'">';
+                echo '<div class="gmp__next-top"><strong>پیشرفت تا رتبهٔ '.h((string)$nextRank['title']).'</strong><span>'.gamification_score((float)($progress['remaining'] ?? 0)).' امتیاز باقی مانده</span></div>';
+                echo '<div class="pn-bar" role="progressbar" aria-label="پیشرفت تا رتبهٔ بعدی" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'.$percent.'"><span data-gm-bar data-value="'.$percent.'"></span></div>';
+                echo '<p class="gmp__next-hint">'.fa($percent).'٪ مسیر تا «'.h((string)$nextRank['title']).'» طی شده است.</p>';
+                echo '<h3 class="gmp__reqs-title">پیش‌نیازهای رتبهٔ '.h((string)$nextRank['title']).'</h3>';
+                echo '<ul class="gmp__reqs">';
+                $reqLabels=['project'=>'پروژه‌های تأییدشده','assessment'=>'ارزیابی‌های فنی','challenge'=>'چالش‌های مستقل دریچه'];
+                foreach ($reqLabels as $category=>$label) {
+                    $have=(int)($counts[$category] ?? 0);
+                    $need=(int)($required[$category] ?? 0);
+                    $met=$have>=$need;
+                    echo '<li class="gmp__req'.($met?' is-met':'').'" data-gmp-req="'.$category.'"><span>'.h($label).'</span><strong>'.fa($have).' از '.fa($need).($met?'<span class="gmp__req-mark" aria-hidden="true">'.panel_icon('tick',14).'</span>':'').'</strong></li>';
+                }
+                $scoreMet=(bool)($progress['score_met'] ?? false);
+                echo '<li class="gmp__req'.($scoreMet?' is-met':'').'" data-gmp-req="score"><span>حداقل امتیاز مهارت</span><strong>'.gamification_score((float)($nextRank['min_score'] ?? 0)).($scoreMet?'<span class="gmp__req-mark" aria-hidden="true">'.panel_icon('tick',14).'</span>':'').'</strong></li>';
+                echo '</ul></div>';
+            } else {
+                echo '<p class="gmp__top" data-gmp-top="1">به بالاترین رتبهٔ مهارت رسیده‌ای.</p>';
+            }
+            echo '<p class="gmp__independence">XP، کیف پول NEXA و نشان‌های تخصصی در محاسبهٔ رتبهٔ مهارت نقشی ندارند؛ این رتبه فقط از شواهد تأییدشدهٔ مهارتی محاسبه می‌شود.</p>';
+            echo '</div>';
+        }
+    } else {
+        echo '<div class="gmp__empty" role="status"><span class="gmp__empty-mark" aria-hidden="true">'.panel_icon('award',28).'</span><div><strong>رتبهٔ مهارتی هنوز برای این حساب ثبت نشده است</strong><p>رتبهٔ آغازین کارآموز هنگام ثبت‌نام و برای حساب‌های قدیمی ثبت می‌شود. ارزیابی خودکار امتیاز مهارت در حال حاضر فعال نیست.</p></div></div>';
     }
     echo '<ol class="gmp__path" aria-label="مراحل مسیر مدال مهارت">';
     foreach ($medal['ranks'] as $rank) {
@@ -554,7 +616,11 @@ function gamification_overview_page(int $userId): void {
             echo '<li class="gmv-list__item">';
             if (($entry['artwork'] ?? null)!==null) echo '<img class="gmv-list__thumb" src="'.h((string)$entry['artwork']).'" alt="" width="34" height="34" loading="lazy" decoding="async">';
             else echo '<span class="gmv-list__icon is-gold" aria-hidden="true">'.panel_icon('award',16).'</span>';
-            echo '<span class="gmv-list__body"><strong>'.h($change).'</strong><time datetime="'.h(gamification_iso_time((string)$entry['created_at'])).'">'.h(jdate((string)$entry['created_at'])).'</time></span></li>';
+            echo '<span class="gmv-list__body"><strong>'.h($change).'</strong><time datetime="'.h(gamification_iso_time((string)$entry['created_at'])).'">'.h(jdate((string)$entry['created_at'])).'</time>';
+            if (isset($entry['new_score']) && $entry['new_score']!==null) {
+                echo '<span class="gmp__history-score">امتیاز مهارت هنگام این تغییر: '.gamification_score((float)$entry['new_score']).'</span>';
+            }
+            echo '</span></li>';
         }
         echo '</ul></div>';
     }
