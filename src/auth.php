@@ -344,6 +344,10 @@ function sms_free_registration(string $phone, string $first, string $last, strin
         q('INSERT INTO users(phone,name,password_hash,phone_verified_at,acquisition_source,acquisition_campaign) VALUES (?,?,?,NULL,?,?)',[$phone,$first.' '.$last,password_hash($password,PASSWORD_DEFAULT),acquisition_source($_SESSION['registration_source'] ?? null),acquisition_campaign($_SESSION['registration_campaign'] ?? null)]);
         $userId=(int)$db->lastInsertId();
         record_activity_event($userId,'user_registered');
+        // The initial Copper rank is written in the same transaction as the
+        // account, so a registered user never exists without a medal. An
+        // existing higher rank is never touched by this call.
+        if (function_exists('medal_initialize_user')) medal_initialize_user($userId);
         $db->commit();
     } catch (PDOException $e) {
         if ($db->inTransaction()) $db->rollBack();
@@ -459,6 +463,9 @@ function handle_auth_post(string $path): bool {
             $userId=(int)$db->lastInsertId();
             record_activity_event($userId,'user_registered');
             record_activity_event($userId,'user_verified');
+            // Initial Copper inside the verification transaction, identical to
+            // the SMS-free path; an already-higher rank is preserved.
+            if (function_exists('medal_initialize_user')) medal_initialize_user($userId);
             $db->commit();
         } catch (PDOException $e) {
             if ($db->inTransaction()) $db->rollBack();

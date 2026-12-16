@@ -166,6 +166,10 @@ db_suites=(
     # The proposed automatic medal evaluation: proposal shape, scoring,
     # thresholds and the guarantee that nothing is written or active.
     "medal-proposal|tests-medal-proposal.php|MEDPROP_DB"
+    # The automatic Skill Medal engine: shipped-off gate, policy validation,
+    # verified evidence, scoring, one-step promotion, domain adapters and
+    # the promotion notification reads.
+    "medal-engine|tests-medal-engine.php|MEDAL_ENGINE_DB"
 )
 for entry in "${db_suites[@]}"; do
     IFS='|' read -r name file var <<<"$entry"

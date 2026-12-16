@@ -44,15 +44,23 @@ xp_register_handlers();
 // meaning) untouched.
 require_once __DIR__.'/badges.php';
 badge_register_handlers();
-// The medal module is separate on purpose: it has no event handler and no
-// scoring function, because no evaluation rule is approved. Only the internal
-// assignment service and the operator CLI can change a rank.
+// The medal module is separate on purpose: it imports nothing from badges and
+// reads no XP or NEXA. Its writer is the assignment service in medals.php,
+// reached from trusted backend code and the operator CLI.
 require_once __DIR__.'/medals.php';
+// Task 05: the automatic Skill Medal engine. It reads only verified evidence
+// (project completion, quiz pass, independent Darycheh evaluation), registers
+// one handler per verified event type and promotes only through the medal
+// assignment service.
+require_once __DIR__.'/medal_engine.php';
+medal_register_handlers();
 // NEXA is the fourth economy on its own: an append-only ledger with a derived
 // balance. No rule and no HTTP write route is active for it.
 require_once __DIR__.'/nexa.php';
-// The automatic medal evaluation is a read-only proposal: no handler and no
-// writer. Only the simulation CLI and the tests read it.
+// The pre-approval medal evaluation proposal is kept only as a historical
+// read-only simulator (REQUIRES PRODUCT APPROVAL); it is superseded by the
+// policy-driven engine in medal_engine.php and is never called by the event
+// engine.
 require_once __DIR__.'/medal_evaluation.php';
 // The approved identity catalog and its idempotent seed. Loading it has no
 // side effect; seeding runs only from tools/gamification_catalog.php.

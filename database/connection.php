@@ -858,6 +858,40 @@ function db(): PDO {
                 }
             } catch (Throwable $e) { db_schema_warning('Badge selection migration failed: ',$e); }
         }
+        // Task 05: the automatic Skill Medal engine. The policy row is the
+        // completion mark, because a fresh schema already contains the tables
+        // but still needs the seeded (inactive) policy and the Copper backfill. Reruns
+        // are harmless: duplicate ALTERs are ignored and every seed is guarded.
+        $medalEngineReady=false;
+        try {
+            if ($driver==='sqlite') {
+                $hasEngineTables=(int)$db->query("SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name IN ('medal_evaluation_policies','medal_promotion_reads')")->fetchColumn();
+                if ($hasEngineTables===2) {
+                    $medalEngineReady=(bool)$db->query('SELECT COUNT(*) FROM medal_evaluation_policies')->fetchColumn();
+                }
+            } else {
+                $hasEngineTables=(bool)$db->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME IN ('medal_evaluation_policies','medal_promotion_reads')")->fetchColumn();
+                if ((int)$hasEngineTables===2) {
+                    $medalEngineReady=(bool)$db->query('SELECT COUNT(*) FROM medal_evaluation_policies')->fetchColumn();
+                }
+            }
+        } catch (Throwable $e) { }
+        if (!$medalEngineReady) {
+            $medalEngineMigration=$driver==='mysql' ? '/database/migrations/043_skill_medal_engine.mysql.sql' : '/database/migrations/043_skill_medal_engine.sqlite.sql';
+            try {
+                foreach (preg_split('/;\s*\n/',(string)file_get_contents(dirname(__DIR__).$medalEngineMigration)) as $statement) {
+                    $statement=trim($statement);
+                    if ($statement==='') continue;
+                    try { $db->exec($statement); }
+                    catch (Throwable $e) {
+                        $message=$e->getMessage();
+                        if (stripos($message,'duplicate column')===false && stripos($message,'already exists')===false && stripos($message,'Duplicate')===false) {
+                            db_schema_warning('Skill medal engine migration statement failed: '.$message);
+                        }
+                    }
+                }
+            } catch (Throwable $e) { db_schema_warning('Skill medal engine migration failed: ',$e); }
+        }
         if ($driver==='sqlite') {
             // The base schema cannot carry this index: on an existing database
             // the table is not recreated, so the column only arrives with the

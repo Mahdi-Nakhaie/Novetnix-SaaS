@@ -10,6 +10,9 @@ declare(strict_types=1);
                 (community_replies has no read column, so notification_reads
                 holds only that read state — never the comment itself)
    - achievements  rewards the learner has completed but not collected yet
+   - medals     a genuine promotion recorded in user_medal_history (a higher
+                rank reached from a lower one); the initial Copper row is not a
+                notification, and medal_promotion_reads stores the read mark
 
    A source that has no stored event today is not listed here at all, and a
    feed row never carries content the source table does not hold. Each query
@@ -152,6 +155,34 @@ function notifications_achievements(int $userId,int $limit): array {
     return $items;
 }
 
+function notifications_medals(int $userId,int $limit): array {
+    $items=[];
+    $rows=q("SELECT h.id,h.new_rank,h.created_at,h.new_score,h.previous_score,n.title AS new_title,n.title_en AS new_title_en,p.title AS previous_title,p.title_en AS previous_title_en"
+        ." FROM user_medal_history h"
+        ." JOIN medal_ranks n ON n.rank_key=h.new_rank"
+        ." JOIN medal_ranks p ON p.rank_key=h.previous_rank"
+        ." WHERE h.user_id=? AND n.rank_order>p.rank_order"
+        ." AND NOT EXISTS (SELECT 1 FROM medal_promotion_reads mr WHERE mr.user_id=h.user_id AND mr.history_id=h.id)"
+        ." ORDER BY h.id DESC LIMIT ".max(1,min(50,$limit)),[$userId])->fetchAll();
+    foreach ($rows as $row) {
+        if (count($items)>=$limit) break;
+        $newTitle=(string)$row['new_title'];
+        $previousTitle=(string)$row['previous_title'];
+        $items[]=notification_item([
+            'id'=>'medal:'.(int)$row['id'],
+            'kind'=>'medal',
+            'object_id'=>(int)$row['id'],
+            'title'=>'رتبهٔ مهارتی تو به «'.$newTitle.'» ارتقا یافت',
+            'body'=>'ارزیابی خودکار از «'.$previousTitle.'» به «'.$newTitle.'» رسید؛ جزئیات مسیر ارتقا را در قلمرو من ببین.',
+            'at'=>(string)$row['created_at'],
+            'href'=>'dashboard/gamification',
+            // Opening the history record is the read event.
+            'read'=>false,
+        ]);
+    }
+    return $items;
+}
+
 function notification_excerpt(string $body,int $limit=110): string {
     $body=trim(preg_replace('~\s+~u',' ',$body) ?? '');
     return mb_strlen($body)>$limit ? mb_substr($body,0,$limit).'…' : $body;
@@ -184,6 +215,7 @@ function notifications_feed(int $userId): array {
         notifications_suspensions($userId,10),
         notifications_reports($userId,10),
         notifications_achievements($userId,10),
+        notifications_medals($userId,10),
     );
     usort($items,static fn(array $a,array $b): int=>strcmp((string)$b['at'],(string)$a['at']));
     // The badge counts every unread row the feed found, including the ones the
@@ -225,6 +257,12 @@ function notification_mark_read(int $userId,string $kind,int $objectId): bool {
             if (!$owned) return false;
             q('UPDATE community_reports SET outcome_read_at=? WHERE id=? AND reporter_id=? AND outcome_read_at IS NULL',[gmdate('Y-m-d H:i:s'),$objectId,$userId]);
             return true;
+        case 'medal':
+            $owned=(bool)q('SELECT 1 FROM user_medal_history h JOIN medal_ranks n ON n.rank_key=h.new_rank JOIN medal_ranks p ON p.rank_key=h.previous_rank WHERE h.id=? AND h.user_id=? AND n.rank_order>p.rank_order',[$objectId,$userId])->fetchColumn();
+            if (!$owned) return false;
+            if (db()->getAttribute(PDO::ATTR_DRIVER_NAME)==='mysql') q('INSERT IGNORE INTO medal_promotion_reads(user_id,history_id) VALUES (?,?)',[$userId,$objectId]);
+            else q('INSERT OR IGNORE INTO medal_promotion_reads(user_id,history_id) VALUES (?,?)',[$userId,$objectId]);
+            return true;
         case 'comment':
             $owned=(bool)q('SELECT 1 FROM community_replies r INNER JOIN community_posts p ON p.id=r.post_id WHERE r.id=? AND p.user_id=? AND (r.user_id IS NULL OR r.user_id<>?) AND p.status=? AND p.deleted_at IS NULL',[$objectId,$userId,$userId,'published'])->fetchColumn();
             if (!$owned) return false;
@@ -255,5 +293,11 @@ function notifications_mark_all_read(int $userId): int {
     $marked+=q('UPDATE community_warnings SET read_at=? WHERE user_id=? AND read_at IS NULL',[$now,$userId])->rowCount();
     $marked+=q('UPDATE community_suspensions SET notice_read_at=? WHERE user_id=? AND notice_read_at IS NULL',[$now,$userId])->rowCount();
     $marked+=q('UPDATE community_reports SET outcome_read_at=? WHERE reporter_id=? AND decided_at IS NOT NULL AND outcome_read_at IS NULL',[$now,$userId])->rowCount();
+    $medalRows=q('SELECT h.id FROM user_medal_history h JOIN medal_ranks n ON n.rank_key=h.new_rank JOIN medal_ranks p ON p.rank_key=h.previous_rank WHERE h.user_id=? AND n.rank_order>p.rank_order AND NOT EXISTS (SELECT 1 FROM medal_promotion_reads mr WHERE mr.user_id=h.user_id AND mr.history_id=h.id)',[$userId])->fetchAll(PDO::FETCH_COLUMN);
+    foreach ($medalRows as $historyId) {
+        if (db()->getAttribute(PDO::ATTR_DRIVER_NAME)==='mysql') q('INSERT IGNORE INTO medal_promotion_reads(user_id,history_id) VALUES (?,?)',[$userId,(int)$historyId]);
+        else q('INSERT OR IGNORE INTO medal_promotion_reads(user_id,history_id) VALUES (?,?)',[$userId,(int)$historyId]);
+        $marked++;
+    }
     return $marked;
 }

@@ -35,8 +35,11 @@ class CoreSchemaTest(unittest.TestCase):
         # Task 03: the reward configuration, the level formula version and the
         # level history the XP domain reads and writes.
         self.assertTrue({'gamification_config', 'reward_rules', 'xp_level_history'} <= tables(SQLITE_SCHEMA))
+        # Task 05: the automatic Skill Medal engine's policy, evidence, score,
+        # score-change and promotion-read tables.
+        self.assertTrue({'medal_evaluation_policies', 'medal_evidence', 'medal_skill_scores', 'medal_score_changes', 'medal_promotion_reads'} <= tables(SQLITE_SCHEMA))
         # Every table the schema declares, counted in both engines above.
-        self.assertEqual(len(tables(SQLITE_SCHEMA)), 56)
+        self.assertEqual(len(tables(SQLITE_SCHEMA)), 70)
 
     def test_schema_applies_to_a_database_with_the_old_xp_table(self):
         # The base schema is executed on every connection. On an existing

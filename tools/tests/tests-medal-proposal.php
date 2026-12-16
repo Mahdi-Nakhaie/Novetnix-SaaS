@@ -34,12 +34,12 @@ function mp_user(string $phone,string $name): int {
 
 echo "\nA. The proposal is a proposal, not an active rule\n";
 $proposal=medal_evaluation_proposal();
-same($proposal['status'],'proposed','the proposal is marked proposed');
-falsy($proposal['approved'],'the proposal is not approved');
-falsy($proposal['active'],'the proposal is not active');
-same((string)q("SELECT svalue FROM gamification_config WHERE skey='medal_auto_enabled'")->fetchColumn(),'0','automatic medal evaluation stays switched off');
-falsy(medal_auto_enabled(),'medal_auto_enabled() is false');
-falsy(medal_evaluation_is_active(),'medal_evaluation_is_active() is false');
+same($proposal['status'],'proposed','the legacy proposal is marked proposed');
+falsy($proposal['approved'],'the legacy proposal is not approved');
+falsy($proposal['active'],'the legacy proposal is not active');
+same((string)q("SELECT svalue FROM gamification_config WHERE skey='medal_auto_enabled'")->fetchColumn(),'0','the automatic medal gate ships switched off');
+falsy(medal_auto_enabled(),'medal_auto_enabled() is false until product approval');
+falsy(medal_evaluation_is_active(),'medal_evaluation_is_active() is false for the legacy proposal');
 
 echo "\nB. Criteria and thresholds\n";
 $catalog=require ROOT.'/database/seeds/gamification/catalog.php';

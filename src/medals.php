@@ -8,19 +8,20 @@ declare(strict_types=1);
 
    * It imports nothing from src/badges.php. A medal is about verified skill,
      not about how many badges a learner holds.
-   * It reads no XP. `medal_auto_enabled` ships at 0 and there is no scoring
-     function, because no formula, threshold or evaluation rule is approved.
+   * It reads no XP, NEXA, badge count or login activity. The automatic Skill
+     Score lives in medal_engine.php, which can only advance to the next rank
+     through this service's medal_assign() writer.
    * Only one row can exist per learner: `user_medals.user_id` is the primary
      key, so "one overall medal" is a database rule, not a convention.
-   * No row means "no earned rank". Nothing writes a default Copper row.
+   * Every initialized learner starts with Copper; a row is written as the
+     initial rank, not inferred as a display fallback.
 
    The only writer is medal_assign(), reachable from trusted backend code and
    from the operator CLI (which requires an active administrator). There is no
    HTTP route that can change a rank. */
 
-/* The version of the (as-yet undefined) scoring rule an assignment was made
-   under. It is stored with every assignment so a future formula can say which
-   rule set an old rank came from. */
+/* The version of the medal assignment contract stored with every assignment.
+   The separate policy_version column records the scoring policy used. */
 const MEDAL_RULES_VERSION = 1;
 const MEDAL_REASON_MIN = 8;
 const MEDAL_REASON_MAX = 500;
@@ -86,13 +87,14 @@ function medal_current(int $userId): ?array {
 function medal_history(int $userId,int $limit=50): array {
     if ($userId<=0) return [];
     $limit=max(1,min(200,$limit));
-    $rows=q('SELECT h.previous_rank,h.new_rank,h.reason,h.source,h.rule_version,h.assigned_by,h.created_at,p.title AS previous_title,p.title_en AS previous_title_en,n.title AS new_title,n.title_en AS new_title_en'
+    $rows=q('SELECT h.previous_rank,h.new_rank,h.reason,h.source,h.rule_version,h.assigned_by,h.created_at,h.previous_score,h.new_score,h.policy_version,h.evidence_refs_json,p.title AS previous_title,p.title_en AS previous_title_en,n.title AS new_title,n.title_en AS new_title_en'
         .' FROM user_medal_history h'
         .' LEFT JOIN medal_ranks p ON p.rank_key=h.previous_rank'
         .' LEFT JOIN medal_ranks n ON n.rank_key=h.new_rank'
         .' WHERE h.user_id=? ORDER BY h.id ASC LIMIT '.$limit,[$userId])->fetchAll();
     $history=[];
     foreach ($rows as $row) {
+        $evidence=is_string($row['evidence_refs_json'] ?? null) ? json_decode((string)$row['evidence_refs_json'],true) : null;
         $history[]=[
             'previous_rank'=>$row['previous_rank']===null ? null : (string)$row['previous_rank'],
             'previous_title'=>$row['previous_title']===null ? null : (string)$row['previous_title'],
@@ -104,14 +106,18 @@ function medal_history(int $userId,int $limit=50): array {
             'rule_version'=>(int)$row['rule_version'],
             'assigned_by'=>(string)$row['assigned_by'],
             'created_at'=>(string)$row['created_at'],
+            'previous_score'=>isset($row['previous_score']) && $row['previous_score']!==null ? (float)$row['previous_score'] : null,
+            'new_score'=>isset($row['new_score']) && $row['new_score']!==null ? (float)$row['new_score'] : null,
+            'policy_version'=>isset($row['policy_version']) && $row['policy_version']!==null ? (int)$row['policy_version'] : null,
+            'evidence_refs'=>is_array($evidence) ? $evidence : [],
         ];
     }
     return $history;
 }
 
-/* Automatic calculation stays off until the scoring rules are approved. The
-   switch is read from configuration so it can be turned on without a deploy —
-   but no code path in this task would act on it, which is documented. */
+/* The scoring policy gates automatic promotion, not reading a rank or
+   evidence. It is configuration so an operator can pause promotions without
+   losing any earned rank or evidence. */
 function medal_auto_enabled(): bool {
     return trim((string)q("SELECT svalue FROM gamification_config WHERE skey='medal_auto_enabled'")->fetchColumn())==='1';
 }
@@ -123,7 +129,7 @@ function medal_auto_enabled(): bool {
 
    `already` is returned when the learner already holds the requested rank:
    a repeated call is not an error and writes no second history row. */
-function medal_assign(int $userId,string $rankKey,string $reason,string $source,string $assignedBy='system',?int $actorId=null): array {
+function medal_assign(int $userId,string $rankKey,string $reason,string $source,string $assignedBy='system',?int $actorId=null,?array $details=null): array {
     if ($userId<=0) return medal_result(false,'user_not_found','کاربر مشخص نیست.');
     $user=q('SELECT id FROM users WHERE id=?',[$userId])->fetch();
     if (!$user) return medal_result(false,'user_not_found','کاربر موردنظر وجود ندارد.');
@@ -141,17 +147,56 @@ function medal_assign(int $userId,string $rankKey,string $reason,string $source,
     if (!in_array($assignedBy,['system','admin'],true)) {
         return medal_result(false,'invalid_actor','عامل تخصیص رتبه معتبر نیست.');
     }
-
-    $existing=q('SELECT rank_key FROM user_medals WHERE user_id=?',[$userId])->fetch();
-    $previousKey=$existing ? (string)$existing['rank_key'] : null;
-    if ($previousKey===$rankKey) {
-        return medal_result(true,'already','همین رتبه از قبل ثبت شده است.',['previous'=>$previousKey,'rank'=>$rankKey,'changed'=>false]);
+    $previousScore=null;
+    $newScore=null;
+    $policyVersion=null;
+    $evidenceRefs=null;
+    if ($details!==null) {
+        foreach (['previous_score','new_score'] as $scoreKey) {
+            $value=$details[$scoreKey] ?? null;
+            if ($value!==null && (!is_numeric($value) || (float)$value<0 || (float)$value>100)) {
+                return medal_result(false,'invalid_score','امتیاز مهارت برای ثبت تغییر رتبه معتبر نیست.');
+            }
+        }
+        $previousScore=isset($details['previous_score']) && $details['previous_score']!==null ? round((float)$details['previous_score'],2) : null;
+        $newScore=isset($details['new_score']) && $details['new_score']!==null ? round((float)$details['new_score'],2) : null;
+        if (isset($details['policy_version'])) {
+            if (!is_int($details['policy_version']) || $details['policy_version']<1) {
+                return medal_result(false,'invalid_policy','نسخهٔ سیاست امتیاز مهارت معتبر نیست.');
+            }
+            $policyVersion=$details['policy_version'];
+        }
+        if (array_key_exists('evidence_refs',$details)) {
+            if (!is_array($details['evidence_refs'])) return medal_result(false,'invalid_evidence','فهرست شواهد ارتقای رتبه معتبر نیست.');
+            $evidenceRefs=json_encode($details['evidence_refs'],JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE);
+        }
     }
 
     $pdo=db();
     $ownTransaction=!$pdo->inTransaction();
     if ($ownTransaction) $pdo->beginTransaction();
     try {
+        // Lock the learner before reading the active rank. This is what makes
+        // concurrent promotions serialize into one current row and one history
+        // row instead of both observing the same predecessor.
+        if ($pdo->getAttribute(PDO::ATTR_DRIVER_NAME)==='mysql') {
+            q('SELECT id FROM users WHERE id=? FOR UPDATE',[$userId])->fetch();
+        } else {
+            q('UPDATE users SET status=status WHERE id=?',[$userId]);
+        }
+        $existing=q('SELECT rank_key FROM user_medals WHERE user_id=?',[$userId])->fetch();
+        $previousKey=$existing ? (string)$existing['rank_key'] : null;
+        // Initialization never overwrites a rank that arrived concurrently. A
+        // higher rank assigned between the caller's null check and this lock
+        // must survive; Copper is only for a learner with no active rank.
+        if ($source==='initial' && $previousKey!==null) {
+            if ($ownTransaction) $pdo->commit();
+            return medal_result(true,'already','رتبهٔ کاربر از قبل ثبت شده است.',['previous'=>$previousKey,'rank'=>$previousKey,'changed'=>false]);
+        }
+        if ($previousKey===$rankKey) {
+            if ($ownTransaction) $pdo->commit();
+            return medal_result(true,'already','همین رتبه از قبل ثبت شده است.',['previous'=>$previousKey,'rank'=>$rankKey,'changed'=>false]);
+        }
         $now=gmdate('Y-m-d H:i:s');
         if ($pdo->getAttribute(PDO::ATTR_DRIVER_NAME)==='mysql') {
             q('INSERT INTO user_medals(user_id,rank_key,assigned_at,reason,source,rule_version,assigned_by,actor_id) VALUES (?,?,?,?,?,?,?,?)'
@@ -162,8 +207,8 @@ function medal_assign(int $userId,string $rankKey,string $reason,string $source,
                 .' ON CONFLICT(user_id) DO UPDATE SET rank_key=excluded.rank_key,assigned_at=excluded.assigned_at,reason=excluded.reason,source=excluded.source,rule_version=excluded.rule_version,assigned_by=excluded.assigned_by,actor_id=excluded.actor_id',
                 [$userId,$rankKey,$now,$reason,$source,MEDAL_RULES_VERSION,$assignedBy,$actorId]);
         }
-        q('INSERT INTO user_medal_history(user_id,previous_rank,new_rank,reason,source,rule_version,assigned_by,actor_id) VALUES (?,?,?,?,?,?,?,?)',[
-            $userId,$previousKey,$rankKey,$reason,$source,MEDAL_RULES_VERSION,$assignedBy,$actorId,
+        q('INSERT INTO user_medal_history(user_id,previous_rank,new_rank,reason,source,rule_version,assigned_by,actor_id,previous_score,new_score,policy_version,evidence_refs_json) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)',[
+            $userId,$previousKey,$rankKey,$reason,$source,MEDAL_RULES_VERSION,$assignedBy,$actorId,$previousScore,$newScore,$policyVersion,$evidenceRefs,
         ]);
         if ($ownTransaction) $pdo->commit();
     } catch (Throwable $error) {
@@ -208,8 +253,9 @@ function medal_result(bool $ok,string $reason,string $message,array $extra=[]): 
 
 // ---------------------------------------------------------------- read model
 
-/* The payload GET /gamification/medal returns. A learner without a rank gets
-   `earned:false` and `rank:null`, never a Copper fallback. */
+/* The payload GET /gamification/medal returns. Initialization gives normal
+   learners Copper; a directly created fixture with no rank still gets
+   `earned:false` instead of a fabricated response. */
 /* Batch read for lists of cards: the current rank of several learners in one
    query, keyed by user id. A learner with no rank is absent from the map. */
 function medal_map_for_users(array $userIds): array {
@@ -231,8 +277,10 @@ function medal_map_for_users(array $userIds): array {
 
 function medal_read(int $userId): array {
     $current=medal_current($userId);
+    $history=medal_history($userId,50);
     $earnedKeys=[];
     if ($current!==null) $earnedKeys[(string)$current['key']]=true;
+    foreach ($history as $entry) $earnedKeys[(string)$entry['new_rank']]=true;
     $ranks=[];
     foreach (medal_ranks_active() as $rank) {
         $ranks[]=[
@@ -240,17 +288,31 @@ function medal_read(int $userId): array {
             'order'=>$rank['order'],
             'title'=>$rank['title'],
             'title_en'=>$rank['title_en'],
+            'artwork_ref'=>$rank['artwork_ref'],
             'earned'=>isset($earnedKeys[$rank['key']]),
         ];
     }
-    return [
+    $read=[
         'earned'=>$current!==null,
         'rank'=>$current,
-        'history'=>medal_history($userId,50),
+        'history'=>$history,
         'ranks'=>$ranks,
         'auto_enabled'=>medal_auto_enabled(),
         'rules_version'=>MEDAL_RULES_VERSION,
     ];
+    if (function_exists('medal_skill_read')) {
+        $policy=medal_policy_active();
+        $skill=medal_skill_read($userId);
+        $counts=medal_evidence_counts(medal_evidence_rows($userId));
+        $progress=$policy!==null && $current!==null ? medal_progress($policy,$current,$skill,$counts) : null;
+        $read['score']=$skill['score'];
+        $read['skill']=$skill;
+        $read['progress']=$progress;
+        $read['next_rank']=$progress['next'] ?? null;
+        $read['policy_version']=$policy['version'] ?? null;
+        $read['evaluation_status']=$skill['evidence_count']>0 ? 'evaluated' : 'awaiting_evidence';
+    }
+    return $read;
 }
 
 /* Diagnostics: the catalog and how many learners hold each rank. */

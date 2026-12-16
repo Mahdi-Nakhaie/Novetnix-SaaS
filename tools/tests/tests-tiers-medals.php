@@ -27,7 +27,7 @@ function throws(callable $fn,string $what): void { try { $fn(); } catch (Throwab
 function tm_count(string $sql,array $params=[]): int { return (int)q($sql,$params)->fetchColumn(); }
 
 db()->exec('PRAGMA busy_timeout=15000');
-if (tm_count('SELECT COUNT(*) FROM medal_ranks')>0) {
+if (tm_count('SELECT COUNT(*) FROM user_medals')>0) {
     fwrite(STDERR,"FAIL: this suite needs a fresh database (run it through tools/tests/run.sh)\n");
     exit(1);
 }
@@ -82,8 +82,12 @@ function tm_policy(string $policy): void {
 // ------------------------------------------------------------- A. the catalog
 
 echo "A. The approved catalog seeds and is idempotent\n";
+// The medal engine migration seeds the seven ranks so that the automatic
+// engine can resolve a rank on a fresh install; the catalog seed therefore
+// inserts the badges and tiers and reports the ranks as already present.
 $first=gamification_catalog_seed();
-same(count($first['inserted']),20,'the first seed inserts 7 badges + 6 tiers + 7 ranks');
+same(count($first['inserted']),13,'the first seed inserts 7 badges + 6 tiers');
+same(count($first['unchanged']),7,'the seven ranks seeded by the engine migration are already in place');
 same(count($first['failed']),0,'the first seed has no failures');
 $second=gamification_catalog_seed();
 same(count($second['inserted']),0,'a second seed inserts nothing');
@@ -255,7 +259,7 @@ same($read['earned'],false,'the read model says no rank is earned');
 same($read['rank'],null,'no Copper fallback is returned');
 same(count($read['history']),0,'there is no history');
 truthy(count($read['ranks'])===7,'the catalog lists all seven ranks as unearned');
-same(medal_auto_enabled(),false,'automatic calculation is disabled');
+same(medal_auto_enabled(),false,'automatic promotion stays disabled until the scoring policy is approved');
 
 $assigned=medal_assign($userI,'silver','پروژه‌های تأییدشده سطح توانمند','manual');
 truthy($assigned['ok'],'a trusted backend assignment succeeds');
@@ -436,6 +440,6 @@ truthy($stats['earned_tiers']>=1,'diagnostics count earned tiers');
 $medals=medal_stats(50);
 same($medals['ranks'],7,'diagnostics report seven ranks');
 truthy($medals['assigned']>=1,'diagnostics count assignments');
-same($medals['auto_enabled'],false,'diagnostics report automatic calculation as off');
+same($medals['auto_enabled'],false,'diagnostics report automatic promotion as off');
 
 echo "\nALL TIER AND MEDAL CHECKS PASSED\n";

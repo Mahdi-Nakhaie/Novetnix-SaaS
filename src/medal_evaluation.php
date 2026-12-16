@@ -1,21 +1,24 @@
 <?php
 declare(strict_types=1);
 
-/* Proposed automatic medal evaluation — READ-ONLY, NOT ACTIVE.
+/* Proposed automatic medal evaluation — READ-ONLY LEGACY PROPOSAL.
 
-   This module scores a learner's stored evidence against the proposal in
-   `database/seeds/gamification/medal-evaluation-proposal.php` so the product
-   owner can review criteria and thresholds on real data. It is deliberately
-   unable to change a medal:
+   This module scores a learner's stored evidence against the old proposal in
+   `database/seeds/gamification/medal-evaluation-proposal.php` so a reviewer can
+   compare criteria and thresholds on real data. The approved automatic engine
+   now lives in `src/medal_engine.php` (policy row in
+   `medal_evaluation_policies`, gate `medal_auto_enabled`, migration 043). This
+   file stays deliberately unable to change a medal:
 
    * no INSERT, UPDATE or DELETE statement exists in this file;
    * nothing in the event engine or the HTTP layer calls it;
-   * `medal_auto_enabled` stays 0, so `medal_evaluation_is_active()` is false;
+   * it has its own `medal_evaluation_is_active()` that is always false; the
+     engine's gate is `medal_auto_enabled()`, which no longer reports this
+     proposal's state;
    * the only caller is the operator CLI (tools/gamification_medal_simulation.php)
      and the tests.
 
-   Activation needs explicit product approval of the formula, weights and
-   thresholds; until then every result carries `proposed: true, active: false`. */
+   Every result still carries `proposed: true, active: false`. */
 
 /* The proposal as data. Kept in the seed directory beside the approved catalog
    so an operator can read the whole proposal in one place. */
@@ -29,10 +32,12 @@ function medal_evaluation_proposal(): array {
     return $proposal=$loaded;
 }
 
-/* True only if an operator has switched automatic evaluation on. The approved
-   default is off; this module never turns it on. */
+/* The legacy proposal was superseded by the approved Skill Medal engine in
+   `medal_engine.php`; the engine's switches (the active policy row and
+   `medal_auto_enabled`) never turn this proposal on. It remains a read-only
+   simulator. */
 function medal_evaluation_is_active(): bool {
-    return function_exists('medal_auto_enabled') && medal_auto_enabled();
+    return false;
 }
 
 /* The raw evidence for one learner, one entry per proposal criterion, read
