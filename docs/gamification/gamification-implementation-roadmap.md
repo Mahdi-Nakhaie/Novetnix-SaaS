@@ -387,3 +387,18 @@ and audit path.
   changes it.
 - Every task ships with tests, a migration pair when it changes schema, and a
   production verification record.
+
+---
+
+## 5. Delivery record (beyond the original T02–T17 plan)
+
+The epic was extended after Task 01; these deliveries are documented in their
+own files and do not change the task definitions above.
+
+| Delivery | Status | Document |
+| --- | --- | --- |
+| Task 02–03 event engine, XP domain and level curve | IMPLEMENTED | [gamification-event-engine.md](gamification-event-engine.md), [gamification-xp-system.md](gamification-xp-system.md) |
+| Task 04-A / 04-A.1 badges, tiers, medal module and catalogs | IMPLEMENTED | [gamification-architecture-evolution.md](gamification-architecture-evolution.md), [gamification-medal.md](gamification-medal.md) |
+| Task 04-C NEXA ledger and learner UI | IMPLEMENTED | [gamification-nexa.md](gamification-nexa.md), [gamification-ui.md](gamification-ui.md) |
+| Task 04 final: قلمرو من, NEXA wallet, featured badges, read-only evaluation proposal | IMPLEMENTED; automatic evaluation REQUIRES PRODUCT APPROVAL | [gamification-medal-evaluation-proposal.md](gamification-medal-evaluation-proposal.md) |
+| Task 05: automatic Skill Medal engine, verified evidence, policy versions, Skill Score, gated promotion, promotion notifications | IMPLEMENTED; automatic promotion REQUIRES PRODUCT APPROVAL; MySQL NOT VERIFIED | [gamification-skill-medal-engine.md](gamification-skill-medal-engine.md) |

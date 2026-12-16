@@ -7,7 +7,11 @@ and the approved catalogs, task 04-C added the NEXA ledger and the
 complete learner-facing UI (overview, earned-only badges, medal, wallet), and
 task 04 final delivered قلمرو من, the independent NEXA wallet page, selected
 profile badges, community medal integration and a read-only medal evaluation
-proposal. The
+proposal. Task 05 built the automatic Skill Medal engine: verified evidence,
+the versioned policy table, the server-side Skill Score, one-step gated
+promotion through the existing medal service, promotion notifications and the
+medal progress UI. The engine ships off and promotion policy version 1 is
+inactive (**REQUIRES PRODUCT APPROVAL**). The
 documents marked "Built in task …" describe code; the rest is still design.
 
 | Document | Contents |
@@ -29,6 +33,7 @@ documents marked "Built in task …" describe code; the rest is still design.
 | [gamification-nexa.md](gamification-nexa.md) | **Built in task 04-C**: the NEXA virtual currency — ledger schema, module API, read endpoint, operator CLI, invariants and what stays inactive |
 | [gamification-ui.md](gamification-ui.md) | **Built in task 04-C**: the gamification UI — overview, achievements, progress, earned-only badge artwork, medal and NEXA wallet, assets, motion and responsiveness |
 | [gamification-medal-evaluation-proposal.md](gamification-medal-evaluation-proposal.md) | **Built in task 04 final (NOT ACTIVE)**: proposed automatic medal evaluation — criteria, weights, thresholds, read-only simulator and staging simulation; REQUIRES PRODUCT APPROVAL |
+| [gamification-skill-medal-engine.md](gamification-skill-medal-engine.md) | **Built in task 05**: automatic Skill Medal engine — verified evidence, policy versions, Skill Score, one-step gated promotion, Copper initialization, promotion notifications and UI; automatic promotion REQUIRES PRODUCT APPROVAL |
 | [gamification-open-decisions.md](gamification-open-decisions.md) | Decisions that need product approval, with options and consequences |
 
 Labels used throughout: **VERIFIED**, **PROPOSED**, **UNKNOWN**,
